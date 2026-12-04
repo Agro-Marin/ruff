@@ -1,3 +1,5 @@
+"""This module docstring does not need to be written in imperative mood."""
+
 from functools import cached_property
 
 from gi.repository import GObject
@@ -63,26 +65,31 @@ good_top_level_var = False
 # Classes and their members
 
 class Thingy:
+    """This class docstring does not need to be written in imperative mood."""
+
     _beep = "boop"
     """This class attribute docstring does not need to be written in imperative mood."""
 
     def bad_method(self):
-        pass
+        """This method docstring should be written in imperative mood."""
 
     @property
     def good_property(self):
+        """This property method docstring does not need to be written in imperative mood."""
         return self._beep
 
     @GObject.Property
     def good_custom_property(self):
+        """This property method docstring does not need to be written in imperative mood."""
         return self._beep
 
     @cached_property
     def good_cached_property(self):
+        """This property method docstring does not need to be written in imperative mood."""
         return 42 * 42
 
     class NestedThingy:
-        pass
+        """This nested class docstring does not need to be written in imperative mood."""
 
 
 # Test functions

@@ -35,7 +35,7 @@ class MyClassWithComplexLeadingComments:
 
 
 class ClassWithDocstring:
-    pass
+    """A docstring."""
 # Leading comment after a class with just a docstring
 class MyClassAfterAnotherClassWithDocstring:
     pass

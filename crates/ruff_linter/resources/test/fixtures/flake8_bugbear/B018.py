@@ -1,8 +1,10 @@
 class Foo1:
-    pass
+    """abc"""
 
 
 class Foo2:
+    """abc"""
+
     a = 2
     "str"  # Str (no raise)
     f"{int}"  # JoinedStr (no raise)

@@ -1,6 +1,6 @@
 class C:
 
-    pass
+    r"""Raw"""
 
 def f():
 
@@ -9,7 +9,7 @@ def f():
 class SingleQuotes:
 
 
-    pass
+    r'''Raw'''
 
 class UpperCaseR:
-    pass
+    R"""Raw"""

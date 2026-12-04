@@ -144,7 +144,12 @@ def f(x):
 
 class Test:
     def f(self, /, arg1: int) -> None:
-        pass
+        """
+        Some beauty description.
+
+        Args:
+            arg1: some description of arg
+        """
 
 
 def select_data(

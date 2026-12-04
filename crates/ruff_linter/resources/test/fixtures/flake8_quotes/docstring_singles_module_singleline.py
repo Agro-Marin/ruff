@@ -1,4 +1,4 @@
-pass
+''' Double quotes singleline module docstring '''
 ''' this is not a docstring '''
 
 def foo():

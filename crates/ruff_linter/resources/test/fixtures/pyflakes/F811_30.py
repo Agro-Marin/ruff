@@ -1,28 +1,36 @@
+"""Regression test for: https://github.com/astral-sh/ruff/issues/11828"""
+
+
 class A:
+    """A."""
+
     def foo(self) -> None:
-        pass
+        """Foo."""
 
     bar = foo
 
     def bar(self) -> None:
-        pass
+        """Bar."""
 
 
 class B:
+    """B."""
     def baz(self) -> None:
-        pass
+        """Baz."""
 
     baz = 1
 
 
 class C:
+    """C."""
     def foo(self) -> None:
-        pass
+        """Foo."""
 
     bar = (foo := 1)
 
 
 class D:
+    """D."""
     foo = 1
     foo = 2
     bar = (foo := 3)

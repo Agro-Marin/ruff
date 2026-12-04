@@ -1,3 +1,7 @@
+"""
+Should emit:
+B027 - on lines 13, 16, 19, 23
+"""
 import abc
 from abc import ABC
 from abc import (
@@ -18,9 +22,11 @@ class AbstractClass(ABC):
         pass
 
     def empty_3(self):  # error
+        """docstring"""
         ...
 
     def empty_4(self):  # error
+        """multiple ellipsis/pass"""
         ...
         pass
         ...

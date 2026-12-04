@@ -4,4 +4,7 @@ class Plotter:
 
 class AnotherCase:
   \
-    pass
+    """Some
+    \
+    Docstring
+    """

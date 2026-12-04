@@ -1,5 +1,13 @@
+"""
+   Author
+"""
+
+
 class Platform:
-    pass
+    """ Remove sampler
+            Args:
+            Returns:
+            """
 
 
 def memory_test():
@@ -10,19 +18,32 @@ def memory_test():
 
 
 class Platform:
-    pass
+    """Over indented last line
+    Args:
+    Returns:
+                """
 
 
 class Platform:
-    pass
+    """All lines are over indented including the last containing the closing quotes
+        Args:
+        Returns:
+        """
 
 class Platform:
-    pass
+    """All lines are over indented including the last
+        Args:
+        Returns"""
 
 # OK: This doesn't get flagged because it is accepted when the closing quotes are on a separate line  (see next test). Raises D209
 class Platform:
-    pass
+    """Over indented last line with content
+    Args:
+        Some content on the last line"""
 
 # OK:
 class Platform:
-    pass
+    """Over indented last line with content
+    Args:
+        Some content on the last line
+    """

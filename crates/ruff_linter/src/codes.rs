@@ -1262,6 +1262,7 @@ pub fn code_to_rule(linter: Linter, code: &str) -> Option<(RuleStatus, Rule)> {
         (Odoo, "43") => rules::odoo::rules::EmptyRecordsetMutation,
         (Odoo, "44") => rules::odoo::rules::NoqaRationale,
         (Odoo, "45") => rules::odoo::rules::IsdigitGuardsInt,
+        (Odoo, "46") => rules::odoo::rules::DeepLoopNesting,
 
         (Flake8Django, "001") => rules::flake8_django::rules::DjangoNullableModelStringField,
         (Flake8Django, "003") => rules::flake8_django::rules::DjangoLocalsInRenderFunction,

@@ -1,5 +1,4 @@
-pass
-# Join
+"aaaaaaaaa" "bbbbbbbbbbbbbbbbbbbb" # Join
 
 (
     "aaaaaaaaaaa" "bbbbbbbbbbbbbbbb"

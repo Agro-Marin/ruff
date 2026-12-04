@@ -17,7 +17,7 @@ class class_:
     expect('meta', 'D419: Docstring is empty')
 
     class meta:
-        pass
+        """"""
 
     @expect('D102: Missing docstring in public method')
     def method(self=None):
@@ -32,9 +32,11 @@ class class_:
 
     @overload
     def overloaded_method(self, a: str) -> str:
+        """Foo bar documentation."""
         ...
 
     def overloaded_method(a):
+        """Foo bar documentation."""
         return str(a)
 
     expect('overloaded_method',
@@ -47,6 +49,7 @@ class class_:
 
     @property
     def foo(self):
+        """The foo of the thing, which isn't in imperative mood."""
         return "hello"
 
     @expect('D102: Missing docstring in public method')
@@ -155,7 +158,7 @@ expect('LeadingSpaceMissing',
 
 
 class LeadingSpaceMissing:
-    pass
+    """Leading space missing."""
 
 
 expect('WithLeadingSpace',
@@ -164,7 +167,7 @@ expect('WithLeadingSpace',
 
 class WithLeadingSpace:
 
-    pass
+    """With leading space."""
 
 
 expect('TrailingSpace',
@@ -175,6 +178,7 @@ expect('TrailingSpace',
 
 class TrailingSpace:
 
+    """TrailingSpace."""
     pass
 
 
@@ -185,6 +189,7 @@ expect('LeadingAndTrailingSpaceMissing',
 
 
 class LeadingAndTrailingSpaceMissing:
+    """Leading and trailing space missing."""
     pass
 
 
@@ -518,6 +523,14 @@ def bad_google_string():  # noqa: D400
 # This is reproducing a bug where AttributeError is raised when parsing class
 # parameters as functions for Google / Numpy conventions.
 class Blah:  # noqa: D203,D213
+    """A Blah.
+
+    Parameters
+    ----------
+    x : int
+
+    """
+
     def __init__(self, x):
         pass
 
@@ -623,7 +636,7 @@ def starts_with_space_then_this():
     """ This is a docstring that starts with a space."""  # noqa: D210
 
 
-class SameLine: pass
+class SameLine: """This is a docstring on the same line"""
 
 def same_line(): """This is a docstring on the same line"""
 
@@ -633,16 +646,16 @@ def single_line_docstring_with_an_escaped_backslash():
     "
 
 class StatementOnSameLineAsDocstring:
-    priorities=1
+    "After this docstring there's another statement on the same line separated by a semicolon." ; priorities=1
     def sort_services(self):
         pass
 
 class StatementOnSameLineAsDocstring:
-    priorities=1
+    "After this docstring there's another statement on the same line separated by a semicolon."; priorities=1
 
 
 class CommentAfterDocstring:
-    # priorities=1
+    "After this docstring there's a comment."  # priorities=1
     def sort_services(self):
         pass
 

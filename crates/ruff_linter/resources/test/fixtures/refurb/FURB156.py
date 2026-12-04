@@ -39,12 +39,12 @@ _ = "12" in "12345670"
 
 # No errors as the string is considered as a docstring
 class C:
-    pass
+    "01234567"
 
 
 class C:
     def method(self):
-        pass
+        "01234567"
 
 
 def function():

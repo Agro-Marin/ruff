@@ -33,11 +33,32 @@ class Bar:
 
     # OK
     def foo(self) -> str:
+        """
+        Do something
+
+        Parameters
+        ----------
+        num : int
+            A number
+
+        Yields
+        -------
+        str
+            A string
+        """
         yield 'test'
 
 
     # DOC402
     def bar(self) -> str:
+        """
+        Do something
+
+        Parameters
+        ----------
+        num : int
+            A number
+        """
         yield 'test'
 
 

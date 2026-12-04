@@ -1027,6 +1027,7 @@ mod tests {
         	empty-recordset-mutation (E8543),
         	noqa-rationale (E8544),
         	isdigit-guards-int (E8545),
+        	deep-loop-nesting (E8546),
         	pandas-use-of-dot-is-null (PD003),
         	pandas-use-of-dot-not-null (PD004),
         	pandas-use-of-dot-read-table (PD012),

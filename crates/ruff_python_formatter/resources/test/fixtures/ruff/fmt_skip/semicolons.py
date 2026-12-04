@@ -87,11 +87,12 @@ class MultiLineSemicolonComments:
     ]; x=2    # 5   # fmt: skip    # 6
 
 class DocstringSkipped:
-    # fmt: skip
+    '''This is a docstring''' # fmt: skip
     x=1
 
 class MultilineDocstringSkipped:
-    # fmt: skip
+    '''This is a docstring
+    ''' # fmt: skip
     x=1
 
 class FirstStatementNewlines:

@@ -31,7 +31,9 @@ class UserMeta(metaclass=abc.ABCMeta):  # Test properties inside of an ABC class
     @property
     @abc.abstractmethod
     def abstr_prop2(self):  # OK: Abstract methods doesn't need to return anything
-        pass
+        """
+        A cool docstring
+        """
 
     @property
     def prop1(self):  # OK: Returning a value

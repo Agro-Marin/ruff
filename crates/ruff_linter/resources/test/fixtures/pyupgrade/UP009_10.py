@@ -1,5 +1,5 @@
-pass
-# empty comment
+"""
+# coding=utf8""" # empty comment
 
 """
 Invalid coding declaration since it is nested inside a docstring

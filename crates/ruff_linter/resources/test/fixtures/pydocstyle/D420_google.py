@@ -1,3 +1,6 @@
+"""Tests for D420 (section order) with Google convention."""
+
+
 def correct_order():
     """Summary.
 
@@ -155,12 +158,26 @@ def returns_then_unordered_then_args():
 
 
 class CorrectClassDocstring:
-    pass
+    """Summary.
+
+    Attributes:
+        x: Description.
+
+    Examples:
+        >>> obj = CorrectClassDocstring()
+    """
 
 
 # Attributes and Examples are both unordered — no diagnostic.
 class UnorderedClassDocstring:
-    pass
+    """Summary.
+
+    Examples:
+        >>> obj = UnorderedClassDocstring()
+
+    Attributes:
+        x: Description.
+    """
 
 
 def _private_function_out_of_order():

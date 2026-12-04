@@ -1,0 +1,32 @@
+---
+source: crates/ruff_linter/src/rules/odoo/mod.rs
+---
+E8546 `three` nests its loops 3 deep
+ --> E8546.py:1:5
+  |
+1 | def three(orders, moves):  # E8546
+  |     ^^^^^
+2 |     for order in orders:
+3 |         for line in order.order_line:
+  |
+help: Index the inner data once and look it up, or move the inner loops into a function
+
+E8546 `comprehension` nests its loops 3 deep
+  --> E8546.py:10:5
+   |
+10 | def comprehension(rows, columns):  # E8546: the comprehension's two generators add up
+   |     ^^^^^^^^^^^^^
+11 |     for row in rows:
+12 |         return [(cell, column) for cell in row for column in columns]
+   |
+help: Index the inner data once and look it up, or move the inner loops into a function
+
+E8546 `while_loops` nests its loops 3 deep
+  --> E8546.py:39:5
+   |
+39 | def while_loops(queue):  # E8546
+   |     ^^^^^^^^^^^
+40 |     while queue:
+41 |         for item in queue.pop():
+   |
+help: Index the inner data once and look it up, or move the inner loops into a function

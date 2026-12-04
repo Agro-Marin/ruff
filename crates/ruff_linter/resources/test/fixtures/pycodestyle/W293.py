@@ -1,6 +1,8 @@
 # See: https://github.com/astral-sh/ruff/issues/9323
 class Chassis(RobotModuleTemplate):
-    pass\
+    """底盘信息推送控制
+    
+    """\
 
 
 """""" \
