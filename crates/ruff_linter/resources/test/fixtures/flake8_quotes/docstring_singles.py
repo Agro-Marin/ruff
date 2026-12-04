@@ -1,4 +1,7 @@
-pass
+'''
+Single quotes multiline module docstring
+'''
+
 '''
 this is not a docstring
 '''
@@ -8,7 +11,9 @@ l = []
 class Cls(MakeKlass('''
     class params \t not a docstring
 ''')):
-    pass
+    '''
+    Single quotes multiline class docstring
+    '''
 
     '''
     this is not a docstring
@@ -18,6 +23,10 @@ class Cls(MakeKlass('''
     def f(self, bar='''
         definitely not a docstring''',
         val=l[Cls():3]):
+        '''
+        Single quotes multiline function docstring
+        '''
+
         some_expression = 'hello world'
 
         '''

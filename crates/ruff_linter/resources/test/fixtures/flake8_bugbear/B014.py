@@ -1,3 +1,8 @@
+"""
+Should emit:
+B014 - on lines 11, 17, 28, 42, 49, 56, and 74.
+"""
+
 import binascii
 import re
 

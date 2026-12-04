@@ -1,5 +1,6 @@
     # 0
-# 1 # fmt: skip # 2
+'''Module docstring
+multiple lines'''      # 1 # fmt: skip # 2
 
 import a;import b; from c import (
         x,y,z

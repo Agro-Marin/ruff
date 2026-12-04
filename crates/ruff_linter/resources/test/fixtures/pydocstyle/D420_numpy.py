@@ -1,3 +1,6 @@
+"""Tests for D420 (section order) with NumPy convention."""
+
+
 def correct_order():
     """Summary.
 
@@ -151,11 +154,31 @@ def correct_partial():
 
 
 class CorrectClassDocstring:
-    pass
+    """Summary.
+
+    Attributes
+    ----------
+    x : int
+        Description.
+
+    Methods
+    -------
+    do_something
+    """
 
 
 class WrongClassDocstring:
-    pass
+    """Summary.
+
+    Methods
+    -------
+    do_something
+
+    Attributes
+    ----------
+    x : int
+        Description.
+    """
 
 
 def unrecognized_sections_only():

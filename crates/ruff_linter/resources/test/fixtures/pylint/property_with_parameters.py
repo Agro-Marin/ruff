@@ -17,15 +17,17 @@ class Cls:
 
 
 class MyClassBase(metaclass=ABCMeta):
+    """MyClassBase."""
+
     @property
     @abstractmethod
     def example(self):
-        pass
+        """Getter."""
 
     @example.setter
     @abstractmethod
     def example(self, value):
-        pass
+        """Setter."""
 
 
 class VariadicParameters:

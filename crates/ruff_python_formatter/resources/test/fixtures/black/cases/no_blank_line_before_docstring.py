@@ -5,11 +5,12 @@ def line_before_docstring():
 
 class LineBeforeDocstring:
 
-    pass
+    """Please move me up"""
 
 
 class EvenIfThereIsAMethodAfter:
 
+    """I'm the docstring"""
     def method(self):
         pass
 
@@ -17,13 +18,16 @@ class EvenIfThereIsAMethodAfter:
 class TwoLinesBeforeDocstring:
 
 
-    pass
+    """I want to be treated the same as if I were closer"""
 
 
 class MultilineDocstringsAsWell:
 
-    pass
+    """I'm so far
+
+    and on so many lines...
+    """
 
 class SingleQuotedDocstring:
 
-    pass
+    "I'm a docstring but I don't even get triple quotes."

@@ -1,4 +1,6 @@
-pass
+'''
+Double quotes multiline module docstring
+'''
 '''
 this is not a docstring
 '''

@@ -1,4 +1,4 @@
-# OK, not in stub
+"""foo"""  # OK, not in stub
 
 
 def foo():
@@ -6,7 +6,7 @@ def foo():
 
 
 class Bar:
-    pass  # OK, doc strings are allowed in non-stubs
+    """bar"""  # OK, doc strings are allowed in non-stubs
 
 
 def bar():

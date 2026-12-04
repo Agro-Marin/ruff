@@ -56,15 +56,24 @@ def comment_before_docstring():
 
 class CommentBeforeDocstring():
     # don't lose this class comment ...
-    pass  # ... neither lose this class comment
+    """Empty class.
+
+    But it has comments
+    """  # ... neither lose this class comment
 
 
 class IndentMeSome:
-    def doc_string_without_linebreak_after_colon(self): pass
+    def doc_string_without_linebreak_after_colon(self): """ This is somewhat strange
+         a
+      b
+         We format this a is the docstring had started properly indented on the next
+         line if the target indentation. This may we incorrect since source and target
+         indentation can be incorrect, but this is also an edge case.
+         """
 
 
 class IgnoreImplicitlyConcatenatedStrings:
-    pass
+    """""" ""
 
 
 def docstring_that_ends_with_quote_and_a_line_break1():
@@ -89,6 +98,7 @@ class ByteDocstring:
     first_statement = 1
 
 class CommentAfterDocstring1:
+    """Browse module classes and functions in IDLE."""
     # This class is also the base class for pathbrowser.PathBrowser.
 
     def __init__(self):
@@ -96,6 +106,8 @@ class CommentAfterDocstring1:
 
 
 class CommentAfterDocstring2:
+    """Browse module classes and functions in IDLE."""
+
     # This class is also the base class for pathbrowser.PathBrowser.
 
     def __init__(self):
@@ -103,19 +115,24 @@ class CommentAfterDocstring2:
 
 
 class CommentAfterDocstring3:
+    """Browse module classes and functions in IDLE."""
+
     # This class is also the base class for pathbrowser.PathBrowser.
     def __init__(self):
         pass
 
 
 class CommentAfterDocstring4:
+    """Browse module classes and functions in IDLE."""
+
+
     # This class is also the base class for pathbrowser.PathBrowser.
     def __init__(self):
         pass
 
 
 class CommentAfterDocstring5:
-    pass
+    """Browse module classes and functions in IDLE."""
     # This class is also the base class for pathbrowser.PathBrowser.
 
 
@@ -128,7 +145,11 @@ def f():
 
 class TabbedIndent:
 	def tabbed_indent(self):
-		pass
+		"""check for correct tabbed formatting
+		                            ^^^^^^^^^^
+		Normal indented line
+		  	- author
+		"""
 
 
 def single_quoted():

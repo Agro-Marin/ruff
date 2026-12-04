@@ -1,4 +1,7 @@
-pass
+"""
+Double quotes multiline module docstring
+"""
+
 """
 this is not a docstring
 """
@@ -6,7 +9,9 @@ this is not a docstring
 l = []
 
 class Cls:
-    pass
+    """
+    Double quotes multiline class docstring
+    """
 
     """
     this is not a docstring
@@ -16,6 +21,10 @@ class Cls:
     def f(self, bar="""
         definitely not a docstring""",
         val=l[Cls():3]):
+        """
+        Double quotes multiline function docstring
+        """
+
         some_expression = 'hello world'
 
         """

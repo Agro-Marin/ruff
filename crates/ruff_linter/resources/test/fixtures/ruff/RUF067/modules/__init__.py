@@ -1,4 +1,4 @@
-# ok in both modes
+"""This is the module docstring."""  # ok in both modes
 
 # convenience imports:
 import os
