@@ -85,6 +85,9 @@ pub(crate) fn statement(stmt: &Stmt, checker: &mut Checker) {
             if checker.is_rule_enabled(Rule::UserCacheWithoutGroups) {
                 odoo::rules::user_cache_without_groups(checker, function_def);
             }
+            if checker.is_rule_enabled(Rule::DeepLoopNesting) {
+                odoo::rules::deep_loop_nesting(checker, function_def);
+            }
             if checker.is_rule_enabled(Rule::IncorrectDecoratorOrder) {
                 ruff::rules::incorrect_decorator_order(checker, decorator_list);
             }

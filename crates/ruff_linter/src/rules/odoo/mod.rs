@@ -25,6 +25,7 @@ mod tests {
     #[test_case(Rule::MissingGettext, Path::new("addon/tests/test_gettext.py"))]
     #[test_case(Rule::RaiseUnlinkOverride, Path::new("addon/models/E8506.py"))]
     #[test_case(Rule::NPlusOneQuery, Path::new("addon/models/E8507.py"))]
+    #[test_case(Rule::DeepLoopNesting, Path::new("addon/models/E8546.py"))]
     #[test_case(Rule::NPlusOneQuery, Path::new("addon/tests/test_E8507.py"))]
     #[test_case(Rule::OrmImport, Path::new("addon/models/E8508.py"))]
     #[test_case(Rule::OrmImport, Path::new("addon/tests/test_E8508.py"))]
