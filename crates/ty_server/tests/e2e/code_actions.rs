@@ -246,7 +246,6 @@ x: Literal[1] = 1
     Ok(())
 }
 
-// Using an unimported decorator `@deprecated`
 #[test]
 fn code_action_undefined_decorator() -> Result<()> {
     let workspace_root = SystemPath::new("src");
@@ -280,7 +279,6 @@ def my_func(): ...
     Ok(())
 }
 
-// Using an unimported decorator `@deprecated`
 #[test]
 fn code_action_existing_import_undefined_decorator() -> Result<()> {
     let workspace_root = SystemPath::new("src");
