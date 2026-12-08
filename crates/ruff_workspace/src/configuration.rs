@@ -1,7 +1,3 @@
-//! User-provided program settings, taking into account pyproject.toml and
-//! command-line options. Structure mirrors the user-facing representation of
-//! the various parameters.
-
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::env::VarError;
@@ -85,11 +81,8 @@ struct ResolvedRuleSelection {
 
 #[derive(Debug, Eq, PartialEq, is_macro::Is)]
 pub enum RuleSelectorKind {
-    /// Enables the selected rules
     Enable,
-    /// Disables the selected rules
     Disable,
-    /// Modifies the behavior of selected rules
     Modify,
 }
 
@@ -487,9 +480,6 @@ impl Configuration {
         })
     }
 
-    /// Convert the [`Options`] read from the given [`Path`] into a [`Configuration`].
-    /// If `None` is supplied for `path`, it indicates that the `Options` instance
-    /// was created via "inline TOML" from the `--config` flag
     pub fn from_options(
         options: Options,
         path: Option<&Path>,
@@ -1360,8 +1350,6 @@ impl<T: CombinePluginOptions> CombinePluginOptions for Option<T> {
     }
 }
 
-/// Given a list of source paths, which could include glob patterns, resolve the
-/// matching paths.
 fn resolve_src(src: &[String], project_root: &Path) -> Result<Vec<PathBuf>> {
     let expansions = src
         .iter()
@@ -1636,7 +1624,6 @@ fn warn_about_deprecated_top_level_lint_options(
     );
 }
 
-/// Detect conflicts between I002 (missing-required-import) and ICN001 (unconventional-import-alias)
 fn conflicting_import_settings(
     isort: &isort::settings::Settings,
     flake8_import_conventions: &flake8_import_conventions::settings::Settings,
@@ -1668,12 +1655,6 @@ fn conflicting_import_settings(
     Ok(())
 }
 
-/// Detect conflicts between I002 (missing-required-import) and PYI025
-/// (unaliased-collections-abc-set-import).
-///
-/// If `required-imports` includes `from collections.abc import Set` (without
-/// aliasing it as `AbstractSet`) and PYI025 is enabled, the configuration is
-/// contradictory: I002 requires the unaliased import, while PYI025 forbids it.
 fn conflicting_required_import_pyi025(
     isort: &isort::settings::Settings,
     rules: &RuleTable,

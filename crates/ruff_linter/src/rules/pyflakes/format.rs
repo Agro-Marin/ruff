@@ -1,4 +1,3 @@
-//! Implements helper functions for using vendored/format.rs
 use ruff_python_ast::name::Name;
 use ruff_python_literal::format::{
     FieldName, FieldType, FormatParseError, FormatPart, FormatString, FromTemplate,

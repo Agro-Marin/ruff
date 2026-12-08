@@ -8,32 +8,32 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use ruff_python_ast::PythonVersion;
 
-/// ## What it does
-/// Checks for classes that only have a public `__init__` method,
-/// without base classes and decorators.
-///
-/// ## Why is this bad?
-/// Classes with just an `__init__` are possibly better off
-/// being a dataclass or a namedtuple, which have less boilerplate.
-///
-/// ## Example
-/// ```python
-/// class Point:
-///     def __init__(self, x: float, y: float):
-///         self.x = x
-///         self.y = y
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from dataclasses import dataclass
-///
-///
-/// @dataclass
-/// class Point:
-///     x: float
-///     y: float
-/// ```
+#[doc = r#"## What it does
+Checks for classes that only have a public `__init__` method,
+without base classes and decorators.
+
+## Why is this bad?
+Classes with just an `__init__` are possibly better off
+being a dataclass or a namedtuple, which have less boilerplate.
+
+## Example
+```python
+class Point:
+    def __init__(self, x: float, y: float):
+        self.x = x
+        self.y = y
+```
+
+Use instead:
+```python
+from dataclasses import dataclass
+
+
+@dataclass
+class Point:
+    x: float
+    y: float
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.9.0", category = Category::Pedantic)]
 pub(crate) struct ClassAsDataStructure;
@@ -45,7 +45,6 @@ impl Violation for ClassAsDataStructure {
     }
 }
 
-/// B903
 pub(crate) fn class_as_data_structure(checker: &Checker, class_def: &ast::StmtClassDef) {
     if checker.source_type.is_stub() {
         return;

@@ -9,65 +9,14 @@ mod inline;
 
 const FENCE: &str = "```````````";
 
-/// Renders normalized docstring source as Markdown.
-///
-/// Outside recognized code blocks, leading indentation is encoded as
-/// non-breaking spaces. This preserves the source's visual alignment without
-/// allowing Markdown to interpret the indentation as block syntax. For example,
-/// a continuation line can align with the start of a parameter description
-/// without becoming an indented code block.
-///
-/// See [`render_fragment_into`] for fragments whose indentation should remain
-/// available to the Markdown parser.
 pub(super) fn render_into(output: &mut String, docstring: &str) {
     render_with_indentation_mode(output, docstring, LeadingIndentation::DisplayOnly);
 }
 
-/// Renders a normalized, extracted docstring fragment as Markdown.
-///
-/// Outside recognized code blocks, leading indentation remains ordinary spaces,
-/// allowing Markdown to interpret fragment-relative block structure such as
-/// nested lists and indented code blocks. [`render_into`] instead preserves
-/// indentation for display only.
 pub(super) fn render_fragment_into(output: &mut String, fragment: &str) {
     render_with_indentation_mode(output, fragment, LeadingIndentation::MarkdownSyntax);
 }
 
-/// Renders normalized docstring source with the selected treatment of leading indentation.
-///
-/// Callers must expand tabs and normalize line endings to `\n`, as done by
-/// `docstring::documentation_trim` and `docstring::documentation_fragment_trim`.
-/// This function treats leading ASCII spaces as indentation. The indentation
-/// mode only applies outside recognized code blocks; code-block indentation
-/// always remains ordinary spaces.
-///
-/// The general approach here is:
-///
-/// * Depending on the value of `leading_indentation`, encode line indentation
-///   and breaks so that the rendered output mirrors the source layout
-/// * Escape problematic things where necessary (bare `__dunder__` => `\_\_dunder\_\_`)
-/// * Introduce code fences where appropriate
-///
-/// The first rule is significant in ensuring various docstring idioms render
-/// clearly e.g.:
-///
-/// ```text
-/// param1 -- a good parameter
-/// param2 -- another good parameter
-///           with longer docs
-/// ```
-///
-/// Without that encoding, Markdown would render inputs like that into abominations like:
-///
-/// ```html
-/// <p>
-/// param1 -- a good parameter param2 -- another good parameter
-/// </p>
-///
-/// <code>
-/// with longer docs
-/// </code>
-/// ```
 fn render_with_indentation_mode(
     output: &mut String,
     source: &str,
@@ -211,16 +160,12 @@ fn render_with_indentation_mode(
     renderer.finish_document();
 }
 
-/// How to emit leading indentation outside recognized code blocks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum LeadingIndentation {
-    /// Emit `&nbsp;` so that indentation affects display without activating Markdown syntax.
     DisplayOnly,
-    /// Emit ordinary spaces that Markdown can interpret as block syntax.
     MarkdownSyntax,
 }
 
-/// Renders docstring lines while preserving state across block and line boundaries.
 struct Renderer<'source, 'output> {
     line_prefix: LinePrefix,
     block_state: BlockState<'source>,
@@ -250,13 +195,11 @@ impl<'source, 'output> Renderer<'source, 'output> {
         );
     }
 
-    /// Flushes content buffered for the current line.
     fn flush_pending_line(&mut self) {
         self.inline.flush_pending_link(self.output);
         self.line_prefix.emit(self.output);
     }
 
-    /// Flushes a wrapped hyperlink candidate.
     fn flush_pending_link(&mut self) {
         self.inline.flush_pending_link(self.output);
     }
@@ -349,15 +292,12 @@ impl<'source, 'output> Renderer<'source, 'output> {
     }
 }
 
-/// Buffers the separator and indentation that must be emitted before each rendered line.
 #[derive(Default)]
 struct LinePrefix {
     rendered: String,
 }
 
 impl LinePrefix {
-    /// Prepares us to render the next line by buffering the separator required
-    /// to delineate it from the previous line.
     fn prepare(&mut self, block_state: &BlockState<'_>, first_line: bool) {
         self.rendered.clear();
         if first_line {
@@ -373,7 +313,6 @@ impl LinePrefix {
         }
     }
 
-    /// Adds the next line's indentation to the buffered prefix.
     fn push_indentation(
         &mut self,
         indentation: usize,
@@ -391,7 +330,6 @@ impl LinePrefix {
         }
     }
 
-    /// Writes the buffered prefix to `output` and clears it.
     fn emit(&mut self, output: &mut String) {
         output.push_str(&self.rendered);
         self.rendered.clear();

@@ -9,48 +9,48 @@ use crate::codes::Category;
 use crate::importer::ImportRequest;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for methods decorated with `@singledispatch`.
-///
-/// ## Why is this bad?
-/// The `@singledispatch` decorator is intended for use with functions, not methods.
-///
-/// Instead, use the `@singledispatchmethod` decorator, or migrate the method to a
-/// standalone function.
-///
-/// ## Example
-///
-/// ```python
-/// from functools import singledispatch
-///
-///
-/// class Class:
-///     @singledispatch
-///     def method(self, arg): ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// from functools import singledispatchmethod
-///
-///
-/// class Class:
-///     @singledispatchmethod
-///     def method(self, arg): ...
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe, as migrating from `@singledispatch` to
-/// `@singledispatchmethod` may change the behavior of the code.
-///
-/// ## Options
-///
-/// This rule applies to regular, static, and class methods. You can customize how Ruff categorizes
-/// methods with the following options:
-///
-/// - `lint.pep8-naming.classmethod-decorators`
-/// - `lint.pep8-naming.staticmethod-decorators`
+#[doc = r#"## What it does
+Checks for methods decorated with `@singledispatch`.
+
+## Why is this bad?
+The `@singledispatch` decorator is intended for use with functions, not methods.
+
+Instead, use the `@singledispatchmethod` decorator, or migrate the method to a
+standalone function.
+
+## Example
+
+```python
+from functools import singledispatch
+
+
+class Class:
+    @singledispatch
+    def method(self, arg): ...
+```
+
+Use instead:
+
+```python
+from functools import singledispatchmethod
+
+
+class Class:
+    @singledispatchmethod
+    def method(self, arg): ...
+```
+
+## Fix safety
+This rule's fix is marked as unsafe, as migrating from `@singledispatch` to
+`@singledispatchmethod` may change the behavior of the code.
+
+## Options
+
+This rule applies to regular, static, and class methods. You can customize how Ruff categorizes
+methods with the following options:
+
+- `lint.pep8-naming.classmethod-decorators`
+- `lint.pep8-naming.staticmethod-decorators`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.6.0", category = Category::Suspicious)]
 pub(crate) struct SingledispatchMethod;
@@ -68,7 +68,6 @@ impl Violation for SingledispatchMethod {
     }
 }
 
-/// PLE1519
 pub(crate) fn singledispatch_method(checker: &Checker, scope: &Scope) {
     let Some(func) = scope.kind.as_function() else {
         return;

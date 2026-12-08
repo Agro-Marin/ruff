@@ -3,7 +3,6 @@ use crate::reachability_constraints::ScopedReachabilityConstraintId;
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 struct Revision(u64);
 
-/// The provenance of the visible bindings and the call gates applied to them.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(super) struct ExceptionCheckpointSnapshot {
     bindings: Revision,
@@ -22,13 +21,6 @@ pub(crate) struct ExceptionCheckpointKey {
     flow: CheckpointFlow,
 }
 
-/// Tracks state changes that normalized scope-wide reachability cannot distinguish.
-///
-/// Binding identities are restored with flow snapshots. Joining different identities creates a
-/// fresh one, even if both paths have ambiguous reachability. Calls do not immediately change the
-/// checkpoint key, since a later straight-line call cannot expose additional bindings. Their
-/// identities still matter when restoring or joining paths: catching an exception from a
-/// `NoReturn` call can make previously unreachable bindings visible again.
 #[derive(Debug, Default)]
 pub(super) struct ExceptionCheckpointState {
     current: ExceptionCheckpointSnapshot,
@@ -73,7 +65,6 @@ impl ExceptionCheckpointState {
         }
     }
 
-    /// Uses the conservative control-flow revision when the reachability arena is saturated.
     pub(super) fn key(
         &self,
         normalized_flow: Option<ScopedReachabilityConstraintId>,

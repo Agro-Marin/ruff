@@ -8,31 +8,31 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::registry::Rule;
 
-/// ## What it does
-/// Checks for problematic `sys.version_info`-related conditions in stubs.
-///
-/// ## Why is this bad?
-/// Stub files support simple conditionals to test for differences in Python
-/// versions using `sys.version_info`. However, there are a number of common
-/// mistakes involving `sys.version_info` comparisons that should be avoided.
-/// For example, comparing against a string can lead to unexpected behavior.
-///
-/// ## Example
-/// ```pyi
-/// import sys
-///
-/// if sys.version_info[0] == "2": ...
-/// ```
-///
-/// Use instead:
-/// ```pyi
-/// import sys
-///
-/// if sys.version_info[0] == 2: ...
-/// ```
-///
-/// ## References
-/// - [Typing documentation: Version and Platform checking](https://typing.python.org/en/latest/spec/directives.html#version-and-platform-checks)
+#[doc = r#"## What it does
+Checks for problematic `sys.version_info`-related conditions in stubs.
+
+## Why is this bad?
+Stub files support simple conditionals to test for differences in Python
+versions using `sys.version_info`. However, there are a number of common
+mistakes involving `sys.version_info` comparisons that should be avoided.
+For example, comparing against a string can lead to unexpected behavior.
+
+## Example
+```pyi
+import sys
+
+if sys.version_info[0] == "2": ...
+```
+
+Use instead:
+```pyi
+import sys
+
+if sys.version_info[0] == 2: ...
+```
+
+## References
+- [Typing documentation: Version and Platform checking](https://typing.python.org/en/latest/spec/directives.html#version-and-platform-checks)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.276", category = Category::Suspicious)]
 pub(crate) struct UnrecognizedVersionInfoCheck;
@@ -44,35 +44,35 @@ impl Violation for UnrecognizedVersionInfoCheck {
     }
 }
 
-/// ## What it does
-/// Checks for Python version comparisons in stubs that compare against patch
-/// versions (e.g., Python 3.8.3) instead of major and minor versions (e.g.,
-/// Python 3.8).
-///
-/// ## Why is this bad?
-/// Stub files support simple conditionals to test for differences in Python
-/// versions and platforms. However, type checkers only understand a limited
-/// subset of these conditionals. In particular, type checkers don't support
-/// patch versions (e.g., Python 3.8.3), only major and minor versions (e.g.,
-/// Python 3.8). Therefore, version checks in stubs should only use the major
-/// and minor versions.
-///
-/// ## Example
-/// ```pyi
-/// import sys
-///
-/// if sys.version_info >= (3, 4, 3): ...
-/// ```
-///
-/// Use instead:
-/// ```pyi
-/// import sys
-///
-/// if sys.version_info >= (3, 4): ...
-/// ```
-///
-/// ## References
-/// - [Typing documentation: Version and Platform checking](https://typing.python.org/en/latest/spec/directives.html#version-and-platform-checks)
+#[doc = r#"## What it does
+Checks for Python version comparisons in stubs that compare against patch
+versions (e.g., Python 3.8.3) instead of major and minor versions (e.g.,
+Python 3.8).
+
+## Why is this bad?
+Stub files support simple conditionals to test for differences in Python
+versions and platforms. However, type checkers only understand a limited
+subset of these conditionals. In particular, type checkers don't support
+patch versions (e.g., Python 3.8.3), only major and minor versions (e.g.,
+Python 3.8). Therefore, version checks in stubs should only use the major
+and minor versions.
+
+## Example
+```pyi
+import sys
+
+if sys.version_info >= (3, 4, 3): ...
+```
+
+Use instead:
+```pyi
+import sys
+
+if sys.version_info >= (3, 4): ...
+```
+
+## References
+- [Typing documentation: Version and Platform checking](https://typing.python.org/en/latest/spec/directives.html#version-and-platform-checks)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.276", category = Category::Suspicious)]
 pub(crate) struct PatchVersionComparison;
@@ -84,32 +84,32 @@ impl Violation for PatchVersionComparison {
     }
 }
 
-/// ## What it does
-/// Checks for Python version comparisons that compare against a tuple of the
-/// wrong length.
-///
-/// ## Why is this bad?
-/// Stub files support simple conditionals to test for differences in Python
-/// versions and platforms. When comparing against `sys.version_info`, avoid
-/// comparing against tuples of the wrong length, which can lead to unexpected
-/// behavior.
-///
-/// ## Example
-/// ```pyi
-/// import sys
-///
-/// if sys.version_info[:2] == (3,): ...
-/// ```
-///
-/// Use instead:
-/// ```pyi
-/// import sys
-///
-/// if sys.version_info[0] == 3: ...
-/// ```
-///
-/// ## References
-/// - [Typing documentation: Version and Platform checking](https://typing.python.org/en/latest/spec/directives.html#version-and-platform-checks)
+#[doc = r#"## What it does
+Checks for Python version comparisons that compare against a tuple of the
+wrong length.
+
+## Why is this bad?
+Stub files support simple conditionals to test for differences in Python
+versions and platforms. When comparing against `sys.version_info`, avoid
+comparing against tuples of the wrong length, which can lead to unexpected
+behavior.
+
+## Example
+```pyi
+import sys
+
+if sys.version_info[:2] == (3,): ...
+```
+
+Use instead:
+```pyi
+import sys
+
+if sys.version_info[0] == 3: ...
+```
+
+## References
+- [Typing documentation: Version and Platform checking](https://typing.python.org/en/latest/spec/directives.html#version-and-platform-checks)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.276", category = Category::Suspicious)]
 pub(crate) struct WrongTupleLengthVersionComparison {
@@ -124,7 +124,6 @@ impl Violation for WrongTupleLengthVersionComparison {
     }
 }
 
-/// PYI003, PYI004, PYI005
 pub(crate) fn unrecognized_version_info(checker: &Checker, test: &Expr) {
     let Expr::Compare(compare) = test else {
         return;
@@ -200,7 +199,6 @@ enum ExpectedComparator {
 }
 
 impl ExpectedComparator {
-    /// Returns the expected comparator for the given expression, if any.
     fn try_from(expr: &Expr) -> Option<Self> {
         let Expr::Subscript(ast::ExprSubscript { slice, .. }) = expr else {
             return Some(ExpectedComparator::AnyTuple);
@@ -239,7 +237,6 @@ impl ExpectedComparator {
     }
 }
 
-/// Returns `true` if the given expression is an integer constant.
 fn is_int_constant(expr: &Expr) -> bool {
     matches!(
         expr,

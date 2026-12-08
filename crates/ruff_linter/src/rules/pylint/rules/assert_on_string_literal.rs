@@ -14,18 +14,18 @@ enum Kind {
     Unknown,
 }
 
-/// ## What it does
-/// Checks for `assert` statements that use a string literal as the first
-/// argument.
-///
-/// ## Why is this bad?
-/// An `assert` on a non-empty string literal will always pass, while an
-/// `assert` on an empty string literal will always fail.
-///
-/// ## Example
-/// ```python
-/// assert "always true"
-/// ```
+#[doc = r#"## What it does
+Checks for `assert` statements that use a string literal as the first
+argument.
+
+## Why is this bad?
+An `assert` on a non-empty string literal will always pass, while an
+`assert` on an empty string literal will always fail.
+
+## Example
+```python
+assert "always true"
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.258", category = Category::Correctness)]
 pub(crate) struct AssertOnStringLiteral {
@@ -47,7 +47,6 @@ impl Violation for AssertOnStringLiteral {
     }
 }
 
-/// PLW0129
 pub(crate) fn assert_on_string_literal(checker: &Checker, test: &Expr) {
     match test {
         Expr::StringLiteral(ast::ExprStringLiteral { value, .. }) => {

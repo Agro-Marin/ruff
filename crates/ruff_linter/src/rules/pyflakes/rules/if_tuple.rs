@@ -8,27 +8,27 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for `if` statements that use non-empty tuples as test conditions.
-///
-/// ## Why is this bad?
-/// Non-empty tuples are always `True`, so an `if` statement with a non-empty
-/// tuple as its test condition will always pass. This is likely a mistake.
-///
-/// ## Example
-/// ```python
-/// if (False,):
-///     print("This will always run")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// if False:
-///     print("This will never run")
-/// ```
-///
-/// ## References
-/// - [Python documentation: The `if` statement](https://docs.python.org/3/reference/compound_stmts.html#the-if-statement)
+#[doc = r#"## What it does
+Checks for `if` statements that use non-empty tuples as test conditions.
+
+## Why is this bad?
+Non-empty tuples are always `True`, so an `if` statement with a non-empty
+tuple as its test condition will always pass. This is likely a mistake.
+
+## Example
+```python
+if (False,):
+    print("This will always run")
+```
+
+Use instead:
+```python
+if False:
+    print("This will never run")
+```
+
+## References
+- [Python documentation: The `if` statement](https://docs.python.org/3/reference/compound_stmts.html#the-if-statement)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.18", category = Category::Correctness)]
 pub(crate) struct IfTuple;
@@ -40,7 +40,6 @@ impl Violation for IfTuple {
     }
 }
 
-/// F634
 pub(crate) fn if_tuple(checker: &Checker, stmt_if: &StmtIf) {
     for branch in if_elif_branches(stmt_if) {
         let Expr::Tuple(tuple) = &branch.test else {

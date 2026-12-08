@@ -17,31 +17,18 @@ use super::walk_directory::{
     WalkDirectoryVisitor, WalkDirectoryVisitorBuilder, WalkState,
 };
 
-/// File system that stores all content in memory.
-///
-/// The file system supports files and directories. Paths are case-sensitive.
-///
-/// The implementation doesn't aim at fully capturing the behavior of a real file system.
-/// The implementation intentionally doesn't support:
-/// * symlinks
-/// * hardlinks
-/// * permissions: All files and directories have the permission 0755.
-///
-/// Use a tempdir with the real file system to test these advanced file system features and behavior.
 #[derive(Clone)]
 pub struct MemoryFileSystem {
     inner: Arc<MemoryFileSystemInner>,
 }
 
 impl MemoryFileSystem {
-    /// Permission used by all files and directories
     const PERMISSION: u32 = 0o755;
 
     pub fn new() -> Self {
         Self::with_current_directory("/")
     }
 
-    /// Creates a new, empty in memory file system with the given current working directory.
     pub fn with_current_directory(cwd: impl AsRef<SystemPath>) -> Self {
         let cwd = cwd.as_ref().to_path_buf();
 
@@ -183,9 +170,6 @@ impl MemoryFileSystem {
         }
     }
 
-    /// Stores a new file in the file system.
-    ///
-    /// The operation overrides the content for an existing file with the same normalized `path`.
     pub fn write_file(
         &self,
         path: impl AsRef<SystemPath>,
@@ -201,11 +185,6 @@ impl MemoryFileSystem {
         Ok(())
     }
 
-    /// Writes the files to the file system.
-    ///
-    /// The operation overrides existing files with the same normalized path.
-    ///
-    /// Enclosing directories are automatically created if they don't exist.
     pub fn write_files_all<P, C>(&self, files: impl IntoIterator<Item = (P, C)>) -> Result<()>
     where
         P: AsRef<SystemPath>,
@@ -218,11 +197,6 @@ impl MemoryFileSystem {
         Ok(())
     }
 
-    /// Stores a new file in the file system.
-    ///
-    /// The operation overrides the content for an existing file with the same normalized `path`.
-    ///
-    /// Enclosing directories are automatically created if they don't exist.
     pub fn write_file_all(
         &self,
         path: impl AsRef<SystemPath>,
@@ -237,9 +211,6 @@ impl MemoryFileSystem {
         self.write_file(path, content)
     }
 
-    /// Stores a new virtual file in the file system.
-    ///
-    /// The operation overrides the content for an existing virtual file with the same `path`.
     pub fn write_virtual_file(
         &self,
         path: impl AsRef<SystemVirtualPath>,
@@ -262,10 +233,6 @@ impl MemoryFileSystem {
         }
     }
 
-    /// Returns a builder for walking the directory tree of `path`.
-    ///
-    /// The only files that are ignored when setting `WalkDirectoryBuilder::standard_filters`
-    /// are hidden files (files with a name starting with a `.`).
     pub fn walk_directory(&self, path: impl AsRef<SystemPath>) -> WalkDirectoryBuilder {
         WalkDirectoryBuilder::new(path, MemoryWalker { fs: self.clone() })
     }
@@ -305,9 +272,6 @@ impl MemoryFileSystem {
         }
     }
 
-    /// Sets the last modified timestamp of the file stored at `path` to now.
-    ///
-    /// Creates a new file if the file at `path` doesn't exist.
     pub fn touch(&self, path: impl AsRef<SystemPath>) -> Result<()> {
         let mut by_path = self.inner.by_path.write().unwrap();
         let normalized = self.normalize_path(path.as_ref());
@@ -317,7 +281,6 @@ impl MemoryFileSystem {
         Ok(())
     }
 
-    /// Creates a directory at `path`. All enclosing directories are created if they don't exist.
     pub fn create_directory_all(&self, path: impl AsRef<SystemPath>) -> Result<()> {
         let mut by_path = self.inner.by_path.write().unwrap();
         let normalized = self.normalize_path(path.as_ref());
@@ -325,12 +288,6 @@ impl MemoryFileSystem {
         create_dir_all(&mut by_path, &normalized)
     }
 
-    /// Deletes the directory at `path`.
-    ///
-    /// ## Errors
-    /// * If the directory is not empty
-    /// * The `path` is not a directory
-    /// * The `path` does not exist
     pub fn remove_directory(&self, path: impl AsRef<SystemPath>) -> Result<()> {
         fn remove_directory(fs: &MemoryFileSystem, path: &SystemPath) -> Result<()> {
             let mut by_path = fs.inner.by_path.write().unwrap();
@@ -395,7 +352,6 @@ impl MemoryFileSystem {
         Ok(ReadDirectory::new(collected))
     }
 
-    /// Removes all files and directories except the current working directory.
     pub fn remove_all(&self) {
         self.inner.virtual_files.write().unwrap().clear();
 
@@ -566,7 +522,6 @@ impl IgnoreIncremental for MemoryIgnoreIncremental {
     }
 }
 
-/// Recursively walks a directory in the memory file system.
 #[derive(Debug)]
 struct MemoryWalker {
     fs: MemoryFileSystem,
@@ -709,10 +664,8 @@ impl DirectoryWalker for MemoryWalker {
 
 #[derive(Debug)]
 enum WalkerState {
-    /// An entry path that was directly provided to the walker. Always has depth 0.
     Start { path: SystemPathBuf },
 
-    /// Traverse into the directory with the given path at the given depth.
     Nested { path: SystemPathBuf, depth: usize },
 }
 
@@ -733,9 +686,6 @@ mod tests {
         SystemVirtualPath,
     };
 
-    /// Creates a file system with the given files.
-    ///
-    /// The content of all files will be empty.
     fn with_files<P>(files: impl IntoIterator<Item = P>) -> super::MemoryFileSystem
     where
         P: AsRef<SystemPath>,

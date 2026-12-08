@@ -14,21 +14,21 @@ use crate::codes::Category;
 use crate::rules::odoo::helpers::{in_addon, is_test_path};
 use crate::rules::odoo::model::{field_declarations, field_type};
 
-/// ## What it does
-/// Checks for a secret (a password, an API key, a token, a private key...)
-/// kept in a plain stored `Char` or `Text` column, in a settings field backed
-/// by `config_parameter`, or read or written as an `ir.config_parameter`.
-///
-/// ## Why is this bad?
-/// A plain column or an `ir.config_parameter` is in every backup in clear. The
-/// secret belongs in `credential.credential`, held by a Many2one, with a
-/// computed field of the old name reading it through the vault's use path.
-///
-/// A name about a secret rather than one (`token_type`, `has_api_key`,
-/// `api_key_url`...), a capability minted for a link, a derived value (a hash,
-/// a masked or sealed copy), a feed cursor, a key published on purpose and a
-/// value the module hashes are not reported, nor the fields and parameters
-/// judged one by one not to be secrets.
+#[doc = r#"## What it does
+Checks for a secret (a password, an API key, a token, a private key...)
+kept in a plain stored `Char` or `Text` column, in a settings field backed
+by `config_parameter`, or read or written as an `ir.config_parameter`.
+
+## Why is this bad?
+A plain column or an `ir.config_parameter` is in every backup in clear. The
+secret belongs in `credential.credential`, held by a Many2one, with a
+computed field of the old name reading it through the vault's use path.
+
+A name about a secret rather than one (`token_type`, `has_api_key`,
+`api_key_url`...), a capability minted for a link, a derived value (a hash,
+a masked or sealed copy), a feed cursor, a key published on purpose and a
+value the module hashes are not reported, nor the fields and parameters
+judged one by one not to be secrets."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Security)]
 pub(crate) struct CredentialStorage {
@@ -47,7 +47,6 @@ impl Violation for CredentialStorage {
     }
 }
 
-/// The vault holds its own values; it cannot reference itself.
 const VAULT_MODULE: &str = "credential";
 
 static SECRET: LazyLock<Regex> = LazyLock::new(|| {
@@ -56,46 +55,34 @@ static SECRET: LazyLock<Regex> = LazyLock::new(|| {
     )
     .expect("valid regex")
 });
-/// Handed to browsers on purpose; vaulting one protects nothing.
 static PUBLIC_KEY: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)(public_key|publishable_key|site_key|website_key|client_key)$")
         .expect("valid regex")
 });
-/// An index, a lookup, a keyboard key: not a credential in any sense.
 static NOT_A_KEY: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
         r"(?i)^(cache_key|bucket_key|grouping_key|job_key|period_key|source_key|zip_key|website_form_key|avatar_cache_key|push_to_talk_key|attendance_kiosk_key|identity_key|booking_key)$",
     )
     .expect("valid regex")
 });
-/// Names that are about a secret rather than one.
 static ABOUT: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
         r"(?i)(token_type|_expir|has_|is_|use_|show_|_count|_url|_uri|_header|_name|_id$|_ids$|_state|_status|_method|_type$|_scheme$|_endpoint$)",
     )
     .expect("valid regex")
 });
-/// A capability we mint so a link works; moving it into the vault breaks the URL.
 static SHARE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^(share_token|invite_token|document_token|portal_token|signup_token)$")
         .expect("valid regex")
 });
-/// Computed from a secret, and the point of them is that they are not it; a
-/// sealed value is encrypted under a key the database does not hold in clear.
 static DERIVED: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(_hash|_masked|_fingerprint|_encrypted|_sealed|_plain|_display)$")
         .expect("valid regex")
 });
-/// A cursor the counterparty hands back so the next call resumes a feed.
 static CURSOR: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)(sync_token|page_token|next_token|_cursor)$").expect("valid regex")
 });
 
-/// Decided per field, because the name does not say: identifiers printed on a
-/// document or sent in the clear, and tokens that authorise a visitor to one of
-/// our records rather than us to somebody's API, or that we publish on purpose;
-/// an access.link's nonce is useless without the sealed database secret, and
-/// its hint is four characters of the token.
 const JUDGED_NOT_SECRET: &[&str] = &[
     "account.counterparty_key",
     "approval.subject_key",
@@ -142,10 +129,6 @@ const JUDGED_NOT_SECRET: &[&str] = &[
     "website.google_maps_api_key",
 ];
 
-/// Parameter keys whose name says secret but whose value is not one kept in
-/// clear: switches and lifetimes, a publishable map token, a one-time pairing
-/// token that expires in minutes, a demo-mode sentinel, and the database's HMAC
-/// seed, which `ir.config_parameter` itself seals at rest.
 const JUDGED_PARAMETERS_NOT_SECRET: &[&str] = &[
     "auth_signup.reset_password",
     "database.secret",
@@ -159,7 +142,6 @@ const JUDGED_PARAMETERS_NOT_SECRET: &[&str] = &[
     "web_map.token_map_box",
 ];
 
-/// The module of a path: the directory after its last `/addons/`.
 fn module_of(path: &str) -> Option<&str> {
     let (_, tail) = path.rsplit_once("/addons/")?;
     Some(tail.split('/').next().unwrap_or(tail))
@@ -177,7 +159,6 @@ fn looks_secret(module: &str, name: &str, hashed: &FxHashSet<&str>) -> bool {
         && !JUDGED_NOT_SECRET.contains(&format!("{module}.{name}").as_str())
 }
 
-/// The keywords of a call as a dict reads them: the last of a repeated name wins.
 fn keyword<'a>(call: &'a ast::ExprCall, name: &str) -> Option<&'a Expr> {
     call.arguments
         .keywords
@@ -212,8 +193,6 @@ impl<'a> Visitor<'a> for HashCall {
     }
 }
 
-/// The names the module assigns a `.hash(...)` result to, the classes of the
-/// module, and its parameter reads and writes.
 #[derive(Default)]
 struct Module<'a> {
     hashed: FxHashSet<&'a str>,
@@ -254,7 +233,6 @@ impl<'a> Visitor<'a> for Module<'a> {
     }
 }
 
-/// E8520
 pub(crate) fn credential_storage(checker: &Checker, suite: &Suite) {
     let path = checker.path();
     if !in_addon(path) || is_test_path(path) {

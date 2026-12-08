@@ -1,91 +1,3 @@
-//! Constraints under which type properties hold
-//!
-//! For "concrete" types (which contain no type variables), type properties like assignability have
-//! simple answers: one type is either assignable to another type, or it isn't. (The _rules_ for
-//! comparing two particular concrete types can be rather complex, but the _answer_ is a simple
-//! "yes" or "no".)
-//!
-//! These properties are more complex when type variables are involved, because there are (usually)
-//! many different concrete types that a typevar can be specialized to, and the type property might
-//! hold for some specializations, but not for others. That means that for types that include
-//! typevars, "Is this type assignable to another?" no longer makes sense as a question. The better
-//! question is: "Under what constraints is this type assignable to another?".
-//!
-//! This module provides the machinery for representing the "under what constraints" part of that
-//! question.
-//!
-//! An individual constraint restricts the specialization of a single typevar to be within a
-//! particular lower and upper bound. (A type is within a lower and upper bound if it is a
-//! supertype of the lower bound and a subtype of the upper bound.) You can then build up more
-//! complex constraint sets using union, intersection, and negation operations. We use a ternary
-//! decision diagram (TDD), as described in §11.2 of [Duboc's thesis][duboc], to represent a
-//! constraint set.
-//!
-//! A TDD is an extension of a binary decision diagram (BDD). Each interior node has three
-//! outgoing edges instead of two:
-//!
-//! - `if_true`: taken when the constraint holds (called `C` by Duboc)
-//! - `if_uncertain`: included regardless of the constraint's truth value (`U`)
-//! - `if_false`: taken when the constraint does not hold (`D`)
-//!
-//! BDD and TDD nodes can be considered "if-then-else" or ternary operators:
-//!
-//! ```text
-//! [BDD]  n? T: F    = (n ∧ T) ∨ (¬n ∧ F)
-//! [TDD]  n? C: U: D = (n ∧ C) ∨ U ∨ (¬n ∧ D)
-//! ```
-//!
-//! The key benefit of TDDs over BDDs is that unions are more efficient. When computing the union
-//! of two TDDs with different root constraints, the second operand is "parked" in the uncertain
-//! branch rather than duplicated into both the true and false branches. This avoids an
-//! exponential blowup in diagram size that can occur when OR-ing together many constraint sets
-//! (e.g., when inferring specializations for overloaded callables).
-//!
-//! When `if_uncertain` is `ALWAYS_FALSE` everywhere, the TDD degenerates to a standard BDD, and
-//! all operations have zero overhead compared to the binary case.
-//!
-//! NOTE: This module is currently in a transitional state. We've added the BDD [`ConstraintSet`]
-//! representation, and updated all of our property checks to build up a constraint set and then
-//! check whether it is ever or always satisfiable, as appropriate. We are not yet inferring
-//! specializations from those constraints.
-//!
-//! ### Examples
-//!
-//! For instance, in the following Python code:
-//!
-//! ```py
-//! class A: ...
-//! class B(A): ...
-//!
-//! def _[T: B](t: T) -> None: ...
-//! def _[U: (int, str)](u: U) -> None: ...
-//! ```
-//!
-//! The typevar `T` has an upper bound of `B`, which would translate into the constraint `T ≤ B`.
-//! (A missing lower bound is logically materialized as `Never`, since every type is a supertype of
-//! `Never`. Similarly, a missing upper bound is logically materialized as `object`.) The `T ≤ B`
-//! part expresses that the type can specialize to any type that is a subtype of B.
-//!
-//! The typevar `U` is constrained to be either `int` or `str`, which would translate into the
-//! constraint `(int ≤ T ≤ int) ∪ (str ≤ T ≤ str)`. When the lower and upper bounds are the same,
-//! the constraint says that the typevar must specialize to that _exact_ type, not to a subtype or
-//! supertype of it.
-//!
-//! ### Tracing
-//!
-//! This module is instrumented with debug- and trace-level `tracing` messages. You can set the
-//! `TY_LOG` environment variable to see this output when testing locally. `tracing` log messages
-//! typically have a `target` field, which is the name of the module the message appears in — in
-//! this case, `ty_python_semantic::types::constraints`. We add additional detail to these targets,
-//! in case you only want to debug parts of the implementation. For instance, if you want to debug
-//! how we construct sequent maps, you could use
-//!
-//! ```sh
-//! env TY_LOG=ty_python_semantic::types::constraints::SequentMap=trace ty check ...
-//! ```
-//!
-//! [duboc]: https://gldubc.github.io/#thesis
-
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::cmp::Ordering;
@@ -132,10 +44,7 @@ use solutions::{Polarity, SolutionWalker};
 pub(crate) use variables::ConstraintProvenance;
 use variables::{AtomicConstraint, Constraint, UnspecializedTypeVarPolicy};
 
-/// An extension trait for building constraint sets from [`Option`] values.
 pub(crate) trait OptionConstraintsExtension<T> {
-    /// Returns a constraint set that is always satisfiable if the option is `None`; otherwise
-    /// applies a function to determine under what constraints the value inside of it holds.
     fn when_none_or<'db, 'c>(
         self,
         db: &'db dyn Db,
@@ -143,8 +52,6 @@ pub(crate) trait OptionConstraintsExtension<T> {
         f: impl FnOnce(T) -> ConstraintSet<'db, 'c>,
     ) -> ConstraintSet<'db, 'c>;
 
-    /// Returns a constraint set that is never satisfiable if the option is `None`; otherwise
-    /// applies a function to determine under what constraints the value inside of it holds.
     fn when_some_and<'db, 'c>(
         self,
         db: &'db dyn Db,
@@ -179,13 +86,7 @@ impl<T> OptionConstraintsExtension<T> for Option<T> {
     }
 }
 
-/// An extension trait for building constraint sets from an [`Iterator`].
 pub(crate) trait IteratorConstraintsExtension<T> {
-    /// Returns the constraints under which any element of the iterator holds.
-    ///
-    /// This method short-circuits; if we encounter any element that
-    /// [`is_trivially_always_satisfied`][ConstraintSet::is_trivially_always_satisfied], then the
-    /// overall result must be as well, and we stop consuming elements from the iterator.
     fn when_any<'db, 'c>(
         self,
         db: &'db dyn Db,
@@ -193,11 +94,6 @@ pub(crate) trait IteratorConstraintsExtension<T> {
         f: impl FnMut(T) -> ConstraintSet<'db, 'c>,
     ) -> ConstraintSet<'db, 'c>;
 
-    /// Returns the constraints under which every element of the iterator holds.
-    ///
-    /// This method short-circuits; if we encounter any element that
-    /// [`is_trivially_never_satisfied`][ConstraintSet::is_trivially_never_satisfied], then the
-    /// overall result must be as well, and we stop consuming elements from the iterator.
     fn when_all<'db, 'c>(
         self,
         db: &'db dyn Db,
@@ -245,17 +141,6 @@ where
     }
 }
 
-/// An owned copy of a [`ConstraintSet`]. Unlike [`ConstraintSet`], this type owns the storage
-/// arenas that hold its BDD.
-///
-/// Owned constraint sets are immutable snapshots of a builder's arenas. They are used by
-/// Salsa-cached relation queries, and by the
-/// [`InternedConstraintSet`][crate::types::InternedConstraintSet] wrapper that lets us create and
-/// operate on constraint sets in mdtests.
-///
-/// Note that you cannot interrogate an owned constraint set directly. Instead, use
-/// [`query`][OwnedConstraintSet::query] to query it in a builder with matching arenas, or
-/// [`load`][ConstraintSetBuilder::load] to remap it into an existing builder.
 #[derive(Clone, Debug, Eq, Hash, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub struct OwnedConstraintSet<'db> {
     node: NodeId,
@@ -274,8 +159,6 @@ struct OwnedConstraintSetInner<'db> {
     node_indices: RankBitBox,
     supports: Box<[Support]>,
     support_indices: RankBitBox,
-    /// A dense, canonical source-order tree whose IDs are independent of sidecar construction
-    /// history.
     source_orders: Box<[SourceOrder]>,
 }
 
@@ -298,26 +181,14 @@ impl<'db> OwnedConstraintSet<'db> {
         }
     }
 
-    /// Returns `true` if this constraint set's root is the `always` terminal.
-    ///
-    /// This is only a cheap sufficient check. A nonterminal constraint set can also be always
-    /// satisfied, so `false` does not prove that the set is not always satisfied. Call
-    /// [`ConstraintSet::is_always_satisfied`] through [`Self::query`] when false negatives are not
-    /// acceptable.
     pub(crate) fn is_trivially_always_satisfied(&self) -> bool {
         self.node == ALWAYS_TRUE
     }
 
-    /// Returns `true` if this constraint set's root is not a terminal.
     pub(super) fn is_nontrivial(&self) -> bool {
         !self.node.is_terminal()
     }
 
-    /// Loads this constraint set into a new builder, invokes a callback with that builder, and
-    /// returns the result.
-    ///
-    /// This is more efficient than [`ConstraintSetBuilder::load`] when this is the only set you
-    /// need to load into the new builder.
     pub(crate) fn query<F, R>(&self, f: F) -> R
     where
         F: for<'c> FnOnce(&'c ConstraintSetBuilder<'db>, ConstraintSet<'db, 'c>) -> R,
@@ -333,11 +204,6 @@ impl<'db> OwnedConstraintSet<'db> {
         f(&builder, set)
     }
 
-    /// Returns the typevars and stored bound types still reachable from the decision diagram.
-    ///
-    /// Source ordering can retain constraints that are no longer in the diagram, but their type
-    /// variables must not participate in semantic walks or callable freshening.
-    /// Synthetic defaults are not stored types and must not affect these walks either.
     pub(crate) fn types(&self) -> impl Iterator<Item = Type<'db>> + '_ {
         self.inner.iter().flat_map(|inner| {
             inner
@@ -384,29 +250,14 @@ impl OwnedConstraintSetInner<'_> {
     }
 }
 
-/// A set of constraints under which a type property holds.
-///
-/// This is called a "set of constraint sets", and denoted _𝒮_, in [[POPL2015][]].
-///
-/// The underlying representation tracks the order that individual constraints are added to the
-/// constraint set, which typically tracks when they appear in the underlying Python source. For
-/// this to work, you should ensure that you call "combining" operators like [`and`][Self::and] and
-/// [`or`][Self::or] in a consistent order.
-///
-/// [POPL2015]: https://doi.org/10.1145/2676726.2676991
 #[derive(Clone, Copy)]
 pub struct ConstraintSet<'db, 'c> {
-    /// The BDD representing this constraint set
     node: NodeId,
 
-    /// The source ordering of the constraints in this constraint set. Will be `None` for terminal
-    /// nodes.
     source_order: Option<SourceOrderId>,
 
-    /// A reference to the builder that holds the storage for this constraint set's BDD
     builder: &'c ConstraintSetBuilder<'db>,
 
-    /// Ensures that the `'c` lifetime is invariant
     _invariant: PhantomData<fn(&'c ()) -> &'c ()>,
 }
 
@@ -440,7 +291,6 @@ impl<'db, 'c> ConstraintSet<'db, 'c> {
         }
     }
 
-    /// Returns a constraint set that constrains a typevar to an explicit range of types.
     pub(crate) fn constrain_typevar(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -467,7 +317,6 @@ impl<'db, 'c> ConstraintSet<'db, 'c> {
         Self::from_node(builder, node, source_order)
     }
 
-    /// Returns a constraint set that constrains a typevar to be a supertype of `lower`.
     pub(crate) fn constrain_typevar_lower_bound(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -482,7 +331,6 @@ impl<'db, 'c> ConstraintSet<'db, 'c> {
         Self::from_node(builder, node, source_order)
     }
 
-    /// Returns a constraint set that constrains a typevar to be a subtype of `upper`.
     pub(crate) fn constrain_typevar_upper_bound(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -497,7 +345,6 @@ impl<'db, 'c> ConstraintSet<'db, 'c> {
         Self::from_node(builder, node, source_order)
     }
 
-    /// Returns a constraint set that constrains a typevar to be equivalent to `bound`.
     pub(crate) fn constrain_typevar_equivalence_bound(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -514,16 +361,11 @@ impl<'db, 'c> ConstraintSet<'db, 'c> {
         Self::from_node(builder, node, source_order)
     }
 
-    /// Verifies that this constraint set was created by `builder`
     #[track_caller]
     fn verify_builder(self, builder: &'c ConstraintSetBuilder<'db>) {
         debug_assert!(std::ptr::eq(self.builder, builder));
     }
 
-    /// Returns whether this constraint set never holds, without checking the type variables'
-    /// declared bounds or constraints. Use [`Self::has_no_valid_solutions`] to include those.
-    ///
-    /// Checks for conflicting inferred bounds on the variables in `inferable`.
     pub(crate) fn is_never_satisfied(
         self,
         db: &'db dyn Db,
@@ -535,8 +377,6 @@ impl<'db, 'c> ConstraintSet<'db, 'c> {
             .is_never_satisfied(db, env, &mut storage, inferable, self.source_order)
     }
 
-    /// Like [`Self::is_never_satisfied`], but returns `None` if the default solution budget is
-    /// exhausted before the result is known.
     pub(super) fn is_never_satisfied_bounded(
         self,
         db: &'db dyn Db,
@@ -561,15 +401,6 @@ impl<'db, 'c> ConstraintSet<'db, 'c> {
             .continue_value()
     }
 
-    /// Returns whether no specialization satisfying the type variables' upper bounds and
-    /// constraints can satisfy this constraint set.
-    ///
-    /// Unlike [`Self::is_never_satisfied`], this validates solutions against the type variables'
-    /// upper bounds and constraints. For example, `T = int` is not contradictory by itself, but has
-    /// no valid solution if `T` has an upper bound of `str`.
-    ///
-    /// If the solver reaches its computation limit, we do not know whether a valid solution exists.
-    /// This returns `false` in that case: stopping the search is not proof that there is no solution.
     pub(crate) fn has_no_valid_solutions(
         self,
         db: &'db dyn Db,
@@ -593,17 +424,10 @@ impl<'db, 'c> ConstraintSet<'db, 'c> {
         )
     }
 
-    /// Returns whether this constraint set is the `never` terminal.
-    ///
-    /// A nonterminal constraint set can also never be satisfied, so `false` does not prove that
-    /// the set is satisfiable. Use [`Self::is_never_satisfied`] when false negatives are not
-    /// acceptable.
     pub(crate) fn is_trivially_never_satisfied(self) -> bool {
         self.node == ALWAYS_FALSE
     }
 
-    /// Returns whether this constraint set always holds, by checking that its negation is never
-    /// satisfied with the given inferable type variables.
     #[inline]
     pub(crate) fn is_always_satisfied(
         self,
@@ -616,8 +440,6 @@ impl<'db, 'c> ConstraintSet<'db, 'c> {
             .is_always_satisfied(db, env, &mut storage, inferable, self.source_order)
     }
 
-    /// Like [`Self::is_always_satisfied`], but returns `None` if the default solution budget is
-    /// exhausted before the result is known.
     pub(super) fn is_always_satisfied_bounded(
         self,
         db: &'db dyn Db,
@@ -642,16 +464,10 @@ impl<'db, 'c> ConstraintSet<'db, 'c> {
             .continue_value()
     }
 
-    /// Returns whether this constraint set is the `always` terminal.
-    ///
-    /// A nonterminal constraint set can also always be satisfied, so `false` does not prove that
-    /// the set is not always satisfied. Use [`Self::is_always_satisfied`] when false negatives are
-    /// not acceptable.
     pub(crate) fn is_trivially_always_satisfied(self) -> bool {
         self.node == ALWAYS_TRUE
     }
 
-    /// Returns whether this constraint set mentions the given type-variable identity.
     pub(super) fn mentions_typevar(self, typevar: BoundTypeVarInstance<'db>) -> bool {
         let storage = self.builder.storage.borrow();
         storage
@@ -659,8 +475,6 @@ impl<'db, 'c> ConstraintSet<'db, 'c> {
             .is_some_and(|support| support.iter().any(|id| storage.typevar_data(id) == typevar))
     }
 
-    /// Returns the constraints under which `lhs` is a subtype of `rhs`, assuming that the
-    /// constraints in this constraint set hold.
     pub(crate) fn implies_subtype_of(
         self,
         db: &'db dyn Db,
@@ -674,9 +488,6 @@ impl<'db, 'c> ConstraintSet<'db, 'c> {
         self.implies(db, builder, || when)
     }
 
-    /// Updates this constraint set to hold the union of itself and another constraint set.
-    ///
-    /// In the result's source order, `self` will appear before `other`.
     pub(crate) fn union(
         &mut self,
         _db: &'db dyn Db,
@@ -690,9 +501,6 @@ impl<'db, 'c> ConstraintSet<'db, 'c> {
         *self
     }
 
-    /// Updates this constraint set to hold the intersection of itself and another constraint set.
-    ///
-    /// In the result's source order, `self` will appear before `other`.
     pub(crate) fn intersect(
         &mut self,
         _db: &'db dyn Db,
@@ -706,18 +514,12 @@ impl<'db, 'c> ConstraintSet<'db, 'c> {
         *self
     }
 
-    /// Returns the negation of this constraint set.
     pub(crate) fn negate(self, _db: &'db dyn Db, builder: &'c ConstraintSetBuilder<'db>) -> Self {
         self.verify_builder(builder);
         let mut storage = builder.storage.borrow_mut();
         Self::from_node(builder, self.node.negate(&mut storage), self.source_order)
     }
 
-    /// Returns the intersection of this constraint set and another. The other constraint set is
-    /// provided as a thunk, to implement short-circuiting: the thunk is not forced if the
-    /// constraint set is already saturated.
-    ///
-    /// In the result's source order, `self` will appear before `other`.
     #[inline]
     pub(crate) fn and(
         mut self,
@@ -734,11 +536,6 @@ impl<'db, 'c> ConstraintSet<'db, 'c> {
         self
     }
 
-    /// Returns the union of this constraint set and another. The other constraint set is provided
-    /// as a thunk, to implement short-circuiting: the thunk is not forced if the constraint set is
-    /// already saturated.
-    ///
-    /// In the result's source order, `self` will appear before `other`.
     pub(crate) fn or(
         mut self,
         db: &'db dyn Db,
@@ -754,9 +551,6 @@ impl<'db, 'c> ConstraintSet<'db, 'c> {
         self
     }
 
-    /// Returns a constraint set encoding that this constraint set implies another.
-    ///
-    /// In the result's source order, `self` will appear before `other`.
     pub(crate) fn implies(
         self,
         db: &'db dyn Db,
@@ -766,9 +560,6 @@ impl<'db, 'c> ConstraintSet<'db, 'c> {
         self.negate(db, builder).or(db, builder, other)
     }
 
-    /// Returns a constraint set encoding that this constraint set is equivalent to another.
-    ///
-    /// In the result's source order, `self` will appear before `other`.
     pub(crate) fn iff(
         self,
         _db: &'db dyn Db,
@@ -782,7 +573,6 @@ impl<'db, 'c> ConstraintSet<'db, 'c> {
         Self::from_node(builder, node, source_order)
     }
 
-    /// Returns whether the two constraint sets hold for exactly the same assignments.
     pub(super) fn is_equivalent_to(
         self,
         db: &'db dyn Db,
@@ -798,10 +588,6 @@ impl<'db, 'c> ConstraintSet<'db, 'c> {
         self.node == other.node || (is_subset(self, other) && is_subset(other, self))
     }
 
-    /// Reduces the set of inferable typevars for this constraint set. You provide the typevars that
-    /// were inferable when this constraint set was created, and which should be abstracted away.
-    /// Those typevars will be removed from the constraint set, and the constraint set will return
-    /// true whenever there was _any_ specialization of those typevars that returned true before.
     pub(crate) fn reduce_inferable(
         self,
         db: &'db dyn Db,
@@ -852,7 +638,6 @@ impl<'db, 'c> ConstraintSet<'db, 'c> {
         Self::from_node(builder, node, source_order)
     }
 
-    /// Applies a type mapping to every constraint in this constraint set.
     pub(crate) fn apply_type_mapping_impl(
         self,
         db: &'db dyn Db,
@@ -946,17 +731,6 @@ impl<'db, 'c> ConstraintSet<'db, 'c> {
         )
     }
 
-    /// Universally abstracts constraints involving the given type variables from this TDD.
-    ///
-    /// This is the Boolean dual of [`Self::reduce_inferable`]. Declared type variable bounds and
-    /// constraints are not applied implicitly, and must be encoded as implications in the input
-    /// constraint set.
-    ///
-    /// # Preconditions
-    ///
-    /// An atomic constraint must not relate a removed type variable to one that remains in the
-    /// result. Callers that need type-level quantification must project those relationships before
-    /// calling this method.
     pub(crate) fn for_all(
         self,
         db: &'db dyn Db,
@@ -1011,26 +785,6 @@ impl Debug for ConstraintSet<'_, '_> {
     }
 }
 
-/// Holds the storage for the BDD structure of a related collection of constraint sets.
-///
-/// This is usually passed around by shared reference to avoid convoluted APIs that thread mutable
-/// references to the builder back and forth.
-///
-/// All of our BDD algorithms rely heavily on interning and memoization, for both correctness and
-/// efficiency. These caches are only unique within the context of a particular builder. We do not
-/// cache globally across the entire ty process. (The main reason is to avoid any dependencies on
-/// the particular order in which files or expressions are visited during type checking. A minor
-/// additional benefit is that the builder does not need to be thread-safe or impl [`Sync`].)
-///
-/// Most core type inference algorithms create a builder, create one or more constraint sets in the
-/// builder, interrogate those constraint sets, and then throw the builder away.
-///
-/// TODO: We are considering creating a single builder in `TypeInferenceBuilder` that would be
-/// shared across an entire inference region. That would give us even more sharing opportunities,
-/// which could be highly impactful, since it's likely that there will be types and constraints
-/// that are repeated within a region. It should still give us the stability that we need, because
-/// once we determine that we need _something_ from an inference regions, we always infer _all_ of
-/// the definitions and expressions in that region, in a stable order.
 #[derive(Default)]
 pub(crate) struct ConstraintSetBuilder<'db> {
     storage: RefCell<ConstraintSetStorage<'db>>,
@@ -1040,62 +794,30 @@ type ExistsCacheKey<'db> = (NodeId, TypeVarSet<'db>, Option<SourceOrderId>);
 
 #[derive(Debug, Default)]
 struct ConstraintSetStorage<'db> {
-    /// Compacted owned storage overlaid onto this builder. This is used by
-    /// [`OwnedConstraintSet::query`] to create a [`ConstraintSetBuilder`] that is initially a
-    /// read-only view of the owned constraint set's storage.
-    ///
-    /// IDs below the overlay split points are looked up in this storage; newly interned entries
-    /// are stored in the dense local arenas below.
     compacted: Option<Arc<OwnedConstraintSetInner<'db>>>,
 
-    /// Constraints are the variables of our BDD. They are interned to give them a space-efficient
-    /// identity. Constraints are added to this arena as they are encountered when constructing
-    /// constraint sets. The ordering within the arena defines the BDD variable ordering in our BDD
-    /// structures.
     constraints: IndexVec<ConstraintId, Constraint<'db>>,
 
-    /// Typevars are interned so that they have a stable ordering within this builder, which does
-    /// not depend on their salsa IDs. (The salsa IDs are not stable, since each typevar can be
-    /// used (possibly indirectly) in expressions in different files, and there are no guarantees
-    /// about the order or the speed that we process each file.)
-    ///
-    /// The ordering of typevars within this arena defines which typevars can be the lower/upper
-    /// bounds of another (e.g., whether we encode `T ≤ U` as `Never ≤ T ≤ U` or `T ≤ U ≤ object`).
     typevars: IndexVec<TypeVarId, BoundTypeVarInstance<'db>>,
 
-    /// The BDD nodes that appear in any of the constraint sets constructed in this builder.
     nodes: IndexVec<NodeId, InteriorNodeData>,
 
     supports: IndexVec<SupportId, Support>,
     constraint_supports: IndexVec<ConstraintId, SupportId>,
     node_supports: IndexVec<NodeId, SupportId>,
 
-    /// Encodes an ordering on the constraints in a constraint set, which is based on the order
-    /// that the constraints (or more accurately, the Python expressions they're derived from)
-    /// appear in the source code. This ensures that any union and intersections types that appear
-    /// in solutions are constructed in a stable (and source-consistent) order.
-    ///
-    /// This is encoded as an interned binary DAG over [`ConstraintId`]s. The first occurrence of
-    /// each constraint in a left-first traversal defines the ordering.
     source_orders: IndexVec<SourceOrderId, SourceOrder>,
 
     constraint_cache: FxHashMap<Constraint<'db>, ConstraintId>,
     typevar_cache: FxHashMap<BoundTypeVarIdentity<'db>, TypeVarId>,
     node_cache: FxHashMap<InteriorNodeData, NodeId>,
-    /// Avoid repeatedly walking deep constraint bounds without imposing Salsa-query overhead on
-    /// the many shallow bounds that are cheap to walk once.
     constraint_bound_depth_cache: FxHashMap<AtomicConstraintId, (u16, u16)>,
     source_order_cache: FxHashMap<SourceOrder, SourceOrderId>,
-    /// Only caches completed top-level results. Recursive results depend on active path
-    /// assignments and must not use this cache. A BDD's satisfiability does not depend on the
-    /// source order used to traverse it.
     never_satisfied_cache: FxHashMap<(NodeId, TypeVarSet<'db>), bool>,
 
     negate_cache: FxHashMap<NodeId, NodeId>,
     or_cache: FxHashMap<(NodeId, NodeId), NodeId>,
     and_cache: FxHashMap<(NodeId, NodeId), NodeId>,
-    /// Existential abstraction derives new constraints in source order and returns their
-    /// source-order sidecar, so distinct orderings of the same BDD must not share a cache entry.
     exists_cache: FxHashMap<ExistsCacheKey<'db>, (NodeId, Option<SourceOrderId>)>,
 }
 
@@ -1189,9 +911,6 @@ impl<'db> ConstraintSetBuilder<'db> {
         Self::default()
     }
 
-    /// Creates an [`OwnedConstraintSet`], consuming this builder in the process. You provide a
-    /// callback that constructs a [`ConstraintSet`]. We then package that constraint set up with
-    /// the storage arenas from this builder.
     pub(crate) fn into_owned(
         self,
         f: impl for<'c> FnOnce(&'c Self) -> ConstraintSet<'db, 'c>,
@@ -1215,16 +934,6 @@ impl<'db> ConstraintSetBuilder<'db> {
         OwnedConstraintSetBuilder::build(storage, root, source_order)
     }
 
-    /// Loads an [`OwnedConstraintSet`] into this builder.
-    ///
-    /// The BDD structure inside a builder depends on the ordering of constraints and typevars in
-    /// the builder's arenas. (The constraint ordering defines the BDD variable ordering, while the
-    /// typevar ordering defines which typevars can be lower/upper bounds of other typevars.) There
-    /// is no guarantee that the `OwnedConstraintSet` and this builder have consistent orderings,
-    /// so we have to just reload everything, standardizing on _this_ builder's orderings. That's
-    /// not the quickest thing in the world, but that is usually an acceptable tradeoff. Prefer
-    /// `OwnedConstraintSet::query` when you only need to query a single owned set, since that
-    /// avoids remapping and preserves the original TDD structure.
     pub(crate) fn load<'c>(
         &'c self,
         db: &'db dyn Db,
@@ -1236,7 +945,6 @@ impl<'db> ConstraintSetBuilder<'db> {
         ConstraintSet::from_node(self, node, source_order)
     }
 
-    /// Loads an owned constraint set, replacing the provenance of every constraint.
     pub(crate) fn load_with_provenance<'c>(
         &'c self,
         db: &'db dyn Db,
@@ -1251,7 +959,6 @@ impl<'db> ConstraintSetBuilder<'db> {
 }
 
 impl<'db> ConstraintSetStorage<'db> {
-    /// Interns a single typevar, giving it a stable order in this builder
     fn intern_typevar(&mut self, db: &'db dyn Db, typevar: BoundTypeVarInstance<'db>) -> TypeVarId {
         self.ensure_overlay_identity_caches();
         self.ensure_overlay_typevar_identity_cache(db);
@@ -1265,7 +972,6 @@ impl<'db> ConstraintSetStorage<'db> {
         id
     }
 
-    /// Interns the free type variables in a constraint bound in a stable order.
     fn intern_mentioned_typevars_in_type(
         &mut self,
         db: &'db dyn Db,
@@ -1280,7 +986,6 @@ impl<'db> ConstraintSetStorage<'db> {
         }
     }
 
-    /// Interns all of the typevars mentioned in a constraint in a stable order.
     fn intern_constraint_typevars(
         &mut self,
         db: &'db dyn Db,
@@ -1434,8 +1139,6 @@ impl<'db> ConstraintSetStorage<'db> {
         id
     }
 
-    /// Repeating a source-order tree cannot change the first occurrence of any constraint, so
-    /// combining identical trees must reuse their existing sidecar.
     fn ordered_source_order(
         &mut self,
         left: Option<SourceOrderId>,
@@ -1578,7 +1281,6 @@ impl<'db> ConstraintSetStorage<'db> {
             .map(|support| self.support_data(support))
     }
 
-    /// Loads an [`OwnedConstraintSet`] into this storage.
     fn load(
         &mut self,
         db: &'db dyn Db,
@@ -1683,15 +1385,6 @@ impl<'db> ConstraintSetStorage<'db> {
 }
 
 impl<'db> BoundTypeVarInstance<'db> {
-    /// Returns whether this typevar can be the lower or upper bound of another typevar in a
-    /// constraint set.
-    ///
-    /// We enforce an (arbitrary) ordering on typevars, and ensure that the bounds of a constraint
-    /// are "later" according to that order than the typevar being constrained. Having an order
-    /// ensures that we can build up transitive relationships between constraints without incurring
-    /// any cycles. This particular ordering plays nicely with how we are ordering constraints
-    /// within a BDD — it means that if a typevar has another typevar as a bound, all of the
-    /// constraints that apply to the bound will appear lower in the BDD.
     fn can_be_bound_for(
         self,
         db: &'db dyn Db,
@@ -1703,17 +1396,6 @@ impl<'db> BoundTypeVarInstance<'db> {
     }
 }
 
-/// Optionally applies a transformation to the orderings that we use to compare builder-local
-/// typevar and constraint IDs, and to canonicalize
-/// [`TypeVarEquivalenceBound`][variables::TypeVarEquivalenceBound]s. This lets us exercise
-/// different BDD variable orderings, among other things.
-///
-/// Under normal operation, the orderings won't be modified, and we will construct BDDs based on
-/// the (builder-local) source order that we encounter typevars and constraints.
-///
-/// Our results _shouldn't_ depend on the BDD variable ordering that we choose. You can use the
-/// `TY_CONSTRAINT_SET_ORDER` environment variable to artificially choose different permutations of
-/// the "natural" variable orderings, to ensure that results are consistent.
 fn wobble_index(index: u64) -> u64 {
     #[derive(Clone, Copy)]
     enum Order {
@@ -1742,12 +1424,10 @@ fn wobble_index(index: u64) -> u64 {
     }
 }
 
-/// The index of a bound typevar within a [`ConstraintSetStorage`].
 #[newtype_index]
 #[derive(Ord, PartialOrd, get_size2::GetSize)]
 pub struct TypeVarId;
 
-/// The index of an individual constraint (i.e. a BDD variable) within a [`ConstraintSetStorage`].
 #[newtype_index]
 #[derive(get_size2::GetSize)]
 pub struct ConstraintId;
@@ -1771,7 +1451,6 @@ impl ConstraintId {
     }
 }
 
-/// A [`ConstraintId`] that we have verified refers to an atomic constraint.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, get_size2::GetSize)]
 struct AtomicConstraintId(ConstraintId);
 
@@ -1807,26 +1486,12 @@ impl Idx for AtomicConstraintId {
 #[derive(get_size2::GetSize)]
 struct SourceOrderId;
 
-/// The nodes of the DAG that defines source ordering for a constraint set.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 enum SourceOrder {
     Ordered(SourceOrderId, SourceOrderId),
     AtomicConstraint(AtomicConstraintId),
 }
 
-/// A factored conjunction of upper-bound clauses accumulated for one typevar.
-///
-/// Each clause is stored along with its provenance. Clauses may be unions, keeping bounds such as
-/// `(A | B) & (C | D)` factored rather than distributing them into the DNF representation used by
-/// [`Type`].
-///
-/// The absence of validity bounds represents an unconstrained validity upper bound of `object`.
-/// This avoids allocating or checking the intersection identity on every path. An explicit
-/// evidence bound of `object` remains meaningful.
-///
-/// Redundant clauses are retained to preserve evidence even when a validity restriction is
-/// stronger. Consumers that require one effective bound can recover it with
-/// [`UpperBound::as_single_bound`] without eagerly expanding intersections of unions.
 #[derive(Clone, Debug, Default, Eq, Hash, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 struct UpperBound<'db> {
     clauses: FxOrderSet<(ConstraintProvenance, Type<'db>)>,
@@ -1838,7 +1503,6 @@ impl<'db> UpperBound<'db> {
         Self::default()
     }
 
-    /// Creates an upper bound from one explicit evidence clause.
     fn from_clause(clause: Type<'db>) -> Self {
         let mut upper = Self::default();
         upper.add_clause(ConstraintProvenance::INFERRED, clause);
@@ -1886,13 +1550,6 @@ impl<'db> UpperBound<'db> {
         self.iter_evidence(source).next().is_some()
     }
 
-    /// Returns an existing upper-bound clause if every other clause is redundant with it.
-    ///
-    /// This preserves constrained type variables without distributing unions: expanding
-    /// `S & (int | str)` into `(S & int) | (S & str)` would otherwise lose `S` as the single
-    /// effective bound. Returns `None` instead of materializing intersections when no existing
-    /// clause dominates the others. An unconstrained validity bound remains distinct from an
-    /// explicit evidence bound of `object`.
     fn as_single_bound(&self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Option<Type<'db>> {
         let mut clauses = self.iter_clauses(EvidenceSource::All).peekable();
         if clauses.peek().is_none() {
@@ -1953,7 +1610,6 @@ impl<'db> UpperBound<'db> {
             .all(|clause| ty.is_constraint_set_assignable_to(db, env, clause))
     }
 
-    /// Returns the constraints under which `lower` is assignable to every stored upper clause.
     fn when_satisfied_by(
         &self,
         db: &'db dyn Db,
@@ -1977,11 +1633,6 @@ impl<'db> UpperBound<'db> {
     }
 }
 
-/// Returns the maximum constructor depth of `ty` and the maximum nesting depth of any typevar that
-/// it contains.
-///
-/// Atomic types and bare typevars have constructor depth zero. The typevar depth is `0` if `ty`
-/// does not contain any typevars.
 fn max_constructor_and_typevar_depth<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -2072,29 +1723,6 @@ impl ConstraintId {
         Assignment::Unconstrained(self)
     }
 
-    /// Defines the ordering of the variables in a constraint set BDD.
-    ///
-    /// If we only care about _correctness_, we can choose any ordering that we want, as long as
-    /// it's consistent. However, different orderings can have very different _performance_
-    /// characteristics. Many BDD libraries attempt to reorder variables on the fly while building
-    /// and working with BDDs. We don't do that, but we have tried to make some simple choices that
-    /// have clear wins.
-    ///
-    /// In particular, we use the order that constraints are added to this builder. This gives us
-    /// an ordering that is stable across runs, and which is not influenced by when and how quickly
-    /// we analyze the other files in the project.
-    ///
-    /// As an optimization, we also _reverse_ this ordering, so that constraints that appear
-    /// earlier in the arena appear "lower" (closer to the terminal nodes) in the BDD. Since we
-    /// build up BDDs by combining smaller BDDs (which will have been constructed from expressions
-    /// earlier in the source), this tends to minimize the amount of "node shuffling" that we have
-    /// to do when combining BDDs.
-    ///
-    /// Previously, we tried to be more clever — for instance, by comparing the typevars of each
-    /// constraint first, in an attempt to keep all of the constraints for a single typevar
-    /// adjacent in the BDD structure. However, this proved to be counterproductive; we've found
-    /// empirically that we get smaller BDDs with an ordering that is more aligned with source
-    /// order.
     fn ordering(self) -> impl Ord {
         std::cmp::Reverse(wobble_index(self.index() as u64))
     }
@@ -2109,39 +1737,11 @@ impl ConstraintId {
     }
 }
 
-/// The index of a BDD node within a [`ConstraintSetBuilder`].
-///
-/// The "variables" of a constraint set BDD are individual constraints, represented by an interned
-/// [`Constraint`].
-///
-/// Terminal nodes (`false` and `true`) have hard-coded IDs. Interior nodes are stored in a
-/// [`ConstraintSetBuilder`], and are represented by the index into the storage array. By
-/// construction, interior nodes can only refer to nodes with smaller indexes (since the nodes that
-/// outgoing edges point at must already exist).
-///
-/// TDD nodes are locally reduced when they are created. We remove duplicate nodes (via Salsa
-/// interning) and collapse several sound, local redundant-edge shapes. This is not yet a fully
-/// reduced TDD representation: for example, a node whose `if_true` and `if_false` branches match
-/// but whose `if_uncertain` branch is non-empty would require computing a union to reduce further.
-///
-/// BDD nodes are also _ordered_, meaning that every path from the root of a BDD to a terminal node
-/// visits variables in the same order. [`ConstraintId::ordering`] defines the variable
-/// ordering that we use for constraint set BDDs.
-///
-/// In addition to this BDD variable ordering, we also track a `source_order` for each individual
-/// constraint. This records the order in which constraints are added to the constraint set, which
-/// typically tracks when they appear in the underlying Python source code. This provides an
-/// ordering that is stable across multiple runs, for consistent test and diagnostic output. (We
-/// cannot use this ordering as our BDD variable ordering, since we calculate it from already
-/// constructed BDDs, and we need the BDD variable ordering to be fixed and available before
-/// construction starts.)
 #[derive(Clone, Copy, Eq, Hash, PartialEq, get_size2::GetSize)]
 struct NodeId(u32);
 
-/// A special ID that is used for an "always true" / "always visible" constraint.
 const ALWAYS_TRUE: NodeId = NodeId(0xffff_ffff);
 
-/// A special ID that is used for an "always false" / "never visible" constraint.
 const ALWAYS_FALSE: NodeId = NodeId(0xffff_fffe);
 
 const SMALLEST_TERMINAL: NodeId = ALWAYS_FALSE;
@@ -2153,7 +1753,6 @@ enum Node {
 }
 
 impl NodeId {
-    /// Creates a new BDD node, applying local TDD reductions.
     fn new(
         storage: &mut ConstraintSetStorage<'_>,
         constraint: ConstraintId,
@@ -2163,7 +1762,6 @@ impl NodeId {
         Self::with_uncertain(storage, constraint, if_true, ALWAYS_FALSE, if_false)
     }
 
-    /// Creates a new TDD node with an explicit `if_uncertain` branch, applying local reductions.
     fn with_uncertain(
         storage: &mut ConstraintSetStorage<'_>,
         constraint: ConstraintId,
@@ -2225,11 +1823,6 @@ impl NodeId {
         })
     }
 
-    /// Proves coverage using existing TDD branches, without constructing another diagram.
-    ///
-    /// This is deliberately incomplete: a branch must be covered by one target alternative,
-    /// rather than by a union assembled from several alternatives. Exhausting the shared
-    /// traversal budget also returns false, leaving the original branch unchanged.
     fn is_covered_by(
         self,
         storage: &ConstraintSetStorage<'_>,
@@ -2288,8 +1881,6 @@ impl NodeId {
 }
 
 impl Node {
-    /// Creates a new BDD node for an individual constraint. (The BDD will evaluate to `true` when
-    /// the constraint holds, and to `false` when it does not.)
     fn new_constraint(
         storage: &mut ConstraintSetStorage<'_>,
         constraint: ConstraintId,
@@ -2300,11 +1891,6 @@ impl Node {
         )
     }
 
-    /// Creates a new BDD node for a positive, negative, or unconstrained individual constraint.
-    /// (For a positive constraint, this returns the same BDD node as
-    /// [`new_constraint`][Self::new_constraint]. For a negative constraint, it returns the
-    /// negation of that BDD node. For an unconstrained constraint, the result holds regardless
-    /// of the constraint's truth value.)
     fn new_satisfied_constraint(
         storage: &mut ConstraintSetStorage<'_>,
         constraint: Assignment<ConstraintId>,
@@ -2344,8 +1930,6 @@ impl NodeId {
         self.0 >= SMALLEST_TERMINAL.0
     }
 
-    /// Returns the BDD variable of the root node of this BDD, or `None` if this BDD is a terminal
-    /// node.
     fn root_constraint(self, storage: &ConstraintSetStorage<'_>) -> Option<ConstraintId> {
         if self.is_terminal() {
             return None;
@@ -2354,8 +1938,6 @@ impl NodeId {
         Some(interior.constraint)
     }
 
-    /// Checks whether this BDD represents a single conjunction (of an arbitrary number of
-    /// positive or negative constraints).
     fn is_single_conjunction(self, storage: &mut ConstraintSetStorage<'_>) -> bool {
         let mut current = self.node();
         loop {
@@ -2383,9 +1965,6 @@ impl NodeId {
         }
     }
 
-    /// Look for a counterexample by falsifying each atom. When the false branch
-    /// has no disjunct of its own, only the uncertain branch can still be true.
-    /// Stop if following an edge would require combining branches.
     fn all_negative_path_to_false(
         self,
         storage: &ConstraintSetStorage<'_>,
@@ -2403,7 +1982,6 @@ impl NodeId {
         (node == ALWAYS_FALSE).then_some(atoms)
     }
 
-    /// Returns whether this BDD represent the constant function `true`.
     fn is_always_satisfied<'db>(
         self,
         db: &'db dyn Db,
@@ -2455,7 +2033,6 @@ impl NodeId {
         }
     }
 
-    /// Returns whether this BDD represent the constant function `false`.
     fn is_never_satisfied<'db>(
         self,
         db: &'db dyn Db,
@@ -2475,7 +2052,6 @@ impl NodeId {
         result
     }
 
-    /// Budget exhaustion leaves satisfiability unknown and must not be cached as a result.
     fn is_never_satisfied_with_limits<'db, L: SolutionLimits>(
         self,
         db: &'db dyn Db,
@@ -2485,10 +2061,6 @@ impl NodeId {
         source_order: Option<SourceOrderId>,
         mut limits: L,
     ) -> ControlFlow<L::Break, bool> {
-        /// Checks whether this BDD is a single conjunction, where either (a) every constraint is
-        /// positive lower-bound-only, or (b) every constraint is a positive upper-bound-only. If
-        /// so, `object` or `Never` respectively is a valid solution regardless of the contents of
-        /// the constraints.
         fn simple_conjunction_is_satisfiable<L: SolutionLimits>(
             storage: &mut ConstraintSetStorage<'_>,
             mut node: NodeId,
@@ -2559,7 +2131,6 @@ impl NodeId {
         }
     }
 
-    /// Returns the negation of this BDD.
     fn negate(self, storage: &mut ConstraintSetStorage<'_>) -> Self {
         match self.node() {
             Node::AlwaysTrue => ALWAYS_FALSE,
@@ -2568,7 +2139,6 @@ impl NodeId {
         }
     }
 
-    /// Returns the `or` or union of two BDDs.
     fn or(self, storage: &mut ConstraintSetStorage<'_>, other: Self) -> Self {
         match (self.node(), other.node()) {
             (Node::AlwaysTrue, _) | (_, Node::AlwaysTrue) => ALWAYS_TRUE,
@@ -2580,24 +2150,6 @@ impl NodeId {
         }
     }
 
-    /// Combine an iterator of nodes into a single node using an associative operator.
-    ///
-    /// Because the operator is associative, we don't have to combine the nodes left to right; we
-    /// can instead combine them in a "tree-like" way:
-    ///
-    /// ```text
-    /// linear:  (((((a ∨ b) ∨ c) ∨ d) ∨ e) ∨ f) ∨ g
-    /// tree:    ((a ∨ b) ∨ (c ∨ d)) ∨ ((e ∨ f) ∨ g)
-    /// ```
-    ///
-    /// We have to invoke the operator the same number of times. But BDD operators are often much
-    /// cheaper when the operands are small, and with the tree shape, many more of the invocations
-    /// are performed on small BDDs.
-    ///
-    /// You must also provide the "zero" and "one" units of the operator. The "zero" is the value
-    /// that has no effect (`0 ∨ a = a`). It is returned if the iterator is empty. The "one" is the
-    /// value that saturates (`1 ∨ a = 1`). We use this to short-circuit; if any element BDD or any
-    /// intermediate result is the "one" terminal, we can return early.
     fn tree_fold(
         builder: &ConstraintSetBuilder<'_>,
         nodes: impl Iterator<Item = (Self, Option<SourceOrderId>)>,
@@ -2656,7 +2208,6 @@ impl NodeId {
         Self::tree_fold(builder, nodes, ALWAYS_TRUE, ALWAYS_FALSE, Self::and)
     }
 
-    /// Returns the `and` or intersection of two BDDs.
     fn and(self, storage: &mut ConstraintSetStorage<'_>, other: Self) -> Self {
         if self == other {
             return self;
@@ -2671,8 +2222,6 @@ impl NodeId {
         }
     }
 
-    /// Returns a new BDD that evaluates to `true` when both input BDDs evaluate to the same
-    /// result.
     fn iff(self, storage: &mut ConstraintSetStorage<'_>, other: Self) -> Self {
         let a_and_b = self.and(storage, other);
         let not_a = self.negate(storage);
@@ -2681,9 +2230,6 @@ impl NodeId {
         a_and_b.or(storage, not_a_and_not_b)
     }
 
-    /// Returns the TDD `if-then-else` of four BDDs: when `self` evaluates to `true`, it returns
-    /// what `then_node` evaluates to; when `self` evaluates to `false`, it returns what
-    /// `else_node` evaluates to; and `uncertain_node` is included regardless of `self`'s value.
     fn ite_uncertain(
         self,
         storage: &mut ConstraintSetStorage<'_>,
@@ -2731,9 +2277,6 @@ impl NodeId {
         }
     }
 
-    /// Returns a new BDD that is the _existential abstraction_ of `self` for a set of typevars.
-    /// The result will return true whenever `self` returns true for _any_ assignment of those
-    /// typevars. The result will not contain any constraints that mention those typevars.
     fn exists<'db>(
         self,
         db: &'db dyn Db,
@@ -2761,11 +2304,6 @@ impl NodeId {
         result
     }
 
-    /// Invokes a closure for each unique BDD node that appears anywhere in a BDD.
-    ///
-    /// This treats the BDD as a DAG and does not revisit shared subgraphs. Use this when the
-    /// caller only needs to discover the set of constraints mentioned in a BDD; traversing every
-    /// root-to-leaf occurrence can be exponential in the presence of shared subgraphs.
     fn for_each_unique_constraint(
         self,
         storage: &ConstraintSetStorage<'_>,
@@ -2790,8 +2328,6 @@ impl NodeId {
         walk(self, storage, &mut FxHashSet::default(), f);
     }
 
-    /// Returns clauses describing all of the variable assignments that cause this BDD to evaluate
-    /// to `true`. (This translates the boolean function that this BDD represents into DNF form.)
     fn satisfied_clauses(self, storage: &ConstraintSetStorage<'_>) -> SatisfiedClauses {
         struct Searcher {
             clauses: SatisfiedClauses,
@@ -2857,24 +2393,24 @@ impl NodeId {
         })
     }
 
-    /// Displays the full graph structure of this BDD. `prefix` will be output before each line
-    /// other than the first. Produces output like the following:
-    ///
-    /// ```text
-    /// (T@_ = str)
-    /// ┡━₁ (U@_ = str)
-    /// │   ┡━₁ always
-    /// │   └─₀ (U@_ = bool)
-    /// │       ┡━₁ always
-    /// │       └─₀ never
-    /// └─₀ (T@_ = bool)
-    ///     ┡━₁ (U@_ = str)
-    ///     │   ┡━₁ always
-    ///     │   └─₀ (U@_ = bool)
-    ///     │       ┡━₁ always
-    ///     │       └─₀ never
-    ///     └─₀ never
-    /// ```
+    #[doc = " Displays the full graph structure of this BDD. `prefix` will be output before each line"]
+    #[doc = " other than the first. Produces output like the following:"]
+    #[doc = ""]
+    #[doc = " ```text"]
+    #[doc = " (T@_ = str)"]
+    #[doc = " ┡━₁ (U@_ = str)"]
+    #[doc = " │   ┡━₁ always"]
+    #[doc = " │   └─₀ (U@_ = bool)"]
+    #[doc = " │       ┡━₁ always"]
+    #[doc = " │       └─₀ never"]
+    #[doc = " └─₀ (T@_ = bool)"]
+    #[doc = "     ┡━₁ (U@_ = str)"]
+    #[doc = "     │   ┡━₁ always"]
+    #[doc = "     │   └─₀ (U@_ = bool)"]
+    #[doc = "     │       ┡━₁ always"]
+    #[doc = "     │       └─₀ never"]
+    #[doc = "     └─₀ never"]
+    #[doc = " ```"]
     fn display_graph<'db, 'a>(
         self,
         db: &'db dyn Db,
@@ -2979,11 +2515,9 @@ impl Idx for NodeId {
     }
 }
 
-/// The index of an interior node within a [`ConstraintSetStorage`].
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, get_size2::GetSize)]
 struct InteriorNode(NodeId);
 
-/// An interior node of a BDD
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, get_size2::GetSize)]
 struct InteriorNodeData {
     constraint: ConstraintId,
@@ -2992,11 +2526,6 @@ struct InteriorNodeData {
     if_false: NodeId,
 }
 
-/// Accumulates validity and evidence bounds for a single typevar on one TDD path.
-///
-/// Separate lower-bound unions preserve inference evidence even when a wider validity restriction
-/// determines the effective minimum. Upper clauses retain their individual provenance and stay
-/// factored to avoid distributing intersections over unions.
 #[derive(Default)]
 struct CandidateTypeVarSolver<'db> {
     lower: FxIndexSet<(ConstraintProvenance, Type<'db>)>,
@@ -3062,9 +2591,6 @@ impl<'db> CandidateTypeVarSolver<'db> {
         self.upper.add_clause(provenance, ty);
     }
 
-    /// Finalizes the lower and upper bounds that have been accumulated for this typevar. Returns
-    /// `None` if the accumulated bounds are not compatible with each other (e.g. if the lower
-    /// bound is not assignable to the upper bound).
     fn finish(
         self,
         db: &'db dyn Db,
@@ -3160,23 +2686,17 @@ impl<'db> CandidateTypeVarSolver<'db> {
     }
 }
 
-/// The result of selecting a type for one typevar on one constraint path.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum PathBoundSolution<'db> {
     Solved(Type<'db>),
-    /// The path provides no type to infer for this variable.
     Unsolved,
-    /// The path's lower and upper bounds cannot be satisfied together
     Unsatisfiable,
-    /// Computing the solution exceeded the type-construction budget. A previously known type
-    /// can still be used as a conservative fallback, but is not a complete solution.
     BudgetExceeded {
         fallback: Option<Type<'db>>,
     },
 }
 
 impl<'db> PathBoundSolution<'db> {
-    /// Transforms a selected type without losing whether it is only a budget-exhaustion fallback.
     pub(crate) fn map(self, f: impl FnOnce(Type<'db>) -> Type<'db>) -> Self {
         match self {
             Self::Solved(ty) => Self::Solved(f(ty)),
@@ -3187,8 +2707,6 @@ impl<'db> PathBoundSolution<'db> {
         }
     }
 
-    /// Returns the selected type, including a fallback when the budget was exceeded.
-    /// Match the outcome directly when completeness or the reason no type was selected matters.
     pub(crate) fn as_type(self) -> Option<Type<'db>> {
         match self {
             Self::Solved(ty) => Some(ty),
@@ -3198,11 +2716,6 @@ impl<'db> PathBoundSolution<'db> {
     }
 }
 
-/// The evidence used to choose a type variable's specialization.
-///
-/// A candidate solution for a given type variable may prefer bounds derived from inferred evidence,
-/// declared evidence, or both. Note that validity constraints apply regardless of the preferred
-/// evidence source.
 #[derive(Clone, Copy)]
 enum EvidenceSource {
     All,
@@ -3222,7 +2735,6 @@ impl EvidenceSource {
     }
 }
 
-/// The range of possible solutions for one of the typevars in a [`CandidateSolution`].
 #[derive(Clone, Debug, Eq, Hash, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) struct CandidateTypeVarSolution<'db> {
     pub(crate) bound_typevar: BoundTypeVarInstance<'db>,
@@ -3232,11 +2744,8 @@ pub(crate) struct CandidateTypeVarSolution<'db> {
     declared_lower: Option<Type<'db>>,
     validity_lower: Type<'db>,
     upper: UpperBound<'db>,
-    /// Whether any bound originates from declared evidence.
     has_declared_evidence: bool,
-    /// Whether every original evidence bound is gradual or another `TypeVar`.
     has_only_non_concrete_evidence: Option<bool>,
-    /// The declared constraint selected for this range, if the typevar is constrained.
     selected_declared_constraint: Option<Type<'db>>,
 }
 
@@ -3276,7 +2785,6 @@ impl<'db> CandidateTypeVarSolution<'db> {
         }
     }
 
-    /// Returns lower-bound inference evidence without supplying a default for a missing bound.
     pub(crate) fn inference_lower(&self) -> Option<Type<'db>> {
         self.evidence_lower
     }
@@ -3325,7 +2833,6 @@ impl<'db> CandidateTypeVarSolution<'db> {
         PathBoundSolution::Solved(candidate)
     }
 
-    /// The assignability relations that place a candidate between its lower and upper bounds.
     fn candidate_relations(
         &self,
         db: &'db dyn Db,
@@ -3345,7 +2852,6 @@ impl<'db> CandidateTypeVarSolution<'db> {
         lower.into_iter().chain(uppers)
     }
 
-    /// Checks whether a given candidate solution satisfies this path.
     pub(super) fn accepts_candidate(
         &self,
         db: &'db dyn Db,
@@ -3362,7 +2868,6 @@ impl<'db> CandidateTypeVarSolution<'db> {
             .is_never_satisfied(db, env, inferable)
     }
 
-    /// Returns one effective upper bound without expanding factored intersections.
     fn as_single_upper_bound(
         &self,
         db: &'db dyn Db,
@@ -3404,8 +2909,6 @@ impl<'db> CandidateTypeVarSolution<'db> {
         self.upper.has_inference(EvidenceSource::All)
     }
 
-    /// Restricts the range of a gradual solution by the upper bounds inferred for this constraint.
-    /// Returns `None` if constructing an intersection exceeds the solution budget.
     fn restrict_gradual_solution(
         &self,
         db: &'db dyn Db,
@@ -3472,8 +2975,6 @@ impl<'db> CandidateTypeVarSolution<'db> {
 }
 
 impl<'db> Type<'db> {
-    /// Calculates the [`CandidateSolutions`] that represent the valid solutions for when `self` is
-    /// constraint-set assignable to `target`.
     pub(crate) fn assignable_solutions_with_inferable(
         self,
         db: &'db dyn Db,
@@ -3491,11 +2992,6 @@ impl<'db> Type<'db> {
         )
     }
 
-    /// Calculates the [`CandidateSolutions`] that represent the valid solutions for when `self` is
-    /// constraint-set assignable to `target`.
-    ///
-    /// Unlike [`Self::assignable_solutions_with_inferable`], this method preserves unspecialized
-    /// type variables in the solution set.
     pub(crate) fn assignable_solutions_for_argument_context(
         self,
         db: &'db dyn Db,
@@ -3557,16 +3053,10 @@ fn is_possibly_constraint_set_assignable<'db>(db: &'db dyn Db, types: TypePair<'
         .query(|_storage, when| !when.is_never_satisfied(db, env, TypeVarSet::None))
 }
 
-/// Candidate solutions for a constraint set
 #[derive(Clone, Debug, Eq, Hash, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) enum CandidateSolutions<'db> {
-    /// There are no solutions to the constraint set
     Unsatisfiable,
-    /// The constraint set is trivially satisfied, and places no restrictions on any of the
-    /// inferable typevars
     Unconstrained,
-    /// The constraint set has a fix set of solutions. Each solution provides a lower and upper
-    /// bound for each inferable typevar.
     Constrained(Box<[CandidateSolution<'db>]>),
 }
 
@@ -3577,7 +3067,6 @@ pub(crate) struct CandidateSolution<'db> {
 }
 
 impl<'db> CandidateSolution<'db> {
-    /// Variables whose bounds fail with all sibling arguments fixed to this specialization.
     fn incompatible_typevars(
         &self,
         db: &'db dyn Db,
@@ -3600,7 +3089,6 @@ impl<'db> CandidateSolution<'db> {
     }
 }
 
-/// Whether or not to report diagnostics when the constraint solver encounters unsatisfied bounds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ReportDiagnostics {
     Yes,
@@ -3613,7 +3101,6 @@ impl ReportDiagnostics {
     }
 }
 
-/// Limits shared by the preprocessing and collection walks used to extract solutions.
 trait SolutionLimits {
     type Break;
 
@@ -3666,10 +3153,6 @@ impl SolutionLimits for BoundedSolutionLimits {
 }
 
 impl<'db> CandidateSolutions<'db> {
-    /// Computes sorted BDD paths and accumulates per-typevar lower/upper bounds for each path.
-    ///
-    /// Returns a list of paths, where each path contains the explicit lower/upper bounds for each
-    /// typevar that appears in the path's constraints.
     fn compute(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -3693,11 +3176,6 @@ impl<'db> CandidateSolutions<'db> {
         result
     }
 
-    /// Computes complete path bounds within limits shared by preprocessing and collection.
-    ///
-    /// Visits include the concrete-conjunction fast path and both BDD walks. The path limit
-    /// counts materialized constrained paths; an unconstrained or unsatisfiable result needs no
-    /// path allowance. No partially collected family is returned when either limit is exhausted.
     fn compute_bounded(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -3769,15 +3247,6 @@ impl<'db> CandidateSolutions<'db> {
         ControlFlow::Continue(walker.finish())
     }
 
-    /// Solves a constraint set when it represents a _simple conjunction_: it can be expressed as a
-    /// single conjunction of constraints, and the lower/upper bounds of those constraints do not
-    /// mention any other typevars. That lets us use a fast path that doesn't require constructing
-    /// a [`PathAssignments`] or its sequent map.
-    ///
-    /// We do still have to consider the declared upper bound/constraints of the typevars in the
-    /// constraint set. To be eligible for this fast path, the solution cannot mention any
-    /// _constrained_ typevars, since those introduce a disjunction. And like the constraints in
-    /// the BDD itself, the declared upper bound of each type cannot mention any other typevars.
     #[expect(clippy::too_many_arguments)]
     fn compute_simple_bound_conjunction<L: SolutionLimits>(
         db: &'db dyn Db,
@@ -3932,9 +3401,6 @@ impl<'db> CandidateSolutions<'db> {
         })
     }
 
-    /// Widen the inferred arguments for the next pass only when one viable path permits
-    /// all the chosen promotions. If one path requires `T` to stay narrow and another
-    /// requires `U` to stay narrow, both can still permit widening a third variable.
     pub(super) fn promote_for_argument_context(
         &self,
         db: &'db dyn Db,
@@ -3997,10 +3463,6 @@ impl<'db> CandidateSolutions<'db> {
         original
     }
 
-    /// Solves each path by applying a per-typevar solver function, collecting retained solutions.
-    ///
-    /// A genuinely unsolved variable does not invalidate a path. Budget exhaustion also retains
-    /// the path's available bindings, but marks the resulting path family as incomplete.
     pub(crate) fn solve_with(
         &self,
         choose: impl FnMut(TypeVarVariance, &CandidateTypeVarSolution<'db>) -> PathBoundSolution<'db>,
@@ -4009,7 +3471,6 @@ impl<'db> CandidateSolutions<'db> {
         solutions
     }
 
-    /// Checks each retained solution before collecting it or solving the next path.
     fn try_solve_with<E>(
         &self,
         mut choose: impl FnMut(
@@ -4058,8 +3519,6 @@ impl<'db> CandidateSolutions<'db> {
         Ok(Solutions::Unsatisfiable(solutions))
     }
 
-    /// Solves one complete path, retaining whether any of its bindings used a fallback.
-    /// A later unsatisfiable bound rejects the path even if an earlier bound exhausted its budget.
     fn solve_path_with(
         candidate: &CandidateSolution<'db>,
         choose: &mut impl FnMut(
@@ -4093,11 +3552,6 @@ impl<'db> CandidateSolutions<'db> {
         Some((solution, exceeded_budget))
     }
 
-    /// The default solution selection logic for a single typevar on a single BDD path.
-    ///
-    /// Given the explicit lower and upper bounds for a typevar, selects the solution type.
-    /// Missing bounds are materialized to their logical defaults only for satisfiability checks;
-    /// they are not selected as inferred solutions.
     pub(crate) fn default_solve(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -4169,10 +3623,6 @@ impl<'db> CandidateSolutions<'db> {
         default_solution
     }
 
-    /// Selects a preliminary solution to use as type context during generic call inference.
-    ///
-    /// Unlike [`Self::default_solve`], the range of a gradual solution is not restricted by inferred
-    /// upper bounds, as the inferred types may not have stabilized yet.
     pub(crate) fn preliminary_solve(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -4643,7 +4093,6 @@ impl InteriorNode {
     }
 }
 
-/// The result of solving a constraint set for per-typevar specializations.
 #[derive(Debug, Eq, PartialEq)]
 pub(crate) enum Solutions<'db> {
     Unsatisfiable(SolutionPaths<'db>),
@@ -4651,11 +4100,6 @@ pub(crate) enum Solutions<'db> {
     Constrained(SolutionPaths<'db>),
 }
 
-/// The retained solution paths and whether all their bindings could be computed.
-///
-/// An unsolved variable can occur in a complete result when no evidence selects its type. An
-/// exhausted budget is different: consumers must not treat the fallback bindings as an exhaustive
-/// set of valid specializations.
 #[derive(Debug, Eq, PartialEq)]
 pub(crate) enum SolutionPaths<'db> {
     Complete(Vec<Solution<'db>>),
@@ -4671,15 +4115,12 @@ impl<'db> SolutionPaths<'db> {
         }
     }
 
-    /// Borrows the available solution paths, including fallback bindings if solving was incomplete.
-    /// Match the outcome directly when completeness matters.
     pub(crate) fn as_slice(&self) -> &[Solution<'db>] {
         match self {
             Self::Complete(paths) | Self::BudgetExceeded(paths) => paths,
         }
     }
 
-    /// Returns the available solution paths, discarding completeness information.
     pub(crate) fn into_vec(self) -> Vec<Solution<'db>> {
         match self {
             Self::Complete(paths) | Self::BudgetExceeded(paths) => paths,
@@ -4687,13 +4128,10 @@ impl<'db> SolutionPaths<'db> {
     }
 }
 
-/// Inference evidence that independently excludes every declared constraint.
 #[derive(Clone, Debug, Eq, Hash, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) enum ConstraintFailureEvidence<'db> {
     Lower(Type<'db>),
-    /// Upper bounds that must all hold on the same solution path.
     Upper(Box<[Type<'db>]>),
-    /// Upper-bound evidence excluded every constraint, but its individual bounds aren't available.
     UpperUnknown,
 }
 
@@ -4728,11 +4166,7 @@ impl<'db> SolutionViolation<'db> {
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) enum SolutionValidity<'db> {
-    /// The solution is valid
     Valid,
-    /// The solution satisfies all evidence constraints, but doesn't satisfy the validity
-    /// constraints. The violations indicate which declared upper bounds or constraints were not
-    /// satisfied.
     Invalid(Box<[SolutionViolation<'db>]>),
 }
 
@@ -4761,8 +4195,6 @@ pub struct TypeVarSolution<'db> {
     pub(crate) solution: Type<'db>,
 }
 
-/// An assignment of one BDD variable to either `true` or `false`. (When evaluating a BDD, we
-/// must provide an assignment for each variable present in the BDD.)
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, get_size2::GetSize)]
 pub(crate) enum Assignment<T> {
     Positive(T),
@@ -4830,48 +4262,15 @@ impl Assignment<AtomicConstraintId> {
     }
 }
 
-/// A visitor for walking the paths of a BDD.
-///
-/// Each path starts at the root node and ends at a terminal node, and represents one family of
-/// typevar assignments described by the BDD. Each path can be either _satisfied_, meaning that
-/// this family of assignments is accepted by the constraint set; _unsatisfied_, meaning that this
-/// family of assignments is _not_ accepted by the constraint set; or _impossible_, meaning that
-/// this family of assignments contains a contradiction, and cannot possibly ever occur.
-///
-/// To visit the BDD paths:
-///
-/// - We start at the root node.
-///
-/// - Each time we encounter an interior node, we call the visitor's `enter_interior` method. We
-///   then process walk the interior node's `true`, `uncertain`, and `false` outgoing edges.
-///
-/// - To process an edge, we recursively visit the node that the edge points to (getting a `Result`
-///   for that subtree), and then call the visitor's `visit_edge` method. This lets you modify the
-///   subtree's value based on the assignments that were added to the path by this edge. (This
-///   includes at least the constraint checked by the interior node containing this edge, and can
-///   also include any additional derived facts that we learn based on whatever other assignments
-///   currently hold on the path.)
-///
-/// - Once we have processed all of the edges for an interior node, we call the visitor's
-///   `leave_interior` method. This lets you combine the `Result`s from each outgoing edge into a
-///   single `Result` that represents the subtree rooted at this interior node.
-///
-/// Throughout this process, if any of your methods return [`ControlFlow::Break`], we will abort
-/// the path walk and immediately return that value.
 trait PathVisitor {
     type Result;
     type Interior;
     type Break;
 
-    /// Called before visiting any interior or terminal node. Returning `Break` prevents the
-    /// traversal from entering the node or deriving facts from its outgoing edges.
     fn visit_node(&mut self) -> ControlFlow<Self::Break> {
         ControlFlow::Continue(())
     }
 
-    /// Called when we reach the end of a satisfied path. `path` will contain all of the
-    /// assignments on this path. The `Result` value that you return will be propagated back up as
-    /// we "unwind" this path.
     fn visit_satisfied<'db>(
         &mut self,
         db: &'db dyn Db,
@@ -4879,9 +4278,6 @@ trait PathVisitor {
         path: &PathAssignments,
     ) -> ControlFlow<Self::Break, Self::Result>;
 
-    /// Called when we reach the end of an unsatisfied path. `path` will contain all of the
-    /// assignments on this path. The `Result` value that you return will be propagated back up as
-    /// we "unwind" this path.
     fn visit_unsatisfied<'db>(
         &mut self,
         db: &'db dyn Db,
@@ -4889,10 +4285,6 @@ trait PathVisitor {
         path: &PathAssignments,
     ) -> ControlFlow<Self::Break, Self::Result>;
 
-    /// Called when we determine that a path is impossible, either because its assignments
-    /// contradict each other, or because an edge is structurally absent (such as the uncertain
-    /// edge when visiting a negated BDD). The `Result` value that you return will be propagated
-    /// back up as we "unwind" this path.
     fn visit_impossible<'db>(
         &mut self,
         db: &'db dyn Db,
@@ -4900,10 +4292,6 @@ trait PathVisitor {
         path: &PathAssignments,
     ) -> ControlFlow<Self::Break, Self::Result>;
 
-    /// Called on the way down as we enter each interior node. You can create a
-    /// [`Interior`][Self::Interior] value that will be passed to the
-    /// [`visit_edge`][Self::visit_edge] and [`leave_interior`][Self::leave_interior] methods
-    /// when we call them for this node.
     fn enter_interior<'db>(
         &mut self,
         db: &'db dyn Db,
@@ -4911,9 +4299,6 @@ trait PathVisitor {
         interior_node: InteriorNode,
     ) -> ControlFlow<Self::Break, Self::Interior>;
 
-    /// Called once for each edge in the BDD. You are given the [`Result`][Self::Result] value
-    /// of the subtree that the edge points to, as well as the origin and derived assignments that
-    /// are added by the edge.
     fn visit_edge<'db>(
         &mut self,
         db: &'db dyn Db,
@@ -4924,8 +4309,6 @@ trait PathVisitor {
         new_range: Range<usize>,
     ) -> ControlFlow<Self::Break, Self::Result>;
 
-    /// Called on the way back up as we leave each interior node in the BDD. Combines the
-    /// [`Result`][Self::Result] values for each of the interior node's subtrees.
     fn leave_interior<'db>(
         &mut self,
         db: &'db dyn Db,
@@ -4937,7 +4320,6 @@ trait PathVisitor {
     ) -> ControlFlow<Self::Break, Self::Result>;
 }
 
-/// A single clause in the DNF representation of a BDD
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 struct SatisfiedClause {
     constraints: Vec<Assignment<ConstraintId>>,
@@ -4988,8 +4370,6 @@ impl SatisfiedClause {
     }
 }
 
-/// A list of the clauses that satisfy a BDD. This is a DNF representation of the boolean function
-/// that the BDD represents.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 struct SatisfiedClauses {
     clauses: Vec<SatisfiedClause>,
@@ -6192,14 +5572,6 @@ class E: ...
         }
     }
 
-    /// Tests that we get the same set of solutions for a constraint set, regardless of the
-    /// variable ordering that is chosen for its "atoms" (the raw constraints that the constraint
-    /// set is built from).
-    ///
-    /// TODO: We _don't_ currently get a consistent result for each permutation. Right now,
-    /// `expected` is a list of all of the different results that we get. Once we solve all of the
-    /// sources of nondeterminism, `expected` should become a single string, and we should verify
-    /// that we get that specific result for each permutation.
     #[track_caller]
     fn check_solutions_for_constraint_orderings<'db>(
         db: &'db TestDb,
@@ -6591,8 +5963,6 @@ class E: ...
         );
     }
 
-    /// The Duboc union algorithm parks the second operand in the uncertain branch when the two
-    /// TDDs have different root constraints, instead of duplicating it into both branches.
     #[test]
     fn tdd_union_creates_uncertain_branches() {
         let db = setup_db();
@@ -6620,8 +5990,6 @@ class E: ...
         );
     }
 
-    /// The Duboc intersection algorithm preserves uncertain branches: when both operands have
-    /// uncertain branches, the result's uncertain branch is `U1 ∧ U2`.
     #[test]
     fn tdd_intersection_preserves_uncertain() {
         let db = setup_db();
@@ -6723,7 +6091,6 @@ class E: ...
         assert!(nodes < 4 * count * count, "allocated {nodes} nodes");
     }
 
-    /// Negation always produces flat TDDs (all uncertain branches are `ALWAYS_FALSE`).
     #[test]
     fn tdd_negation_produces_flat_tdd() {
         let db = setup_db();
@@ -6776,8 +6143,6 @@ class E: ...
         );
     }
 
-    /// Double negation of a TDD with uncertain branches is semantically equivalent to the
-    /// original (though the structure may differ since negation produces flat TDDs).
     #[test]
     fn tdd_double_negation() {
         let db = setup_db();
@@ -6799,7 +6164,6 @@ class E: ...
         assert!(equivalent.is_always_satisfied(db, &env, TypeVarSet::None));
     }
 
-    /// `iff(T, T)` is always satisfied for TDDs with uncertain branches.
     #[test]
     fn tdd_iff_self() {
         let db = setup_db();
@@ -7388,8 +6752,6 @@ class E: ...
         assert!(loaded.is_always_satisfied(db, &env, TypeVarSet::None));
     }
 
-    /// Round-trip through `OwnedConstraintSet`: build a TDD with uncertain branches, convert to
-    /// owned, load into a new builder, and verify that we preserve the uncertain branch.
     #[test]
     fn tdd_owned_round_trip() {
         let db = setup_db();

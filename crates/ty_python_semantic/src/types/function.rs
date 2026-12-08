@@ -1,54 +1,3 @@
-//! Contains representations of function literals. There are several complicating factors:
-//!
-//! - Functions can be generic, and can have specializations applied to them. These are not the
-//!   same thing! For instance, a method of a generic class might not itself be generic, but it can
-//!   still have the class's specialization applied to it.
-//!
-//! - Functions can be overloaded, and each overload can be independently generic or not, with
-//!   different sets of typevars for different generic overloads. In some cases we need to consider
-//!   each overload separately; in others we need to consider all of the overloads (and any
-//!   implementation) as a single collective entity.
-//!
-//! - Certain “known” functions need special treatment — for instance, inferring a special return
-//!   type, or raising custom diagnostics.
-//!
-//! - TODO: Some functions don't correspond to a function definition in the AST, and are instead
-//!   synthesized as we mimic the behavior of the Python interpreter. Even though they are
-//!   synthesized, and are “implemented” as Rust code, they are still functions from the POV of the
-//!   rest of the type system.
-//!
-//! Given these constraints, we have the following representation: a function is a list of one or
-//! more overloads, with zero or more specializations (more specifically, “type mappings”) applied
-//! to it. [`FunctionType`] is the outermost type, which is what [`Type::FunctionLiteral`] wraps.
-//! It contains the list of type mappings to apply. It wraps a [`FunctionLiteral`], which collects
-//! together all of the overloads (and implementation) of an overloaded function. An
-//! [`OverloadLiteral`] represents an individual function definition in the AST — that is, each
-//! overload (and implementation) of an overloaded function, or the single definition of a
-//! non-overloaded function.
-//!
-//! Technically, each `FunctionLiteral` wraps a particular overload and all _previous_ overloads.
-//! So it's only true that it wraps _all_ overloads if you are looking at the last definition. For
-//! instance, in
-//!
-//! ```py
-//! @overload
-//! def f(x: int) -> None: ...
-//! # <-- 1
-//!
-//! @overload
-//! def f(x: str) -> None: ...
-//! # <-- 2
-//!
-//! def f(x): pass
-//! # <-- 3
-//! ```
-//!
-//! resolving `f` at each of the three numbered positions will give you a `FunctionType`, which
-//! wraps a `FunctionLiteral`, which contain `OverloadLiteral`s only for the definitions that
-//! appear before that position. We rely on the fact that later definitions shadow earlier ones, so
-//! the public type of `f` is resolved at position 3, correctly giving you all of the overloads
-//! (and the implementation).
-
 use std::{borrow::Cow, str::FromStr};
 
 use bitflags::bitflags;
@@ -104,11 +53,6 @@ std::thread_local! {
         ActiveRecursionDetector::default();
 }
 
-/// Runs recursive type normalization under a scoped guard keyed by function literal identity.
-///
-/// `TypeOf` can make a function signature refer back to the same function through many different
-/// type components. Keeping this guard scoped here lets those components keep their ordinary
-/// `recursive_type_normalized_impl(db, div, nested)` signatures.
 fn visit_recursive_type_normalization<R>(
     function_literal: FunctionLiteral<'_>,
     nested: bool,
@@ -127,45 +71,32 @@ fn visit_recursive_type_normalization<R>(
     })
 }
 
-/// A collection of useful spans for annotating functions.
-///
-/// This can be retrieved via `FunctionType::spans` or
-/// `Type::function_spans`.
 pub(crate) struct FunctionSpans {
-    /// The span of the entire function "signature." This includes
-    /// the name, parameter list and return type (if present).
     pub(crate) signature: Span,
-    /// The span of the function name. i.e., `foo` in `def foo(): ...`.
     pub(crate) name: Span,
-    /// The span of the parameter list, including the opening and
-    /// closing parentheses.
     pub(crate) parameters: Span,
-    /// The span of the annotated return type, if present.
     pub(crate) return_type: Option<Span>,
-    /// A span that starts at the beginning of the first decorator (if any),
-    /// and ends at the end of the function signature (either the last parameter,
-    /// or the return type if present).
     pub(crate) decorators_and_header: Span,
 }
 
 bitflags! {
     #[derive(Copy, Clone, Debug, Eq, PartialEq, Default, Hash)]
     pub struct FunctionDecorators: u8 {
-        /// `@classmethod`
+        #[doc = " `@classmethod`"]
         const CLASSMETHOD = 1 << 0;
-        /// `@typing.no_type_check`
+        #[doc = " `@typing.no_type_check`"]
         const NO_TYPE_CHECK = 1 << 1;
-        /// `@typing.overload`
+        #[doc = " `@typing.overload`"]
         const OVERLOAD = 1 << 2;
-        /// `@abc.abstractmethod`
+        #[doc = " `@abc.abstractmethod`"]
         const ABSTRACT_METHOD = 1 << 3;
-        /// `@typing.final`
+        #[doc = " `@typing.final`"]
         const FINAL = 1 << 4;
-        /// `@staticmethod`
+        #[doc = " `@staticmethod`"]
         const STATICMETHOD = 1 << 5;
-        /// `@typing.override`
+        #[doc = " `@typing.override`"]
         const OVERRIDE = 1 << 6;
-        /// `@typing.type_check_only`
+        #[doc = " `@typing.type_check_only`"]
         const TYPE_CHECK_ONLY = 1 << 7;
     }
 }
@@ -195,10 +126,10 @@ impl FunctionDecorators {
 }
 
 bitflags! {
-    /// Used for the return type of `dataclass_transform(…)` calls. Keeps track of the
-    /// arguments that were passed in. For the precise meaning of the fields, see [1].
-    ///
-    /// [1]: https://docs.python.org/3/library/typing.html#typing.dataclass_transform
+    #[doc = " Used for the return type of `dataclass_transform(…)` calls. Keeps track of the"]
+    #[doc = " arguments that were passed in. For the precise meaning of the fields, see [1]."]
+    #[doc = ""]
+    #[doc = " [1]: https://docs.python.org/3/library/typing.html#typing.dataclass_transform"]
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
     pub struct DataclassTransformerFlags: u8 {
         const EQ_DEFAULT = 1 << 0;
@@ -217,8 +148,6 @@ impl Default for DataclassTransformerFlags {
     }
 }
 
-/// Metadata for a dataclass-transformer. Stored inside a `Type::DataclassTransformer(…)`
-/// instance that we use as the return type for `dataclass_transform(…)` calls.
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 pub struct DataclassTransformerParams<'db> {
     #[returns(copy)]
@@ -245,49 +174,34 @@ impl<'db> DataclassTransformerParams<'db> {
     }
 }
 
-/// Whether a function should implicitly be treated as a staticmethod based on its name.
 pub(crate) fn is_implicit_staticmethod(function_name: &str) -> bool {
     matches!(function_name, "__new__")
 }
 
-/// Whether a function should implicitly be treated as a classmethod based on its name.
 pub(crate) fn is_implicit_classmethod(function_name: &str) -> bool {
     matches!(function_name, "__init_subclass__" | "__class_getitem__")
 }
 
-/// Representation of a function definition in the AST: either a non-generic function, or a generic
-/// function that has not been specialized.
-///
-/// If a function has multiple overloads, each overload is represented by a separate function
-/// definition in the AST, and is therefore a separate `OverloadLiteral` instance.
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 pub struct OverloadLiteral<'db> {
-    /// Name of the function at definition.
     #[returns(ref)]
     pub name: ast::name::Name,
 
-    /// Is this a function that we special-case somehow? If so, which one?
     #[returns(copy)]
     pub(crate) known: Option<KnownFunction>,
 
-    /// The scope that's created by the function, in which the function body is evaluated.
     #[returns(copy)]
     pub(crate) body_scope: ScopeId<'db>,
 
-    /// A set of special decorators that were applied to this function
     #[returns(copy)]
     pub(crate) decorators: FunctionDecorators,
 
-    /// If `Some` then contains the `@warnings.deprecated`
     #[returns(copy)]
     pub(crate) deprecated: Option<DeprecatedInstance<'db>>,
 
-    /// The arguments to `dataclass_transformer`, if this function was annotated
-    /// with `@dataclass_transformer(...)`.
     #[returns(copy)]
     pub(crate) dataclass_transformer_params: Option<DataclassTransformerParams<'db>>,
 
-    /// Whether this overload or implementation has an explicit return annotation.
     #[returns(copy)]
     pub(crate) has_explicit_return_annotation: bool,
 }
@@ -350,27 +264,21 @@ impl<'db> OverloadLiteral<'db> {
         self.has_known_decorator(db, FunctionDecorators::OVERLOAD)
     }
 
-    /// Returns true if this overload is decorated with `@staticmethod`, or if it is implicitly a
-    /// staticmethod.
     fn is_staticmethod(self, db: &dyn Db) -> bool {
         self.has_known_decorator(db, FunctionDecorators::STATICMETHOD)
             || is_implicit_staticmethod(self.name(db))
     }
 
-    /// Returns true if this overload is decorated with `@classmethod`, or if it is implicitly a
-    /// classmethod.
     fn is_classmethod(self, db: &dyn Db) -> bool {
         self.has_known_decorator(db, FunctionDecorators::CLASSMETHOD)
             || is_implicit_classmethod(self.name(db))
     }
 
-    /// Constructor methods are exempt from return type inference; see `return_type_inference.md`.
     fn is_exempt_from_return_type_inference(self, db: &'db dyn Db) -> bool {
         matches!(self.name(db).as_str(), "__new__" | "__init__")
             && self.body_scope(db).is_method_scope(db)
     }
 
-    /// Returns true if this overload has an implicit `self` or `cls` receiver parameter.
     pub(crate) fn has_implicit_receiver(self, db: &'db dyn Db) -> bool {
         self.body_scope(db).is_method_scope(db) && !self.is_staticmethod(db)
     }
@@ -391,8 +299,6 @@ impl<'db> OverloadLiteral<'db> {
         self.body_scope(db).node(db).expect_function().node(module)
     }
 
-    /// Iterate through the decorators on this function, returning the span of the first one
-    /// that matches the given predicate.
     fn find_decorator_span(
         self,
         db: &'db dyn Db,
@@ -417,8 +323,6 @@ impl<'db> OverloadLiteral<'db> {
         .map(|decorator| Span::from(file).with_range(decorator.range))
     }
 
-    /// Iterate through the decorators on this function, returning the span of the first one
-    /// that matches the given [`KnownFunction`].
     pub(super) fn find_known_decorator_span(
         self,
         db: &'db dyn Db,
@@ -430,7 +334,6 @@ impl<'db> OverloadLiteral<'db> {
         })
     }
 
-    /// Returns the [`FileRange`] of the function's name.
     pub(crate) fn focus_range(self, db: &dyn Db, module: &ParsedModuleRef) -> FileRange {
         FileRange::new(
             self.file(db),
@@ -443,21 +346,12 @@ impl<'db> OverloadLiteral<'db> {
         )
     }
 
-    /// Returns the [`Definition`] of this function.
-    ///
-    /// ## Warning
-    ///
-    /// This uses the semantic index to find the definition of the function. This means that if the
-    /// calling query is not in the same file as this function is defined in, then this will create
-    /// a cross-module dependency directly on the full AST which will lead to cache
-    /// over-invalidation.
     fn definition(self, db: &'db dyn Db) -> Definition<'db> {
         let body_scope = self.body_scope(db);
         let index = semantic_index(db, body_scope.program_file(db));
         index.expect_single_definition(body_scope.node(db).expect_function())
     }
 
-    /// Overload sets ending at different declarations share their earlier links.
     #[salsa::tracked(
         returns(copy),
         cycle_initial=|_, _, _| None,
@@ -467,8 +361,6 @@ impl<'db> OverloadLiteral<'db> {
         Some(self.previous_overload(db)?.last_definition)
     }
 
-    /// Returns the overload immediately before this one in the AST. Returns `None` if there is no
-    /// previous overload.
     fn previous_overload(self, db: &'db dyn Db) -> Option<FunctionLiteral<'db>> {
         let scope = self.definition(db).scope(db);
         let module = parsed_module(db, self.python_file(db)).load(db);
@@ -523,17 +415,6 @@ impl<'db> OverloadLiteral<'db> {
         Some(previous_literal)
     }
 
-    /// Typed internally-visible signature for this function.
-    ///
-    /// This represents the annotations on the function itself, unmodified by decorators and
-    /// overloads.
-    ///
-    /// ## Warning
-    ///
-    /// This uses the semantic index to find the definition of the function. This means that if the
-    /// calling query is not in the same file as this function is defined in, then this will create
-    /// a cross-module dependency directly on the full AST which will lead to cache
-    /// over-invalidation.
     pub(crate) fn signature(self, db: &'db dyn Db) -> Signature<'db> {
         let scope = self.body_scope(db);
         let program_file = self.program_file(db);
@@ -561,7 +442,6 @@ impl<'db> OverloadLiteral<'db> {
         signature
     }
 
-    /// Returns the effective signatures of this overload after applying decorators.
     pub(crate) fn decorated_signatures(
         self,
         db: &'db dyn Db,
@@ -574,9 +454,6 @@ impl<'db> OverloadLiteral<'db> {
         }
     }
 
-    /// An overload's signature is used both to validate its declaration and to
-    /// assemble the callable. The individual declaration can also occur in more
-    /// than one overload set.
     #[salsa::tracked(
         returns(ref),
         cycle_initial=|_, _, _| Signature::bottom(),
@@ -586,29 +463,11 @@ impl<'db> OverloadLiteral<'db> {
         self.raw_signature(db, ReturnCallableTypeVarScope::Public)
     }
 
-    /// Typed internally-visible "raw" signature for this function.
-    /// That is, the return types of async functions are not wrapped in `CoroutineType[...]`.
-    /// The `return_callable_typevar_scope` controls whether type variables that only appear in a
-    /// return-position `Callable` stay bound to the function or move to the returned callable.
-    ///
-    /// ## Warning
-    ///
-    /// This uses the semantic index to find the definition of the function. This means that if the
-    /// calling query is not in the same file as this function is defined in, then this will create
-    /// a cross-module dependency directly on the full AST which will lead to cache
-    /// over-invalidation.
     pub(super) fn raw_signature(
         self,
         db: &'db dyn Db,
         return_callable_typevar_scope: ReturnCallableTypeVarScope,
     ) -> Signature<'db> {
-        /// `self` or `cls` can be implicitly positional-only if:
-        /// - It is a method AND
-        /// - No parameters in the method use PEP-570 syntax AND
-        /// - It is not a `@staticmethod` AND
-        /// - `self`/`cls` is not explicitly positional-only using the PEP-484 convention AND
-        /// - Either the next parameter after `self`/`cls` uses the PEP-484 convention,
-        ///   or the enclosing class is a `Protocol` class
         fn has_implicitly_positional_only_first_param<'db>(
             db: &'db dyn Db,
             literal: OverloadLiteral<'db>,
@@ -796,9 +655,6 @@ impl<'db> OverloadLiteral<'db> {
     }
 }
 
-/// Representation of a function definition in the AST, along with any previous overloads of the
-/// function. Each overload can be separately generic or not, and each generic overload uses
-/// distinct typevars.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 pub struct FunctionLiteral<'db> {
     pub(crate) last_definition: OverloadLiteral<'db>,
@@ -814,7 +670,6 @@ impl<'db> FunctionLiteral<'db> {
         }
     }
 
-    /// Ignore previous overloads when applying decorators to an individual definition.
     pub(super) const fn without_overloads(self) -> Self {
         Self {
             overloaded: false,
@@ -822,7 +677,6 @@ impl<'db> FunctionLiteral<'db> {
         }
     }
 
-    /// Preserve the overload set and last-definition identity while updating decorator metadata.
     pub(super) fn with_last_definition_metadata(
         self,
         db: &'db dyn Db,
@@ -857,9 +711,6 @@ impl<'db> FunctionLiteral<'db> {
             .any(|overload| overload.decorators(db).contains(decorator))
     }
 
-    /// If the implementation of this function is deprecated, returns the `@warnings.deprecated`.
-    ///
-    /// Checking if an overload is deprecated requires deeper call analysis.
     fn implementation_deprecated(self, db: &'db dyn Db) -> Option<DeprecatedInstance<'db>> {
         let (_overloads, implementation) = self.overloads_and_implementation(db);
         implementation.and_then(|overload| overload.deprecated(db))
@@ -931,17 +782,6 @@ impl<'db> FunctionLiteral<'db> {
         overloads.iter().copied().chain(implementation)
     }
 
-    /// Typed externally-visible signature for this function.
-    ///
-    /// This is the signature as seen by external callers, possibly modified by decorators and/or
-    /// overloaded.
-    ///
-    /// ## Warning
-    ///
-    /// This uses the semantic index to find the definition of the function. This means that if the
-    /// calling query is not in the same file as this function is defined in, then this will create
-    /// a cross-module dependency directly on the full AST which will lead to cache
-    /// over-invalidation.
     fn signature(self, db: &'db dyn Db) -> CallableSignature<'db> {
         let (overloads, implementation) = self.overloads_and_implementation(db);
         if let Some(implementation) = implementation
@@ -967,28 +807,10 @@ impl<'db> FunctionLiteral<'db> {
         ))
     }
 
-    /// Typed externally-visible signature of the last overload or implementation of this function.
-    ///
-    /// ## Warning
-    ///
-    /// This uses the semantic index to find the definition of the function. This means that if the
-    /// calling query is not in the same file as this function is defined in, then this will create
-    /// a cross-module dependency directly on the full AST which will lead to cache
-    /// over-invalidation.
     fn last_definition_signature(self, db: &'db dyn Db) -> Signature<'db> {
         self.last_definition.signature(db)
     }
 
-    /// Typed externally-visible "raw" signature of the last overload or implementation of this function.
-    /// The `return_callable_typevar_scope` controls whether type variables that only appear in a
-    /// return-position `Callable` stay bound to the function or move to the returned callable.
-    ///
-    /// ## Warning
-    ///
-    /// This uses the semantic index to find the definition of the function. This means that if the
-    /// calling query is not in the same file as this function is defined in, then this will create
-    /// a cross-module dependency directly on the full AST which will lead to cache
-    /// over-invalidation.
     fn last_definition_raw_signature(
         self,
         db: &'db dyn Db,
@@ -998,14 +820,6 @@ impl<'db> FunctionLiteral<'db> {
             .raw_signature(db, return_callable_typevar_scope)
     }
 
-    /// Return `Some()` if this function is an abstract method.
-    ///
-    /// A method can be abstract if it is explicitly decorated with `@abstractmethod`,
-    /// or if it is an overloaded `Protocol` method without an implementation,
-    /// or if it is a `Protocol` method with a body that solely consists of `pass`/`...`
-    /// statements, or if it is a `Protocol` method that only has a docstring,
-    /// or if it is a `Protocol` method whose body only consists of a single
-    /// `raise NotImplementedError` statement.
     fn as_abstract_method(
         self,
         db: &'db dyn Db,
@@ -1029,10 +843,6 @@ impl<'db> FunctionLiteral<'db> {
         }
     }
 
-    /// Returns the [`FunctionBodyKind`] of this function.
-    ///
-    /// For functions without an implementation (e.g., overloaded functions),
-    /// returns [`FunctionBodyKind::Stub`].
     fn body_kind(self, db: &'db dyn Db) -> FunctionBodyKind {
         #[salsa::tracked(returns(copy))]
         fn implementation_body_kind<'db>(
@@ -1058,13 +868,6 @@ impl<'db> FunctionLiteral<'db> {
         implementation_body_kind(db, implementation)
     }
 
-    /// Returns `true` if this function has a trivial body.
-    ///
-    /// A trivial body is one that consists only of `...`, `pass`, or
-    /// `raise NotImplementedError`.
-    ///
-    /// Methods defined in stub files are never considered to have trivial bodies,
-    /// since stubs use `...` as a placeholder regardless of the runtime implementation.
     fn has_trivial_body(self, db: &'db dyn Db) -> bool {
         !self.definition(db).file(db).is_stub(db)
             && matches!(
@@ -1074,13 +877,6 @@ impl<'db> FunctionLiteral<'db> {
     }
 }
 
-/// ## Warning
-///
-/// This uses the semantic index to find the definition of the function. This means that if the
-/// calling query is not in the same file as this function is defined in, then this will create
-/// a cross-module dependency directly on the full AST which will lead to cache
-/// over-invalidation. Cross-module callers should use the tracked
-/// [`FunctionType::last_definition_raw_signature`] query instead.
 pub(super) fn same_module_uncached_raw_signature<'db>(
     db: &'db dyn Db,
     function: FunctionType<'db>,
@@ -1091,16 +887,10 @@ pub(super) fn same_module_uncached_raw_signature<'db>(
         .last_definition_raw_signature(db, return_callable_typevar_scope)
 }
 
-/// Indicates whether a method is explicitly or implicitly abstract.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, get_size2::GetSize)]
 pub(super) enum AbstractMethodKind {
-    /// The method is explicitly marked as abstract using `@abstractmethod`.
     Explicit,
-    /// The method is implicitly abstract due to being in a `Protocol` class without an
-    /// implementation.
     ImplicitDueToStubBody,
-    /// The method is implicitly abstract due to being in a `Protocol` class with a body that
-    /// solely consists of `raise NotImplementedError` statements.
     ImplicitDueToAlwaysRaising,
 }
 
@@ -1114,26 +904,12 @@ impl AbstractMethodKind {
     }
 }
 
-/// Contains potentially modified signatures for a function literal.
-///
-/// This uncommon payload is boxed to keep ordinary function types small.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 pub struct UpdatedFunctionSignatures<'db> {
-    /// Contains a potentially modified signature for this function literal, in case certain
-    /// operations (like type mappings) have been applied to it.
-    ///
-    /// See also: [`FunctionLiteral::signature`].
     signature: Option<CallableSignature<'db>>,
 
-    /// Contains the potentially modified callables for the implementation of an overloaded
-    /// function, in case decorators or type mappings have been applied to it. Each callable can
-    /// itself be overloaded.
-    ///
-    /// See also: [`FunctionLiteral::last_definition_signature`].
     implementation_callables: Option<Box<[CallableType<'db>]>>,
 
-    /// Retains the owner's type arguments for return types inferred after member lookup.
-    /// Static methods have no receiver from which these arguments could be recovered.
     class_specialization: Option<Specialization<'db>>,
 }
 
@@ -1156,8 +932,6 @@ impl<'db> UpdatedFunctionSignatures<'db> {
     }
 }
 
-/// Represents a function type, which might be a non-generic function, or a specialization of a
-/// generic function.
 #[salsa::interned(debug, constructor=new_internal, heap_size=ruff_memory_usage::heap_size)]
 pub struct FunctionType<'db> {
     #[returns(copy)]
@@ -1166,11 +940,6 @@ pub struct FunctionType<'db> {
     #[returns(ref)]
     updated_signatures: Option<Box<UpdatedFunctionSignatures<'db>>>,
 
-    /// This field is used to override the descriptor kind inferred from the function's declaration.
-    /// When it is set to `None`, the kind is inferred from the decorators on the function definition
-    /// (e.g. `@classmethod`). This field is set to `Some(..)` to override that kind after applying
-    /// decorators or descriptor access; for example, extracting a classmethod's `__func__` sets it
-    /// to `Some(CallableTypeKind::FunctionLike)`.
     #[returns(copy)]
     descriptor_kind: Option<CallableTypeKind>,
 }
@@ -1260,7 +1029,6 @@ impl<'db> FunctionType<'db> {
             .and_then(|updated| updated.implementation_callables.as_deref())
     }
 
-    /// Return all effective implementation callables, falling back to the raw implementation.
     pub(super) fn implementation_callables(self, db: &'db dyn Db) -> Cow<'db, [CallableType<'db>]> {
         self.updated_implementation_callables(db).map_or_else(
             || {
@@ -1273,7 +1041,6 @@ impl<'db> FunctionType<'db> {
         )
     }
 
-    /// Retain decorated implementation callables without changing the caller-visible overloads.
     pub(super) fn with_implementation_callables(
         self,
         db: &'db dyn Db,
@@ -1301,7 +1068,6 @@ impl<'db> FunctionType<'db> {
         })
     }
 
-    /// Transforms the public overloads and any separate implementation signatures.
     pub(super) fn map_signatures(
         self,
         db: &'db dyn Db,
@@ -1459,7 +1225,6 @@ impl<'db> FunctionType<'db> {
         )
     }
 
-    /// Returns the [`File`] in which this function is defined.
     pub(crate) fn file(self, db: &'db dyn Db) -> File {
         self.literal(db).last_definition.file(db)
     }
@@ -1472,7 +1237,6 @@ impl<'db> FunctionType<'db> {
         self.literal(db).last_definition.program_file(db)
     }
 
-    /// Returns the AST node for this function.
     pub(super) fn node<'ast>(
         self,
         db: &dyn Db,
@@ -1494,11 +1258,6 @@ impl<'db> FunctionType<'db> {
         self.known(db) == Some(known_function)
     }
 
-    /// Returns if any of the overloads of this function have a particular decorator.
-    ///
-    /// Some decorators are expected to appear on every overload; others are expected to appear
-    /// only the implementation or first overload. This method does not check either of those
-    /// conditions.
     pub(crate) fn has_known_decorator(
         self,
         db: &'db dyn Db,
@@ -1507,8 +1266,6 @@ impl<'db> FunctionType<'db> {
         self.literal(db).has_known_decorator(db, decorator)
     }
 
-    /// Returns true if every definition of this method uses `@classmethod`, or is implicitly a
-    /// classmethod. An inconsistently applied decorator does not affect method binding.
     pub(crate) fn is_classmethod(self, db: &'db dyn Db) -> bool {
         if let Some(kind) = self.descriptor_kind(db) {
             return kind == CallableTypeKind::ClassMethodLike;
@@ -1520,8 +1277,6 @@ impl<'db> FunctionType<'db> {
             && overloads.all(|overload| overload.is_classmethod(db))
     }
 
-    /// Returns true if every definition of this method uses `@staticmethod`, or is implicitly a
-    /// static method. An inconsistently applied decorator does not affect method binding.
     pub(crate) fn is_staticmethod(self, db: &'db dyn Db) -> bool {
         self.descriptor_kind(db).map_or_else(
             || self.has_staticmethod_declaration(db),
@@ -1529,8 +1284,6 @@ impl<'db> FunctionType<'db> {
         )
     }
 
-    /// Whether this function was declared as a staticmethod, even if descriptor access has
-    /// already exposed the ordinary function. Diagnostics can still use its declaration kind.
     pub(super) fn has_staticmethod_declaration(self, db: &'db dyn Db) -> bool {
         let mut overloads = self.iter_overloads_and_implementation(db);
         overloads
@@ -1539,14 +1292,10 @@ impl<'db> FunctionType<'db> {
             && overloads.all(|overload| overload.is_staticmethod(db))
     }
 
-    /// Returns true if this function has an implicit `self` or `cls` receiver parameter.
     pub(crate) fn has_implicit_receiver(self, db: &'db dyn Db) -> bool {
         self.literal(db).last_definition.has_implicit_receiver(db)
     }
 
-    /// If the implementation of this function is deprecated, returns the `@warnings.deprecated`.
-    ///
-    /// Checking if an overload is deprecated requires deeper call analysis.
     pub(crate) fn implementation_deprecated(
         self,
         db: &'db dyn Db,
@@ -1554,58 +1303,23 @@ impl<'db> FunctionType<'db> {
         self.literal(db).implementation_deprecated(db)
     }
 
-    /// Returns the [`Definition`] of the implementation or first overload of this function.
-    ///
-    /// ## Warning
-    ///
-    /// This uses the semantic index to find the definition of the function. This means that if the
-    /// calling query is not in the same file as this function is defined in, then this will create
-    /// a cross-module dependency directly on the full AST which will lead to cache
-    /// over-invalidation.
     pub(crate) fn definition(self, db: &'db dyn Db) -> Definition<'db> {
         self.literal(db).definition(db)
     }
 
-    /// Returns `true` if this function's last definition uses the same place as `other`.
     pub(crate) fn has_same_place_as(self, db: &'db dyn Db, other: FunctionType<'db>) -> bool {
         self.last_definition(db).place(db) == other.last_definition(db).place(db)
     }
 
-    /// Returns the [`Definition`] for the last overload or implementation in this function.
     pub(crate) fn last_definition(self, db: &'db dyn Db) -> Definition<'db> {
         self.literal(db).last_definition.definition(db)
     }
 
-    /// Returns `true` if this function includes `definition` as one of its overload signatures or
-    /// implementation.
     pub(crate) fn contains_definition(self, db: &'db dyn Db, definition: Definition<'db>) -> bool {
         self.iter_overloads_and_implementation(db)
             .any(|overload| overload.definition(db) == definition)
     }
 
-    /// Returns a tuple of two spans. The first is
-    /// the span for the identifier of the function
-    /// definition for `self`. The second is
-    /// the span for the parameter in the function
-    /// definition for `self`.
-    ///
-    /// If there are no meaningful spans, then this
-    /// returns `None`. For example, when this type
-    /// isn't callable.
-    ///
-    /// When `parameter_index` is `None`, then the
-    /// second span returned covers the entire parameter
-    /// list.
-    ///
-    /// # Performance
-    ///
-    /// Note that this may introduce cross-module
-    /// dependencies. This can have an impact on
-    /// the effectiveness of incremental caching
-    /// and should therefore be used judiciously.
-    ///
-    /// An example of a good use case is to improve
-    /// a diagnostic.
     pub(crate) fn parameter_span(
         self,
         db: &'db dyn Db,
@@ -1614,46 +1328,30 @@ impl<'db> FunctionType<'db> {
         self.literal(db).parameter_span(db, parameter_index)
     }
 
-    /// Returns a collection of useful spans for a
-    /// function signature. These are useful for
-    /// creating annotations on diagnostics.
-    ///
-    /// # Performance
-    ///
-    /// Note that this may introduce cross-module
-    /// dependencies. This can have an impact on
-    /// the effectiveness of incremental caching
-    /// and should therefore be used judiciously.
-    ///
-    /// An example of a good use case is to improve
-    /// a diagnostic.
     pub(crate) fn spans(self, db: &'db dyn Db) -> FunctionSpans {
         self.literal(db).spans(db)
     }
 
-    /// Returns `true` if this function has a trivial body.
     pub(crate) fn has_trivial_body(self, db: &'db dyn Db) -> bool {
         self.literal(db).has_trivial_body(db)
     }
 
-    /// Returns `true` if any overload or implementation has an explicit return annotation.
-    ///
-    /// This distinguishes untyped decorators that infer an unknown return from decorators that
-    /// explicitly promise a replacement type:
-    /// ```python
-    /// def identity(cls):
-    ///     return cls
-    ///
-    /// def replace(cls) -> object:
-    ///     return object()
-    /// ```
+    #[doc = " Returns `true` if any overload or implementation has an explicit return annotation."]
+    #[doc = ""]
+    #[doc = " This distinguishes untyped decorators that infer an unknown return from decorators that"]
+    #[doc = " explicitly promise a replacement type:"]
+    #[doc = " ```python"]
+    #[doc = " def identity(cls):"]
+    #[doc = "     return cls"]
+    #[doc = ""]
+    #[doc = " def replace(cls) -> object:"]
+    #[doc = "     return object()"]
+    #[doc = " ```"]
     pub(crate) fn has_explicit_return_annotation(self, db: &'db dyn Db) -> bool {
         self.iter_overloads_and_implementation(db)
             .any(|overload| overload.has_explicit_return_annotation(db))
     }
 
-    /// Returns all of the overload signatures and the implementation definition, if any, of this
-    /// function. The overload signatures will be in source order.
     pub(crate) fn overloads_and_implementation(
         self,
         db: &'db dyn Db,
@@ -1661,8 +1359,6 @@ impl<'db> FunctionType<'db> {
         self.literal(db).overloads_and_implementation(db)
     }
 
-    /// Returns an iterator of all of the definitions of this function, including both overload
-    /// signatures and any implementation, all in source order.
     pub(crate) fn iter_overloads_and_implementation(
         self,
         db: &'db dyn Db,
@@ -1676,23 +1372,11 @@ impl<'db> FunctionType<'db> {
             .expect("A function must have at least one overload/implementation")
     }
 
-    /// Typed externally-visible signature for this function.
-    ///
-    /// This is the signature as seen by external callers, possibly modified by decorators and/or
-    /// overloaded.
     pub(crate) fn signature(self, db: &'db dyn Db) -> &'db CallableSignature<'db> {
         self.updated_signature(db)
             .unwrap_or_else(|| self.literal_signature(db))
     }
 
-    /// The signature of this function, with the return type possibly inferred from the body.
-    ///
-    /// TODO: We should rename this function to `signature` and use it almost everywhere where
-    /// `signature` (above) is currently used. The function above should instead be renamed to
-    /// `signature_without_inferred_return_type` or `external_signature`, and only be used in
-    /// places where this is explicitly needed. This will make signatures more consistent with
-    /// the type inferred for calls to these functions (see also corresponding TODOs in
-    /// `return_type_inference.md`).
     pub(super) fn signature_with_inferred_return_type(
         self,
         db: &'db dyn Db,
@@ -1863,8 +1547,6 @@ impl<'db> FunctionType<'db> {
         None
     }
 
-    /// This query isolates the function's AST dependency, so callers only invalidate when the
-    /// computed signature changes. Updated signatures are already stored on the interned function.
     #[salsa::tracked(
         returns(ref),
         cycle_initial=|db, id, function: FunctionType<'db>| {
@@ -1885,7 +1567,6 @@ impl<'db> FunctionType<'db> {
         self.literal(db).signature(db)
     }
 
-    /// Refer to this signature's equation, including recursive `TypeOf` references to itself.
     pub(crate) fn variance_of(
         self,
         db: &'db dyn Db,
@@ -1894,8 +1575,6 @@ impl<'db> FunctionType<'db> {
         VarianceTerm::variable(db, VarianceOrigin::Function(self), typevar)
     }
 
-    /// Build the signature's equation in the function's defining environment, independent of
-    /// the caller's environment. Recursive `TypeOf` annotations remain named references.
     #[salsa::tracked(
         returns(copy),
         cycle_initial=|_, _, _, _| VarianceTerm::BIVARIANT,
@@ -1910,15 +1589,6 @@ impl<'db> FunctionType<'db> {
         self.signature(db).variance_of(db, &env, typevar)
     }
 
-    /// Typed externally-visible signature of the last overload or implementation of this function.
-    ///
-    /// ## Why is this a salsa query?
-    ///
-    /// This is a salsa query to short-circuit the invalidation
-    /// when the function's AST node changes.
-    ///
-    /// Were this not a salsa query, then the calling query
-    /// would depend on the function's AST and rerun for every change in that file.
     #[salsa::tracked(
         returns(ref),
         cycle_initial=|_, _, _|Signature::bottom(),
@@ -1937,9 +1607,6 @@ impl<'db> FunctionType<'db> {
         }
     }
 
-    /// Typed externally-visible "raw" signature of the last overload or implementation of this function.
-    /// The `return_callable_typevar_scope` controls whether type variables that only appear in a
-    /// return-position `Callable` stay bound to the function or move to the returned callable.
     #[salsa::tracked(
         returns(ref),
         cycle_initial=|_, _, _, _|Signature::bottom(),
@@ -1954,7 +1621,6 @@ impl<'db> FunctionType<'db> {
             .last_definition_raw_signature(db, return_callable_typevar_scope)
     }
 
-    /// Return the kind for this function when it is converted into a [`CallableType`].
     pub(crate) fn callable_type_kind(self, db: &'db dyn Db) -> CallableTypeKind {
         if self.is_classmethod(db) {
             CallableTypeKind::ClassMethodLike
@@ -1975,7 +1641,6 @@ impl<'db> FunctionType<'db> {
         }
     }
 
-    /// Convert the `FunctionType` into a [`CallableType`].
     pub(crate) fn into_callable_type(self, db: &'db dyn Db) -> CallableType<'db> {
         CallableType::new(db, self.signature(db), self.callable_type_kind(db))
     }
@@ -2084,7 +1749,6 @@ impl<'c, 'db> TypeRelationChecker<'_, 'c, 'db> {
     }
 }
 
-/// Returns `true` if the function body is stub-like, ignoring a leading docstring.
 pub(crate) fn function_has_stub_body(node: &ast::StmtFunctionDef) -> bool {
     let suite = ast::helpers::body_without_leading_docstring(&node.body);
 
@@ -2095,14 +1759,6 @@ pub(crate) fn function_has_stub_body(node: &ast::StmtFunctionDef) -> bool {
     })
 }
 
-/// Classify the body of this function:
-/// - [`FunctionBodyKind::Stub`] if it is a stub function (i.e., only contains `pass` or `...`
-/// - [`FunctionBodyKind::AlwaysRaisesNotImplementedError`] if it consists of a single
-///   `raise NotImplementedError` statement
-/// - [`FunctionBodyKind::Regular`] otherwise
-///
-/// In all cases, we allow a docstring as the first statement in the function body;
-/// the analysis is only done on the remaining statements if the first is a docstring.
 pub(super) fn function_body_kind<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -2140,21 +1796,13 @@ pub(super) fn function_body_kind<'db>(
     FunctionBodyKind::Regular
 }
 
-/// Classification of function body kinds.
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub(super) enum FunctionBodyKind {
-    /// The function body only consists of `...`, `pass`, and/or a docstring.
     Stub,
-    /// The function body consists of a single `raise NotImplementedError` statement,
-    /// possibly preceded by a docstring.
     AlwaysRaisesNotImplementedError,
-    /// Any function body that is not a stub and does not consist of a single
-    /// `raise NotImplementedError` statement.
     Regular,
 }
 
-/// Non-exhaustive enumeration of known functions (e.g. `builtins.reveal_type`, ...) that might
-/// have special behavior.
 #[derive(
     Debug,
     Copy,
@@ -2169,123 +1817,73 @@ pub(super) enum FunctionBodyKind {
 #[strum(serialize_all = "snake_case")]
 #[cfg_attr(test, derive(strum_macros::EnumIter))]
 pub enum KnownFunction {
-    /// `builtins.isinstance`
     #[strum(serialize = "isinstance")]
     IsInstance,
-    /// `builtins.issubclass`
     #[strum(serialize = "issubclass")]
     IsSubclass,
-    /// `builtins.hasattr`
     #[strum(serialize = "hasattr")]
     HasAttr,
-    /// `builtins.reveal_type`, `typing.reveal_type` or `typing_extensions.reveal_type`
     RevealType,
-    /// `builtins.len`
     Len,
-    /// `builtins.repr`
     Repr,
-    /// `builtins.__import__`, which returns the top-level module.
     #[strum(serialize = "__import__")]
     DunderImport,
-    /// `collections.namedtuple`
     #[strum(serialize = "namedtuple")]
     NamedTuple,
-    /// `importlib.import_module`, which returns the submodule.
     ImportModule,
-    /// `typing(_extensions).final`
     Final,
-    /// `typing(_extensions).disjoint_base`
     DisjointBase,
-    /// [`typing(_extensions).no_type_check`](https://typing.python.org/en/latest/spec/directives.html#no-type-check)
     NoTypeCheck,
-    /// `typing(_extensions).type_check_only`
     TypeCheckOnly,
 
-    /// `typing(_extensions).assert_type`
     AssertType,
-    /// `typing(_extensions).assert_never`
     AssertNever,
-    /// `typing(_extensions).cast`
     Cast,
-    /// `typing(_extensions).overload`
     Overload,
-    /// `typing(_extensions).override`
     Override,
-    /// `typing(_extensions).is_protocol`
     IsProtocol,
-    /// `typing(_extensions).get_protocol_members`
     GetProtocolMembers,
-    /// `typing(_extensions).runtime_checkable`
     RuntimeCheckable,
-    /// `typing(_extensions).dataclass_transform`
     DataclassTransform,
 
-    /// `abc.abstractmethod`
     #[strum(serialize = "abstractmethod")]
     AbstractMethod,
 
-    /// `dataclasses.dataclass`
     Dataclass,
-    /// `dataclasses.field`
     Field,
 
-    /// `pydantic.fields.Field`
     #[strum(serialize = "Field")]
     PydanticField,
-    /// `pydantic.functional_validators.field_validator`
     #[strum(serialize = "field_validator")]
     PydanticFieldValidator,
 
-    /// `_pytest.fixtures.fixture`
     #[strum(serialize = "fixture")]
     PytestFixture,
-    /// `_pytest.fixtures.yield_fixture`
     #[strum(serialize = "yield_fixture")]
     PytestYieldFixture,
 
-    /// `functools.total_ordering`
     TotalOrdering,
 
-    /// `inspect.getattr_static`
     GetattrStatic,
 
-    /// `ty_extensions.static_assert`
     StaticAssert,
-    /// `ty_extensions._internal.is_equivalent_to`
     IsEquivalentTo,
-    /// `ty_extensions._internal.is_subtype_of`
     IsSubtypeOf,
-    /// `ty_extensions._internal.is_constraint_set_subtype_of`
     IsConstraintSetSubtypeOf,
-    /// `ty_extensions._internal.is_assignable_to`
     IsAssignableTo,
-    /// `ty_extensions._internal.is_constraint_set_assignable_to`
     IsConstraintSetAssignableTo,
-    /// `ty_extensions._internal.is_disjoint_from`
     IsDisjointFrom,
-    /// `ty_extensions._internal.is_singleton`
     IsSingleton,
-    /// `ty_extensions._internal.generic_context`
     GenericContext,
-    /// `ty_extensions._internal.into_callable`
     IntoCallable,
-    /// `ty_extensions._internal.into_regular_callable`
     IntoRegularCallable,
-    /// `ty_extensions._internal.dunder_all_names`
     DunderAllNames,
-    /// `ty_extensions._internal.enum_members`
     EnumMembers,
-    /// `ty_extensions._internal.all_members`
     AllMembers,
-    /// `ty_extensions._internal.has_member`
     HasMember,
-    /// `ty_extensions._internal.reveal_protocol_interface`
     RevealProtocolInterface,
-    /// `ty_extensions._internal.reveal_mro`
     RevealMro,
-    /// `struct.unpack`
     Unpack,
-    /// `types.new_class`
     NewClass,
 }
 
@@ -2315,7 +1913,6 @@ impl KnownFunction {
             .then_some(candidate)
     }
 
-    /// Return `true` if `self` is defined in `module`
     const fn check_module(self, module: KnownModule) -> bool {
         match self {
             Self::IsInstance
@@ -2389,7 +1986,6 @@ impl KnownFunction {
     }
 }
 
-/// Emit a `revealed-type` diagnostic for a `reveal_type(...)` call.
 pub(super) fn report_revealed_type<'db>(
     context: &InferContext<'db, '_>,
     revealed_type: Type<'db>,

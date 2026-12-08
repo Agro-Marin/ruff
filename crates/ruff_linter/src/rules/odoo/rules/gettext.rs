@@ -13,13 +13,13 @@ use crate::codes::Rule;
 use crate::rules::odoo::helpers::{callee_name, is_test_path};
 use crate::rules::odoo::strings::{JoinedValue, joined_values};
 
-/// ## What it does
-/// Checks for `_()` or `_lt()` called with something other than a string
-/// literal.
-///
-/// ## Why is this bad?
-/// The extractor reads the literal: a variable cannot be extracted into the
-/// `.pot`, so the message is never translated.
+#[doc = r#"## What it does
+Checks for `_()` or `_lt()` called with something other than a string
+literal.
+
+## Why is this bad?
+The extractor reads the literal: a variable cannot be extracted into the
+`.pot`, so the message is never translated."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Correctness)]
 pub(crate) struct GettextVariable {
@@ -34,12 +34,12 @@ impl Violation for GettextVariable {
     }
 }
 
-/// ## What it does
-/// Checks for a translated message with two or more unnamed placeholders.
-///
-/// ## Why is this bad?
-/// A translator cannot reorder `%s` placeholders: `%(name)s` lets each
-/// language place each value where its grammar wants it.
+#[doc = r#"## What it does
+Checks for a translated message with two or more unnamed placeholders.
+
+## Why is this bad?
+A translator cannot reorder `%s` placeholders: `%(name)s` lets each
+language place each value where its grammar wants it."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Style)]
 pub(crate) struct GettextPlaceholders;
@@ -55,11 +55,11 @@ impl Violation for GettextPlaceholders {
     }
 }
 
-/// ## What it does
-/// Checks for `%r` in a translated message.
-///
-/// ## Why is this bad?
-/// `%r` leaks Python syntax into a user-facing sentence.
+#[doc = r#"## What it does
+Checks for `%r` in a translated message.
+
+## Why is this bad?
+`%r` leaks Python syntax into a user-facing sentence."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Style)]
 pub(crate) struct GettextRepr;
@@ -71,18 +71,18 @@ impl Violation for GettextRepr {
     }
 }
 
-/// ## What it does
-/// Checks for a user-facing exception (`UserError`, `ValidationError`,
-/// `AccessError`, `AccessDenied`, `MissingError`, `RedirectWarning`) raised
-/// with a static message that is not translated.
-///
-/// ## Why is this bad?
-/// The message reaches a reader in the UI: wrapped in `_()` it can be
-/// translated.
-///
-/// A message built from a name, an attribute, a subscript or a call is not
-/// reported, nor a concatenation or an f-string whose literal text carries no
-/// word.
+#[doc = r#"## What it does
+Checks for a user-facing exception (`UserError`, `ValidationError`,
+`AccessError`, `AccessDenied`, `MissingError`, `RedirectWarning`) raised
+with a static message that is not translated.
+
+## Why is this bad?
+The message reaches a reader in the UI: wrapped in `_()` it can be
+translated.
+
+A message built from a name, an attribute, a subscript or a call is not
+reported, nor a concatenation or an f-string whose literal text carries no
+word."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Correctness)]
 pub(crate) struct MissingGettext {
@@ -101,12 +101,12 @@ impl Violation for MissingGettext {
     }
 }
 
-/// ## What it does
-/// Checks for a builtin exception raised with a translated message.
-///
-/// ## Why is this bad?
-/// A builtin exception reaches a reader as a traceback, not as UI, and
-/// translating it books a developer diagnostic into the module catalogue.
+#[doc = r#"## What it does
+Checks for a builtin exception raised with a translated message.
+
+## Why is this bad?
+A builtin exception reaches a reader as a traceback, not as UI, and
+translating it books a developer diagnostic into the module catalogue."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Correctness)]
 pub(crate) struct GettextDeveloperError {
@@ -134,7 +134,6 @@ const ERRORS_REQUIRING_GETTEXT: &[&str] = &[
     "RedirectWarning",
 ];
 
-/// Every builtin exception class of Python 3.14.
 const ERRORS_REFUSING_GETTEXT: &[&str] = &[
     "ArithmeticError",
     "AssertionError",
@@ -204,9 +203,6 @@ const ERRORS_REFUSING_GETTEXT: &[&str] = &[
     "_IncompleteInputError",
 ];
 
-/// A `%` substitution Python's `%` operator accepts, after any run of escaped
-/// `%%`. Anchored: [`matches`] tries it only where no `%` precedes, which is
-/// the lookbehind `(?<!%)` the `regex` crate lacks.
 static PLACEHOLDER: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\A(?:%%)*%[#0\- +]*(?:\d+|\*)?(?:\.(?:\d+|\*))?[hlL]?[diouxXeEfFgGcrsa]")
         .expect("valid regex")
@@ -215,9 +211,6 @@ static REPR: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\A(?:%%)*%(?:\(\w+\))?r").expect("valid regex"));
 static LETTER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\p{L}").expect("valid regex"));
 
-/// The non-overlapping matches of `(?<!%)` followed by `pattern`, scanned as
-/// Python's `re.findall` scans: on a match, on from its end; otherwise, on by
-/// one character.
 fn matches(pattern: &Regex, text: &str) -> Vec<Range<usize>> {
     let mut found = Vec::new();
     let mut position = 0;
@@ -233,7 +226,6 @@ fn matches(pattern: &Regex, text: &str) -> Vec<Range<usize>> {
     found
 }
 
-/// A word a reader would read, not punctuation or a placeholder.
 fn carries_a_word(text: &str) -> bool {
     let mut rest = String::with_capacity(text.len());
     let mut last = 0;
@@ -275,8 +267,6 @@ fn is_whitelisted_argument(arg: &Expr) -> bool {
     }
 }
 
-/// Whether the expression is a translation, formatted or not:
-/// `_("...")`, `_("...") % x`, `_("...").format(x)`.
 fn is_gettext_result(expr: &Expr) -> bool {
     match expr {
         Expr::Call(call) => match &*call.func {
@@ -294,7 +284,6 @@ fn is_gettext_result(expr: &Expr) -> bool {
     }
 }
 
-/// E8502, E8503, E8504, E8505, E8511
 pub(crate) fn gettext(checker: &Checker, call: &ast::ExprCall) {
     let name = callee_name(&call.func);
     if name.is_empty() || is_test_path(checker.path()) {

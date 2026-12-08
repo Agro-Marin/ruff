@@ -5,7 +5,6 @@ use ty_project::metadata::Options;
 
 use super::options::DiagnosticMode;
 
-/// Resolved client settings that are shared across all workspaces.
 #[derive(Clone, Default, Debug, PartialEq)]
 pub(crate) struct GlobalSettings {
     pub(super) diagnostic_mode: DiagnosticMode,
@@ -18,7 +17,6 @@ impl GlobalSettings {
         self.diagnostic_mode
     }
 
-    /// Whether a diagnostic should be included in result IDs and LSP output.
     pub(crate) fn should_show_diagnostic(&self, diagnostic: &Diagnostic) -> bool {
         let Self {
             diagnostic_mode: _,
@@ -33,10 +31,6 @@ impl GlobalSettings {
 #[derive(Clone, Default, Debug, PartialEq)]
 pub(crate) struct ExperimentalSettings;
 
-/// Resolved client settings for a specific workspace.
-///
-/// These settings are meant to be used directly by the server, and are *not* a 1:1 representation
-/// with how the client sends them.
 #[derive(Default, Debug)]
 pub(crate) struct WorkspaceSettings {
     pub(super) disable_language_services: bool,

@@ -12,39 +12,39 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{Applicability, Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for static `str.split` calls that can be replaced with list literals.
-///
-/// ## Why is this bad?
-/// List literals are more readable and do not require the overhead of calling `str.split`.
-///
-/// ## Example
-/// ```python
-/// "a,b,c,d".split(",")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// ["a", "b", "c", "d"]
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe for implicit string concatenations with comments interleaved
-/// between segments, as comments may be removed.
-///
-/// For example, the fix would be marked as unsafe in the following case:
-/// ```python
-/// (
-///     "a"  # comment
-///     ","  # comment
-///     "b"  # comment
-/// ).split(",")
-/// ```
-///
-/// as this is converted to `["a", "b"]` without any of the comments.
-///
-/// ## References
-/// - [Python documentation: `str.split`](https://docs.python.org/3/library/stdtypes.html#str.split)
+#[doc = r#"## What it does
+Checks for static `str.split` calls that can be replaced with list literals.
+
+## Why is this bad?
+List literals are more readable and do not require the overhead of calling `str.split`.
+
+## Example
+```python
+"a,b,c,d".split(",")
+```
+
+Use instead:
+```python
+["a", "b", "c", "d"]
+```
+
+## Fix safety
+This rule's fix is marked as unsafe for implicit string concatenations with comments interleaved
+between segments, as comments may be removed.
+
+For example, the fix would be marked as unsafe in the following case:
+```python
+(
+    "a"  # comment
+    ","  # comment
+    "b"  # comment
+).split(",")
+```
+
+as this is converted to `["a", "b"]` without any of the comments.
+
+## References
+- [Python documentation: `str.split`](https://docs.python.org/3/library/stdtypes.html#str.split)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.10.0", category = Category::Complexity)]
 pub(crate) struct SplitStaticString {
@@ -88,7 +88,6 @@ impl Violation for SplitStaticString {
     }
 }
 
-/// SIM905
 pub(crate) fn split_static_string(
     checker: &Checker,
     attr: &str,
@@ -227,7 +226,6 @@ fn split_sep(
     construct_replacement(&list_items, str_value.first_literal_flags())
 }
 
-/// Returns the value of the `maxsplit` argument as an `i32`, if it is a numeric value.
 fn get_maxsplit_value(arg: Option<&Expr>) -> Option<i32> {
     if let Some(maxsplit) = arg {
         match maxsplit {
@@ -256,10 +254,6 @@ fn get_maxsplit_value(arg: Option<&Expr>) -> Option<i32> {
     }
 }
 
-/// Like [`char::is_whitespace`] but with Python's notion of whitespace.
-///
-/// <https://github.com/astral-sh/ruff/issues/19845>
-/// <https://github.com/python/cpython/blob/v3.14.0rc1/Objects/unicodetype_db.h#L6673-L6711>
 #[rustfmt::skip]
 #[inline]
 const fn py_unicode_is_whitespace(ch: char) -> bool {

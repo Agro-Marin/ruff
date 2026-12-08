@@ -1,10 +1,3 @@
-//! Helpers to test if a specific preview style is enabled or not.
-//!
-//! The motivation for these functions isn't to avoid code duplication but to ease promoting preview behavior
-//! to stable. The challenge with directly checking the `preview` attribute of [`LinterSettings`] is that it is unclear
-//! which specific feature this preview check is for. Having named functions simplifies the promotion:
-//! Simply delete the function and let Rust tell you which checks you have to remove.
-
 use crate::settings::{LinterSettings, types::PreviewMode};
 
 
@@ -46,7 +39,6 @@ pub(crate) const fn is_fix_runtime_string_union_enabled(settings: &LinterSetting
     settings.preview.is_enabled()
 }
 
-/// <https://github.com/astral-sh/ruff/pull/19303>
 pub(crate) const fn is_fix_f_string_logging_enabled(settings: &LinterSettings) -> bool {
     settings.preview.is_enabled()
 }

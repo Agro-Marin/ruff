@@ -8,38 +8,38 @@ use crate::codes::Category;
 use crate::{Edit, Fix};
 use crate::{FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for lambdas that can be replaced with the `list` or `dict` builtins.
-///
-/// ## Why is this bad?
-/// Using container builtins are more succinct and idiomatic than wrapping
-/// the literal in a lambda.
-///
-/// ## Example
-/// ```python
-/// from dataclasses import dataclass, field
-///
-///
-/// @dataclass
-/// class Foo:
-///     bar: list[int] = field(default_factory=lambda: [])
-///     baz: dict[str, int] = field(default_factory=lambda: {})
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from dataclasses import dataclass, field
-///
-///
-/// @dataclass
-/// class Foo:
-///     bar: list[int] = field(default_factory=list)
-///     baz: dict[str, int] = field(default_factory=dict)
-/// ```
-///
-/// ## References
-/// - [Python documentation: `list`](https://docs.python.org/3/builtins/functions.html#func-list)
-/// - [Python documentation: `dict`](https://docs.python.org/3/builtins/functions.html#func-dict)
+#[doc = r#"## What it does
+Checks for lambdas that can be replaced with the `list` or `dict` builtins.
+
+## Why is this bad?
+Using container builtins are more succinct and idiomatic than wrapping
+the literal in a lambda.
+
+## Example
+```python
+from dataclasses import dataclass, field
+
+
+@dataclass
+class Foo:
+    bar: list[int] = field(default_factory=lambda: [])
+    baz: dict[str, int] = field(default_factory=lambda: {})
+```
+
+Use instead:
+```python
+from dataclasses import dataclass, field
+
+
+@dataclass
+class Foo:
+    bar: list[int] = field(default_factory=list)
+    baz: dict[str, int] = field(default_factory=dict)
+```
+
+## References
+- [Python documentation: `list`](https://docs.python.org/3/builtins/functions.html#func-list)
+- [Python documentation: `dict`](https://docs.python.org/3/builtins/functions.html#func-dict)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.208", category = Category::Complexity)]
 pub(crate) struct ReimplementedContainerBuiltin {
@@ -61,7 +61,6 @@ impl Violation for ReimplementedContainerBuiltin {
     }
 }
 
-/// PIE807
 pub(crate) fn reimplemented_container_builtin(checker: &Checker, expr: &ExprLambda) {
     let ExprLambda {
         parameters,

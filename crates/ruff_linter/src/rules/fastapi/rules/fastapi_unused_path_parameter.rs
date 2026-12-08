@@ -17,53 +17,53 @@ use crate::fix::edits::add_parameter;
 use crate::rules::fastapi::rules::is_fastapi_route_decorator;
 use crate::{FixAvailability, Violation};
 
-/// ## What it does
-/// Identifies FastAPI routes that declare path parameters in the route path
-/// that are not included in the function signature.
-///
-/// ## Why is this bad?
-/// Path parameters are used to extract values from the URL path.
-///
-/// If a path parameter is declared in the route path but not in the function
-/// signature, it will not be accessible in the function body, which is likely
-/// a mistake.
-///
-/// If a path parameter is declared in the route path, but as a positional-only
-/// argument in the function signature, it will also not be accessible in the
-/// function body, as FastAPI will not inject the parameter.
-///
-/// ## Known problems
-/// If the path parameter is _not_ a valid Python identifier (e.g., `user-id`, as
-/// opposed to `user_id`), FastAPI will normalize it. However, this rule simply
-/// ignores such path parameters, as FastAPI's normalization behavior is undocumented.
-///
-/// ## Example
-///
-/// ```python
-/// from fastapi import FastAPI
-///
-/// app = FastAPI()
-///
-///
-/// @app.get("/things/{thing_id}")
-/// async def read_thing(query: str): ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// from fastapi import FastAPI
-///
-/// app = FastAPI()
-///
-///
-/// @app.get("/things/{thing_id}")
-/// async def read_thing(thing_id: int, query: str): ...
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe, as modifying a function signature can
-/// change the behavior of the code.
+#[doc = r#"## What it does
+Identifies FastAPI routes that declare path parameters in the route path
+that are not included in the function signature.
+
+## Why is this bad?
+Path parameters are used to extract values from the URL path.
+
+If a path parameter is declared in the route path but not in the function
+signature, it will not be accessible in the function body, which is likely
+a mistake.
+
+If a path parameter is declared in the route path, but as a positional-only
+argument in the function signature, it will also not be accessible in the
+function body, as FastAPI will not inject the parameter.
+
+## Known problems
+If the path parameter is _not_ a valid Python identifier (e.g., `user-id`, as
+opposed to `user_id`), FastAPI will normalize it. However, this rule simply
+ignores such path parameters, as FastAPI's normalization behavior is undocumented.
+
+## Example
+
+```python
+from fastapi import FastAPI
+
+app = FastAPI()
+
+
+@app.get("/things/{thing_id}")
+async def read_thing(query: str): ...
+```
+
+Use instead:
+
+```python
+from fastapi import FastAPI
+
+app = FastAPI()
+
+
+@app.get("/things/{thing_id}")
+async def read_thing(thing_id: int, query: str): ...
+```
+
+## Fix safety
+This rule's fix is marked as unsafe, as modifying a function signature can
+change the behavior of the code."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.10.0", category = Category::Suspicious)]
 pub(crate) struct FastApiUnusedPathParameter {
@@ -107,7 +107,6 @@ impl Violation for FastApiUnusedPathParameter {
     }
 }
 
-/// FAST003
 pub(crate) fn fastapi_unused_path_parameter(
     checker: &Checker,
     function_def: &ast::StmtFunctionDef,
@@ -195,7 +194,6 @@ pub(crate) fn fastapi_unused_path_parameter(
     }
 }
 
-/// Returns an iterator over the non-positional-only, non-variadic parameters of a function.
 fn non_posonly_non_variadic_parameters(
     function_def: &ast::StmtFunctionDef,
 ) -> impl Iterator<Item = &ParameterWithDefault> {
@@ -208,19 +206,12 @@ fn non_posonly_non_variadic_parameters(
 
 #[derive(Debug, is_macro::Is)]
 enum Dependency<'a> {
-    /// Not defined in the same file, or otherwise cannot be determined to be a function.
     Unknown,
 
-    /// A function defined in the same file, whose parameter names are as given.
     Function(Vec<&'a str>),
 
-    /// A class defined in the same file, whose constructor parameter names are as given.
     Class(Vec<&'a str>),
 
-    /// There are multiple `Depends()` calls.
-    ///
-    /// Multiple `Depends` annotations aren't supported by fastapi and the exact behavior is
-    /// [unspecified](https://github.com/astral-sh/ruff/pull/15364#discussion_r1912551710).
     Multiple,
 }
 
@@ -236,17 +227,17 @@ impl<'a> Dependency<'a> {
 }
 
 impl<'a> Dependency<'a> {
-    /// Return `foo` in the first metadata `Depends(foo)`,
-    /// or that of the default value:
-    ///
-    /// ```python
-    /// def _(
-    ///     a: Annotated[str, Depends(foo)],
-    ///     #                 ^^^^^^^^^^^^
-    ///     a: str = Depends(foo),
-    ///     #        ^^^^^^^^^^^^
-    /// ): ...
-    /// ```
+    #[doc = " Return `foo` in the first metadata `Depends(foo)`,"]
+    #[doc = " or that of the default value:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def _("]
+    #[doc = "     a: Annotated[str, Depends(foo)],"]
+    #[doc = "     #                 ^^^^^^^^^^^^"]
+    #[doc = "     a: str = Depends(foo),"]
+    #[doc = "     #        ^^^^^^^^^^^^"]
+    #[doc = " ): ..."]
+    #[doc = " ```"]
     fn from_parameter(
         parameter: &'a ParameterWithDefault,
         semantic: &SemanticModel<'a>,
@@ -308,10 +299,6 @@ impl<'a> Dependency<'a> {
         }
     }
 
-    /// Resolve a dependency that is a name reference (e.g. `Depends(Query)`).
-    ///
-    /// For classes, FastAPI calls the class constructor, so the parameters come
-    /// from `__init__`.
     fn from_dependency_name(name: &'a ast::ExprName, semantic: &SemanticModel<'a>) -> Option<Self> {
         let Some(binding) = semantic.only_binding(name).map(|id| semantic.binding(id)) else {
             return Some(Self::Unknown);
@@ -338,9 +325,6 @@ impl<'a> Dependency<'a> {
         }
     }
 
-    /// Resolve a dependency that is a class instance (e.g. `Depends(Query())`).
-    ///
-    /// FastAPI calls the instance, so the parameters come from `__call__`.
     fn from_dependency_instance(
         name: &'a ast::ExprName,
         semantic: &SemanticModel<'a>,
@@ -357,7 +341,6 @@ impl<'a> Dependency<'a> {
         }
     }
 
-    /// Extract parameters from a specific method (`__init__` or `__call__`) of a class.
     fn class_params_from_method(
         semantic: &SemanticModel<'a>,
         scope_id: ruff_python_semantic::ScopeId,
@@ -422,8 +405,6 @@ fn is_pydantic_base_model(expr: &Expr, semantic: &SemanticModel) -> bool {
     semantic.matches_qualified_name(expr, &["pydantic", "BaseModel"])
 }
 
-/// Extract the expected in-route name for a given parameter, if it has an alias.
-/// For example, given `document_id: Annotated[str, Path(alias="documentId")]`, returns `"documentId"`.
 fn parameter_alias<'a>(parameter: &'a Parameter, semantic: &SemanticModel) -> Option<&'a str> {
     let Some(annotation) = &parameter.annotation else {
         return None;
@@ -461,13 +442,6 @@ fn parameter_alias<'a>(parameter: &'a Parameter, semantic: &SemanticModel) -> Op
     Some(alias.value.to_str())
 }
 
-/// An iterator to extract parameters from FastAPI route paths.
-///
-/// The iterator yields tuples of the parameter name and the range of the parameter in the input,
-/// inclusive of curly braces.
-///
-/// FastAPI only recognizes path parameters when there are no leading or trailing spaces around
-/// the parameter name. For example, `/{x}` is a valid parameter, but `/{ x }` is treated literally.
 #[derive(Debug)]
 struct PathParamIterator<'a> {
     inner: CaptureMatches<'a, 'a>,
@@ -475,8 +449,6 @@ struct PathParamIterator<'a> {
 
 impl<'a> PathParamIterator<'a> {
     fn new(input: &'a str) -> Self {
-        /// Matches the Starlette pattern for path parameters with optional converters from
-        /// <https://github.com/Kludex/starlette/blob/e18637c68e36d112b1983bc0c8b663681e6a4c50/starlette/routing.py#L121>
         static FASTAPI_PATH_PARAM_REGEX: LazyLock<Regex> = LazyLock::new(|| {
             Regex::new(r"\{([a-zA-Z_][a-zA-Z0-9_]*)(?::[a-zA-Z_][a-zA-Z0-9_]*)?\}").unwrap()
         });

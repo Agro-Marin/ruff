@@ -14,48 +14,48 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for variables defined in `for` loops and `with` statements that
-/// get overwritten within the body, for example by another `for` loop or
-/// `with` statement or by direct assignment.
-///
-/// ## Why is this bad?
-/// Redefinition of a loop variable inside the loop's body causes its value
-/// to differ from the original loop iteration for the remainder of the
-/// block, in a way that will likely cause bugs.
-///
-/// In Python, unlike many other languages, `for` loops and `with`
-/// statements don't define their own scopes. Therefore, a nested loop that
-/// uses the same target variable name as an outer loop will reuse the same
-/// actual variable, and the value from the last iteration will "leak out"
-/// into the remainder of the enclosing loop.
-///
-/// While this mistake is easy to spot in small examples, it can be hidden
-/// in larger blocks of code, where the definition and redefinition of the
-/// variable may not be visible at the same time.
-///
-/// ## Example
-/// ```python
-/// for i in range(10):
-///     i = 9
-///     print(i)  # prints 9 every iteration
-///
-/// for i in range(10):
-///     for i in range(10):  # original value overwritten
-///         pass
-///     print(i)  # also prints 9 every iteration
-///
-/// with path1.open() as f:
-///     with path2.open() as f:
-///         f = path2.open()
-///     print(f.readline())  # prints a line from path2
-/// ```
-///
-/// ## Options
-///
-/// The rule ignores assignments to dummy variables, as specified by:
-///
-/// - `lint.dummy-variable-rgx`
+#[doc = r#"## What it does
+Checks for variables defined in `for` loops and `with` statements that
+get overwritten within the body, for example by another `for` loop or
+`with` statement or by direct assignment.
+
+## Why is this bad?
+Redefinition of a loop variable inside the loop's body causes its value
+to differ from the original loop iteration for the remainder of the
+block, in a way that will likely cause bugs.
+
+In Python, unlike many other languages, `for` loops and `with`
+statements don't define their own scopes. Therefore, a nested loop that
+uses the same target variable name as an outer loop will reuse the same
+actual variable, and the value from the last iteration will "leak out"
+into the remainder of the enclosing loop.
+
+While this mistake is easy to spot in small examples, it can be hidden
+in larger blocks of code, where the definition and redefinition of the
+variable may not be visible at the same time.
+
+## Example
+```python
+for i in range(10):
+    i = 9
+    print(i)  # prints 9 every iteration
+
+for i in range(10):
+    for i in range(10):  # original value overwritten
+        pass
+    print(i)  # also prints 9 every iteration
+
+with path1.open() as f:
+    with path2.open() as f:
+        f = path2.open()
+    print(f.readline())  # prints a line from path2
+```
+
+## Options
+
+The rule ignores assignments to dummy variables, as specified by:
+
+- `lint.dummy-variable-rgx`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.252", category = Category::Pedantic)]
 pub(crate) struct RedefinedLoopName {
@@ -227,15 +227,6 @@ impl<'b> StatementVisitor<'b> for InnerForWithAssignTargetsVisitor<'_, 'b> {
     }
 }
 
-/// Checks whether the given assignment value is a `typing.cast` expression
-/// and that the target name is the same as the argument name.
-///
-/// Example:
-/// ```python
-/// from typing import cast
-///
-/// x = cast(int, x)
-/// ```
 fn assignment_is_cast_expr(value: &Expr, target: &Expr, semantic: &SemanticModel) -> bool {
     if !semantic.seen_typing() {
         return false;
@@ -341,7 +332,6 @@ fn assignment_targets_from_assign_targets<'a>(
         .flat_map(|target| assignment_targets_from_expr(target, dummy_variable_rgx))
 }
 
-/// PLW2901
 pub(crate) fn redefined_loop_name(checker: &Checker, stmt: &Stmt) {
     let (outer_assignment_targets, inner_assignment_targets) = match stmt {
         Stmt::With(ast::StmtWith { items, body, .. }) => {

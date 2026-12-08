@@ -1,5 +1,3 @@
-//! Settings for the `flake8-self` plugin.
-
 use crate::display_settings;
 use ruff_macros::CacheKey;
 use ruff_python_ast::name::Name;

@@ -1,5 +1,3 @@
-//! This module takes care of parsing a type annotation.
-
 use ruff_python_ast::relocate::relocate_expr;
 use ruff_python_ast::{Expr, ExprStringLiteral, ModExpression, StringLiteral};
 use ruff_text_size::Ranged;
@@ -30,28 +28,17 @@ impl ParsedAnnotation {
 
 #[derive(Copy, Clone, Debug)]
 pub enum AnnotationKind {
-    /// The annotation is defined as part a simple string literal,
-    /// e.g. `x: "List[int]" = []`. Annotations within simple literals
-    /// can be accurately located. For example, we can underline specific
-    /// expressions within the annotation and apply automatic fixes, which is
-    /// not possible for complex string literals.
     Simple,
 
-    /// The annotation is defined as part of a complex string literal, such as
-    /// a literal containing an implicit concatenation or escaped characters,
-    /// e.g. `x: "List" "[int]" = []`. These are comparatively rare, but valid.
     Complex,
 }
 
 impl AnnotationKind {
-    /// Returns `true` if the annotation kind is simple.
     pub const fn is_simple(self) -> bool {
         matches!(self, AnnotationKind::Simple)
     }
 }
 
-/// Parses the given string expression node as a type annotation. The given `source` is the entire
-/// source code.
 pub fn parse_type_annotation(
     string_expr: &ExprStringLiteral,
     source: &str,

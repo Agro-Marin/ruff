@@ -1,11 +1,3 @@
-//! Exclude filter supporting gitignore-like globs.
-//!
-//! * `src` excludes a file or directory named `src` anywhere in the path.
-//! * `/src/` excludes a directory named `src` at the root of the path.
-//! * `/src` excludes a directory or file named `src` at the root of the path.
-//! * `/src/**` excludes all files and directories inside a directory named `src` but not `src` itself.
-//! * `!src` allows a file or directory named `src` anywhere in the path
-
 use std::fmt::Formatter;
 use std::sync::Arc;
 
@@ -16,25 +8,16 @@ use ruff_db::system::SystemPath;
 use crate::GlobFilterCheckMode;
 use crate::glob::portable::AbsolutePortableGlobPattern;
 
-/// A filter for gitignore-like globs that excludes files and directories.
-///
-/// # Equality
-///
-/// Two filters are equal if they're constructed from the same absolute globs (including order).
-/// Two filters that exclude the exact same files but were constructed from different patterns aren't considered
-/// equal.
 #[derive(Clone, Debug, PartialEq, Eq, get_size2::GetSize)]
 pub(crate) struct ExcludeFilter {
     ignore: Gitignore,
 }
 
 impl ExcludeFilter {
-    /// Returns `true` if the path to a directory is definitely excluded and `false` otherwise.
     pub(crate) fn match_directory(&self, path: &SystemPath, mode: GlobFilterCheckMode) -> bool {
         self.matches(path, mode, true)
     }
 
-    /// Returns `true` if the path to a file is definitely excluded and `false` otherwise.
     pub(crate) fn match_file(&self, path: &SystemPath, mode: GlobFilterCheckMode) -> bool {
         self.matches(path, mode, false)
     }
@@ -90,27 +73,6 @@ impl ExcludeFilterBuilder {
     }
 }
 
-/// Matcher for gitignore like globs.
-///
-/// This code is our own vendored copy of the ignore's crate `Gitignore` type.
-///
-/// The differences with the ignore's crate version are:
-///
-/// * All globs are anchored. `src` matches `./src` only and not `**/src` to be consistent with `include`.
-/// * It makes use of the fact that all our globs are absolute. This simplifies the implementation a fair bit.
-///   Making globs absolute is also motivated by the fact that the globs can come from both the CLI and configuration files,
-///   where the paths are anchored relative to the current working directory or the project root respectively.
-/// * It uses [`globset::Error`] over the ignore's crate `Error` type.
-/// * Removes supported for commented lines, because the patterns aren't read
-///   from a `.gitignore` file. This removes the need to escape `#` for file names starting with `#`,
-///
-/// You can find the original source on [GitHub](https://github.com/BurntSushi/ripgrep/blob/cbc598f245f3c157a872b69102653e2e349b6d92/crates/ignore/src/gitignore.rs#L81).
-///
-/// # Equality
-///
-/// Two ignore matchers are only equal if they're constructed from the same absolute globs (including order).
-/// Two matchers that were constructed from different patterns but result in
-/// including the same files don't compare equal.
 #[derive(Clone, get_size2::GetSize)]
 struct Gitignore {
     #[get_size(ignore)]
@@ -121,13 +83,6 @@ struct Gitignore {
 }
 
 impl Gitignore {
-    /// Returns whether the given path (file or directory) matched a pattern in
-    /// this gitignore matcher.
-    ///
-    /// `is_dir` should be true if the path refers to a directory and false
-    /// otherwise.
-    ///
-    /// The path must be absolute or it will only match prefix-wildcard patterns.
     fn matched(&self, path: &SystemPath, is_dir: bool) -> Match {
         if self.globs.is_empty() {
             return Match::None;
@@ -168,15 +123,10 @@ impl Eq for Gitignore {}
 
 #[derive(Copy, Clone, Debug)]
 enum Match {
-    /// The path matches no pattern.
     None,
 
-    /// The path matches an ignore pattern (a positive pattern)
-    /// It should be ignored.
     Ignore,
 
-    /// The path matches an allow pattern (a negative pattern).
-    /// It should not be ignored.
     Allow,
 }
 
@@ -188,13 +138,10 @@ impl Match {
 
 #[derive(Debug, Clone, PartialEq, Eq, get_size2::GetSize)]
 struct IgnoreGlob {
-    /// The original absolute glob, before removing negation or a trailing slash.
     original: String,
 
-    /// This is a pattern allowing a path (it starts with a `!`, possibly undoing a previous ignore)
     is_allow: bool,
 
-    /// Whether this pattern only matches directories.
     is_only_dir: bool,
 }
 
@@ -204,9 +151,6 @@ impl IgnoreGlob {
     }
 }
 
-/// Builds a matcher for git-ignore like globs.
-///
-/// All globs need to use absolute paths, unless they're unanchored (contain no `/`).
 #[derive(Clone, Debug)]
 struct GitignoreBuilder {
     builder: GlobSetBuilder,
@@ -214,7 +158,6 @@ struct GitignoreBuilder {
 }
 
 impl GitignoreBuilder {
-    /// Create a new builder for a gitignore file.
     fn new() -> GitignoreBuilder {
         GitignoreBuilder {
             builder: GlobSetBuilder::new(),
@@ -222,9 +165,6 @@ impl GitignoreBuilder {
         }
     }
 
-    /// Builds a new matcher from the globs added so far.
-    ///
-    /// Once a matcher is built, no new globs can be added to it.
     fn build(&self) -> Result<Gitignore, globset::Error> {
         let set = self.builder.build()?;
 
@@ -235,9 +175,6 @@ impl GitignoreBuilder {
         })
     }
 
-    /// Adds a gitignore like glob pattern to this builder.
-    ///
-    /// If the pattern could not be parsed as a glob, then an error is returned.
     fn add(
         &mut self,
         pattern: &AbsolutePortableGlobPattern,

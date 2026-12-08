@@ -9,56 +9,56 @@ use crate::{AlwaysFixableViolation, Fix};
 
 use crate::rules::flake8_comprehensions::fixes;
 
-/// ## What it does
-/// Checks for unnecessary dict, list, and set comprehension.
-///
-/// ## Why is this bad?
-/// It's unnecessary to use a dict/list/set comprehension to build a data structure if the
-/// elements are unchanged. Wrap the iterable with `dict()`, `list()`, or `set()` instead.
-///
-/// ## Example
-/// ```python
-/// {a: b for a, b in iterable}
-/// [x for x in iterable]
-/// {x for x in iterable}
-/// ```
-///
-/// Use instead:
-/// ```python
-/// dict(iterable)
-/// list(iterable)
-/// set(iterable)
-/// ```
-///
-/// ## Known problems
-///
-/// This rule may produce false positives for dictionary comprehensions that iterate over a mapping.
-/// The dict constructor behaves differently depending on if it receives a sequence (e.g., a
-/// list) or a mapping (e.g., a dict). When a comprehension iterates over the keys of a mapping,
-/// replacing it with a `dict()` constructor call will give a different result.
-///
-/// For example:
-///
-/// ```pycon
-/// >>> d1 = {(1, 2): 3, (4, 5): 6}
-/// >>> {x: y for x, y in d1}  # Iterates over the keys of a mapping
-/// {1: 2, 4: 5}
-/// >>> dict(d1)               # Ruff's incorrect suggested fix
-/// {(1, 2): 3, (4, 5): 6}
-/// >>> dict(d1.keys())        # Correct fix
-/// {1: 2, 4: 5}
-/// ```
-///
-/// When the comprehension iterates over a sequence, Ruff's suggested fix is correct. However, Ruff
-/// cannot consistently infer if the iterable type is a sequence or a mapping and cannot suggest
-/// the correct fix for mappings.
-///
-/// Additionally, rewriting comprehensions inside an object's `__len__` method may cause a
-/// `RecursionError`, as collection constructors can call back into `__len__`.
-///
-/// ## Fix safety
-/// This rule's fix is always marked as unsafe because of the known problems described above and
-/// because comments may be dropped when rewriting the comprehension.
+#[doc = r#"## What it does
+Checks for unnecessary dict, list, and set comprehension.
+
+## Why is this bad?
+It's unnecessary to use a dict/list/set comprehension to build a data structure if the
+elements are unchanged. Wrap the iterable with `dict()`, `list()`, or `set()` instead.
+
+## Example
+```python
+{a: b for a, b in iterable}
+[x for x in iterable]
+{x for x in iterable}
+```
+
+Use instead:
+```python
+dict(iterable)
+list(iterable)
+set(iterable)
+```
+
+## Known problems
+
+This rule may produce false positives for dictionary comprehensions that iterate over a mapping.
+The dict constructor behaves differently depending on if it receives a sequence (e.g., a
+list) or a mapping (e.g., a dict). When a comprehension iterates over the keys of a mapping,
+replacing it with a `dict()` constructor call will give a different result.
+
+For example:
+
+```pycon
+>>> d1 = {(1, 2): 3, (4, 5): 6}
+>>> {x: y for x, y in d1}  # Iterates over the keys of a mapping
+{1: 2, 4: 5}
+>>> dict(d1)               # Ruff's incorrect suggested fix
+{(1, 2): 3, (4, 5): 6}
+>>> dict(d1.keys())        # Correct fix
+{1: 2, 4: 5}
+```
+
+When the comprehension iterates over a sequence, Ruff's suggested fix is correct. However, Ruff
+cannot consistently infer if the iterable type is a sequence or a mapping and cannot suggest
+the correct fix for mappings.
+
+Additionally, rewriting comprehensions inside an object's `__len__` method may cause a
+`RecursionError`, as collection constructors can call back into `__len__`.
+
+## Fix safety
+This rule's fix is always marked as unsafe because of the known problems described above and
+because comments may be dropped when rewriting the comprehension."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.73", category = Category::Pedantic)]
 pub(crate) struct UnnecessaryComprehension {
@@ -78,7 +78,6 @@ impl AlwaysFixableViolation for UnnecessaryComprehension {
     }
 }
 
-/// Add diagnostic for C416 based on the expression node id.
 fn add_diagnostic(checker: &Checker, expr: &Expr) {
     let Some(comprehension_kind) = ComprehensionKind::try_from_expr(expr) else {
         return;
@@ -101,7 +100,6 @@ fn add_diagnostic(checker: &Checker, expr: &Expr) {
     });
 }
 
-/// C416
 pub(crate) fn unnecessary_dict_comprehension(
     checker: &Checker,
     expr: &Expr,
@@ -139,7 +137,6 @@ pub(crate) fn unnecessary_dict_comprehension(
     }
 }
 
-/// C416
 pub(crate) fn unnecessary_list_set_comprehension(
     checker: &Checker,
     expr: &Expr,

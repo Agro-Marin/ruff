@@ -8,45 +8,45 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for assignments to attributes that are not defined in `__slots__`.
-///
-/// ## Why is this bad?
-/// When using `__slots__`, only the specified attributes are allowed.
-/// Attempting to assign to an attribute that is not defined in `__slots__`
-/// will result in an `AttributeError` at runtime.
-///
-/// ## Known problems
-/// This rule can't detect `__slots__` implementations in superclasses, and
-/// so limits its analysis to classes that inherit from (at most) `object`.
-///
-/// ## Example
-/// ```python
-/// class Student:
-///     __slots__ = ("name",)
-///
-///     def __init__(self, name, surname):
-///         self.name = name
-///         self.surname = surname  # [assigning-non-slot]
-///         self.setup()
-///
-///     def setup(self):
-///         pass
-/// ```
-///
-/// Use instead:
-/// ```python
-/// class Student:
-///     __slots__ = ("name", "surname")
-///
-///     def __init__(self, name, surname):
-///         self.name = name
-///         self.surname = surname
-///         self.setup()
-///
-///     def setup(self):
-///         pass
-/// ```
+#[doc = r#"## What it does
+Checks for assignments to attributes that are not defined in `__slots__`.
+
+## Why is this bad?
+When using `__slots__`, only the specified attributes are allowed.
+Attempting to assign to an attribute that is not defined in `__slots__`
+will result in an `AttributeError` at runtime.
+
+## Known problems
+This rule can't detect `__slots__` implementations in superclasses, and
+so limits its analysis to classes that inherit from (at most) `object`.
+
+## Example
+```python
+class Student:
+    __slots__ = ("name",)
+
+    def __init__(self, name, surname):
+        self.name = name
+        self.surname = surname  # [assigning-non-slot]
+        self.setup()
+
+    def setup(self):
+        pass
+```
+
+Use instead:
+```python
+class Student:
+    __slots__ = ("name", "surname")
+
+    def __init__(self, name, surname):
+        self.name = name
+        self.surname = surname
+        self.setup()
+
+    def setup(self):
+        pass
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.1.15", category = Category::Pedantic)]
 pub(crate) struct NonSlotAssignment {
@@ -61,7 +61,6 @@ impl Violation for NonSlotAssignment {
     }
 }
 
-/// PLE0237
 pub(crate) fn non_slot_assignment(checker: &Checker, class_def: &ast::StmtClassDef) {
     let semantic = checker.semantic();
 
@@ -85,9 +84,7 @@ pub(crate) fn non_slot_assignment(checker: &Checker, class_def: &ast::StmtClassD
 
 #[derive(Debug)]
 struct AttributeAssignment<'a> {
-    /// The name of the attribute that is assigned to.
     name: &'a str,
-    /// The range of the attribute that is assigned to.
     range: TextRange,
 }
 
@@ -97,9 +94,6 @@ impl Ranged for AttributeAssignment<'_> {
     }
 }
 
-/// Return a list of attributes that are assigned to but not included in `__slots__`.
-///
-/// If the `__slots__` attribute cannot be statically determined, returns an empty vector.
 fn is_attributes_not_in_slots(body: &[Stmt]) -> Vec<AttributeAssignment<'_>> {
     let mut slots = FxHashSet::default();
     for statement in body {
@@ -247,9 +241,6 @@ fn is_attributes_not_in_slots(body: &[Stmt]) -> Vec<AttributeAssignment<'_>> {
     assignments
 }
 
-/// Return an iterator over the attributes enumerated in the given `__slots__` value.
-///
-/// If an attribute can't be statically determined, it will be `None`.
 fn slots_attributes(expr: &Expr) -> impl Iterator<Item = Option<&str>> {
     let elts_iter = match expr {
         Expr::Tuple(ast::ExprTuple { elts, .. })

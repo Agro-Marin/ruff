@@ -10,32 +10,32 @@ use crate::{Edit, Fix, FixAvailability, Violation};
 
 use crate::rules::pydocstyle::helpers::ends_with_backslash;
 
-/// ## What it does
-/// Checks for surrounding whitespace in docstrings.
-///
-/// ## Why is this bad?
-/// Remove surrounding whitespace from the docstring, for consistency.
-///
-/// ## Example
-/// ```python
-/// def factorial(n: int) -> int:
-///     """ Return the factorial of n. """
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def factorial(n: int) -> int:
-///     """Return the factorial of n."""
-/// ```
-///
-/// ## Options
-///
-/// - `lint.pydocstyle.ignore-decorators`
-///
-/// ## References
-/// - [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
-/// - [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)
-/// - [Google Python Style Guide - Docstrings](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings)
+#[doc = r#"## What it does
+Checks for surrounding whitespace in docstrings.
+
+## Why is this bad?
+Remove surrounding whitespace from the docstring, for consistency.
+
+## Example
+```python
+def factorial(n: int) -> int:
+    """ Return the factorial of n. """
+```
+
+Use instead:
+```python
+def factorial(n: int) -> int:
+    """Return the factorial of n."""
+```
+
+## Options
+
+- `lint.pydocstyle.ignore-decorators`
+
+## References
+- [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
+- [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)
+- [Google Python Style Guide - Docstrings](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.68", category = Category::Formatting)]
 pub(crate) struct SurroundingWhitespace;
@@ -53,7 +53,6 @@ impl Violation for SurroundingWhitespace {
     }
 }
 
-/// D210
 pub(crate) fn no_surrounding_whitespace(checker: &Checker, docstring: &Docstring) {
     let body = docstring.body();
 

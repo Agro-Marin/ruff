@@ -28,12 +28,6 @@ use rustc_hash::FxHashMap;
 
 use crate::cache::{Cache, FileCache, FileCacheKey};
 
-/// A collection of [`Diagnostic`]s and additional information needed to render them.
-///
-/// Note that `notebook_indexes` may be empty if there are no diagnostics because the
-/// `NotebookIndex` isn't cached in this case. This isn't a problem for any current uses as of
-/// 2025-08-12, which are all related to diagnostic rendering, but could be surprising if used
-/// differently in the future.
 #[derive(Debug, Default, PartialEq)]
 pub(crate) struct Diagnostics {
     pub(crate) inner: Vec<Diagnostic>,
@@ -53,7 +47,6 @@ impl Diagnostics {
         }
     }
 
-    /// Generate [`Diagnostics`] based on a [`SourceError`].
     fn from_source_error(
         err: &SourceError,
         path: Option<&Path>,
@@ -125,22 +118,18 @@ impl AddAssign for Diagnostics {
     }
 }
 
-/// A collection of fixes indexed by file path.
 #[derive(Debug, Default, PartialEq)]
 pub(crate) struct FixMap(FxHashMap<String, FixTable>);
 
 impl FixMap {
-    /// Returns `true` if there are no fixes in the map.
     pub(crate) fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
 
-    /// Returns an iterator over the fixes in the map, along with the file path.
     pub(crate) fn iter(&self) -> impl Iterator<Item = (&String, &FixTable)> {
         self.0.iter()
     }
 
-    /// Returns an iterator over the fixes in the map.
     pub(crate) fn values(&self) -> impl Iterator<Item = &FixTable> {
         self.0.values()
     }
@@ -176,7 +165,6 @@ impl AddAssign for FixMap {
     }
 }
 
-/// Lint the source code at the given `Path`.
 pub(crate) fn lint_path(
     path: &Path,
     package: Option<PackageRoot<'_>>,
@@ -366,7 +354,6 @@ pub(crate) fn lint_path(
     })
 }
 
-/// Generate `Diagnostic`s from source code content derived from stdin.
 pub(crate) fn lint_stdin(
     path: Option<&Path>,
     package: Option<PackageRoot<'_>>,

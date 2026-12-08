@@ -18,8 +18,6 @@ pub(super) struct SuppressionComment {
     pub(super) kind: SuppressionKind,
 }
 
-/// Visitor that captures AST data for suppression comments. This uses a similar approach
-/// to `CommentsVisitor` in the formatter crate.
 pub(super) struct SuppressionCommentVisitor<
     'src,
     'builder,
@@ -172,22 +170,15 @@ where
 
 #[derive(Clone, Debug)]
 pub(super) struct SuppressionCommentData<'src> {
-    /// The AST node that encloses the comment. If `enclosing` is `None`, this comment is a top-level statement.
     pub(super) enclosing: Option<AnyNodeRef<'src>>,
-    /// An AST node that comes directly before the comment. A child of `enclosing`.
     pub(super) preceding: Option<AnyNodeRef<'src>>,
-    /// An AST node that comes directly after the comment. A child of `enclosing`.
     pub(super) following: Option<AnyNodeRef<'src>>,
 
-    /// The line position of the comment - it can either be on its own line, or at the end of a line.
     pub(super) line_position: CommentLinePosition,
-    /// Whether this comment is `fmt: off`, `fmt: on`, or `fmt: skip` (or `yapf disable` / `yapf enable`)
     pub(super) kind: SuppressionKind,
-    /// The range of text that makes up the comment. This includes the `#` prefix.
     pub(super) range: TextRange,
 }
 
 pub(super) trait CaptureSuppressionComment<'src> {
-    /// This is the entrypoint for the capturer to analyze the next comment.
     fn capture(&mut self, comment: SuppressionCommentData<'src>);
 }

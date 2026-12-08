@@ -1,5 +1,3 @@
-//! Run all code and documentation generation steps.
-
 use std::fmt::Write as _;
 
 use anyhow::Result;
@@ -21,14 +19,14 @@ pub(crate) struct Args {
 
 #[derive(Copy, Clone, PartialEq, Eq, clap::ValueEnum, Default)]
 pub(crate) enum Mode {
-    /// Update the content in the `configuration.md`.
+    #[doc = " Update the content in the `configuration.md`."]
     #[default]
     Write,
 
-    /// Don't write to the file, check if the file is up-to-date and error if not.
+    #[doc = " Don't write to the file, check if the file is up-to-date and error if not."]
     Check,
 
-    /// Write the generated help to stdout.
+    #[doc = " Write the generated help to stdout."]
     DryRun,
 }
 
@@ -54,7 +52,6 @@ pub(crate) fn main(args: &Args) -> Result<()> {
     Ok(())
 }
 
-/// Limit generated-file diffs so stale files do not overwhelm CI logs.
 pub(crate) fn generated_file_diff(current: &str, generated: &str) -> String {
     const MAX_DIFF_LINES: usize = 100;
 

@@ -6,7 +6,6 @@ use super::types::{AliasData, ImportCommentSet, ImportFromCommentSet, ImportFrom
 
 const CAPACITY: usize = 200;
 
-/// Add a plain import statement to the [`RopeBuilder`].
 pub(crate) fn format_import(
     alias: &AliasData,
     comments: &ImportCommentSet,
@@ -41,7 +40,6 @@ pub(crate) fn format_import(
     output
 }
 
-/// Add an import-from statement to the [`RopeBuilder`].
 #[expect(clippy::too_many_arguments)]
 pub(crate) fn format_import_from(
     import_from: &ImportFromData,
@@ -102,9 +100,6 @@ pub(crate) fn format_import_from(
     format_multi_line(import_from, comments, aliases, is_first, stylist)
 }
 
-/// Format an import-from statement in single-line format.
-///
-/// This method assumes that the output source code is syntactically valid.
 fn format_single_line(
     import_from: &ImportFromData,
     comments: &ImportFromCommentSet,
@@ -192,7 +187,6 @@ fn format_single_line(
     (output, line_width)
 }
 
-/// Format an import-from statement in multi-line format.
 fn format_multi_line(
     import_from: &ImportFromData,
     comments: &ImportFromCommentSet,

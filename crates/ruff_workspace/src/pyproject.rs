@@ -1,5 +1,3 @@
-//! Utilities for locating (and extracting configuration from) a pyproject.toml.
-
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -58,24 +56,19 @@ fn parse_toml<T: DeserializeOwned>(path: &Path, table_path: &[&str]) -> Result<T
         .with_context(|| format!("Failed to parse {}", path.display()))
 }
 
-/// Parse a `ruff.toml` file.
 fn parse_ruff_toml(path: &Path) -> Result<Options> {
     parse_toml(path, &[])
 }
 
-/// Parse a `pyproject.toml` file.
 fn parse_pyproject_toml(path: &Path) -> Result<Pyproject> {
     parse_toml(path, &["tool", "ruff"])
 }
 
-/// Return `true` if a `pyproject.toml` contains a `[tool.ruff]` section.
 fn ruff_enabled<P: AsRef<Path>>(path: P) -> Result<bool> {
     let pyproject = parse_pyproject_toml(path.as_ref())?;
     Ok(pyproject.tool.and_then(|tool| tool.ruff).is_some())
 }
 
-/// Return the path to the `pyproject.toml` or `ruff.toml` file in a given
-/// directory.
 pub fn settings_toml<P: AsRef<Path>>(path: P) -> Result<Option<PathBuf>> {
     let path = path.as_ref();
     let ruff_toml = path.join(".ruff.toml");
@@ -96,8 +89,6 @@ pub fn settings_toml<P: AsRef<Path>>(path: P) -> Result<Option<PathBuf>> {
     Ok(None)
 }
 
-/// Find the path to the `pyproject.toml` or `ruff.toml` file, if such a file
-/// exists.
 pub fn find_settings_toml<P: AsRef<Path>>(path: P) -> Result<Option<PathBuf>> {
     for directory in path.as_ref().ancestors() {
         if let Some(pyproject) = settings_toml(directory)? {
@@ -133,8 +124,6 @@ fn check_required_version(value: &toml::de::DeTable, table_path: &[&str]) -> Res
     Ok(())
 }
 
-/// Derive target version from `required-version` in `pyproject.toml`, if
-/// such a file exists in an ancestor directory.
 pub fn find_fallback_target_version<P: AsRef<Path>>(path: P) -> Option<PythonVersion> {
     for directory in path.as_ref().ancestors() {
         if let Some(fallback) = get_fallback_target_version(directory) {
@@ -144,8 +133,6 @@ pub fn find_fallback_target_version<P: AsRef<Path>>(path: P) -> Option<PythonVer
     None
 }
 
-/// Find the path to the user-specific `pyproject.toml` or `ruff.toml`, if it
-/// exists.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn find_user_settings_toml() -> Option<PathBuf> {
     use etcetera::BaseStrategy;
@@ -168,7 +155,6 @@ pub fn find_user_settings_toml() -> Option<PathBuf> {
     None
 }
 
-/// Load `Options` from a `pyproject.toml` or `ruff.toml` file.
 pub(super) fn load_options<P: AsRef<Path>>(path: P) -> Result<Options> {
     let path = path.as_ref();
     if path.ends_with("pyproject.toml") {
@@ -198,8 +184,6 @@ pub(super) fn load_options<P: AsRef<Path>>(path: P) -> Result<Options> {
     }
 }
 
-/// Extract `target-version` from `pyproject.toml` in the given directory
-/// if the file exists and has `requires-python`.
 fn get_fallback_target_version(dir: &Path) -> Option<PythonVersion> {
     let pyproject_path = dir.join("pyproject.toml");
     if !pyproject_path.exists() {
@@ -223,9 +207,7 @@ fn get_fallback_target_version(dir: &Path) -> Option<PythonVersion> {
     None
 }
 
-/// Infer the minimum supported [`PythonVersion`] from a `requires-python` specifier.
 fn get_minimum_supported_version(requires_version: &VersionSpecifiers) -> Option<PythonVersion> {
-    /// Truncate a version to its major and minor components.
     fn major_minor(version: &Version) -> Option<Version> {
         let major = version.release().first()?;
         let minor = version.release().get(1)?;

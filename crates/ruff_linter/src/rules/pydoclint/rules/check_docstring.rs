@@ -20,50 +20,50 @@ use crate::docstrings::styles::SectionStyle;
 use crate::registry::Rule;
 use crate::rules::pydocstyle::settings::Convention;
 
-/// ## What it does
-/// Checks for function docstrings that include parameters which are not
-/// in the function signature.
-///
-/// ## Why is this bad?
-/// If a docstring documents a parameter which is not in the function signature,
-/// it can be misleading to users and/or a sign of incomplete documentation or
-/// refactors.
-///
-/// ## Example
-/// ```python
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     Args:
-///         distance: Distance traveled.
-///         time: Time spent traveling.
-///         acceleration: Rate of change of speed.
-///
-///     Returns:
-///         Speed as distance divided by time.
-///     """
-///     return distance / time
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     Args:
-///         distance: Distance traveled.
-///         time: Time spent traveling.
-///
-///     Returns:
-///         Speed as distance divided by time.
-///     """
-///     return distance / time
-/// ```
-///
-/// ## Options
-///
-/// - `lint.pydoclint.ignore-one-line-docstrings`
-/// - `lint.pydocstyle.convention`
+#[doc = r#"## What it does
+Checks for function docstrings that include parameters which are not
+in the function signature.
+
+## Why is this bad?
+If a docstring documents a parameter which is not in the function signature,
+it can be misleading to users and/or a sign of incomplete documentation or
+refactors.
+
+## Example
+```python
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    Args:
+        distance: Distance traveled.
+        time: Time spent traveling.
+        acceleration: Rate of change of speed.
+
+    Returns:
+        Speed as distance divided by time.
+    """
+    return distance / time
+```
+
+Use instead:
+```python
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    Args:
+        distance: Distance traveled.
+        time: Time spent traveling.
+
+    Returns:
+        Speed as distance divided by time.
+    """
+    return distance / time
+```
+
+## Options
+
+- `lint.pydoclint.ignore-one-line-docstrings`
+- `lint.pydocstyle.convention`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.14.1", category = Category::Pedantic)]
 pub(crate) struct DocstringExtraneousParameter {
@@ -82,49 +82,49 @@ impl Violation for DocstringExtraneousParameter {
     }
 }
 
-/// ## What it does
-/// Checks for functions with `return` statements that do not have "Returns"
-/// sections in their docstrings.
-///
-/// ## Why is this bad?
-/// A missing "Returns" section is a sign of incomplete documentation.
-///
-/// This rule is not enforced for abstract methods or functions that only return
-/// `None`. It is also ignored for "stub functions": functions where the body only
-/// consists of `pass`, `...`, `raise NotImplementedError`, or similar.
-///
-/// ## Example
-/// ```python
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     Args:
-///         distance: Distance traveled.
-///         time: Time spent traveling.
-///     """
-///     return distance / time
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     Args:
-///         distance: Distance traveled.
-///         time: Time spent traveling.
-///
-///     Returns:
-///         Speed as distance divided by time.
-///     """
-///     return distance / time
-/// ```
-///
-/// ## Options
-///
-/// - `lint.pydoclint.ignore-one-line-docstrings`
-/// - `lint.pydocstyle.convention`
-/// - `lint.pydocstyle.property-decorators`
+#[doc = r#"## What it does
+Checks for functions with `return` statements that do not have "Returns"
+sections in their docstrings.
+
+## Why is this bad?
+A missing "Returns" section is a sign of incomplete documentation.
+
+This rule is not enforced for abstract methods or functions that only return
+`None`. It is also ignored for "stub functions": functions where the body only
+consists of `pass`, `...`, `raise NotImplementedError`, or similar.
+
+## Example
+```python
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    Args:
+        distance: Distance traveled.
+        time: Time spent traveling.
+    """
+    return distance / time
+```
+
+Use instead:
+```python
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    Args:
+        distance: Distance traveled.
+        time: Time spent traveling.
+
+    Returns:
+        Speed as distance divided by time.
+    """
+    return distance / time
+```
+
+## Options
+
+- `lint.pydoclint.ignore-one-line-docstrings`
+- `lint.pydocstyle.convention`
+- `lint.pydocstyle.property-decorators`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.5.6", category = Category::Pedantic)]
 pub(crate) struct DocstringMissingReturns;
@@ -140,48 +140,48 @@ impl Violation for DocstringMissingReturns {
     }
 }
 
-/// ## What it does
-/// Checks for function docstrings with unnecessary "Returns" sections.
-///
-/// ## Why is this bad?
-/// A function without an explicit `return` statement should not have a
-/// "Returns" section in its docstring.
-///
-/// This rule is not enforced for abstract methods. It is also ignored for
-/// "stub functions": functions where the body only consists of `pass`, `...`,
-/// `raise NotImplementedError`, or similar.
-///
-/// ## Example
-/// ```python
-/// def say_hello(n: int) -> None:
-///     """Says hello to the user.
-///
-///     Args:
-///         n: Number of times to say hello.
-///
-///     Returns:
-///         Doesn't return anything.
-///     """
-///     for _ in range(n):
-///         print("Hello!")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def say_hello(n: int) -> None:
-///     """Says hello to the user.
-///
-///     Args:
-///         n: Number of times to say hello.
-///     """
-///     for _ in range(n):
-///         print("Hello!")
-/// ```
-///
-/// ## Options
-///
-/// - `lint.pydoclint.ignore-one-line-docstrings`
-/// - `lint.pydocstyle.convention`
+#[doc = r#"## What it does
+Checks for function docstrings with unnecessary "Returns" sections.
+
+## Why is this bad?
+A function without an explicit `return` statement should not have a
+"Returns" section in its docstring.
+
+This rule is not enforced for abstract methods. It is also ignored for
+"stub functions": functions where the body only consists of `pass`, `...`,
+`raise NotImplementedError`, or similar.
+
+## Example
+```python
+def say_hello(n: int) -> None:
+    """Says hello to the user.
+
+    Args:
+        n: Number of times to say hello.
+
+    Returns:
+        Doesn't return anything.
+    """
+    for _ in range(n):
+        print("Hello!")
+```
+
+Use instead:
+```python
+def say_hello(n: int) -> None:
+    """Says hello to the user.
+
+    Args:
+        n: Number of times to say hello.
+    """
+    for _ in range(n):
+        print("Hello!")
+```
+
+## Options
+
+- `lint.pydoclint.ignore-one-line-docstrings`
+- `lint.pydocstyle.convention`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.5.6", category = Category::Pedantic)]
 pub(crate) struct DocstringExtraneousReturns;
@@ -198,48 +198,48 @@ impl Violation for DocstringExtraneousReturns {
     }
 }
 
-/// ## What it does
-/// Checks for functions with `yield` statements that do not have "Yields" sections in
-/// their docstrings.
-///
-/// ## Why is this bad?
-/// A missing "Yields" section is a sign of incomplete documentation.
-///
-/// This rule is not enforced for abstract methods or functions that only yield `None`.
-/// It is also ignored for "stub functions": functions where the body only consists
-/// of `pass`, `...`, `raise NotImplementedError`, or similar.
-///
-/// ## Example
-/// ```python
-/// def count_to_n(n: int) -> int:
-///     """Generate integers up to *n*.
-///
-///     Args:
-///         n: The number at which to stop counting.
-///     """
-///     for i in range(1, n + 1):
-///         yield i
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def count_to_n(n: int) -> int:
-///     """Generate integers up to *n*.
-///
-///     Args:
-///         n: The number at which to stop counting.
-///
-///     Yields:
-///         int: The number we're at in the count.
-///     """
-///     for i in range(1, n + 1):
-///         yield i
-/// ```
-///
-/// ## Options
-///
-/// - `lint.pydoclint.ignore-one-line-docstrings`
-/// - `lint.pydocstyle.convention`
+#[doc = r#"## What it does
+Checks for functions with `yield` statements that do not have "Yields" sections in
+their docstrings.
+
+## Why is this bad?
+A missing "Yields" section is a sign of incomplete documentation.
+
+This rule is not enforced for abstract methods or functions that only yield `None`.
+It is also ignored for "stub functions": functions where the body only consists
+of `pass`, `...`, `raise NotImplementedError`, or similar.
+
+## Example
+```python
+def count_to_n(n: int) -> int:
+    """Generate integers up to *n*.
+
+    Args:
+        n: The number at which to stop counting.
+    """
+    for i in range(1, n + 1):
+        yield i
+```
+
+Use instead:
+```python
+def count_to_n(n: int) -> int:
+    """Generate integers up to *n*.
+
+    Args:
+        n: The number at which to stop counting.
+
+    Yields:
+        int: The number we're at in the count.
+    """
+    for i in range(1, n + 1):
+        yield i
+```
+
+## Options
+
+- `lint.pydoclint.ignore-one-line-docstrings`
+- `lint.pydocstyle.convention`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.5.7", category = Category::Pedantic)]
 pub(crate) struct DocstringMissingYields;
@@ -255,48 +255,48 @@ impl Violation for DocstringMissingYields {
     }
 }
 
-/// ## What it does
-/// Checks for function docstrings with unnecessary "Yields" sections.
-///
-/// ## Why is this bad?
-/// A function that doesn't yield anything should not have a "Yields" section
-/// in its docstring.
-///
-/// This rule is not enforced for abstract methods. It is also ignored for
-/// "stub functions": functions where the body only consists of `pass`, `...`,
-/// `raise NotImplementedError`, or similar.
-///
-/// ## Example
-/// ```python
-/// def say_hello(n: int) -> None:
-///     """Says hello to the user.
-///
-///     Args:
-///         n: Number of times to say hello.
-///
-///     Yields:
-///         Doesn't yield anything.
-///     """
-///     for _ in range(n):
-///         print("Hello!")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def say_hello(n: int) -> None:
-///     """Says hello to the user.
-///
-///     Args:
-///         n: Number of times to say hello.
-///     """
-///     for _ in range(n):
-///         print("Hello!")
-/// ```
-///
-/// ## Options
-///
-/// - `lint.pydoclint.ignore-one-line-docstrings`
-/// - `lint.pydocstyle.convention`
+#[doc = r#"## What it does
+Checks for function docstrings with unnecessary "Yields" sections.
+
+## Why is this bad?
+A function that doesn't yield anything should not have a "Yields" section
+in its docstring.
+
+This rule is not enforced for abstract methods. It is also ignored for
+"stub functions": functions where the body only consists of `pass`, `...`,
+`raise NotImplementedError`, or similar.
+
+## Example
+```python
+def say_hello(n: int) -> None:
+    """Says hello to the user.
+
+    Args:
+        n: Number of times to say hello.
+
+    Yields:
+        Doesn't yield anything.
+    """
+    for _ in range(n):
+        print("Hello!")
+```
+
+Use instead:
+```python
+def say_hello(n: int) -> None:
+    """Says hello to the user.
+
+    Args:
+        n: Number of times to say hello.
+    """
+    for _ in range(n):
+        print("Hello!")
+```
+
+## Options
+
+- `lint.pydoclint.ignore-one-line-docstrings`
+- `lint.pydocstyle.convention`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.5.7", category = Category::Pedantic)]
 pub(crate) struct DocstringExtraneousYields;
@@ -312,68 +312,68 @@ impl Violation for DocstringExtraneousYields {
     }
 }
 
-/// ## What it does
-/// Checks for function docstrings that do not document all explicitly raised
-/// exceptions.
-///
-/// ## Why is this bad?
-/// A function should document all exceptions that are directly raised in some
-/// circumstances. Failing to document an exception that could be raised
-/// can be misleading to users and/or a sign of incomplete documentation.
-///
-/// This rule is not enforced for abstract methods. It is also ignored for
-/// "stub functions": functions where the body only consists of `pass`, `...`,
-/// `raise NotImplementedError`, or similar.
-///
-/// ## Example
-/// ```python
-/// class FasterThanLightError(ArithmeticError): ...
-///
-///
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     Args:
-///         distance: Distance traveled.
-///         time: Time spent traveling.
-///
-///     Returns:
-///         Speed as distance divided by time.
-///     """
-///     try:
-///         return distance / time
-///     except ZeroDivisionError as exc:
-///         raise FasterThanLightError from exc
-/// ```
-///
-/// Use instead:
-/// ```python
-/// class FasterThanLightError(ArithmeticError): ...
-///
-///
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     Args:
-///         distance: Distance traveled.
-///         time: Time spent traveling.
-///
-///     Returns:
-///         Speed as distance divided by time.
-///
-///     Raises:
-///         FasterThanLightError: If speed is greater than the speed of light.
-///     """
-///     try:
-///         return distance / time
-///     except ZeroDivisionError as exc:
-///         raise FasterThanLightError from exc
-/// ```
-///
-/// ## Options
-///
-/// - `lint.pydoclint.ignore-one-line-docstrings`
-/// - `lint.pydocstyle.convention`
+#[doc = r#"## What it does
+Checks for function docstrings that do not document all explicitly raised
+exceptions.
+
+## Why is this bad?
+A function should document all exceptions that are directly raised in some
+circumstances. Failing to document an exception that could be raised
+can be misleading to users and/or a sign of incomplete documentation.
+
+This rule is not enforced for abstract methods. It is also ignored for
+"stub functions": functions where the body only consists of `pass`, `...`,
+`raise NotImplementedError`, or similar.
+
+## Example
+```python
+class FasterThanLightError(ArithmeticError): ...
+
+
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    Args:
+        distance: Distance traveled.
+        time: Time spent traveling.
+
+    Returns:
+        Speed as distance divided by time.
+    """
+    try:
+        return distance / time
+    except ZeroDivisionError as exc:
+        raise FasterThanLightError from exc
+```
+
+Use instead:
+```python
+class FasterThanLightError(ArithmeticError): ...
+
+
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    Args:
+        distance: Distance traveled.
+        time: Time spent traveling.
+
+    Returns:
+        Speed as distance divided by time.
+
+    Raises:
+        FasterThanLightError: If speed is greater than the speed of light.
+    """
+    try:
+        return distance / time
+    except ZeroDivisionError as exc:
+        raise FasterThanLightError from exc
+```
+
+## Options
+
+- `lint.pydoclint.ignore-one-line-docstrings`
+- `lint.pydocstyle.convention`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.5.5", category = Category::Pedantic)]
 pub(crate) struct DocstringMissingException {
@@ -393,60 +393,60 @@ impl Violation for DocstringMissingException {
     }
 }
 
-/// ## What it does
-/// Checks for function docstrings that state that exceptions could be raised
-/// even though they are not directly raised in the function body.
-///
-/// ## Why is this bad?
-/// Some conventions prefer non-explicit exceptions be omitted from the
-/// docstring.
-///
-/// This rule is not enforced for abstract methods. It is also ignored for
-/// "stub functions": functions where the body only consists of `pass`, `...`,
-/// `raise NotImplementedError`, or similar.
-///
-/// ## Example
-/// ```python
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     Args:
-///         distance: Distance traveled.
-///         time: Time spent traveling.
-///
-///     Returns:
-///         Speed as distance divided by time.
-///
-///     Raises:
-///         ZeroDivisionError: Divided by zero.
-///     """
-///     return distance / time
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     Args:
-///         distance: Distance traveled.
-///         time: Time spent traveling.
-///
-///     Returns:
-///         Speed as distance divided by time.
-///     """
-///     return distance / time
-/// ```
-///
-/// ## Known issues
-/// It may often be desirable to document *all* exceptions that a function
-/// could possibly raise, even those which are not explicitly raised using
-/// `raise` statements in the function body.
-///
-/// ## Options
-///
-/// - `lint.pydoclint.ignore-one-line-docstrings`
-/// - `lint.pydocstyle.convention`
+#[doc = r#"## What it does
+Checks for function docstrings that state that exceptions could be raised
+even though they are not directly raised in the function body.
+
+## Why is this bad?
+Some conventions prefer non-explicit exceptions be omitted from the
+docstring.
+
+This rule is not enforced for abstract methods. It is also ignored for
+"stub functions": functions where the body only consists of `pass`, `...`,
+`raise NotImplementedError`, or similar.
+
+## Example
+```python
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    Args:
+        distance: Distance traveled.
+        time: Time spent traveling.
+
+    Returns:
+        Speed as distance divided by time.
+
+    Raises:
+        ZeroDivisionError: Divided by zero.
+    """
+    return distance / time
+```
+
+Use instead:
+```python
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    Args:
+        distance: Distance traveled.
+        time: Time spent traveling.
+
+    Returns:
+        Speed as distance divided by time.
+    """
+    return distance / time
+```
+
+## Known issues
+It may often be desirable to document *all* exceptions that a function
+could possibly raise, even those which are not explicitly raised using
+`raise` statements in the function body.
+
+## Options
+
+- `lint.pydoclint.ignore-one-line-docstrings`
+- `lint.pydocstyle.convention`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.5.5", category = Category::Pedantic)]
 pub(crate) struct DocstringExtraneousException {
@@ -477,7 +477,6 @@ impl Violation for DocstringExtraneousException {
     }
 }
 
-/// A generic docstring section.
 #[derive(Debug)]
 struct GenericSection {
     range: TextRange,
@@ -497,7 +496,6 @@ impl GenericSection {
     }
 }
 
-/// A parameter in a docstring with its text range.
 #[derive(Debug, Clone)]
 struct ParameterEntry<'a> {
     name: &'a str,
@@ -510,7 +508,6 @@ impl Ranged for ParameterEntry<'_> {
     }
 }
 
-/// A "Raises" section in a docstring.
 #[derive(Debug)]
 struct RaisesSection<'a> {
     raised_exceptions: Vec<QualifiedName<'a>>,
@@ -524,8 +521,6 @@ impl Ranged for RaisesSection<'_> {
 }
 
 impl<'a> RaisesSection<'a> {
-    /// Return the raised exceptions for the docstring, or `None` if the docstring does not contain
-    /// a "Raises" section.
     fn from_section(section: &SectionContext<'a>, style: Option<SectionStyle>) -> Self {
         Self {
             raised_exceptions: parse_raises(section.following_lines_str(), style),
@@ -534,7 +529,6 @@ impl<'a> RaisesSection<'a> {
     }
 }
 
-/// An "Args" or "Parameters" section in a docstring.
 #[derive(Debug)]
 struct ParametersSection<'a> {
     parameters: Vec<ParameterEntry<'a>>,
@@ -548,8 +542,6 @@ impl Ranged for ParametersSection<'_> {
 }
 
 impl<'a> ParametersSection<'a> {
-    /// Return the parameters for the docstring, or `None` if the docstring does not contain
-    /// an "Args" or "Parameters" section.
     fn from_section(section: &SectionContext<'a>, style: Option<SectionStyle>) -> Self {
         Self {
             parameters: parse_parameters(
@@ -595,10 +587,6 @@ impl<'a> DocstringSections<'a> {
     }
 }
 
-/// Parse the entries in a "Parameters" section of a docstring.
-///
-/// Attempts to parse using the specified [`SectionStyle`], falling back to the other style if no
-/// entries are found.
 fn parse_parameters(
     content: &str,
     content_start: TextSize,
@@ -618,13 +606,13 @@ fn parse_parameters(
     }
 }
 
-/// Parses Google-style "Args" sections of the form:
-///
-/// ```python
-/// Args:
-///     a (int): The first number to add.
-///     b (int): The second number to add.
-/// ```
+#[doc = " Parses Google-style \"Args\" sections of the form:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " Args:"]
+#[doc = "     a (int): The first number to add."]
+#[doc = "     b (int): The second number to add."]
+#[doc = " ```"]
 fn parse_parameters_google(content: &str, content_start: TextSize) -> Vec<ParameterEntry<'_>> {
     let mut entries: Vec<ParameterEntry> = Vec::new();
     let Some(first_arg) = content.lines().next() else {
@@ -667,16 +655,16 @@ fn parse_parameters_google(content: &str, content_start: TextSize) -> Vec<Parame
     entries
 }
 
-/// Parses NumPy-style "Parameters" sections of the form:
-///
-/// ```python
-/// Parameters
-/// ----------
-/// a : int
-///     The first number to add.
-/// b : int
-///     The second number to add.
-/// ```
+#[doc = " Parses NumPy-style \"Parameters\" sections of the form:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " Parameters"]
+#[doc = " ----------"]
+#[doc = " a : int"]
+#[doc = "     The first number to add."]
+#[doc = " b : int"]
+#[doc = "     The second number to add."]
+#[doc = " ```"]
 fn parse_parameters_numpy(content: &str, content_start: TextSize) -> Vec<ParameterEntry<'_>> {
     let mut entries: Vec<ParameterEntry> = Vec::new();
     let mut lines = content.lines();
@@ -726,10 +714,6 @@ fn parse_parameters_numpy(content: &str, content_start: TextSize) -> Vec<Paramet
     entries
 }
 
-/// Parse the entries in a "Raises" section of a docstring.
-///
-/// Attempts to parse using the specified [`SectionStyle`], falling back to the other style if no
-/// entries are found.
 fn parse_raises(content: &str, style: Option<SectionStyle>) -> Vec<QualifiedName<'_>> {
     match style {
         Some(SectionStyle::Google) => parse_raises_google(content),
@@ -745,13 +729,13 @@ fn parse_raises(content: &str, style: Option<SectionStyle>) -> Vec<QualifiedName
     }
 }
 
-/// Parses Google-style "Raises" section of the form:
-///
-/// ```python
-/// Raises:
-///     FasterThanLightError: If speed is greater than the speed of light.
-///     DivisionByZero: If attempting to divide by zero.
-/// ```
+#[doc = " Parses Google-style \"Raises\" section of the form:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " Raises:"]
+#[doc = "     FasterThanLightError: If speed is greater than the speed of light."]
+#[doc = "     DivisionByZero: If attempting to divide by zero."]
+#[doc = " ```"]
 fn parse_raises_google(content: &str) -> Vec<QualifiedName<'_>> {
     let mut entries: Vec<QualifiedName> = Vec::new();
     let mut lines = content.lines().peekable();
@@ -780,16 +764,16 @@ fn parse_raises_google(content: &str) -> Vec<QualifiedName<'_>> {
     entries
 }
 
-/// Parses NumPy-style "Raises" section of the form:
-///
-/// ```python
-/// Raises
-/// ------
-/// FasterThanLightError
-///     If speed is greater than the speed of light.
-/// DivisionByZero
-///     If attempting to divide by zero.
-/// ```
+#[doc = " Parses NumPy-style \"Raises\" section of the form:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " Raises"]
+#[doc = " ------"]
+#[doc = " FasterThanLightError"]
+#[doc = "     If speed is greater than the speed of light."]
+#[doc = " DivisionByZero"]
+#[doc = "     If attempting to divide by zero."]
+#[doc = " ```"]
 fn parse_raises_numpy(content: &str) -> Vec<QualifiedName<'_>> {
     let mut entries: Vec<QualifiedName> = Vec::new();
     let mut lines = content.lines();
@@ -812,7 +796,6 @@ fn parse_raises_numpy(content: &str) -> Vec<QualifiedName<'_>> {
     entries
 }
 
-/// An individual `yield` expression in a function body.
 #[derive(Debug)]
 struct YieldEntry {
     range: TextRange,
@@ -833,7 +816,6 @@ enum ReturnEntryKind {
     ExplicitNone,
 }
 
-/// An individual `return` statement in a function body.
 #[derive(Debug)]
 struct ReturnEntry {
     range: TextRange,
@@ -859,7 +841,6 @@ impl Ranged for ReturnEntry {
     }
 }
 
-/// An individual exception raised in a function body.
 #[derive(Debug)]
 struct ExceptionEntry<'a> {
     qualified_name: QualifiedName<'a>,
@@ -872,7 +853,6 @@ impl Ranged for ExceptionEntry<'_> {
     }
 }
 
-/// A summary of documentable statements from the function body
 #[derive(Debug)]
 struct BodyEntries<'a> {
     returns: Vec<ReturnEntry>,
@@ -880,14 +860,12 @@ struct BodyEntries<'a> {
     raised_exceptions: Vec<ExceptionEntry<'a>>,
 }
 
-/// An AST visitor to extract a summary of documentable statements from a function body.
 struct BodyVisitor<'a> {
     returns: Vec<ReturnEntry>,
     yields: Vec<YieldEntry>,
     currently_suspended_exceptions: Option<&'a ast::Expr>,
     raised_exceptions: Vec<ExceptionEntry<'a>>,
     semantic: &'a SemanticModel<'a>,
-    /// Maps exception variable names to their exception expressions in the current except clause
     exception_variables: FxHashMap<&'a str, &'a ast::Expr>,
 }
 
@@ -929,7 +907,6 @@ impl<'a> BodyVisitor<'a> {
         }
     }
 
-    /// Store `exception` if its qualified name does not correspond to one of the exempt types.
     fn maybe_store_exception(&mut self, exception: &'a Expr, range: TextRange) {
         let Some(qualified_name) = self.semantic.resolve_qualified_name(exception) else {
             return;
@@ -1131,7 +1108,6 @@ impl<'a> GeneratorOrIteratorArguments<'a> {
     }
 }
 
-/// Returns the arguments to a generator annotation, if it exists.
 fn generator_annotation_arguments<'a>(
     expr: &'a Expr,
     semantic: &'a SemanticModel,
@@ -1206,7 +1182,6 @@ fn is_one_line(docstring: &Docstring) -> bool {
     true
 }
 
-/// DOC102, DOC201, DOC202, DOC402, DOC403, DOC501, DOC502
 pub(crate) fn check_docstring(
     checker: &Checker,
     definition: &Definition,

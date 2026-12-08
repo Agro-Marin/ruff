@@ -1,9 +1,3 @@
-//! The logging system for `ty server`.
-//!
-//! Log messages are controlled by the `logLevel` setting which defaults to `"info"`. Log messages
-//! are written to `stderr` by default, which should appear in the logs for most LSP clients. A
-//! `logFile` path can also be specified in the settings, and output will be directed there
-//! instead.
 use std::sync::Arc;
 
 use ruff_db::system::{SystemPath, SystemPathBuf};
@@ -74,9 +68,6 @@ impl FormatTime for LocalTime {
     }
 }
 
-/// The log level for the server as provided by the client during initialization.
-///
-/// The default log level is `info`.
 #[derive(Clone, Copy, Debug, Deserialize, Default, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(rename_all = "lowercase")]
 pub enum LogLevel {
@@ -100,7 +91,6 @@ impl LogLevel {
     }
 }
 
-/// Filters out traces which have a log level lower than the `logLevel` set by the client.
 struct LogLevelFilter {
     filter: LogLevel,
 }

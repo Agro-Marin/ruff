@@ -9,37 +9,37 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for uses of `typing.NoReturn` and `typing.Never` in union types.
-///
-/// ## Why is this bad?
-/// `typing.NoReturn` and `typing.Never` are special types, used to indicate
-/// that a function never returns, or that a type has no values.
-///
-/// Including `typing.NoReturn` or `typing.Never` in a union type is redundant,
-/// as, e.g., `typing.Never | T` is equivalent to `T`.
-///
-/// ## Example
-///
-/// ```python
-/// from typing import Never
-///
-///
-/// def func() -> Never | int: ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// def func() -> int: ...
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as safe, unless the union type contains comments.
-///
-/// ## References
-/// - [Python documentation: `typing.Never`](https://docs.python.org/3/library/typing.html#typing.Never)
-/// - [Python documentation: `typing.NoReturn`](https://docs.python.org/3/library/typing.html#typing.NoReturn)
+#[doc = r#"## What it does
+Checks for uses of `typing.NoReturn` and `typing.Never` in union types.
+
+## Why is this bad?
+`typing.NoReturn` and `typing.Never` are special types, used to indicate
+that a function never returns, or that a type has no values.
+
+Including `typing.NoReturn` or `typing.Never` in a union type is redundant,
+as, e.g., `typing.Never | T` is equivalent to `T`.
+
+## Example
+
+```python
+from typing import Never
+
+
+def func() -> Never | int: ...
+```
+
+Use instead:
+
+```python
+def func() -> int: ...
+```
+
+## Fix safety
+This rule's fix is marked as safe, unless the union type contains comments.
+
+## References
+- [Python documentation: `typing.Never`](https://docs.python.org/3/library/typing.html#typing.Never)
+- [Python documentation: `typing.NoReturn`](https://docs.python.org/3/library/typing.html#typing.NoReturn)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.2.0", category = Category::Correctness)]
 pub(crate) struct NeverUnion {
@@ -72,7 +72,6 @@ impl Violation for NeverUnion {
     }
 }
 
-/// RUF020
 pub(crate) fn never_union(checker: &Checker, expr: &Expr) {
     let applicability = if checker.comment_ranges().intersects(expr.range()) {
         Applicability::Unsafe
@@ -198,17 +197,13 @@ pub(crate) fn never_union(checker: &Checker, expr: &Expr) {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum UnionLike {
-    /// E.g., `typing.Union[int, str]`
     TypingUnion,
-    /// E.g., `int | str`
     PEP604,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum NeverLike {
-    /// E.g., `typing.NoReturn`
     NoReturn,
-    /// E.g., `typing.Never`
     Never,
 }
 
@@ -234,13 +229,6 @@ impl std::fmt::Display for NeverLike {
     }
 }
 
-/// Return `true` if this union is a [PEP 604 union] that contains `None`,
-/// e.g. `int | Never | None`.
-///
-/// Autofixing these unions can be dangerous,
-/// as `None | None` results in a runtime exception in Python.
-///
-/// [PEP 604 union]: https://docs.python.org/3/library/stdtypes.html#types-union
 fn is_pep604_union_with_bare_none(semantic: &SemanticModel) -> bool {
     let enclosing_pep604_union = semantic
         .current_expressions()

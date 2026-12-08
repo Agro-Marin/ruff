@@ -9,11 +9,6 @@ use crate::types::{
 };
 use crate::{Db, ProgramEnvironment};
 
-/// Retains the shared structure of ambiguous overload return types.
-///
-/// For example, `dict[str, list[int]]` and `dict[str, list[bytes]]` become
-/// `dict[str, list[Unknown]]`. Shared structure in generic classes, tuples, and `type[...]` can be
-/// preserved. Differing unions, intersections, and callable signatures fall back to `Unknown`.
 pub(super) fn merge_ambiguous_returns<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -154,7 +149,6 @@ impl<'db> AmbiguousReturnMerger<'_, 'db> {
             .map(|class| Type::instance(db, env, class))
     }
 
-    /// Class literals also occur here because `type[FinalClass]` normalizes to a class literal.
     fn class_object_instance(&self, ty: Type<'db>) -> Option<Type<'db>> {
         let db = self.db;
         let env = self.env;

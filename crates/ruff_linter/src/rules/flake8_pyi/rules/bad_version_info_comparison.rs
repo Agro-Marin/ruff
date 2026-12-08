@@ -9,48 +9,48 @@ use crate::codes::Category;
 use crate::preview::is_bad_version_info_in_non_stub_enabled;
 use crate::registry::Rule;
 
-/// ## What it does
-/// Checks for uses of comparators other than `<` and `>=` for
-/// `sys.version_info` checks. All other comparators, such
-/// as `>`, `<=`, and `==`, are banned.
-///
-/// ## Why is this bad?
-/// Comparing `sys.version_info` with `==` or `<=` has unexpected behavior
-/// and can lead to bugs.
-///
-/// For example, `sys.version_info > (3, 8, 1)` will resolve to `True` if your
-/// Python version is 3.8.1; meanwhile, `sys.version_info <= (3, 8)` will _not_
-/// resolve to `True` if your Python version is 3.8.10:
-///
-/// ```python
-/// >>> import sys
-/// >>> print(sys.version_info)
-/// sys.version_info(major=3, minor=8, micro=10, releaselevel='final', serial=0)
-/// >>> print(sys.version_info > (3, 8))
-/// True
-/// >>> print(sys.version_info == (3, 8))
-/// False
-/// >>> print(sys.version_info <= (3, 8))
-/// False
-/// >>> print(sys.version_info in (3, 8))
-/// False
-/// ```
-///
-/// ## Example
-/// ```py
-/// import sys
-///
-/// if sys.version_info > (3, 8): ...
-/// ```
-///
-/// Use instead:
-/// ```py
-/// import sys
-///
-/// if sys.version_info >= (3, 9): ...
-/// ```
-///
-/// [preview]: https://docs.astral.sh/ruff/preview/
+#[doc = r#"## What it does
+Checks for uses of comparators other than `<` and `>=` for
+`sys.version_info` checks. All other comparators, such
+as `>`, `<=`, and `==`, are banned.
+
+## Why is this bad?
+Comparing `sys.version_info` with `==` or `<=` has unexpected behavior
+and can lead to bugs.
+
+For example, `sys.version_info > (3, 8, 1)` will resolve to `True` if your
+Python version is 3.8.1; meanwhile, `sys.version_info <= (3, 8)` will _not_
+resolve to `True` if your Python version is 3.8.10:
+
+```python
+>>> import sys
+>>> print(sys.version_info)
+sys.version_info(major=3, minor=8, micro=10, releaselevel='final', serial=0)
+>>> print(sys.version_info > (3, 8))
+True
+>>> print(sys.version_info == (3, 8))
+False
+>>> print(sys.version_info <= (3, 8))
+False
+>>> print(sys.version_info in (3, 8))
+False
+```
+
+## Example
+```py
+import sys
+
+if sys.version_info > (3, 8): ...
+```
+
+Use instead:
+```py
+import sys
+
+if sys.version_info >= (3, 9): ...
+```
+
+[preview]: https://docs.astral.sh/ruff/preview/"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.254", category = Category::Suspicious)]
 pub(crate) struct BadVersionInfoComparison;
@@ -62,45 +62,45 @@ impl Violation for BadVersionInfoComparison {
     }
 }
 
-/// ## What it does
-/// Checks for code that branches on `sys.version_info` comparisons where
-/// branches corresponding to older Python versions come before branches
-/// corresponding to newer Python versions.
-///
-/// ## Why is this bad?
-/// As a convention, branches that correspond to newer Python versions should
-/// come first. This makes it easier to understand the desired behavior, which
-/// typically corresponds to the latest Python versions.
-///
-/// This rule enforces the convention by checking for `if` tests that compare
-/// `sys.version_info` with `<` rather than `>=`.
-///
-/// By default, this rule only applies to stub files.
-/// In [preview], it will also flag this anti-pattern in non-stub files.
-///
-/// ## Example
-///
-/// ```pyi
-/// import sys
-///
-/// if sys.version_info < (3, 10):
-///     def read_data(x, *, preserve_order=True): ...
-///
-/// else:
-///     def read_data(x): ...
-/// ```
-///
-/// Use instead:
-///
-/// ```pyi
-/// if sys.version_info >= (3, 10):
-///     def read_data(x): ...
-///
-/// else:
-///     def read_data(x, *, preserve_order=True): ...
-/// ```
-///
-/// [preview]: https://docs.astral.sh/ruff/preview/
+#[doc = r#"## What it does
+Checks for code that branches on `sys.version_info` comparisons where
+branches corresponding to older Python versions come before branches
+corresponding to newer Python versions.
+
+## Why is this bad?
+As a convention, branches that correspond to newer Python versions should
+come first. This makes it easier to understand the desired behavior, which
+typically corresponds to the latest Python versions.
+
+This rule enforces the convention by checking for `if` tests that compare
+`sys.version_info` with `<` rather than `>=`.
+
+By default, this rule only applies to stub files.
+In [preview], it will also flag this anti-pattern in non-stub files.
+
+## Example
+
+```pyi
+import sys
+
+if sys.version_info < (3, 10):
+    def read_data(x, *, preserve_order=True): ...
+
+else:
+    def read_data(x): ...
+```
+
+Use instead:
+
+```pyi
+if sys.version_info >= (3, 10):
+    def read_data(x): ...
+
+else:
+    def read_data(x, *, preserve_order=True): ...
+```
+
+[preview]: https://docs.astral.sh/ruff/preview/"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.8.0", category = Category::Style)]
 pub(crate) struct BadVersionInfoOrder;
@@ -114,7 +114,6 @@ impl Violation for BadVersionInfoOrder {
     }
 }
 
-/// PYI006, PYI066
 pub(crate) fn bad_version_info_comparison(checker: &Checker, test: &Expr, has_else_clause: bool) {
     let Expr::Compare(compare) = test else {
         return;

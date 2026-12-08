@@ -9,42 +9,42 @@ use crate::codes::Category;
 use crate::importer::ImportRequest;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for uses of `functools.lru_cache` that set `maxsize=None`.
-///
-/// ## Why is this bad?
-/// Since Python 3.9, `functools.cache` can be used as a drop-in replacement
-/// for `functools.lru_cache(maxsize=None)`. When possible, prefer
-/// `functools.cache` as it is more readable and idiomatic.
-///
-/// ## Example
-///
-/// ```python
-/// import functools
-///
-///
-/// @functools.lru_cache(maxsize=None)
-/// def foo(): ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// import functools
-///
-///
-/// @functools.cache
-/// def foo(): ...
-/// ```
-///
-/// ## Options
-/// - `target-version`
-///
-/// ## Fix safety
-/// This rule's fix is marked as safe, unless the expression contains comments.
-///
-/// ## References
-/// - [Python documentation: `@functools.cache`](https://docs.python.org/3/library/functools.html#functools.cache)
+#[doc = r#"## What it does
+Checks for uses of `functools.lru_cache` that set `maxsize=None`.
+
+## Why is this bad?
+Since Python 3.9, `functools.cache` can be used as a drop-in replacement
+for `functools.lru_cache(maxsize=None)`. When possible, prefer
+`functools.cache` as it is more readable and idiomatic.
+
+## Example
+
+```python
+import functools
+
+
+@functools.lru_cache(maxsize=None)
+def foo(): ...
+```
+
+Use instead:
+
+```python
+import functools
+
+
+@functools.cache
+def foo(): ...
+```
+
+## Options
+- `target-version`
+
+## Fix safety
+This rule's fix is marked as safe, unless the expression contains comments.
+
+## References
+- [Python documentation: `@functools.cache`](https://docs.python.org/3/library/functools.html#functools.cache)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.225", category = Category::Style)]
 pub(crate) struct LRUCacheWithMaxsizeNone;
@@ -60,7 +60,6 @@ impl AlwaysFixableViolation for LRUCacheWithMaxsizeNone {
     }
 }
 
-/// UP033
 pub(crate) fn lru_cache_with_maxsize_none(checker: &Checker, decorator_list: &[Decorator]) {
     for decorator in decorator_list {
         let Expr::Call(ast::ExprCall {

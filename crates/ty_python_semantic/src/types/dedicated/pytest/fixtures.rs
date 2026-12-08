@@ -1,46 +1,46 @@
-//! Models the semantic relationships that pytest creates between fixtures and parameters.
-//!
-//! Pytest injects fixture values by matching parameter names to fixtures available in a particular
-//! search scope. Ordinary Python name resolution does not represent that relationship: the
-//! parameter is a local definition, and the fixture function may be defined in another scope.
-//! This module therefore overlays the pytest relationship on top of the parameter's normal
-//! Python definition (which is preserved).
-//!
-//! The model distinguishes four concepts:
-//!
-//! - A [`FixtureDeclaration`] is a function decorated with pytest's canonical `fixture` or
-//!   `yield_fixture` decorator.
-//! - A [`FixtureExposure`] is the name under which that declaration is available during fixture
-//!   lookup. The decorator's `name` argument can make this differ from the Python binding name.
-//! - A [`FixtureRequest`] is an eligible parameter in a collected test or another fixture function.
-//! - A [`FixtureBinding`] links a request to the selected declaration and the exposures through
-//!   which it was found.
-//!
-//! For example:
-//!
-//! ```py
-//! import pytest
-//!
-//! @pytest.fixture(name="database")  # Exposure: the public fixture name is `database`.
-//! def make_database():              # Declaration: this decorated function is the fixture identity.
-//!     return object()
-//!
-//! # Request: the parameter asks for the fixture exposed as `database`.
-//! # Binding: fixture lookup connects the request to the `make_database` declaration.
-//! def test_query(database):
-//!     assert database is not None
-//! ```
-//!
-//! We provide two entry points to this model:
-//!
-//! - [`fixture_bindings_for_parameter`]: Given a parameter definition, it classifies the parameter as
-//!   a possible request, inspects fixture search scopes in pytest precedence order, and returns every
-//!   equally viable declaration in the first matching scope. Language server and type-inference
-//!   features can consume this data without changing general definition, reference or rename behavior
-//!   for the parameter.
-//! - [`fixture_exposures_for_definition`]: Given a definition, it returns the fixture exposures made
-//!   available by that definition, including those reached through imports. Each exposure records the
-//!   fixture's public name, canonical declaration, and local and source bindings.
+#![doc = " Models the semantic relationships that pytest creates between fixtures and parameters."]
+#![doc = ""]
+#![doc = " Pytest injects fixture values by matching parameter names to fixtures available in a particular"]
+#![doc = " search scope. Ordinary Python name resolution does not represent that relationship: the"]
+#![doc = " parameter is a local definition, and the fixture function may be defined in another scope."]
+#![doc = " This module therefore overlays the pytest relationship on top of the parameter's normal"]
+#![doc = " Python definition (which is preserved)."]
+#![doc = ""]
+#![doc = " The model distinguishes four concepts:"]
+#![doc = ""]
+#![doc = " - A [`FixtureDeclaration`] is a function decorated with pytest's canonical `fixture` or"]
+#![doc = "   `yield_fixture` decorator."]
+#![doc = " - A [`FixtureExposure`] is the name under which that declaration is available during fixture"]
+#![doc = "   lookup. The decorator's `name` argument can make this differ from the Python binding name."]
+#![doc = " - A [`FixtureRequest`] is an eligible parameter in a collected test or another fixture function."]
+#![doc = " - A [`FixtureBinding`] links a request to the selected declaration and the exposures through"]
+#![doc = "   which it was found."]
+#![doc = ""]
+#![doc = " For example:"]
+#![doc = ""]
+#![doc = " ```py"]
+#![doc = " import pytest"]
+#![doc = ""]
+#![doc = " @pytest.fixture(name=\"database\")  # Exposure: the public fixture name is `database`."]
+#![doc = " def make_database():              # Declaration: this decorated function is the fixture identity."]
+#![doc = "     return object()"]
+#![doc = ""]
+#![doc = " # Request: the parameter asks for the fixture exposed as `database`."]
+#![doc = " # Binding: fixture lookup connects the request to the `make_database` declaration."]
+#![doc = " def test_query(database):"]
+#![doc = "     assert database is not None"]
+#![doc = " ```"]
+#![doc = ""]
+#![doc = " We provide two entry points to this model:"]
+#![doc = ""]
+#![doc = " - [`fixture_bindings_for_parameter`]: Given a parameter definition, it classifies the parameter as"]
+#![doc = "   a possible request, inspects fixture search scopes in pytest precedence order, and returns every"]
+#![doc = "   equally viable declaration in the first matching scope. Language server and type-inference"]
+#![doc = "   features can consume this data without changing general definition, reference or rename behavior"]
+#![doc = "   for the parameter."]
+#![doc = " - [`fixture_exposures_for_definition`]: Given a definition, it returns the fixture exposures made"]
+#![doc = "   available by that definition, including those reached through imports. Each exposure records the"]
+#![doc = "   fixture's public name, canonical declaration, and local and source bindings."]
 
 use std::cmp::Ordering;
 
@@ -75,58 +75,58 @@ use crate::types::{
 };
 use crate::{Db, FxIndexMap, FxIndexSet};
 
-/// Resolves pytest fixtures requested by `parameter`.
-///
-/// This function can be used to resolve either a fixture requested by a test
-/// function (`consumer` in context "A" below) or a fixture requested by another
-/// fixture (`dependency` in context "B" below):
-///
-/// ```py
-/// import pytest
-///
-/// def test_consumer(consumer): ...  # A
-///
-/// @pytest.fixture
-/// def dependency(): ...
-///
-/// @pytest.fixture
-/// def consumer(dependency): ...  # B
-/// ```
-///
-/// At present, we search the parameter's class hierarchy, module, enclosing
-/// conftest hierarchy, plugins registered through `pytest_plugins`, and installed
-/// core pytest plugins. Fixtures from other plugins are not yet supported.
-///
-/// The resolution implemented here matches what pytest will actually resolve at
-/// runtime for context A, but not necessarily for context B. To see why,
-/// consider this example:
-///
-/// ```py
-/// import pytest
-///
-/// def test_consumer(consumer): ...  # A
-///
-/// class TestOverride:
-///     @pytest.fixture
-///     def dependency(self): ...
-///
-///     def test_consumer(self, consumer): ...  # C
-///
-/// @pytest.fixture
-/// def dependency(): ...
-///
-/// @pytest.fixture
-/// def consumer(dependency): ...  # B
-/// ```
-///
-/// There is no single correct answer for the resolution at B in this example.
-/// Rather, it depends on the test that requests `consumer`: if it is requested
-/// at A then the correct answer is the global `dependency` fixture, but if it
-/// is requested at C then the correct answer is `TestOverride.dependency`. We
-/// might eventually return all statically reachable definitions of a fixture
-/// named `dependency`, but for now we just resolve both A and B with the same
-/// approach (a search through lexical scopes). That always resolves that to the
-/// global `dependency` fixture at B even though that result is incomplete.
+#[doc = " Resolves pytest fixtures requested by `parameter`."]
+#[doc = ""]
+#[doc = " This function can be used to resolve either a fixture requested by a test"]
+#[doc = " function (`consumer` in context \"A\" below) or a fixture requested by another"]
+#[doc = " fixture (`dependency` in context \"B\" below):"]
+#[doc = ""]
+#[doc = " ```py"]
+#[doc = " import pytest"]
+#[doc = ""]
+#[doc = " def test_consumer(consumer): ...  # A"]
+#[doc = ""]
+#[doc = " @pytest.fixture"]
+#[doc = " def dependency(): ..."]
+#[doc = ""]
+#[doc = " @pytest.fixture"]
+#[doc = " def consumer(dependency): ...  # B"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " At present, we search the parameter's class hierarchy, module, enclosing"]
+#[doc = " conftest hierarchy, plugins registered through `pytest_plugins`, and installed"]
+#[doc = " core pytest plugins. Fixtures from other plugins are not yet supported."]
+#[doc = ""]
+#[doc = " The resolution implemented here matches what pytest will actually resolve at"]
+#[doc = " runtime for context A, but not necessarily for context B. To see why,"]
+#[doc = " consider this example:"]
+#[doc = ""]
+#[doc = " ```py"]
+#[doc = " import pytest"]
+#[doc = ""]
+#[doc = " def test_consumer(consumer): ...  # A"]
+#[doc = ""]
+#[doc = " class TestOverride:"]
+#[doc = "     @pytest.fixture"]
+#[doc = "     def dependency(self): ..."]
+#[doc = ""]
+#[doc = "     def test_consumer(self, consumer): ...  # C"]
+#[doc = ""]
+#[doc = " @pytest.fixture"]
+#[doc = " def dependency(): ..."]
+#[doc = ""]
+#[doc = " @pytest.fixture"]
+#[doc = " def consumer(dependency): ...  # B"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " There is no single correct answer for the resolution at B in this example."]
+#[doc = " Rather, it depends on the test that requests `consumer`: if it is requested"]
+#[doc = " at A then the correct answer is the global `dependency` fixture, but if it"]
+#[doc = " is requested at C then the correct answer is `TestOverride.dependency`. We"]
+#[doc = " might eventually return all statically reachable definitions of a fixture"]
+#[doc = " named `dependency`, but for now we just resolve both A and B with the same"]
+#[doc = " approach (a search through lexical scopes). That always resolves that to the"]
+#[doc = " global `dependency` fixture at B even though that result is incomplete."]
 #[salsa::tracked(returns(deref), heap_size=ruff_memory_usage::heap_size)]
 pub fn fixture_bindings_for_parameter<'db>(
     db: &'db dyn Db,
@@ -223,7 +223,6 @@ pub fn fixture_bindings_for_parameter<'db>(
     Box::default()
 }
 
-/// A pytest fixture request and the fixture selected by static fixture lookup.
 #[derive(Debug, Eq, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub struct FixtureBinding<'db> {
     request: Definition<'db>,
@@ -232,63 +231,61 @@ pub struct FixtureBinding<'db> {
 }
 
 impl<'db> FixtureBinding<'db> {
-    /// Returns the decorated function that declares the fixture.
     pub fn fixture(&self) -> Definition<'db> {
         self.fixture
     }
 
-    /// Returns the equally viable exposures through which the request reaches the fixture.
     pub fn exposures(&self) -> &[FixtureExposure<'db>] {
         &self.exposures
     }
 }
 
-/// Returns the available pytest fixture exposures contributed by `definition`.
-///
-/// A decorated function contributes an exposure directly:
-///
-/// ```python
-/// # fixtures.py
-/// import pytest
-///
-/// @pytest.fixture
-/// def resource(): ...
-/// ```
-///
-/// Querying the definition of `resource` returns one exposure, schematically:
-///
-/// ```text
-/// FixtureExposure {
-///     name: "resource",
-///     local_binding: Definition(fixtures.resource),
-///     fixture: Definition(fixtures.resource),
-///     source_binding: None,
-/// }
-/// ```
-///
-/// An import contributes the exposures reachable through that import:
-///
-/// ```python
-/// # fixtures.py
-/// import pytest
-///
-/// @pytest.fixture
-/// def resource(): ...
-///
-/// # plugin.py
-/// from fixtures import resource as helper
-/// ```
-///
-/// Querying the import definition of `helper` returns:
-///
-/// ```text
-/// FixtureExposure {
-///     name: "helper",
-///     local_binding: Definition(plugin.helper),
-///     fixture: Definition(fixtures.resource),
-///     source_binding: Some(Definition(fixtures.resource)),
-/// }
-/// ```
+#[doc = " Returns the available pytest fixture exposures contributed by `definition`."]
+#[doc = ""]
+#[doc = " A decorated function contributes an exposure directly:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " # fixtures.py"]
+#[doc = " import pytest"]
+#[doc = ""]
+#[doc = " @pytest.fixture"]
+#[doc = " def resource(): ..."]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Querying the definition of `resource` returns one exposure, schematically:"]
+#[doc = ""]
+#[doc = " ```text"]
+#[doc = " FixtureExposure {"]
+#[doc = "     name: \"resource\","]
+#[doc = "     local_binding: Definition(fixtures.resource),"]
+#[doc = "     fixture: Definition(fixtures.resource),"]
+#[doc = "     source_binding: None,"]
+#[doc = " }"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " An import contributes the exposures reachable through that import:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " # fixtures.py"]
+#[doc = " import pytest"]
+#[doc = ""]
+#[doc = " @pytest.fixture"]
+#[doc = " def resource(): ..."]
+#[doc = ""]
+#[doc = " # plugin.py"]
+#[doc = " from fixtures import resource as helper"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Querying the import definition of `helper` returns:"]
+#[doc = ""]
+#[doc = " ```text"]
+#[doc = " FixtureExposure {"]
+#[doc = "     name: \"helper\","]
+#[doc = "     local_binding: Definition(plugin.helper),"]
+#[doc = "     fixture: Definition(fixtures.resource),"]
+#[doc = "     source_binding: Some(Definition(fixtures.resource)),"]
+#[doc = " }"]
+#[doc = " ```"]
 pub fn fixture_exposures_for_definition<'db>(
     db: &'db dyn Db,
     definition: Definition<'db>,
@@ -309,11 +306,6 @@ pub fn fixture_exposures_for_definition<'db>(
     exposures_contributed_by_definition(db, definition, name)
 }
 
-/// Returns the plugins registered through `pytest_plugins` by `request_file` and its conftest
-/// hierarchy, in registration order.
-///
-/// Plugins registered by unrelated conftests or test modules can also be visible at runtime,
-/// depending on collection order, but we don't consider them.
 pub fn pytest_registered_plugin_files<'db>(
     db: &'db dyn Db,
     request_file: ProgramFile<'db>,
@@ -327,11 +319,6 @@ pub fn pytest_registered_plugin_files<'db>(
     registration_file.map_or_default(|file| pytest_registered_plugin_files_from(db, file))
 }
 
-/// Returns the plugins registered through `pytest_plugins` by `registration_file` and its conftest
-/// hierarchy, in registration order.
-///
-/// Pytest imports conftests from the outermost directory inward and registers the plugins named by
-/// each module depth-first, since a plugin can name further plugins.
 #[salsa::tracked(returns(deref), heap_size=ruff_memory_usage::heap_size)]
 fn pytest_registered_plugin_files_from<'db>(
     db: &'db dyn Db,
@@ -342,7 +329,6 @@ fn pytest_registered_plugin_files_from<'db>(
     registry.into_plugins()
 }
 
-/// Follows the plugin registrations that pytest performs for `pytest_plugins` variables.
 struct PytestPluginRegistry<'db> {
     builtin_names: &'db [String],
     registered_files: FxHashSet<ProgramFile<'db>>,
@@ -363,8 +349,6 @@ impl<'db> PytestPluginRegistry<'db> {
         }
     }
 
-    /// Registers the plugins named by `registration_file`'s conftests, from the outermost
-    /// directory inward, followed by the plugins named by `registration_file` itself.
     fn register_plugins_in_hierarchy(
         &mut self,
         db: &'db dyn Db,
@@ -381,19 +365,16 @@ impl<'db> PytestPluginRegistry<'db> {
         }
     }
 
-    /// Returns the registered plugins in registration order.
     fn into_plugins(self) -> Box<[ProgramFile<'db>]> {
         self.plugins.into_boxed_slice()
     }
 
-    /// Registers the plugins named by `module`'s `pytest_plugins` variable, in order.
     fn register_plugins(&mut self, db: &'db dyn Db, module: ProgramFile<'db>) {
         for name in pytest_plugin_names(db, module) {
             self.register_plugin_by_name(db, module, name);
         }
     }
 
-    /// Registers the plugin `name`, followed by the plugins that it names in turn.
     fn register_plugin_by_name(
         &mut self,
         db: &'db dyn Db,
@@ -429,12 +410,6 @@ impl<'db> PytestPluginRegistry<'db> {
     }
 }
 
-/// Returns the plugin names in `file`'s `pytest_plugins` variable, which pytest accepts as a
-/// sequence of module names or a comma-separated string.
-///
-/// A conditionally bound variable contributes the names from each reachable binding that may exist
-/// at runtime. Bindings in branches that ty treats as unreachable, such as the `else` branch of
-/// `if TYPE_CHECKING:`, are ignored.
 #[salsa::tracked(returns(deref), heap_size=ruff_memory_usage::heap_size)]
 fn pytest_plugin_names<'db>(db: &'db dyn Db, file: ProgramFile<'db>) -> Box<[String]> {
     let Some(resolution) = definitions_for_module_global(db, file, "pytest_plugins") else {
@@ -449,7 +424,6 @@ fn pytest_plugin_names<'db>(db: &'db dyn Db, file: ProgramFile<'db>) -> Box<[Str
         .collect()
 }
 
-/// Returns the statically known plugin names assigned by one binding of `pytest_plugins`.
 fn pytest_plugin_names_from_definition<'db>(
     db: &'db dyn Db,
     definition: Definition<'db>,
@@ -481,7 +455,6 @@ fn pytest_plugin_names_from_definition<'db>(
         .unwrap_or_default()
 }
 
-/// Returns pytest's installed configuration module.
 fn pytest_config_file<'db>(db: &'db dyn Db, program: Program<'db>) -> Option<ProgramFile<'db>> {
     let config_module = resolve_real_module_confident(
         db,
@@ -494,7 +467,6 @@ fn pytest_config_file<'db>(db: &'db dyn Db, program: Program<'db>) -> Option<Pro
     Some(program.program_file(db, config_module.file(db)?))
 }
 
-/// Returns the names of pytest's built-in plugins, including those not loaded by default.
 #[salsa::tracked(returns(deref), heap_size=ruff_memory_usage::heap_size)]
 fn pytest_builtin_plugin_names<'db>(db: &'db dyn Db, program: Program<'db>) -> Box<[String]> {
     let Some(config_file) = pytest_config_file(db, program) else {
@@ -547,7 +519,6 @@ fn pytest_builtin_plugin_names<'db>(db: &'db dyn Db, program: Program<'db>) -> B
     names.into_iter().collect()
 }
 
-/// Returns the installed core pytest plugin files in registration order.
 pub fn pytest_global_plugin_files<'db>(
     db: &'db dyn Db,
     program: Program<'db>,
@@ -556,7 +527,6 @@ pub fn pytest_global_plugin_files<'db>(
         .map_or_default(|file| pytest_global_plugin_files_from_config(db, file))
 }
 
-/// Reads the installed core pytest plugin files from the resolved configuration module.
 #[salsa::tracked(returns(deref), heap_size=ruff_memory_usage::heap_size)]
 fn pytest_global_plugin_files_from_config<'db>(
     db: &'db dyn Db,
@@ -608,7 +578,6 @@ fn pytest_global_plugin_files_from_config<'db>(
     plugins.into_boxed_slice()
 }
 
-/// Returns pytest's dynamically registered legacy temporary-directory plugin class.
 #[salsa::tracked(returns(copy), heap_size=ruff_memory_usage::heap_size)]
 fn pytest_legacy_tmpdir_plugin<'db>(
     db: &'db dyn Db,
@@ -633,7 +602,6 @@ fn pytest_legacy_tmpdir_plugin<'db>(
     }
 }
 
-/// An eligible fixture parameter and the context needed to resolve its request.
 #[derive(Debug)]
 struct FixtureRequest<'db> {
     parameter_definition: Definition<'db>,
@@ -641,7 +609,6 @@ struct FixtureRequest<'db> {
     name: Name,
 }
 
-/// Function-level information shared by all possible fixture requests in a signature.
 struct FixtureRequestContext<'db, 'ast> {
     function_definition: Definition<'db>,
     function_type: FunctionType<'db>,
@@ -654,8 +621,6 @@ struct FixtureRequestContext<'db, 'ast> {
 }
 
 impl<'db, 'ast> FixtureRequestContext<'db, 'ast> {
-    /// Constructs a new context representing a function that can receive fixtures
-    /// through one or more parameters.
     fn new(
         db: &'db dyn Db,
         function_ref: &'db AstNodeRef<ast::StmtFunctionDef>,
@@ -691,7 +656,6 @@ impl<'db, 'ast> FixtureRequestContext<'db, 'ast> {
         })
     }
 
-    /// Classifies the nearest non-type-parameter parent of a fixture-request function.
     fn parent_scope(
         index: &ty_python_core::SemanticIndex<'db>,
         function_scope: FileScopeId,
@@ -704,7 +668,6 @@ impl<'db, 'ast> FixtureRequestContext<'db, 'ast> {
         }
     }
 
-    /// Returns the fixture request represented by `definition`, if it is eligible for injection.
     fn fixture_request_for_parameter(
         &self,
         db: &'db dyn Db,
@@ -746,7 +709,6 @@ impl<'db, 'ast> FixtureRequestContext<'db, 'ast> {
         })
     }
 
-    /// Returns whether `parameter` is supplied by `unittest.mock.patch`.
     fn is_mock_patch_parameter(
         &self,
         db: &'db dyn Db,
@@ -776,8 +738,6 @@ impl<'db, 'ast> FixtureRequestContext<'db, 'ast> {
             .any(|candidate| candidate.definition() == Some(parameter_definition))
     }
 
-    /// Returns whether static parametrization on the function or an enclosing class prevents this
-    /// fixture request.
     fn directly_parametrized(&self, db: &'db dyn Db, parameter_name: &str) -> bool {
         if !self.function.decorator_list.is_empty() {
             let decorators = function_known_decorators(db, self.function_definition);
@@ -832,7 +792,6 @@ impl FixtureRequestParentScope {
     }
 }
 
-/// Returns the fixture request represented by `definition`, if it is eligible for injection.
 fn fixture_request_for_parameter<'db>(
     db: &'db dyn Db,
     definition: Definition<'db>,
@@ -853,7 +812,6 @@ fn fixture_request_for_parameter<'db>(
     context.fixture_request_for_parameter(db, definition)
 }
 
-/// Returns the number of parameters supplied by `unittest.mock.patch`.
 fn mock_patch_count<'db>(
     db: &'db dyn Db,
     function_definition: Definition<'db>,
@@ -903,50 +861,21 @@ fn mock_patch_count<'db>(
         .count()
 }
 
-/// A decorated fixture function.
 #[derive(Debug, Eq, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub(super) struct FixtureDeclaration<'db> {
     definition: Definition<'db>,
     name: FixtureName,
 }
 
-/// A fixture made available through one Python binding.
-///
-/// For example, consider a fixture re-exported through two aliases:
-///
-/// ```python
-/// # fixtures.py
-/// import pytest
-///
-/// @pytest.fixture
-/// def resource(): ...  # fixture
-///
-/// # reexports.py
-/// from fixtures import resource as helper  # source_binding
-///
-/// # plugin.py
-/// from reexports import helper as test_resource  # local_binding; name = "test_resource"
-/// ```
-///
-/// The exposure contributed by `test_resource` points to `helper` as its immediate source and to
-/// `resource` as the canonical fixture declaration.
 #[derive(Debug, Clone, Eq, Hash, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub struct FixtureExposure<'db> {
-    /// The name used to request this fixture (`"test_resource"` in the example above).
     name: Name,
-    /// The local Python binding that exposes the fixture (`test_resource` in the example above).
     local_binding: Definition<'db>,
-    /// The decorated function that declares the fixture (`resource` in the example above).
     fixture: Definition<'db>,
-    /// The immediately preceding binding (`helper` in the example above), if any.
-    ///
-    /// This is `None` for a direct fixture declaration. For a stub backed by a runtime
-    /// implementation, it is also `None` so the two definitions have separate reference families.
     source_binding: Option<Definition<'db>>,
 }
 
 impl<'db> FixtureExposure<'db> {
-    /// Exposes a declaration under its explicit fixture name or local Python binding name.
     fn new(
         symbol_name: &Name,
         local_binding: Definition<'db>,
@@ -966,27 +895,22 @@ impl<'db> FixtureExposure<'db> {
         })
     }
 
-    /// Returns the public name that pytest uses to request this exposure.
     pub fn name(&self) -> &Name {
         &self.name
     }
 
-    /// Returns the local Python binding through which this fixture is exposed.
     pub fn local_binding(&self) -> Definition<'db> {
         self.local_binding
     }
 
-    /// Returns the decorated function that declares the fixture.
     pub fn fixture(&self) -> Definition<'db> {
         self.fixture
     }
 
-    /// Returns the binding from which this exposure was imported, if any.
     pub fn source_binding(&self) -> Option<Definition<'db>> {
         self.source_binding
     }
 
-    /// Returns the binding or decorator from which this exposure gets its public name.
     pub fn name_source(&self, db: &'db dyn Db) -> FixtureNameSource<'db> {
         let Some(declaration) = fixture_declaration(db, self.fixture) else {
             return FixtureNameSource::Binding(self.local_binding);
@@ -1004,46 +928,31 @@ impl<'db> FixtureExposure<'db> {
     }
 }
 
-/// The source from which a fixture obtains its public name.
 #[derive(Debug, Clone, Copy, Eq, Hash, PartialEq)]
 pub enum FixtureNameSource<'db> {
-    /// The Python binding that supplies the fixture name.
     Binding(Definition<'db>),
-    /// An explicit fixture name supplied by the decorated function.
     Explicit {
-        /// The decorated function that declares the fixture.
         fixture: Definition<'db>,
-        /// The fixture-name literal's file and content range when it is one string literal.
         declaration: Option<FileRange>,
     },
 }
 
-/// A possible fixture name and the exposures it contributes to a fixture search scope.
-///
-/// Bound names in class scopes are retained even without fixture exposures because they can
-/// shadow fixtures inherited from another class in the searched class's MRO.
 #[derive(Debug, Eq, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 struct FixtureNameCandidate<'db> {
     name: Name,
     exposures: Box<[FixtureExposure<'db>]>,
 }
 
-/// How a fixture decorator determines the fixture's public name.
 #[derive(Debug, Eq, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 enum FixtureName {
-    /// Uses the Python binding name at the exposure site.
     Default,
-    /// Uses a statically known explicit name.
     Explicit {
         name: Name,
         range: Option<TextRange>,
     },
-    /// Represents a public name that ty cannot determine statically, such as a
-    /// dynamically-typed expression or a non-literal `str`.
     Unknown,
 }
 
-/// Returns whether `scope` and each enclosing class remain available from their parent scopes.
 fn is_available_fixture_search_scope<'db>(
     db: &'db dyn Db,
     index: &ty_python_core::SemanticIndex<'db>,
@@ -1064,19 +973,12 @@ fn is_available_fixture_search_scope<'db>(
     }
 }
 
-/// A class hierarchy or scope searched when resolving a fixture request.
 #[derive(Clone, Copy)]
 enum FixtureSearchScope<'db> {
-    /// Searches a class and its statically known ancestors.
     Class(ClassLiteral<'db>),
-    /// Searches a single scope.
     Scope(ScopeId<'db>),
 }
 
-/// Returns the names that may participate in fixture lookup for one fixture search scope.
-///
-/// Separating this summary from request resolution lets Salsa reuse scope-specific fixture
-/// discovery across parameters.
 #[salsa::tracked(returns(deref), heap_size=ruff_memory_usage::heap_size)]
 fn fixture_name_candidates<'db>(
     db: &'db dyn Db,
@@ -1109,7 +1011,6 @@ fn fixture_name_candidates<'db>(
     name_candidates.into_boxed_slice()
 }
 
-/// Returns fixture exposures reachable from the resolved definitions for one symbol.
 fn fixture_exposures_from_symbol_definitions<'db>(
     db: &'db dyn Db,
     name: &Name,
@@ -1124,7 +1025,6 @@ fn fixture_exposures_from_symbol_definitions<'db>(
     exposures.into_iter().collect()
 }
 
-/// Returns whether a class attribute has any reachable runtime binding.
 fn class_attribute_exists_at_runtime<'db>(
     db: &'db dyn Db,
     definitions: &[Definition<'db>],
@@ -1134,7 +1034,6 @@ fn class_attribute_exists_at_runtime<'db>(
         .any(|definition| may_exist_at_runtime(db, *definition))
 }
 
-/// Resolves a request against the fixture exposures in `search_scope`.
 fn bindings_in_search_scope<'db>(
     db: &'db dyn Db,
     request: &FixtureRequest<'db>,
@@ -1197,7 +1096,6 @@ fn bindings_in_search_scope<'db>(
         .collect()
 }
 
-/// Returns applicable `conftest.py` files from nearest to outermost.
 fn conftest_files<'db>(db: &'db dyn Db, request_file: ProgramFile<'db>) -> Vec<ProgramFile<'db>> {
     let Some(path) = request_file.file(db).path(db).as_system_path() else {
         return Vec::new();
@@ -1233,7 +1131,6 @@ fn conftest_files<'db>(db: &'db dyn Db, request_file: ProgramFile<'db>) -> Vec<P
         .collect()
 }
 
-/// Returns a fixture declaration for a function with a canonical pytest fixture decorator.
 #[salsa::tracked(returns(ref), heap_size=ruff_memory_usage::heap_size)]
 pub(super) fn fixture_declaration<'db>(
     db: &'db dyn Db,
@@ -1278,7 +1175,6 @@ pub(super) fn fixture_declaration<'db>(
     Some(FixtureDeclaration { definition, name })
 }
 
-/// Returns fixture exposures contributed by a symbol definition.
 fn exposures_contributed_by_definition<'db>(
     db: &'db dyn Db,
     definition: Definition<'db>,
@@ -1357,23 +1253,23 @@ fn exposures_contributed_by_definition<'db>(
     }
 }
 
-/// Returns fixture exposures for a stub class member from its runtime source class.
-///
-/// For example, given these corresponding files:
-///
-/// ```python
-/// # plugin.pyi
-/// class Plugin:
-///     def resource(self): ...
-///
-/// # plugin.py
-/// class Plugin:
-///     @pytest.fixture
-///     def resource(self): ...
-/// ```
-///
-/// The stub definition yields the lexical path `["Plugin", "resource"]`. This function finds the
-/// `Plugin` scope in the source file, then resolves the visible `resource` definitions in that scope.
+#[doc = " Returns fixture exposures for a stub class member from its runtime source class."]
+#[doc = ""]
+#[doc = " For example, given these corresponding files:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " # plugin.pyi"]
+#[doc = " class Plugin:"]
+#[doc = "     def resource(self): ..."]
+#[doc = ""]
+#[doc = " # plugin.py"]
+#[doc = " class Plugin:"]
+#[doc = "     @pytest.fixture"]
+#[doc = "     def resource(self): ..."]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " The stub definition yields the lexical path `[\"Plugin\", \"resource\"]`. This function finds the"]
+#[doc = " `Plugin` scope in the source file, then resolves the visible `resource` definitions in that scope."]
 fn fixture_exposures_from_stub_class_definition<'db>(
     db: &'db dyn Db,
     definition: Definition<'db>,
@@ -1399,7 +1295,6 @@ fn fixture_exposures_from_stub_class_definition<'db>(
     exposures.into_iter().collect()
 }
 
-/// Returns scopes in `source_file` with the given lexical path.
 #[salsa::tracked(returns(deref), heap_size=ruff_memory_usage::heap_size)]
 fn source_scopes_for_lexical_path<'db>(
     db: &'db dyn Db,
@@ -1432,7 +1327,6 @@ fn source_scopes_for_lexical_path<'db>(
     scopes.into_boxed_slice()
 }
 
-/// Returns fixture exposures supplied by a name's end-of-scope bindings.
 #[allow(
     clippy::needless_pass_by_value,
     reason = "Salsa requires owned query keys, and lint expectations cannot observe diagnostics from the generated function"
@@ -1459,7 +1353,6 @@ fn fixture_exposures_for_name_in_scope<'db>(
         .into_boxed_slice()
 }
 
-/// Follows an import to fixture exposures supplied by its target.
 fn fixture_exposures_from_import<'db>(
     db: &'db dyn Db,
     importing_definition: Definition<'db>,
@@ -1500,7 +1393,6 @@ fn fixture_exposures_from_import<'db>(
         .collect()
 }
 
-/// Classifies the `name` argument to a fixture decorator.
 fn fixture_name_from_arguments<'db>(
     db: &'db dyn Db,
     arguments: &ast::Arguments,
@@ -1529,7 +1421,6 @@ fn fixture_name_from_arguments<'db>(
     }
 }
 
-/// Returns the content range when `expression` spells `name` as one string literal.
 fn fixture_name_literal_range(expression: &ast::Expr, name: &str) -> Option<TextRange> {
     expression
         .as_string_literal_expr()?
@@ -1538,7 +1429,6 @@ fn fixture_name_literal_range(expression: &ast::Expr, name: &str) -> Option<Text
         .map(ast::StringLiteral::content_range)
 }
 
-/// Returns a scope's lexical parent, skipping an intervening type-parameter scope.
 fn non_type_parameter_parent(
     index: &ty_python_core::SemanticIndex<'_>,
     scope: FileScopeId,
@@ -1551,7 +1441,6 @@ fn non_type_parameter_parent(
     }
 }
 
-/// Returns whether a static mark supplies this parameter directly or cannot be interpreted.
 fn mark_excludes_fixture<'db>(
     db: &'db dyn Db,
     definition: Definition<'db>,
@@ -1590,7 +1479,6 @@ fn mark_excludes_fixture<'db>(
     ) != Some(true)
 }
 
-/// Returns whether a type is an instance of `class_name` from one of `modules`.
 fn is_known_class_instance(
     db: &dyn Db,
     definition: Definition<'_>,
@@ -1616,10 +1504,6 @@ fn is_known_class_instance(
             .is_some_and(|module| modules.contains(&module))
 }
 
-/// Returns how `parameter_name` is configured by the `indirect` argument.
-///
-/// `Some(true)` means the parameter is definitely indirect, `Some(false)` means it is definitely
-/// direct, and `None` preserves uncertainty when the argument cannot be interpreted statically.
 fn is_indirect<'db>(
     db: &'db dyn Db,
     definition: Definition<'db>,
@@ -1641,7 +1525,6 @@ fn is_indirect<'db>(
         .map(|names| names.contains(&parameter_name))
 }
 
-/// Returns statically known pytest parametrization names from a string or fixed-length iterable.
 fn statically_known_parametrize_names<'db>(
     db: &'db dyn Db,
     definition: Definition<'db>,
@@ -1668,16 +1551,6 @@ fn statically_known_parametrize_names<'db>(
     .collect()
 }
 
-/// Returns the statically known string sequence bound to a module symbol.
-///
-/// For example, given pytest-style plugin registration:
-///
-/// ```py
-/// essential_plugins = ("mark", "main")
-/// default_plugins = (*essential_plugins, "fixtures")
-/// ```
-///
-/// Looking up `default_plugins` returns `['mark', 'main', 'fixtures']`.
 fn static_string_sequence_for_module_symbol(
     db: &dyn Db,
     file: ProgramFile<'_>,
@@ -1687,7 +1560,6 @@ fn static_string_sequence_for_module_symbol(
     static_string_sequence_for_definition(db, definition)
 }
 
-/// Returns the statically known string sequence assigned by `definition`.
 fn static_string_sequence_for_definition(
     db: &dyn Db,
     definition: Definition<'_>,
@@ -1701,23 +1573,6 @@ fn static_string_sequence_for_definition(
     static_string_sequence_from_expression(db, definition, expression)
 }
 
-/// Evaluates a static string sequence while preserving the order of tuple concatenation.
-///
-/// Some supported pytest releases use tuple concatenation to define their plugin registration
-/// order:
-///
-/// ```python
-/// essential_plugins = ("mark", "main")
-/// # Inferred: tuple[Literal["mark"], Literal["main"]]
-///
-/// default_plugins = essential_plugins + ("fixtures",)
-/// # Inferred through tuple.__add__: tuple[Literal["mark", "main", "fixtures"], ...]
-/// ```
-///
-/// The `tuple.__add__` return annotation produces a variable-length tuple whose element type is the
-/// union of these literals. Although ty currently displays the union members in first-occurrence
-/// order, the type neither (1) requires every member to occur nor (2) records their order.
-/// Evaluating the operands separately preserves the concrete sequence.
 fn static_string_sequence_from_expression<'db>(
     db: &'db dyn Db,
     definition: Definition<'db>,
@@ -1748,7 +1603,6 @@ fn static_string_sequence_from_expression<'db>(
     .collect()
 }
 
-/// Returns the sole definition bound to a module symbol at the end of its scope.
 fn end_of_scope_definition<'db>(
     db: &'db dyn Db,
     file: ProgramFile<'db>,
@@ -4233,7 +4087,6 @@ resource = None
                 .expect("valid pytest test file update");
         }
 
-        /// Returns the function `name` in the test case's main file.
         fn function<'test>(&'test self, name: &str) -> PytestTestFunction<'test> {
             PytestTestFunction {
                 test: self,

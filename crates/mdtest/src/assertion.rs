@@ -1,39 +1,3 @@
-//! Parse inline diagnostic assertions from comments.
-//!
-//! Parses comments of the form `# revealed: SomeType` and `# error: 8 [rule-code] "message text"`.
-//! In the latter case, the `8` is a column number, and `"message text"` asserts that the full
-//! diagnostic message contains the text `"message text"`; all three are optional (`# error:` will
-//! match any error.)
-//!
-//! Assertion comments may be placed at end-of-line:
-//!
-//! ```py
-//! x: int = "foo"  # error: [invalid-assignment]
-//! ```
-//!
-//! Or as a full-line comment on the preceding line:
-//!
-//! ```py
-//! # error: [invalid-assignment]
-//! x: int = "foo"
-//! ```
-//!
-//! Multiple assertion comments may apply to the same line; in this case all (or all but the last)
-//! must be full-line comments:
-//!
-//! ```py
-//! # error: [unbound-name]
-//! reveal_type(x)  # revealed: Unbound
-//! ```
-//!
-//! or
-//!
-//! ```py
-//! # error: [unbound-name]
-//! # revealed: Unbound
-//! reveal_type(x)
-//! ```
-
 use ruff_db::parsed::ParsedModuleRef;
 use ruff_python_trivia::{CommentRanges, Cursor};
 use ruff_source_file::{LineIndex, OneIndexed};
@@ -50,7 +14,6 @@ pub(crate) enum AssertionSource<'a> {
     Toml,
 }
 
-/// Diagnostic assertion comments in a single embedded file.
 #[derive(Debug)]
 pub(crate) struct InlineFileAssertions<'s> {
     by_line: Vec<LineAssertions<'s>>,
@@ -169,7 +132,6 @@ impl<'s> IntoIterator for InlineFileAssertions<'s> {
     }
 }
 
-/// An [`UnparsedAssertion`] with the [`TextRange`] of its original inline comment.
 #[derive(Debug)]
 struct AssertionWithRange<'a>(UnparsedAssertion<'a>, TextRange);
 
@@ -185,37 +147,19 @@ impl Ranged for AssertionWithRange<'_> {
     }
 }
 
-/// A vector of [`UnparsedAssertion`]s belonging to a single line.
-///
-/// Most lines will have zero or one assertion, so we use a [`SmallVec`] optimized for a single
-/// element to avoid most heap vector allocations.
 type AssertionVec<'a> = SmallVec<[UnparsedAssertion<'a>; 1]>;
 
-/// One or more assertions referring to the same line of code.
 #[derive(Debug)]
 pub(crate) struct LineAssertions<'a> {
-    /// The line these assertions refer to.
-    ///
-    /// Not necessarily the same line the assertion comment is located on; for an own-line comment,
-    /// it's the next non-assertion line.
     pub(crate) line_number: OneIndexed,
 
-    /// The assertions referring to this line.
     pub(crate) assertions: AssertionVec<'a>,
 }
 
-/// A single assertion comment.
-///
-/// This type represents an *attempted* assertion, but not necessarily a *valid* assertion.
-/// Parsing is done lazily in `matcher.rs`; this allows us to emit nicer error messages
-/// in the event of an invalid assertion.
 #[derive(Debug)]
 pub(crate) enum UnparsedAssertion<'a> {
-    /// A `# revealed:` assertion.
     Revealed(&'a str),
-    /// An `# error:` assertion.
     Error(&'a str),
-    /// A `# snapshot` assertion
     Snapshot(&'a str),
 }
 
@@ -232,8 +176,6 @@ impl std::fmt::Display for UnparsedAssertion<'_> {
 }
 
 impl<'a> UnparsedAssertion<'a> {
-    /// Returns `Some(_)` if the comment starts with `# error`, `# snapshot`, or `# revealed`,
-    /// indicating that it is a assertion comment.
     fn from_comment(comment: &'a str) -> Option<Self> {
         let comment = comment.trim().strip_prefix('#')?.trim();
 
@@ -257,7 +199,6 @@ impl<'a> UnparsedAssertion<'a> {
         }
     }
 
-    /// Parse the attempted assertion into a [`ParsedAssertion`] structured representation.
     pub(crate) fn parse(
         &self,
         options: RunOptions,
@@ -299,16 +240,12 @@ impl<'a> UnparsedAssertion<'a> {
     }
 }
 
-/// An assertion comment that has been parsed and validated for correctness.
 #[derive(Debug)]
 pub(crate) enum ParsedAssertion<'a> {
-    /// A `# revealed:` assertion.
     Revealed(&'a str),
 
-    /// An `# error:` assertion.
     Error(ErrorAssertion<'a>),
 
-    /// A `# snapshot: <code?>` assertion.
     Snapshot(Option<&'a str>),
 }
 
@@ -325,16 +262,12 @@ impl std::fmt::Display for ParsedAssertion<'_> {
     }
 }
 
-/// A parsed and validated `# error:` assertion comment.
 #[derive(Debug)]
 pub(crate) struct ErrorAssertion<'a> {
-    /// The diagnostic rule code we expect.
     pub(crate) rule: Option<&'a str>,
 
-    /// The column we expect the diagnostic range to start at.
     pub(crate) column: Option<OneIndexed>,
 
-    /// A string we expect to be contained in the diagnostic message.
     pub(crate) message_contains: Option<&'a str>,
 }
 
@@ -360,12 +293,10 @@ impl std::fmt::Display for ErrorAssertion<'_> {
     }
 }
 
-/// A parser to convert a string into a [`ErrorAssertion`].
 #[derive(Debug, Clone)]
 struct ErrorAssertionParser<'a> {
     cursor: Cursor<'a>,
 
-    /// string slice representing all characters *after* the `# error:` prefix.
     comment_source: &'a str,
 }
 
@@ -377,12 +308,10 @@ impl<'a> ErrorAssertionParser<'a> {
         }
     }
 
-    /// Consume characters in the assertion comment until we find a non-whitespace character
     fn skip_whitespace(&mut self) {
         self.cursor.eat_while(char::is_whitespace);
     }
 
-    /// Attempt to parse the assertion comment into a [`ErrorAssertion`].
     fn parse(mut self) -> Result<ErrorAssertion<'a>, ErrorAssertionParseError<'a>> {
         let mut column = None;
         let mut rule = None;
@@ -468,9 +397,6 @@ impl<'a> ErrorAssertionParser<'a> {
     }
 }
 
-/// Enumeration of ways in which parsing an assertion comment can fail.
-///
-/// The assertion comment could be either a "revealed" assertion or an "error" assertion.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum PragmaParseError<'a> {
     #[error("Must specify which type should be revealed")]
@@ -479,7 +405,6 @@ pub(crate) enum PragmaParseError<'a> {
     ErrorAssertionParseError(ErrorAssertionParseError<'a>),
 }
 
-/// Enumeration of ways in which parsing an *error* assertion comment can fail.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum ErrorAssertionParseError<'a> {
     #[error("no rule or message text")]

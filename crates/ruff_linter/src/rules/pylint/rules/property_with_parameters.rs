@@ -6,39 +6,39 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for property definitions that accept function parameters.
-///
-/// ## Why is this bad?
-/// Properties cannot be called with parameters.
-///
-/// If you need to pass parameters to a property, create a method with the
-/// desired parameters and call that method instead.
-///
-/// ## Example
-///
-/// ```python
-/// class Cat:
-///     @property
-///     def purr(self, volume): ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// class Cat:
-///     @property
-///     def purr(self): ...
-///
-///     def purr_volume(self, volume): ...
-/// ```
-///
-/// ## Options
-///
-/// - `lint.pydocstyle.property-decorators`
-///
-/// ## References
-/// - [Python documentation: `property`](https://docs.python.org/3/library/functions.html#property)
+#[doc = r#"## What it does
+Checks for property definitions that accept function parameters.
+
+## Why is this bad?
+Properties cannot be called with parameters.
+
+If you need to pass parameters to a property, create a method with the
+desired parameters and call that method instead.
+
+## Example
+
+```python
+class Cat:
+    @property
+    def purr(self, volume): ...
+```
+
+Use instead:
+
+```python
+class Cat:
+    @property
+    def purr(self): ...
+
+    def purr_volume(self, volume): ...
+```
+
+## Options
+
+- `lint.pydocstyle.property-decorators`
+
+## References
+- [Python documentation: `property`](https://docs.python.org/3/library/functions.html#property)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.153", category = Category::Correctness)]
 pub(crate) struct PropertyWithParameters;
@@ -50,7 +50,6 @@ impl Violation for PropertyWithParameters {
     }
 }
 
-/// PLR0206
 pub(crate) fn property_with_parameters(
     checker: &Checker,
     stmt: &Stmt,

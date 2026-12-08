@@ -8,49 +8,49 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for `ExceptionGroup` or `BaseExceptionGroup` passed as the expected
-/// exception to `pytest.raises`, `pytest.RaisesExc`, or `pytest.mark.xfail`, or
-/// as a nested group to `pytest.RaisesGroup`.
-///
-/// ## Why is this bad?
-/// `pytest.raises(ExceptionGroup)` checks the group's type, but not the types
-/// or number of exceptions it contains. A test can therefore pass even if the
-/// group contains unexpected exceptions. Passing a group type to
-/// `pytest.RaisesGroup` has the same problem for the nested group.
-///
-/// In pytest 8.4.0 and later, use `pytest.RaisesGroup` to specify the expected
-/// exceptions and any nested groups.
-///
-/// ## Example
-/// ```python
-/// import pytest
-///
-/// with pytest.raises(ExceptionGroup):
-///     raise ExceptionGroup("errors", [ValueError()])
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import pytest
-///
-/// with pytest.RaisesGroup(ValueError):
-///     raise ExceptionGroup("errors", [ValueError()])
-/// ```
-///
-/// ## Known problems
-/// `pytest.RaisesGroup` requires an exact number of expected exceptions. Tests
-/// that allow an unspecified number can instead use `pytest.raises` and
-/// validate the group's contents with a `check` callback or subsequent
-/// assertions. This rule also reports those calls.
-///
-/// This rule does not check which version of pytest a project uses, so it also
-/// reports calls in projects that use a version of pytest older than 8.4.0,
-/// where `pytest.RaisesGroup` is not available.
-///
-/// ## References
-/// - [Python documentation: Exception groups](https://docs.python.org/3/builtins/exceptions.html#exception-groups)
-/// - [pytest documentation: `pytest.RaisesGroup`](https://docs.pytest.org/en/stable/reference/reference.html#pytest.RaisesGroup)
+#[doc = r#"## What it does
+Checks for `ExceptionGroup` or `BaseExceptionGroup` passed as the expected
+exception to `pytest.raises`, `pytest.RaisesExc`, or `pytest.mark.xfail`, or
+as a nested group to `pytest.RaisesGroup`.
+
+## Why is this bad?
+`pytest.raises(ExceptionGroup)` checks the group's type, but not the types
+or number of exceptions it contains. A test can therefore pass even if the
+group contains unexpected exceptions. Passing a group type to
+`pytest.RaisesGroup` has the same problem for the nested group.
+
+In pytest 8.4.0 and later, use `pytest.RaisesGroup` to specify the expected
+exceptions and any nested groups.
+
+## Example
+```python
+import pytest
+
+with pytest.raises(ExceptionGroup):
+    raise ExceptionGroup("errors", [ValueError()])
+```
+
+Use instead:
+```python
+import pytest
+
+with pytest.RaisesGroup(ValueError):
+    raise ExceptionGroup("errors", [ValueError()])
+```
+
+## Known problems
+`pytest.RaisesGroup` requires an exact number of expected exceptions. Tests
+that allow an unspecified number can instead use `pytest.raises` and
+validate the group's contents with a `check` callback or subsequent
+assertions. This rule also reports those calls.
+
+This rule does not check which version of pytest a project uses, so it also
+reports calls in projects that use a version of pytest older than 8.4.0,
+where `pytest.RaisesGroup` is not available.
+
+## References
+- [Python documentation: Exception groups](https://docs.python.org/3/builtins/exceptions.html#exception-groups)
+- [pytest documentation: `pytest.RaisesGroup`](https://docs.pytest.org/en/stable/reference/reference.html#pytest.RaisesGroup)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.17.5", category = Category::Pedantic)]
 pub(crate) struct PytestRaisesExceptionGroup {
@@ -72,7 +72,6 @@ impl Violation for PytestRaisesExceptionGroup {
     }
 }
 
-/// ASYNC401
 pub(crate) fn pytest_raises_exception_group(checker: &Checker, call: &ExprCall) {
     if !checker.semantic().seen_module(Modules::PYTEST) {
         return;

@@ -20,88 +20,88 @@ use crate::rules::flake8_type_checking::imports::ImportBinding;
 use crate::rules::isort::{ImportSection, ImportType, categorize};
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for first-party imports that are only used for type annotations, but
-/// aren't imported lazily or defined in a type-checking block.
-///
-/// ## Why is this bad?
-/// Imports that are only used for type annotations add a performance overhead
-/// at runtime. For first-party imports, they can also contribute to import
-/// cycles. If an import is _only_ used in typing-only contexts, it can instead
-/// be imported conditionally under an `if TYPE_CHECKING:` block to minimize
-/// runtime overhead.
-///
-/// If [`lint.flake8-type-checking.quote-annotations`] is set to `true`,
-/// annotations will be wrapped in quotes if doing so would enable the
-/// corresponding import to be moved into an `if TYPE_CHECKING:` block.
-///
-/// If a class _requires_ that type annotations be available at runtime (as is
-/// the case for Pydantic, SQLAlchemy, and other libraries), consider using
-/// the [`lint.flake8-type-checking.runtime-evaluated-base-classes`] and
-/// [`lint.flake8-type-checking.runtime-evaluated-decorators`] settings to mark them
-/// as such.
-///
-/// If [`lint.future-annotations`] is set to `true`, `from __future__ import
-/// annotations` will be added if doing so would enable an import to be
-/// moved into an `if TYPE_CHECKING:` block. This takes precedence over the
-/// [`lint.flake8-type-checking.quote-annotations`] setting described above if
-/// both settings are enabled.
-///
-/// On Python 3.15 and later, lazy imports are also exempt, including imports
-/// made lazy by a literal `__lazy_modules__` declaration. The fix prefers adding
-/// `lazy` to single-name import statements where the syntax is legal and
-/// [`lint.flake8-tidy-imports.ban-lazy`] allows it. This defers the import while
-/// keeping the name available for runtime annotation inspection.
-///
-/// ## Example
-/// ```python
-/// from __future__ import annotations
-///
-/// from . import local_module
-///
-///
-/// def func(sized: local_module.Container) -> int:
-///     return len(sized)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from __future__ import annotations
-///
-/// from typing import TYPE_CHECKING
-///
-/// if TYPE_CHECKING:
-///     from . import local_module
-///
-///
-/// def func(sized: local_module.Container) -> int:
-///     return len(sized)
-/// ```
-///
-/// On Python 3.15 and later, using a lazy import is also an option:
-/// ```python
-/// lazy from . import local_module
-///
-///
-/// def func(sized: local_module.Container) -> int:
-///     return len(sized)
-/// ```
-///
-/// ## Fix safety
-/// This rule's fixes are unsafe because changing when a module is imported can
-/// affect runtime behavior, including import-time side effects.
-///
-/// ## Options
-/// - `lint.flake8-tidy-imports.ban-lazy`
-/// - `lint.flake8-type-checking.quote-annotations`
-/// - `lint.flake8-type-checking.runtime-evaluated-base-classes`
-/// - `lint.flake8-type-checking.runtime-evaluated-decorators`
-/// - `lint.flake8-type-checking.strict`
-/// - `lint.typing-modules`
-/// - `lint.future-annotations`
-///
-/// ## References
-/// - [PEP 563: Runtime annotation resolution and `TYPE_CHECKING`](https://peps.python.org/pep-0563/#runtime-annotation-resolution-and-type-checking)
+#[doc = r#"## What it does
+Checks for first-party imports that are only used for type annotations, but
+aren't imported lazily or defined in a type-checking block.
+
+## Why is this bad?
+Imports that are only used for type annotations add a performance overhead
+at runtime. For first-party imports, they can also contribute to import
+cycles. If an import is _only_ used in typing-only contexts, it can instead
+be imported conditionally under an `if TYPE_CHECKING:` block to minimize
+runtime overhead.
+
+If [`lint.flake8-type-checking.quote-annotations`] is set to `true`,
+annotations will be wrapped in quotes if doing so would enable the
+corresponding import to be moved into an `if TYPE_CHECKING:` block.
+
+If a class _requires_ that type annotations be available at runtime (as is
+the case for Pydantic, SQLAlchemy, and other libraries), consider using
+the [`lint.flake8-type-checking.runtime-evaluated-base-classes`] and
+[`lint.flake8-type-checking.runtime-evaluated-decorators`] settings to mark them
+as such.
+
+If [`lint.future-annotations`] is set to `true`, `from __future__ import
+annotations` will be added if doing so would enable an import to be
+moved into an `if TYPE_CHECKING:` block. This takes precedence over the
+[`lint.flake8-type-checking.quote-annotations`] setting described above if
+both settings are enabled.
+
+On Python 3.15 and later, lazy imports are also exempt, including imports
+made lazy by a literal `__lazy_modules__` declaration. The fix prefers adding
+`lazy` to single-name import statements where the syntax is legal and
+[`lint.flake8-tidy-imports.ban-lazy`] allows it. This defers the import while
+keeping the name available for runtime annotation inspection.
+
+## Example
+```python
+from __future__ import annotations
+
+from . import local_module
+
+
+def func(sized: local_module.Container) -> int:
+    return len(sized)
+```
+
+Use instead:
+```python
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from . import local_module
+
+
+def func(sized: local_module.Container) -> int:
+    return len(sized)
+```
+
+On Python 3.15 and later, using a lazy import is also an option:
+```python
+lazy from . import local_module
+
+
+def func(sized: local_module.Container) -> int:
+    return len(sized)
+```
+
+## Fix safety
+This rule's fixes are unsafe because changing when a module is imported can
+affect runtime behavior, including import-time side effects.
+
+## Options
+- `lint.flake8-tidy-imports.ban-lazy`
+- `lint.flake8-type-checking.quote-annotations`
+- `lint.flake8-type-checking.runtime-evaluated-base-classes`
+- `lint.flake8-type-checking.runtime-evaluated-decorators`
+- `lint.flake8-type-checking.strict`
+- `lint.typing-modules`
+- `lint.future-annotations`
+
+## References
+- [PEP 563: Runtime annotation resolution and `TYPE_CHECKING`](https://peps.python.org/pep-0563/#runtime-annotation-resolution-and-type-checking)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.8.0", category = Category::Pedantic)]
 pub(crate) struct TypingOnlyFirstPartyImport {
@@ -130,87 +130,87 @@ impl Violation for TypingOnlyFirstPartyImport {
     }
 }
 
-/// ## What it does
-/// Checks for third-party imports that are only used for type annotations, but
-/// aren't imported lazily or defined in a type-checking block.
-///
-/// ## Why is this bad?
-/// Imports that are only used for type annotations add a performance overhead
-/// at runtime. If an import is _only_ used in typing-only contexts, it can
-/// instead be imported conditionally under an `if TYPE_CHECKING:` block to
-/// minimize runtime overhead.
-///
-/// If [`lint.flake8-type-checking.quote-annotations`] is set to `true`,
-/// annotations will be wrapped in quotes if doing so would enable the
-/// corresponding import to be moved into an `if TYPE_CHECKING:` block.
-///
-/// If a class _requires_ that type annotations be available at runtime (as is
-/// the case for Pydantic, SQLAlchemy, and other libraries), consider using
-/// the [`lint.flake8-type-checking.runtime-evaluated-base-classes`] and
-/// [`lint.flake8-type-checking.runtime-evaluated-decorators`] settings to mark them
-/// as such.
-///
-/// If [`lint.future-annotations`] is set to `true`, `from __future__ import
-/// annotations` will be added if doing so would enable an import to be
-/// moved into an `if TYPE_CHECKING:` block. This takes precedence over the
-/// [`lint.flake8-type-checking.quote-annotations`] setting described above if
-/// both settings are enabled.
-///
-/// On Python 3.15 and later, lazy imports are also exempt, including imports
-/// made lazy by a literal `__lazy_modules__` declaration. The fix prefers adding
-/// `lazy` to single-name import statements where the syntax is legal and
-/// [`lint.flake8-tidy-imports.ban-lazy`] allows it. This defers the import while
-/// keeping the name available for runtime annotation inspection.
-///
-/// ## Example
-/// ```python
-/// from __future__ import annotations
-///
-/// import pandas as pd
-///
-///
-/// def func(df: pd.DataFrame) -> int:
-///     return len(df)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from __future__ import annotations
-///
-/// from typing import TYPE_CHECKING
-///
-/// if TYPE_CHECKING:
-///     import pandas as pd
-///
-///
-/// def func(df: pd.DataFrame) -> int:
-///     return len(df)
-/// ```
-///
-/// On Python 3.15 and later, using a lazy import is also an option:
-/// ```python
-/// lazy import pandas as pd
-///
-///
-/// def func(df: pd.DataFrame) -> int:
-///     return len(df)
-/// ```
-///
-/// ## Fix safety
-/// This rule's fixes are unsafe because changing when a module is imported can
-/// affect runtime behavior, including import-time side effects.
-///
-/// ## Options
-/// - `lint.flake8-tidy-imports.ban-lazy`
-/// - `lint.flake8-type-checking.quote-annotations`
-/// - `lint.flake8-type-checking.runtime-evaluated-base-classes`
-/// - `lint.flake8-type-checking.runtime-evaluated-decorators`
-/// - `lint.flake8-type-checking.strict`
-/// - `lint.typing-modules`
-/// - `lint.future-annotations`
-///
-/// ## References
-/// - [PEP 563: Runtime annotation resolution and `TYPE_CHECKING`](https://peps.python.org/pep-0563/#runtime-annotation-resolution-and-type-checking)
+#[doc = r#"## What it does
+Checks for third-party imports that are only used for type annotations, but
+aren't imported lazily or defined in a type-checking block.
+
+## Why is this bad?
+Imports that are only used for type annotations add a performance overhead
+at runtime. If an import is _only_ used in typing-only contexts, it can
+instead be imported conditionally under an `if TYPE_CHECKING:` block to
+minimize runtime overhead.
+
+If [`lint.flake8-type-checking.quote-annotations`] is set to `true`,
+annotations will be wrapped in quotes if doing so would enable the
+corresponding import to be moved into an `if TYPE_CHECKING:` block.
+
+If a class _requires_ that type annotations be available at runtime (as is
+the case for Pydantic, SQLAlchemy, and other libraries), consider using
+the [`lint.flake8-type-checking.runtime-evaluated-base-classes`] and
+[`lint.flake8-type-checking.runtime-evaluated-decorators`] settings to mark them
+as such.
+
+If [`lint.future-annotations`] is set to `true`, `from __future__ import
+annotations` will be added if doing so would enable an import to be
+moved into an `if TYPE_CHECKING:` block. This takes precedence over the
+[`lint.flake8-type-checking.quote-annotations`] setting described above if
+both settings are enabled.
+
+On Python 3.15 and later, lazy imports are also exempt, including imports
+made lazy by a literal `__lazy_modules__` declaration. The fix prefers adding
+`lazy` to single-name import statements where the syntax is legal and
+[`lint.flake8-tidy-imports.ban-lazy`] allows it. This defers the import while
+keeping the name available for runtime annotation inspection.
+
+## Example
+```python
+from __future__ import annotations
+
+import pandas as pd
+
+
+def func(df: pd.DataFrame) -> int:
+    return len(df)
+```
+
+Use instead:
+```python
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import pandas as pd
+
+
+def func(df: pd.DataFrame) -> int:
+    return len(df)
+```
+
+On Python 3.15 and later, using a lazy import is also an option:
+```python
+lazy import pandas as pd
+
+
+def func(df: pd.DataFrame) -> int:
+    return len(df)
+```
+
+## Fix safety
+This rule's fixes are unsafe because changing when a module is imported can
+affect runtime behavior, including import-time side effects.
+
+## Options
+- `lint.flake8-tidy-imports.ban-lazy`
+- `lint.flake8-type-checking.quote-annotations`
+- `lint.flake8-type-checking.runtime-evaluated-base-classes`
+- `lint.flake8-type-checking.runtime-evaluated-decorators`
+- `lint.flake8-type-checking.strict`
+- `lint.typing-modules`
+- `lint.future-annotations`
+
+## References
+- [PEP 563: Runtime annotation resolution and `TYPE_CHECKING`](https://peps.python.org/pep-0563/#runtime-annotation-resolution-and-type-checking)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.8.0", category = Category::Pedantic)]
 pub(crate) struct TypingOnlyThirdPartyImport {
@@ -239,87 +239,87 @@ impl Violation for TypingOnlyThirdPartyImport {
     }
 }
 
-/// ## What it does
-/// Checks for standard library imports that are only used for type
-/// annotations, but aren't imported lazily or defined in a type-checking block.
-///
-/// ## Why is this bad?
-/// Imports that are only used for type annotations add a performance overhead
-/// at runtime. If an import is _only_ used in typing-only contexts, it can
-/// instead be imported conditionally under an `if TYPE_CHECKING:` block to
-/// minimize runtime overhead.
-///
-/// If [`lint.flake8-type-checking.quote-annotations`] is set to `true`,
-/// annotations will be wrapped in quotes if doing so would enable the
-/// corresponding import to be moved into an `if TYPE_CHECKING:` block.
-///
-/// If a class _requires_ that type annotations be available at runtime (as is
-/// the case for Pydantic, SQLAlchemy, and other libraries), consider using
-/// the [`lint.flake8-type-checking.runtime-evaluated-base-classes`] and
-/// [`lint.flake8-type-checking.runtime-evaluated-decorators`] settings to mark them
-/// as such.
-///
-/// If [`lint.future-annotations`] is set to `true`, `from __future__ import
-/// annotations` will be added if doing so would enable an import to be
-/// moved into an `if TYPE_CHECKING:` block. This takes precedence over the
-/// [`lint.flake8-type-checking.quote-annotations`] setting described above if
-/// both settings are enabled.
-///
-/// On Python 3.15 and later, lazy imports are also exempt, including imports
-/// made lazy by a literal `__lazy_modules__` declaration. The fix prefers adding
-/// `lazy` to single-name import statements where the syntax is legal and
-/// [`lint.flake8-tidy-imports.ban-lazy`] allows it. This defers the import while
-/// keeping the name available for runtime annotation inspection.
-///
-/// ## Example
-/// ```python
-/// from __future__ import annotations
-///
-/// from pathlib import Path
-///
-///
-/// def func(path: Path) -> str:
-///     return str(path)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from __future__ import annotations
-///
-/// from typing import TYPE_CHECKING
-///
-/// if TYPE_CHECKING:
-///     from pathlib import Path
-///
-///
-/// def func(path: Path) -> str:
-///     return str(path)
-/// ```
-///
-/// On Python 3.15 and later, using a lazy import is also an option:
-/// ```python
-/// lazy from pathlib import Path
-///
-///
-/// def func(path: Path) -> str:
-///     return str(path)
-/// ```
-///
-/// ## Fix safety
-/// This rule's fixes are unsafe because changing when a module is imported can
-/// affect runtime behavior, including import-time side effects.
-///
-/// ## Options
-/// - `lint.flake8-tidy-imports.ban-lazy`
-/// - `lint.flake8-type-checking.quote-annotations`
-/// - `lint.flake8-type-checking.runtime-evaluated-base-classes`
-/// - `lint.flake8-type-checking.runtime-evaluated-decorators`
-/// - `lint.flake8-type-checking.strict`
-/// - `lint.typing-modules`
-/// - `lint.future-annotations`
-///
-/// ## References
-/// - [PEP 563: Runtime annotation resolution and `TYPE_CHECKING`](https://peps.python.org/pep-0563/#runtime-annotation-resolution-and-type-checking)
+#[doc = r#"## What it does
+Checks for standard library imports that are only used for type
+annotations, but aren't imported lazily or defined in a type-checking block.
+
+## Why is this bad?
+Imports that are only used for type annotations add a performance overhead
+at runtime. If an import is _only_ used in typing-only contexts, it can
+instead be imported conditionally under an `if TYPE_CHECKING:` block to
+minimize runtime overhead.
+
+If [`lint.flake8-type-checking.quote-annotations`] is set to `true`,
+annotations will be wrapped in quotes if doing so would enable the
+corresponding import to be moved into an `if TYPE_CHECKING:` block.
+
+If a class _requires_ that type annotations be available at runtime (as is
+the case for Pydantic, SQLAlchemy, and other libraries), consider using
+the [`lint.flake8-type-checking.runtime-evaluated-base-classes`] and
+[`lint.flake8-type-checking.runtime-evaluated-decorators`] settings to mark them
+as such.
+
+If [`lint.future-annotations`] is set to `true`, `from __future__ import
+annotations` will be added if doing so would enable an import to be
+moved into an `if TYPE_CHECKING:` block. This takes precedence over the
+[`lint.flake8-type-checking.quote-annotations`] setting described above if
+both settings are enabled.
+
+On Python 3.15 and later, lazy imports are also exempt, including imports
+made lazy by a literal `__lazy_modules__` declaration. The fix prefers adding
+`lazy` to single-name import statements where the syntax is legal and
+[`lint.flake8-tidy-imports.ban-lazy`] allows it. This defers the import while
+keeping the name available for runtime annotation inspection.
+
+## Example
+```python
+from __future__ import annotations
+
+from pathlib import Path
+
+
+def func(path: Path) -> str:
+    return str(path)
+```
+
+Use instead:
+```python
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+
+def func(path: Path) -> str:
+    return str(path)
+```
+
+On Python 3.15 and later, using a lazy import is also an option:
+```python
+lazy from pathlib import Path
+
+
+def func(path: Path) -> str:
+    return str(path)
+```
+
+## Fix safety
+This rule's fixes are unsafe because changing when a module is imported can
+affect runtime behavior, including import-time side effects.
+
+## Options
+- `lint.flake8-tidy-imports.ban-lazy`
+- `lint.flake8-type-checking.quote-annotations`
+- `lint.flake8-type-checking.runtime-evaluated-base-classes`
+- `lint.flake8-type-checking.runtime-evaluated-decorators`
+- `lint.flake8-type-checking.strict`
+- `lint.typing-modules`
+- `lint.future-annotations`
+
+## References
+- [PEP 563: Runtime annotation resolution and `TYPE_CHECKING`](https://peps.python.org/pep-0563/#runtime-annotation-resolution-and-type-checking)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.8.0", category = Category::Pedantic)]
 pub(crate) struct TypingOnlyStandardLibraryImport {
@@ -351,7 +351,6 @@ impl Violation for TypingOnlyStandardLibraryImport {
     }
 }
 
-/// TC001, TC002, TC003
 pub(crate) fn typing_only_runtime_import(
     checker: &Checker,
     scope: &Scope,
@@ -530,7 +529,6 @@ pub(crate) fn typing_only_runtime_import(
     }
 }
 
-/// Return the [`Rule`] for the given import type.
 fn rule_for(import_type: ImportType) -> Rule {
     match import_type {
         ImportType::StandardLibrary => Rule::TypingOnlyStandardLibraryImport,
@@ -540,7 +538,6 @@ fn rule_for(import_type: ImportType) -> Rule {
     }
 }
 
-/// Return the [`Diagnostic`] for the given import type.
 fn diagnostic_for<'a, 'b>(
     checker: &'a Checker<'b>,
     import_type: ImportType,
@@ -574,7 +571,6 @@ fn diagnostic_for<'a, 'b>(
     }
 }
 
-/// Return `true` if `this` is implicitly loaded via importing `that`.
 fn is_implicit_import(this: &Binding, that: &Binding) -> bool {
     let Some(this_import) = this.as_any_import() else {
         return false;
@@ -585,7 +581,6 @@ fn is_implicit_import(this: &Binding, that: &Binding) -> bool {
     this_import.module_name() == that_import.module_name()
 }
 
-/// Return `true` if `name` is exempt from typing-only enforcement.
 fn is_exempt(name: &str, exempt_modules: &[&str]) -> bool {
     let mut name = name;
     loop {
@@ -601,7 +596,6 @@ fn is_exempt(name: &str, exempt_modules: &[&str]) -> bool {
     }
 }
 
-/// Generate a [`Fix`] to defer imports used only for typing.
 fn fix_imports(
     checker: &Checker,
     node_id: NodeId,

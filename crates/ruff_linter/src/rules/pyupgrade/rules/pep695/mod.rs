@@ -1,7 +1,3 @@
-//! Shared code for [`non_pep695_type_alias`] (UP040),
-//! [`non_pep695_generic_class`] (UP046), and [`non_pep695_generic_function`]
-//! (UP047)
-
 use std::fmt::Display;
 
 use itertools::Itertools;
@@ -29,12 +25,8 @@ mod private_type_parameter;
 
 #[derive(Debug)]
 pub(crate) enum TypeVarRestriction<'a> {
-    /// A type variable with a bound, e.g., `TypeVar("T", bound=int)`.
     Bound(&'a Expr),
-    /// A type variable with constraints, e.g., `TypeVar("T", int, str)`.
     Constraint(Vec<&'a Expr>),
-    /// `AnyStr` is a special case: the only public `TypeVar` defined in the standard library,
-    /// and thus the only one that we recognise when imported from another module.
     AnyStr,
 }
 
@@ -53,8 +45,6 @@ pub(crate) struct TypeVar<'a> {
     pub(crate) default: Option<&'a Expr>,
 }
 
-/// Wrapper for formatting a sequence of [`TypeVar`]s for use as a generic type parameter (e.g. `[T,
-/// *Ts, **P]`). See [`DisplayTypeVar`] for further details.
 pub(crate) struct DisplayTypeVars<'a> {
     pub(crate) type_vars: &'a [TypeVar<'a>],
     pub(crate) source: &'a str,
@@ -79,15 +69,12 @@ impl Display for DisplayTypeVars<'_> {
     }
 }
 
-/// Used for displaying `type_var`. `source` is the whole file, which will be sliced to recover the
-/// `TypeVarRestriction` values for generic bounds and constraints.
 pub(crate) struct DisplayTypeVar<'a> {
     type_var: &'a TypeVar<'a>,
     source: &'a str,
 }
 
 impl TypeVar<'_> {
-    /// PEP 695 has no syntax for bounds or constraints on `TypeVarTuple` or `ParamSpec`.
     fn has_unsupported_restriction(&self) -> bool {
         matches!(
             self.kind,
@@ -243,12 +230,9 @@ impl<'a> From<&'a TypeParam> for TypeVar<'a> {
 struct TypeVarReferenceVisitor<'a> {
     vars: Vec<TypeVar<'a>>,
     semantic: &'a SemanticModel<'a>,
-    /// Tracks whether any non-TypeVars have been seen to avoid replacing generic parameters when an
-    /// unknown `TypeVar` is encountered.
     any_skipped: bool,
 }
 
-/// Recursively collects the names of type variable references present in an expression.
 impl<'a> Visitor<'a> for TypeVarReferenceVisitor<'a> {
     fn visit_expr(&mut self, expr: &'a Expr) {
         if self.semantic.match_typing_expr(expr, "AnyStr")
@@ -344,7 +328,6 @@ pub(crate) fn expr_name_to_type_var<'a>(
     None
 }
 
-/// Check if the current statement is nested within another [`StmtClassDef`] or [`StmtFunctionDef`].
 fn in_nested_context(checker: &Checker) -> bool {
     checker
         .semantic()
@@ -353,13 +336,6 @@ fn in_nested_context(checker: &Checker) -> bool {
         .any(|stmt| matches!(stmt, Stmt::ClassDef(_) | Stmt::FunctionDef(_)))
 }
 
-/// Returns `true` if a type variable without a default follows a type variable with a default.
-///
-/// In a PEP 695 type parameter list this is a syntax error:
-///
-/// ```python
-/// type Pair[T = int, S] = tuple[T, S]  # non-default type parameter `S` follows default type parameter
-/// ```
 fn non_default_follows_default(type_vars: &[TypeVar]) -> bool {
     type_vars
         .iter()
@@ -367,10 +343,6 @@ fn non_default_follows_default(type_vars: &[TypeVar]) -> bool {
         .any(|tv| tv.default.is_none())
 }
 
-/// Deduplicate `vars`, returning `None` if `vars` is empty or any duplicates are found.
-/// Also returns `None` if any `TypeVar` has a default value and the target Python version
-/// is below 3.13 or preview mode is not enabled. Note that `typing_extensions` backports
-/// the default argument, but the rule should be skipped in that case.
 fn check_type_vars<'a>(vars: Vec<TypeVar<'a>>, checker: &Checker) -> Option<Vec<TypeVar<'a>>> {
     if vars.is_empty() {
         return None;
@@ -394,8 +366,6 @@ fn check_type_vars<'a>(vars: Vec<TypeVar<'a>>, checker: &Checker) -> Option<Vec<
     (vars.iter().unique_by(|tvar| tvar.name).count() == vars.len()).then_some(vars)
 }
 
-/// Search `class_bases` for a `typing.Generic` base class. Returns the `Generic` expression (if
-/// any), along with its index in the class's bases tuple.
 pub(crate) fn find_generic<'a>(
     class_bases: &'a Arguments,
     semantic: &SemanticModel,

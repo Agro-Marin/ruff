@@ -3,16 +3,11 @@ use crate::ProgramEnvironment;
 use crate::types::{ClassBase, IntersectionBuilder, KnownClass, Type, UnionBuilder};
 
 enum ContainmentBehavior<'db> {
-    /// Membership compares against the elements yielded by the wrapped type. Callers use
-    /// [`Type::try_iterate`] to determine the types that may be contained.
     ElementsOf(Type<'db>),
-    /// A statically visible `__contains__` defines different membership behavior.
     Custom,
-    /// No containment behavior can be established from the static type.
     Unknown,
 }
 
-/// Return the containment behavior known for this type.
 fn containment_behavior<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -113,7 +108,6 @@ fn containment_behavior<'db>(
     }
 }
 
-/// Return the type whose iterated elements may satisfy membership for `ty`.
 pub(super) fn elements_of<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -125,10 +119,8 @@ pub(super) fn elements_of<'db>(
     }
 }
 
-/// Maximum haystack length for which we synthesize a negative type per character.
 const MAX_STRING_MEMBERSHIP_EXCLUSIONS: usize = 128;
 
-/// Narrow membership in a known string literal using substring semantics.
 pub(super) fn narrow_string_membership<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,

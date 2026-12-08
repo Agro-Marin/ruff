@@ -14,33 +14,33 @@ use crate::importer::ImportRequest;
 use crate::rules::refurb::helpers::{FileOpen, OpenArgument, find_file_opens};
 use crate::{FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for uses of `open` and `read` that can be replaced by `pathlib`
-/// methods, like `Path.read_text` and `Path.read_bytes`.
-///
-/// ## Why is this bad?
-/// When reading the entire contents of a file into a variable, it's simpler
-/// and more concise to use `pathlib` methods like `Path.read_text` and
-/// `Path.read_bytes` instead of `open` and `read` calls via `with` statements.
-///
-/// ## Example
-/// ```python
-/// with open("file.txt") as f:
-///     contents = f.read()
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from pathlib import Path
-///
-/// contents = Path("file.txt").read_text()
-/// ```
-/// ## Fix Safety
-/// This rule's fix is marked as unsafe if the replacement would remove comments attached to the original expression.
-///
-/// ## References
-/// - [Python documentation: `Path.read_bytes`](https://docs.python.org/3/library/pathlib.html#pathlib.Path.read_bytes)
-/// - [Python documentation: `Path.read_text`](https://docs.python.org/3/library/pathlib.html#pathlib.Path.read_text)
+#[doc = r#"## What it does
+Checks for uses of `open` and `read` that can be replaced by `pathlib`
+methods, like `Path.read_text` and `Path.read_bytes`.
+
+## Why is this bad?
+When reading the entire contents of a file into a variable, it's simpler
+and more concise to use `pathlib` methods like `Path.read_text` and
+`Path.read_bytes` instead of `open` and `read` calls via `with` statements.
+
+## Example
+```python
+with open("file.txt") as f:
+    contents = f.read()
+```
+
+Use instead:
+```python
+from pathlib import Path
+
+contents = Path("file.txt").read_text()
+```
+## Fix Safety
+This rule's fix is marked as unsafe if the replacement would remove comments attached to the original expression.
+
+## References
+- [Python documentation: `Path.read_bytes`](https://docs.python.org/3/library/pathlib.html#pathlib.Path.read_bytes)
+- [Python documentation: `Path.read_text`](https://docs.python.org/3/library/pathlib.html#pathlib.Path.read_text)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.1.2", category = Category::Pedantic)]
 pub(crate) struct ReadWholeFile<'a> {
@@ -81,7 +81,6 @@ impl Violation for ReadWholeFile<'_> {
     }
 }
 
-/// FURB101
 pub(crate) fn read_whole_file(checker: &Checker, with: &ast::StmtWith) {
     if with.is_async {
         return;
@@ -96,7 +95,6 @@ pub(crate) fn read_whole_file(checker: &Checker, with: &ast::StmtWith) {
     visitor::walk_body(&mut matcher, &with.body);
 }
 
-/// AST visitor that matches `open` operations with the corresponding `read` calls.
 struct ReadMatcher<'a, 'b> {
     checker: &'a Checker<'b>,
     candidates: Vec<FileOpen<'a>>,
@@ -149,7 +147,6 @@ impl<'a> Visitor<'a> for ReadMatcher<'a, '_> {
     }
 }
 
-/// Match `x.read()` expression and return expression `x` on success.
 fn match_read_call(expr: &Expr) -> Option<&Expr> {
     let call = expr.as_call_expr()?;
     let attr = call.func.as_attribute_expr()?;

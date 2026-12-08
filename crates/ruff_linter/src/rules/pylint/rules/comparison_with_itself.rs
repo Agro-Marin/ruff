@@ -7,28 +7,28 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::fix::snippet::SourceCodeSnippet;
 
-/// ## What it does
-/// Checks for operations that compare a name to itself.
-///
-/// ## Why is this bad?
-/// Comparing a name to itself typically results in a truthy value, and is
-/// likely a mistake.
-///
-/// ## Example
-/// ```python
-/// foo == foo
-/// ```
-///
-/// In some cases, self-comparisons are used to determine whether a float is
-/// NaN. Instead, prefer `math.isnan`:
-/// ```python
-/// import math
-///
-/// math.isnan(foo)
-/// ```
-///
-/// ## References
-/// - [Python documentation: Comparisons](https://docs.python.org/3/reference/expressions.html#comparisons)
+#[doc = r#"## What it does
+Checks for operations that compare a name to itself.
+
+## Why is this bad?
+Comparing a name to itself typically results in a truthy value, and is
+likely a mistake.
+
+## Example
+```python
+foo == foo
+```
+
+In some cases, self-comparisons are used to determine whether a float is
+NaN. Instead, prefer `math.isnan`:
+```python
+import math
+
+math.isnan(foo)
+```
+
+## References
+- [Python documentation: Comparisons](https://docs.python.org/3/reference/expressions.html#comparisons)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.273", category = Category::Suspicious)]
 pub(crate) struct ComparisonWithItself {
@@ -46,7 +46,6 @@ impl Violation for ComparisonWithItself {
     }
 }
 
-/// PLR0124
 pub(crate) fn comparison_with_itself(checker: &Checker, compare: &ExprCompare) {
     for (left, op, right) in compare.iter() {
         match (left, right) {

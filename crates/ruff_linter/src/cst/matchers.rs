@@ -224,10 +224,6 @@ pub(crate) fn match_if<'a, 'b>(statement: &'a mut Statement<'b>) -> Result<&'a m
     }
 }
 
-/// Given the source code for an expression, return the parsed [`Expression`].
-///
-/// If the expression is not guaranteed to be valid as a standalone expression (e.g., if it may
-/// span multiple lines and/or require parentheses), use [`transform_expression`] instead.
 pub(crate) fn match_expression(expression_text: &str) -> Result<Expression<'_>> {
     match libcst_native::parse_expression(expression_text) {
         Ok(expression) => Ok(expression),
@@ -235,12 +231,6 @@ pub(crate) fn match_expression(expression_text: &str) -> Result<Expression<'_>> 
     }
 }
 
-/// Run a transformation function over an expression.
-///
-/// Passing an expression to [`match_expression`] directly can lead to parse errors if the
-/// expression is not a valid standalone expression (e.g., it was parenthesized in the original
-/// source). This method instead wraps the expression in "fake" parentheses, runs the
-/// transformation, then removes the "fake" parentheses.
 pub(crate) fn transform_expression(
     source_code: &str,
     stylist: &Stylist,
@@ -258,8 +248,6 @@ pub(crate) fn transform_expression(
     Ok(source_code)
 }
 
-/// Like [`transform_expression`], but operates on the source code of the expression, rather than
-/// the parsed [`Expression`]. This _shouldn't_ exist, but does to accommodate lifetime issues.
 pub(crate) fn transform_expression_text(
     source_code: &str,
     func: impl FnOnce(String) -> Result<String>,

@@ -237,11 +237,8 @@ def format_file(file: Path, error_known: bool, args: argparse.Namespace) -> int:
         )
 
         for line in new_contents.splitlines():
-            output_line = "///"
-            if len(line) > 0:
-                output_line = f"{output_line} {line}"
-
-            print(output_line)
+            doc = f" {line}" if line else ""
+            print(f"#[doc = {json.dumps(doc, ensure_ascii=False)}]")
 
         print("\n")
 
@@ -293,7 +290,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     if len(generated_docs) == 0:
         print("Please generate rules first.")
         return 1
-
 
     for known_list, file_string in [
         (KNOWN_FORMATTING_VIOLATIONS, "formatting violations"),

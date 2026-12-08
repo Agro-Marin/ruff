@@ -8,34 +8,34 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for needless exception names in `raise` statements.
-///
-/// ## Why is this bad?
-/// It's redundant to specify the exception name in a `raise` statement if the
-/// exception is being re-raised.
-///
-/// ## Example
-/// ```python
-/// def foo():
-///     try:
-///         ...
-///     except ValueError as exc:
-///         raise exc
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def foo():
-///     try:
-///         ...
-///     except ValueError:
-///         raise
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe, as it doesn't properly handle bound
-/// exceptions that are shadowed between the `except` and `raise` statements.
+#[doc = r#"## What it does
+Checks for needless exception names in `raise` statements.
+
+## Why is this bad?
+It's redundant to specify the exception name in a `raise` statement if the
+exception is being re-raised.
+
+## Example
+```python
+def foo():
+    try:
+        ...
+    except ValueError as exc:
+        raise exc
+```
+
+Use instead:
+```python
+def foo():
+    try:
+        ...
+    except ValueError:
+        raise
+```
+
+## Fix safety
+This rule's fix is marked as unsafe, as it doesn't properly handle bound
+exceptions that are shadowed between the `except` and `raise` statements."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.231", category = Category::Complexity)]
 pub(crate) struct VerboseRaise;
@@ -51,7 +51,6 @@ impl AlwaysFixableViolation for VerboseRaise {
     }
 }
 
-/// TRY201
 pub(crate) fn verbose_raise(checker: &Checker, handlers: &[ExceptHandler]) {
     for handler in handlers {
         if let ExceptHandler::ExceptHandler(ast::ExceptHandlerExceptHandler {

@@ -23,38 +23,33 @@ use crate::verbatim::{
     write_suppressed_statements_starting_with_trailing_comment,
 };
 
-/// Level at which the [`Suite`] appears in the source code.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum SuiteKind {
-    /// Statements at the module level / top level
     TopLevel,
 
-    /// Statements in a function body.
     Function,
 
-    /// Statements in a class body.
     Class,
 
-    /// Statements in any other body (e.g., `if` or `while`).
     Other {
-        /// Whether this suite is the last suite in the current statement.
-        ///
-        /// Below, `last_suite_in_statement` is `false` for the suite containing `foo10` and `foo12`
-        /// and `true` for the suite containing `bar`.
-        /// ```python
-        /// if sys.version_info >= (3, 10):
-        ///     def foo10():
-        ///         return "new"
-        /// elif sys.version_info >= (3, 12):
-        ///     def foo12():
-        ///         return "new"
-        /// else:
-        ///     def bar():
-        ///         return "old"
-        /// ```
-        ///
-        /// When this value is true, we don't insert trailing empty lines since the containing suite
-        /// will do that.
+        #[doc = " Whether this suite is the last suite in the current statement."]
+        #[doc = ""]
+        #[doc = " Below, `last_suite_in_statement` is `false` for the suite containing `foo10` and `foo12`"]
+        #[doc = " and `true` for the suite containing `bar`."]
+        #[doc = " ```python"]
+        #[doc = " if sys.version_info >= (3, 10):"]
+        #[doc = "     def foo10():"]
+        #[doc = "         return \"new\""]
+        #[doc = " elif sys.version_info >= (3, 12):"]
+        #[doc = "     def foo12():"]
+        #[doc = "         return \"new\""]
+        #[doc = " else:"]
+        #[doc = "     def bar():"]
+        #[doc = "         return \"old\""]
+        #[doc = " ```"]
+        #[doc = ""]
+        #[doc = " When this value is true, we don't insert trailing empty lines since the containing suite"]
+        #[doc = " will do that."]
         last_suite_in_statement: bool,
     },
 }
@@ -68,7 +63,6 @@ impl Default for SuiteKind {
 }
 
 impl SuiteKind {
-    /// See [`SuiteKind::Other`].
     pub fn other(last_suite_in_statement: bool) -> Self {
         Self::Other {
             last_suite_in_statement,
@@ -376,23 +370,23 @@ impl FormatRule<Suite, PyFormatContext<'_>> for FormatSuite {
 }
 
 impl FormatSuite {
-    /// Add an empty line between a function or class and an alternative body.
-    ///
-    /// We only insert an empty if we're between suites in a multi-suite statement. In the
-    /// if-else-statement below, we insert an empty line after the `foo` in the if-block, but none
-    /// after the else-block `foo`, since in the latter case the enclosing suite already adds
-    /// empty lines.
-    ///
-    /// ```python
-    /// if sys.version_info >= (3, 10):
-    ///     def foo():
-    ///         return "new"
-    /// else:
-    ///     def foo():
-    ///         return "old"
-    /// class Bar:
-    ///     pass
-    /// ```
+    #[doc = " Add an empty line between a function or class and an alternative body."]
+    #[doc = ""]
+    #[doc = " We only insert an empty if we're between suites in a multi-suite statement. In the"]
+    #[doc = " if-else-statement below, we insert an empty line after the `foo` in the if-block, but none"]
+    #[doc = " after the else-block `foo`, since in the latter case the enclosing suite already adds"]
+    #[doc = " empty lines."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " if sys.version_info >= (3, 10):"]
+    #[doc = "     def foo():"]
+    #[doc = "         return \"new\""]
+    #[doc = " else:"]
+    #[doc = "     def foo():"]
+    #[doc = "         return \"old\""]
+    #[doc = " class Bar:"]
+    #[doc = "     pass"]
+    #[doc = " ```"]
     fn between_alternative_blocks_empty_line(
         &self,
         statements: &Suite,
@@ -432,17 +426,17 @@ impl FormatSuite {
     }
 }
 
-/// Find nested class or function definitions that need an empty line after them.
-///
-/// ```python
-/// def f():
-///     if True:
-///
-///         def double(s):
-///             return s + s
-///
-///     print("below function")
-/// ```
+#[doc = " Find nested class or function definitions that need an empty line after them."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " def f():"]
+#[doc = "     if True:"]
+#[doc = ""]
+#[doc = "         def double(s):"]
+#[doc = "             return s + s"]
+#[doc = ""]
+#[doc = "     print(\"below function\")"]
+#[doc = " ```"]
 fn trailing_function_or_class_def<'a>(
     preceding: Option<&'a Stmt>,
     comments: &Comments,
@@ -460,10 +454,6 @@ fn trailing_function_or_class_def<'a>(
     })
 }
 
-/// Stub files have bespoke rules for empty lines.
-///
-/// These rules are ported from black (preview mode at time of writing) using the stubs test case:
-/// <https://github.com/psf/black/blob/c160e4b7ce30c661ac4f2dfa5038becf1b8c5c33/src/black/lines.py#L576-L744>
 fn stub_file_empty_lines(
     kind: SuiteKind,
     preceding: &Stmt,
@@ -502,14 +492,6 @@ fn stub_file_empty_lines(
     }
 }
 
-/// Checks if an empty line should be inserted after a class definition.
-///
-/// This is only valid if the [`blank_line_after_nested_stub_class`](https://github.com/astral-sh/ruff/issues/8891)
-/// preview rule is enabled and the source to be formatted is a stub file.
-///
-/// If `following` is `None`, then the preceding node is the last one in a suite. The
-/// caller needs to make sure that the suite which the preceding node is part of is
-/// followed by an alternate branch and shouldn't be a top-level suite.
 pub(crate) fn should_insert_blank_line_after_class_in_stub_file(
     preceding: AnyNodeRef<'_>,
     following: Option<AnyNodeRef<'_>>,
@@ -552,7 +534,6 @@ pub(crate) fn should_insert_blank_line_after_class_in_stub_file(
     }
 }
 
-/// Only a function to compute it lazily
 fn stub_suite_can_omit_empty_line(preceding: &Stmt, following: &Stmt, f: &PyFormatter) -> bool {
     let class_sequences_with_ellipsis_only = preceding
         .as_class_def_stmt()
@@ -570,13 +551,10 @@ fn stub_suite_can_omit_empty_line(preceding: &Stmt, following: &Stmt, f: &PyForm
     class_sequences_with_ellipsis_only || function_with_ellipsis
 }
 
-/// Returns `true` if a function or class body contains only an ellipsis with no comments.
 fn contains_only_an_ellipsis(body: &[Stmt], comments: &Comments) -> bool {
     as_only_an_ellipsis(body, comments).is_some()
 }
 
-/// Returns `Some(Stmt::Ellipsis)` if a function or class body contains only an ellipsis with no
-/// comments.
 pub(crate) fn as_only_an_ellipsis<'a>(body: &'a [Stmt], comments: &Comments) -> Option<&'a Stmt> {
     if let [node @ Stmt::Expr(ast::StmtExpr { value, .. })] = body
         && value.is_ellipsis_literal_expr()
@@ -589,12 +567,10 @@ pub(crate) fn as_only_an_ellipsis<'a>(body: &'a [Stmt], comments: &Comments) -> 
     None
 }
 
-/// Returns `true` if a [`Stmt`] is a class or function definition.
 const fn is_class_or_function_definition(stmt: &Stmt) -> bool {
     matches!(stmt, Stmt::FunctionDef(_) | Stmt::ClassDef(_))
 }
 
-/// Returns `true` if a [`Stmt`] is an import.
 const fn is_import_definition(stmt: &Stmt) -> bool {
     matches!(stmt, Stmt::Import(_) | Stmt::ImportFrom(_))
 }
@@ -624,17 +600,13 @@ impl<'ast> IntoFormat<PyFormatContext<'ast>> for Suite {
     }
 }
 
-/// A statement representing a docstring.
 #[derive(Copy, Clone, Debug)]
 pub(crate) struct DocstringStmt<'a> {
-    /// The [`Stmt::Expr`]
     docstring: &'a Stmt,
-    /// The parent suite kind
     suite_kind: SuiteKind,
 }
 
 impl<'a> DocstringStmt<'a> {
-    /// Checks if the statement is a simple string that can be formatted as a docstring
     fn try_from_statement(
         stmt: &'a Stmt,
         suite_kind: SuiteKind,
@@ -708,13 +680,10 @@ impl Format<PyFormatContext<'_>> for DocstringStmt<'_> {
     }
 }
 
-/// A Child of a suite.
 #[derive(Copy, Clone, Debug)]
 pub(crate) enum SuiteChildStatement<'a> {
-    /// A docstring documenting a class or function definition.
     Docstring(DocstringStmt<'a>),
 
-    /// Any other statement.
     Other(&'a Stmt),
 }
 

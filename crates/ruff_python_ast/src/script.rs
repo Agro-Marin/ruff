@@ -6,62 +6,22 @@ use ruff_text_size::{Ranged, TextLen, TextRange, TextSize};
 
 static FINDER: LazyLock<Finder> = LazyLock::new(|| Finder::new(b"# /// script"));
 
-/// PEP 723 metadata as parsed from a `script` comment block.
-///
-/// See: <https://peps.python.org/pep-0723/>
-///
-/// Vendored from: <https://github.com/astral-sh/uv/blob/debe67ffdb0cd7835734100e909b2d8f79613743/crates/uv-scripts/src/lib.rs#L283>
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub struct ScriptTag {
-    /// The metadata block.
     metadata: String,
-    /// The source range of the metadata block, including its opening and closing delimiters.
     range: TextRange,
-    /// Maps offsets in the extracted metadata to offsets in the original Python script.
     source_map: ScriptSourceMap,
 }
 
 impl ScriptTag {
-    /// Returns the TOML contents of the metadata block.
     pub fn metadata(&self) -> &str {
         &self.metadata
     }
 
-    /// Returns the map from extracted TOML offsets to their original script offsets.
     pub fn source_map(&self) -> &ScriptSourceMap {
         &self.source_map
     }
 
-    /// Given the contents of a Python file, extract the `script` metadata block with leading
-    /// comment hashes removed and map its offsets to the original Python script.
-    ///
-    /// Given the following input string representing the contents of a Python script:
-    ///
-    /// ```python
-    /// #!/usr/bin/env python3
-    /// # /// script
-    /// # requires-python = '>=3.11'
-    /// # dependencies = [
-    /// #   'requests<3',
-    /// #   'rich',
-    /// # ]
-    /// # ///
-    ///
-    /// import requests
-    ///
-    /// print("Hello, World!")
-    /// ```
-    ///
-    /// This function extracts the metadata:
-    /// ```toml
-    /// requires-python = '>=3.11'
-    /// dependencies = [
-    ///   'requests<3',
-    ///   'rich',
-    /// ]
-    /// ```
-    ///
-    /// See: <https://peps.python.org/pep-0723/>
     pub fn parse(contents: &str) -> Option<Self> {
         let mut offset = 0;
         while let Some(index) = FINDER.find(&contents.as_bytes()[offset..]) {
@@ -73,8 +33,6 @@ impl ScriptTag {
         None
     }
 
-    /// Returns the offset at which to resume searching if the block is invalid. An opening
-    /// marker inside an unclosed comment block would scan the same suffix and fail too.
     fn parse_at(contents: &str, index: usize) -> Result<Self, usize> {
         let mut end = index + 1;
         if !(index == 0 || matches!(contents.as_bytes()[index - 1], b'\r' | b'\n')) {
@@ -145,14 +103,12 @@ impl Ranged for ScriptTag {
     }
 }
 
-/// Maps offsets in extracted script metadata to offsets in the original Python source.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct ScriptSourceMap {
     markers: Vec<ScriptSourceMarker>,
 }
 
 impl ScriptSourceMap {
-    /// Maps a metadata offset to the corresponding offset in the Python source.
     fn map_offset(&self, offset: TextSize) -> TextSize {
         let Some(index) = self
             .markers
@@ -166,7 +122,6 @@ impl ScriptSourceMap {
         marker.source_offset + (offset - marker.metadata_offset)
     }
 
-    /// Maps a metadata range to its corresponding range in the Python source.
     pub fn map_range(&self, range: TextRange) -> TextRange {
         TextRange::new(self.map_offset(range.start()), self.map_offset(range.end()))
     }

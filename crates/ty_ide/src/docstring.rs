@@ -1,11 +1,3 @@
-//! Docstring parsing utilities for language server features.
-//!
-//! This module provides functionality for extracting structured information from
-//! Python docstrings, including parameter documentation for signature help.
-//! Supports Google-style, NumPy-style, and reST/Sphinx-style docstrings.
-//! There are no formal specifications for any of these formats, so the parsing
-//! logic needs to be tolerant of variations.
-
 mod document;
 mod markdown;
 
@@ -14,19 +6,14 @@ use ruff_source_file::UniversalNewlines;
 
 use crate::{FxIndexMap, MarkupKind};
 
-/// A docstring which hasn't yet been interpreted or rendered
-///
-/// Used to ensure handlers of docstrings select a rendering mode.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Docstring(String);
 
 impl Docstring {
-    /// Create a new docstring from the raw string literal contents
     pub fn new(raw: String) -> Self {
         Docstring(raw)
     }
 
-    /// Render the docstring to the given markup format
     pub fn render(&self, kind: MarkupKind) -> String {
         match kind {
             MarkupKind::PlainText => documentation_trim(&self.0),
@@ -34,17 +21,12 @@ impl Docstring {
         }
     }
 
-    /// Extract parameter documentation from popular docstring formats.
-    /// Returns a map of parameter names to their documentation.
     pub fn parameter_documentation(&self) -> FxIndexMap<String, String> {
         let normalized_source = documentation_trim(&self.0);
         document::parameter_documentation(&normalized_source)
     }
 }
 
-/// Text extracted from within a larger docstring.
-///
-/// Unlike a complete docstring, a fragment has already had its surrounding indentation removed.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct DocstringFragment(String);
 
@@ -61,7 +43,6 @@ impl DocstringFragment {
     }
 }
 
-/// Normalizes an extracted docstring fragment without removing meaningful relative indentation.
 fn documentation_fragment_trim(docs: &str) -> String {
     let expanded = expand_tabs(docs.trim_end());
     let mut output = String::with_capacity(expanded.len());
@@ -72,9 +53,6 @@ fn documentation_fragment_trim(docs: &str) -> String {
     output
 }
 
-/// Normalizes tabs and trims a docstring as specified in PEP-0257
-///
-/// See: <https://peps.python.org/pep-0257/#handling-docstring-indentation>
 fn documentation_trim(docs: &str) -> String {
     let expanded = expand_tabs(docs.trim_end());
 
@@ -1258,10 +1236,6 @@ Summary.
         ");
     }
 
-    /// PEP 257 trimming removes indentation from a docstring's first physical
-    /// line. If a field starts there, continuation indentation is ambiguous, so
-    /// leave the normalized text unchanged rather than guessing. Starting the
-    /// field after the opening newline or a summary makes the intent unambiguous.
     #[test]
     fn rest_markdown_does_not_special_case_first_line_field_continuation() {
         let _snap = bind_docstring_snapshot_filters();

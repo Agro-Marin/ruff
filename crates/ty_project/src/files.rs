@@ -11,16 +11,6 @@ use ruff_db::files::File;
 use crate::Project;
 use crate::db::Db;
 
-/// The indexed files of a project.
-///
-/// The indexing happens lazily, but the files are then cached for subsequent reads.
-///
-/// ## Implementation
-/// The implementation uses internal mutability to transition between the lazy and indexed state
-/// without triggering a new salsa revision. This is safe because the initial indexing happens on first access,
-/// so no query can be depending on the contents of the indexed files before that. All subsequent mutations to
-/// the indexed files must go through `IndexedMut`, which uses the Salsa setter `project.set_file_set` to
-/// ensure that Salsa always knows when the set of indexed files have changed.
 #[derive(Debug, get_size2::GetSize)]
 pub struct IndexedFiles {
     state: Mutex<State>,
@@ -55,7 +45,6 @@ impl IndexedFiles {
         matches!(*self.state.lock(), State::Lazy)
     }
 
-    /// Permanently freezes the project's file-set input without cloning the indexed files.
     pub(super) fn freeze(db: &mut dyn Db, project: Project) {
         let state = {
             let files = project.file_set(db);
@@ -70,9 +59,6 @@ impl IndexedFiles {
             });
     }
 
-    /// Returns a mutable view on the index that allows cheap in-place mutations.
-    ///
-    /// The changes are automatically written back to the database once the view is dropped.
     pub(super) fn indexed_mut(db: &mut dyn Db, project: Project) -> Option<IndexedMut<'_>> {
         db.trigger_cancellation();
 
@@ -104,27 +90,22 @@ impl Default for IndexedFiles {
 
 #[derive(Debug, get_size2::GetSize)]
 enum State {
-    /// The files of a package haven't been indexed yet.
     Lazy,
 
-    /// The files are indexed. Stores the known files of a package.
     Indexed(Arc<IndexedInner>),
 }
 
 pub(super) enum Index<'db> {
-    /// The index has not yet been computed. Allows inserting the files.
     Lazy(LazyFiles<'db>),
 
     Indexed(Indexed<'db>),
 }
 
-/// Package files that have not been indexed yet.
 pub(super) struct LazyFiles<'db> {
     files: MutexGuard<'db, State>,
 }
 
 impl<'db> LazyFiles<'db> {
-    /// Sets the indexed files of a package to `files`.
     pub(super) fn set(
         mut self,
         files: Vec<IndexedFile>,
@@ -152,16 +133,11 @@ impl<'db> LazyFiles<'db> {
     }
 }
 
-/// A file classified by the walker without resolving its script settings or environment.
 pub(crate) struct IndexedFile {
     pub(crate) file: File,
     pub(crate) is_script: bool,
 }
 
-/// The indexed files of the project.
-///
-/// Note: This type is intentionally non-cloneable. Making it cloneable requires
-/// revisiting the locking behavior in [`IndexedFiles::indexed_mut`].
 #[derive(Debug)]
 pub struct Indexed<'db> {
     inner: Arc<IndexedInner>,
@@ -212,10 +188,6 @@ impl<'a> IntoIterator for &'a Indexed<'_> {
     }
 }
 
-/// A Mutable view of a project's indexed files.
-///
-/// Allows in-place mutation of the files without deep cloning the hash set.
-/// The changes are written back when the mutable view is dropped.
 pub(super) struct IndexedMut<'db> {
     db: Option<&'db mut dyn Db>,
     project: Project,

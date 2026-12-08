@@ -12,75 +12,75 @@ use ruff_python_ast::PythonVersion;
 
 use super::{DisplayTypeVars, TypeVarReferenceVisitor, check_type_vars, in_nested_context};
 
-/// ## What it does
-///
-/// Checks for use of standalone type variables and parameter specifications in generic functions.
-///
-/// ## Why is this bad?
-///
-/// Special type parameter syntax was introduced in Python 3.12 by [PEP 695] for defining generic
-/// functions. This syntax is easier to read and provides cleaner support for generics.
-///
-/// ## Known problems
-///
-/// The rule currently skips generic functions nested inside of other functions or classes and those
-/// with type parameters containing the `default` argument introduced in [PEP 696] and implemented
-/// in Python 3.13.
-///
-/// Not all type checkers fully support PEP 695 yet, so even valid fixes suggested by this rule may
-/// cause type checking to [fail].
-///
-/// ## Fix safety
-///
-/// This fix is marked unsafe because the rule may be unable to determine whether a parameter
-/// annotation corresponds to a type variable (e.g. for a type imported from another module). In
-/// that case, the fix does not add the type to the generic type parameter list. This causes the
-/// function to have a mix of old-style type variables and new-style generic type parameters, which
-/// will be rejected by type checkers.
-///
-/// ## Example
-///
-/// ```python
-/// from typing import TypeVar
-///
-/// T = TypeVar("T")
-///
-///
-/// def generic_function(var: T) -> T:
-///     return var
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// def generic_function[T](var: T) -> T:
-///     return var
-/// ```
-///
-/// ## See also
-///
-/// This rule replaces standalone type variables in function signatures but doesn't remove
-/// the corresponding type variables even if they are unused after the fix. See
-/// [`unused-private-type-var`][PYI018] for a rule to clean up unused
-/// private type variables.
-///
-/// This rule will not rename private type variables to remove leading underscores, even though the
-/// new type parameters are restricted in scope to their associated function. See
-/// [`private-type-parameter`][UP049] for a rule to update these names.
-///
-/// This rule only applies to generic functions and does not include generic classes. See
-/// [`non-pep695-generic-class`][UP046] for the class version.
-///
-/// ## Options
-///
-/// - `target-version`
-///
-/// [PEP 695]: https://peps.python.org/pep-0695/
-/// [PEP 696]: https://peps.python.org/pep-0696/
-/// [PYI018]: https://docs.astral.sh/ruff/rules/unused-private-type-var/
-/// [UP046]: https://docs.astral.sh/ruff/rules/non-pep695-generic-class/
-/// [UP049]: https://docs.astral.sh/ruff/rules/private-type-parameter/
-/// [fail]: https://github.com/python/mypy/issues/18507
+#[doc = r#"## What it does
+
+Checks for use of standalone type variables and parameter specifications in generic functions.
+
+## Why is this bad?
+
+Special type parameter syntax was introduced in Python 3.12 by [PEP 695] for defining generic
+functions. This syntax is easier to read and provides cleaner support for generics.
+
+## Known problems
+
+The rule currently skips generic functions nested inside of other functions or classes and those
+with type parameters containing the `default` argument introduced in [PEP 696] and implemented
+in Python 3.13.
+
+Not all type checkers fully support PEP 695 yet, so even valid fixes suggested by this rule may
+cause type checking to [fail].
+
+## Fix safety
+
+This fix is marked unsafe because the rule may be unable to determine whether a parameter
+annotation corresponds to a type variable (e.g. for a type imported from another module). In
+that case, the fix does not add the type to the generic type parameter list. This causes the
+function to have a mix of old-style type variables and new-style generic type parameters, which
+will be rejected by type checkers.
+
+## Example
+
+```python
+from typing import TypeVar
+
+T = TypeVar("T")
+
+
+def generic_function(var: T) -> T:
+    return var
+```
+
+Use instead:
+
+```python
+def generic_function[T](var: T) -> T:
+    return var
+```
+
+## See also
+
+This rule replaces standalone type variables in function signatures but doesn't remove
+the corresponding type variables even if they are unused after the fix. See
+[`unused-private-type-var`][PYI018] for a rule to clean up unused
+private type variables.
+
+This rule will not rename private type variables to remove leading underscores, even though the
+new type parameters are restricted in scope to their associated function. See
+[`private-type-parameter`][UP049] for a rule to update these names.
+
+This rule only applies to generic functions and does not include generic classes. See
+[`non-pep695-generic-class`][UP046] for the class version.
+
+## Options
+
+- `target-version`
+
+[PEP 695]: https://peps.python.org/pep-0695/
+[PEP 696]: https://peps.python.org/pep-0696/
+[PYI018]: https://docs.astral.sh/ruff/rules/unused-private-type-var/
+[UP046]: https://docs.astral.sh/ruff/rules/non-pep695-generic-class/
+[UP049]: https://docs.astral.sh/ruff/rules/private-type-parameter/
+[fail]: https://github.com/python/mypy/issues/18507"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.12.0", category = Category::Complexity)]
 pub(crate) struct NonPEP695GenericFunction {
@@ -101,7 +101,6 @@ impl Violation for NonPEP695GenericFunction {
     }
 }
 
-/// UP047
 pub(crate) fn non_pep695_generic_function(checker: &Checker, function_def: &StmtFunctionDef) {
     if checker.target_version() < PythonVersion::PY312 {
         return;

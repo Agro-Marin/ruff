@@ -12,48 +12,48 @@ use crate::{Edit, Fix, FixAvailability, Violation};
 
 use crate::rules::flake8_tidy_imports::settings::Strictness;
 
-/// ## What it does
-/// Checks for relative imports.
-///
-/// ## Why is this bad?
-/// Absolute imports, or relative imports from siblings, are recommended by [PEP 8]:
-///
-/// > Absolute imports are recommended, as they are usually more readable and tend to be better behaved...
-/// > ```python
-/// > import mypkg.sibling
-/// > from mypkg import sibling
-/// > from mypkg.sibling import example
-/// > ```
-/// > However, explicit relative imports are an acceptable alternative to absolute imports,
-/// > especially when dealing with complex package layouts where using absolute imports would be
-/// > unnecessarily verbose:
-/// > ```python
-/// > from . import sibling
-/// > from .sibling import example
-/// > ```
-///
-/// ## Example
-/// ```python
-/// from .. import foo
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from mypkg import foo
-/// ```
-///
-/// ## Options
-/// - `lint.flake8-tidy-imports.ban-relative-imports`
-///
-/// ## Fix safety
-/// When available, this rule's fix is always marked as unsafe because Ruff
-/// infers the absolute import path from the file's location and configured
-/// package roots, while Python resolves relative imports from the module's
-/// runtime package. If those differ, the rewritten import can fail or resolve
-/// to a different module. The fix may also remove comments attached to the
-/// import statement.
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#imports
+#[doc = r#"## What it does
+Checks for relative imports.
+
+## Why is this bad?
+Absolute imports, or relative imports from siblings, are recommended by [PEP 8]:
+
+> Absolute imports are recommended, as they are usually more readable and tend to be better behaved...
+> ```python
+> import mypkg.sibling
+> from mypkg import sibling
+> from mypkg.sibling import example
+> ```
+> However, explicit relative imports are an acceptable alternative to absolute imports,
+> especially when dealing with complex package layouts where using absolute imports would be
+> unnecessarily verbose:
+> ```python
+> from . import sibling
+> from .sibling import example
+> ```
+
+## Example
+```python
+from .. import foo
+```
+
+Use instead:
+```python
+from mypkg import foo
+```
+
+## Options
+- `lint.flake8-tidy-imports.ban-relative-imports`
+
+## Fix safety
+When available, this rule's fix is always marked as unsafe because Ruff
+infers the absolute import path from the file's location and configured
+package roots, while Python resolves relative imports from the module's
+runtime package. If those differ, the rewritten import can fail or resolve
+to a different module. The fix may also remove comments attached to the
+import statement.
+
+[PEP 8]: https://peps.python.org/pep-0008/#imports"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.169", category = Category::Restriction)]
 pub(crate) struct RelativeImports {
@@ -118,7 +118,6 @@ fn fix_banned_relative_import(
     )))
 }
 
-/// TID252
 pub(crate) fn banned_relative_import(
     checker: &Checker,
     stmt: &Stmt,

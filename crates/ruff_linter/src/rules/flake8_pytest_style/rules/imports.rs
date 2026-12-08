@@ -6,23 +6,23 @@ use ruff_text_size::Ranged;
 use crate::codes::Category;
 use crate::{Violation, checkers::ast::Checker};
 
-/// ## What it does
-/// Checks for incorrect import of pytest.
-///
-/// ## Why is this bad?
-/// For consistency, `pytest` should be imported as `import pytest` and its members should be
-/// accessed in the form of `pytest.xxx.yyy` for consistency
-///
-/// ## Example
-/// ```python
-/// import pytest as pt
-/// from pytest import fixture
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import pytest
-/// ```
+#[doc = r#"## What it does
+Checks for incorrect import of pytest.
+
+## Why is this bad?
+For consistency, `pytest` should be imported as `import pytest` and its members should be
+accessed in the form of `pytest.xxx.yyy` for consistency
+
+## Example
+```python
+import pytest as pt
+from pytest import fixture
+```
+
+Use instead:
+```python
+import pytest
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.208", category = Category::Pedantic)]
 pub(crate) struct PytestIncorrectPytestImport;
@@ -38,7 +38,6 @@ fn is_pytest_or_subpackage(imported_name: &str) -> bool {
     imported_name == "pytest" || imported_name.starts_with("pytest.")
 }
 
-/// PT013
 pub(crate) fn import(checker: &Checker, import_from: &Stmt, name: &str, asname: Option<&str>) {
     if is_pytest_or_subpackage(name) {
         if let Some(alias) = asname {
@@ -49,7 +48,6 @@ pub(crate) fn import(checker: &Checker, import_from: &Stmt, name: &str, asname: 
     }
 }
 
-/// PT013
 pub(crate) fn import_from(checker: &Checker, import_from: &Stmt, module: Option<&str>, level: u32) {
     if level != 0 {
         return;

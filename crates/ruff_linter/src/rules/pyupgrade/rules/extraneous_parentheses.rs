@@ -9,22 +9,22 @@ use crate::checkers::ast::LintContext;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for extraneous parentheses.
-///
-/// ## Why is this bad?
-/// Extraneous parentheses are redundant, and can be removed to improve
-/// readability while retaining identical semantics.
-///
-/// ## Example
-/// ```python
-/// print(("Hello, world"))
-/// ```
-///
-/// Use instead:
-/// ```python
-/// print("Hello, world")
-/// ```
+#[doc = r#"## What it does
+Checks for extraneous parentheses.
+
+## Why is this bad?
+Extraneous parentheses are redundant, and can be removed to improve
+readability while retaining identical semantics.
+
+## Example
+```python
+print(("Hello, world"))
+```
+
+Use instead:
+```python
+print("Hello, world")
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.228", category = Category::Complexity)]
 pub(crate) struct ExtraneousParentheses;
@@ -109,7 +109,6 @@ fn match_extraneous_parentheses(tokens: &mut Iter<'_, Token>) -> Option<(TextRan
     }
 }
 
-/// UP034
 pub(crate) fn extraneous_parentheses(context: &LintContext, tokens: &Tokens, locator: &Locator) {
     let mut token_iter = tokens.iter();
     while let Some(token) = token_iter.next() {

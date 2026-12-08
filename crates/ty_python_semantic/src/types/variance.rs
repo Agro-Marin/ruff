@@ -12,8 +12,6 @@ mod equations;
 pub(super) use equations::{VarianceOrigin, VarianceTerm, infer_protocol_variance};
 
 impl<'db> StaticClassLiteral<'db> {
-    /// Keeps `Self` symbolic while inspecting a class's interface. Substituting `C[T]` would
-    /// incorrectly make a parameter annotated as `Self` consume the class's `T`.
     pub(super) fn variance_receiver(
         self,
         db: &'db dyn Db,
@@ -28,8 +26,6 @@ impl<'db> StaticClassLiteral<'db> {
     }
 }
 
-/// The read and write contributions of one exposed member, before attribute mutability or
-/// source-specific exclusions are applied.
 #[derive(Clone, Copy)]
 pub(super) struct MemberVariance<'db> {
     pub(super) read_ty: Type<'db>,
@@ -37,7 +33,6 @@ pub(super) struct MemberVariance<'db> {
 }
 
 impl<'db> MemberVariance<'db> {
-    /// Resolves the instance read and descriptor write types of a class member.
     pub(super) fn of(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -57,7 +52,6 @@ impl<'db> MemberVariance<'db> {
         }
     }
 
-    /// An accessor contributes its bound callable signature, including a setter's input.
     pub(super) fn accessor(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -122,31 +116,11 @@ impl TypeVarVariance {
         }
     }
 
-    /// Compose two variances: useful for combining use-site and definition-site variances, e.g.
-    /// `C[D[T]]` or function argument/return position variances.
-    ///
-    /// `other` is a thunk to avoid unnecessary computation when `self` is `Bivariant`.
-    ///
-    /// Based on the variance composition/transformation operator in
-    /// <https://people.cs.umass.edu/~yannis/variance-extended2011.pdf>, page 5
-    ///
-    /// While their operation would have `compose(Invariant, Bivariant) ==
-    /// Invariant`, we instead have it evaluate to `Bivariant`. This is a valid
-    /// choice, as discussed on that same page, where type equality is semantic
-    /// rather than syntactic. To see that this holds for our setting consider
-    /// the type
-    /// ```python
-    /// type ConstantInt[T] = int
-    /// ```
-    /// We would say `ConstantInt[str]` = `ConstantInt[float]`, so we qualify as
-    /// using semantic equivalence.
     #[must_use]
     pub(crate) fn compose(self, other: Self) -> Self {
         self.compose_thunk(|| other)
     }
 
-    /// Like `compose`, but takes `other` as a thunk to avoid unnecessary
-    /// computation when `self` is `Bivariant`.
     #[must_use]
     pub(crate) fn compose_thunk<F>(self, other: F) -> Self
     where
@@ -166,9 +140,6 @@ impl TypeVarVariance {
         }
     }
 
-    /// Flips the polarity of the variance.
-    ///
-    /// Covariant becomes contravariant, contravariant becomes covariant, others remain unchanged.
     pub(crate) const fn flip(self) -> Self {
         match self {
             TypeVarVariance::Invariant => TypeVarVariance::Invariant,
@@ -192,8 +163,6 @@ impl TypeVarVariance {
         )
     }
 
-    /// Returns a human-readable name for this variance, matching the keyword
-    /// argument names used in `TypeVar(covariant=True)` / `TypeVar(contravariant=True)`.
     pub(crate) const fn as_str(self) -> &'static str {
         match self {
             TypeVarVariance::Invariant => "invariant",
@@ -223,11 +192,6 @@ impl std::iter::FromIterator<Self> for TypeVarVariance {
 }
 
 pub(crate) trait VarianceInferable<'db>: Sized {
-    /// Builds a variance expression without choosing how protocol declarations are evaluated.
-    ///
-    /// Recursive definitions contribute named variables instead of expanding their bodies.
-    /// Evaluation and dependency discovery operate on the resulting expression, so both use
-    /// the same member-selection and variance-composition rules.
     fn variance_of(
         self,
         db: &'db dyn Db,
@@ -235,19 +199,6 @@ pub(crate) trait VarianceInferable<'db>: Sized {
         typevar: BoundTypeVarIdentity<'db>,
     ) -> VarianceTerm<'db>;
 
-    /// Creates a `VarianceInferable` that applies `polarity` (see
-    /// `TypeVarVariance::compose`) to the result of variance inference on the
-    /// underlying value.
-    ///
-    /// In some cases, we need to apply a polarity to the recursive call.
-    /// You can do this with `ty.with_polarity(polarity).variance_of(db, env, typevar)`.
-    /// Generally, this will be whenever the type occurs in argument-position,
-    /// in which case you will want `TypeVarVariance::Contravariant`, or
-    /// `TypeVarVariance::Invariant` if the value(s) being annotated is known to
-    /// be mutable, such as `T` in `list[T]`. See the [typing spec][typing-spec]
-    /// for more details.
-    ///
-    /// [typing-spec]: https://typing.python.org/en/latest/spec/generics.html#variance
     fn with_polarity(self, polarity: TypeVarVariance) -> impl VarianceInferable<'db> {
         WithPolarity {
             variance_inferable: self,

@@ -5,11 +5,6 @@ use ty_server::ClientOptions;
 
 use crate::TestServerBuilder;
 
-/// Tests that we get signature help even when the cursor
-/// is on the function name.
-///
-/// This is a regression test to ensure we don't accidentally
-/// cause this case to stop working.
 #[test]
 fn works_in_function_name() -> Result<()> {
     let workspace_root = SystemPath::new("src");

@@ -7,33 +7,33 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for membership tests on `list` and `tuple` literals.
-///
-/// ## Why is this bad?
-/// When testing for membership in a static sequence, prefer a `set` literal
-/// over a `list` or `tuple`, as Python optimizes `set` membership tests.
-///
-/// ## Example
-/// ```python
-/// 1 in [1, 2, 3]
-/// ```
-///
-/// Use instead:
-/// ```python
-/// 1 in {1, 2, 3}
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe, as the use of a `set` literal will
-/// error at runtime if either the element being tested for membership (the
-/// left-hand side) or any element of the sequence (the right-hand side)
-/// is unhashable (like lists or dictionaries). While Ruff will attempt to
-/// infer the hashability of both sides and skip the fix when it can determine
-/// that either side is unhashable, it may not always be able to do so.
-///
-/// ## References
-/// - [What’s New In Python 3.2](https://docs.python.org/3/whatsnew/3.2.html#optimizations)
+#[doc = r#"## What it does
+Checks for membership tests on `list` and `tuple` literals.
+
+## Why is this bad?
+When testing for membership in a static sequence, prefer a `set` literal
+over a `list` or `tuple`, as Python optimizes `set` membership tests.
+
+## Example
+```python
+1 in [1, 2, 3]
+```
+
+Use instead:
+```python
+1 in {1, 2, 3}
+```
+
+## Fix safety
+This rule's fix is marked as unsafe, as the use of a `set` literal will
+error at runtime if either the element being tested for membership (the
+left-hand side) or any element of the sequence (the right-hand side)
+is unhashable (like lists or dictionaries). While Ruff will attempt to
+infer the hashability of both sides and skip the fix when it can determine
+that either side is unhashable, it may not always be able to do so.
+
+## References
+- [What’s New In Python 3.2](https://docs.python.org/3/whatsnew/3.2.html#optimizations)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.1.1", category = Category::Pedantic)]
 pub(crate) struct LiteralMembership;
@@ -49,7 +49,6 @@ impl AlwaysFixableViolation for LiteralMembership {
     }
 }
 
-/// PLR6201
 pub(crate) fn literal_membership(checker: &Checker, compare: &ast::ExprCompare) {
     let Some((left, CmpOp::In | CmpOp::NotIn, right)) = compare.as_single() else {
         return;

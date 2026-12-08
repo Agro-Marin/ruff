@@ -9,43 +9,43 @@ use crate::codes::Category;
 use crate::fix::snippet::SourceCodeSnippet;
 use crate::{Applicability, Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for `if` statements that can be replaced with `min()` or `max()`
-/// calls.
-///
-/// ## Why is this bad?
-/// An `if` statement that selects the lesser or greater of two sub-expressions
-/// can be replaced with a `min()` or `max()` call respectively. Where possible,
-/// prefer `min()` and `max()`, as they're more concise and readable than the
-/// equivalent `if` statements.
-///
-/// ## Example
-/// ```python
-/// if score > highest_score:
-///     highest_score = score
-/// ```
-///
-/// Use instead:
-/// ```python
-/// highest_score = max(highest_score, score)
-/// ```
-///
-/// ## Fix safety
-/// This fix is marked unsafe if it would delete any comments within the replacement range.
-///
-/// An example to illustrate where comments are preserved and where they are not:
-///
-/// ```py
-/// a, b = 0, 10
-///
-/// if a >= b: # deleted comment
-///     # deleted comment
-///     a = b # preserved comment
-/// ```
-///
-/// ## References
-/// - [Python documentation: `max`](https://docs.python.org/3/library/functions.html#max)
-/// - [Python documentation: `min`](https://docs.python.org/3/library/functions.html#min)
+#[doc = r#"## What it does
+Checks for `if` statements that can be replaced with `min()` or `max()`
+calls.
+
+## Why is this bad?
+An `if` statement that selects the lesser or greater of two sub-expressions
+can be replaced with a `min()` or `max()` call respectively. Where possible,
+prefer `min()` and `max()`, as they're more concise and readable than the
+equivalent `if` statements.
+
+## Example
+```python
+if score > highest_score:
+    highest_score = score
+```
+
+Use instead:
+```python
+highest_score = max(highest_score, score)
+```
+
+## Fix safety
+This fix is marked unsafe if it would delete any comments within the replacement range.
+
+An example to illustrate where comments are preserved and where they are not:
+
+```py
+a, b = 0, 10
+
+if a >= b: # deleted comment
+    # deleted comment
+    a = b # preserved comment
+```
+
+## References
+- [Python documentation: `max`](https://docs.python.org/3/library/functions.html#max)
+- [Python documentation: `min`](https://docs.python.org/3/library/functions.html#min)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.6.0", category = Category::Complexity)]
 pub(crate) struct IfStmtMinMax {
@@ -82,7 +82,6 @@ impl Violation for IfStmtMinMax {
     }
 }
 
-/// PLR1730, PLR1731
 pub(crate) fn if_stmt_min_max(checker: &Checker, stmt_if: &ast::StmtIf) {
     let ast::StmtIf {
         test,

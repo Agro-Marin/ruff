@@ -19,17 +19,6 @@ use ty_python_core::ProgramFile;
 use ty_python_core::definition::DefinitionKind;
 use ty_python_semantic::{ImportAliasResolution, SemanticModel};
 
-/// Find the callees associated with the function, method, or class at `offset`.
-///
-/// Calls in the item's body are reported as outgoing calls of that item. Calls
-/// in a declaration attached to the item, such as a decorator, annotation,
-/// parameter default, type-parameter bound or default, or base-class
-/// expression, are also reported for that item.
-///
-/// Nested function, class, and lambda bodies are not traversed; those calls
-/// are reported when the nested callable is expanded separately. Declaration
-/// expressions attached to a nested callable are still included while
-/// traversing the containing item's body.
 pub fn outgoing_calls(db: &dyn Db, file: ProgramFile<'_>, offset: TextSize) -> Vec<OutgoingCall> {
     let module = parsed_module(db, file.python_file(db)).load(db);
     let model = SemanticModel::new(db, file);
@@ -104,18 +93,14 @@ pub fn outgoing_calls(db: &dyn Db, file: ProgramFile<'_>, offset: TextSize) -> V
 
 #[derive(Debug, Clone)]
 pub struct OutgoingCall {
-    /// The function/method/class that is being called.
     pub to: CallHierarchyItem,
-    /// Call-site ranges inside the prepared item's body.
     pub from_ranges: Vec<TextRange>,
 }
 
-/// AST visitor that, for a single function/class body, records every callee.
 struct OutgoingCallsFinder<'a, 'db> {
     db: &'db dyn Db,
     model: &'a SemanticModel<'db>,
     tokens: &'a Tokens,
-    /// Calls grouped by the callee. The value is the callee item alongside with all calls to it.
     by_callee: &'a mut FxHashMap<CalleeKey, (CallHierarchyItem, Vec<TextRange>)>,
     ancestors: Vec<AnyNodeRef<'a>>,
 }
@@ -167,10 +152,6 @@ impl<'a> OutgoingCallsFinder<'a, '_> {
         }
     }
 
-    /// Visit the definition-time parts of a function / lambda — everything
-    /// evaluated when the `def` (or `lambda` expression) is reached at runtime
-    /// in the *enclosing* scope: decorators, type parameters, parameter defaults
-    /// and annotations, return-type annotation.
     fn walk_callable_signature(
         &mut self,
         decorator_list: &'a [ast::Decorator],
@@ -192,9 +173,6 @@ impl<'a> OutgoingCallsFinder<'a, '_> {
         }
     }
 
-    /// Visit the definition-time parts of a class statement: decorators, type
-    /// parameters, base classes / keyword arguments / metaclass. The body is
-    /// handled separately so the caller can decide whether to walk it.
     fn walk_class_signature(
         &mut self,
         decorator_list: &'a [ast::Decorator],

@@ -10,33 +10,33 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for `if` expressions that can be replaced with `bool()` calls.
-///
-/// ## Why is this bad?
-/// `if` expressions that evaluate to `True` for a truthy condition an `False`
-/// for a falsey condition can be replaced with `bool()` calls, which are more
-/// concise and readable.
-///
-/// ## Example
-/// ```python
-/// True if a else False
-/// ```
-///
-/// Use instead:
-/// ```python
-/// bool(a)
-/// ```
-///
-/// ## Fix safety
-///
-/// This fix is marked as unsafe because it may change the program’s behavior if the condition does not
-/// return a proper Boolean. While the fix will try to wrap non-boolean values in a call to bool,
-/// custom implementations of comparison functions like `__eq__` can avoid the bool call and still
-/// lead to altered behavior. Moreover, the fix may remove comments.
-///
-/// ## References
-/// - [Python documentation: Truth Value Testing](https://docs.python.org/3/library/stdtypes.html#truth-value-testing)
+#[doc = r#"## What it does
+Checks for `if` expressions that can be replaced with `bool()` calls.
+
+## Why is this bad?
+`if` expressions that evaluate to `True` for a truthy condition an `False`
+for a falsey condition can be replaced with `bool()` calls, which are more
+concise and readable.
+
+## Example
+```python
+True if a else False
+```
+
+Use instead:
+```python
+bool(a)
+```
+
+## Fix safety
+
+This fix is marked as unsafe because it may change the program’s behavior if the condition does not
+return a proper Boolean. While the fix will try to wrap non-boolean values in a call to bool,
+custom implementations of comparison functions like `__eq__` can avoid the bool call and still
+lead to altered behavior. Moreover, the fix may remove comments.
+
+## References
+- [Python documentation: Truth Value Testing](https://docs.python.org/3/library/stdtypes.html#truth-value-testing)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.214", category = Category::Complexity)]
 pub(crate) struct IfExprWithTrueFalse {
@@ -65,27 +65,27 @@ impl Violation for IfExprWithTrueFalse {
     }
 }
 
-/// ## What it does
-/// Checks for `if` expressions that can be replaced by negating a given
-/// condition.
-///
-/// ## Why is this bad?
-/// `if` expressions that evaluate to `False` for a truthy condition and `True`
-/// for a falsey condition can be replaced with `not` operators, which are more
-/// concise and readable.
-///
-/// ## Example
-/// ```python
-/// False if a else True
-/// ```
-///
-/// Use instead:
-/// ```python
-/// not a
-/// ```
-///
-/// ## References
-/// - [Python documentation: Truth Value Testing](https://docs.python.org/3/library/stdtypes.html#truth-value-testing)
+#[doc = r#"## What it does
+Checks for `if` expressions that can be replaced by negating a given
+condition.
+
+## Why is this bad?
+`if` expressions that evaluate to `False` for a truthy condition and `True`
+for a falsey condition can be replaced with `not` operators, which are more
+concise and readable.
+
+## Example
+```python
+False if a else True
+```
+
+Use instead:
+```python
+not a
+```
+
+## References
+- [Python documentation: Truth Value Testing](https://docs.python.org/3/library/stdtypes.html#truth-value-testing)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.214", category = Category::Complexity)]
 pub(crate) struct IfExprWithFalseTrue;
@@ -101,25 +101,25 @@ impl AlwaysFixableViolation for IfExprWithFalseTrue {
     }
 }
 
-/// ## What it does
-/// Checks for `if` expressions that check against a negated condition.
-///
-/// ## Why is this bad?
-/// `if` expressions that check against a negated condition are more difficult
-/// to read than `if` expressions that check against the condition directly.
-///
-/// ## Example
-/// ```python
-/// b if not a else a
-/// ```
-///
-/// Use instead:
-/// ```python
-/// a if a else b
-/// ```
-///
-/// ## References
-/// - [Python documentation: Truth Value Testing](https://docs.python.org/3/library/stdtypes.html#truth-value-testing)
+#[doc = r#"## What it does
+Checks for `if` expressions that check against a negated condition.
+
+## Why is this bad?
+`if` expressions that check against a negated condition are more difficult
+to read than `if` expressions that check against the condition directly.
+
+## Example
+```python
+b if not a else a
+```
+
+Use instead:
+```python
+a if a else b
+```
+
+## References
+- [Python documentation: Truth Value Testing](https://docs.python.org/3/library/stdtypes.html#truth-value-testing)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.214", category = Category::Pedantic)]
 pub(crate) struct IfExprWithTwistedArms {
@@ -149,7 +149,6 @@ impl AlwaysFixableViolation for IfExprWithTwistedArms {
     }
 }
 
-/// SIM210
 pub(crate) fn if_expr_with_true_false(
     checker: &Checker,
     expr: &Expr,
@@ -207,7 +206,6 @@ pub(crate) fn if_expr_with_true_false(
     }
 }
 
-/// SIM211
 pub(crate) fn if_expr_with_false_true(
     checker: &Checker,
     expr: &Expr,
@@ -234,7 +232,6 @@ pub(crate) fn if_expr_with_false_true(
     )));
 }
 
-/// SIM212
 pub(crate) fn twisted_arms_in_ifexpr(
     checker: &Checker,
     expr: &Expr,

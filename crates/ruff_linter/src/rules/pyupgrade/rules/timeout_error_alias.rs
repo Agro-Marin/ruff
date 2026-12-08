@@ -12,39 +12,39 @@ use crate::codes::Category;
 use crate::fix::edits::pad;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for uses of exceptions that alias `TimeoutError`.
-///
-/// ## Why is this bad?
-/// `TimeoutError` is the builtin error type used for exceptions when a system
-/// function timed out at the system level.
-///
-/// In Python 3.10, `socket.timeout` was aliased to `TimeoutError`. In Python
-/// 3.11, `asyncio.TimeoutError` was aliased to `TimeoutError`.
-///
-/// These aliases remain in place for compatibility with older versions of
-/// Python, but may be removed in future versions.
-///
-/// Prefer using `TimeoutError` directly, as it is more idiomatic and future-proof.
-///
-/// ## Example
-/// ```python
-/// import asyncio
-///
-/// raise asyncio.TimeoutError
-/// ```
-///
-/// Use instead:
-/// ```python
-/// raise TimeoutError
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe if it would delete any comments
-/// within the exception expression range.
-///
-/// ## References
-/// - [Python documentation: `TimeoutError`](https://docs.python.org/3/library/exceptions.html#TimeoutError)
+#[doc = r#"## What it does
+Checks for uses of exceptions that alias `TimeoutError`.
+
+## Why is this bad?
+`TimeoutError` is the builtin error type used for exceptions when a system
+function timed out at the system level.
+
+In Python 3.10, `socket.timeout` was aliased to `TimeoutError`. In Python
+3.11, `asyncio.TimeoutError` was aliased to `TimeoutError`.
+
+These aliases remain in place for compatibility with older versions of
+Python, but may be removed in future versions.
+
+Prefer using `TimeoutError` directly, as it is more idiomatic and future-proof.
+
+## Example
+```python
+import asyncio
+
+raise asyncio.TimeoutError
+```
+
+Use instead:
+```python
+raise TimeoutError
+```
+
+## Fix safety
+This rule's fix is marked as unsafe if it would delete any comments
+within the exception expression range.
+
+## References
+- [Python documentation: `TimeoutError`](https://docs.python.org/3/library/exceptions.html#TimeoutError)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.2.0", category = Category::Suspicious)]
 pub(crate) struct TimeoutErrorAlias {
@@ -66,7 +66,6 @@ impl AlwaysFixableViolation for TimeoutErrorAlias {
     }
 }
 
-/// Return `true` if an [`Expr`] is an alias of `TimeoutError`.
 fn is_alias(expr: &Expr, semantic: &SemanticModel, target_version: PythonVersion) -> bool {
     semantic
         .resolve_qualified_name(expr)
@@ -88,7 +87,6 @@ fn is_timeout_error_alias(qualified_name: &QualifiedName, target_version: Python
     }
 }
 
-/// Create a [`Diagnostic`] for a single target, like an [`Expr::Name`].
 fn atom_diagnostic(checker: &Checker, target: &Expr) {
     let mut diagnostic = checker.report_diagnostic(
         TimeoutErrorAlias {
@@ -117,7 +115,6 @@ fn atom_diagnostic(checker: &Checker, target: &Expr) {
     });
 }
 
-/// Create a [`Diagnostic`] for a tuple of expressions.
 fn tuple_diagnostic(checker: &Checker, tuple: &ast::ExprTuple, aliases: &[&Expr]) {
     let mut diagnostic = checker.report_diagnostic(TimeoutErrorAlias { name: None }, tuple.range());
     let semantic = checker.semantic();
@@ -175,7 +172,6 @@ fn tuple_diagnostic(checker: &Checker, tuple: &ast::ExprTuple, aliases: &[&Expr]
     }
 }
 
-/// UP041
 pub(crate) fn timeout_error_alias_handlers(checker: &Checker, handlers: &[ExceptHandler]) {
     for handler in handlers {
         let ExceptHandler::ExceptHandler(ast::ExceptHandlerExceptHandler { type_, .. }) = handler;
@@ -204,7 +200,6 @@ pub(crate) fn timeout_error_alias_handlers(checker: &Checker, handlers: &[Except
     }
 }
 
-/// UP041
 pub(crate) fn timeout_error_alias_call(
     checker: &Checker,
     func: &Expr,
@@ -215,7 +210,6 @@ pub(crate) fn timeout_error_alias_call(
     }
 }
 
-/// UP041
 pub(crate) fn timeout_error_alias_raise(checker: &Checker, expr: &Expr) {
     if matches!(expr, Expr::Name(_) | Expr::Attribute(_)) {
         if is_alias(expr, checker.semantic(), checker.target_version()) {

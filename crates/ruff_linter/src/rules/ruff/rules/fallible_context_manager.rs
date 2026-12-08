@@ -8,47 +8,47 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for `@contextlib.contextmanager` decorated functions that contain
-/// `yield` expressions not protected against exceptions.
-///
-/// ## Why is this bad?
-/// When a context manager is used, code after `yield` is intended to run
-/// during cleanup when the context exits. However, if an exception is raised
-/// inside the `with` block, code after an unprotected `yield` will never
-/// execute.
-///
-/// Wrapping `yield` in a `try`/`finally` or `try`/`except` block ensures
-/// that exceptions are handled appropriately.
-///
-/// ## Example
-/// ```python
-/// from contextlib import contextmanager
-///
-///
-/// @contextmanager
-/// def my_context():
-///     print("setup")
-///     yield
-///     print("cleanup")  # This won't run if an exception is raised!
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from contextlib import contextmanager
-///
-///
-/// @contextmanager
-/// def my_context():
-///     print("setup")
-///     try:
-///         yield
-///     finally:
-///         print("cleanup")  # This always runs
-/// ```
-///
-/// ## References
-/// - [Python documentation: `contextlib.contextmanager`](https://docs.python.org/3/library/contextlib.html#contextlib.contextmanager)
+#[doc = r#"## What it does
+Checks for `@contextlib.contextmanager` decorated functions that contain
+`yield` expressions not protected against exceptions.
+
+## Why is this bad?
+When a context manager is used, code after `yield` is intended to run
+during cleanup when the context exits. However, if an exception is raised
+inside the `with` block, code after an unprotected `yield` will never
+execute.
+
+Wrapping `yield` in a `try`/`finally` or `try`/`except` block ensures
+that exceptions are handled appropriately.
+
+## Example
+```python
+from contextlib import contextmanager
+
+
+@contextmanager
+def my_context():
+    print("setup")
+    yield
+    print("cleanup")  # This won't run if an exception is raised!
+```
+
+Use instead:
+```python
+from contextlib import contextmanager
+
+
+@contextmanager
+def my_context():
+    print("setup")
+    try:
+        yield
+    finally:
+        print("cleanup")  # This always runs
+```
+
+## References
+- [Python documentation: `contextlib.contextmanager`](https://docs.python.org/3/library/contextlib.html#contextlib.contextmanager)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.15.14", category = Category::Suspicious)]
 pub(crate) struct FallibleContextManager;
@@ -60,7 +60,6 @@ impl Violation for FallibleContextManager {
     }
 }
 
-/// RUF075
 pub(crate) fn fallible_context_manager(checker: &Checker, function_def: &StmtFunctionDef) {
     if !has_contextmanager_decorator(checker, function_def) {
         return;
@@ -84,32 +83,14 @@ fn has_contextmanager_decorator(checker: &Checker, function_def: &StmtFunctionDe
     })
 }
 
-/// Visits the body of a `@contextmanager` function to find unprotected `yield` statements.
-///
-/// A `yield` is considered protected (and not flagged) if any of the following hold:
-/// - It is inside a `try` block that has `finally` or `except` handlers.
-/// - It is in a terminal position within a `with` block body (the context manager's
-///   `__exit__` handles cleanup).
-/// - It is in a terminal position (last statement in the function body, immediately
-///   followed by `return`, or immediately followed by `break` from a loop that itself
-///   sits in a terminal position), meaning there is no cleanup code that could be skipped.
 struct YieldFinallyVisitor<'a, 'b> {
-    /// The checker used to emit diagnostics.
     checker: &'a Checker<'b>,
-    /// Whether the visitor is currently inside a `try` block that has
-    /// `finally` or `except` handlers.
     in_protected_try: bool,
-    /// Whether the visitor is at a terminal position: the last statement in
-    /// the function body, a `yield` immediately before a `return`, or a `yield`
-    /// immediately before a `break` from a terminal loop.
     in_terminal_position: bool,
-    /// Whether a `break` from the innermost enclosing loop would exit to
-    /// a terminal position.
     in_terminal_loop: bool,
 }
 
 impl<'a, 'b> YieldFinallyVisitor<'a, 'b> {
-    /// Creates a new visitor with the given checker.
     fn new(checker: &'a Checker<'b>) -> Self {
         Self {
             checker,
@@ -227,7 +208,6 @@ impl Visitor<'_> for YieldFinallyVisitor<'_, '_> {
 }
 
 impl YieldFinallyVisitor<'_, '_> {
-    /// Visits an `except` handler, propagating the surrounding `terminal` flag into its body.
     fn visit_except_handler_with_terminal(&mut self, handler: &ast::ExceptHandler, terminal: bool) {
         let ast::ExceptHandler::ExceptHandler(ast::ExceptHandlerExceptHandler {
             type_, body, ..
@@ -239,11 +219,6 @@ impl YieldFinallyVisitor<'_, '_> {
         self.visit_body_with_terminal(body, terminal);
     }
 
-    /// Visits each statement in `body`, tracking whether each is in a terminal position.
-    ///
-    /// A statement is considered terminal if it is the last in the body (when `terminal` is true),
-    /// if it is a yield statement immediately followed by a `return`, or if it is a yield
-    /// statement immediately followed by a `break` from a terminal loop.
     fn visit_body_with_terminal(&mut self, body: &[Stmt], terminal: bool) {
         for (i, stmt) in body.iter().enumerate() {
             let is_last = i == body.len() - 1;
@@ -261,7 +236,6 @@ impl YieldFinallyVisitor<'_, '_> {
         }
     }
 
-    /// Returns `true` if the statement is an expression statement containing a `yield` or `yield from`.
     fn is_yield_statement(stmt: &Stmt) -> bool {
         matches!(
             stmt,

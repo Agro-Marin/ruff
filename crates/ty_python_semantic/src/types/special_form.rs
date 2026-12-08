@@ -1,6 +1,3 @@
-//! An enumeration of special forms in the Python type system.
-//! Each of these is considered to inhabit a unique type in our model of the type system.
-
 use super::{ClassType, Type, TypeFormType, TypingModule, class::KnownClass};
 use crate::ProgramEnvironment;
 use crate::db::Db;
@@ -23,118 +20,58 @@ use ty_python_core::{
     semantic_index, use_def_map,
 };
 
-/// Enumeration of specific runtime symbols that are special enough
-/// that they can each be considered to inhabit a unique type.
-///
-/// The enum uses a nested structure: variants that fall into well-defined subcategories
-/// (legacy stdlib aliases and type qualifiers) are represented as nested enums,
-/// while other special forms that each require unique handling remain as direct variants.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, get_size2::GetSize)]
 pub enum SpecialFormType {
-    /// Special forms that are simple aliases to classes elsewhere in the standard library.
     LegacyStdlibAlias(LegacyStdlibAlias),
 
-    /// Special forms that are type qualifiers
     TypeQualifier(TypeQualifier),
 
-    /// The special form `typing.Tuple`.
-    ///
-    /// While this is technically an alias to `builtins.tuple`, it requires special handling
-    /// for type-expression parsing.
     Tuple,
 
-    /// The special form `typing.Type`.
-    ///
-    /// While this is technically an alias to `builtins.type`, it requires special handling
-    /// for type-expression parsing.
     Type,
 
-    /// The special form `typing.TypeForm` (which can also be found as
-    /// `typing_extensions.TypeForm`).
     TypeForm,
 
-    /// The special form `typing.Callable`.
-    ///
-    /// This is distinct from the `Callable` exported by the `collections.abc` module.
     TypingCallable,
 
-    /// The symbol `collections.abc.Callable`
     CollectionsAbcCallable,
 
     Any,
-    /// The symbol `typing.Annotated` (which can also be found as `typing_extensions.Annotated`)
     Annotated,
-    /// The symbol `typing.Literal` (which can also be found as `typing_extensions.Literal`)
     Literal,
-    /// The symbol `typing.LiteralString` (which can also be found as `typing_extensions.LiteralString`)
     LiteralString,
-    /// The symbol `typing.Optional` (which can also be found as `typing_extensions.Optional`)
     Optional,
-    /// The symbol `typing.Union` (which can also be found as `typing_extensions.Union`)
     Union,
-    /// The symbol `typing.NoReturn` (which can also be found as `typing_extensions.NoReturn`)
     NoReturn,
-    /// The symbol `typing.Never` available since 3.11 (which can also be found as `typing_extensions.Never`)
     Never,
-    /// The symbol `ty_extensions._internal.Unknown`
     Unknown,
-    /// The symbol `ty_extensions._internal.Divergent`
     Divergent,
-    /// The symbol `ty_extensions._internal.Todo`
     Todo,
-    /// The symbol `ty_extensions.AlwaysTruthy`
     AlwaysTruthy,
-    /// The symbol `ty_extensions.AlwaysFalsy`
     AlwaysFalsy,
-    /// The symbol `ty_extensions.Not`
     Not,
-    /// The symbol `ty_extensions.Intersection`
     Intersection,
-    /// The symbol `ty_extensions._internal.TypeOf`
     TypeOf,
-    /// The symbol `ty_extensions._internal.CallableTypeOf`
     CallableTypeOf,
-    /// The symbol `ty_extensions._internal.RegularCallableTypeOf`
     RegularCallableTypeOf,
-    /// The symbol `ty_extensions.Top`
     Top,
-    /// The symbol `ty_extensions.Bottom`
     Bottom,
-    /// The symbol `typing.Self` (which can also be found as `typing_extensions.Self`)
     TypingSelf,
-    /// The symbol `typing.Concatenate` (which can also be found as `typing_extensions.Concatenate`)
     Concatenate,
-    /// The symbol `typing.Unpack` (which can also be found as `typing_extensions.Unpack`)
     Unpack,
-    /// The symbol `typing.TypeAlias` (which can also be found as `typing_extensions.TypeAlias`)
     TypeAlias,
-    /// The symbol `typing.TypeGuard` (which can also be found as `typing_extensions.TypeGuard`)
     TypeGuard,
-    /// The symbol `typing.TypedDict` or `typing_extensions.TypedDict`.
     TypedDict(TypingModule),
-    /// The symbol `typing.TypeIs` (which can also be found as `typing_extensions.TypeIs`)
     TypeIs,
 
-    /// The symbol `typing.Protocol` (which can also be found as `typing_extensions.Protocol`)
-    ///
-    /// Note that instances of subscripted `typing.Protocol` are not represented by this type;
-    /// see also [`super::KnownInstanceType::SubscriptedProtocol`].
     Protocol,
 
-    /// The symbol `typing.Generic` (which can also be found as `typing_extensions.Generic`).
-    ///
-    /// Note that instances of subscripted `typing.Generic` are not represented by this type;
-    /// see also [`super::KnownInstanceType::SubscriptedGeneric`].
     Generic,
 
-    /// The symbol `typing.NamedTuple` (which can also be found as `typing_extensions.NamedTuple`).
-    /// Typeshed defines this symbol as a class, but this isn't accurate: it's actually a factory function
-    /// at runtime. We therefore represent it as a special form internally.
     NamedTuple,
 }
 
 impl SpecialFormType {
-    /// Return the [`KnownClass`] which this symbol is an instance of
     pub(crate) fn class(self, db: &dyn Db, env: &ProgramEnvironment<'_>) -> KnownClass {
         match self {
             Self::Union if env.python_version(db) >= PythonVersion::PY314 => KnownClass::Type,
@@ -182,11 +119,6 @@ impl SpecialFormType {
         }
     }
 
-    /// Return the instance type which this type is a subtype of.
-    ///
-    /// For example, the symbol `typing.Literal` is an instance of `typing._SpecialForm`,
-    /// so `SpecialFormType::Literal.instance_fallback(db, env)`
-    /// returns `Type::NominalInstance(NominalInstanceType { class: <typing._SpecialForm> })`.
     pub(super) fn instance_fallback<'db>(
         self,
         db: &'db dyn Db,
@@ -195,20 +127,11 @@ impl SpecialFormType {
         self.class(db, env).to_instance(db, env)
     }
 
-    /// Return `true` if this special form is guaranteed to be a singleton at runtime.
-    ///
-    /// Nearly all `SpecialForm` types are singletons, but if a symbol could validly
-    /// originate from either `typing` or `typing_extensions` then this is not guaranteed.
-    /// E.g. `typing.TypeGuard` is equivalent to `typing_extensions.TypeGuard`, so both are treated
-    /// as inhabiting the type `SpecialFormType::TypeGuard` in our model, but they are actually
-    /// distinct symbols at different memory addresses at runtime.
     pub(super) const fn is_guaranteed_singleton(self) -> bool {
         !(self.check_module(KnownModule::Typing)
             && self.check_module(KnownModule::TypingExtensions))
     }
 
-    /// Return the type denoted by this retained special-form value when it is valid without
-    /// parameters or a surrounding inference scope.
     pub(crate) fn type_form_argument<'db>(
         self,
         db: &'db dyn Db,
@@ -238,7 +161,6 @@ impl SpecialFormType {
         }
     }
 
-    /// Return `true` if this symbol is an instance of `class`.
     pub(super) fn is_instance_of(
         self,
         db: &dyn Db,
@@ -265,16 +187,6 @@ impl SpecialFormType {
             .copied()
     }
 
-    /// Given the special form we resolved (`self`) and the module the user actually
-    /// imported the symbol from (`import_module`), return the variant that matches the
-    /// import path — or `self` if there's no better match.
-    ///
-    /// This exists because typeshed defines some special forms as re-exports from other modules.
-    /// Following the alias chain to the definition site would otherwise erase distinctions such as
-    /// `typing.Callable` versus `collections.abc.Callable`.
-    ///
-    /// Called at module-attribute resolution — the one boundary where the import-path
-    /// module is still observable.
     pub(super) fn rewrap_for_import_module(self, name: &str, import_module: KnownModule) -> Self {
         match (self, name, import_module) {
             (Self::TypingCallable, "Callable", KnownModule::CollectionsAbcInternal) => {
@@ -284,13 +196,7 @@ impl SpecialFormType {
         }
     }
 
-    /// Parse a `SpecialFormType` from its runtime symbol name.
     fn candidates_from_name(name: &str) -> &'static [Self] {
-        /// An enum that maps 1:1 with `SpecialFormType`, but which holds no associated data
-        /// (and therefore can have `EnumString` derived on it).
-        /// This is much more robust than having a manual `from_string` method that matches
-        /// on string literals, because experience has shown it's very easy to forget to
-        /// update such a method when adding new variants.
         #[derive(EnumString)]
         enum SpecialFormTypeBuilder {
             Tuple,
@@ -495,10 +401,6 @@ impl SpecialFormType {
             })
     }
 
-    /// Return `true` if `module` is a module from which this `SpecialFormType` variant can validly originate.
-    ///
-    /// Some variants are defined in only one module; others can be defined in either
-    /// `typing` or `typing_extensions`.
     const fn check_module(self, module: KnownModule) -> bool {
         match self {
             Self::TypeQualifier(qualifier) => qualifier.check_module(module),
@@ -560,9 +462,6 @@ impl SpecialFormType {
         self.class(db, env).to_class_literal(db, env)
     }
 
-    /// Return true if this special form is callable at runtime.
-    /// Most special forms are not callable (they are type constructors that are subscripted),
-    /// but some like `TypedDict` and collection constructors can be called.
     pub(super) const fn is_callable(self) -> bool {
         match self {
             Self::TypedDict(_) => true,
@@ -621,8 +520,6 @@ impl SpecialFormType {
         }
     }
 
-    /// Return `true` if this special form is valid as the second argument
-    /// to `issubclass()` and `isinstance()` calls.
     pub(super) const fn is_valid_isinstance_target(self) -> bool {
         match self {
             Self::TypeQualifier(qualifier) => qualifier.is_valid_isinstance_target(),
@@ -668,7 +565,6 @@ impl SpecialFormType {
         }
     }
 
-    /// Return the name of the symbol at runtime
     pub(super) const fn name(self) -> &'static str {
         match self {
             SpecialFormType::TypeQualifier(qualifier) => qualifier.name(),
@@ -718,7 +614,6 @@ impl SpecialFormType {
         }
     }
 
-    /// Return the module(s) in which this special form could be defined
     fn definition_modules(self) -> &'static [KnownModule] {
         match self {
             SpecialFormType::Any
@@ -794,10 +689,6 @@ impl SpecialFormType {
             .map(TypeDefinition::SpecialForm)
     }
 
-    /// Interpret this special form as an unparameterized type in a type-expression context.
-    ///
-    /// This is called for the "misc" special forms that are not aliases, type qualifiers,
-    /// `Tuple`, `Type`, or `Callable` (those are handled by their respective call sites).
     pub(super) fn in_type_expression<'db>(
         self,
         db: &'db dyn Db,
@@ -1002,11 +893,6 @@ pub enum TypeQualifier {
     ClassVar,
     Required,
     NotRequired,
-    /// The symbol `dataclasses.InitVar`.
-    ///
-    /// Typeshed defines this symbol as a class, which is accurate, but we represent it as a
-    /// special form internally as it's more similar semantically to `ClassVar`/`Final` etc.
-    /// than to a regular generic class.
     InitVar,
 }
 
@@ -1068,8 +954,6 @@ impl TypeQualifier {
         }
     }
 
-    /// Return `true` if this type qualifier requires exactly one argument
-    /// when used in a type expression.
     pub(super) const fn requires_one_argument(self) -> bool {
         match self {
             Self::Final | Self::ClassVar => false,
@@ -1120,7 +1004,6 @@ impl std::fmt::Display for TypeQualifier {
     }
 }
 
-/// Information regarding the [`KnownClass`] a [`LegacyStdlibAlias`] refers to.
 #[derive(Debug)]
 pub(super) struct AliasSpec {
     pub(super) class: KnownClass,

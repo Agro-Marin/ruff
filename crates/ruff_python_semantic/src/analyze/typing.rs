@@ -1,5 +1,3 @@
-//! Analysis rules for the `typing` module.
-
 use ruff_python_ast::helpers::{any_over_expr, map_subscript};
 use ruff_python_ast::identifier::Identifier;
 use ruff_python_ast::name::QualifiedName;
@@ -35,15 +33,9 @@ pub enum Callable {
 
 #[derive(Debug, Copy, Clone)]
 pub enum SubscriptKind {
-    /// A subscript of the form `typing.Literal["foo", "bar"]`, i.e., a literal.
     Literal,
-    /// A subscript of the form `typing.List[int]`, i.e., a generic.
     Generic,
-    /// A subscript of the form `typing.Annotated[int, "foo"]`, i.e., a PEP 593 annotation.
     PEP593Annotation,
-    /// A subscript of the form `typing.TypedDict[{"key": Type}]`, i.e., a [PEP 764] annotation.
-    ///
-    /// [PEP 764]: https://github.com/python/peps/pull/4082
     TypedDict,
 }
 
@@ -111,9 +103,7 @@ pub fn match_annotated_subscript<'a>(
 
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub enum ModuleMember {
-    /// A builtin symbol, like `"list"`.
     BuiltIn(&'static str),
-    /// A module member, like `("collections", "deque")`.
     Member(&'static str, &'static str),
 }
 
@@ -126,8 +116,6 @@ impl std::fmt::Display for ModuleMember {
     }
 }
 
-/// Returns the PEP 585 standard library generic variant for a `typing` module reference, if such
-/// a variant exists.
 pub fn to_pep585_generic(expr: &Expr, semantic: &SemanticModel) -> Option<ModuleMember> {
     semantic
         .seen_module(Modules::TYPING | Modules::TYPING_EXTENSIONS)
@@ -147,7 +135,6 @@ pub fn to_pep585_generic(expr: &Expr, semantic: &SemanticModel) -> Option<Module
         })
 }
 
-/// Return whether a given expression uses a PEP 585 standard library generic.
 pub fn is_pep585_generic(expr: &Expr, semantic: &SemanticModel) -> bool {
     semantic
         .resolve_qualified_name(expr)
@@ -211,19 +198,15 @@ pub fn is_pep585_generic(expr: &Expr, semantic: &SemanticModel) -> bool {
 
 #[derive(Debug, Copy, Clone)]
 pub enum Pep604Operator {
-    /// The union operator, e.g., `Union[str, int]`, expressible as `str | int` after PEP 604.
     Union,
-    /// The union operator, e.g., `Optional[str]`, expressible as `str | None` after PEP 604.
     Optional,
 }
 
-/// Return the PEP 604 operator variant to which the given subscript [`Expr`] corresponds, if any.
 pub fn to_pep604_operator(
     value: &Expr,
     slice: &Expr,
     semantic: &SemanticModel,
 ) -> Option<Pep604Operator> {
-    /// Returns `true` if any argument in the slice is a quoted annotation.
     fn quoted_annotation(slice: &Expr) -> bool {
         match slice {
             Expr::StringLiteral(_) => true,
@@ -232,7 +215,6 @@ pub fn to_pep604_operator(
         }
     }
 
-    /// Returns `true` if any argument in the slice is a starred expression.
     fn starred_annotation(slice: &Expr) -> bool {
         match slice {
             Expr::Starred(_) => true,
@@ -269,8 +251,6 @@ pub fn to_pep604_operator(
         })
 }
 
-/// Return `true` if `Expr` represents a reference to a type annotation that resolves to an
-/// immutable type.
 pub fn is_immutable_annotation(
     expr: &Expr,
     semantic: &SemanticModel,
@@ -328,7 +308,6 @@ pub fn is_immutable_annotation(
     }
 }
 
-/// Return `true` if `func` is a function that returns an immutable value.
 pub fn is_immutable_func(
     func: &Expr,
     semantic: &SemanticModel,
@@ -342,17 +321,6 @@ pub fn is_immutable_func(
         })
 }
 
-/// Return `true` if `name` is bound to the `typing.NewType` call where the original type is
-/// immutable.
-///
-/// For example:
-/// ```python
-/// from typing import NewType
-///
-/// UserId = NewType("UserId", int)
-/// ```
-///
-/// Here, `name` would be `UserId`.
 pub fn is_immutable_newtype_call(
     name: &ast::ExprName,
     semantic: &SemanticModel,
@@ -392,7 +360,6 @@ pub fn is_immutable_newtype_call(
     is_immutable_annotation(original_type, semantic, extend_immutable_calls)
 }
 
-/// Return `true` if `func` is a function that returns a mutable value.
 pub fn is_mutable_func(func: &Expr, semantic: &SemanticModel) -> bool {
     semantic
         .resolve_qualified_name(func)
@@ -401,7 +368,6 @@ pub fn is_mutable_func(func: &Expr, semantic: &SemanticModel) -> bool {
         .is_some_and(is_mutable_return_type)
 }
 
-/// Return `true` if `expr` is an expression that resolves to a mutable value.
 pub fn is_mutable_expr(expr: &Expr, semantic: &SemanticModel) -> bool {
     match expr {
         Expr::List(_)
@@ -415,7 +381,6 @@ pub fn is_mutable_expr(expr: &Expr, semantic: &SemanticModel) -> bool {
     }
 }
 
-/// Return `true` if [`ast::StmtIf`] is a guard for a type-checking block.
 pub fn is_type_checking_block(stmt: &ast::StmtIf, semantic: &SemanticModel) -> bool {
     let ast::StmtIf { test, .. } = stmt;
 
@@ -428,7 +393,6 @@ pub fn is_type_checking_block(stmt: &ast::StmtIf, semantic: &SemanticModel) -> b
     }
 }
 
-/// Returns `true` if the [`ast::StmtIf`] is a version-checking block (e.g., `if sys.version_info >= ...:`).
 pub fn is_sys_version_block(stmt: &ast::StmtIf, semantic: &SemanticModel) -> bool {
     let ast::StmtIf { test, .. } = stmt;
 
@@ -444,12 +408,6 @@ pub fn is_sys_version_block(stmt: &ast::StmtIf, semantic: &SemanticModel) -> boo
     })
 }
 
-/// Traverse a "union" type annotation, applying `func` to each union member.
-///
-/// Supports traversal of `Union` and `|` union expressions.
-///
-/// The function is called with each expression in the union (excluding declarations of nested
-/// unions) and the parent expression.
 pub fn traverse_union<'a, F>(func: &mut F, semantic: &SemanticModel, expr: &'a Expr)
 where
     F: FnMut(&'a Expr, &'a Expr),
@@ -457,12 +415,6 @@ where
     traverse_union_options(func, semantic, expr, UnionTraversalOptions::default());
 }
 
-/// Traverse a "union" type annotation, applying `func` to each union member.
-///
-/// Supports traversal of `Union`, `|`, and `Optional` union expressions.
-///
-/// The function is called with each expression in the union (excluding declarations of nested
-/// unions) and the parent expression.
 pub fn traverse_union_and_optional<'a, F>(func: &mut F, semantic: &SemanticModel, expr: &'a Expr)
 where
     F: FnMut(&'a Expr, &'a Expr),
@@ -478,9 +430,6 @@ where
 }
 
 #[derive(Debug, Clone, Copy, Default)]
-/// Options for traversing union types.
-///
-/// See also [`traverse_union_options`].
 struct UnionTraversalOptions {
     traverse_optional: bool,
 }
@@ -543,10 +492,6 @@ fn traverse_union_options<'a, F>(
     inner(func, semantic, expr, None, options);
 }
 
-/// Traverse a "literal" type annotation, applying `func` to each literal member.
-///
-/// The function is called with each expression in the literal (excluding declarations of nested
-/// literals) and the parent expression.
 pub fn traverse_literal<'a, F>(func: &mut F, semantic: &SemanticModel, expr: &'a Expr)
 where
     F: FnMut(&'a Expr, &'a Expr),
@@ -582,19 +527,11 @@ where
     inner(func, semantic, expr, None);
 }
 
-/// Abstraction for a type checker, conservatively checks for the intended type(s).
 pub trait TypeChecker {
-    /// Check annotation expression to match the intended type(s).
     fn match_annotation(annotation: &Expr, semantic: &SemanticModel) -> bool;
-    /// Check initializer expression to match the intended type(s).
     fn match_initializer(initializer: &Expr, semantic: &SemanticModel) -> bool;
 }
 
-/// Check if the type checker accepts the given binding with the given name.
-///
-/// NOTE: this function doesn't perform more serious type inference, so it won't be able
-///       to understand if the value gets initialized from a call to a function always returning
-///       lists. This also implies no interfile analysis.
 pub fn check_type<T: TypeChecker>(binding: &Binding, semantic: &SemanticModel) -> bool {
     match binding.kind {
         BindingKind::Assignment => match binding.statement(semantic) {
@@ -668,28 +605,21 @@ pub fn check_type<T: TypeChecker>(binding: &Binding, semantic: &SemanticModel) -
     }
 }
 
-/// Type checker for builtin types.
 trait BuiltinTypeChecker {
-    /// Builtin type name.
     const BUILTIN_TYPE_NAME: &'static str;
-    /// Type name as found in the `Typing` module.
     const TYPING_NAME: Option<&'static str>;
-    /// [`PythonType`] associated with the intended type.
     const EXPR_TYPE: PythonType;
 
-    /// Check annotation expression to match the intended type.
     fn match_annotation(annotation: &Expr, semantic: &SemanticModel) -> bool {
         let value = map_subscript(annotation);
         semantic.match_builtin_expr(value, Self::BUILTIN_TYPE_NAME)
             || Self::TYPING_NAME.is_some_and(|name| semantic.match_typing_expr(value, name))
     }
 
-    /// Check initializer expression to match the intended type.
     fn match_initializer(initializer: &Expr, semantic: &SemanticModel) -> bool {
         Self::match_expr_type(initializer) || Self::match_builtin_constructor(initializer, semantic)
     }
 
-    /// Check if the type can be inferred from the given expression.
     fn match_expr_type(initializer: &Expr) -> bool {
         let init_type: ResolvedPythonType = initializer.into();
         match init_type {
@@ -698,7 +628,6 @@ trait BuiltinTypeChecker {
         }
     }
 
-    /// Check if the given expression corresponds to a constructor call of the builtin type.
     fn match_builtin_constructor(initializer: &Expr, semantic: &SemanticModel) -> bool {
         let Expr::Call(ast::ExprCall { func, .. }) = initializer else {
             return false;
@@ -924,9 +853,6 @@ impl TypeChecker for FastApiRouteChecker {
 struct TypeVarLikeChecker;
 
 impl TypeVarLikeChecker {
-    /// Returns `true` if an [`Expr`] is a `TypeVar`, `TypeVarTuple`, or `ParamSpec` call.
-    ///
-    /// See also [`ruff_linter::rules::flake8_pyi::rules::simple_defaults::is_type_var_like_call`].
     fn is_type_var_like_call(expr: &Expr, semantic: &SemanticModel) -> bool {
         let Expr::Call(ast::ExprCall { func, .. }) = expr else {
             return false;
@@ -955,19 +881,10 @@ impl TypeChecker for TypeVarLikeChecker {
     }
 }
 
-/// Test whether the given binding can be considered a list.
-///
-/// For this, we check what value might be associated with it through it's initialization and
-/// what annotation it has (we consider `list` and `typing.List`)
 pub fn is_list(binding: &Binding, semantic: &SemanticModel) -> bool {
     check_type::<ListChecker>(binding, semantic)
 }
 
-/// Test whether the given binding can be considered a dictionary.
-///
-/// For this, we check what value might be associated with it through it's initialization,
-/// what annotation it has (we consider `dict` and `typing.Dict`), and if it is a variadic keyword
-/// argument parameter.
 pub fn is_dict(binding: &Binding, semantic: &SemanticModel) -> bool {
     if matches!(binding.kind, BindingKind::Argument) {
         if let Some(Stmt::FunctionDef(ast::StmtFunctionDef { parameters, .. })) =
@@ -984,39 +901,26 @@ pub fn is_dict(binding: &Binding, semantic: &SemanticModel) -> bool {
     check_type::<DictChecker>(binding, semantic)
 }
 
-/// Test whether the given binding can be considered an integer.
 pub fn is_int(binding: &Binding, semantic: &SemanticModel) -> bool {
     check_type::<IntChecker>(binding, semantic)
 }
 
-/// Test whether the given binding can be considered an instance of `float`.
 pub fn is_float(binding: &Binding, semantic: &SemanticModel) -> bool {
     check_type::<FloatChecker>(binding, semantic)
 }
 
-/// Test whether the given binding can be considered an instance of `str`.
 pub fn is_string(binding: &Binding, semantic: &SemanticModel) -> bool {
     check_type::<StringChecker>(binding, semantic)
 }
 
-/// Test whether the given binding can be considered an instance of `bytes`.
 pub fn is_bytes(binding: &Binding, semantic: &SemanticModel) -> bool {
     check_type::<BytesChecker>(binding, semantic)
 }
 
-/// Test whether the given binding can be considered a set.
-///
-/// For this, we check what value might be associated with it through it's initialization and
-/// what annotation it has (we consider `set` and `typing.Set`).
 pub fn is_set(binding: &Binding, semantic: &SemanticModel) -> bool {
     check_type::<SetChecker>(binding, semantic)
 }
 
-/// Test whether the given binding can be considered a tuple.
-///
-/// For this, we check what value might be associated with it through it's initialization, what
-/// annotation it has (we consider `tuple` and `typing.Tuple`), and if it is a variadic positional
-/// argument.
 pub fn is_tuple(binding: &Binding, semantic: &SemanticModel) -> bool {
     if matches!(binding.kind, BindingKind::Argument) {
         if let Some(Stmt::FunctionDef(ast::StmtFunctionDef { parameters, .. })) =
@@ -1033,20 +937,14 @@ pub fn is_tuple(binding: &Binding, semantic: &SemanticModel) -> bool {
     check_type::<TupleChecker>(binding, semantic)
 }
 
-/// Test whether the given binding can be considered a file-like object (i.e., a type that
-/// implements `io.IOBase`).
 pub fn is_io_base(binding: &Binding, semantic: &SemanticModel) -> bool {
     check_type::<IoBaseChecker>(binding, semantic)
 }
 
-/// Test whether the given expression can be considered a file-like object (i.e., a type that
-/// implements `io.IOBase`).
 pub fn is_io_base_expr(expr: &Expr, semantic: &SemanticModel) -> bool {
     IoBaseChecker::match_initializer(expr, semantic)
 }
 
-/// Test whether the given binding can be considered a `pathlib.PurePath`
-/// or an instance of a subclass thereof.
 pub fn is_pathlib_path(binding: &Binding, semantic: &SemanticModel) -> bool {
     check_type::<PathlibPathChecker>(binding, semantic)
 }
@@ -1055,12 +953,10 @@ pub fn is_fastapi_route(binding: &Binding, semantic: &SemanticModel) -> bool {
     check_type::<FastApiRouteChecker>(binding, semantic)
 }
 
-/// Test whether the given binding is for an old-style `TypeVar`, `TypeVarTuple` or a `ParamSpec`.
 pub(crate) fn is_type_var_like(binding: &Binding, semantic: &SemanticModel) -> bool {
     check_type::<TypeVarLikeChecker>(binding, semantic)
 }
 
-/// Find the [`ParameterWithDefault`] corresponding to the given [`Binding`].
 #[inline]
 fn find_parameter<'a>(
     parameters: &'a Parameters,
@@ -1071,28 +967,6 @@ fn find_parameter<'a>(
         .find(|param| param.identifier() == binding.range())
 }
 
-/// Return the [`QualifiedName`] of the value to which the given [`Expr`] is assigned, if any.
-///
-/// For example, given:
-/// ```python
-/// import asyncio
-///
-/// loop = asyncio.get_running_loop()
-/// loop.create_task(...)
-/// ```
-///
-/// This function will return `["asyncio", "get_running_loop"]` for the `loop` binding.
-///
-/// This function will also automatically expand attribute accesses, so given:
-/// ```python
-/// from module import AppContainer
-///
-/// container = AppContainer()
-/// container.app.get(...)
-/// ```
-///
-/// This function will return `["module", "AppContainer", "app", "get"]` for the
-/// attribute access `container.app.get`.
 pub fn resolve_assignment<'a>(
     expr: &'a Expr,
     semantic: &'a SemanticModel<'a>,
@@ -1121,32 +995,12 @@ pub fn resolve_assignment<'a>(
     }
 }
 
-/// Find the assigned [`Expr`] for a given symbol, if any.
-///
-/// For example given:
-/// ```python
-///  foo = 42
-///  (bar, bla) = 1, "str"
-/// ```
-///
-/// This function will return a `NumberLiteral` with value `Int(42)` when called with `foo` and a
-/// `StringLiteral` with value `"str"` when called with `bla`.
 pub fn find_assigned_value<'a>(symbol: &str, semantic: &'a SemanticModel<'a>) -> Option<&'a Expr> {
     let binding_id = semantic.lookup_symbol(symbol).binding_id()?;
     let binding = semantic.binding(binding_id);
     find_binding_value(binding, semantic)
 }
 
-/// Find the assigned [`Expr`] for a given [`Binding`], if any.
-///
-/// For example given:
-/// ```python
-///  foo = 42
-///  (bar, bla) = 1, "str"
-/// ```
-///
-/// This function will return a `NumberLiteral` with value `Int(42)` when called with `foo` and a
-/// `StringLiteral` with value `"str"` when called with `bla`.
 #[expect(clippy::single_match)]
 pub fn find_binding_value<'a>(binding: &Binding, semantic: &'a SemanticModel) -> Option<&'a Expr> {
     match binding.kind {
@@ -1189,7 +1043,6 @@ pub fn find_binding_value<'a>(binding: &Binding, semantic: &'a SemanticModel) ->
     None
 }
 
-/// Given a target and value, find the value that's assigned to the given symbol.
 fn match_value<'a>(binding: &Binding, target: &Expr, value: &'a Expr) -> Option<&'a Expr> {
     match target {
         Expr::Name(name) if name.range() == binding.range() => Some(value),
@@ -1211,7 +1064,6 @@ fn match_value<'a>(binding: &Binding, target: &Expr, value: &'a Expr) -> Option<
     }
 }
 
-/// Given a target and value, find the value that's assigned to the given symbol.
 fn match_target<'a>(binding: &Binding, targets: &[Expr], values: &'a [Expr]) -> Option<&'a Expr> {
     for (target, value) in targets.iter().zip(values) {
         match target {

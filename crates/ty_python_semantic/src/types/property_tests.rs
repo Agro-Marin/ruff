@@ -1,43 +1,18 @@
-//! This module contains quickcheck-based property tests for `Type`s.
-//!
-//! These tests are disabled by default, as they are non-deterministic and slow. You can
-//! run them explicitly using:
-//!
-//! ```sh
-//! cargo test -p ty_python_semantic -- --ignored types::property_tests::stable
-//! ```
-//!
-//! The number of tests (default: 100) can be controlled by setting the `QUICKCHECK_TESTS`
-//! environment variable. For example:
-//!
-//! ```sh
-//! QUICKCHECK_TESTS=10000 cargo test …
-//! ```
-//!
-//! If you want to run these tests for a longer period of time, it's advisable to run them
-//! in release mode. As some tests are slower than others, it's advisable to run them in a
-//! loop until they fail:
-//!
-//! ```sh
-//! export QUICKCHECK_TESTS=100000
-//! while cargo test --release -p ty_python_semantic -- \
-//!   --ignored types::property_tests::stable; do :; done
-//! ```
 mod setup;
 mod type_generation;
 
 use type_generation::{intersection, union};
 
-/// A macro to define a property test for types.
-///
-/// The `$test_name` identifier specifies the name of the test function. The `$env` identifier
-/// is used to refer to the semantic context in the property to be tested. The actual property is
-/// specified using the syntax:
-///
-///     forall types t1, t2, ..., tn . <property>`
-///
-/// where `t1`, `t2`, ..., `tn` are identifiers that represent arbitrary types, and `<property>`
-/// is an expression using these identifiers.
+#[doc = " A macro to define a property test for types."]
+#[doc = ""]
+#[doc = " The `$test_name` identifier specifies the name of the test function. The `$env` identifier"]
+#[doc = " is used to refer to the semantic context in the property to be tested. The actual property is"]
+#[doc = " specified using the syntax:"]
+#[doc = ""]
+#[doc = "     forall types t1, t2, ..., tn . <property>`"]
+#[doc = ""]
+#[doc = " where `t1`, `t2`, ..., `tn` are identifiers that represent arbitrary types, and `<property>`"]
+#[doc = " is an expression using these identifiers."]
 macro_rules! type_property_test {
     (@impl $test_name:ident, $db:ident, $env:ident, $input_type:ty, $($types:ident),+ . $property:expr) => {
         #[quickcheck_macros::quickcheck]
@@ -216,13 +191,6 @@ mod stable {
     );
 }
 
-/// This module contains property tests that currently lead to many false positives.
-///
-/// The reason for this is our insufficient understanding of equivalence of types. For
-/// example, we currently consider `int | str` and `str | int` to be different types.
-/// Similar issues exist for intersection types. Once this is resolved, we can move these
-/// tests to the `stable` section. In the meantime, it can still be useful to run these
-/// tests (using [`types::property_tests::flaky`]), to see if there are any new obvious bugs.
 mod flaky {
     use itertools::Itertools;
 

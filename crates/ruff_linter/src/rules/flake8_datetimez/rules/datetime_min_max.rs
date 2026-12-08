@@ -9,39 +9,39 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for uses of `datetime.datetime.min` and `datetime.datetime.max`.
-///
-/// ## Why is this bad?
-/// `datetime.min` and `datetime.max` are non-timezone-aware datetime objects.
-///
-/// As such, operations on `datetime.min` and `datetime.max` may behave
-/// unexpectedly, as in:
-///
-/// ```python
-/// import datetime
-///
-/// # Timezone: UTC-14
-/// datetime.datetime.min.timestamp()  # ValueError: year 0 is out of range
-/// datetime.datetime.max.timestamp()  # ValueError: year 10000 is out of range
-/// ```
-///
-/// ## Example
-/// ```python
-/// import datetime
-///
-/// datetime.datetime.max
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import datetime
-///
-/// datetime.datetime.max.replace(tzinfo=datetime.UTC)
-/// ```
-///
-/// ## References
-/// - [Python documentation: Aware and Naive Objects](https://docs.python.org/3/library/datetime.html#aware-and-naive-objects)
+#[doc = r#"## What it does
+Checks for uses of `datetime.datetime.min` and `datetime.datetime.max`.
+
+## Why is this bad?
+`datetime.min` and `datetime.max` are non-timezone-aware datetime objects.
+
+As such, operations on `datetime.min` and `datetime.max` may behave
+unexpectedly, as in:
+
+```python
+import datetime
+
+# Timezone: UTC-14
+datetime.datetime.min.timestamp()  # ValueError: year 0 is out of range
+datetime.datetime.max.timestamp()  # ValueError: year 10000 is out of range
+```
+
+## Example
+```python
+import datetime
+
+datetime.datetime.max
+```
+
+Use instead:
+```python
+import datetime
+
+datetime.datetime.max.replace(tzinfo=datetime.UTC)
+```
+
+## References
+- [Python documentation: Aware and Naive Objects](https://docs.python.org/3/library/datetime.html#aware-and-naive-objects)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.10.0", category = Category::Pedantic)]
 pub(crate) struct DatetimeMinMax {
@@ -63,7 +63,6 @@ impl Violation for DatetimeMinMax {
     }
 }
 
-/// DTZ901
 pub(crate) fn datetime_min_max(checker: &Checker, expr: &Expr) {
     let semantic = checker.semantic();
 
@@ -88,7 +87,6 @@ pub(crate) fn datetime_min_max(checker: &Checker, expr: &Expr) {
     checker.report_diagnostic(DatetimeMinMax { min_max }, expr.range());
 }
 
-/// Check if the current expression has the pattern `foo.replace(tzinfo=bar)` or `foo.time()`.
 fn usage_is_safe(semantic: &SemanticModel) -> bool {
     let Some(parent) = semantic.current_expression_parent() else {
         return false;
@@ -111,9 +109,7 @@ fn usage_is_safe(semantic: &SemanticModel) -> bool {
 
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 enum MinMax {
-    /// `datetime.datetime.min`
     Min,
-    /// `datetime.datetime.max`
     Max,
 }
 

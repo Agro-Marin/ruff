@@ -14,37 +14,37 @@ use crate::codes::Category;
 use crate::fix::snippet::SourceCodeSnippet;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for consecutive calls to `append`.
-///
-/// ## Why is this bad?
-/// Consecutive calls to `append` can be less efficient than batching them into
-/// a single `extend`. Each `append` resizes the list individually, whereas an
-/// `extend` can resize the list once for all elements.
-///
-/// ## Known problems
-/// This rule is prone to false negatives due to type inference limitations,
-/// as it will only detect lists that are instantiated as literals or annotated
-/// with a type annotation.
-///
-/// ## Example
-/// ```python
-/// nums = [1, 2, 3]
-///
-/// nums.append(4)
-/// nums.append(5)
-/// nums.append(6)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// nums = [1, 2, 3]
-///
-/// nums.extend((4, 5, 6))
-/// ```
-///
-/// ## References
-/// - [Python documentation: More on Lists](https://docs.python.org/3/tutorial/datastructures.html#more-on-lists)
+#[doc = r#"## What it does
+Checks for consecutive calls to `append`.
+
+## Why is this bad?
+Consecutive calls to `append` can be less efficient than batching them into
+a single `extend`. Each `append` resizes the list individually, whereas an
+`extend` can resize the list once for all elements.
+
+## Known problems
+This rule is prone to false negatives due to type inference limitations,
+as it will only detect lists that are instantiated as literals or annotated
+with a type annotation.
+
+## Example
+```python
+nums = [1, 2, 3]
+
+nums.append(4)
+nums.append(5)
+nums.append(6)
+```
+
+Use instead:
+```python
+nums = [1, 2, 3]
+
+nums.extend((4, 5, 6))
+```
+
+## References
+- [Python documentation: More on Lists](https://docs.python.org/3/tutorial/datastructures.html#more-on-lists)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.0.287", category = Category::Performance)]
 pub(crate) struct RepeatedAppend {
@@ -77,7 +77,6 @@ impl Violation for RepeatedAppend {
     }
 }
 
-/// FURB113
 pub(crate) fn repeated_append(checker: &Checker, stmt: &Stmt) {
     let Some(appends) = match_consecutive_appends(stmt, checker.semantic()) else {
         return;
@@ -114,24 +113,16 @@ pub(crate) fn repeated_append(checker: &Checker, stmt: &Stmt) {
 
 #[derive(Debug, Clone)]
 struct Append<'a> {
-    /// Receiver of the `append` call (aka `self` argument).
     receiver: &'a ast::ExprName,
-    /// [`BindingId`] that the receiver references.
     binding_id: BindingId,
-    /// [`Binding`] that the receiver references.
     binding: &'a Binding<'a>,
-    /// [`Expr`] serving as a sole argument to `append`.
     argument: &'a Expr,
-    /// The statement containing the `append` call.
     stmt: &'a Stmt,
 }
 
 #[derive(Debug)]
 struct AppendGroup<'a> {
-    /// A sequence of `appends` connected to the same binding.
     appends: Vec<Append<'a>>,
-    /// `true` when all appends in the group follow one another and don't have other statements in
-    /// between. It is much easier to make fix suggestions for consecutive groups.
     is_consecutive: bool,
 }
 
@@ -152,7 +143,6 @@ impl Ranged for AppendGroup<'_> {
     }
 }
 
-/// Match consecutive calls to `append` on list variables starting from the given statement.
 fn match_consecutive_appends<'a>(
     stmt: &'a Stmt,
     semantic: &'a SemanticModel,
@@ -186,7 +176,6 @@ fn match_consecutive_appends<'a>(
     )
 }
 
-/// Group the given appends by the associated bindings.
 fn group_appends(appends: Vec<Append<'_>>) -> Vec<AppendGroup<'_>> {
     let mut map: FxHashMap<BindingId, AppendGroup> = FxHashMap::default();
     let mut iter = appends.into_iter();
@@ -225,7 +214,6 @@ fn get_or_add<'a, 'b>(
     group
 }
 
-/// Matches that the given statement is a call to `append` on a list variable.
 fn match_append<'a>(semantic: &'a SemanticModel, stmt: &'a Stmt) -> Option<Append<'a>> {
     let Stmt::Expr(ast::StmtExpr { value, .. }) = stmt else {
         return None;
@@ -276,7 +264,6 @@ fn match_append<'a>(semantic: &'a SemanticModel, stmt: &'a Stmt) -> Option<Appen
     })
 }
 
-/// Make fix suggestion for the given group of appends.
 fn make_suggestion(group: &AppendGroup, generator: Generator) -> String {
     let appends = &group.appends;
 

@@ -8,33 +8,33 @@ use crate::codes::Category;
 use crate::fix::edits::{Parentheses, remove_argument};
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for uses of `subprocess.run` that set the `universal_newlines`
-/// keyword argument.
-///
-/// ## Why is this bad?
-/// As of Python 3.7, the `universal_newlines` keyword argument has been
-/// renamed to `text`, and now exists for backwards compatibility. The
-/// `universal_newlines` keyword argument may be removed in a future version of
-/// Python. Prefer `text`, which is more explicit and readable.
-///
-/// ## Example
-/// ```python
-/// import subprocess
-///
-/// subprocess.run(["foo"], universal_newlines=True)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import subprocess
-///
-/// subprocess.run(["foo"], text=True)
-/// ```
-///
-/// ## References
-/// - [Python 3.7 release notes](https://docs.python.org/3/whatsnew/3.7.html#subprocess)
-/// - [Python documentation: `subprocess.run`](https://docs.python.org/3/library/subprocess.html#subprocess.run)
+#[doc = r#"## What it does
+Checks for uses of `subprocess.run` that set the `universal_newlines`
+keyword argument.
+
+## Why is this bad?
+As of Python 3.7, the `universal_newlines` keyword argument has been
+renamed to `text`, and now exists for backwards compatibility. The
+`universal_newlines` keyword argument may be removed in a future version of
+Python. Prefer `text`, which is more explicit and readable.
+
+## Example
+```python
+import subprocess
+
+subprocess.run(["foo"], universal_newlines=True)
+```
+
+Use instead:
+```python
+import subprocess
+
+subprocess.run(["foo"], text=True)
+```
+
+## References
+- [Python 3.7 release notes](https://docs.python.org/3/whatsnew/3.7.html#subprocess)
+- [Python documentation: `subprocess.run`](https://docs.python.org/3/library/subprocess.html#subprocess.run)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.196", category = Category::Style)]
 pub(crate) struct ReplaceUniversalNewlines;
@@ -50,7 +50,6 @@ impl AlwaysFixableViolation for ReplaceUniversalNewlines {
     }
 }
 
-/// UP021
 pub(crate) fn replace_universal_newlines(checker: &Checker, call: &ast::ExprCall) {
     if !checker.semantic().seen_module(Modules::SUBPROCESS) {
         return;

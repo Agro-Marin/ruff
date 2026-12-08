@@ -19,7 +19,6 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-/// Generate an import map.
 pub(crate) fn analyze_graph(
     args: AnalyzeGraphArgs,
     config_arguments: &ConfigArguments,
@@ -218,14 +217,12 @@ pub(crate) fn analyze_graph(
     Ok(ExitStatus::Success)
 }
 
-/// A resolver for glob sets.
 #[derive(Default, Debug)]
 struct GlobResolver {
     cache: GlobCache,
 }
 
 impl GlobResolver {
-    /// Resolve a set of globs, anchored at a given root.
     fn resolve(&mut self, root: PathBuf, globs: Vec<String>) -> Vec<SystemPathBuf> {
         if let Some(cached) = self.cache.get(&root, &globs) {
             return cached.clone();
@@ -266,17 +263,14 @@ impl GlobResolver {
     }
 }
 
-/// A cache for resolved globs.
 #[derive(Default, Debug)]
 struct GlobCache(FxHashMap<PathBuf, FxHashMap<Vec<String>, Vec<SystemPathBuf>>>);
 
 impl GlobCache {
-    /// Insert a resolved glob.
     fn insert(&mut self, root: PathBuf, globs: Vec<String>, paths: Vec<SystemPathBuf>) {
         self.0.entry(root).or_default().insert(globs, paths);
     }
 
-    /// Get a resolved glob.
     fn get(&self, root: &Path, globs: &[String]) -> Option<&Vec<SystemPathBuf>> {
         self.0.get(root).and_then(|map| map.get(globs))
     }

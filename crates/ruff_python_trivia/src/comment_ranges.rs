@@ -9,7 +9,6 @@ use ruff_text_size::{Ranged, TextRange, TextSize};
 
 use crate::{has_leading_content, has_trailing_content, is_python_whitespace};
 
-/// Token-derived range indexes shared by comment placement and formatting.
 #[derive(Clone, Default)]
 pub struct TriviaRanges {
     comments: CommentRanges,
@@ -17,7 +16,6 @@ pub struct TriviaRanges {
 }
 
 impl TriviaRanges {
-    /// Creates a combined set of token-derived range indexes.
     pub fn new(
         comments: CommentRanges,
         parenthesized_expressions: ParenthesizedExpressions,
@@ -28,12 +26,10 @@ impl TriviaRanges {
         }
     }
 
-    /// Returns the indexed comment ranges.
     pub fn comments(&self) -> &CommentRanges {
         &self.comments
     }
 
-    /// Returns the indexed parenthesized expression ranges.
     pub fn parenthesized(&self) -> &ParenthesizedExpressions {
         &self.parenthesized_expressions
     }
@@ -45,26 +41,21 @@ impl Debug for TriviaRanges {
     }
 }
 
-/// Index of source ranges enclosed by matching parentheses.
 #[derive(Clone, Default)]
 pub struct ParenthesizedExpressions {
     ranges: FxHashSet<TextRange>,
 }
 
 impl ParenthesizedExpressions {
-    /// Creates an index from parenthesized expression ranges.
     pub fn new(ranges: FxHashSet<TextRange>) -> Self {
         Self { ranges }
     }
 
-    /// Returns `true` if the index contains `range`.
     pub fn contains(&self, range: TextRange) -> bool {
         self.ranges.contains(&range)
     }
 }
 
-/// Stores the ranges of comments sorted by [`TextRange::start`] in increasing order. No two ranges
-/// are overlapping.
 #[derive(Clone, Default)]
 pub struct CommentRanges {
     raw: Vec<TextRange>,
@@ -75,7 +66,6 @@ impl CommentRanges {
         Self { raw: ranges }
     }
 
-    /// Returns `true` if the given range intersects with any comment range.
     pub fn intersects(&self, target: TextRange) -> bool {
         self.raw
             .binary_search_by(|range| {
@@ -90,7 +80,6 @@ impl CommentRanges {
             .is_ok()
     }
 
-    /// Returns the comments who are within the range
     pub fn comments_in_range(&self, range: TextRange) -> &[TextRange] {
         let start = self
             .raw
@@ -104,7 +93,6 @@ impl CommentRanges {
         }
     }
 
-    /// Returns `true` if a statement or expression includes at least one comment.
     pub fn has_comments<T>(&self, node: &T, source: &str) -> bool
     where
         T: Ranged,
@@ -123,36 +111,36 @@ impl CommentRanges {
         self.intersects(TextRange::new(start, end))
     }
 
-    /// Given a [`CommentRanges`], determine which comments are grouped together
-    /// in "comment blocks". A "comment block" is a sequence of consecutive
-    /// own-line comments in which the comment hash (`#`) appears in the same
-    /// column in each line, and at least one comment is non-empty.
-    ///
-    /// Returns a sorted vector containing the offset of the leading hash (`#`)
-    /// for each comment in any block comment.
-    ///
-    /// ## Examples
-    /// ```python
-    /// # This is a block comment
-    /// # because it spans multiple lines
-    ///
-    ///     # This is also a block comment
-    ///     # even though it is indented
-    ///
-    /// # this is not a block comment
-    ///
-    /// x = 1  # this is not a block comment because
-    /// y = 2  # the lines do not *only* contain comments
-    ///
-    /// # This is not a block comment because
-    ///     # not all consecutive lines have the
-    /// # first `#` character in the same column
-    ///
-    /// """
-    /// # This is not a block comment because it is
-    /// # contained within a multi-line string/comment
-    /// """
-    /// ```
+    #[doc = " Given a [`CommentRanges`], determine which comments are grouped together"]
+    #[doc = " in \"comment blocks\". A \"comment block\" is a sequence of consecutive"]
+    #[doc = " own-line comments in which the comment hash (`#`) appears in the same"]
+    #[doc = " column in each line, and at least one comment is non-empty."]
+    #[doc = ""]
+    #[doc = " Returns a sorted vector containing the offset of the leading hash (`#`)"]
+    #[doc = " for each comment in any block comment."]
+    #[doc = ""]
+    #[doc = " ## Examples"]
+    #[doc = " ```python"]
+    #[doc = " # This is a block comment"]
+    #[doc = " # because it spans multiple lines"]
+    #[doc = ""]
+    #[doc = "     # This is also a block comment"]
+    #[doc = "     # even though it is indented"]
+    #[doc = ""]
+    #[doc = " # this is not a block comment"]
+    #[doc = ""]
+    #[doc = " x = 1  # this is not a block comment because"]
+    #[doc = " y = 2  # the lines do not *only* contain comments"]
+    #[doc = ""]
+    #[doc = " # This is not a block comment because"]
+    #[doc = "     # not all consecutive lines have the"]
+    #[doc = " # first `#` character in the same column"]
+    #[doc = ""]
+    #[doc = " \"\"\""]
+    #[doc = " # This is not a block comment because it is"]
+    #[doc = " # contained within a multi-line string/comment"]
+    #[doc = " \"\"\""]
+    #[doc = " ```"]
     pub fn block_comments(&self, source: &str) -> Vec<TextSize> {
         let mut block_comments: Vec<TextSize> = Vec::new();
 
@@ -227,12 +215,10 @@ impl CommentRanges {
         block_comments
     }
 
-    /// Returns `true` if the given range is an empty comment.
     fn is_empty(range: TextRange, source: &str) -> bool {
         source[range].chars().skip(1).all(is_python_whitespace)
     }
 
-    /// Returns `true` if a comment is an own-line comment (as opposed to an end-of-line comment).
     pub fn is_own_line(offset: TextSize, source: &str) -> bool {
         let range = TextRange::new(source.line_start(offset), offset);
         source[range].chars().all(is_python_whitespace)

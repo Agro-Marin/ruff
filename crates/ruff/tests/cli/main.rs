@@ -1,8 +1,3 @@
-//! Test fixture utilities for ruff CLI tests
-//!
-//! The core concept is borrowed from ty/tests/cli/main.rs and can be extended
-//! with more functionality from there in the future if needed.
-
 #![cfg(not(target_family = "wasm"))]
 
 use anyhow::{Context as _, Result};
@@ -23,27 +18,26 @@ mod version;
 
 const BIN_NAME: &str = "ruff";
 
-/// Creates a regex filter for replacing temporary directory paths in snapshots
 pub(crate) fn tempdir_filter(path: impl AsRef<str>) -> String {
     format!(r"{}[\\/]?", regex::escape(path.as_ref()))
 }
 
-/// A test fixture for running ruff CLI tests with temporary directories and files.
-///
-/// This fixture provides:
-/// - Temporary directory management
-/// - File creation utilities
-/// - Proper snapshot filtering for cross-platform compatibility
-/// - Pre-configured ruff command creation
-///
-/// # Example
-///
-/// ```rust,no_run
-/// use crate::common::RuffTestFixture;
-///
-/// let fixture = RuffTestFixture::with_file("ruff.toml", "select = ['E']")?;
-/// let output = fixture.command().args(["check", "."]).output()?;
-/// ```
+#[doc = " A test fixture for running ruff CLI tests with temporary directories and files."]
+#[doc = ""]
+#[doc = " This fixture provides:"]
+#[doc = " - Temporary directory management"]
+#[doc = " - File creation utilities"]
+#[doc = " - Proper snapshot filtering for cross-platform compatibility"]
+#[doc = " - Pre-configured ruff command creation"]
+#[doc = ""]
+#[doc = " # Example"]
+#[doc = ""]
+#[doc = " ```rust,no_run"]
+#[doc = " use crate::common::RuffTestFixture;"]
+#[doc = ""]
+#[doc = " let fixture = RuffTestFixture::with_file(\"ruff.toml\", \"select = ['E']\")?;"]
+#[doc = " let output = fixture.command().args([\"check\", \".\"]).output()?;"]
+#[doc = " ```"]
 pub(crate) struct CliTest {
     _temp_dir: TempDir,
     _settings_scope: SettingsBindDropGuard,
@@ -51,12 +45,6 @@ pub(crate) struct CliTest {
 }
 
 impl CliTest {
-    /// Creates a new test fixture with an empty temporary directory.
-    ///
-    /// This sets up:
-    /// - A temporary directory that's automatically cleaned up
-    /// - Insta snapshot filters for cross-platform path compatibility
-    /// - Environment isolation for consistent test behavior
     pub(crate) fn new() -> Result<Self> {
         Self::with_settings(|_, settings| settings)
     }
@@ -106,25 +94,24 @@ impl CliTest {
         })
     }
 
-    /// Creates a test fixture with a single file.
-    ///
-    /// # Arguments
-    ///
-    /// * `path` - The relative path for the file
-    /// * `content` - The content to write to the file
-    ///
-    /// # Example
-    ///
-    /// ```rust,no_run
-    /// let fixture = RuffTestFixture::with_file("ruff.toml", "select = ['E']")?;
-    /// ```
+    #[doc = " Creates a test fixture with a single file."]
+    #[doc = ""]
+    #[doc = " # Arguments"]
+    #[doc = ""]
+    #[doc = " * `path` - The relative path for the file"]
+    #[doc = " * `content` - The content to write to the file"]
+    #[doc = ""]
+    #[doc = " # Example"]
+    #[doc = ""]
+    #[doc = " ```rust,no_run"]
+    #[doc = " let fixture = RuffTestFixture::with_file(\"ruff.toml\", \"select = ['E']\")?;"]
+    #[doc = " ```"]
     pub(crate) fn with_file(path: impl AsRef<Path>, content: &str) -> Result<Self> {
         let fixture = Self::new()?;
         fixture.write_file(path, content)?;
         Ok(fixture)
     }
 
-    /// Ensures that the parent directory of a path exists.
     fn ensure_parent_directory(path: &Path) -> Result<()> {
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent)
@@ -133,15 +120,6 @@ impl CliTest {
         Ok(())
     }
 
-    /// Writes a file to the test directory.
-    ///
-    /// Parent directories are created automatically if they don't exist.
-    /// Content is dedented to remove common leading whitespace for cleaner test code.
-    ///
-    /// # Arguments
-    ///
-    /// * `path` - The relative path for the file
-    /// * `content` - The content to write to the file
     pub(crate) fn write_file(&self, path: impl AsRef<Path>, content: &str) -> Result<()> {
         let path = path.as_ref();
         let file_path = self.project_dir.join(path);
@@ -155,7 +133,6 @@ impl CliTest {
         Ok(())
     }
 
-    /// Reads a file from the test directory.
     pub(crate) fn read_file(&self, path: impl AsRef<Path>) -> Result<String> {
         let file_path = self.project_dir.join(path);
         fs::read_to_string(&file_path)
@@ -172,17 +149,14 @@ impl CliTest {
         Ok(())
     }
 
-    /// Returns the path to the test directory root.
     pub(crate) fn root(&self) -> &Path {
         &self.project_dir
     }
 
-    /// Returns the path to the crate root.
     pub(crate) fn crate_root() -> &'static Path {
         Path::new(env!("CARGO_MANIFEST_DIR"))
     }
 
-    /// Returns the path to a fixture file inside the crate root.
     #[expect(clippy::unused_self)]
     pub(crate) fn fixture_path(&self, filename: &str) -> PathBuf {
         Self::crate_root()
@@ -192,24 +166,24 @@ impl CliTest {
             .join(filename)
     }
 
-    /// Creates a pre-configured ruff command for testing.
-    ///
-    /// The command is set up with:
-    /// - The correct ruff binary path
-    /// - Working directory set to the test directory
-    /// - Clean environment variables for consistent behavior
-    ///
-    /// You can chain additional arguments and options as needed.
-    ///
-    /// # Example
-    ///
-    /// ```rust,no_run
-    /// let output = fixture
-    ///     .command()
-    ///     .args(["check", "--select", "E"])
-    ///     .arg(".")
-    ///     .output()?;
-    /// ```
+    #[doc = " Creates a pre-configured ruff command for testing."]
+    #[doc = ""]
+    #[doc = " The command is set up with:"]
+    #[doc = " - The correct ruff binary path"]
+    #[doc = " - Working directory set to the test directory"]
+    #[doc = " - Clean environment variables for consistent behavior"]
+    #[doc = ""]
+    #[doc = " You can chain additional arguments and options as needed."]
+    #[doc = ""]
+    #[doc = " # Example"]
+    #[doc = ""]
+    #[doc = " ```rust,no_run"]
+    #[doc = " let output = fixture"]
+    #[doc = "     .command()"]
+    #[doc = "     .args([\"check\", \"--select\", \"E\"])"]
+    #[doc = "     .arg(\".\")"]
+    #[doc = "     .output()?;"]
+    #[doc = " ```"]
     pub(crate) fn command(&self) -> Command {
         let mut command = Command::new(get_cargo_bin(BIN_NAME));
         command.current_dir(&self.project_dir);

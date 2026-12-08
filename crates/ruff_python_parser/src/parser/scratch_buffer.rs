@@ -3,7 +3,6 @@ use std::vec::Drain;
 use drop_bomb::DebugDropBomb;
 use thin_vec::ThinVec;
 
-/// Reusable scratch storage that preserves entries belonging to outer parser frames.
 #[derive(Debug)]
 pub(super) struct ScratchBuffer<T> {
     buffer: Vec<T>,

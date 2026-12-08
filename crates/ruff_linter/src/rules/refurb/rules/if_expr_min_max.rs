@@ -9,36 +9,36 @@ use crate::codes::Category;
 use crate::fix::snippet::SourceCodeSnippet;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for `if` expressions that can be replaced with `min()` or `max()`
-/// calls.
-///
-/// ## Why is this bad?
-/// An `if` expression that selects the lesser or greater of two
-/// sub-expressions can be replaced with a `min()` or `max()` call
-/// respectively. When possible, prefer `min()` and `max()`, as they're more
-/// concise and readable than the equivalent `if` expression.
-///
-/// ## Example
-/// ```python
-/// score1, score2 = 4, 5
-///
-/// highest_score = score1 if score1 > score2 else score2
-/// ```
-///
-/// Use instead:
-/// ```python
-/// score1, score2 = 4, 5
-///
-/// highest_score = max(score2, score1)
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as safe, unless the expression contains comments.
-///
-/// ## References
-/// - [Python documentation: `min`](https://docs.python.org/3/library/functions.html#min)
-/// - [Python documentation: `max`](https://docs.python.org/3/library/functions.html#max)
+#[doc = r#"## What it does
+Checks for `if` expressions that can be replaced with `min()` or `max()`
+calls.
+
+## Why is this bad?
+An `if` expression that selects the lesser or greater of two
+sub-expressions can be replaced with a `min()` or `max()` call
+respectively. When possible, prefer `min()` and `max()`, as they're more
+concise and readable than the equivalent `if` expression.
+
+## Example
+```python
+score1, score2 = 4, 5
+
+highest_score = score1 if score1 > score2 else score2
+```
+
+Use instead:
+```python
+score1, score2 = 4, 5
+
+highest_score = max(score2, score1)
+```
+
+## Fix safety
+This rule's fix is marked as safe, unless the expression contains comments.
+
+## References
+- [Python documentation: `min`](https://docs.python.org/3/library/functions.html#min)
+- [Python documentation: `max`](https://docs.python.org/3/library/functions.html#max)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.5.0", category = Category::Complexity)]
 pub(crate) struct IfExprMinMax {
@@ -85,7 +85,6 @@ impl Violation for IfExprMinMax {
     }
 }
 
-/// FURB136
 pub(crate) fn if_expr_min_max(checker: &Checker, if_exp: &ast::ExprIf) {
     let Expr::Compare(compare) = if_exp.test.as_ref() else {
         return;

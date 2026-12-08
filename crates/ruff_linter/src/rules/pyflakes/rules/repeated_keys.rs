@@ -13,42 +13,42 @@ use crate::fix::snippet::SourceCodeSnippet;
 use crate::registry::Rule;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for dictionary literals that associate multiple values with the
-/// same key.
-///
-/// ## Why is this bad?
-/// Dictionary keys should be unique. If a key is associated with multiple values,
-/// the earlier values will be overwritten. Including multiple values for the
-/// same key in a dictionary literal is likely a mistake.
-///
-/// ## Example
-/// ```python
-/// foo = {
-///     "bar": 1,
-///     "baz": 2,
-///     "baz": 3,
-/// }
-/// foo["baz"]  # 3
-/// ```
-///
-/// Use instead:
-/// ```python
-/// foo = {
-///     "bar": 1,
-///     "baz": 2,
-/// }
-/// foo["baz"]  # 2
-/// ```
-///
-/// ## Fix safety
-///
-/// This rule's fix is marked as unsafe because removing a repeated dictionary key
-/// may delete comments that are attached to the removed key-value pair. This can also change
-/// the program's behavior if the value expressions have side effects.
-///
-/// ## References
-/// - [Python documentation: Dictionaries](https://docs.python.org/3/tutorial/datastructures.html#dictionaries)
+#[doc = r#"## What it does
+Checks for dictionary literals that associate multiple values with the
+same key.
+
+## Why is this bad?
+Dictionary keys should be unique. If a key is associated with multiple values,
+the earlier values will be overwritten. Including multiple values for the
+same key in a dictionary literal is likely a mistake.
+
+## Example
+```python
+foo = {
+    "bar": 1,
+    "baz": 2,
+    "baz": 3,
+}
+foo["baz"]  # 3
+```
+
+Use instead:
+```python
+foo = {
+    "bar": 1,
+    "baz": 2,
+}
+foo["baz"]  # 2
+```
+
+## Fix safety
+
+This rule's fix is marked as unsafe because removing a repeated dictionary key
+may delete comments that are attached to the removed key-value pair. This can also change
+the program's behavior if the value expressions have side effects.
+
+## References
+- [Python documentation: Dictionaries](https://docs.python.org/3/tutorial/datastructures.html#dictionaries)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.30", category = Category::Correctness)]
 pub(crate) struct MultiValueRepeatedKeyLiteral {
@@ -87,41 +87,41 @@ impl Violation for MultiValueRepeatedKeyLiteral {
     }
 }
 
-/// ## What it does
-/// Checks for dictionary keys that are repeated with different values.
-///
-/// ## Why is this bad?
-/// Dictionary keys should be unique. If a key is repeated with a different
-/// value, the first values will be overwritten and the key will correspond to
-/// the last value. This is likely a mistake.
-///
-/// ## Example
-/// ```python
-/// foo = {
-///     bar: 1,
-///     baz: 2,
-///     baz: 3,
-/// }
-/// foo[baz]  # 3
-/// ```
-///
-/// Use instead:
-/// ```python
-/// foo = {
-///     bar: 1,
-///     baz: 2,
-/// }
-/// foo[baz]  # 2
-/// ```
-///
-/// ## Fix safety
-///
-/// This rule's fix is marked as unsafe because removing a repeated dictionary key
-/// may delete comments that are attached to the removed key-value pair. This can also change
-/// the program's behavior if the value expressions have side effects.
-///
-/// ## References
-/// - [Python documentation: Dictionaries](https://docs.python.org/3/tutorial/datastructures.html#dictionaries)
+#[doc = r#"## What it does
+Checks for dictionary keys that are repeated with different values.
+
+## Why is this bad?
+Dictionary keys should be unique. If a key is repeated with a different
+value, the first values will be overwritten and the key will correspond to
+the last value. This is likely a mistake.
+
+## Example
+```python
+foo = {
+    bar: 1,
+    baz: 2,
+    baz: 3,
+}
+foo[baz]  # 3
+```
+
+Use instead:
+```python
+foo = {
+    bar: 1,
+    baz: 2,
+}
+foo[baz]  # 2
+```
+
+## Fix safety
+
+This rule's fix is marked as unsafe because removing a repeated dictionary key
+may delete comments that are attached to the removed key-value pair. This can also change
+the program's behavior if the value expressions have side effects.
+
+## References
+- [Python documentation: Dictionaries](https://docs.python.org/3/tutorial/datastructures.html#dictionaries)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.30", category = Category::Correctness)]
 pub(crate) struct MultiValueRepeatedKeyVariable {
@@ -149,7 +149,6 @@ impl Violation for MultiValueRepeatedKeyVariable {
     }
 }
 
-/// F601, F602
 pub(crate) fn repeated_keys(checker: &Checker, dict: &ast::ExprDict) {
     if dict.len() < 2 {
         return;

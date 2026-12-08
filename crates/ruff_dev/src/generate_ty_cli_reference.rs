@@ -1,4 +1,3 @@
-//! Generate a Markdown-compatible reference for the ty command-line interface.
 use std::cmp::max;
 use std::path::PathBuf;
 

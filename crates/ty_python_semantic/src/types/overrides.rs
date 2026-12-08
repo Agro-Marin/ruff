@@ -1,8 +1,3 @@
-//! Checks relating to invalid method overrides in subclasses,
-//! including (but not limited to) violations of the [Liskov Substitution Principle].
-//!
-//! [Liskov Substitution Principle]: https://en.wikipedia.org/wiki/Liskov_substitution_principle
-
 mod attributes;
 
 use std::cell::LazyCell;
@@ -58,8 +53,6 @@ use ty_python_core::{
     use_def_map,
 };
 
-/// Prohibited `NamedTuple` attributes that cannot be overwritten.
-/// See <https://github.com/python/cpython/blob/main/Lib/typing.py> for the list.
 const PROHIBITED_NAMEDTUPLE_ATTRS: &[&str] = &[
     "__new__",
     "__init__",
@@ -156,12 +149,6 @@ pub(super) fn check_class<'db>(
     }
 }
 
-/// Discover inherited members and select their owners for both kinds of override check.
-///
-/// Source declarations, receiver assignments, and slots supply the names to check. Generated
-/// members can shadow those declarations, so select the owner through member lookup rather
-/// than assuming it is the class where the name was found. Explicit overrides are checked
-/// separately, and a dynamic base prevents selecting a member from later in the MRO.
 fn check_inherited_conflicts<'db>(
     context: &InferContext<'db, '_>,
     class: StaticClassLiteral<'db>,
@@ -275,9 +262,6 @@ fn check_inherited_conflicts<'db>(
     }
 }
 
-/// Collect receiver annotations without inferring the methods that contain them. A method
-/// can read many attributes without declaring any; scan each scope once for declarations.
-/// The callers still check the resolved member's origin, since an annotation may be inactive.
 #[salsa::tracked(returns(deref), heap_size=ruff_memory_usage::heap_size)]
 fn declared_instance_attribute_names<'db>(
     db: &'db dyn Db,
@@ -301,20 +285,20 @@ fn declared_instance_attribute_names<'db>(
     names.into_boxed_slice()
 }
 
-/// Check a source-defined method against the later declarations in the resolved MRO.
-///
-/// Both signatures are bound to the subclass receiver. Conflicts already present in the
-/// selected owner's own hierarchy are suppressed.
-///
-/// ```python
-/// class ReturnsStr:
-///     def method(self) -> str: ...
-///
-/// class ReturnsInt:
-///     def method(self) -> int: ...
-///
-/// class Combined(ReturnsStr, ReturnsInt): ...  # Error
-/// ```
+#[doc = " Check a source-defined method against the later declarations in the resolved MRO."]
+#[doc = ""]
+#[doc = " Both signatures are bound to the subclass receiver. Conflicts already present in the"]
+#[doc = " selected owner's own hierarchy are suppressed."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " class ReturnsStr:"]
+#[doc = "     def method(self) -> str: ..."]
+#[doc = ""]
+#[doc = " class ReturnsInt:"]
+#[doc = "     def method(self) -> int: ..."]
+#[doc = ""]
+#[doc = " class Combined(ReturnsStr, ReturnsInt): ...  # Error"]
+#[doc = " ```"]
 fn check_inherited_method_conflict<'db>(
     context: &InferContext<'db, '_>,
     class: StaticClassLiteral<'db>,
@@ -423,12 +407,6 @@ fn check_inherited_method_conflict<'db>(
     }
 }
 
-/// Resolve the static MRO entries for a supported multiple-inheritance join.
-///
-/// Return `None` for fewer than two known direct bases, invalid or incompatible bases,
-/// or unsupported MRO entries. The returned list excludes the class itself and `object`.
-/// The optional index identifies where the first dynamic base interrupts known lookup:
-/// entries at and beyond it still constrain overrides, but cannot supply the selected member.
 fn inherited_conflict_mro<'db>(
     context: &InferContext<'db, '_>,
     class: StaticClassLiteral<'db>,
@@ -485,8 +463,6 @@ fn inherited_conflict_mro<'db>(
     Some((mro, first_dynamic_base))
 }
 
-/// Source declarations, receiver attributes, and slots in their lookup order. Only a source
-/// declaration can supply the definition for an inherited method diagnostic.
 #[salsa::tracked(returns(ref), cycle_initial=|_, _, _| FxIndexMap::default(), heap_size=ruff_memory_usage::heap_size)]
 fn inherited_member_candidates<'db>(
     db: &'db dyn Db,
@@ -508,11 +484,6 @@ fn inherited_member_candidates<'db>(
     names
 }
 
-/// Names listed by one base that could participate in an override check with another.
-///
-/// A declaration, receiver use, or slot on both bases is enough to retain a name; the normal
-/// check resolves its type for the subclass. When only one base lists the name, use member
-/// lookup on the other because synthesis can introduce an override target or shadow a method.
 #[salsa::tracked(returns(deref), cycle_initial=|_, _, _, _, _| Box::default(), heap_size=ruff_memory_usage::heap_size)]
 fn shared_inherited_names<'db>(
     db: &'db dyn Db,
@@ -531,7 +502,6 @@ fn shared_inherited_names<'db>(
     names.into_boxed_slice()
 }
 
-/// Collect the same candidate names for cached and uncached base pairs.
 fn visit_shared_inherited_names<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -563,7 +533,6 @@ fn visit_shared_inherited_names<'db>(
         .for_each(visit);
 }
 
-/// Returns a source-defined method bound to the class whose MRO is being checked.
 fn source_method_contract<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -586,11 +555,6 @@ fn source_method_contract<'db>(
     Some((MethodDecorator::try_from_fn_type(db, function)?, ty))
 }
 
-/// Returns `true` when this source-level conflict involves a method replaced by `EnumType` during
-/// class creation.
-///
-/// Restricting this to a known enum implementation still allows two ordinary mixins to contribute
-/// conflicting contracts for the same method name.
 fn enum_class_creation_manages_conflict<'db>(
     db: &'db dyn Db,
     class: StaticClassLiteral<'db>,
@@ -625,7 +589,6 @@ fn enum_class_creation_manages_conflict<'db>(
             || contract_owner.is_known(db, KnownClass::Flag))
 }
 
-/// Returns the first inherited `NamedTuple` field in the MRO for `field_name`.
 fn conflicting_named_tuple_field<'db>(
     db: &'db dyn Db,
     named_tuple_bases: &[ClassType<'db>],
@@ -1272,9 +1235,6 @@ fn check_class_declaration<'db>(
     }
 }
 
-/// Look up `__new__` on the class so generated and decorated callables retain `cls`
-/// until they are bound for the override comparison. Hashing ignores instance storage
-/// and binds descriptors on the class, as for implicit calls to `__hash__`.
 fn lookup_override_member<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1295,9 +1255,6 @@ fn lookup_override_member<'db>(
     }
 }
 
-/// Resolve `__new__` descriptors and normalize callable objects before binding the
-/// constructor's implicit `cls`. This consumes a classmethod's bound `cls` or a
-/// callable instance's `__call__` receiver first, as for constructor calls.
 fn bind_new_for_override<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1322,10 +1279,6 @@ fn bind_new_for_override<'db>(
         .to_type(db, env)
 }
 
-/// Returns whether the selected inherited method already violates this ancestor's contract.
-///
-/// The parent can inherit the method without defining an override. Its hierarchy may already
-/// combine conflicting contracts that are absent from the method-defining class's hierarchy.
 fn is_inherited_method_violation<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1379,23 +1332,23 @@ fn is_inherited_method_violation<'db>(
         })
 }
 
-/// Checks whether a method override preserves its superclass method's callable domain.
-///
-/// An explicitly annotated superclass receiver can restrict a method to a subset of subclass
-/// receivers. Bind both methods to that common receiver domain before comparing their signatures.
-///
-/// ```python
-/// from typing import Protocol
-///
-/// class HasValue(Protocol):
-///     value: int
-///
-/// class Mixin:
-///     def method(self: HasValue) -> None: ...
-///
-/// class Sub(Mixin):
-///     def method(self: HasValue) -> None: ...
-/// ```
+#[doc = " Checks whether a method override preserves its superclass method's callable domain."]
+#[doc = ""]
+#[doc = " An explicitly annotated superclass receiver can restrict a method to a subset of subclass"]
+#[doc = " receivers. Bind both methods to that common receiver domain before comparing their signatures."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " from typing import Protocol"]
+#[doc = ""]
+#[doc = " class HasValue(Protocol):"]
+#[doc = "     value: int"]
+#[doc = ""]
+#[doc = " class Mixin:"]
+#[doc = "     def method(self: HasValue) -> None: ..."]
+#[doc = ""]
+#[doc = " class Sub(Mixin):"]
+#[doc = "     def method(self: HasValue) -> None: ..."]
+#[doc = " ```"]
 fn is_assignable_method_override<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1409,26 +1362,26 @@ fn is_assignable_method_override<'db>(
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub(super) enum MethodOverrideViolation {
-    /// A type, arity, or other incompatibility reported by `incompatible-method-override`.
-    ///
-    /// ```python
-    /// class Writer:
-    ///     def write(self, data: str | bytes) -> None: ...
-    ///
-    /// class TextWriter(Writer):
-    ///     def write(self, data: str) -> None: ...
-    /// ```
+    #[doc = " A type, arity, or other incompatibility reported by `incompatible-method-override`."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " class Writer:"]
+    #[doc = "     def write(self, data: str | bytes) -> None: ..."]
+    #[doc = ""]
+    #[doc = " class TextWriter(Writer):"]
+    #[doc = "     def write(self, data: str) -> None: ..."]
+    #[doc = " ```"]
     General,
 
-    /// An otherwise compatible override that drops a base method's keyword name.
-    ///
-    /// ```python
-    /// class Writer:
-    ///     def write(self, data: str) -> None: ...
-    ///
-    /// class LogWriter(Writer):
-    ///     def write(self, message: str) -> None: ...
-    /// ```
+    #[doc = " An otherwise compatible override that drops a base method's keyword name."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " class Writer:"]
+    #[doc = "     def write(self, data: str) -> None: ..."]
+    #[doc = ""]
+    #[doc = " class LogWriter(Writer):"]
+    #[doc = "     def write(self, message: str) -> None: ..."]
+    #[doc = " ```"]
     DroppedKeywordParameter,
 }
 
@@ -1440,8 +1393,6 @@ impl MethodOverrideViolation {
         }
     }
 
-    /// Use the keyword rule only if relaxing the superclass's keyword requirements
-    /// makes the entire override assignable.
     fn classify<'db>(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -1521,17 +1472,13 @@ fn method_override_types<'db>(
     Some((subclass_type, superclass_callable.to_type(db, env)))
 }
 
-/// Whether an attribute declaration is a class variable or an instance variable.
 #[derive(Debug, Clone, Copy, Hash, PartialEq, Eq, get_size2::GetSize)]
 pub(super) enum VariableKind {
-    /// A variable annotated with `ClassVar`.
     Class,
-    /// An instance variable, including an unannotated class-body assignment.
     Instance,
 }
 
 impl VariableKind {
-    /// Returns the wording used for this variable kind in diagnostics.
     const fn description(self) -> &'static str {
         match self {
             VariableKind::Class => "class variable",
@@ -1540,24 +1487,24 @@ impl VariableKind {
     }
 }
 
-/// Returns the variable kind for a superclass member, preserving inherited `ClassVar` declarations
-/// through unannotated class-body assignments.
-///
-/// For example, `Intermediate.x = 1` inherits the pure-class-variable declaration from `Base`, so
-/// `Sub.x: ClassVar[int]` should not be reported as overriding an instance variable:
-///
-/// ```python
-/// from typing import ClassVar
-///
-/// class Base:
-///     x: ClassVar[int]
-///
-/// class Intermediate(Base):
-///     x = 1
-///
-/// class Sub(Intermediate):
-///     x: ClassVar[int] = 2
-/// ```
+#[doc = " Returns the variable kind for a superclass member, preserving inherited `ClassVar` declarations"]
+#[doc = " through unannotated class-body assignments."]
+#[doc = ""]
+#[doc = " For example, `Intermediate.x = 1` inherits the pure-class-variable declaration from `Base`, so"]
+#[doc = " `Sub.x: ClassVar[int]` should not be reported as overriding an instance variable:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " from typing import ClassVar"]
+#[doc = ""]
+#[doc = " class Base:"]
+#[doc = "     x: ClassVar[int]"]
+#[doc = ""]
+#[doc = " class Intermediate(Base):"]
+#[doc = "     x = 1"]
+#[doc = ""]
+#[doc = " class Sub(Intermediate):"]
+#[doc = "     x: ClassVar[int] = 2"]
+#[doc = " ```"]
 #[allow(clippy::needless_pass_by_value)]
 #[salsa::tracked(returns(copy), heap_size=ruff_memory_usage::heap_size)]
 pub(super) fn effective_superclass_variable_kind<'db>(
@@ -1628,29 +1575,29 @@ pub(super) fn effective_superclass_variable_kind<'db>(
     inherited_variable_kind()
 }
 
-/// Salsa-tracked query to check whether any of the definitions of a symbol
-/// in a superclass scope are function definitions.
-///
-/// We need to know this for compatibility with pyright and mypy, neither of which emit an error
-/// on `C.f` here:
-///
-/// ```python
-/// from typing import final
-///
-/// class A:
-///     @final
-///     def f(self) -> None: ...
-///
-/// class B:
-///     f = A.f
-///
-/// class C(B):
-///     def f(self) -> None: ...  # no error here
-/// ```
-///
-/// This is a Salsa-tracked query because it has to look at the AST node for the definition,
-/// which might be in a different Python module. If this weren't a tracked query, we could
-/// introduce cross-module dependencies and over-invalidation.
+#[doc = " Salsa-tracked query to check whether any of the definitions of a symbol"]
+#[doc = " in a superclass scope are function definitions."]
+#[doc = ""]
+#[doc = " We need to know this for compatibility with pyright and mypy, neither of which emit an error"]
+#[doc = " on `C.f` here:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " from typing import final"]
+#[doc = ""]
+#[doc = " class A:"]
+#[doc = "     @final"]
+#[doc = "     def f(self) -> None: ..."]
+#[doc = ""]
+#[doc = " class B:"]
+#[doc = "     f = A.f"]
+#[doc = ""]
+#[doc = " class C(B):"]
+#[doc = "     def f(self) -> None: ...  # no error here"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " This is a Salsa-tracked query because it has to look at the AST node for the definition,"]
+#[doc = " which might be in a different Python module. If this weren't a tracked query, we could"]
+#[doc = " introduce cross-module dependencies and over-invalidation."]
 #[salsa::tracked(returns(copy), heap_size=ruff_memory_usage::heap_size)]
 fn is_function_definition<'db>(
     db: &'db dyn Db,
@@ -1663,7 +1610,6 @@ fn is_function_definition<'db>(
         .any(|definition| definition.kind(db).is_function_def())
 }
 
-/// Returns the variable kind for an attribute if it should participate in `ClassVar` override checks.
 fn variable_kind<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1707,7 +1653,6 @@ fn variable_kind<'db>(
     Some(VariableKind::Instance)
 }
 
-/// Returns the definition to use as the secondary annotation for an overridden symbol.
 fn symbol_definition<'db>(
     db: &'db dyn Db,
     scope: ScopeId<'db>,
@@ -1724,7 +1669,6 @@ fn symbol_definition<'db>(
         })
 }
 
-/// Reports an invalid override between a class variable and an instance variable.
 fn report_invalid_attribute_override<'db>(
     context: &InferContext<'db, '_>,
     member: &Name,
@@ -1784,7 +1728,7 @@ fn is_constructor_like_method(name: &str) -> bool {
 }
 
 bitflags! {
-    /// Bitflags representing which override-related rules have been enabled.
+    #[doc = " Bitflags representing which override-related rules have been enabled."]
     #[derive(Default, Debug, Copy, Clone)]
     struct OverrideRulesConfig: u16 {
         const LISKOV_METHODS = 1 << 0;
@@ -1927,30 +1871,11 @@ fn report_invalid_explicit_override<'db>(
     ));
 }
 
-/// Facts extracted for one local definition of the member under analysis.
 #[derive(Debug)]
 struct LocalOverrideDefinition {
-    /// Range to use as the primary diagnostic location.
-    ///
-    /// This is usually the function name. For an overloaded function, it points to the
-    /// implementation if present, or the first overload otherwise.
     focus_range: FileRange,
-    /// Whether any overload or implementation in this local function has `@override`.
-    ///
-    /// `invalid-explicit-override` treats `@override` as explicit even when it appears on a
-    /// non-focused overload, for example on the first overload in a source file where the
-    /// diagnostic itself points at the implementation.
     any_definition_has_override_decorator: bool,
-    /// Whether the definition selected as the diagnostic target has `@override`.
-    ///
-    /// `missing-override-decorator` uses this instead of `any_definition_has_override_decorator`
-    /// so that a misplaced `@override` on another overload still reports an error on the
-    /// implementation.
     focus_definition_has_override_decorator: bool,
-    /// Span of the `@override` decorator on the focused definition, if present.
-    ///
-    /// This lets `invalid-explicit-override` underline the decorator separately from the function
-    /// name. It is absent when only a non-focused overload has `@override`.
     focus_override_decorator_span: Option<Span>,
 }
 
@@ -1977,7 +1902,6 @@ impl LocalOverrideDefinition {
 #[derive(Debug, Clone, Copy)]
 struct MissingOverrideTarget<'db> {
     superclass: ClassType<'db>,
-    /// The source definition for the overridden superclass member, if one is available.
     definition: Option<Definition<'db>>,
 }
 
@@ -2163,12 +2087,6 @@ impl EnumConstructorMethod {
     }
 }
 
-/// Validates an enum member value against an enum constructor method signature.
-///
-/// The enum metaclass unpacks tuple values as positional arguments to `__new__` and `__init__`,
-/// and passes non-tuple values as a single argument. This function synthesizes
-/// a call with the appropriate arguments and reports a diagnostic
-/// if the call would fail.
 fn check_enum_member_against_constructor_method<'db>(
     context: &InferContext<'db, '_>,
     function: FunctionType<'db>,

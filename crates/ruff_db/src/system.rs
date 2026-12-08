@@ -35,81 +35,30 @@ pub mod walk_directory;
 pub type Result<T> = std::io::Result<T>;
 pub type WhichResult = std::result::Result<SystemPathBuf, WhichError>;
 
-/// The system on which Ruff runs.
-///
-/// Ruff supports running on the CLI, in a language server, and in a browser (WASM). Each of these
-/// host-systems differ in what system operations they support and how they interact with the file system:
-/// * Language server:
-///    * Reading a file's content should take into account that it might have unsaved changes because it's open in the editor.
-///    * Use structured representations for notebooks, making deserializing a notebook from a string unnecessary.
-///    * Use their own file watching infrastructure.
-/// * WASM (Browser):
-///    * There are ways to emulate a file system in WASM but a native memory-filesystem is more efficient.
-///    * Doesn't support a current working directory
-///    * File watching isn't supported.
-///
-/// Abstracting the system also enables tests to use a more efficient in-memory file system.
 pub trait System: Debug + Sync + Send {
-    /// Reads the metadata of the file or directory at `path`.
-    ///
-    /// This function will traverse symbolic links to query information about the destination file.
     fn path_metadata(&self, path: &SystemPath) -> Result<Metadata>;
 
-    /// Returns the canonical, absolute form of a path with all intermediate components normalized
-    /// and symbolic links resolved.
-    ///
-    /// # Errors
-    /// This function will return an error in the following situations, but is not limited to just these cases:
-    /// * `path` does not exist.
-    /// * A non-final component in `path` is not a directory.
-    /// * the symlink target path is not valid Unicode.
-    ///
-    /// ## Windows long-paths
-    /// Unlike `std::fs::canonicalize`, this function does remove UNC prefixes if possible.
-    /// See [dunce::canonicalize] for more information.
     fn canonicalize_path(&self, path: &SystemPath) -> Result<SystemPathBuf>;
 
-    /// Returns `true` if both paths refer to the same file.
     fn is_same_file(&self, first: &SystemPath, second: &SystemPath) -> Result<bool>;
 
-    /// Returns `true` if `path` is known to be open in an editor.
     fn is_file_open(&self, _path: &FilePath) -> bool {
         false
     }
 
-    /// Returns the source type for `path` if known or `None`.
-    ///
-    /// The default is to always return `None`, assuming the system
-    /// has no additional information and that the caller should
-    /// rely on the file extension instead.
-    ///
-    /// This is primarily used for the LSP integration to respect
-    /// the chosen language (or the fact that it is a notebook) in
-    /// the editor.
     fn source_type(&self, path: &SystemPath) -> Option<PySourceType> {
         let _ = path;
         None
     }
 
-    /// Returns the source type for `path` if known or `None`.
-    ///
-    /// The default is to always return `None`, assuming the system
-    /// has no additional information and that the caller should
-    /// rely on the file extension instead.
-    ///
-    /// This is primarily used for the LSP integration to respect
-    /// the chosen language (or the fact that it is a notebook) in
-    /// the editor.
     fn virtual_path_source_type(&self, path: &SystemVirtualPath) -> Option<PySourceType> {
         let _ = path;
 
         None
     }
 
-    /// Find an executable binary's path by name.
     fn which(&self, binary_name: &str) -> WhichResult;
 
-    /// Runs `command` and captures its standard output and standard error.
     fn run_command(&self, command: Command) -> Result<Output> {
         let Some(executor) = self.command_executor() else {
             return Err(std::io::Error::new(
@@ -121,110 +70,53 @@ pub trait System: Debug + Sync + Send {
         executor.execute(command)
     }
 
-    /// Returns the system's command executor, if it supports running commands.
     fn command_executor(&self) -> Option<&dyn CommandExecutor> {
         None
     }
 
-    /// Reads the content of the file at `path` into a [`String`].
     fn read_to_string(&self, path: &SystemPath) -> Result<String>;
 
-    /// Reads the content of the file at `path` as a Notebook.
-    ///
-    /// This method optimizes for the case where the system holds a structured representation of a [`Notebook`],
-    /// allowing to skip the notebook deserialization. Systems that don't use a structured
-    /// representation fall-back to deserializing the notebook from a string.
     fn read_to_notebook(&self, path: &SystemPath) -> std::result::Result<Notebook, NotebookError>;
 
-    /// Reads the content of the virtual file at `path` into a [`String`].
     fn read_virtual_path_to_string(&self, path: &SystemVirtualPath) -> Result<String>;
 
-    /// Reads the content of the virtual file at `path` as a [`Notebook`].
     fn read_virtual_path_to_notebook(
         &self,
         path: &SystemVirtualPath,
     ) -> std::result::Result<Notebook, NotebookError>;
 
-    /// Returns `true` if `path` exists.
     fn path_exists(&self, path: &SystemPath) -> bool {
         self.path_metadata(path).is_ok()
     }
 
-    /// Returns `true` if `path` exists and is a directory.
     fn is_directory(&self, path: &SystemPath) -> bool {
         self.path_metadata(path)
             .is_ok_and(|metadata| metadata.file_type.is_directory())
     }
 
-    /// Returns `true` if `path` exists and is a file.
     fn is_file(&self, path: &SystemPath) -> bool {
         self.path_metadata(path)
             .is_ok_and(|metadata| metadata.file_type.is_file())
     }
 
-    /// Returns the current working directory
     fn current_directory(&self) -> &SystemPath;
 
-    /// Returns the directory path where user configurations are stored.
-    ///
-    /// Returns `None` if no such convention exists for the system.
     fn user_config_directory(&self) -> Option<SystemPathBuf>;
 
-    /// Returns the directory path where cached files are stored.
-    ///
-    /// Returns `None` if no such convention exists for the system.
     fn cache_dir(&self) -> Option<SystemPathBuf>;
 
-    /// Iterate over the contents of the directory at `path`.
-    ///
-    /// The returned iterator must have the following properties:
-    /// - It only iterates over the top level of the directory,
-    ///   i.e., it does not recurse into subdirectories.
-    /// - It skips the current and parent directories (`.` and `..`
-    ///   respectively).
-    /// - The iterator yields `std::io::Result<DirEntry>` instances.
-    ///   For each instance, an `Err` variant may signify that the path
-    ///   of the entry was not valid UTF8, in which case it should be an
-    ///   [`std::io::Error`] with the ErrorKind set to
-    ///   [`std::io::ErrorKind::InvalidData`] and the payload set to a
-    ///   [`camino::FromPathBufError`]. It may also indicate that
-    ///   "some sort of intermittent IO error occurred during iteration"
-    ///   (language taken from the [`std::fs::read_dir`] documentation).
-    ///
-    /// # Errors
-    /// Returns an error:
-    /// - if `path` does not exist in the system,
-    /// - if `path` does not point to a directory,
-    /// - if the process does not have sufficient permissions to
-    ///   view the contents of the directory at `path`
-    /// - May also return an error in some other situations as well.
     fn read_directory<'a>(
         &'a self,
         path: &SystemPath,
     ) -> Result<Box<dyn Iterator<Item = Result<DirectoryEntry>> + 'a>>;
 
-    /// Recursively walks the content of `path`.
-    ///
-    /// It is allowed to pass a `path` that points to a file. In this case, the walker
-    /// yields a single entry for that file.
     fn walk_directory(&self, path: &SystemPath) -> WalkDirectoryBuilder;
 
-    /// Fetches the environment variable `key` from the current process.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`std::env::VarError::NotPresent`] if:
-    /// - The variable is not set.
-    /// - The variable's name contains an equal sign or NUL (`'='` or `'\0'`).
-    ///
-    /// Returns [`std::env::VarError::NotUnicode`] if the variable's value is not valid
-    /// Unicode.
     fn env_var(&self, name: &str) -> std::result::Result<String, std::env::VarError> {
         let _ = name;
         Err(std::env::VarError::NotPresent)
     }
 
-    /// Returns a handle to a [`WritableSystem`] if this system is writable.
     fn as_writable(&self) -> Option<&dyn WritableSystem>;
 
     fn as_any(&self) -> &dyn std::any::Any;
@@ -234,30 +126,19 @@ pub trait System: Debug + Sync + Send {
     fn dyn_clone(&self) -> Box<dyn System>;
 }
 
-/// System trait for non-readonly systems.
 pub trait WritableSystem: System {
-    /// Creates a file at the given path.
-    ///
-    /// Returns an error if the file already exists.
     fn create_new_file(&self, path: &SystemPath) -> Result<()>;
 
-    /// Writes the given content to the file at the given path.
     fn write_file(&self, path: &SystemPath, content: &str) -> Result<()> {
         self.write_file_bytes(path, content.as_bytes())
     }
 
-    /// Writes the given content to the file at the given path.
     fn write_file_bytes(&self, path: &SystemPath, content: &[u8]) -> Result<()>;
 
-    /// Removes the file at the given path.
     fn remove_file(&self, path: &SystemPath) -> Result<()>;
 
-    /// Creates a directory at `path` as well as any intermediate directories.
     fn create_directory_all(&self, path: &SystemPath) -> Result<()>;
 
-    /// Reads the provided file from the system cache, or creates the file if necessary.
-    ///
-    /// Returns `Ok(None)` if the system does not expose a suitable cache directory.
     fn get_or_cache(
         &self,
         path: &SystemPath,
@@ -385,16 +266,12 @@ pub fn file_time_now() -> FileTime {
 
 #[derive(Copy, Clone, Eq, PartialEq, Debug)]
 pub enum WhichError {
-    /// An executable binary with that name was not found
     CannotFindBinaryPath,
 
-    /// There was nowhere to search and the provided name wasn't an absolute path
     CannotGetCurrentDirAndPathListEmpty,
 
-    /// Failed to canonicalize the path found
     CannotCanonicalize,
 
-    /// The executable exists but its path contains non UTF8 characters.
     NonUtf8Path,
 }
 

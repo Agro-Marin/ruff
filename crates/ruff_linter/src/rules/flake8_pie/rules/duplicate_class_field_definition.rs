@@ -10,31 +10,31 @@ use crate::codes::Category;
 use crate::fix;
 use crate::{AlwaysFixableViolation, Fix};
 
-/// ## What it does
-/// Checks for duplicate field definitions in classes.
-///
-/// ## Why is this bad?
-/// Defining a field multiple times in a class body is redundant and likely a
-/// mistake.
-///
-/// ## Example
-/// ```python
-/// class Person:
-///     name = Tom
-///     ...
-///     name = Ben
-/// ```
-///
-/// Use instead:
-/// ```python
-/// class Person:
-///     name = Tom
-///     ...
-/// ```
-///
-/// ## Fix safety
-/// This fix is always marked as unsafe since we cannot know
-/// for certain which assignment was intended.
+#[doc = r#"## What it does
+Checks for duplicate field definitions in classes.
+
+## Why is this bad?
+Defining a field multiple times in a class body is redundant and likely a
+mistake.
+
+## Example
+```python
+class Person:
+    name = Tom
+    ...
+    name = Ben
+```
+
+Use instead:
+```python
+class Person:
+    name = Tom
+    ...
+```
+
+## Fix safety
+This fix is always marked as unsafe since we cannot know
+for certain which assignment was intended."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.208", category = Category::Correctness)]
 pub(crate) struct DuplicateClassFieldDefinition {
@@ -54,7 +54,6 @@ impl AlwaysFixableViolation for DuplicateClassFieldDefinition {
     }
 }
 
-/// PIE794
 pub(crate) fn duplicate_class_field_definition(checker: &Checker, body: &[Stmt]) {
     let mut seen_targets: FxHashSet<&str> = FxHashSet::default();
     for stmt in body {

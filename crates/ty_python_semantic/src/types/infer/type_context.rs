@@ -5,27 +5,14 @@ use crate::types::generics::Specialization;
 use crate::types::{DynamicType, KnownClass, Type};
 use crate::{Db, ProgramEnvironment};
 
-/// The kind of type context constraint being provided.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) enum TypeContextKind {
-    /// A concrete expected type, whether explicitly declared, or inferred through previous assignments.
     Expected {
-        /// Whether the type context should provide a solver preference in the case that the
-        /// declared and inferred solutions are mutually assignable.
         prefer: bool,
     },
 
-    /// A constraint originating from inference evidence.
-    ///
-    /// During generic call inference, constraints inferred from call arguments are provided as
-    /// type context for subsequent inference attempts during fixpoint iteration.
     Inferred,
 
-    /// The declared upper bound of a type variable.
-    ///
-    /// Note that unlike a declared type, the upper bound of a type variable acts only as a validity
-    /// constraint, and does not provide a preferred specialization. A validity constraint is also not
-    /// used to solve otherwise unconstrained type variables.
     Validity,
 }
 
@@ -35,11 +22,6 @@ impl TypeContextKind {
     }
 }
 
-/// The type context for a given expression, e.g., the type annotation
-/// in an annotated assignment.
-///
-/// Knowing the outer type context when inferring an expression can enable
-/// more precise inference results, aka "bidirectional type inference".
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) struct TypeContext<'db> {
     expected_type: Option<Type<'db>>,
@@ -98,8 +80,6 @@ impl<'db> TypeContext<'db> {
         }
     }
 
-    /// If the expected type is a specialized instance of the given `KnownClass`, returns the
-    /// specialization.
     pub(super) fn known_specialization(
         &self,
         db: &'db dyn Db,
@@ -123,7 +103,6 @@ impl<'db> TypeContext<'db> {
             .is_some_and(|ty| ty.is_typealias_special_form())
     }
 
-    /// If the expected type is a union, returns the target elements that it can be narrowed to.
     pub(super) fn narrow_targets(
         &self,
         db: &'db dyn Db,

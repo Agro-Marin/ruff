@@ -12,14 +12,9 @@ use crate::types::{ClassLiteral, KnownClass, Truthiness, Type, UnionType};
 use ty_python_core::definition::Definition;
 use ty_python_core::{place_table, use_def_map};
 
-/// A literal value. See [`LiteralValueTypeKind`] for details.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 pub struct LiteralValueType<'db>(LiteralValueTypeInner<'db>);
 
-/// Each variant carries a [`LiteralFlags`] byte alongside its payload.
-/// Because the flags byte fits into the padding between the enum discriminant
-/// (1 byte) and the 4-byte-aligned payload, the overall size of this enum
-/// stays at 12 bytes, the same as the original flagless representation.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 enum LiteralValueTypeInner<'db> {
     Int(IntLiteralType, LiteralFlags),
@@ -31,10 +26,10 @@ enum LiteralValueTypeInner<'db> {
 }
 
 bitflags! {
-    /// Bit-packed flags for promotability and recursive-definition status.
-    ///
-    /// Stored in each [`LiteralValueTypeInner`] variant, fitting into the
-    /// discriminant's padding so that the enum size is unchanged.
+    #[doc = " Bit-packed flags for promotability and recursive-definition status."]
+    #[doc = ""]
+    #[doc = " Stored in each [`LiteralValueTypeInner`] variant, fitting into the"]
+    #[doc = " discriminant's padding so that the enum size is unchanged."]
     #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
     struct LiteralFlags: u8 {
         const PROMOTABLE = 1 << 0;
@@ -77,18 +72,11 @@ impl LiteralFlags {
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) enum LiteralValueTypeKind<'db> {
-    /// An integer literal
     Int(IntLiteralType),
-    /// A boolean literal, either `True` or `False`.
     Bool(bool),
-    /// A string literal whose value is known
     String(StringLiteralType<'db>),
-    /// A singleton type that represents a specific enum member
     Enum(EnumLiteralType<'db>),
-    /// A string known to originate only from literal values, but whose value is not known,
-    /// unlike `String` above.
     LiteralString,
-    /// A bytes literal
     Bytes(BytesLiteralType<'db>),
 }
 
@@ -136,7 +124,6 @@ impl<'db> LiteralValueType<'db> {
         self.flags().recursively_defined()
     }
 
-    /// Creates a literal value that may be promoted.
     pub(crate) fn promotable(kind: impl Into<LiteralValueTypeKind<'db>>) -> LiteralValueType<'db> {
         let flags = LiteralFlags::new(true, RecursivelyDefined::No);
         Self(match kind.into() {
@@ -149,7 +136,6 @@ impl<'db> LiteralValueType<'db> {
         })
     }
 
-    /// Creates a literal value that should not be promoted.
     pub(crate) fn unpromotable(
         kind: impl Into<LiteralValueTypeKind<'db>>,
     ) -> LiteralValueType<'db> {
@@ -164,13 +150,11 @@ impl<'db> LiteralValueType<'db> {
         })
     }
 
-    /// Returns the unpromotable form of this literal value.
     #[must_use]
     pub(crate) fn to_unpromotable(self) -> Self {
         self.map_flags(|f| f.with_promotable(false))
     }
 
-    /// Returns `true` if this literal value should be eagerly promoted to its instance type.
     pub(crate) fn is_promotable(self) -> bool {
         self.flags().is_promotable()
     }
@@ -186,7 +170,6 @@ impl<'db> LiteralValueType<'db> {
         }
     }
 
-    /// Returns whether these literal types are known to have no value in common.
     pub(super) fn is_disjoint_from(self, db: &'db dyn Db, other: Self) -> bool {
         match (self.kind(), other.kind()) {
             (LiteralValueTypeKind::String(_), LiteralValueTypeKind::LiteralString)
@@ -373,7 +356,6 @@ pub struct StringLiteralType<'db> {
 impl get_size2::GetSize for StringLiteralType<'_> {}
 
 impl<'db> StringLiteralType<'db> {
-    /// The length of the string, as would be returned by Python's `len()`.
     pub(crate) fn python_len(self, db: &'db dyn Db) -> usize {
         self.value(db).chars().count()
     }
@@ -393,21 +375,19 @@ impl<'db> BytesLiteralType<'db> {
     }
 }
 
-/// A singleton type corresponding to a specific enum member.
-///
-/// For the enum variant `Answer.YES` of the enum below, this type would store
-/// a reference to `Answer` in `enum_class` and the name "YES" in `name`.
-/// ```py
-/// class Answer(Enum):
-///     NO = 0
-///     YES = 1
-/// ```
+#[doc = " A singleton type corresponding to a specific enum member."]
+#[doc = ""]
+#[doc = " For the enum variant `Answer.YES` of the enum below, this type would store"]
+#[doc = " a reference to `Answer` in `enum_class` and the name \"YES\" in `name`."]
+#[doc = " ```py"]
+#[doc = " class Answer(Enum):"]
+#[doc = "     NO = 0"]
+#[doc = "     YES = 1"]
+#[doc = " ```"]
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 pub struct EnumLiteralType<'db> {
-    /// The enum class this literal belongs to.
     #[returns(copy)]
     pub(crate) enum_class_literal: EnumClassLiteral<'db>,
-    /// The name of the enum member
     #[returns(ref)]
     pub(crate) name: Name,
 }
@@ -447,7 +427,6 @@ pub(super) enum LiteralComparisonKind {
     Identity,
 }
 
-/// Two unions of builtin literal values whose Cartesian product is expensive to compare.
 #[derive(Clone, Copy)]
 pub(super) struct WideLiteralComparison<'db> {
     left: &'db [Type<'db>],
@@ -483,11 +462,6 @@ impl<'db> WideLiteralComparison<'db> {
         .then_some(Self { left, right })
     }
 
-    /// Determine whether the operands can compare equal without visiting every pair.
-    ///
-    /// A lexicographic tuple comparison reaches later elements only if the preceding ones
-    /// can compare equal. Preserving disjointness here avoids checking an unreachable
-    /// comparison between later elements.
     pub(super) fn truthiness(self, db: &'db dyn Db, kind: LiteralComparisonKind) -> Truthiness {
         if self.matching_literals(db, kind).next().is_some() {
             Truthiness::Ambiguous
@@ -546,8 +520,6 @@ impl<'db> WideLiteralComparison<'db> {
         }
     }
 
-    /// Check operator support once per pair of builtin classes. Their methods accept the same
-    /// operand types for every literal value, even when the result depends on those values.
     pub(super) fn widened_operands(
         self,
         db: &'db dyn Db,
@@ -571,9 +543,6 @@ impl<'db> WideLiteralComparison<'db> {
         )
     }
 
-    /// Disjoint operands produce `Some(Type::Never)`. Applying a nonempty constraint
-    /// intersects it with the original operand. When the shared literals would form a
-    /// large product, narrow to their builtin classes.
     pub(super) fn positive_constraint(
         self,
         db: &'db dyn Db,

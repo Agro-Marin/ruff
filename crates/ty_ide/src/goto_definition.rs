@@ -6,12 +6,6 @@ use ruff_text_size::{Ranged, TextSize};
 use ty_python_core::ProgramFile;
 use ty_python_semantic::{ImportAliasResolution, SemanticModel};
 
-/// Navigate to the definition of a symbol.
-///
-/// A "definition" is the actual implementation of a symbol, potentially in a source file
-/// rather than a stub file. This differs from "declaration" which may navigate to stub files.
-/// When possible, this function will map from stub file declarations to their corresponding
-/// source file implementations using the `StubMapper`.
 pub fn goto_definition(
     db: &dyn Db,
     file: ProgramFile<'_>,
@@ -378,10 +372,6 @@ def outer(items):
         ");
     }
 
-    /// goto-definition on a module should go to the .py not the .pyi
-    ///
-    /// TODO: this currently doesn't work right! This is especially surprising
-    /// because [`goto_definition_stub_map_module_ref`] works fine.
     #[test]
     fn goto_definition_stub_map_module_import() {
         let test = CursorTest::builder()
@@ -420,7 +410,6 @@ def my_function(): ...
         ");
     }
 
-    /// goto-definition on a module ref should go to the .py not the .pyi
     #[test]
     fn goto_definition_stub_map_module_ref() {
         let test = CursorTest::builder()
@@ -460,7 +449,6 @@ def my_function(): ...
         ");
     }
 
-    /// goto-definition on a function call should go to the .py not the .pyi
     #[test]
     fn goto_definition_stub_map_function() {
         let test = CursorTest::builder()
@@ -540,7 +528,6 @@ def bar() -> None:
         ");
     }
 
-    /// goto-definition on a function definition in a .pyi should go to the .py
     #[test]
     fn goto_definition_stub_map_function_def() {
         let test = CursorTest::builder()
@@ -578,11 +565,6 @@ def other_function(): ...
         ");
     }
 
-    /// goto-definition on a function that's redefined many times in the impl .py
-    ///
-    /// Currently this yields all instances. There's an argument for only yielding
-    /// the final one since that's the one "exported" but, this is consistent for
-    /// how we do file-local goto-definition.
     #[test]
     fn goto_definition_stub_map_function_redefine() {
         let test = CursorTest::builder()
@@ -641,7 +623,6 @@ def other_function(): ...
         "#);
     }
 
-    /// goto-definition on a class ref go to the .py not the .pyi
     #[test]
     fn goto_definition_stub_map_class_ref() {
         let test = CursorTest::builder()
@@ -690,7 +671,6 @@ class MyOtherClass:
         ");
     }
 
-    /// goto-definition on a class def in a .pyi should go to the .py
     #[test]
     fn goto_definition_stub_map_class_def() {
         let test = CursorTest::builder()
@@ -732,7 +712,6 @@ class MyOtherClass:
         ");
     }
 
-    /// goto-definition on a class init should go to the .py not the .pyi
     #[test]
     fn goto_definition_stub_map_class_init() {
         let test = CursorTest::builder()
@@ -781,7 +760,6 @@ class MyOtherClass:
         ");
     }
 
-    /// goto-definition on a class method should go to the .py not the .pyi
     #[test]
     fn goto_definition_stub_map_class_method() {
         let test = CursorTest::builder()
@@ -834,7 +812,6 @@ class MyOtherClass:
         ");
     }
 
-    /// goto-definition on a class attribute should go to the .py not the .pyi
     #[test]
     fn goto_definition_stub_map_class_attribute() {
         let test = CursorTest::builder()
@@ -876,7 +853,6 @@ class MyClass:
         "#);
     }
 
-    /// goto-definition on a module-level variable should go to the .py not the .pyi
     #[test]
     fn goto_definition_stub_map_module_variable() {
         let test = CursorTest::builder()
@@ -915,7 +891,6 @@ COUNT: int
         ");
     }
 
-    /// goto-definition on a class function should go to the .py not the .pyi
     #[test]
     fn goto_definition_stub_map_class_function() {
         let test = CursorTest::builder()
@@ -967,7 +942,6 @@ class MyOtherClass:
         ");
     }
 
-    /// goto-definition on a class import should go to the .py not the .pyi
     #[test]
     fn goto_definition_stub_map_class_import() {
         let test = CursorTest::builder()
@@ -1005,9 +979,6 @@ class MyClass: ...
         ");
     }
 
-    /// goto-definition on a nested call using a keyword arg where both funcs have that arg name
-    ///
-    /// In this case they ultimately have different signatures.
     #[test]
     fn goto_definition_nested_keyword_arg1() {
         let test = CursorTest::builder()
@@ -1037,9 +1008,6 @@ my_func(my_other_func(ab=5, y=2), 0)
         ");
     }
 
-    /// goto-definition on a nested call using a keyword arg where both funcs have that arg name
-    ///
-    /// In this case they ultimately have different signatures.
     #[test]
     fn goto_definition_nested_keyword_arg2() {
         let test = CursorTest::builder()
@@ -1069,9 +1037,6 @@ my_func(my_other_func(a<CURSOR>b=5, y=2), 0)
         ");
     }
 
-    /// goto-definition on a nested call using a keyword arg where both funcs have that arg name
-    ///
-    /// In this case they have identical signatures.
     #[test]
     fn goto_definition_nested_keyword_arg3() {
         let test = CursorTest::builder()
@@ -1101,9 +1066,6 @@ my_func(my_other_func(ab=5, y=2), 0)
         ");
     }
 
-    /// goto-definition on a nested call using a keyword arg where both funcs have that arg name
-    ///
-    /// In this case they have identical signatures.
     #[test]
     fn goto_definition_nested_keyword_arg4() {
         let test = CursorTest::builder()
@@ -1597,7 +1559,6 @@ a = Test()
         ");
     }
 
-    /// We jump to the `__invert__` definition here even though its signature is incorrect.
     #[test]
     fn goto_definition_unary_operator_with_bad_dunder_definition() {
         let test = CursorTest::builder()
@@ -1748,9 +1709,6 @@ a = Test()
         ");
     }
 
-    /// If `__bool__` is defined incorrectly, `not` does not fallback to `__len__`.
-    /// Instead, we jump to the `__bool__` definition as usual.
-    /// The fallback only occurs if `__bool__` is not defined at all.
     #[test]
     fn goto_definition_unary_not_with_bad_dunder_bool_and_dunder_len() {
         let test = CursorTest::builder()
@@ -1782,10 +1740,6 @@ a = Test()
         ");
     }
 
-    /// Same as for unary operators that only use a single dunder,
-    /// we still jump to `__len__` for `not` goto-definition even if
-    /// the `__len__` signature is incorrect (but only if there is no
-    /// `__bool__` definition).
     #[test]
     fn goto_definition_unary_not_with_no_dunder_bool_and_bad_dunder_len() {
         let test = CursorTest::builder()
@@ -1881,9 +1835,6 @@ a: complex<CURSOR> = 3.14
         ");
     }
 
-    /// Regression test for <https://github.com/astral-sh/ty/issues/1451>.
-    /// We must ensure we respect re-import convention for stub files for
-    /// imports in builtins.pyi.
     #[test]
     fn goto_definition_unimported_symbol_imported_in_builtins() {
         let test = CursorTest::builder()
@@ -1898,7 +1849,6 @@ Traceb<CURSOR>ackType
         assert_snapshot!(test.goto_definition(), @"No goto target found");
     }
 
-    /// goto-definition on a class init opening parenthesis should go to constructor
     #[test]
     fn goto_definition_class_init_parenthesis_opening() {
         let test = CursorTest::builder()
@@ -1927,7 +1877,6 @@ x = MyClass<CURSOR>()
         ");
     }
 
-    /// goto-definition on a class init closing parenthesis should go to constructor
     #[test]
     fn goto_definition_class_init_parenthesis_closing() {
         let test = CursorTest::builder()
@@ -1956,9 +1905,6 @@ x = MyClass(<CURSOR>)
         ");
     }
 
-    /// goto-definition on a class init closing parenthesis
-    /// when there is an argument is somewhat ambiguous, and
-    /// so doesn't find any defs.
     #[test]
     fn goto_definition_class_init_parenthesis_ambiguous_closing() {
         let test = CursorTest::builder()
@@ -1976,9 +1922,6 @@ x = MyClass(0<CURSOR>)
         assert_snapshot!(test.goto_definition(), @"No goto target found");
     }
 
-    /// goto-definition on a class init closing parenthesis when there
-    /// is an argument with its own definition is somewhat ambiguous,
-    /// and but we currently go to the definition of the argument.
     #[test]
     fn goto_definition_class_init_parenthesis_ambiguous_argument_closing() {
         let test = CursorTest::builder()
@@ -2012,7 +1955,6 @@ x = MyClass(foo<CURSOR>)
         );
     }
 
-    /// goto-definition on a class init parenthesis includes `__new__`
     #[test]
     fn goto_definition_class_init_parenthesis_includes_new() {
         let test = CursorTest::builder()
@@ -2046,7 +1988,6 @@ x = MyClass<CURSOR>()
         ");
     }
 
-    /// goto-definition on a dynamic class literal (created via `type()`)
     #[test]
     fn goto_definition_dynamic_class_literal() {
         let test = CursorTest::builder()
@@ -2074,11 +2015,6 @@ x = DynCla<CURSOR>ss()
         "#);
     }
 
-    /// goto-definition on a dynamic class literal (created via `type()`)
-    /// when on the opening parenthesis.
-    ///
-    /// Unlike when the cursor is on the `DynClass` name itself, this
-    /// will report the constructor method as the definition.
     #[test]
     fn goto_definition_dynamic_class_literal_parenthesis() {
         let test = CursorTest::builder()
@@ -2106,7 +2042,6 @@ x = DynClass<CURSOR>()
         ");
     }
 
-    /// goto-definition on a dangling dynamic class literal (not assigned to a variable)
     #[test]
     fn goto_definition_dangling_dynamic_class_literal() {
         let test = CursorTest::builder()
@@ -2122,7 +2057,6 @@ class Foo(type("Ba<CURSOR>r", (), {})):
         assert_snapshot!(test.goto_definition(), @"No goto target found");
     }
 
-    /// goto-definition on a dynamic namedtuple class literal (created via `collections.namedtuple()`)
     #[test]
     fn goto_definition_dynamic_namedtuple_literal() {
         let test = CursorTest::builder()
@@ -2152,13 +2086,6 @@ p = Poi<CURSOR>nt(1, 2)
         "#);
     }
 
-    /// goto-definition on a dynamic namedtuple class literal via opening parenthesis.
-    ///
-    /// At time of writing (2026-02-04), goto-def doesn't report
-    /// any possible constructor methods for this case. But normally,
-    /// clicking on an opening parenthesis only goes to constructor
-    /// methods. So this tests that even in that case, we still go
-    /// to the actual definition.
     #[test]
     fn goto_definition_dynamic_namedtuple_literal_parenthesis() {
         let test = CursorTest::builder()
@@ -2301,7 +2228,6 @@ p = Point<CURSOR>(1, 2)
         ");
     }
 
-    /// Goto-definition works when accessing type attributes on class objects.
     #[test]
     fn goto_definition_for_type_attributes_on_class_objects() {
         let test = CursorTest::builder()
@@ -2329,7 +2255,6 @@ p = Point<CURSOR>(1, 2)
         ");
     }
 
-    /// Goto-definition performs lookups on the metaclass when attributes are not found.
     #[test]
     fn goto_definition_performs_lookups_on_metaclass() {
         let test = CursorTest::builder()
@@ -2359,7 +2284,6 @@ p = Point<CURSOR>(1, 2)
         ");
     }
 
-    /// Goto-definition does not look up instance members on the metaclass.
     #[test]
     fn goto_definition_on_members_of_class_instances() {
         let test = CursorTest::builder()
@@ -2378,9 +2302,6 @@ p = Point<CURSOR>(1, 2)
         assert_snapshot!(test.goto_definition(), @"No goto target found");
     }
 
-    /// Check that we don't fall into infinite recursion when e.g.
-    /// looking up attributes on the metaclass of `type`
-    /// (`type` is its own metaclass)
     #[test]
     fn goto_definition_on_builtins_dot_type_itself_unresolved() {
         let test = CursorTest::builder()
@@ -2390,9 +2311,6 @@ p = Point<CURSOR>(1, 2)
         assert_snapshot!(test.goto_definition(), @"No goto target found");
     }
 
-    /// Check that we don't fall into infinite recursion when e.g.
-    /// looking up attributes on the metaclass of `type`
-    /// (`type` is its own metaclass)
     #[test]
     fn goto_definition_on_builtins_dot_type_itself_resolved() {
         let test = CursorTest::builder()
@@ -2413,7 +2331,6 @@ p = Point<CURSOR>(1, 2)
         ");
     }
 
-    /// Go-to-definition should not point to while-loop header definitions.
     #[test]
     fn goto_definition_does_not_point_to_while_loop_header() {
         let test = CursorTest::builder()
@@ -2737,7 +2654,6 @@ DC(g<CURSOR>=1)
         ");
     }
 
-    /// Go-to-definition should not point to for-loop header definitions.
     #[test]
     fn goto_definition_does_not_point_to_for_loop_header() {
         let test = CursorTest::builder()
@@ -2766,7 +2682,6 @@ for x in range(10):
         ");
     }
 
-    /// Go-to-definition on `super()` should not lookup on the super class itself
     #[test]
     fn goto_definition_does_not_lookup_on_bound_super() {
         let test = CursorTest::builder()
@@ -2798,7 +2713,6 @@ class Bar(Foo):
         ");
     }
 
-    /// Go-to-definition should resolve to the parent class
     #[test]
     fn goto_definition_resolves_super_for_generic_class() {
         let test = CursorTest::builder()

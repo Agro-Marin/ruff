@@ -10,13 +10,10 @@ use std::ops::Deref;
 use strum::IntoEnumIterator;
 use thiserror::Error;
 
-/// A `pyproject.toml` as specified in PEP 517.
 #[derive(Deserialize, Serialize, Debug, Default, Clone, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub struct PyProject {
-    /// PEP 621-compliant project metadata.
     pub project: Option<Project>,
-    /// Tool-specific metadata.
     pub tool: Option<Tool>,
 }
 
@@ -52,20 +49,11 @@ impl PyProject {
     }
 }
 
-/// PEP 621 project metadata (`project`).
-///
-/// See <https://packaging.python.org/en/latest/specifications/pyproject-toml>.
 #[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub struct Project {
-    /// The name of the project
-    ///
-    /// Note: Intentionally option to be more permissive during deserialization.
-    /// `PackageMetadata::from_pyproject` reports missing names.
     pub(crate) name: Option<RangedValue<PackageName>>,
-    /// The version of the project
     pub(crate) version: Option<RangedValue<Version>>,
-    /// The Python versions this project is compatible with.
     pub(crate) requires_python: Option<RangedValue<VersionSpecifiers>>,
 }
 
@@ -130,7 +118,6 @@ pub enum ResolveRequiresPythonError {
 }
 
 impl ResolveRequiresPythonError {
-    /// Returns the error without its optional recovery guidance.
     pub(crate) fn message(&self) -> String {
         match self {
             Self::TooLargeMajor(version) => {
@@ -152,7 +139,6 @@ impl ResolveRequiresPythonError {
         }
     }
 
-    /// Returns guidance for fixing the invalid Python requirement, when available.
     pub(crate) fn hint(&self) -> Option<&'static str> {
         match self {
             Self::NoLowerBound(_) => Some(
@@ -184,17 +170,10 @@ pub struct Tool {
     pub ty: Option<Options>,
 }
 
-/// The normalized name of a package.
-///
-/// Converts the name to lowercase and collapses runs of `-`, `_`, and `.` down to a single `-`.
-/// For example, `---`, `.`, and `__` are all converted to a single `-`.
-///
-/// See: <https://packaging.python.org/en/latest/specifications/name-normalization/>
 #[derive(Debug, Default, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 pub struct PackageName(String);
 
 impl PackageName {
-    /// Create a validated, normalized package name.
     fn new(name: String) -> Result<Self, InvalidPackageNameError> {
         if name.is_empty() {
             return Err(InvalidPackageNameError::Empty);
@@ -246,7 +225,6 @@ impl PackageName {
         Ok(Self(normalized))
     }
 
-    /// Returns the underlying package name.
     fn as_str(&self) -> &str {
         &self.0
     }

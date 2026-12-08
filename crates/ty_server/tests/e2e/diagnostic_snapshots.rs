@@ -1,5 +1,3 @@
-//! Condensed diagnostic reports for language-server test assertions.
-
 use lsp_types::{
     DiagnosticSeverity, DocumentDiagnosticReport, FullDocumentDiagnosticReport, Message,
     WorkspaceDiagnosticReport, WorkspaceDocumentDiagnosticReport,
@@ -7,7 +5,6 @@ use lsp_types::{
 
 use crate::pull_diagnostics::sort_workspace_diagnostic_response;
 
-/// Formats a document report as diagnostic ranges, severities, and messages.
 pub(crate) fn condensed_document_diagnostic_snapshot(report: DocumentDiagnosticReport) -> String {
     match report {
         DocumentDiagnosticReport::RelatedFullDocumentDiagnosticReport(full) => {
@@ -20,13 +17,6 @@ pub(crate) fn condensed_document_diagnostic_snapshot(report: DocumentDiagnosticR
     }
 }
 
-/// A helper routine for creating a snapshot for a collection of
-/// workspace diagnostics.
-///
-/// We mostly use this in our workspace folder tests to check that the
-/// LSP is correctly recognizing and reporting diagnostics for each
-/// workspace folder. This isn't really meant to test the diagnostics
-/// themselves, hence the condensed output.
 pub(crate) fn condensed_workspace_diagnostic_snapshot(
     mut report: WorkspaceDiagnosticReport,
 ) -> String {

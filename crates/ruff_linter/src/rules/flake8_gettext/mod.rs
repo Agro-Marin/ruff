@@ -1,4 +1,3 @@
-//! Rules from [flake8-gettext](https://pypi.org/project/flake8-gettext/).
 use crate::checkers::ast::Checker;
 use crate::preview::is_plural_ngettext_check_enabled;
 use ruff_python_ast::name::Name;
@@ -8,7 +7,6 @@ use ruff_python_semantic::Modules;
 pub(crate) mod rules;
 pub mod settings;
 
-/// Returns true if the function call is ngettext
 pub(crate) fn is_ngettext_call(checker: &Checker, func: &Expr) -> bool {
     if !is_plural_ngettext_check_enabled(checker.settings()) {
         return false;
@@ -26,7 +24,6 @@ pub(crate) fn is_ngettext_call(checker: &Checker, func: &Expr) -> bool {
         .is_some_and(|qualified_name| matches!(qualified_name.segments(), [.., "ngettext"]))
 }
 
-/// Returns true if the [`Expr`] is an internationalization function call.
 pub(crate) fn is_gettext_func_call(
     checker: &Checker,
     func: &Expr,

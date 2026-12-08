@@ -10,33 +10,33 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for loop control variables that override the loop iterable.
-///
-/// ## Why is this bad?
-/// Loop control variables should not override the loop iterable, as this can
-/// lead to confusing behavior.
-///
-/// Instead, use a distinct variable name for any loop control variables.
-///
-/// ## Example
-/// ```python
-/// items = [1, 2, 3]
-///
-/// for items in items:
-///     print(items)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// items = [1, 2, 3]
-///
-/// for item in items:
-///     print(item)
-/// ```
-///
-/// ## References
-/// - [Python documentation: The `for` statement](https://docs.python.org/3/reference/compound_stmts.html#the-for-statement)
+#[doc = r#"## What it does
+Checks for loop control variables that override the loop iterable.
+
+## Why is this bad?
+Loop control variables should not override the loop iterable, as this can
+lead to confusing behavior.
+
+Instead, use a distinct variable name for any loop control variables.
+
+## Example
+```python
+items = [1, 2, 3]
+
+for items in items:
+    print(items)
+```
+
+Use instead:
+```python
+items = [1, 2, 3]
+
+for item in items:
+    print(item)
+```
+
+## References
+- [Python documentation: The `for` statement](https://docs.python.org/3/reference/compound_stmts.html#the-for-statement)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.121", category = Category::Suspicious)]
 pub(crate) struct LoopVariableOverridesIterator {
@@ -51,7 +51,6 @@ impl Violation for LoopVariableOverridesIterator {
     }
 }
 
-/// B020
 pub(crate) fn loop_variable_overrides_iterator(checker: &Checker, target: &Expr, iter: &Expr) {
     let target_names = {
         let mut target_finder = NameFinder::default();

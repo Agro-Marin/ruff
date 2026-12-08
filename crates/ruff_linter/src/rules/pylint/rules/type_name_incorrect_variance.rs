@@ -10,39 +10,39 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::pylint::helpers::type_param_name;
 
-/// ## What it does
-/// Checks for type names that do not match the variance of their associated
-/// type parameter.
-///
-/// ## Why is this bad?
-/// [PEP 484] recommends the use of the `_co` and `_contra` suffixes for
-/// covariant and contravariant type parameters, respectively (while invariant
-/// type parameters should not have any such suffix).
-///
-/// ## Example
-/// ```python
-/// from typing import TypeVar
-///
-/// T = TypeVar("T", covariant=True)
-/// U = TypeVar("U", contravariant=True)
-/// V_co = TypeVar("V_co")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from typing import TypeVar
-///
-/// T_co = TypeVar("T_co", covariant=True)
-/// U_contra = TypeVar("U_contra", contravariant=True)
-/// V = TypeVar("V")
-/// ```
-///
-/// ## References
-/// - [Python documentation: `typing` — Support for type hints](https://docs.python.org/3/library/typing.html)
-/// - [PEP 483 – The Theory of Type Hints: Covariance and Contravariance](https://peps.python.org/pep-0483/#covariance-and-contravariance)
-/// - [PEP 484 – Type Hints: Covariance and contravariance](https://peps.python.org/pep-0484/#covariance-and-contravariance)
-///
-/// [PEP 484]: https://peps.python.org/pep-0484/
+#[doc = r#"## What it does
+Checks for type names that do not match the variance of their associated
+type parameter.
+
+## Why is this bad?
+[PEP 484] recommends the use of the `_co` and `_contra` suffixes for
+covariant and contravariant type parameters, respectively (while invariant
+type parameters should not have any such suffix).
+
+## Example
+```python
+from typing import TypeVar
+
+T = TypeVar("T", covariant=True)
+U = TypeVar("U", contravariant=True)
+V_co = TypeVar("V_co")
+```
+
+Use instead:
+```python
+from typing import TypeVar
+
+T_co = TypeVar("T_co", covariant=True)
+U_contra = TypeVar("U_contra", contravariant=True)
+V = TypeVar("V")
+```
+
+## References
+- [Python documentation: `typing` — Support for type hints](https://docs.python.org/3/library/typing.html)
+- [PEP 483 – The Theory of Type Hints: Covariance and Contravariance](https://peps.python.org/pep-0483/#covariance-and-contravariance)
+- [PEP 484 – Type Hints: Covariance and contravariance](https://peps.python.org/pep-0484/#covariance-and-contravariance)
+
+[PEP 484]: https://peps.python.org/pep-0484/"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.278", category = Category::Style)]
 pub(crate) struct TypeNameIncorrectVariance {
@@ -67,7 +67,6 @@ impl Violation for TypeNameIncorrectVariance {
     }
 }
 
-/// PLC0105
 pub(crate) fn type_name_incorrect_variance(checker: &Checker, value: &Expr) {
     if !checker.semantic().seen_typing() {
         return;
@@ -140,7 +139,6 @@ pub(crate) fn type_name_incorrect_variance(checker: &Checker, value: &Expr) {
     );
 }
 
-/// Returns `true` if the parameter name does not match its type variance.
 fn mismatch(param_name: &str, covariant: Option<&Expr>, contravariant: Option<&Expr>) -> bool {
     if param_name.ends_with("_co") {
         covariant.is_none_or(|covariant| !is_const_true(covariant))
@@ -151,7 +149,6 @@ fn mismatch(param_name: &str, covariant: Option<&Expr>, contravariant: Option<&E
     }
 }
 
-/// Return the variance of the type parameter.
 fn variance(covariant: Option<&Expr>, contravariant: Option<&Expr>) -> VarVariance {
     match (
         covariant.map(is_const_true),

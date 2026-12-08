@@ -12,25 +12,25 @@ use crate::codes::Category;
 use crate::directives::{TodoComment, TodoDirective, TodoDirectiveKind};
 use crate::{AlwaysFixableViolation, Edit, Fix, Violation};
 
-/// ## What it does
-/// Checks that a TODO comment is labelled with "TODO".
-///
-/// ## Why is this bad?
-/// Ambiguous tags reduce code visibility and can lead to dangling TODOs.
-/// For example, if a comment is tagged with "FIXME" rather than "TODO", it may
-/// be overlooked by future readers.
-///
-/// Note that this rule will only flag "FIXME" and "XXX" tags as incorrect.
-///
-/// ## Example
-/// ```python
-/// # FIXME(ruff): this should get fixed!
-/// ```
-///
-/// Use instead:
-/// ```python
-/// # TODO(ruff): this is now fixed!
-/// ```
+#[doc = r#"## What it does
+Checks that a TODO comment is labelled with "TODO".
+
+## Why is this bad?
+Ambiguous tags reduce code visibility and can lead to dangling TODOs.
+For example, if a comment is tagged with "FIXME" rather than "TODO", it may
+be overlooked by future readers.
+
+Note that this rule will only flag "FIXME" and "XXX" tags as incorrect.
+
+## Example
+```python
+# FIXME(ruff): this should get fixed!
+```
+
+Use instead:
+```python
+# TODO(ruff): this is now fixed!
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.269", category = Category::Pedantic)]
 pub(crate) struct InvalidTodoTag {
@@ -45,23 +45,23 @@ impl Violation for InvalidTodoTag {
     }
 }
 
-/// ## What it does
-/// Checks that a TODO comment includes an author.
-///
-/// ## Why is this bad?
-/// Including an author on a TODO provides future readers with context around
-/// the issue. While the TODO author is not always considered responsible for
-/// fixing the issue, they are typically the individual with the most context.
-///
-/// ## Example
-/// ```python
-/// # TODO: should assign an author here
-/// ```
-///
-/// Use instead
-/// ```python
-/// # TODO(charlie): now an author is assigned
-/// ```
+#[doc = r#"## What it does
+Checks that a TODO comment includes an author.
+
+## Why is this bad?
+Including an author on a TODO provides future readers with context around
+the issue. While the TODO author is not always considered responsible for
+fixing the issue, they are typically the individual with the most context.
+
+## Example
+```python
+# TODO: should assign an author here
+```
+
+Use instead
+```python
+# TODO(charlie): now an author is assigned
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.269", category = Category::Pedantic)]
 pub(crate) struct MissingTodoAuthor;
@@ -74,36 +74,36 @@ impl Violation for MissingTodoAuthor {
     }
 }
 
-/// ## What it does
-/// Checks that a TODO comment is associated with a link to a relevant issue
-/// or ticket.
-///
-/// ## Why is this bad?
-/// Including an issue link near a TODO makes it easier for resolvers
-/// to get context around the issue.
-///
-/// ## Example
-/// ```python
-/// # TODO: this link has no issue
-/// ```
-///
-/// Use one of these instead:
-/// ```python
-/// # TODO(charlie): this comment has an issue link
-/// # https://github.com/astral-sh/ruff/issues/3870
-///
-/// # TODO(charlie): this comment has a 3-digit issue code
-/// # 003
-///
-/// # TODO(charlie): https://github.com/astral-sh/ruff/issues/3870
-/// # this comment has an issue link
-///
-/// # TODO(charlie): #003 this comment has a 3-digit issue code
-/// # with leading character `#`
-///
-/// # TODO(charlie): this comment has an issue code (matches the regex `[A-Z]+\-?\d+`)
-/// # SIXCHR-003
-/// ```
+#[doc = r#"## What it does
+Checks that a TODO comment is associated with a link to a relevant issue
+or ticket.
+
+## Why is this bad?
+Including an issue link near a TODO makes it easier for resolvers
+to get context around the issue.
+
+## Example
+```python
+# TODO: this link has no issue
+```
+
+Use one of these instead:
+```python
+# TODO(charlie): this comment has an issue link
+# https://github.com/astral-sh/ruff/issues/3870
+
+# TODO(charlie): this comment has a 3-digit issue code
+# 003
+
+# TODO(charlie): https://github.com/astral-sh/ruff/issues/3870
+# this comment has an issue link
+
+# TODO(charlie): #003 this comment has a 3-digit issue code
+# with leading character `#`
+
+# TODO(charlie): this comment has an issue code (matches the regex `[A-Z]+\-?\d+`)
+# SIXCHR-003
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.269", category = Category::Pedantic)]
 pub(crate) struct MissingTodoLink;
@@ -115,25 +115,25 @@ impl Violation for MissingTodoLink {
     }
 }
 
-/// ## What it does
-/// Checks that a "TODO" tag is followed by a colon.
-///
-/// ## Why is this bad?
-/// "TODO" tags are typically followed by a parenthesized author name, a colon,
-/// a space, and a description of the issue, in that order.
-///
-/// Deviating from this pattern can lead to inconsistent and non-idiomatic
-/// comments.
-///
-/// ## Example
-/// ```python
-/// # TODO(charlie) fix this colon
-/// ```
-///
-/// Used instead:
-/// ```python
-/// # TODO(charlie): colon fixed
-/// ```
+#[doc = r#"## What it does
+Checks that a "TODO" tag is followed by a colon.
+
+## Why is this bad?
+"TODO" tags are typically followed by a parenthesized author name, a colon,
+a space, and a description of the issue, in that order.
+
+Deviating from this pattern can lead to inconsistent and non-idiomatic
+comments.
+
+## Example
+```python
+# TODO(charlie) fix this colon
+```
+
+Used instead:
+```python
+# TODO(charlie): colon fixed
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.269", category = Category::Pedantic)]
 pub(crate) struct MissingTodoColon;
@@ -145,23 +145,23 @@ impl Violation for MissingTodoColon {
     }
 }
 
-/// ## What it does
-/// Checks that a "TODO" tag contains a description of the issue following the
-/// tag itself.
-///
-/// ## Why is this bad?
-/// TODO comments should include a description of the issue to provide context
-/// for future readers.
-///
-/// ## Example
-/// ```python
-/// # TODO(charlie)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// # TODO(charlie): fix some issue
-/// ```
+#[doc = r#"## What it does
+Checks that a "TODO" tag contains a description of the issue following the
+tag itself.
+
+## Why is this bad?
+TODO comments should include a description of the issue to provide context
+for future readers.
+
+## Example
+```python
+# TODO(charlie)
+```
+
+Use instead:
+```python
+# TODO(charlie): fix some issue
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.269", category = Category::Pedantic)]
 pub(crate) struct MissingTodoDescription;
@@ -173,23 +173,23 @@ impl Violation for MissingTodoDescription {
     }
 }
 
-/// ## What it does
-/// Checks that a "TODO" tag is properly capitalized (i.e., that the tag is
-/// uppercase).
-///
-/// ## Why is this bad?
-/// Capitalizing the "TODO" in a TODO comment is a convention that makes it
-/// easier for future readers to identify TODOs.
-///
-/// ## Example
-/// ```python
-/// # todo(charlie): capitalize this
-/// ```
-///
-/// Use instead:
-/// ```python
-/// # TODO(charlie): this is capitalized
-/// ```
+#[doc = r#"## What it does
+Checks that a "TODO" tag is properly capitalized (i.e., that the tag is
+uppercase).
+
+## Why is this bad?
+Capitalizing the "TODO" in a TODO comment is a convention that makes it
+easier for future readers to identify TODOs.
+
+## Example
+```python
+# todo(charlie): capitalize this
+```
+
+Use instead:
+```python
+# TODO(charlie): this is capitalized
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.269", category = Category::Pedantic)]
 pub(crate) struct InvalidTodoCapitalization {
@@ -209,25 +209,25 @@ impl AlwaysFixableViolation for InvalidTodoCapitalization {
     }
 }
 
-/// ## What it does
-/// Checks that the colon after a "TODO" tag is followed by a space.
-///
-/// ## Why is this bad?
-/// "TODO" tags are typically followed by a parenthesized author name, a colon,
-/// a space, and a description of the issue, in that order.
-///
-/// Deviating from this pattern can lead to inconsistent and non-idiomatic
-/// comments.
-///
-/// ## Example
-/// ```python
-/// # TODO(charlie):fix this
-/// ```
-///
-/// Use instead:
-/// ```python
-/// # TODO(charlie): fix this
-/// ```
+#[doc = r#"## What it does
+Checks that the colon after a "TODO" tag is followed by a space.
+
+## Why is this bad?
+"TODO" tags are typically followed by a parenthesized author name, a colon,
+a space, and a description of the issue, in that order.
+
+Deviating from this pattern can lead to inconsistent and non-idiomatic
+comments.
+
+## Example
+```python
+# TODO(charlie):fix this
+```
+
+Use instead:
+```python
+# TODO(charlie): fix this
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.269", category = Category::Pedantic)]
 pub(crate) struct MissingSpaceAfterTodoColon;
@@ -312,7 +312,6 @@ pub(crate) fn todos(
     }
 }
 
-/// Check that the directive itself is valid. This function modifies `diagnostics` in-place.
 fn directive_errors(context: &LintContext, directive: &TodoDirective) {
     if directive.content == "TODO" {
         return;
@@ -340,7 +339,6 @@ fn directive_errors(context: &LintContext, directive: &TodoDirective) {
     }
 }
 
-/// Checks for "static" errors in the comment: missing colon, missing author, etc.
 fn static_errors(
     context: &LintContext,
     comment: &str,

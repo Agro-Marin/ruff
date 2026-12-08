@@ -11,33 +11,33 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::tryceratops::helpers::LoggerCandidateVisitor;
 
-/// ## What it does
-/// Checks for excessive logging of exception objects.
-///
-/// ## Why is this bad?
-/// When logging exceptions via `logging.exception`, the exception object
-/// is logged automatically. Including the exception object in the log
-/// message is redundant and can lead to excessive logging.
-///
-/// ## Example
-/// ```python
-/// try:
-///     ...
-/// except ValueError as e:
-///     logger.exception(f"Found an error: {e}")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// try:
-///     ...
-/// except ValueError:
-///     logger.exception("Found an error")
-/// ```
-///
-/// ## Options
-///
-/// - `lint.logger-objects`
+#[doc = r#"## What it does
+Checks for excessive logging of exception objects.
+
+## Why is this bad?
+When logging exceptions via `logging.exception`, the exception object
+is logged automatically. Including the exception object in the log
+message is redundant and can lead to excessive logging.
+
+## Example
+```python
+try:
+    ...
+except ValueError as e:
+    logger.exception(f"Found an error: {e}")
+```
+
+Use instead:
+```python
+try:
+    ...
+except ValueError:
+    logger.exception("Found an error")
+```
+
+## Options
+
+- `lint.logger-objects`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.250", category = Category::Complexity)]
 pub(crate) struct VerboseLogMessage;
@@ -49,7 +49,6 @@ impl Violation for VerboseLogMessage {
     }
 }
 
-/// TRY401
 pub(crate) fn verbose_log_message(checker: &Checker, handlers: &[ExceptHandler]) {
     for handler in handlers {
         let ExceptHandler::ExceptHandler(ast::ExceptHandlerExceptHandler { body, .. }) = handler;

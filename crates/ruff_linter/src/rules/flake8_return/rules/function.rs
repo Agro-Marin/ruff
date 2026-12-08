@@ -27,41 +27,41 @@ use crate::rules::flake8_return::branch::Branch;
 use crate::rules::flake8_return::helpers::result_exists;
 use crate::rules::flake8_return::visitor::{ReturnVisitor, Stack};
 
-/// ## What it does
-/// Checks for the presence of a `return None` statement when `None` is the only
-/// possible return value.
-///
-/// ## Why is this bad?
-/// Python implicitly assumes `return None` if an explicit `return` value is
-/// omitted. Therefore, explicitly returning `None` is redundant and should be
-/// avoided when it is the only possible `return` value across all code paths
-/// in a given function.
-///
-/// ## Example
-/// ```python
-/// def foo(bar):
-///     if not bar:
-///         return
-///     return None
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def foo(bar):
-///     if not bar:
-///         return
-///     return
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe for cases in which comments would be
-/// dropped from the `return` statement.
-///
-/// ## Options
-///
-/// This rule ignores functions marked as properties.
-///
-/// - `lint.pydocstyle.property-decorators`
+#[doc = r#"## What it does
+Checks for the presence of a `return None` statement when `None` is the only
+possible return value.
+
+## Why is this bad?
+Python implicitly assumes `return None` if an explicit `return` value is
+omitted. Therefore, explicitly returning `None` is redundant and should be
+avoided when it is the only possible `return` value across all code paths
+in a given function.
+
+## Example
+```python
+def foo(bar):
+    if not bar:
+        return
+    return None
+```
+
+Use instead:
+```python
+def foo(bar):
+    if not bar:
+        return
+    return
+```
+
+## Fix safety
+This rule's fix is marked as unsafe for cases in which comments would be
+dropped from the `return` statement.
+
+## Options
+
+This rule ignores functions marked as properties.
+
+- `lint.pydocstyle.property-decorators`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.154", category = Category::Style)]
 pub(crate) struct UnnecessaryReturnNone;
@@ -78,32 +78,32 @@ impl AlwaysFixableViolation for UnnecessaryReturnNone {
     }
 }
 
-/// ## What it does
-/// Checks for the presence of a `return` statement with no explicit value,
-/// for functions that return non-`None` values elsewhere.
-///
-/// ## Why is this bad?
-/// Including a `return` statement with no explicit value can cause confusion
-/// when other `return` statements in the function return non-`None` values.
-/// Python implicitly assumes return `None` if no other return value is present.
-/// Adding an explicit `return None` can make the code more readable by clarifying
-/// intent.
-///
-/// ## Example
-/// ```python
-/// def foo(bar):
-///     if not bar:
-///         return
-///     return 1
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def foo(bar):
-///     if not bar:
-///         return None
-///     return 1
-/// ```
+#[doc = r#"## What it does
+Checks for the presence of a `return` statement with no explicit value,
+for functions that return non-`None` values elsewhere.
+
+## Why is this bad?
+Including a `return` statement with no explicit value can cause confusion
+when other `return` statements in the function return non-`None` values.
+Python implicitly assumes return `None` if no other return value is present.
+Adding an explicit `return None` can make the code more readable by clarifying
+intent.
+
+## Example
+```python
+def foo(bar):
+    if not bar:
+        return
+    return 1
+```
+
+Use instead:
+```python
+def foo(bar):
+    if not bar:
+        return None
+    return 1
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.154", category = Category::Pedantic)]
 pub(crate) struct ImplicitReturnValue;
@@ -119,30 +119,30 @@ impl AlwaysFixableViolation for ImplicitReturnValue {
     }
 }
 
-/// ## What it does
-/// Checks for missing explicit `return` statements at the end of functions
-/// that can return non-`None` values.
-///
-/// ## Why is this bad?
-/// The lack of an explicit `return` statement at the end of a function that
-/// can return non-`None` values can cause confusion. Python implicitly returns
-/// `None` if no other return value is present. Adding an explicit
-/// `return None` can make the code more readable by clarifying intent.
-///
-/// ## Example
-/// ```python
-/// def foo(bar):
-///     if not bar:
-///         return 1
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def foo(bar):
-///     if not bar:
-///         return 1
-///     return None
-/// ```
+#[doc = r#"## What it does
+Checks for missing explicit `return` statements at the end of functions
+that can return non-`None` values.
+
+## Why is this bad?
+The lack of an explicit `return` statement at the end of a function that
+can return non-`None` values can cause confusion. Python implicitly returns
+`None` if no other return value is present. Adding an explicit
+`return None` can make the code more readable by clarifying intent.
+
+## Example
+```python
+def foo(bar):
+    if not bar:
+        return 1
+```
+
+Use instead:
+```python
+def foo(bar):
+    if not bar:
+        return 1
+    return None
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.154", category = Category::Pedantic)]
 pub(crate) struct ImplicitReturn;
@@ -159,26 +159,26 @@ impl AlwaysFixableViolation for ImplicitReturn {
     }
 }
 
-/// ## What it does
-/// Checks for variable assignments that immediately precede a `return` of the
-/// assigned variable.
-///
-/// ## Why is this bad?
-/// The variable assignment is not necessary, as the value can be returned
-/// directly.
-///
-/// ## Example
-/// ```python
-/// def foo():
-///     bar = 1
-///     return bar
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def foo():
-///     return 1
-/// ```
+#[doc = r#"## What it does
+Checks for variable assignments that immediately precede a `return` of the
+assigned variable.
+
+## Why is this bad?
+The variable assignment is not necessary, as the value can be returned
+directly.
+
+## Example
+```python
+def foo():
+    bar = 1
+    return bar
+```
+
+Use instead:
+```python
+def foo():
+    return 1
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.154", category = Category::Pedantic)]
 pub(crate) struct UnnecessaryAssign {
@@ -197,31 +197,31 @@ impl AlwaysFixableViolation for UnnecessaryAssign {
     }
 }
 
-/// ## What it does
-/// Checks for `else` statements with a `return` statement in the preceding
-/// `if` block.
-///
-/// ## Why is this bad?
-/// The `else` statement is not needed as the `return` statement will always
-/// break out of the enclosing function. Removing the `else` will reduce
-/// nesting and make the code more readable.
-///
-/// ## Example
-/// ```python
-/// def foo(bar, baz):
-///     if bar:
-///         return 1
-///     else:
-///         return baz
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def foo(bar, baz):
-///     if bar:
-///         return 1
-///     return baz
-/// ```
+#[doc = r#"## What it does
+Checks for `else` statements with a `return` statement in the preceding
+`if` block.
+
+## Why is this bad?
+The `else` statement is not needed as the `return` statement will always
+break out of the enclosing function. Removing the `else` will reduce
+nesting and make the code more readable.
+
+## Example
+```python
+def foo(bar, baz):
+    if bar:
+        return 1
+    else:
+        return baz
+```
+
+Use instead:
+```python
+def foo(bar, baz):
+    if bar:
+        return 1
+    return baz
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.154", category = Category::Pedantic)]
 pub(crate) struct SuperfluousElseReturn {
@@ -242,31 +242,31 @@ impl Violation for SuperfluousElseReturn {
     }
 }
 
-/// ## What it does
-/// Checks for `else` statements with a `raise` statement in the preceding `if`
-/// block.
-///
-/// ## Why is this bad?
-/// The `else` statement is not needed as the `raise` statement will always
-/// break out of the current scope. Removing the `else` will reduce nesting
-/// and make the code more readable.
-///
-/// ## Example
-/// ```python
-/// def foo(bar, baz):
-///     if bar == "Specific Error":
-///         raise Exception(bar)
-///     else:
-///         raise Exception(baz)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def foo(bar, baz):
-///     if bar == "Specific Error":
-///         raise Exception(bar)
-///     raise Exception(baz)
-/// ```
+#[doc = r#"## What it does
+Checks for `else` statements with a `raise` statement in the preceding `if`
+block.
+
+## Why is this bad?
+The `else` statement is not needed as the `raise` statement will always
+break out of the current scope. Removing the `else` will reduce nesting
+and make the code more readable.
+
+## Example
+```python
+def foo(bar, baz):
+    if bar == "Specific Error":
+        raise Exception(bar)
+    else:
+        raise Exception(baz)
+```
+
+Use instead:
+```python
+def foo(bar, baz):
+    if bar == "Specific Error":
+        raise Exception(bar)
+    raise Exception(baz)
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.154", category = Category::Pedantic)]
 pub(crate) struct SuperfluousElseRaise {
@@ -287,33 +287,33 @@ impl Violation for SuperfluousElseRaise {
     }
 }
 
-/// ## What it does
-/// Checks for `else` statements with a `continue` statement in the preceding
-/// `if` block.
-///
-/// ## Why is this bad?
-/// The `else` statement is not needed, as the `continue` statement will always
-/// continue onto the next iteration of a loop. Removing the `else` will reduce
-/// nesting and make the code more readable.
-///
-/// ## Example
-/// ```python
-/// def foo(bar, baz):
-///     for i in bar:
-///         if i < baz:
-///             continue
-///         else:
-///             x = 0
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def foo(bar, baz):
-///     for i in bar:
-///         if i < baz:
-///             continue
-///         x = 0
-/// ```
+#[doc = r#"## What it does
+Checks for `else` statements with a `continue` statement in the preceding
+`if` block.
+
+## Why is this bad?
+The `else` statement is not needed, as the `continue` statement will always
+continue onto the next iteration of a loop. Removing the `else` will reduce
+nesting and make the code more readable.
+
+## Example
+```python
+def foo(bar, baz):
+    for i in bar:
+        if i < baz:
+            continue
+        else:
+            x = 0
+```
+
+Use instead:
+```python
+def foo(bar, baz):
+    for i in bar:
+        if i < baz:
+            continue
+        x = 0
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.154", category = Category::Pedantic)]
 pub(crate) struct SuperfluousElseContinue {
@@ -334,33 +334,33 @@ impl Violation for SuperfluousElseContinue {
     }
 }
 
-/// ## What it does
-/// Checks for `else` statements with a `break` statement in the preceding `if`
-/// block.
-///
-/// ## Why is this bad?
-/// The `else` statement is not needed, as the `break` statement will always
-/// break out of the loop. Removing the `else` will reduce nesting and make the
-/// code more readable.
-///
-/// ## Example
-/// ```python
-/// def foo(bar, baz):
-///     for i in bar:
-///         if i > baz:
-///             break
-///         else:
-///             x = 0
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def foo(bar, baz):
-///     for i in bar:
-///         if i > baz:
-///             break
-///         x = 0
-/// ```
+#[doc = r#"## What it does
+Checks for `else` statements with a `break` statement in the preceding `if`
+block.
+
+## Why is this bad?
+The `else` statement is not needed, as the `break` statement will always
+break out of the loop. Removing the `else` will reduce nesting and make the
+code more readable.
+
+## Example
+```python
+def foo(bar, baz):
+    for i in bar:
+        if i > baz:
+            break
+        else:
+            x = 0
+```
+
+Use instead:
+```python
+def foo(bar, baz):
+    for i in bar:
+        if i > baz:
+            break
+        x = 0
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.154", category = Category::Pedantic)]
 pub(crate) struct SuperfluousElseBreak {
@@ -381,7 +381,6 @@ impl Violation for SuperfluousElseBreak {
     }
 }
 
-/// RET501
 fn unnecessary_return_none(checker: &Checker, decorator_list: &[Decorator], stack: &Stack) {
     for stmt in &stack.returns {
         let Some(expr) = stmt.value.as_deref() else {
@@ -412,7 +411,6 @@ fn unnecessary_return_none(checker: &Checker, decorator_list: &[Decorator], stac
     }
 }
 
-/// RET502
 fn implicit_return_value(checker: &Checker, stack: &Stack) {
     for stmt in &stack.returns {
         if stmt.value.is_some() {
@@ -426,7 +424,6 @@ fn implicit_return_value(checker: &Checker, stack: &Stack) {
     }
 }
 
-/// Return `true` if the `func` appears to be non-returning.
 fn is_noreturn_func(func: &Expr, semantic: &SemanticModel) -> bool {
     if semantic
         .resolve_qualified_name(func)
@@ -541,14 +538,12 @@ fn has_implicit_return(checker: &Checker, stmt: &Stmt) -> bool {
     }
 }
 
-/// RET503
 fn implicit_return(checker: &Checker, function_def: &ast::StmtFunctionDef, stmt: &Stmt) {
     if has_implicit_return(checker, stmt) {
         add_return_none(checker, stmt, function_def.range());
     }
 }
 
-/// RET504
 pub(crate) fn unnecessary_assign(checker: &Checker, function_stmt: &Stmt) {
     let Stmt::FunctionDef(function_def) = function_stmt else {
         return;
@@ -666,7 +661,6 @@ pub(crate) fn unnecessary_assign(checker: &Checker, function_stmt: &Stmt) {
     }
 }
 
-/// RET505, RET506, RET507, RET508
 fn superfluous_else_node(
     checker: &Checker,
     if_elif_body: &[Stmt],
@@ -699,7 +693,6 @@ fn superfluous_else_node(
     false
 }
 
-/// RET505, RET506, RET507, RET508
 fn superfluous_elif_else(checker: &Checker, stack: &Stack) {
     for (if_elif_body, elif_else) in &stack.elifs_elses {
         superfluous_else_node(checker, if_elif_body, elif_else);
@@ -735,8 +728,6 @@ fn create_stack<'a>(
     Some(stack)
 }
 
-/// Run all checks from the `flake8-return` plugin, but `RET504` which is ran
-/// after the semantic model is fully built.
 pub(crate) fn function(checker: &Checker, function_def: &ast::StmtFunctionDef) {
     let ast::StmtFunctionDef {
         decorator_list,
@@ -781,7 +772,6 @@ pub(crate) fn function(checker: &Checker, function_def: &ast::StmtFunctionDef) {
     }
 }
 
-/// Generate a [`Fix`] to remove an `else` or `elif` clause.
 fn remove_else(checker: &Checker, elif_else: &ElifElseClause) -> Result<Fix> {
     let locator = checker.locator();
     let indexer = checker.indexer();

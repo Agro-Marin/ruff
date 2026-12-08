@@ -13,35 +13,35 @@ use crate::Violation;
 use crate::checkers::ast::LintContext;
 use crate::codes::Category;
 
-/// ## What it does
-/// Check for `type: ignore` annotations that suppress all type warnings, as
-/// opposed to targeting specific type warnings.
-///
-/// ## Why is this bad?
-/// Suppressing all warnings can hide issues in the code.
-///
-/// Blanket `type: ignore` annotations are also more difficult to interpret and
-/// maintain, as the annotation does not clarify which warnings are intended
-/// to be suppressed.
-///
-/// ## Example
-/// ```python
-/// from foo import secrets  # type: ignore
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from foo import secrets  # type: ignore[attr-defined]
-/// ```
-///
-/// ## References
-/// Mypy supports a [built-in setting](https://mypy.readthedocs.io/en/stable/error_code_list2.html#check-that-type-ignore-include-an-error-code-ignore-without-code)
-/// to enforce that all `type: ignore` annotations include an error code, akin
-/// to enabling this rule:
-/// ```toml
-/// [tool.mypy]
-/// enable_error_code = ["ignore-without-code"]
-/// ```
+#[doc = r#"## What it does
+Check for `type: ignore` annotations that suppress all type warnings, as
+opposed to targeting specific type warnings.
+
+## Why is this bad?
+Suppressing all warnings can hide issues in the code.
+
+Blanket `type: ignore` annotations are also more difficult to interpret and
+maintain, as the annotation does not clarify which warnings are intended
+to be suppressed.
+
+## Example
+```python
+from foo import secrets  # type: ignore
+```
+
+Use instead:
+```python
+from foo import secrets  # type: ignore[attr-defined]
+```
+
+## References
+Mypy supports a [built-in setting](https://mypy.readthedocs.io/en/stable/error_code_list2.html#check-that-type-ignore-include-an-error-code-ignore-without-code)
+to enforce that all `type: ignore` annotations include an error code, akin
+to enabling this rule:
+```toml
+[tool.mypy]
+enable_error_code = ["ignore-without-code"]
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.187", category = Category::Restriction)]
 pub(crate) struct BlanketTypeIgnore;
@@ -53,7 +53,6 @@ impl Violation for BlanketTypeIgnore {
     }
 }
 
-/// PGH003
 pub(crate) fn blanket_type_ignore(
     context: &LintContext,
     comment_ranges: &CommentRanges,
@@ -101,10 +100,6 @@ pub(crate) fn blanket_type_ignore(
 static TYPE_IGNORE_TAG_PATTERN: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^\s*\[(?P<codes>[^]#]*)]\s*(#.*)?$").unwrap());
 
-/// Parse the optional `[...]` tag in a `# type: ignore[...]` comment.
-///
-/// Returns a list of error codes to ignore, or an empty list if the tag is
-/// a blanket ignore.
 fn parse_type_ignore_tag(tag: &str) -> Result<Vec<&str>> {
     let trimmed = tag.trim();
     if trimmed.is_empty() || trimmed.starts_with('#') {

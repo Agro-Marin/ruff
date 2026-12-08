@@ -13,15 +13,6 @@ use crate::types::{
 use ty_python_core::Truthiness;
 
 impl<'db> Type<'db> {
-    /// Resolves the boolean value of the type and falls back to [`Truthiness::Ambiguous`] if the type doesn't implement `__bool__` correctly.
-    ///
-    /// This method should only be used outside type checking or when evaluating if a type
-    /// is truthy or falsy in a context where Python doesn't make an implicit `bool` call.
-    /// Use [`try_bool`](Self::try_bool) for type checking or implicit `bool` calls.
-    ///
-    /// Uninhabited types return [`Truthiness::Uninhabited`]: neither boolean outcome is possible.
-    /// This describes the value type; a compound expression can also fail to complete because
-    /// of its operands, even when its inferred result type is inhabited.
     pub(crate) fn bool(&self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Truthiness {
         self.try_bool_impl(
             db,
@@ -32,12 +23,6 @@ impl<'db> Type<'db> {
         .unwrap_or_else(|err| err.fallback_truthiness())
     }
 
-    /// Resolves the boolean value of a type.
-    ///
-    /// This is used to determine the value that would be returned
-    /// when `bool(x)` is called on an object `x`.
-    ///
-    /// Returns an error if the type doesn't implement `__bool__` correctly.
     pub(crate) fn try_bool(
         &self,
         db: &'db dyn Db,
@@ -51,17 +36,6 @@ impl<'db> Type<'db> {
         )
     }
 
-    /// Resolves the boolean value of a type.
-    ///
-    /// Setting `allow_short_circuit` to `true` allows the implementation to
-    /// early return if the bool value of any union variant is `Truthiness::Ambiguous`.
-    /// Early returning shows a 1-2% perf improvement on our benchmarks because
-    /// `bool` (which doesn't care about errors) is used heavily when evaluating statically known branches.
-    ///
-    /// An alternative to this flag is to implement a trait similar to Rust's `Try` trait.
-    /// The advantage of that is that it would allow collecting the errors as well. However,
-    /// it is significantly more complex and duplicating the logic into `bool` without the error
-    /// handling didn't show any significant performance difference to when using the `allow_short_circuit` flag.
     #[inline]
     fn try_bool_impl(
         &self,
@@ -363,39 +337,29 @@ impl<'db> Type<'db> {
     }
 }
 
-/// A [`CycleDetector`] that is used in `try_bool` methods.
 type TryBoolVisitor<'db> =
     CycleDetector<'db, TryBool, Type<'db>, Result<Truthiness, BoolError<'db>>, 3>;
 struct TryBool;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum BoolError<'db> {
-    /// The type has a `__bool__` attribute but it can't be called.
     NotCallable { not_boolable_type: Type<'db> },
 
-    /// The type has a callable `__bool__` attribute, but it isn't callable
-    /// with the given arguments.
     IncorrectArguments {
         not_boolable_type: Type<'db>,
         truthiness: Truthiness,
     },
 
-    /// The type has a `__bool__` method, is callable with the given arguments,
-    /// but the return type isn't assignable to `bool`.
     IncorrectReturnType {
         not_boolable_type: Type<'db>,
         return_type: Type<'db>,
     },
 
-    /// A union type doesn't implement `__bool__` correctly.
     Union {
         union: UnionType<'db>,
         truthiness: Truthiness,
     },
 
-    /// Any other reason why the type can't be converted to a bool.
-    /// E.g. because calling `__bool__` returns in a union type and not all variants support `__bool__` or
-    /// because `__bool__` points to a type that has a possibly missing `__call__` method.
     Other { not_boolable_type: Type<'db> },
 }
 

@@ -1,5 +1,3 @@
-//! Print the `LibCST` CST for a given Python file.
-
 use std::fs;
 use std::path::PathBuf;
 
@@ -7,7 +5,7 @@ use anyhow::{Result, bail};
 
 #[derive(clap::Args)]
 pub(crate) struct Args {
-    /// Python file for which to generate the CST.
+    #[doc = " Python file for which to generate the CST."]
     #[arg(required = true)]
     file: PathBuf,
 }

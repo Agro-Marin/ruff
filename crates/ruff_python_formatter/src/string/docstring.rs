@@ -21,93 +21,93 @@ use super::NormalizedString;
 use crate::string::StringQuotes;
 use crate::{DocstringCodeLineWidth, FormatModuleError, prelude::*};
 
-/// Format a docstring by trimming whitespace and adjusting the indentation.
-///
-/// Summary of changes we make:
-/// * Normalize the string like all other strings
-/// * Ignore docstring that have an escaped newline
-/// * Trim all trailing whitespace, except for a chaperone space that avoids quotes or backslashes
-///   in the last line.
-/// * Trim leading whitespace on the first line, again except for a chaperone space
-/// * If there is only content in the first line and after that only whitespace, collapse the
-///   docstring into one line
-/// * Adjust the indentation (see below)
-///
-/// # Docstring indentation
-///
-/// Unlike any other string, like black we change the indentation of docstring lines.
-///
-/// We want to preserve the indentation inside the docstring relative to the suite statement/block
-/// indent that the docstring statement is in, but also want to apply the change of the outer
-/// indentation in the docstring, e.g.
-/// ```python
-/// def sparkle_sky():
-///   """Make a pretty sparkly sky.
-///   *       * ✨        *.    .
-///      *       *      ✨      .
-///      .  *      . ✨    * .  .
-///   """
-/// ```
-/// should become
-/// ```python
-/// def sparkle_sky():
-///     """Make a pretty sparkly sky.
-///     *       * ✨        *.    .
-///        *       *      ✨      .
-///        .  *      . ✨    * .  .
-///     """
-/// ```
-/// We can't compute the full indentation here since we don't know what the block indent of
-/// the doc comment will be yet and which we can only have added by formatting each line
-/// separately with a hard line break. This means we need to strip shared indentation from
-/// docstring while preserving the in-docstring bigger-than-suite-statement indentation. Example:
-/// ```python
-/// def f():
-///  """first line
-///  line a
-///     line b
-///  """
-/// ```
-/// The docstring indentation is 2, the block indents will change this to 4 (but we can't
-/// determine this at this point). The indentation of line a is 2, so we trim `  line a`
-/// to `line a`. For line b it's 5, so we trim it to `line b` and pad with 5-2=3 spaces to
-/// `   line b`. The closing quotes, being on their own line, are stripped get only the
-/// default indentation. Fully formatted:
-/// ```python
-/// def f():
-///    """first line
-///    line a
-///       line b
-///    """
-/// ```
-///
-/// Tabs are counted by padding them to the next multiple of 8 according to
-/// [`str.expandtabs`](https://docs.python.org/3/library/stdtypes.html#str.expandtabs).
-///
-/// Additionally, if any line in the docstring has less indentation than the docstring
-/// (effectively a negative indentation wrt. to the current level), we pad all lines to the
-/// level of the docstring with spaces.
-/// ```python
-/// def f():
-///    """first line
-/// line a
-///    line b
-///      line c
-///    """
-/// ```
-/// Here line a is 3 columns negatively indented, so we pad all lines by an extra 3 spaces:
-/// ```python
-/// def f():
-///    """first line
-///    line a
-///       line b
-///         line c
-///    """
-/// ```
-/// The indentation is rewritten to all-spaces when using [`IndentStyle::Space`].
-/// The formatter preserves tab-indentations when using [`IndentStyle::Tab`], but doesn't convert
-/// `indent-width * spaces` to tabs because doing so could break ASCII art and other docstrings
-/// that use spaces for alignment.
+#[doc = " Format a docstring by trimming whitespace and adjusting the indentation."]
+#[doc = ""]
+#[doc = " Summary of changes we make:"]
+#[doc = " * Normalize the string like all other strings"]
+#[doc = " * Ignore docstring that have an escaped newline"]
+#[doc = " * Trim all trailing whitespace, except for a chaperone space that avoids quotes or backslashes"]
+#[doc = "   in the last line."]
+#[doc = " * Trim leading whitespace on the first line, again except for a chaperone space"]
+#[doc = " * If there is only content in the first line and after that only whitespace, collapse the"]
+#[doc = "   docstring into one line"]
+#[doc = " * Adjust the indentation (see below)"]
+#[doc = ""]
+#[doc = " # Docstring indentation"]
+#[doc = ""]
+#[doc = " Unlike any other string, like black we change the indentation of docstring lines."]
+#[doc = ""]
+#[doc = " We want to preserve the indentation inside the docstring relative to the suite statement/block"]
+#[doc = " indent that the docstring statement is in, but also want to apply the change of the outer"]
+#[doc = " indentation in the docstring, e.g."]
+#[doc = " ```python"]
+#[doc = " def sparkle_sky():"]
+#[doc = "   \"\"\"Make a pretty sparkly sky."]
+#[doc = "   *       * ✨        *.    ."]
+#[doc = "      *       *      ✨      ."]
+#[doc = "      .  *      . ✨    * .  ."]
+#[doc = "   \"\"\""]
+#[doc = " ```"]
+#[doc = " should become"]
+#[doc = " ```python"]
+#[doc = " def sparkle_sky():"]
+#[doc = "     \"\"\"Make a pretty sparkly sky."]
+#[doc = "     *       * ✨        *.    ."]
+#[doc = "        *       *      ✨      ."]
+#[doc = "        .  *      . ✨    * .  ."]
+#[doc = "     \"\"\""]
+#[doc = " ```"]
+#[doc = " We can't compute the full indentation here since we don't know what the block indent of"]
+#[doc = " the doc comment will be yet and which we can only have added by formatting each line"]
+#[doc = " separately with a hard line break. This means we need to strip shared indentation from"]
+#[doc = " docstring while preserving the in-docstring bigger-than-suite-statement indentation. Example:"]
+#[doc = " ```python"]
+#[doc = " def f():"]
+#[doc = "  \"\"\"first line"]
+#[doc = "  line a"]
+#[doc = "     line b"]
+#[doc = "  \"\"\""]
+#[doc = " ```"]
+#[doc = " The docstring indentation is 2, the block indents will change this to 4 (but we can't"]
+#[doc = " determine this at this point). The indentation of line a is 2, so we trim `  line a`"]
+#[doc = " to `line a`. For line b it's 5, so we trim it to `line b` and pad with 5-2=3 spaces to"]
+#[doc = " `   line b`. The closing quotes, being on their own line, are stripped get only the"]
+#[doc = " default indentation. Fully formatted:"]
+#[doc = " ```python"]
+#[doc = " def f():"]
+#[doc = "    \"\"\"first line"]
+#[doc = "    line a"]
+#[doc = "       line b"]
+#[doc = "    \"\"\""]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Tabs are counted by padding them to the next multiple of 8 according to"]
+#[doc = " [`str.expandtabs`](https://docs.python.org/3/library/stdtypes.html#str.expandtabs)."]
+#[doc = ""]
+#[doc = " Additionally, if any line in the docstring has less indentation than the docstring"]
+#[doc = " (effectively a negative indentation wrt. to the current level), we pad all lines to the"]
+#[doc = " level of the docstring with spaces."]
+#[doc = " ```python"]
+#[doc = " def f():"]
+#[doc = "    \"\"\"first line"]
+#[doc = " line a"]
+#[doc = "    line b"]
+#[doc = "      line c"]
+#[doc = "    \"\"\""]
+#[doc = " ```"]
+#[doc = " Here line a is 3 columns negatively indented, so we pad all lines by an extra 3 spaces:"]
+#[doc = " ```python"]
+#[doc = " def f():"]
+#[doc = "    \"\"\"first line"]
+#[doc = "    line a"]
+#[doc = "       line b"]
+#[doc = "         line c"]
+#[doc = "    \"\"\""]
+#[doc = " ```"]
+#[doc = " The indentation is rewritten to all-spaces when using [`IndentStyle::Space`]."]
+#[doc = " The formatter preserves tab-indentations when using [`IndentStyle::Tab`], but doesn't convert"]
+#[doc = " `indent-width * spaces` to tabs because doing so could break ASCII art and other docstrings"]
+#[doc = " that use spaces for alignment."]
 pub(crate) fn format(normalized: &NormalizedString, f: &mut PyFormatter) -> FormatResult<()> {
     let docstring = &normalized.text();
 
@@ -199,47 +199,23 @@ fn contains_unescaped_newline(haystack: &str) -> bool {
     false
 }
 
-/// An abstraction for printing each line of a docstring.
 struct DocstringLinePrinter<'ast, 'buf, 'state, 'fmt, 'src> {
     f: &'fmt mut PyFormatter<'ast, 'buf, 'state>,
 
-    /// A queue of actions to perform.
-    ///
-    /// Whenever we process a line, it is possible for it to generate multiple
-    /// actions to take. The most basic, and most common case, is for the line
-    /// to just simply be printed as-is. But in some cases, a line is part of
-    /// a code example that we'd like to reformat. In those cases, the actions
-    /// can be more complicated.
-    ///
-    /// Actions are pushed on to the end of the queue and popped from the
-    /// beginning.
     action_queue: VecDeque<CodeExampleAddAction<'src>>,
 
-    /// The source offset of the beginning of the line that is currently being
-    /// printed.
     offset: TextSize,
 
-    /// Indentation alignment based on the least indented line in the
-    /// docstring.
     stripped_indentation: Indentation,
 
-    /// Whether the docstring is overall already considered normalized. When it
-    /// is, the formatter can take a fast path.
     already_normalized: bool,
 
-    /// The quote character used by the docstring being printed.
     quote_char: Quote,
 
-    /// The current code example detected in the docstring.
     code_example: CodeExample<'src>,
 }
 
 impl<'src> DocstringLinePrinter<'_, '_, '_, '_, 'src> {
-    /// Print all of the lines in the given iterator to this
-    /// printer's formatter.
-    ///
-    /// Note that callers may treat the first line specially, such that the
-    /// iterator given contains all lines except for the first.
     fn add_iter(
         &mut self,
         mut lines: std::iter::Peekable<std::str::Split<'src, char>>,
@@ -257,12 +233,6 @@ impl<'src> DocstringLinePrinter<'_, '_, '_, '_, 'src> {
         self.run_action_queue()
     }
 
-    /// Adds the given line to this printer.
-    ///
-    /// Depending on what's in the line, this may or may not print the line
-    /// immediately to the underlying buffer. If the line starts or is part
-    /// of an existing code snippet, then the lines will get buffered until
-    /// the code snippet is complete.
     fn add_one(&mut self, line: InputDocstringLine<'src>) -> FormatResult<()> {
         if !self.f.options().docstring_code().is_enabled() || self.f.context().docstring().is_some()
         {
@@ -272,7 +242,6 @@ impl<'src> DocstringLinePrinter<'_, '_, '_, '_, 'src> {
         self.run_action_queue()
     }
 
-    /// Process any actions in this printer's queue until the queue is empty.
     fn run_action_queue(&mut self) -> FormatResult<()> {
         while let Some(action) = self.action_queue.pop_front() {
             match action {
@@ -333,11 +302,6 @@ impl<'src> DocstringLinePrinter<'_, '_, '_, '_, 'src> {
         Ok(())
     }
 
-    /// Prints the single line given.
-    ///
-    /// This mostly just handles indentation and ensuring line breaks are
-    /// inserted as appropriate before passing it on to the formatter to
-    /// print to the buffer.
     fn print_one(&mut self, line: &OutputDocstringLine<'_>) -> FormatResult<()> {
         let trim_end = line.line.trim_end();
         if trim_end.is_empty() {
@@ -401,24 +365,6 @@ impl<'src> DocstringLinePrinter<'_, '_, '_, '_, 'src> {
         Ok(())
     }
 
-    /// Given a code example, format them and return
-    /// the formatted code as a sequence of owned docstring lines.
-    ///
-    /// This may mutate the code example in place if extracting the lines of
-    /// code requires adjusting which part of each line is used for the actual
-    /// code bit.
-    ///
-    /// This routine generally only returns an error when the recursive call
-    /// to the formatter itself returns a `FormatError`. In all other cases
-    /// (for example, if the code snippet is invalid Python or even if the
-    /// resulting reformatted code snippet is invalid Python), then `Ok(None)`
-    /// is returned. In this case, callers should assume that a reformatted
-    /// code snippet is unavailable and bail out of trying to format it.
-    ///
-    /// Currently, when the above cases happen and `Ok(None)` is returned, the
-    /// routine is silent about it. So from the user's perspective, this will
-    /// fail silently. Ideally, this would at least emit a warning message,
-    /// but at time of writing, it wasn't clear to me how to best do that.
     fn format(
         &mut self,
         kind: &mut CodeExampleKind<'_>,
@@ -497,32 +443,16 @@ impl<'src> DocstringLinePrinter<'_, '_, '_, '_, 'src> {
     }
 }
 
-/// Represents a single line in a docstring.
-///
-/// This type is only used to represent the original lines in a docstring.
-/// Specifically, the line contained in this type has no changes from the input
-/// source.
 #[derive(Clone, Copy, Debug)]
 struct InputDocstringLine<'src> {
-    /// The actual text of the line, not including the line terminator.
-    ///
-    /// In practice, this line is borrowed when it corresponds to an original
-    /// unformatted line in a docstring, and owned when it corresponds to a
-    /// reformatted line (e.g., from a code snippet) in a docstring.
     line: &'src str,
 
-    /// The offset into the source document which this line corresponds to.
     offset: TextSize,
 
-    /// For any input line that isn't the last line, this contains a reference
-    /// to the line immediately following this one.
-    ///
-    /// This is `None` if and only if this is the last line in the docstring.
     next: Option<&'src str>,
 }
 
 impl<'src> InputDocstringLine<'src> {
-    /// Borrow this input docstring line as an output docstring line.
     fn as_output(&self) -> OutputDocstringLine<'src> {
         OutputDocstringLine {
             line: Cow::Borrowed(self.line),
@@ -531,42 +461,21 @@ impl<'src> InputDocstringLine<'src> {
         }
     }
 
-    /// Whether this is the last line in the docstring or not.
     fn is_last(&self) -> bool {
         self.next.is_none()
     }
 }
 
-/// Represents a single reformatted code line in a docstring.
-///
-/// An input source line may be cheaply converted to an output source line.
-/// This is the common case: an input source line is printed pretty much as it
-/// is, with perhaps some whitespace normalization applied. The less common
-/// case is that the output docstring line owns its `line` because it was
-/// produced by reformatting a code snippet.
 #[derive(Clone, Debug)]
 struct OutputDocstringLine<'src> {
-    /// The output line.
-    ///
-    /// This is an owned variant in precisely the cases where it corresponds to
-    /// a line from a reformatted code snippet. In other cases, it is borrowed
-    /// from the input docstring line as-is.
     line: Cow<'src, str>,
 
-    /// The offset into the source document which this line corresponds to.
-    /// Currently, this is an estimate.
     offset: TextSize,
 
-    /// Whether this is the last line in a docstring or not. This is determined
-    /// by whether the last line in the code snippet was also the last line in
-    /// the docstring. If it was, then it follows that the last line in the
-    /// reformatted code snippet is also the last line in the docstring.
     is_last: bool,
 }
 
 impl OutputDocstringLine<'_> {
-    /// Return this reformatted line, but with the given function applied to
-    /// the text of the line.
     fn map(self, mut map: impl FnMut(&str) -> String) -> OutputDocstringLine<'static> {
         OutputDocstringLine {
             line: Cow::Owned(map(&self.line)),
@@ -575,32 +484,12 @@ impl OutputDocstringLine<'_> {
     }
 }
 
-/// A single code example extracted from a docstring.
-///
-/// This represents an intermediate state from when the code example was first
-/// found all the way up until the point at which the code example has finished
-/// and is reformatted.
-///
-/// Its default state is "empty." That is, that no code example is currently
-/// being collected.
 #[derive(Debug, Default)]
 struct CodeExample<'src> {
-    /// The kind of code example being collected, or `None` if no code example
-    /// has been observed.
-    ///
-    /// The kind is split out into a separate type so that we can pass it
-    /// around and have a guarantee that a code example actually exists.
     kind: Option<CodeExampleKind<'src>>,
 }
 
 impl<'src> CodeExample<'src> {
-    /// Attempt to add an original line from a docstring to this code example.
-    ///
-    /// Based on the line and the internal state of whether a code example is
-    /// currently being collected or not, this will push an "action" to the
-    /// given queue for the caller to perform. The typical case is a "print"
-    /// action, which instructs the caller to just print the line as though it
-    /// were not part of a code snippet.
     fn add(
         &mut self,
         original: InputDocstringLine<'src>,
@@ -633,24 +522,11 @@ impl<'src> CodeExample<'src> {
         }
     }
 
-    /// Finish the code example by generating any final actions if applicable.
-    ///
-    /// This typically adds an action when the end of a code example coincides
-    /// with the end of the docstring.
     fn finish(&mut self, queue: &mut VecDeque<CodeExampleAddAction<'src>>) {
         let Some(kind) = self.kind.take() else { return };
         queue.push_back(CodeExampleAddAction::Format { kind });
     }
 
-    /// Looks for the start of a code example. If one was found, then the given
-    /// line is kept and added as part of the code example. Otherwise, the line
-    /// is pushed onto the queue unchanged to be printed as-is.
-    ///
-    /// # Panics
-    ///
-    /// This panics when the existing code-example is any non-None value. That
-    /// is, this routine assumes that there is no ongoing code example being
-    /// collected and looks for the beginning of another code example.
     fn add_start(
         &mut self,
         original: InputDocstringLine<'src>,
@@ -672,37 +548,14 @@ impl<'src> CodeExample<'src> {
     }
 }
 
-/// The kind of code example observed in a docstring.
 #[derive(Debug)]
 enum CodeExampleKind<'src> {
-    /// Code found in Python "doctests."
-    ///
-    /// Documentation describing doctests and how they're recognized can be
-    /// found as part of the Python standard library:
-    /// <https://docs.python.org/3/library/doctest.html>.
-    ///
-    /// (You'll likely need to read the [regex matching] used internally by the
-    /// doctest module to determine more precisely how it works.)
-    ///
-    /// [regex matching]: https://github.com/python/cpython/blob/0ff6368519ed7542ad8b443de01108690102420a/Lib/doctest.py#L611-L622
     Doctest(CodeExampleDoctest<'src>),
-    /// Code found from a reStructuredText "[literal block]" or "[code block
-    /// directive]".
-    ///
-    /// [literal block]: https://docutils.sourceforge.io/docs/ref/rst/restructuredtext.html#literal-blocks
-    /// [code block directive]: https://www.sphinx-doc.org/en/master/usage/restructuredtext/directives.html#directive-code-block
     Rst(CodeExampleRst<'src>),
-    /// Code found from a Markdown "[fenced code block]".
-    ///
-    /// [fenced code block]: https://spec.commonmark.org/0.30/#fenced-code-blocks
     Markdown(CodeExampleMarkdown<'src>),
 }
 
 impl<'src> CodeExampleKind<'src> {
-    /// Return the lines of code collected so far for this example.
-    ///
-    /// This is borrowed mutably because it may need to mutate the code lines
-    /// based on the state accrued so far.
     fn code(&mut self) -> &[CodeExampleLine<'src>] {
         match *self {
             CodeExampleKind::Doctest(ref doctest) => &doctest.lines,
@@ -711,12 +564,6 @@ impl<'src> CodeExampleKind<'src> {
         }
     }
 
-    /// Consume this code example and return only the lines that have been
-    /// accrued so far.
-    ///
-    /// This is useful when the code example being collected has been
-    /// determined to be invalid, and one wants to "give up" and print the
-    /// original lines through unchanged without attempting formatting.
     fn into_code(self) -> Vec<CodeExampleLine<'src>> {
         match self {
             CodeExampleKind::Doctest(doctest) => doctest.lines,
@@ -725,10 +572,6 @@ impl<'src> CodeExampleKind<'src> {
         }
     }
 
-    /// This returns any extra indent that will be added after formatting this
-    /// code example.
-    ///
-    /// The extra indent is expressed in units of ASCII space characters.
     fn extra_indent_ascii_spaces(&self) -> u16 {
         match *self {
             CodeExampleKind::Doctest(_) => 4,
@@ -736,18 +579,18 @@ impl<'src> CodeExampleKind<'src> {
         }
     }
 
-    /// The indent of the entire code block relative to the start of the line.
-    ///
-    /// For example:
-    /// ```python
-    /// def test():
-    ///     """Docstring
-    ///     Example:
-    ///        >>> 1 + 1
-    /// ```
-    ///
-    /// The `>>> ` block has an indent of 8 columns: The shared indent with the docstring and the 4 spaces
-    /// inside the docstring.
+    #[doc = " The indent of the entire code block relative to the start of the line."]
+    #[doc = ""]
+    #[doc = " For example:"]
+    #[doc = " ```python"]
+    #[doc = " def test():"]
+    #[doc = "     \"\"\"Docstring"]
+    #[doc = "     Example:"]
+    #[doc = "        >>> 1 + 1"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " The `>>> ` block has an indent of 8 columns: The shared indent with the docstring and the 4 spaces"]
+    #[doc = " inside the docstring."]
     fn indent(&self) -> Indentation {
         match self {
             CodeExampleKind::Doctest(doctest) => Indentation::from_str(doctest.ps1_indent),
@@ -757,24 +600,14 @@ impl<'src> CodeExampleKind<'src> {
     }
 }
 
-/// State corresponding to a single doctest code example found in a docstring.
 #[derive(Debug)]
 struct CodeExampleDoctest<'src> {
-    /// The lines that have been seen so far that make up the doctest.
     lines: Vec<CodeExampleLine<'src>>,
 
-    /// The indent observed in the first doctest line.
-    ///
-    /// More precisely, this corresponds to the whitespace observed before
-    /// the starting `>>> ` (the "PS1 prompt").
     ps1_indent: &'src str,
 }
 
 impl<'src> CodeExampleDoctest<'src> {
-    /// Looks for a valid doctest PS1 prompt in the line given.
-    ///
-    /// If one was found, then state for a new doctest code example is
-    /// returned, along with the code example line.
     fn new(original: InputDocstringLine<'src>) -> Option<CodeExampleDoctest<'src>> {
         let trim_start = original.line.trim_start();
         let code = trim_start.strip_prefix(">>> ")?;
@@ -789,16 +622,6 @@ impl<'src> CodeExampleDoctest<'src> {
         Some(doctest)
     }
 
-    /// Looks for a valid doctest PS2 prompt in the line given. If one is
-    /// found, it is added to this code example and ownership of the example is
-    /// returned to the caller. In this case, callers should continue trying to
-    /// add PS2 prompt lines.
-    ///
-    /// But if one isn't found, then the given line is not part of the code
-    /// example and ownership of this example is not returned.
-    ///
-    /// In either case, relevant actions will be added to the given queue to
-    /// process.
     fn add_code_line(
         mut self,
         original: InputDocstringLine<'src>,
@@ -825,7 +648,6 @@ impl<'src> CodeExampleDoctest<'src> {
         Some(self)
     }
 
-    /// Consume this doctest and turn it into a formatting action.
     fn into_format_action(self) -> CodeExampleAddAction<'src> {
         CodeExampleAddAction::Format {
             kind: CodeExampleKind::Doctest(self),
@@ -833,76 +655,18 @@ impl<'src> CodeExampleDoctest<'src> {
     }
 }
 
-/// State corresponding to a single reStructuredText literal block or
-/// code-block directive.
-///
-/// While a literal block and code-block directive are technically two
-/// different reStructuredText constructs, we use one type to represent
-/// both because they are exceptionally similar. Basically, they are
-/// the same with two main differences:
-///
-/// 1. Literal blocks are began with a line that ends with `::`. Code block
-///    directives are began with a line like `.. code-block:: python`.
-/// 2. Code block directives permit a list of options as a "field list"
-///    immediately after the opening line. Literal blocks have no options.
-///
-/// Otherwise, everything else, including the indentation structure, is the
-/// same.
 #[derive(Debug)]
 struct CodeExampleRst<'src> {
-    /// The lines that have been seen so far that make up the block.
     lines: Vec<CodeExampleLine<'src>>,
 
-    /// The indent of the line "opening" this block in columns.
-    ///
-    /// It can either be the indent of a line ending with `::` (for a literal
-    /// block) or the indent of a line starting with `.. ` (a directive).
-    ///
-    /// The content body of a block needs to be indented more than the line
-    /// opening the block, so we use this indentation to look for indentation
-    /// that is "more than" it.
     opening_indent: Indentation,
 
-    /// The minimum indent of the block in columns.
-    ///
-    /// This is `None` until the first such line is seen. If no such line is
-    /// found, then we consider it an invalid block and bail out of trying to
-    /// find a code snippet. Otherwise, we update this indentation as we see
-    /// lines in the block with less indentation. (Usually, the minimum is the
-    /// indentation of the first block, but this is not required.)
-    ///
-    /// By construction, all lines part of the block must have at least this
-    /// indentation. Additionally, it is guaranteed that the indentation length
-    /// of the opening indent is strictly less than the indentation of the
-    /// minimum indent. Namely, the block ends once we find a line that has
-    /// been unindented to at most the indent of the opening line.
-    ///
-    /// When the code snippet has been extracted, it is re-built before being
-    /// reformatted. The minimum indent is stripped from each line when it is
-    /// re-built.
     min_indent: Option<Indentation>,
 
-    /// Whether this is a directive block or not. When not a directive, this is
-    /// a literal block. The main difference between them is that they start
-    /// differently. A literal block is started merely by trailing a line with
-    /// `::`. A directive block is started with `.. code-block:: python`.
-    ///
-    /// The other difference is that directive blocks can have options
-    /// (represented as a reStructuredText "field list") after the beginning of
-    /// the directive and before the body content of the directive.
     is_directive: bool,
 }
 
 impl<'src> CodeExampleRst<'src> {
-    /// Looks for the start of a reStructuredText [literal block] or [code
-    /// block directive].
-    ///
-    /// If the start of a block is found, then this returns a correctly
-    /// initialized reStructuredText block. Callers should print the line as
-    /// given as it is not retained as part of the block.
-    ///
-    /// [literal block]: https://docutils.sourceforge.io/docs/ref/rst/restructuredtext.html#literal-blocks
-    /// [code block directive]: https://www.sphinx-doc.org/en/master/usage/restructuredtext/directives.html#directive-code-block
     fn new(original: InputDocstringLine<'src>) -> Option<CodeExampleRst<'src>> {
         let (opening_indent, rest) = indent_with_suffix(original.line);
         if rest.starts_with(".. ") {
@@ -922,9 +686,6 @@ impl<'src> CodeExampleRst<'src> {
         })
     }
 
-    /// Attempts to create a new reStructuredText code example from a
-    /// `code-block` or `sourcecode` directive. If one couldn't be found, then
-    /// `None` is returned.
     fn new_code_block(original: InputDocstringLine<'src>) -> Option<CodeExampleRst<'src>> {
         static DIRECTIVE_START: LazyLock<Regex> = LazyLock::new(|| {
             Regex::new(
@@ -943,12 +704,6 @@ impl<'src> CodeExampleRst<'src> {
         })
     }
 
-    /// Returns the code collected in this example as a sequence of lines.
-    ///
-    /// The lines returned have the minimum indentation stripped from their
-    /// prefix in-place. Based on the definition of minimum indentation, this
-    /// implies there is at least one line in the slice returned with no
-    /// whitespace prefix.
     fn indented_code(&mut self) -> &[CodeExampleLine<'src>] {
         let Some(min_indent) = self.min_indent else {
             return &[];
@@ -963,20 +718,6 @@ impl<'src> CodeExampleRst<'src> {
         &self.lines
     }
 
-    /// Attempts to add the given line from a docstring to the reStructuredText
-    /// code snippet being collected.
-    ///
-    /// This takes ownership of `self`, and if ownership is returned to the
-    /// caller, that means the caller should continue trying to add lines to
-    /// this code snippet. Otherwise, if ownership is not returned, then this
-    /// implies at least one action was added to the give queue to either reset
-    /// the code block or format. That is, the code snippet was either found to
-    /// be invalid or it was completed and should be reformatted.
-    ///
-    /// Note that actions may be added even if ownership is returned. For
-    /// example, empty lines immediately preceding the actual code snippet will
-    /// be returned back as an action to print them verbatim, but the caller
-    /// should still continue to try to add lines to this code snippet.
     fn add_code_line(
         mut self,
         original: InputDocstringLine<'src>,
@@ -1015,25 +756,6 @@ impl<'src> CodeExampleRst<'src> {
         Some(self)
     }
 
-    /// Looks for the first line in a literal or code block.
-    ///
-    /// If a first line is found, then this returns true. Otherwise, an empty
-    /// line has been found and the caller should pass it through to the
-    /// docstring unchanged. (Empty lines are allowed to precede a
-    /// block. And there must be at least one of them.)
-    ///
-    /// If the given line is invalid for a reStructuredText block (i.e., no
-    /// empty lines seen between the opening line), then an error variant is
-    /// returned. In this case, callers should bail out of parsing this code
-    /// example.
-    ///
-    /// When this returns `true`, it is guaranteed that `self.min_indent` is
-    /// set to a non-None value.
-    ///
-    /// # Panics
-    ///
-    /// Callers must only call this when the first indentation has not yet been
-    /// found. If it has, then this panics.
     fn add_first_line(
         mut self,
         original: InputDocstringLine<'src>,
@@ -1061,18 +783,11 @@ impl<'src> CodeExampleRst<'src> {
         Some(self)
     }
 
-    /// Pushes the given line as part of this code example.
     fn push(&mut self, original: InputDocstringLine<'src>) {
         let code = original.line;
         self.lines.push(CodeExampleLine { original, code });
     }
 
-    /// Consume this block and add actions to the give queue for formatting.
-    ///
-    /// This may trim lines from the end of the block and add them to the queue
-    /// for printing as-is. For example, this happens when there are trailing
-    /// empty lines, as we would like to preserve those since they aren't
-    /// generally treated as part of the code block.
     fn push_format_action(mut self, queue: &mut VecDeque<CodeExampleAddAction<'src>>) {
         let has_non_whitespace = |line: &CodeExampleLine| {
             line.original
@@ -1098,50 +813,23 @@ impl<'src> CodeExampleRst<'src> {
         );
     }
 
-    /// Consume this block and turn it into a reset action.
-    ///
-    /// This occurs when we started collecting a code example from something
-    /// that looked like a block, but later determined that it wasn't a valid
-    /// block.
     fn into_reset_action(self) -> CodeExampleAddAction<'src> {
         CodeExampleAddAction::Reset { code: self.lines }
     }
 }
 
-/// Represents a code example extracted from a Markdown [fenced code block].
-///
-/// [fenced code block]: https://spec.commonmark.org/0.30/#fenced-code-blocks
 #[derive(Debug)]
 struct CodeExampleMarkdown<'src> {
-    /// The lines that have been seen so far that make up the block.
     lines: Vec<CodeExampleLine<'src>>,
 
-    /// The indent of the line "opening" fence of this block in columns.
-    ///
-    /// This indentation is trimmed from the indentation of every line in the
-    /// body of the code block,
     opening_fence_indent: Indentation,
 
-    /// The kind of fence, backticks or tildes, used for this block. We need to
-    /// keep track of which kind was used to open the block in order to look
-    /// for a correct close of the block.
     fence_kind: MarkdownFenceKind,
 
-    /// The size of the fence, in codepoints, in the opening line. A correct
-    /// close of the fence must use *at least* this many characters. In other
-    /// words, this is the number of backticks or tildes that opened the fenced
-    /// code block.
     fence_len: usize,
 }
 
 impl<'src> CodeExampleMarkdown<'src> {
-    /// Looks for the start of a Markdown [fenced code block].
-    ///
-    /// If the start of a block is found, then this returns a correctly
-    /// initialized Markdown code block. Callers should print the line as given
-    /// as it is not retained as part of the block.
-    ///
-    /// [fenced code block]: https://spec.commonmark.org/0.30/#fenced-code-blocks
     fn new(original: InputDocstringLine<'src>) -> Option<CodeExampleMarkdown<'src>> {
         static FENCE_START: LazyLock<Regex> = LazyLock::new(|| {
             Regex::new(
@@ -1194,12 +882,6 @@ impl<'src> CodeExampleMarkdown<'src> {
         })
     }
 
-    /// Attempts to add the given line from a docstring to the Markdown code
-    /// snippet being collected.
-    ///
-    /// In this case, ownership is only not returned when the end of the block
-    /// was found, or if the block was determined to be invalid. A formatting
-    /// action is then pushed onto the queue.
     fn add_code_line(
         mut self,
         original: InputDocstringLine<'src>,
@@ -1222,7 +904,6 @@ impl<'src> CodeExampleMarkdown<'src> {
         Some(self)
     }
 
-    /// Returns true when given line ends this fenced code block.
     fn is_end(&self, original: InputDocstringLine<'src>) -> bool {
         let (_, rest) = indent_with_suffix(original.line);
         if !rest.starts_with("```") && !rest.starts_with("~~~") {
@@ -1242,37 +923,22 @@ impl<'src> CodeExampleMarkdown<'src> {
         rest[fence_len..].chars().all(is_python_whitespace)
     }
 
-    /// Pushes the given line as part of this code example.
     fn push(&mut self, original: InputDocstringLine<'src>) {
         let code = self.opening_fence_indent.trim_start_str(original.line);
         self.lines.push(CodeExampleLine { original, code });
     }
 
-    /// Consume this block and turn it into a reset action.
-    ///
-    /// This occurs when we started collecting a code example from something
-    /// that looked like a block, but later determined that it wasn't a valid
-    /// block.
     fn into_format_action(self) -> CodeExampleAddAction<'src> {
         CodeExampleAddAction::Format {
             kind: CodeExampleKind::Markdown(self),
         }
     }
 
-    /// Consume this block and turn it into a reset action.
-    ///
-    /// This occurs when we started collecting a code example from something
-    /// that looked like a code fence, but later determined that it wasn't a
-    /// valid.
     fn into_reset_action(self) -> CodeExampleAddAction<'src> {
         CodeExampleAddAction::Reset { code: self.lines }
     }
 }
 
-/// The kind of fence used in a Markdown code block.
-///
-/// This indicates that the fence is either surrounded by fences made from
-/// backticks, or fences made from tildes.
 #[derive(Clone, Copy, Debug)]
 enum MarkdownFenceKind {
     Backtick,
@@ -1280,7 +946,6 @@ enum MarkdownFenceKind {
 }
 
 impl MarkdownFenceKind {
-    /// Convert the fence kind to the actual character used to build the fence.
     fn to_char(self) -> char {
         match self {
             MarkdownFenceKind::Backtick => '`',
@@ -1289,78 +954,25 @@ impl MarkdownFenceKind {
     }
 }
 
-/// A single line in a code example found in a docstring.
-///
-/// A code example line exists prior to formatting, and is thus in full
-/// correspondence with the original lines from the docstring. Indeed, a
-/// code example line includes both the original line *and* the actual code
-/// extracted from the line. For example, if a line in a docstring is `>>>
-/// foo(x)`, then the original line is `>>> foo(x)` and the code portion is
-/// `foo(x)`.
-///
-/// The original line is kept for things like offset information, but also
-/// because it may still be needed if it turns out that the code snippet is
-/// not valid or otherwise could not be formatted. In which case, the original
-/// lines are printed as-is.
 #[derive(Debug)]
 struct CodeExampleLine<'src> {
-    /// The normalized (but original) line from the doc string. This might, for
-    /// example, contain a `>>> ` or `... ` prefix if this code example is a
-    /// doctest.
     original: InputDocstringLine<'src>,
 
-    /// The code extracted from the line.
     code: &'src str,
 }
 
-/// An action that a caller should perform after attempting to add a line from
-/// a docstring to a code example.
-///
-/// Callers are expected to add every line from a docstring to a code example,
-/// and the state of the code example (and the line itself) will determine
-/// how the caller should react.
 #[derive(Debug)]
 enum CodeExampleAddAction<'src> {
-    /// The line added was ignored by `CodeExample` and the caller should print
-    /// it to the formatter as-is.
-    ///
-    /// This is the common case. That is, most lines in most docstrings are not
-    /// part of a code example.
     Print { original: InputDocstringLine<'src> },
-    /// The line added was kept by `CodeExample` as part of a new or existing
-    /// code example.
-    ///
-    /// When this occurs, callers should not try to format the line and instead
-    /// move on to the next line.
     Kept,
-    /// The line added indicated that the code example is finished and should
-    /// be formatted and printed. The line added is not treated as part of
-    /// the code example.
     Format {
-        /// The kind of code example that was found.
         kind: CodeExampleKind<'src>,
     },
-    /// This occurs when adding a line to an existing code example
-    /// results in that code example becoming invalid. In this case,
-    /// we don't want to treat it as a code example, but instead write
-    /// back the lines to the docstring unchanged.
     Reset {
-        /// The lines of code that we collected but should be printed back to
-        /// the docstring as-is and not formatted.
         code: Vec<CodeExampleLine<'src>>,
     },
 }
 
-/// Formats the given source code using the given options.
-///
-/// The given quote style should correspond to the style used by the docstring
-/// containing the code snippet being formatted. The formatter will use this
-/// information to invert the quote style of any such strings contained within
-/// the code snippet in order to avoid writing invalid Python code.
-///
-/// This is similar to the top-level formatting entrypoint, except this
-/// explicitly sets the context to indicate that formatting is taking place
-/// inside of a docstring.
 fn docstring_format_source(
     options: crate::PyFormatOptions,
     docstring_quote_style: Quote,
@@ -1382,9 +994,6 @@ fn docstring_format_source(
     Ok(formatted.print()?)
 }
 
-/// If the last line of the docstring is `content""""` or `content\"""`, we need a chaperone space
-/// that avoids `content""""` and `content\"""`. This only applies to un-escaped backslashes,
-/// so `content\\"""` doesn't need a space while `content\\\"""` does.
 pub(super) fn needs_chaperone_space(flags: AnyStringFlags, trim_end: &str) -> bool {
     if count_consecutive_chars_from_end(trim_end, '\\') % 2 == 1 {
         return true;
@@ -1407,27 +1016,17 @@ fn count_consecutive_chars_from_end(s: &str, target: char) -> usize {
 
 #[derive(Copy, Clone, Debug)]
 enum Indentation {
-    /// Space only indentation or an empty indentation.
-    ///
-    /// The value is the number of spaces.
     Spaces(usize),
 
-    /// Tabs only indentation.
     Tabs(usize),
 
-    /// Indentation that uses tabs followed by spaces.
-    /// Also known as smart tabs where tabs are used for indents, and spaces for alignment.
     TabSpaces { tabs: usize, spaces: usize },
 
-    /// Indentation that uses spaces followed by tabs.
     SpacesTabs { spaces: usize, tabs: usize },
 
-    /// Mixed indentation of tabs and spaces.
     Mixed {
-        /// The visual width of the indentation in columns.
         width: usize,
 
-        /// The length of the indentation in bytes
         len: TextSize,
     },
 }
@@ -1481,12 +1080,6 @@ impl Indentation {
         Self::Mixed { width, len }
     }
 
-    /// Returns the indentation's visual width in columns/spaces.
-    ///
-    /// For docstring indentation, black counts spaces as 1 and tabs by increasing the indentation up
-    /// to the next multiple of 8. This is effectively a port of
-    /// [`str.expandtabs`](https://docs.python.org/3/library/stdtypes.html#str.expandtabs),
-    /// which black [calls with the default tab width of 8](https://github.com/psf/black/blob/c36e468794f9256d5e922c399240d49782ba04f1/src/black/strings.py#L61).
     const fn columns(self) -> usize {
         match self {
             Self::Spaces(count) => count,
@@ -1501,10 +1094,6 @@ impl Indentation {
         }
     }
 
-    /// Returns the length of the indentation in bytes.
-    ///
-    /// # Panics
-    /// If the indentation is longer than 4GB.
     fn text_len(self) -> TextSize {
         let len = match self {
             Self::Spaces(count) => count,
@@ -1517,9 +1106,6 @@ impl Indentation {
         TextSize::try_from(len).unwrap()
     }
 
-    /// Trims the indent of `rhs` by `self`.
-    ///
-    /// Returns `None` if `self` is not a prefix of `rhs` or either `self` or `rhs` use mixed indentation.
     fn trim_start(self, rhs: Self) -> Option<Self> {
         let (left_tabs, left_spaces) = match self {
             Self::Spaces(spaces) => (0usize, spaces),
@@ -1584,11 +1170,6 @@ impl Indentation {
         })
     }
 
-    /// Trims at most `indent_len` indentation from the beginning of `line`.
-    ///
-    /// This is useful when one needs to trim some minimum
-    /// level of indentation from a code snippet collected from a docstring before
-    /// attempting to reformat it.
     fn trim_start_str(self, line: &str) -> &str {
         let mut seen_indent_len = 0;
         let mut trimmed = line;
@@ -1634,7 +1215,6 @@ impl Default for Indentation {
     }
 }
 
-/// Returns the indentation of the given line and everything following it.
 fn indent_with_suffix(line: &str) -> (&str, &str) {
     let suffix = line.trim_whitespace_start();
     let indent_len = line
@@ -1645,10 +1225,6 @@ fn indent_with_suffix(line: &str) -> (&str, &str) {
     (indent, suffix)
 }
 
-/// Returns true if this line looks like a reStructuredText option in a
-/// field list.
-///
-/// That is, a line that looks like `:name: optional-value`.
 fn is_rst_option(line: &str) -> bool {
     let line = line.trim_start();
     if !line.starts_with(':') {

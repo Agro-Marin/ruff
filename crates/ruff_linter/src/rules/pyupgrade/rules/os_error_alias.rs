@@ -11,31 +11,31 @@ use crate::fix::edits::pad;
 use crate::preview::is_up024_precise_highlighting_enabled;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for uses of exceptions that alias `OSError`.
-///
-/// ## Why is this bad?
-/// `OSError` is the builtin error type used for exceptions that relate to the
-/// operating system.
-///
-/// In Python 3.3, a variety of other exceptions, like `WindowsError` were
-/// aliased to `OSError`. These aliases remain in place for compatibility with
-/// older versions of Python, but may be removed in future versions.
-///
-/// Prefer using `OSError` directly, as it is more idiomatic and future-proof.
-///
-/// ## Example
-/// ```python
-/// raise IOError
-/// ```
-///
-/// Use instead:
-/// ```python
-/// raise OSError
-/// ```
-///
-/// ## References
-/// - [Python documentation: `OSError`](https://docs.python.org/3/library/exceptions.html#OSError)
+#[doc = r#"## What it does
+Checks for uses of exceptions that alias `OSError`.
+
+## Why is this bad?
+`OSError` is the builtin error type used for exceptions that relate to the
+operating system.
+
+In Python 3.3, a variety of other exceptions, like `WindowsError` were
+aliased to `OSError`. These aliases remain in place for compatibility with
+older versions of Python, but may be removed in future versions.
+
+Prefer using `OSError` directly, as it is more idiomatic and future-proof.
+
+## Example
+```python
+raise IOError
+```
+
+Use instead:
+```python
+raise OSError
+```
+
+## References
+- [Python documentation: `OSError`](https://docs.python.org/3/library/exceptions.html#OSError)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.206", category = Category::Suspicious)]
 pub(crate) struct OSErrorAlias {
@@ -57,7 +57,6 @@ impl AlwaysFixableViolation for OSErrorAlias {
     }
 }
 
-/// Return `true` if an [`Expr`] is an alias of `OSError`.
 fn is_alias(expr: &Expr, semantic: &SemanticModel) -> bool {
     semantic
         .resolve_qualified_name(expr)
@@ -74,7 +73,6 @@ fn is_os_error_alias(qualified_name: &QualifiedName) -> bool {
     )
 }
 
-/// Create a [`Diagnostic`] for a single target, like an [`Expr::Name`].
 fn atom_diagnostic(checker: &Checker, target: &Expr) {
     let mut diagnostic = checker.report_diagnostic(
         OSErrorAlias {
@@ -95,7 +93,6 @@ fn atom_diagnostic(checker: &Checker, target: &Expr) {
     });
 }
 
-/// Create a [`Diagnostic`] for a tuple of expressions.
 fn tuple_diagnostic(checker: &Checker, tuple: &ast::ExprTuple, aliases: &[&Expr]) {
     let Some(first_alias) = aliases.first() else {
         return;
@@ -157,7 +154,6 @@ fn tuple_diagnostic(checker: &Checker, tuple: &ast::ExprTuple, aliases: &[&Expr]
     }
 }
 
-/// UP024
 pub(crate) fn os_error_alias_handlers(checker: &Checker, handlers: &[ExceptHandler]) {
     for handler in handlers {
         let ExceptHandler::ExceptHandler(ast::ExceptHandlerExceptHandler { type_, .. }) = handler;
@@ -184,14 +180,12 @@ pub(crate) fn os_error_alias_handlers(checker: &Checker, handlers: &[ExceptHandl
     }
 }
 
-/// UP024
 pub(crate) fn os_error_alias_call(checker: &Checker, func: &Expr, qualified_name: &QualifiedName) {
     if is_os_error_alias(qualified_name) {
         atom_diagnostic(checker, func);
     }
 }
 
-/// UP024
 pub(crate) fn os_error_alias_raise(checker: &Checker, expr: &Expr) {
     if matches!(expr, Expr::Name(_) | Expr::Attribute(_)) {
         if is_alias(expr, checker.semantic()) {

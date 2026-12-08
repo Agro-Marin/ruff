@@ -12,40 +12,40 @@ use std::fmt;
 use crate::codes::Category;
 use crate::{FixAvailability, Violation, checkers::ast::Checker};
 
-/// ## What it does
-/// Checks for non-context-manager use of `pytest.raises`, `pytest.warns`, and `pytest.deprecated_call`.
-///
-/// ## Why is this bad?
-/// The context-manager form is more readable, easier to extend, and supports additional keyword
-/// arguments.
-///
-/// ## Example
-/// ```python
-/// import pytest
-///
-///
-/// excinfo = pytest.raises(ValueError, int, "hello")
-/// pytest.warns(UserWarning, my_function, arg)
-/// pytest.deprecated_call(my_deprecated_function, arg1, arg2)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import pytest
-///
-///
-/// with pytest.raises(ValueError) as excinfo:
-///     int("hello")
-/// with pytest.warns(UserWarning):
-///     my_function(arg)
-/// with pytest.deprecated_call():
-///     my_deprecated_function(arg1, arg2)
-/// ```
-///
-/// ## References
-/// - [`pytest` documentation: `pytest.raises`](https://docs.pytest.org/en/latest/reference/reference.html#pytest-raises)
-/// - [`pytest` documentation: `pytest.warns`](https://docs.pytest.org/en/latest/reference/reference.html#pytest-warns)
-/// - [`pytest` documentation: `pytest.deprecated_call`](https://docs.pytest.org/en/latest/reference/reference.html#pytest-deprecated-call)
+#[doc = r#"## What it does
+Checks for non-context-manager use of `pytest.raises`, `pytest.warns`, and `pytest.deprecated_call`.
+
+## Why is this bad?
+The context-manager form is more readable, easier to extend, and supports additional keyword
+arguments.
+
+## Example
+```python
+import pytest
+
+
+excinfo = pytest.raises(ValueError, int, "hello")
+pytest.warns(UserWarning, my_function, arg)
+pytest.deprecated_call(my_deprecated_function, arg1, arg2)
+```
+
+Use instead:
+```python
+import pytest
+
+
+with pytest.raises(ValueError) as excinfo:
+    int("hello")
+with pytest.warns(UserWarning):
+    my_function(arg)
+with pytest.deprecated_call():
+    my_deprecated_function(arg1, arg2)
+```
+
+## References
+- [`pytest` documentation: `pytest.raises`](https://docs.pytest.org/en/latest/reference/reference.html#pytest-raises)
+- [`pytest` documentation: `pytest.warns`](https://docs.pytest.org/en/latest/reference/reference.html#pytest-warns)
+- [`pytest` documentation: `pytest.deprecated_call`](https://docs.pytest.org/en/latest/reference/reference.html#pytest-deprecated-call)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.15.0", category = Category::Style)]
 pub(crate) struct LegacyFormPytestRaises {
@@ -71,7 +71,6 @@ impl Violation for LegacyFormPytestRaises {
     }
 }
 
-/// Enum representing the type of pytest context manager
 #[derive(PartialEq, Clone, Copy)]
 enum PytestContextType {
     Raises,
@@ -120,7 +119,6 @@ impl PytestContextType {
     }
 }
 
-/// RUF061
 pub(crate) fn legacy_raises_warns_deprecated_call(
     checker: &Checker,
     call: &ast::ExprCall,

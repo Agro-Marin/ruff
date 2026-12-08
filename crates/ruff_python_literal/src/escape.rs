@@ -31,8 +31,6 @@ pub trait Escape {
     }
 }
 
-/// Returns the outer quotes to use and the number of quotes that need to be
-/// escaped.
 pub(crate) const fn choose_quote(
     single_count: usize,
     double_count: usize,
@@ -68,17 +66,6 @@ impl<'a> UnicodeEscape<'a> {
         }
     }
 
-    /// Configures the representation to distinguish [canonically equivalent] strings and escape
-    /// [default-ignorable characters] and other potentially invisible characters. It also prevents
-    /// characters from appearing as part of the quotes or escape sequences.
-    ///
-    /// The resulting representation is in [NFC], but still evaluates to the original string.
-    /// For example, `"é"` and `"e\u0301"` are shown differently, even though the strings have
-    /// the same NFC form.
-    ///
-    /// [default-ignorable characters]: https://www.unicode.org/reports/tr44/#Default_Ignorable_Code_Point
-    /// [NFC]: https://www.unicode.org/reports/tr15/#Norm_Forms
-    /// [canonically equivalent]: https://www.unicode.org/reports/tr15/#Canon_Compat_Equivalence
     #[must_use]
     pub fn escape_for_display(mut self) -> Self {
         match self.display_escapes {
@@ -222,7 +209,6 @@ impl UnicodeEscape<'_> {
         }
     }
 
-    /// Returns the length of a hexadecimal Python escape for the character.
     const fn escaped_codepoint_len(ch: char) -> usize {
         match ch as u32 {
             0..=0xff => 4,
@@ -231,12 +217,6 @@ impl UnicodeEscape<'_> {
         }
     }
 
-    /// Finds the byte offsets of characters that need escaping beyond Python's ordinary repr.
-    ///
-    /// ASCII escapes separate runs of characters written without escaping. Within each run, escape
-    /// a character if adding it would make the run non-NFC, then start a new run. Characters that
-    /// would attach to the resulting escape also need escaping. This leaves unrelated characters
-    /// visible even when another part of the string needs an escape.
     fn display_escapes(source: &str, quote: Quote) -> Vec<usize> {
         let normalizer = ComposingNormalizer::new_nfc();
         let check_normalization = !normalizer.is_normalized(source);
@@ -318,7 +298,6 @@ impl UnicodeEscape<'_> {
         escapes
     }
 
-    /// Records offsets of characters that would attach to the following escape or closing quote.
     fn escape_preceding_prepends(source: &str, end: usize, escapes: &mut Vec<usize>) {
         let start = source[..end]
             .char_indices()
@@ -339,7 +318,6 @@ impl UnicodeEscape<'_> {
         );
     }
 
-    /// Returns whether a character can join a preceding ASCII quote or escape sequence.
     fn attaches_to_syntax(ch: char) -> bool {
         matches!(
             GraphemeClusterBreak::for_char(ch),
@@ -349,8 +327,6 @@ impl UnicodeEscape<'_> {
         )
     }
 
-    /// Returns the byte offset of the first character that makes its prefix of `source` non-NFC,
-    /// or `None` if `source` is in NFC.
     fn first_non_nfc_char(source: &str) -> Option<usize> {
         let normalizer = ComposingNormalizer::new_nfc();
 
@@ -608,22 +584,10 @@ impl std::fmt::Display for BytesRepr<'_, '_> {
     }
 }
 
-/// Whether additional display escapes have been calculated for a string.
 #[derive(Debug)]
 enum DisplayEscapes {
-    /// Display escaping has not been calculated for the given string.
-    ///
-    /// ASCII strings stay in this state even after [`UnicodeEscape::escape_for_display`] is called
-    /// because they need no additional display escapes.
     NotComputed,
 
-    /// Display escaping has been calculated for the given string.
-    ///
-    /// The wrapped vector contains the byte offsets of characters that need extra escaping. The
-    /// vector may be empty.
-    ///
-    /// This state lets [`UnicodeEscape::escape_for_display`] skip recalculation, which also prevents
-    /// it from adding extra escape lengths to the layout twice.
     Computed(Vec<usize>),
 }
 

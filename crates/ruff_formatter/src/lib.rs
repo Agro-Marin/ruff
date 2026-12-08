@@ -1,24 +1,3 @@
-//! Infrastructure for code formatting
-//!
-//! This module defines [`FormatElement`], an IR to format code documents and provides a means to print
-//! such a document to a string. Objects that know how to format themselves implement the [Format] trait.
-//!
-//! ## Formatting Traits
-//!
-//! * [`Format`]: Implemented by objects that can be formatted.
-//! * [`FormatRule`]: Rule that knows how to format an object of another type. Useful in the situation where
-//!   it's necessary to implement [Format] on an object from another crate. This module defines the
-//!   [`FormatRefWithRule`] and [`FormatOwnedWithRule`] structs to pass an item with its corresponding rule.
-//! * [`FormatWithRule`] implemented by objects that know how to format another type. Useful for implementing
-//!   some reusable formatting logic inside of this module if the type itself doesn't implement [Format]
-//!
-//! ## Formatting Macros
-//!
-//! This crate defines two macros to construct the IR. These are inspired by Rust's `fmt` macros
-//! * [`format!`]: Formats a formattable object
-//! * [`format_args!`]: Concatenates a sequence of Format objects.
-//! * [`write!`]: Writes a sequence of formattable objects into an output buffer.
-
 mod arguments;
 mod buffer;
 mod builders;
@@ -64,25 +43,22 @@ use ruff_text_size::{TextLen, TextRange, TextSize};
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 #[derive(Default)]
 pub enum IndentStyle {
-    /// Use tabs to indent code.
+    #[doc = " Use tabs to indent code."]
     #[default]
     Tab,
-    /// Use [`IndentWidth`] spaces to indent code.
+    #[doc = " Use [`IndentWidth`] spaces to indent code."]
     Space,
 }
 
 impl IndentStyle {
-    /// Returns `true` if this is an [`IndentStyle::Tab`].
     pub const fn is_tab(&self) -> bool {
         matches!(self, IndentStyle::Tab)
     }
 
-    /// Returns `true` if this is an [`IndentStyle::Space`].
     pub const fn is_space(&self) -> bool {
         matches!(self, IndentStyle::Space)
     }
 
-    /// Returns the string representation of the indent style.
     pub const fn as_str(&self) -> &'static str {
         match self {
             IndentStyle::Tab => "tab",
@@ -97,17 +73,16 @@ impl std::fmt::Display for IndentStyle {
     }
 }
 
-/// The visual width of an indentation.
-///
-/// Determines the visual width of a tab character (`\t`) and the number of
-/// spaces per indent when using [`IndentStyle::Space`].
+#[doc = " The visual width of an indentation."]
+#[doc = ""]
+#[doc = " Determines the visual width of a tab character (`\\t`) and the number of"]
+#[doc = " spaces per indent when using [`IndentStyle::Space`]."]
 #[derive(Clone, Copy, Debug, Eq, PartialEq, CacheKey)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct IndentWidth(NonZeroU8);
 
 impl IndentWidth {
-    /// Return the numeric value for this [`LineWidth`]
     pub const fn value(&self) -> u32 {
         self.0.get() as u32
     }
@@ -139,14 +114,13 @@ impl From<NonZeroU8> for IndentWidth {
     }
 }
 
-/// The maximum visual width to which the formatter should try to limit a line.
+#[doc = " The maximum visual width to which the formatter should try to limit a line."]
 #[derive(Clone, Copy, Debug, Eq, PartialEq, CacheKey)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct LineWidth(NonZeroU16);
 
 impl LineWidth {
-    /// Return the numeric value for this [`LineWidth`]
     pub const fn value(&self) -> u16 {
         self.0.get()
     }
@@ -190,29 +164,21 @@ impl From<NonZeroU16> for LineWidth {
     }
 }
 
-/// Context object storing data relevant when formatting an object.
 pub trait FormatContext {
     type Options: FormatOptions;
 
-    /// Returns the formatting options
     fn options(&self) -> &Self::Options;
 
-    /// Returns the source code from the document that gets formatted.
     fn source_code(&self) -> SourceCode<'_>;
 }
 
-/// Options customizing how the source code should be formatted.
 pub trait FormatOptions {
-    /// The indent style.
     fn indent_style(&self) -> IndentStyle;
 
-    /// The visual width of an indent
     fn indent_width(&self) -> IndentWidth;
 
-    /// What's the max width of a line. Defaults to 80.
     fn line_width(&self) -> LineWidth;
 
-    /// Derives the print options from these format options
     fn as_print_options(&self) -> PrinterOptions;
 }
 
@@ -279,14 +245,14 @@ impl FormatOptions for SimpleFormatOptions {
     }
 }
 
-/// Lightweight sourcemap marker between source and output tokens
+#[doc = " Lightweight sourcemap marker between source and output tokens"]
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct SourceMarker {
-    /// Position of the marker in the original source
+    #[doc = " Position of the marker in the original source"]
     pub source: TextSize,
-    /// Position of the marker in the output code
+    #[doc = " Position of the marker in the output code"]
     pub dest: TextSize,
 }
 
@@ -301,17 +267,14 @@ impl<Context> Formatted<Context> {
         Self { document, context }
     }
 
-    /// Returns the context used during formatting.
     pub fn context(&self) -> &Context {
         &self.context
     }
 
-    /// Returns the formatted document.
     pub fn document(&self) -> &Document {
         &self.document
     }
 
-    /// Consumes `self` and returns the formatted document.
     pub fn into_document(self) -> Document {
         self.document
     }
@@ -375,7 +338,6 @@ impl Printed {
         }
     }
 
-    /// Construct an empty formatter result
     pub fn new_empty() -> Self {
         Self {
             code: String::new(),
@@ -385,73 +347,44 @@ impl Printed {
         }
     }
 
-    /// Range of the input source file covered by this formatted code,
-    /// or None if the entire file is covered in this instance
     pub fn range(&self) -> Option<TextRange> {
         self.range
     }
 
-    /// Returns a list of [`SourceMarker`] mapping byte positions
-    /// in the output string to the input source code.
-    /// It's not guaranteed that the markers are sorted by source position.
     pub fn sourcemap(&self) -> &[SourceMarker] {
         &self.sourcemap
     }
 
-    /// Returns a list of [`SourceMarker`] mapping byte positions
-    /// in the output string to the input source code, consuming the result
     pub fn into_sourcemap(self) -> Vec<SourceMarker> {
         self.sourcemap
     }
 
-    /// Takes the list of [`SourceMarker`] mapping byte positions in the output string
-    /// to the input source code.
     pub fn take_sourcemap(&mut self) -> Vec<SourceMarker> {
         std::mem::take(&mut self.sourcemap)
     }
 
-    /// Access the resulting code, borrowing the result
     pub fn as_code(&self) -> &str {
         &self.code
     }
 
-    /// Access the resulting code, consuming the result
     pub fn into_code(self) -> String {
         self.code
     }
 
-    /// The text in the formatted code that has been formatted as verbatim.
     pub fn verbatim(&self) -> impl Iterator<Item = (TextRange, &str)> {
         self.verbatim_ranges
             .iter()
             .map(|range| (*range, &self.code[*range]))
     }
 
-    /// Ranges of the formatted code that have been formatted as verbatim.
     pub fn verbatim_ranges(&self) -> &[TextRange] {
         &self.verbatim_ranges
     }
 
-    /// Takes the ranges of nodes that have been formatted as verbatim, replacing them with an empty list.
     pub fn take_verbatim_ranges(&mut self) -> Vec<TextRange> {
         std::mem::take(&mut self.verbatim_ranges)
     }
 
-    /// Slices the formatted code to the sub-slices that covers the passed `source_range` in `source`.
-    ///
-    /// The implementation uses the source map generated during formatting to find the closest range
-    /// in the formatted document that covers `source_range` or more. The returned slice
-    /// matches the `source_range` exactly (except indent, see below) if the formatter emits [`FormatElement::SourcePosition`] for
-    /// the range's offsets.
-    ///
-    /// ## Indentation
-    /// The indentation before `source_range.start` is replaced with the indentation returned by the formatter
-    /// to fix up incorrectly intended code.
-    ///
-    /// Returns the entire document if the source map is empty.
-    ///
-    /// # Panics
-    /// If `source_range` points to offsets that are not in the bounds of `source`.
     #[must_use]
     pub fn slice_range(self, source_range: TextRange, source: &str) -> PrintedRange {
         let mut start_marker: Option<SourceMarker> = None;
@@ -492,10 +425,6 @@ impl Printed {
     }
 }
 
-/// Extends `range` backwards (by reducing `range.start`) to include any directly preceding whitespace (`\t` or ` `).
-///
-/// # Panics
-/// If `range.start` is out of `source`'s bounds.
 fn extend_range_to_include_indent(range: TextRange, source: &str) -> TextRange {
     let whitespace_len: TextSize = source[..usize::from(range.start())]
         .chars()
@@ -527,7 +456,6 @@ impl PrintedRange {
         }
     }
 
-    /// The formatted code.
     pub fn as_code(&self) -> &str {
         &self.code
     }
@@ -536,47 +464,44 @@ impl PrintedRange {
         self.code
     }
 
-    /// The range the formatted code corresponds to in the source document.
     pub fn source_range(&self) -> TextRange {
         self.source_range
     }
 }
 
-/// Public return type of the formatter
 pub type FormatResult<F> = Result<F, FormatError>;
 
-/// Formatting trait for types that can create a formatted representation. The `ruff_formatter` equivalent
-/// to [`std::fmt::Display`].
-///
-/// ## Example
-/// Implementing `Format` for a custom struct
-///
-/// ```
-/// use ruff_formatter::{format, write, IndentStyle};
-/// use ruff_formatter::prelude::*;
-/// use ruff_text_size::TextSize;
-///
-/// struct Paragraph(String);
-///
-/// impl Format<SimpleFormatContext> for Paragraph {
-///     fn fmt(&self, f: &mut Formatter<SimpleFormatContext>) -> FormatResult<()> {
-///         write!(f, [
-///             text(&self.0),
-///             hard_line_break(),
-///         ])
-///     }
-/// }
-///
-/// # fn main() -> FormatResult<()> {
-/// let paragraph = Paragraph(String::from("test"));
-/// let formatted = format!(SimpleFormatContext::default(), [paragraph])?;
-///
-/// assert_eq!("test\n", formatted.print()?.as_code());
-/// # Ok(())
-/// # }
-/// ```
+#[doc = " Formatting trait for types that can create a formatted representation. The `ruff_formatter` equivalent"]
+#[doc = " to [`std::fmt::Display`]."]
+#[doc = ""]
+#[doc = " ## Example"]
+#[doc = " Implementing `Format` for a custom struct"]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::{format, write, IndentStyle};"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = " use ruff_text_size::TextSize;"]
+#[doc = ""]
+#[doc = " struct Paragraph(String);"]
+#[doc = ""]
+#[doc = " impl Format<SimpleFormatContext> for Paragraph {"]
+#[doc = "     fn fmt(&self, f: &mut Formatter<SimpleFormatContext>) -> FormatResult<()> {"]
+#[doc = "         write!(f, ["]
+#[doc = "             text(&self.0),"]
+#[doc = "             hard_line_break(),"]
+#[doc = "         ])"]
+#[doc = "     }"]
+#[doc = " }"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let paragraph = Paragraph(String::from(\"test\"));"]
+#[doc = " let formatted = format!(SimpleFormatContext::default(), [paragraph])?;"]
+#[doc = ""]
+#[doc = " assert_eq!(\"test\\n\", formatted.print()?.as_code());"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
 pub trait Format<Context> {
-    /// Formats the object using the given formatter.
     fn fmt(&self, f: &mut Formatter<Context>) -> FormatResult<()>;
 }
 
@@ -619,61 +544,47 @@ impl<Context> Format<Context> for () {
     }
 }
 
-/// Rule that knows how to format an object of type `T`.
-///
-/// Implementing [Format] on the object itself is preferred over implementing [`FormatRule`] but
-/// this isn't possible inside of a dependent crate for external type.
-///
-/// For example, the `ruff_js_formatter` crate isn't able to implement [Format] on `JsIfStatement`
-/// because both the [Format] trait and `JsIfStatement` are external types (Rust's orphan rule).
-///
-/// That's why the `ruff_js_formatter` crate must define a new-type that implements the formatting
-/// of `JsIfStatement`.
 pub trait FormatRule<T, C> {
     fn fmt(&self, item: &T, f: &mut Formatter<C>) -> FormatResult<()>;
 }
 
-/// Rule that supports customizing how it formats an object of type `T`.
 pub trait FormatRuleWithOptions<T, C>: FormatRule<T, C> {
     type Options;
 
-    /// Returns a new rule that uses the given options to format an object.
     #[must_use]
     fn with_options(self, options: Self::Options) -> Self;
 }
 
-/// Trait for an object that formats an object with a specified rule.
-///
-/// Gives access to the underlying item.
-///
-/// Useful in situation where a type itself doesn't implement [Format] (e.g. because of Rust's orphan rule)
-/// but you want to implement some common formatting logic.
-///
-/// ## Examples
-///
-/// This can be useful if you want to format a `SyntaxNode` inside `ruff_formatter`.. `SyntaxNode` doesn't implement [Format]
-/// itself but the language specific crate implements `AsFormat` and `IntoFormat` for it and the returned [Format]
-/// implement [`FormatWithRule`].
-///
-/// ```ignore
-/// use ruff_formatter::prelude::*;
-/// use ruff_formatter::{format, Formatted, FormatWithRule};
-/// use ruff_rowan::{Language, SyntaxNode};
-/// fn format_node<L: Language, F: FormatWithRule<SimpleFormatContext, Item=SyntaxNode<L>>>(node: F) -> FormatResult<Formatted<SimpleFormatContext>> {
-///     let formatted = format!(SimpleFormatContext::default(), [node]);
-///     let syntax = node.item();
-///     // Do something with syntax
-///     formatted;
-/// }
-/// ```
+#[doc = " Trait for an object that formats an object with a specified rule."]
+#[doc = ""]
+#[doc = " Gives access to the underlying item."]
+#[doc = ""]
+#[doc = " Useful in situation where a type itself doesn't implement [Format] (e.g. because of Rust's orphan rule)"]
+#[doc = " but you want to implement some common formatting logic."]
+#[doc = ""]
+#[doc = " ## Examples"]
+#[doc = ""]
+#[doc = " This can be useful if you want to format a `SyntaxNode` inside `ruff_formatter`.. `SyntaxNode` doesn't implement [Format]"]
+#[doc = " itself but the language specific crate implements `AsFormat` and `IntoFormat` for it and the returned [Format]"]
+#[doc = " implement [`FormatWithRule`]."]
+#[doc = ""]
+#[doc = " ```ignore"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = " use ruff_formatter::{format, Formatted, FormatWithRule};"]
+#[doc = " use ruff_rowan::{Language, SyntaxNode};"]
+#[doc = " fn format_node<L: Language, F: FormatWithRule<SimpleFormatContext, Item=SyntaxNode<L>>>(node: F) -> FormatResult<Formatted<SimpleFormatContext>> {"]
+#[doc = "     let formatted = format!(SimpleFormatContext::default(), [node]);"]
+#[doc = "     let syntax = node.item();"]
+#[doc = "     // Do something with syntax"]
+#[doc = "     formatted;"]
+#[doc = " }"]
+#[doc = " ```"]
 pub trait FormatWithRule<Context>: Format<Context> {
     type Item;
 
-    /// Returns the associated item
     fn item(&self) -> &Self::Item;
 }
 
-/// Formats the referenced `item` with the specified rule.
 #[derive(Debug, Copy, Clone)]
 pub struct FormatRefWithRule<'a, T, R, C>
 where
@@ -733,7 +644,6 @@ where
     }
 }
 
-/// Formats the `item` with the specified rule.
 #[derive(Debug, Clone)]
 pub struct FormatOwnedWithRule<T, R, C>
 where
@@ -795,47 +705,47 @@ where
     }
 }
 
-/// The `write` function takes a target buffer and an `Arguments` struct that can be precompiled with the `format_args!` macro.
-///
-/// The arguments will be formatted in-order into the output buffer provided.
-///
-/// # Examples
-///
-/// ```
-/// use ruff_formatter::prelude::*;
-/// use ruff_formatter::{VecBuffer, format_args, FormatState, write, Formatted};
-///
-/// # fn main() -> FormatResult<()> {
-/// let mut state = FormatState::new(SimpleFormatContext::default());
-/// let mut buffer = VecBuffer::new(&mut state);
-///
-/// write!(&mut buffer, [format_args!(token("Hello World"))])?;
-///
-/// let formatted = Formatted::new(Document::from(buffer.into_vec()), SimpleFormatContext::default());
-///
-/// assert_eq!("Hello World", formatted.print()?.as_code());
-/// # Ok(())
-/// # }
-/// ```
-///
-/// Please note that using [`write!`] might be preferable. Example:
-///
-/// ```
-/// use ruff_formatter::prelude::*;
-/// use ruff_formatter::{VecBuffer, format_args, FormatState, write, Formatted};
-///
-/// # fn main() -> FormatResult<()> {
-/// let mut state = FormatState::new(SimpleFormatContext::default());
-/// let mut buffer = VecBuffer::new(&mut state);
-///
-/// write!(&mut buffer, [token("Hello World")])?;
-///
-/// let formatted = Formatted::new(Document::from(buffer.into_vec()), SimpleFormatContext::default());
-///
-/// assert_eq!("Hello World", formatted.print()?.as_code());
-/// # Ok(())
-/// # }
-/// ```
+#[doc = " The `write` function takes a target buffer and an `Arguments` struct that can be precompiled with the `format_args!` macro."]
+#[doc = ""]
+#[doc = " The arguments will be formatted in-order into the output buffer provided."]
+#[doc = ""]
+#[doc = " # Examples"]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = " use ruff_formatter::{VecBuffer, format_args, FormatState, write, Formatted};"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let mut state = FormatState::new(SimpleFormatContext::default());"]
+#[doc = " let mut buffer = VecBuffer::new(&mut state);"]
+#[doc = ""]
+#[doc = " write!(&mut buffer, [format_args!(token(\"Hello World\"))])?;"]
+#[doc = ""]
+#[doc = " let formatted = Formatted::new(Document::from(buffer.into_vec()), SimpleFormatContext::default());"]
+#[doc = ""]
+#[doc = " assert_eq!(\"Hello World\", formatted.print()?.as_code());"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Please note that using [`write!`] might be preferable. Example:"]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = " use ruff_formatter::{VecBuffer, format_args, FormatState, write, Formatted};"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let mut state = FormatState::new(SimpleFormatContext::default());"]
+#[doc = " let mut buffer = VecBuffer::new(&mut state);"]
+#[doc = ""]
+#[doc = " write!(&mut buffer, [token(\"Hello World\")])?;"]
+#[doc = ""]
+#[doc = " let formatted = Formatted::new(Document::from(buffer.into_vec()), SimpleFormatContext::default());"]
+#[doc = ""]
+#[doc = " assert_eq!(\"Hello World\", formatted.print()?.as_code());"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
 #[inline]
 pub fn write<Context>(
     output: &mut dyn Buffer<Context = Context>,
@@ -846,37 +756,37 @@ pub fn write<Context>(
     f.write_fmt(args)
 }
 
-/// The `format` function takes an [`Arguments`] struct and returns the resulting formatting IR.
-///
-/// The [`Arguments`] instance can be created with the [`format_args!`].
-///
-/// # Examples
-///
-/// Basic usage:
-///
-/// ```
-/// use ruff_formatter::prelude::*;
-/// use ruff_formatter::{format, format_args};
-///
-/// # fn main() -> FormatResult<()> {
-/// let formatted = format!(SimpleFormatContext::default(), [&format_args!(token("test"))])?;
-/// assert_eq!("test", formatted.print()?.as_code());
-/// # Ok(())
-/// # }
-/// ```
-///
-/// Please note that using [`format!`] might be preferable. Example:
-///
-/// ```
-/// use ruff_formatter::prelude::*;
-/// use ruff_formatter::{format};
-///
-/// # fn main() -> FormatResult<()> {
-/// let formatted = format!(SimpleFormatContext::default(), [token("test")])?;
-/// assert_eq!("test", formatted.print()?.as_code());
-/// # Ok(())
-/// # }
-/// ```
+#[doc = " The `format` function takes an [`Arguments`] struct and returns the resulting formatting IR."]
+#[doc = ""]
+#[doc = " The [`Arguments`] instance can be created with the [`format_args!`]."]
+#[doc = ""]
+#[doc = " # Examples"]
+#[doc = ""]
+#[doc = " Basic usage:"]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = " use ruff_formatter::{format, format_args};"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let formatted = format!(SimpleFormatContext::default(), [&format_args!(token(\"test\"))])?;"]
+#[doc = " assert_eq!(\"test\", formatted.print()?.as_code());"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Please note that using [`format!`] might be preferable. Example:"]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = " use ruff_formatter::{format};"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let formatted = format!(SimpleFormatContext::default(), [token(\"test\")])?;"]
+#[doc = " assert_eq!(\"test\", formatted.print()?.as_code());"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
 pub fn format<Context>(
     context: Context,
     arguments: Arguments<Context>,
@@ -897,11 +807,6 @@ where
     Ok(Formatted::new(document, state.into_context()))
 }
 
-/// This structure stores the state that is relevant for the formatting of the whole document.
-///
-/// This structure is different from [`crate::Formatter`] in that the formatting infrastructure
-/// creates a new [`crate::Formatter`] for every [`crate::write`!] call, whereas this structure stays alive
-/// for the whole process of formatting a root with [`crate::format`!].
 pub struct FormatState<Context> {
     context: Context,
 
@@ -921,7 +826,6 @@ where
 }
 
 impl<Context> FormatState<Context> {
-    /// Creates a new state with the given language specific context
     pub fn new(context: Context) -> Self {
         Self {
             context,
@@ -933,19 +837,14 @@ impl<Context> FormatState<Context> {
         self.context
     }
 
-    /// Returns the context specifying how to format the current CST
     fn context(&self) -> &Context {
         &self.context
     }
 
-    /// Returns a mutable reference to the context
     pub fn context_mut(&mut self) -> &mut Context {
         &mut self.context
     }
 
-    /// Creates a new group id that is unique to this document. The passed debug name is used in the
-    /// [`std::fmt::Debug`] of the document if this is a debug build.
-    /// The name is unused for production builds and has no meaning on the equality of two group ids.
     fn group_id(&self, debug_name: &'static str) -> GroupId {
         self.group_id_builder.group_id(debug_name)
     }

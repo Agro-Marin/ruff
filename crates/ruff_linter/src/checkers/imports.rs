@@ -1,5 +1,3 @@
-//! Lint rules based on import analysis.
-
 use ruff_notebook::CellOffsets;
 use ruff_python_ast::statement_visitor::StatementVisitor;
 use ruff_python_ast::{ModModule, PySourceType};

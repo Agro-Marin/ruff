@@ -4,20 +4,11 @@ use salsa::Durability;
 use crate::Db;
 use crate::system::{SystemPath, SystemPathBuf};
 
-/// A root path for files tracked by the database.
-///
-/// We currently create roots for:
-/// * static module resolution paths
-/// * the project root
-///
-/// File roots determine the durability of files and directories.
 #[salsa::input(debug, heap_size=ruff_memory_usage::heap_size)]
 pub struct FileRoot {
-    /// The path of a root is guaranteed to never change.
     #[returns(deref)]
     pub path: Box<SystemPath>,
 
-    /// The kind of the root at the time of its creation.
     #[returns(copy)]
     pub kind_at_time_of_creation: FileRootKind,
 }
@@ -30,10 +21,8 @@ impl FileRoot {
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq, get_size2::GetSize)]
 pub enum FileRootKind {
-    /// The root of a project.
     Project,
 
-    /// A non-project module resolution search path.
     SearchPath,
 }
 
@@ -52,9 +41,6 @@ pub(super) struct FileRoots {
 }
 
 impl FileRoots {
-    /// Tries to add a new root for `path` and returns the root.
-    ///
-    /// The root isn't added nor is the file root's kind updated if a root for `path` already exists.
     pub(super) fn try_add(
         &mut self,
         db: &dyn Db,
@@ -90,7 +76,6 @@ impl FileRoots {
         root
     }
 
-    /// Returns the closest root for `path` or `None` if no root contains `path`.
     pub(super) fn at(&self, path: &SystemPath) -> Option<FileRoot> {
         // SAFETY: Guaranteed to succeed because `path` is a UTF-8 that only contains Unicode characters.
         let normalized_path = path.as_std_path().to_slash().unwrap();

@@ -6,39 +6,39 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for unnecessary parentheses on `functools.lru_cache` decorators.
-///
-/// ## Why is this bad?
-/// Since Python 3.8, `functools.lru_cache` can be used as a decorator without
-/// trailing parentheses, as long as no arguments are passed to it.
-///
-/// ## Example
-///
-/// ```python
-/// import functools
-///
-///
-/// @functools.lru_cache()
-/// def foo(): ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// import functools
-///
-///
-/// @functools.lru_cache
-/// def foo(): ...
-/// ```
-///
-/// ## Options
-/// - `target-version`
-///
-/// ## References
-/// - [Python documentation: `@functools.lru_cache`](https://docs.python.org/3/library/functools.html#functools.lru_cache)
-/// - [Let lru_cache be used as a decorator with no arguments](https://github.com/python/cpython/issues/80953)
+#[doc = r#"## What it does
+Checks for unnecessary parentheses on `functools.lru_cache` decorators.
+
+## Why is this bad?
+Since Python 3.8, `functools.lru_cache` can be used as a decorator without
+trailing parentheses, as long as no arguments are passed to it.
+
+## Example
+
+```python
+import functools
+
+
+@functools.lru_cache()
+def foo(): ...
+```
+
+Use instead:
+
+```python
+import functools
+
+
+@functools.lru_cache
+def foo(): ...
+```
+
+## Options
+- `target-version`
+
+## References
+- [Python documentation: `@functools.lru_cache`](https://docs.python.org/3/library/functools.html#functools.lru_cache)
+- [Let lru_cache be used as a decorator with no arguments](https://github.com/python/cpython/issues/80953)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.155", category = Category::Style)]
 pub(crate) struct LRUCacheWithoutParameters;
@@ -54,7 +54,6 @@ impl AlwaysFixableViolation for LRUCacheWithoutParameters {
     }
 }
 
-/// UP011
 pub(crate) fn lru_cache_without_parameters(checker: &Checker, decorator_list: &[Decorator]) {
     for decorator in decorator_list {
         let Expr::Call(ast::ExprCall {

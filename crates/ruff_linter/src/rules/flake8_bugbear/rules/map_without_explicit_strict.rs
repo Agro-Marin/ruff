@@ -9,43 +9,43 @@ use crate::fix::edits::add_argument;
 use crate::rules::flake8_bugbear::helpers::any_infinite_iterables;
 use crate::{AlwaysFixableViolation, Applicability, Fix};
 
-/// ## What it does
-/// Checks for `map` calls without an explicit `strict` parameter when called with two or more
-/// iterables, or any starred argument.
-///
-/// This rule applies to Python 3.14 and later, where `map` accepts a `strict` keyword
-/// argument. For details, see: [What’s New in Python 3.14].
-///
-/// ## Why is this bad?
-/// By default, if the iterables passed to `map` are of different lengths, the
-/// resulting iterator will be silently truncated to the length of the shortest
-/// iterable. This can lead to subtle bugs.
-///
-/// Pass `strict=True` to raise a `ValueError` if the iterables are of
-/// non-uniform length. Alternatively, if the iterables are deliberately of
-/// different lengths, pass `strict=False` to make the intention explicit.
-///
-/// ## Example
-/// ```python
-/// map(f, a, b)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// map(f, a, b, strict=True)
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe. While adding `strict=False` preserves
-/// the runtime behavior, it can obscure situations where the iterables are of
-/// unequal length. Ruff prefers to alert users so they can choose the intended
-/// behavior themselves.
-///
-/// ## References
-/// - [Python documentation: `map`](https://docs.python.org/3/library/functions.html#map)
-/// - [What’s New in Python 3.14]
-///
-/// [What's New in Python 3.14]: https://docs.python.org/dev/whatsnew/3.14.html
+#[doc = r#"## What it does
+Checks for `map` calls without an explicit `strict` parameter when called with two or more
+iterables, or any starred argument.
+
+This rule applies to Python 3.14 and later, where `map` accepts a `strict` keyword
+argument. For details, see: [What’s New in Python 3.14].
+
+## Why is this bad?
+By default, if the iterables passed to `map` are of different lengths, the
+resulting iterator will be silently truncated to the length of the shortest
+iterable. This can lead to subtle bugs.
+
+Pass `strict=True` to raise a `ValueError` if the iterables are of
+non-uniform length. Alternatively, if the iterables are deliberately of
+different lengths, pass `strict=False` to make the intention explicit.
+
+## Example
+```python
+map(f, a, b)
+```
+
+Use instead:
+```python
+map(f, a, b, strict=True)
+```
+
+## Fix safety
+This rule's fix is marked as unsafe. While adding `strict=False` preserves
+the runtime behavior, it can obscure situations where the iterables are of
+unequal length. Ruff prefers to alert users so they can choose the intended
+behavior themselves.
+
+## References
+- [Python documentation: `map`](https://docs.python.org/3/library/functions.html#map)
+- [What’s New in Python 3.14]
+
+[What's New in Python 3.14]: https://docs.python.org/dev/whatsnew/3.14.html"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.15.0", category = Category::Pedantic)]
 pub(crate) struct MapWithoutExplicitStrict;
@@ -61,7 +61,6 @@ impl AlwaysFixableViolation for MapWithoutExplicitStrict {
     }
 }
 
-/// B912
 pub(crate) fn map_without_explicit_strict(checker: &Checker, call: &ast::ExprCall) {
     let semantic = checker.semantic();
 

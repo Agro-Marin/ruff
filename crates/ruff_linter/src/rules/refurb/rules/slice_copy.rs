@@ -12,35 +12,35 @@ use crate::{Edit, Fix, FixAvailability, Violation};
 
 use crate::rules::refurb::helpers::generate_method_call;
 
-/// ## What it does
-/// Checks for unbounded slice expressions to copy a list.
-///
-/// ## Why is this bad?
-/// The `list.copy` method is more readable and consistent with copying other
-/// types.
-///
-/// ## Known problems
-/// This rule is prone to false negatives due to type inference limitations,
-/// as it will only detect lists that are instantiated as literals or annotated
-/// with a type annotation.
-///
-/// ## Example
-/// ```python
-/// a = [1, 2, 3]
-/// b = a[:]
-/// ```
-///
-/// Use instead:
-/// ```python
-/// a = [1, 2, 3]
-/// b = a.copy()
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as safe, unless the slice expression contains comments.
-///
-/// ## References
-/// - [Python documentation: Mutable Sequence Types](https://docs.python.org/3/library/stdtypes.html#mutable-sequence-types)
+#[doc = r#"## What it does
+Checks for unbounded slice expressions to copy a list.
+
+## Why is this bad?
+The `list.copy` method is more readable and consistent with copying other
+types.
+
+## Known problems
+This rule is prone to false negatives due to type inference limitations,
+as it will only detect lists that are instantiated as literals or annotated
+with a type annotation.
+
+## Example
+```python
+a = [1, 2, 3]
+b = a[:]
+```
+
+Use instead:
+```python
+a = [1, 2, 3]
+b = a.copy()
+```
+
+## Fix safety
+This rule's fix is marked as safe, unless the slice expression contains comments.
+
+## References
+- [Python documentation: Mutable Sequence Types](https://docs.python.org/3/library/stdtypes.html#mutable-sequence-types)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.0.290", category = Category::Style)]
 pub(crate) struct SliceCopy;
@@ -58,7 +58,6 @@ impl Violation for SliceCopy {
     }
 }
 
-/// FURB145
 pub(crate) fn slice_copy(checker: &Checker, subscript: &ast::ExprSubscript) {
     if subscript.ctx.is_store() || subscript.ctx.is_del() {
         return;
@@ -82,7 +81,6 @@ pub(crate) fn slice_copy(checker: &Checker, subscript: &ast::ExprSubscript) {
     ));
 }
 
-/// Matches `obj[:]` where `obj` is a list.
 fn match_list_full_slice<'a>(
     subscript: &'a ast::ExprSubscript,
     semantic: &SemanticModel,

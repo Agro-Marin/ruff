@@ -1,5 +1,3 @@
-//! Settings for the `flake8-boolean-trap` plugin.
-
 use std::fmt;
 
 use ruff_macros::CacheKey;

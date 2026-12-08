@@ -6,44 +6,44 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for long exception messages that are not defined in the exception
-/// class itself.
-///
-/// ## Why is this bad?
-/// By formatting an exception message at the `raise` site, the exception class
-/// becomes less reusable, and may now raise inconsistent messages depending on
-/// where it is raised.
-///
-/// If the exception message is instead defined within the exception class, it
-/// will be consistent across all `raise` invocations.
-///
-/// This rule is not enforced for some built-in exceptions that are commonly
-/// raised with a message and would be unusual to subclass, such as
-/// `NotImplementedError`.
-///
-/// ## Example
-/// ```python
-/// class CantBeNegative(Exception):
-///     pass
-///
-///
-/// def foo(x):
-///     if x < 0:
-///         raise CantBeNegative(f"{x} is negative")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// class CantBeNegative(Exception):
-///     def __init__(self, number):
-///         super().__init__(f"{number} is negative")
-///
-///
-/// def foo(x):
-///     if x < 0:
-///         raise CantBeNegative(x)
-/// ```
+#[doc = r#"## What it does
+Checks for long exception messages that are not defined in the exception
+class itself.
+
+## Why is this bad?
+By formatting an exception message at the `raise` site, the exception class
+becomes less reusable, and may now raise inconsistent messages depending on
+where it is raised.
+
+If the exception message is instead defined within the exception class, it
+will be consistent across all `raise` invocations.
+
+This rule is not enforced for some built-in exceptions that are commonly
+raised with a message and would be unusual to subclass, such as
+`NotImplementedError`.
+
+## Example
+```python
+class CantBeNegative(Exception):
+    pass
+
+
+def foo(x):
+    if x < 0:
+        raise CantBeNegative(f"{x} is negative")
+```
+
+Use instead:
+```python
+class CantBeNegative(Exception):
+    def __init__(self, number):
+        super().__init__(f"{number} is negative")
+
+
+def foo(x):
+    if x < 0:
+        raise CantBeNegative(x)
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.236", category = Category::Pedantic)]
 pub(crate) struct RaiseVanillaArgs;
@@ -55,7 +55,6 @@ impl Violation for RaiseVanillaArgs {
     }
 }
 
-/// TRY003
 pub(crate) fn raise_vanilla_args(checker: &Checker, expr: &Expr) {
     let Expr::Call(ast::ExprCall {
         func,
@@ -82,8 +81,6 @@ pub(crate) fn raise_vanilla_args(checker: &Checker, expr: &Expr) {
     }
 }
 
-/// Returns `true` if an expression appears to be an exception message (i.e., a string with
-/// some whitespace).
 fn contains_message(expr: &Expr) -> bool {
     match expr {
         Expr::FString(ast::ExprFString { value, .. }) => {

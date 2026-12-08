@@ -10,41 +10,41 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for string literals that are explicitly concatenated (using the
-/// `+` operator).
-///
-/// ## Why is this bad?
-/// For string literals that wrap across multiple lines, implicit string
-/// concatenation within parentheses is preferred over explicit
-/// concatenation using the `+` operator, as the former is more readable.
-///
-/// ## Example
-/// ```python
-/// z = (
-///     "The quick brown fox jumps over the lazy "
-///     + "dog"
-/// )
-/// ```
-///
-/// Use instead:
-/// ```python
-/// z = (
-///     "The quick brown fox jumps over the lazy "
-///     "dog"
-/// )
-/// ```
-///
-/// ## Fix safety
-///
-/// The fix is marked as unsafe when it would create a docstring.
-///
-/// ## Options
-///
-/// Setting `lint.flake8-implicit-str-concat.allow-multiline = false` will disable this rule because
-/// it would leave no allowed way to write a multi-line string.
-///
-/// - `lint.flake8-implicit-str-concat.allow-multiline`
+#[doc = r#"## What it does
+Checks for string literals that are explicitly concatenated (using the
+`+` operator).
+
+## Why is this bad?
+For string literals that wrap across multiple lines, implicit string
+concatenation within parentheses is preferred over explicit
+concatenation using the `+` operator, as the former is more readable.
+
+## Example
+```python
+z = (
+    "The quick brown fox jumps over the lazy "
+    + "dog"
+)
+```
+
+Use instead:
+```python
+z = (
+    "The quick brown fox jumps over the lazy "
+    "dog"
+)
+```
+
+## Fix safety
+
+The fix is marked as unsafe when it would create a docstring.
+
+## Options
+
+Setting `lint.flake8-implicit-str-concat.allow-multiline = false` will disable this rule because
+it would leave no allowed way to write a multi-line string.
+
+- `lint.flake8-implicit-str-concat.allow-multiline`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.201", category = Category::Restriction)]
 pub(crate) struct ExplicitStringConcatenation;
@@ -62,7 +62,6 @@ impl Violation for ExplicitStringConcatenation {
     }
 }
 
-/// ISC003
 pub(crate) fn explicit(checker: &Checker, expr: &Expr) {
     if !checker
         .settings()
@@ -111,9 +110,6 @@ pub(crate) fn explicit(checker: &Checker, expr: &Expr) {
     }
 }
 
-/// Returns `true` if removing the `+` operator would turn the enclosing
-/// expression statement into a docstring, which would change the program's
-/// behavior (e.g., by setting `__doc__`). See #27979.
 fn fix_creates_docstring(checker: &Checker, expr: &ast::ExprBinOp) -> bool {
     if !matches!(
         (expr.left.as_ref(), expr.right.as_ref()),

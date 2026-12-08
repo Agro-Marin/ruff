@@ -12,46 +12,46 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::linter::float::as_non_finite_float_string_literal;
 use crate::{Edit, Fix, FixAvailability, Violation};
-/// ## What it does
-/// Checks for unnecessary string literal or float casts in `Decimal`
-/// constructors.
-///
-/// ## Why is this bad?
-/// The `Decimal` constructor accepts a variety of arguments, including
-/// integers, floats, and strings. However, it's not necessary to cast
-/// integer literals to strings when passing them to the `Decimal`.
-///
-/// Similarly, `Decimal` accepts `inf`, `-inf`, and `nan` as string literals,
-/// so there's no need to wrap those values in a `float` call when passing
-/// them to the `Decimal` constructor.
-///
-/// Prefer the more concise form of argument passing for `Decimal`
-/// constructors, as it's more readable and idiomatic.
-///
-/// Note that this rule does not flag quoted float literals such as `Decimal("0.1")`, which will
-/// produce a more precise `Decimal` value than the unquoted `Decimal(0.1)`.
-///
-/// ## Example
-/// ```python
-/// from decimal import Decimal
-///
-/// Decimal("0")
-/// Decimal(float("Infinity"))
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from decimal import Decimal
-///
-/// Decimal(0)
-/// Decimal("Infinity")
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as safe, unless the expression contains comments.
-///
-/// ## References
-/// - [Python documentation: `decimal`](https://docs.python.org/3/library/decimal.html)
+#[doc = r#"## What it does
+Checks for unnecessary string literal or float casts in `Decimal`
+constructors.
+
+## Why is this bad?
+The `Decimal` constructor accepts a variety of arguments, including
+integers, floats, and strings. However, it's not necessary to cast
+integer literals to strings when passing them to the `Decimal`.
+
+Similarly, `Decimal` accepts `inf`, `-inf`, and `nan` as string literals,
+so there's no need to wrap those values in a `float` call when passing
+them to the `Decimal` constructor.
+
+Prefer the more concise form of argument passing for `Decimal`
+constructors, as it's more readable and idiomatic.
+
+Note that this rule does not flag quoted float literals such as `Decimal("0.1")`, which will
+produce a more precise `Decimal` value than the unquoted `Decimal(0.1)`.
+
+## Example
+```python
+from decimal import Decimal
+
+Decimal("0")
+Decimal(float("Infinity"))
+```
+
+Use instead:
+```python
+from decimal import Decimal
+
+Decimal(0)
+Decimal("Infinity")
+```
+
+## Fix safety
+This rule's fix is marked as safe, unless the expression contains comments.
+
+## References
+- [Python documentation: `decimal`](https://docs.python.org/3/library/decimal.html)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.12.0", category = Category::Complexity)]
 pub(crate) struct VerboseDecimalConstructor {
@@ -72,7 +72,6 @@ impl Violation for VerboseDecimalConstructor {
     }
 }
 
-/// FURB157
 pub(crate) fn verbose_decimal_constructor(
     checker: &Checker,
     call: &ast::ExprCall,
@@ -193,9 +192,6 @@ pub(crate) fn verbose_decimal_constructor(
     }
 }
 
-/// Normalizes digit separators in a numeric string by:
-/// - Stripping leading and trailing underscores
-/// - Collapsing medial underscore sequences to single underscores
 fn normalize_digit_separators(original_str: &str) -> String {
     let trimmed = original_str
         .trim_start_matches(['_', '0'])

@@ -1,45 +1,45 @@
-//! Module glob patterns for matching Python module names.
-//!
-//! This module provides glob-like pattern matching for Python module names,
-//! allowing configuration of which modules should be included or excluded
-//! from certain behaviors (e.g., ignoring import resolution errors).
-//!
-//! # Examples
-//!
-//! ```
-//! use ty_module_resolver::{ModuleGlobSet, ModuleName};
-//!
-//! let set = ModuleGlobSet::from_patterns(["test.*", "!test.internal"]).unwrap();
-//!
-//! assert!(set.matches(&ModuleName::new("test.foo").unwrap()).is_include());
-//! assert!(set.matches(&ModuleName::new("test.internal").unwrap()).is_exclude());
-//! ```
-//!
-//! # Pattern Syntax
-//!
-//! - `test` matches the module `test` exactly (but not `test.foo`).
-//!
-//! - `*` matches zero or more characters, but not `.`.
-//!
-//! - `**` matches zero or more module components. This sequence **must** form
-//!   a single component, so both `**foo` and `foo**` are invalid and will
-//!   result in an error. A sequence of more than two consecutive `*` characters
-//!   is also invalid.
-//!
-//! - Patterns starting with `!` are negated and will exclude matching modules.
-//!   When multiple patterns match, the last match wins (like gitignore).
-//!
-//! # Pattern Examples
-//!
-//! | Pattern | Matches | Does not match |
-//! |---------|---------|----------------|
-//! | `test` | `test` | `test.foo`, `testing` |
-//! | `test.*` | `test.foo`, `test.bar` | `test`, `test.foo.bar` |
-//! | `*.test` | `foo.test`, `bar.test` | `test`, `foo.bar.test` |
-//! | `test.**` | `test`, `test.foo`, `test.foo.bar` | `testing` |
-//! | `**.test` | `test`, `foo.test`, `foo.bar.test` | `test.foo` |
-//! | `test.**.bar` | `test.bar`, `test.foo.bar`, `test.a.b.bar` | `test`, `test.bar.foo` |
-//! | `**` | (any module) | |
+#![doc = " Module glob patterns for matching Python module names."]
+#![doc = ""]
+#![doc = " This module provides glob-like pattern matching for Python module names,"]
+#![doc = " allowing configuration of which modules should be included or excluded"]
+#![doc = " from certain behaviors (e.g., ignoring import resolution errors)."]
+#![doc = ""]
+#![doc = " # Examples"]
+#![doc = ""]
+#![doc = " ```"]
+#![doc = " use ty_module_resolver::{ModuleGlobSet, ModuleName};"]
+#![doc = ""]
+#![doc = " let set = ModuleGlobSet::from_patterns([\"test.*\", \"!test.internal\"]).unwrap();"]
+#![doc = ""]
+#![doc = " assert!(set.matches(&ModuleName::new(\"test.foo\").unwrap()).is_include());"]
+#![doc = " assert!(set.matches(&ModuleName::new(\"test.internal\").unwrap()).is_exclude());"]
+#![doc = " ```"]
+#![doc = ""]
+#![doc = " # Pattern Syntax"]
+#![doc = ""]
+#![doc = " - `test` matches the module `test` exactly (but not `test.foo`)."]
+#![doc = ""]
+#![doc = " - `*` matches zero or more characters, but not `.`."]
+#![doc = ""]
+#![doc = " - `**` matches zero or more module components. This sequence **must** form"]
+#![doc = "   a single component, so both `**foo` and `foo**` are invalid and will"]
+#![doc = "   result in an error. A sequence of more than two consecutive `*` characters"]
+#![doc = "   is also invalid."]
+#![doc = ""]
+#![doc = " - Patterns starting with `!` are negated and will exclude matching modules."]
+#![doc = "   When multiple patterns match, the last match wins (like gitignore)."]
+#![doc = ""]
+#![doc = " # Pattern Examples"]
+#![doc = ""]
+#![doc = " | Pattern | Matches | Does not match |"]
+#![doc = " |---------|---------|----------------|"]
+#![doc = " | `test` | `test` | `test.foo`, `testing` |"]
+#![doc = " | `test.*` | `test.foo`, `test.bar` | `test`, `test.foo.bar` |"]
+#![doc = " | `*.test` | `foo.test`, `bar.test` | `test`, `foo.bar.test` |"]
+#![doc = " | `test.**` | `test`, `test.foo`, `test.foo.bar` | `testing` |"]
+#![doc = " | `**.test` | `test`, `foo.test`, `foo.bar.test` | `test.foo` |"]
+#![doc = " | `test.**.bar` | `test.bar`, `test.foo.bar`, `test.a.b.bar` | `test`, `test.bar.foo` |"]
+#![doc = " | `**` | (any module) | |"]
 
 use std::fmt;
 
@@ -47,15 +47,10 @@ use regex::RegexSet;
 
 use crate::ModuleName;
 
-/// A compiled set of module glob patterns.
-///
-/// This allows efficient matching of module names against multiple glob patterns,
-/// with support for negated patterns.
 #[derive(Clone, Debug, get_size2::GetSize)]
 pub struct ModuleGlobSet {
     #[get_size(ignore)]
     regex_set: RegexSet,
-    /// Parsed glob metadata.
     globs: Box<[ModuleGlob]>,
 }
 
@@ -67,14 +62,6 @@ impl ModuleGlobSet {
         }
     }
 
-    /// Creates a new [`ModuleGlobSet`] from an iterator of patterns.
-    ///
-    /// This is a convenience method that creates a builder, adds all patterns,
-    /// and builds the set.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if any pattern is invalid or if the regex set fails to compile.
     pub fn from_patterns<I, S>(patterns: I) -> Result<Self, ModuleGlobError>
     where
         I: IntoIterator<Item = S>,
@@ -87,12 +74,6 @@ impl ModuleGlobSet {
         builder.build()
     }
 
-    /// Returns whether the given module name matches any pattern in this set.
-    ///
-    /// Uses "last match wins" semantics (like gitignore):
-    /// - Returns [`ModuleNameMatch::Include`] if the last matching pattern is a positive pattern.
-    /// - Returns [`ModuleNameMatch::Exclude`] if the last matching pattern is a negative pattern.
-    /// - Returns [`ModuleNameMatch::None`] if no pattern matches.
     pub fn matches(&self, module: &ModuleName) -> ModuleNameMatch {
         if self.globs.is_empty() {
             return ModuleNameMatch::None;
@@ -127,30 +108,17 @@ impl fmt::Display for ModuleGlobSet {
     }
 }
 
-/// Builder for constructing a [`ModuleGlobSet`].
-///
-/// For simple cases, prefer [`ModuleGlobSet::from_patterns`] instead.
 #[derive(Debug, Default)]
 pub struct ModuleGlobSetBuilder {
-    /// Regex patterns converted from globs.
     patterns: Vec<Box<str>>,
-    /// Parsed glob metadata.
     globs: Vec<ModuleGlob>,
 }
 
 impl ModuleGlobSetBuilder {
-    /// Creates a new empty builder.
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Adds a glob pattern to the builder.
-    ///
-    /// Patterns starting with `!` are treated as negated patterns.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the pattern is invalid.
     pub fn add(&mut self, pattern: &str) -> Result<&mut Self, ModuleGlobError> {
         if pattern.is_empty() {
             return Err(ModuleGlobError::EmptyPattern);
@@ -177,11 +145,6 @@ impl ModuleGlobSetBuilder {
         Ok(self)
     }
 
-    /// Builds the [`ModuleGlobSet`] from the added patterns.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the regex set fails to compile.
     pub fn build(self) -> Result<ModuleGlobSet, ModuleGlobError> {
         let regex_set = RegexSet::new(&self.patterns)?;
 
@@ -192,76 +155,58 @@ impl ModuleGlobSetBuilder {
     }
 }
 
-/// The result of matching a module name against a [`ModuleGlobSet`].
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum ModuleNameMatch {
-    /// The module name matches no pattern.
     None,
 
-    /// The module name matches an include pattern (a positive pattern).
     Include,
 
-    /// The module name matches an exclude pattern (a negative pattern starting with `!`).
     Exclude,
 }
 
 impl ModuleNameMatch {
-    /// Returns `true` if the match result is [`ModuleNameMatch::Include`].
     pub const fn is_include(self) -> bool {
         matches!(self, ModuleNameMatch::Include)
     }
 
-    /// Returns `true` if the match result is [`ModuleNameMatch::Exclude`].
     pub const fn is_exclude(self) -> bool {
         matches!(self, ModuleNameMatch::Exclude)
     }
 
-    /// Returns `true` if the match result is [`ModuleNameMatch::None`].
     pub const fn is_none(self) -> bool {
         matches!(self, ModuleNameMatch::None)
     }
 }
 
-/// Error type for module glob pattern parsing.
 #[derive(Debug, thiserror::Error)]
 pub enum ModuleGlobError {
-    /// The pattern is empty (e.g., `""` or `"!"`).
     #[error("module glob pattern cannot be empty")]
     EmptyPattern,
 
-    /// The pattern starts with a dot (e.g., `.foo`).
     #[error("module glob pattern cannot start with a dot")]
     LeadingDot,
 
-    /// The pattern ends with a dot (e.g., `foo.`).
     #[error("module glob pattern cannot end with a dot")]
     TrailingDot,
 
-    /// The pattern contains consecutive dots (e.g., `foo..bar`).
     #[error("module glob pattern cannot contain consecutive dots")]
     ConsecutiveDots,
 
-    /// The pattern contains an invalid `**` usage (e.g., `foo**` or `**bar`).
     #[error(
         "`**` can only appear as a complete component (e.g., `foo.**` or `**.bar`), not combined with other text like `{0}`"
     )]
     InvalidDoubleStarUsage(Box<str>),
 
-    /// The underlying regex failed to compile (e.g., DFA size limit exceeded).
     #[error("failed to compile module glob pattern")]
     Regex(#[from] regex::Error),
 }
 
-/// A parsed module glob pattern.
 #[derive(Debug, Clone, PartialEq, Eq, get_size2::GetSize)]
 struct ModuleGlob {
-    /// The original glob pattern string (including `!` prefix if negated).
     original: Box<str>,
-    /// Whether this is a negated pattern (starts with `!`).
     negated: bool,
 }
 
-/// Converts a module glob pattern to a regex pattern, validating during parsing.
 fn glob_to_regex(pattern: &str) -> Result<Box<str>, ModuleGlobError> {
     if pattern.is_empty() {
         return Err(ModuleGlobError::EmptyPattern);

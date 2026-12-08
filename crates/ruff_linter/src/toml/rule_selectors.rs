@@ -35,13 +35,6 @@ pub(super) fn check_rule_selectors(
     }
 }
 
-/// Selectors that are themselves arrays.
-///
-/// For example:
-///
-/// ```toml
-/// select = ["F401"]
-/// ```
 const ARRAY_SELECTORS: &[&str] = &[
     "select",
     "extend-select",
@@ -55,13 +48,6 @@ const ARRAY_SELECTORS: &[&str] = &[
     "extend-unsafe-fixes",
 ];
 
-/// Selectors that are tables containing arrays.
-///
-/// For example:
-///
-/// ```toml
-/// per-file-ignores = { "*.py" = ["F401"] }
-/// ```
 const TABLE_SELECTORS: &[&str] = &["per-file-ignores", "extend-per-file-ignores"];
 
 fn check_selectors(context: &LintContext, table: &DeTable<'_>, in_lint_table: bool) {
@@ -122,16 +108,6 @@ fn check_selector_array(
     }
 }
 
-/// Return the source range of the selector inside its TOML quotes.
-///
-/// Callers must first validate the decoded string as a rule code or redirect.
-/// This ensures that all leading quote characters belong to the TOML delimiter.
-///
-/// ```toml
-/// [lint]
-/// select = ["F401"]
-///            ^^^^
-/// ```
 fn selector_range(spanned: &Spanned<DeValue<'_>>, source: &str) -> TextRange {
     let span = spanned.span();
     let range = TextRange::new(

@@ -68,22 +68,22 @@ mod containment;
 
 use self::containment::{elements_of, narrow_string_membership};
 
-/// Return the type constraints that `test` would place on `symbol` if true and false.
-///
-/// For example, if we have this code:
-///
-/// ```python
-/// y = 1 if flag else None
-/// x = 1 if flag else None
-/// if x is not None:
-///     ...
-/// ```
-///
-/// The `test` expression `x is not None` places the constraint "not None" on the definition of
-/// `x`, so in that case we'd return `Some(Type::Intersection(negative=[Type::None]))`.
-///
-/// But if we called this with the same `test` expression, but the `symbol` of `y`, no
-/// constraint is applied to that symbol, so we'd just return `(None, None)`.
+#[doc = " Return the type constraints that `test` would place on `symbol` if true and false."]
+#[doc = ""]
+#[doc = " For example, if we have this code:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " y = 1 if flag else None"]
+#[doc = " x = 1 if flag else None"]
+#[doc = " if x is not None:"]
+#[doc = "     ..."]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " The `test` expression `x is not None` places the constraint \"not None\" on the definition of"]
+#[doc = " `x`, so in that case we'd return `Some(Type::Intersection(negative=[Type::None]))`."]
+#[doc = ""]
+#[doc = " But if we called this with the same `test` expression, but the `symbol` of `y`, no"]
+#[doc = " constraint is applied to that symbol, so we'd just return `(None, None)`."]
 pub(crate) fn infer_narrowing_constraints<'db>(
     db: &'db dyn Db,
     predicate: Predicate<'db>,
@@ -215,11 +215,6 @@ fn all_narrowing_constraints_for_subject_element_pattern<'db>(
     .finish()
 }
 
-/// The types produced when a match pattern succeeds.
-///
-/// This positive structural analysis infers the type of each supported name bound by a successful
-/// pattern. Definite-match analysis, which is used for negative narrowing and exhaustiveness,
-/// intentionally remains separate.
 #[derive(Debug, Eq, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) struct PatternSuccessTypes<'db> {
     bindings: FrozenMap<ScopedPlaceId, Type<'db>>,
@@ -227,11 +222,6 @@ pub(crate) struct PatternSuccessTypes<'db> {
 }
 
 impl<'db> PatternSuccessTypes<'db> {
-    /// Return the inferred binding type.
-    ///
-    /// A missing entry is `Never` when the whole pattern cannot match. Otherwise, it is `Unknown`
-    /// as defensive recovery for a malformed pattern or a binding that was not recorded. During
-    /// cycle recovery, it is the divergent type for that cycle.
     pub(crate) fn binding_type(&self, place: ScopedPlaceId) -> Type<'db> {
         self.bindings
             .get(&place)
@@ -263,65 +253,50 @@ impl<'db> PatternSuccessTypes<'db> {
     }
 }
 
-/// The types produced by one pattern node when that complete node succeeds.
-///
-/// Bindings are retained only when the complete pattern succeeds:
-///
-/// ```python
-/// def f(value: tuple[str, str]) -> None:
-///     match value:
-///         case [item, int()]:
-///             ...
-/// ```
-///
-/// The pattern produces `Never` for the matched subject and commits no `item` binding, because the
-/// second element prevents the complete sequence pattern from matching.
+#[doc = " The types produced by one pattern node when that complete node succeeds."]
+#[doc = ""]
+#[doc = " Bindings are retained only when the complete pattern succeeds:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " def f(value: tuple[str, str]) -> None:"]
+#[doc = "     match value:"]
+#[doc = "         case [item, int()]:"]
+#[doc = "             ..."]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " The pattern produces `Never` for the matched subject and commits no `item` binding, because the"]
+#[doc = " second element prevents the complete sequence pattern from matching."]
 #[derive(Clone)]
 struct PatternSuccessResult<'db> {
-    /// The type established while this pattern is being evaluated.
     matched_subject_ty: Type<'db>,
-    /// The subject type safe to assign to a binding created by this pattern.
-    ///
-    /// Exact tuples can retain matched length and element facts. Other sequence types can have
-    /// mutable or stateful length and item access, so their bindings retain only facts that remain
-    /// valid after the pattern finishes.
     binding_subject_ty: Type<'db>,
     bindings: BTreeMap<ScopedPlaceId, PatternBindingTypes<'db>>,
 }
 
-/// The candidate types for one name bound by a successful pattern.
-///
-/// Contributions from distinct subject or `or`-pattern arms remain separate until captures that
-/// alias the current subject have been restored to the original subject type:
-///
-/// ```python
-/// match value:
-///     case [item] as whole:
-///         ...
-/// ```
-///
-/// Here, `whole` aliases the subject, while `item` refers to a value extracted from it. Keeping
-/// that distinction prevents `item` from being restored as if it referred to `value`.
+#[doc = " The candidate types for one name bound by a successful pattern."]
+#[doc = ""]
+#[doc = " Contributions from distinct subject or `or`-pattern arms remain separate until captures that"]
+#[doc = " alias the current subject have been restored to the original subject type:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " match value:"]
+#[doc = "     case [item] as whole:"]
+#[doc = "         ..."]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Here, `whole` aliases the subject, while `item` refers to a value extracted from it. Keeping"]
+#[doc = " that distinction prevents `item` from being restored as if it referred to `value`."]
 #[derive(Clone)]
 struct PatternBindingTypes<'db> {
     contributions: SmallVec<[PatternBindingType<'db>; 2]>,
 }
 
-/// One successful pattern arm's contribution to a binding type.
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct PatternBindingType<'db> {
-    /// The type inferred for the binding in this arm.
     ty: Type<'db>,
-    /// Whether the binding aliases the subject at the current level of pattern analysis.
     aliases_subject: bool,
 }
 
-/// Controls when pattern analysis restores an original subject type after filtering its arms.
-///
-/// Class and mapping patterns use [`Self::EquivalentTypes`] because their successful subject type
-/// only filters the original type. Sequence and OR patterns can construct a more precise success
-/// type, so they use [`Self::TypeVariablesOnly`] to retain that precision while still preserving
-/// the identity of an original type variable.
 #[derive(Clone, Copy)]
 enum OriginalSubjectPreservation {
     EquivalentTypes,
@@ -329,7 +304,6 @@ enum OriginalSubjectPreservation {
 }
 
 impl<'db> PatternBindingTypes<'db> {
-    /// Create a binding that aliases the current subject.
     fn subject(subject_ty: Type<'db>) -> Self {
         Self {
             contributions: smallvec![PatternBindingType {
@@ -348,19 +322,16 @@ impl<'db> PatternBindingTypes<'db> {
         }
     }
 
-    /// Return the union of all contributions to this binding.
     fn ty(&self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Type<'db> {
         UnionType::from_elements(db, env, self.contributions.iter().map(|binding| binding.ty))
     }
 
-    /// Mark every contribution as referring to a value extracted from the current subject.
     fn demote_subject(&mut self) {
         for contribution in &mut self.contributions {
             contribution.aliases_subject = false;
         }
     }
 
-    /// Add the distinct contributions from another successful pattern arm.
     fn merge(&mut self, other: Self) {
         for contribution in other.contributions {
             if !self.contributions.contains(&contribution) {
@@ -369,7 +340,6 @@ impl<'db> PatternBindingTypes<'db> {
         }
     }
 
-    /// Return the union of the contributions that alias the current subject.
     fn subject_ty(&self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Type<'db> {
         UnionType::from_elements(
             db,
@@ -381,9 +351,6 @@ impl<'db> PatternBindingTypes<'db> {
         )
     }
 
-    /// Replace all subject-aliasing contributions with one restored subject type.
-    ///
-    /// Contributions for extracted values remain unchanged.
     fn restore_subject(&mut self, restored_subject_ty: Type<'db>) {
         let mut restored = false;
         self.contributions.retain_mut(|contribution| {
@@ -417,58 +384,51 @@ enum PatternValueSource {
     Extracted,
 }
 
-/// Computes the subject and binding types produced by successful match patterns.
-///
-/// Subject narrowing and binding inference use separate recursive entry points. Structural
-/// patterns share the lower-level operations that filter subject arms, extract child values, and
-/// preserve type variables.
 struct PatternSuccessAnalyzer<'db, 'pattern> {
     db: &'db dyn Db,
     env: ProgramEnvironment<'db>,
     scope: ScopeId<'db>,
-    /// Caches structural-pattern analysis results, including subject and binding types.
-    ///
-    /// ```python
-    /// def f(value: tuple[tuple[int | str], int] | tuple[tuple[int | str], str]) -> None:
-    ///     match value:
-    ///         case [[item], _]:
-    ///             reveal_type(item)  # int | str
-    /// ```
-    ///
-    /// Both union arms reach `[item]` with the same `tuple[int | str]` type, so its result,
-    /// including the type of `item`, can be reused instead of analyzing it twice.
+    #[doc = " Caches structural-pattern analysis results, including subject and binding types."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def f(value: tuple[tuple[int | str], int] | tuple[tuple[int | str], str]) -> None:"]
+    #[doc = "     match value:"]
+    #[doc = "         case [[item], _]:"]
+    #[doc = "             reveal_type(item)  # int | str"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Both union arms reach `[item]` with the same `tuple[int | str]` type, so its result,"]
+    #[doc = " including the type of `item`, can be reused instead of analyzing it twice."]
     successful_patterns: FxHashMap<PatternCacheKey<'pattern, 'db>, PatternSuccessResult<'db>>,
 
-    /// Caches the subject type established by a structural pattern, without storing bindings.
-    ///
-    /// ```python
-    /// def f(value: int | str) -> None:
-    ///     match value:
-    ///         case int():
-    ///             reveal_type(value)  # int
-    /// ```
-    ///
-    /// For `int()` and an incoming subject type of `int | str`, the matched subject type is `int`.
+    #[doc = " Caches the subject type established by a structural pattern, without storing bindings."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def f(value: int | str) -> None:"]
+    #[doc = "     match value:"]
+    #[doc = "         case int():"]
+    #[doc = "             reveal_type(value)  # int"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " For `int()` and an incoming subject type of `int | str`, the matched subject type is `int`."]
     matched_subjects: FxHashMap<PatternCacheKey<'pattern, 'db>, Type<'db>>,
-    /// Tuple alternatives often reuse the same element union. Expand and normalize each such
-    /// union once while analyzing the pattern.
     sequence_element_types: FxHashMap<Type<'db>, Type<'db>>,
 }
 
-/// Infer the types of all names bound when `pattern` succeeds.
-///
-/// The subject starts with its inferred type after removing values definitely matched by earlier
-/// cases with no guard or an always-true guard. The analysis then checks the complete pattern
-/// before recording any bindings:
-///
-/// ```python
-/// def f(value: int | str) -> None:
-///     match value:
-///         case int():
-///             pass
-///         case item:
-///             reveal_type(item)  # str
-/// ```
+#[doc = " Infer the types of all names bound when `pattern` succeeds."]
+#[doc = ""]
+#[doc = " The subject starts with its inferred type after removing values definitely matched by earlier"]
+#[doc = " cases with no guard or an always-true guard. The analysis then checks the complete pattern"]
+#[doc = " before recording any bindings:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " def f(value: int | str) -> None:"]
+#[doc = "     match value:"]
+#[doc = "         case int():"]
+#[doc = "             pass"]
+#[doc = "         case item:"]
+#[doc = "             reveal_type(item)  # str"]
+#[doc = " ```"]
 #[salsa::tracked(
     returns(ref),
     cycle_initial=|_, id, _| PatternSuccessTypes::cycle_initial(Type::divergent(id)),
@@ -502,23 +462,13 @@ pub(crate) fn pattern_success_types<'db>(
     }
 }
 
-/// Functions that can be used to narrow the type of a first argument using a "classinfo" second argument.
-///
-/// A "classinfo" argument is either a class or a tuple of classes, or a tuple of tuples of classes
-/// (etc. for arbitrary levels of recursion)
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ClassInfoConstraintFunction {
-    /// `builtins.isinstance`
     IsInstance,
-    /// `builtins.issubclass`
     IsSubclass,
 }
 
 impl ClassInfoConstraintFunction {
-    /// Generate a constraint from the type of a `classinfo` argument to `isinstance` or `issubclass`.
-    ///
-    /// The `classinfo` argument can be a class literal, a tuple of (tuples of) class literals. PEP 604
-    /// union types are not yet supported. Returns `None` if the `classinfo` argument has a wrong type.
     fn generate_constraint<'db>(
         self,
         db: &'db dyn Db,
@@ -538,7 +488,6 @@ impl ClassInfoConstraintFunction {
     }
 }
 
-/// Collect the classes reachable through one class-info argument.
 struct ClassInfoConstraint<'a, 'db> {
     function: ClassInfoConstraintFunction,
     env: &'a ProgramEnvironment<'db>,
@@ -718,9 +667,7 @@ impl<'db> ClassInfoConstraint<'_, 'db> {
 
 #[derive(Hash, PartialEq, Debug, Eq, Clone, Copy, get_size2::GetSize, salsa::SalsaValue)]
 enum NarrowingOperation<'db> {
-    /// Narrow the subject by intersecting it directly with this type.
     Intersection(Type<'db>),
-    /// Narrow to this generic type while preserving type arguments already known about the subject.
     GenericFiltering(Type<'db>),
 }
 
@@ -787,11 +734,6 @@ impl<'db> Conjunctions<'db> {
     }
 }
 
-/// Preserve known generic arguments when narrowing a specialized base to one of its subclasses.
-///
-/// For example, filtering `Sequence[int]` with `list[Unknown]` first infers `list[int]` from
-/// the target class's specialized `Sequence` base. Unrelated union arms and intersection elements
-/// are still intersected with the original unknown-specialized target.
 fn filter_generic_narrowing_constraint<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -849,10 +791,6 @@ fn filter_generic_narrowing_constraint<'db>(
     }
 }
 
-/// Combine the constraints contributed by multiple specialized bases in an intersection.
-///
-/// For example, if `Both[L, R]` inherits from `Left[L]` and `Right[R]`, narrowing
-/// `Left[int] & Right[str]` to `Both` must infer `Both[int, str]`.
 fn specialize_narrowing_target_from_intersection<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -979,10 +917,6 @@ fn specialize_narrowing_target<'db>(
     })
 }
 
-/// Infer a generic subclass specialization from a specialized base class.
-///
-/// For example, if `target_class` is `list` and `subject_class` is `Sequence[int]`,
-/// this returns the specialized class `list[int]`.
 fn specialize_generic_class_for_subject<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1061,23 +995,9 @@ fn specialize_generic_class_from_solutions<'db>(
     Some(target_class.apply_specialization(db, |_| specialization))
 }
 
-/// Represents narrowing constraints in Disjunctive Normal Form (DNF).
-///
-/// This is a disjunction (OR) of conjunctions (AND) of constraints.
-/// The DNF representation allows us to properly track "replacement" constraints
-/// (created by `TypeGuard` types and similar) through boolean operations.
-///
-/// For example:
-/// - `f(x) and g(x)` where f returns `TypeIs[A]` and g returns `TypeGuard[B]`
-///   combines `Intersection(A)` and `Replacement(B)` into `Replacement(B)`. It evaluates to `B`
-///   because `TypeGuard` replaces previously known type information.
-///
-/// - `f(x) or g(x)` where f returns `TypeIs[A]` and g returns `TypeGuard[B]`
-///   keeps both disjuncts and evaluates to `(P & A) | B`, where `P` is the previously known type.
 #[derive(Hash, PartialEq, Debug, Eq, Clone, Default, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) struct NarrowingConstraint<'db>(NarrowingConstraintKind<'db>);
 
-/// Store a single narrowing operation inline; only combined conditions need a separate payload.
 #[derive(Hash, PartialEq, Debug, Eq, Clone, Default, get_size2::GetSize, salsa::SalsaValue)]
 enum NarrowingConstraintKind<'db> {
     #[default]
@@ -1089,34 +1009,24 @@ enum NarrowingConstraintKind<'db> {
 
 #[derive(Hash, PartialEq, Debug, Eq, Clone, get_size2::GetSize, salsa::SalsaValue)]
 struct CombinedNarrowingConstraint<'db> {
-    /// Intersection constraints are retained as disjunctions of conjunctions to avoid eagerly
-    /// constructing union and intersection types when combining conditions.
     intersection_disjuncts: SmallVec<[Conjunctions<'db>; 1]>,
 
-    /// Replacement constraints, such as `TypeGuard`, replace the previously known type.
-    /// An intersection following a replacement still applies within its disjunct.
     replacement_disjuncts: SmallVec<[Conjunctions<'db>; 1]>,
 }
 
 impl<'db> NarrowingConstraint<'db> {
-    /// Create an "intersection" constraint: the previous type will be
-    /// intersected with this constraint
     pub(crate) fn intersection(constraint: Type<'db>) -> Self {
         Self(NarrowingConstraintKind::Intersection(
             NarrowingOperation::Intersection(constraint),
         ))
     }
 
-    /// Create an intersection constraint that preserves generic arguments already known about
-    /// the subject when narrowing it to a subclass.
     fn generic_filtering(constraint: Type<'db>) -> Self {
         Self(NarrowingConstraintKind::Intersection(
             NarrowingOperation::GenericFiltering(constraint),
         ))
     }
 
-    /// Create a "replacement" constraint: the previous type will be
-    /// replaced wholesale with this constraint
     fn replacement(constraint: Type<'db>) -> Self {
         Self(NarrowingConstraintKind::Replacement(
             NarrowingOperation::Intersection(constraint),
@@ -1204,8 +1114,6 @@ impl<'db> NarrowingConstraint<'db> {
             .chain(combined.iter().map(Cow::Borrowed))
     }
 
-    /// Merge two constraints, taking their intersection but respecting "replacement" semantics (with
-    /// `other` winning)
     pub(crate) fn merge_constraint_and(&self, other: Self) -> Self {
         if !other.has_intersection_disjuncts() {
             return other;
@@ -1243,7 +1151,6 @@ impl<'db> NarrowingConstraint<'db> {
         Self::from_disjuncts(new_intersection_disjuncts, new_replacement_disjuncts)
     }
 
-    /// Merge two constraints with OR semantics (union/disjunction).
     fn merge_constraint_or(&mut self, other: Self) {
         if let NarrowingConstraintKind::Combined(combined) = &mut self.0 {
             let (intersection_disjuncts, replacement_disjuncts) = other.into_disjuncts();
@@ -1262,9 +1169,6 @@ impl<'db> NarrowingConstraint<'db> {
         *self = Self::from_disjuncts(intersection_disjuncts, replacement_disjuncts);
     }
 
-    /// Evaluate the type this effectively constrains to
-    ///
-    /// Forgets whether each constraint originated from a `replacement` disjunct or not
     pub(crate) fn evaluate_constraint_type(
         self,
         db: &'db dyn Db,
@@ -1302,10 +1206,6 @@ impl<'db> From<Type<'db>> for NarrowingConstraint<'db> {
 type NarrowingConstraints<'db> = FxHashMap<ScopedPlaceId, NarrowingConstraint<'db>>;
 type FrozenNarrowingConstraints<'db> = FrozenMap<ScopedPlaceId, NarrowingConstraint<'db>>;
 
-/// The narrowing constraints contributed by a match pattern.
-///
-/// An impossible alternative is omitted from an OR pattern, while a possible alternative with no
-/// constraints prevents the OR pattern from narrowing.
 enum PatternNarrowingResult<'db> {
     Impossible,
     Possible(Option<NarrowingConstraints<'db>>),
@@ -1344,9 +1244,6 @@ enum ExpressionNarrowingConstraints<'db> {
         positive: Option<FrozenNarrowingConstraints<'db>>,
         negative: Option<FrozenNarrowingConstraints<'db>>,
     },
-    /// A predicate's type is not yet available during cycle recovery. The semantic index already
-    /// restricts narrowing to places this predicate could affect, so the fallback applies to any
-    /// requested place until inference resolves the predicate.
     Provisional,
 }
 
@@ -1375,15 +1272,6 @@ fn insert_narrowing_constraint<'db>(
         .or_insert(constraint);
 }
 
-/// Merge constraints with AND semantics (intersection/conjunction).
-///
-/// When we have `constraint1 & constraint2`, we need to distribute AND over the OR
-/// in the DNF representations:
-/// `(A | B) & (C | D)` becomes `(A & C) | (A & D) | (B & C) | (B & D)`
-///
-/// For each conjunction pair, we:
-/// - Take the right conjunct if it has a `replacement`
-/// - Intersect the constraints normally otherwise
 fn merge_constraints_and<'db>(
     into: &mut NarrowingConstraints<'db>,
     from: NarrowingConstraints<'db>,
@@ -1406,13 +1294,6 @@ fn merge_constraints_and<'db>(
     }
 }
 
-/// Merge constraints with OR semantics (union/disjunction).
-///
-/// When we have `constraint1 OR constraint2`, we simply concatenate the disjuncts
-/// from both constraints: `(A | B) OR (C | D)` becomes `A | B | C | D`
-///
-/// However, if a place appears in only one branch of the OR, we need to widen it
-/// to `object` in the overall result (because the other branch doesn't constrain it).
 fn merge_constraints_or<'db>(
     into: &mut NarrowingConstraints<'db>,
     from: NarrowingConstraints<'db>,
@@ -1435,11 +1316,6 @@ fn merge_constraints_or<'db>(
     }
 }
 
-/// Return the type established by a successful class pattern.
-///
-/// This also handles indirect class expressions such as `PatternClass: type[A]`. It is only a
-/// positive constraint: failing to match `PatternClass()` does not exclude every `A`, because the
-/// value of `PatternClass` may be a subclass of `A`.
 fn positive_class_pattern_type<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1472,24 +1348,24 @@ fn positive_class_pattern_type<'db>(
     }
 }
 
-/// Refine an exact tuple with the element types established by an exact sequence pattern.
-///
-/// As elsewhere in tuple-pattern narrowing, this assumes that values represented by a `tuple[...]`
-/// annotation preserve the builtin relationship between iteration and indexing. Statically known
-/// tuple subclasses are not refined here.
-///
-/// Gradual tuple elements retain their uncertainty through intersection with the observed pattern
-/// type. For example, matching `tuple[Any]` against `[str()]` produces `tuple[Any & str]`.
-///
-/// In the example below, `subject_ty` is `tuple[int | str]`, `pattern_element_types` is `[str]`,
-/// and the refined type returned is `tuple[str]`.
-///
-/// ```python
-/// def f(value: tuple[int | str]) -> None:
-///     match value:
-///         case [str()]:
-///             reveal_type(value)  # tuple[str]
-/// ```
+#[doc = " Refine an exact tuple with the element types established by an exact sequence pattern."]
+#[doc = ""]
+#[doc = " As elsewhere in tuple-pattern narrowing, this assumes that values represented by a `tuple[...]`"]
+#[doc = " annotation preserve the builtin relationship between iteration and indexing. Statically known"]
+#[doc = " tuple subclasses are not refined here."]
+#[doc = ""]
+#[doc = " Gradual tuple elements retain their uncertainty through intersection with the observed pattern"]
+#[doc = " type. For example, matching `tuple[Any]` against `[str()]` produces `tuple[Any & str]`."]
+#[doc = ""]
+#[doc = " In the example below, `subject_ty` is `tuple[int | str]`, `pattern_element_types` is `[str]`,"]
+#[doc = " and the refined type returned is `tuple[str]`."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " def f(value: tuple[int | str]) -> None:"]
+#[doc = "     match value:"]
+#[doc = "         case [str()]:"]
+#[doc = "             reveal_type(value)  # tuple[str]"]
+#[doc = " ```"]
 fn refine_exact_tuple_for_sequence_pattern<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1507,23 +1383,23 @@ fn refine_exact_tuple_for_sequence_pattern<'db>(
     )
 }
 
-/// Return a type that contains every value that can match `pattern`.
-///
-/// For example, given:
-///
-/// ```python
-/// def f(x: list[object]):
-///     match x:
-///         case [int(real=0)]:
-///             reveal_type(x)
-/// ```
-///
-/// Every `x` that matches `[int(real=0)]` must be a one-element sequence
-/// containing an `int`. We can represent this information in the returned
-/// type; however, that type omits the `real=0` constraint, and so includes
-/// values like `[1]`, which do not match the pattern. In other words, the
-/// returned type may include values that do not match, but it must include
-/// every value that does.
+#[doc = " Return a type that contains every value that can match `pattern`."]
+#[doc = ""]
+#[doc = " For example, given:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " def f(x: list[object]):"]
+#[doc = "     match x:"]
+#[doc = "         case [int(real=0)]:"]
+#[doc = "             reveal_type(x)"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Every `x` that matches `[int(real=0)]` must be a one-element sequence"]
+#[doc = " containing an `int`. We can represent this information in the returned"]
+#[doc = " type; however, that type omits the `real=0` constraint, and so includes"]
+#[doc = " values like `[1]`, which do not match the pattern. In other words, the"]
+#[doc = " returned type may include values that do not match, but it must include"]
+#[doc = " every value that does."]
 fn necessary_match_pattern_type<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1555,7 +1431,6 @@ fn necessary_match_pattern_type<'db>(
     }
 }
 
-/// Preserve the sequence element constraints that can be addressed at fixed indices.
 fn necessary_sequence_pattern_type<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1579,8 +1454,6 @@ fn necessary_sequence_pattern_type<'db>(
     }
 }
 
-/// A comparison with an integer length, expressed as a required or excluded ordering.
-/// For example, `<=` excludes `Ordering::Greater`.
 #[derive(Clone, Copy)]
 struct LengthComparison {
     ordering: Ordering,
@@ -1768,8 +1641,6 @@ impl<'db, 'ast> NarrowingConstraintsBuilder<'db, 'ast> {
         }
     }
 
-    /// Check that the alias still describes the narrowed places and that every binding that can
-    /// produce this outcome evaluates the recorded alias.
     fn is_valid_alias(
         &self,
         name: &ast::ExprName,
@@ -2051,11 +1922,6 @@ impl<'db, 'ast> NarrowingConstraintsBuilder<'db, 'ast> {
         }
     }
 
-    /// Return the positive constraint produced when `pattern` matches `subject_ty`.
-    ///
-    /// Leaf patterns return their direct runtime-test constraint; the caller applies that constraint
-    /// to the current subject type. Structural patterns use the type established by successful
-    /// pattern analysis.
     fn positive_subject_constraint(
         &mut self,
         pattern: &PatternPredicateKind<'db>,
@@ -2155,21 +2021,21 @@ impl<'db, 'pattern> PatternSuccessAnalyzer<'db, 'pattern> {
         }
     }
 
-    /// Compute the subject and binding types produced by a successful pattern.
-    ///
-    /// `subject_ty` is the type of the value reaching this pattern node. Structural patterns
-    /// determine the type reaching each child before recursively recording that child's bindings:
-    ///
-    /// ```python
-    /// def f(value: tuple[int, str, bool]) -> None:
-    ///     match value:
-    ///         case [first, *rest]:
-    ///             reveal_type(first)  # int
-    ///             reveal_type(rest)  # list[str | bool]
-    /// ```
-    ///
-    /// A failed pattern binds no names. For an `or` pattern, each later alternative sees only the
-    /// values not definitely matched by an earlier alternative.
+    #[doc = " Compute the subject and binding types produced by a successful pattern."]
+    #[doc = ""]
+    #[doc = " `subject_ty` is the type of the value reaching this pattern node. Structural patterns"]
+    #[doc = " determine the type reaching each child before recursively recording that child's bindings:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def f(value: tuple[int, str, bool]) -> None:"]
+    #[doc = "     match value:"]
+    #[doc = "         case [first, *rest]:"]
+    #[doc = "             reveal_type(first)  # int"]
+    #[doc = "             reveal_type(rest)  # list[str | bool]"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " A failed pattern binds no names. For an `or` pattern, each later alternative sees only the"]
+    #[doc = " values not definitely matched by an earlier alternative."]
     fn analyze_successful_pattern(
         &mut self,
         pattern: &'pattern PatternPredicateKind<'db>,
@@ -2260,11 +2126,6 @@ impl<'db, 'pattern> PatternSuccessAnalyzer<'db, 'pattern> {
         result
     }
 
-    /// Return the type established when `pattern` matches `subject_ty`.
-    ///
-    /// This analysis is independent of binding inference. In particular, every `or`-pattern
-    /// alternative is checked against the original subject, and sequence patterns retain the
-    /// structural facts established by their child patterns.
     fn matched_subject_type(
         &mut self,
         pattern: &'pattern PatternPredicateKind<'db>,
@@ -2333,19 +2194,19 @@ impl<'db, 'pattern> PatternSuccessAnalyzer<'db, 'pattern> {
         )
     }
 
-    /// Return the type of the subject when a value pattern succeeds.
-    ///
-    /// A value pattern uses Python equality, so a successful match does not always narrow to the
-    /// type of the value in the pattern:
-    ///
-    /// ```python
-    /// def f(target: int | str) -> None:
-    ///     match target:
-    ///         case 1 as item:
-    ///             reveal_type(item)  # int | str
-    /// ```
-    ///
-    /// The `str` arm remains because a `str` subclass can compare equal to `1`.
+    #[doc = " Return the type of the subject when a value pattern succeeds."]
+    #[doc = ""]
+    #[doc = " A value pattern uses Python equality, so a successful match does not always narrow to the"]
+    #[doc = " type of the value in the pattern:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def f(target: int | str) -> None:"]
+    #[doc = "     match target:"]
+    #[doc = "         case 1 as item:"]
+    #[doc = "             reveal_type(item)  # int | str"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " The `str` arm remains because a `str` subclass can compare equal to `1`."]
     fn match_value_pattern_subject_type(
         &self,
         value: Expression<'db>,
@@ -2424,20 +2285,20 @@ impl<'db, 'pattern> PatternSuccessAnalyzer<'db, 'pattern> {
         }
     }
 
-    /// Narrow a class-pattern binding while keeping the original type arguments and aliases.
-    ///
-    /// For example, `children` keeps the recursive element type from `Node` instead of becoming a
-    /// broad `list` type:
-    ///
-    /// ```python
-    /// type Node = int | list[Node]
-    ///
-    /// def visit(node: Node) -> None:
-    ///     match node:
-    ///         case list() as children:
-    ///             for child in children:
-    ///                 visit(child)
-    /// ```
+    #[doc = " Narrow a class-pattern binding while keeping the original type arguments and aliases."]
+    #[doc = ""]
+    #[doc = " For example, `children` keeps the recursive element type from `Node` instead of becoming a"]
+    #[doc = " broad `list` type:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " type Node = int | list[Node]"]
+    #[doc = ""]
+    #[doc = " def visit(node: Node) -> None:"]
+    #[doc = "     match node:"]
+    #[doc = "         case list() as children:"]
+    #[doc = "             for child in children:"]
+    #[doc = "                 visit(child)"]
+    #[doc = " ```"]
     fn filter_class_pattern_subject_type(
         &self,
         class: Option<ClassLiteral<'db>>,
@@ -2860,8 +2721,6 @@ impl<'db, 'pattern> PatternSuccessAnalyzer<'db, 'pattern> {
         )
     }
 
-    /// Identify `dict.get` and `Mapping.get` by their definitions, even when the receiver
-    /// has been narrowed to an intersection and no longer has a single nominal class.
     fn is_standard_mapping_get(&self, get_method: Type<'db>) -> bool {
         let db = self.db;
         let Type::BoundMethod(method) = get_method else {
@@ -3016,19 +2875,19 @@ impl<'db, 'pattern> PatternSuccessAnalyzer<'db, 'pattern> {
         )
     }
 
-    /// Return the subject and binding types of a successful sequence pattern.
-    ///
-    /// Each union member is checked against the complete pattern before element types are combined.
-    /// This keeps related tuple elements together:
-    ///
-    /// ```python
-    /// from typing import Literal
-    ///
-    /// def f(value: tuple[Literal[1], int] | tuple[Literal[2], str]) -> None:
-    ///     match value:
-    ///         case [1, item]:
-    ///             reveal_type(item)  # int
-    /// ```
+    #[doc = " Return the subject and binding types of a successful sequence pattern."]
+    #[doc = ""]
+    #[doc = " Each union member is checked against the complete pattern before element types are combined."]
+    #[doc = " This keeps related tuple elements together:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " from typing import Literal"]
+    #[doc = ""]
+    #[doc = " def f(value: tuple[Literal[1], int] | tuple[Literal[2], str]) -> None:"]
+    #[doc = "     match value:"]
+    #[doc = "         case [1, item]:"]
+    #[doc = "             reveal_type(item)  # int"]
+    #[doc = " ```"]
     fn analyze_successful_sequence_pattern(
         &mut self,
         kind: &'pattern SequencePatternPredicateKind<'db>,
@@ -3083,11 +2942,6 @@ impl<'db, 'pattern> PatternSuccessAnalyzer<'db, 'pattern> {
         )
     }
 
-    /// Return the type established while a sequence pattern is being evaluated.
-    ///
-    /// Exact tuples can refine their tuple element types with the facts established by successful
-    /// child patterns. For other sequences, retain the observed length and indexed-element facts
-    /// while type-checking the successful case branch.
     fn successful_sequence_subject_type(
         &self,
         kind: &SequencePatternPredicateKind<'db>,
@@ -3113,12 +2967,6 @@ impl<'db, 'pattern> PatternSuccessAnalyzer<'db, 'pattern> {
         )
     }
 
-    /// Return the sequence type safe to assign to a binding created by the pattern.
-    ///
-    /// An exact tuple encodes immutable length and element types, so it can retain facts established
-    /// by successful child patterns. Other sequence types retain only sequence-pattern eligibility;
-    /// observed length and indexed element facts could become stale after mutation or stateful
-    /// access.
     fn successful_sequence_binding_type(
         &self,
         kind: &SequencePatternPredicateKind<'db>,
@@ -3168,11 +3016,6 @@ impl<'db, 'pattern> PatternSuccessAnalyzer<'db, 'pattern> {
         }
     }
 
-    /// Check one subject union member against the complete sequence pattern.
-    ///
-    /// Return the narrowed sequence and its elements when the length and every element can match.
-    /// Return `None` when any part cannot match, so callers can discard the whole union member
-    /// before combining capture types.
     fn sequence_pattern_arm(
         &mut self,
         subject_ty: Type<'db>,
@@ -3357,11 +3200,6 @@ impl<'db, 'pattern> PatternSuccessAnalyzer<'db, 'pattern> {
         }
     }
 
-    /// Pair each original subject type with the union members used to test the pattern.
-    ///
-    /// An upper-bounded type variable uses its bound for matching, but each arm keeps the original
-    /// type so a successful result can preserve that type variable. Constrained type variables are
-    /// left opaque; selecting and correlating one of their constraints is handled separately.
     fn match_pattern_subject_arms(
         &self,
         subject_ty: Type<'db>,
@@ -3474,18 +3312,6 @@ impl<'db> NarrowingConstraintsBuilder<'db, '_> {
             .expect("We should always have a place for every `PlaceExpr`")
     }
 
-    /// Check if a type is directly narrowable by `len()` (without considering unions or intersections).
-    ///
-    /// In order for this to return `true`, we must know that the truthiness of the object returned by
-    /// `len(obj)` will always be consistent with the truthiness of `obj` for all `obj`s of type `ty`.
-    ///
-    /// We know that this is true for:
-    /// - Certain `Literal` types where we know that `__len__` is always well-behaved, and where we
-    ///   know that the type cannot be subclassed (because it's a `Literal` type).
-    /// - Tuple types (we generally assume that tuples have well-behaved `__len__` methods,
-    ///   and much of our special-casing for tuples elsewhere depends on this assumption).
-    /// - Arbitrary user types that return `Literal` types from both `__len__` and `__bool__`,
-    ///   where the returned `Literal` types are mutually consistent in their truthiness.
     fn is_base_type_narrowable_by_len(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -3510,12 +3336,6 @@ impl<'db> NarrowingConstraintsBuilder<'db, '_> {
         }
     }
 
-    /// Narrow a type based on `len()`, only narrowing the parts that are safe to narrow.
-    ///
-    /// For narrowable types (literals, tuples), we apply `~AlwaysFalsy` (positive) or
-    /// `~AlwaysTruthy` (negative). For non-narrowable types, we return them unchanged.
-    ///
-    /// Returns `None` if no part of the type is narrowable.
     fn narrow_type_by_len(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -3577,11 +3397,6 @@ impl<'db> NarrowingConstraintsBuilder<'db, '_> {
         }
     }
 
-    /// Filter a type based on a comparison against an integer length.
-    ///
-    /// Equality comparisons specialize exact tuple types to the observed length. Other comparisons
-    /// filter types that encode their possible lengths. Unknown-length types are left unchanged
-    /// because persisting an observed length would become stale after mutation.
     fn narrow_type_by_len_comparison(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -3802,10 +3617,6 @@ impl<'db> NarrowingConstraintsBuilder<'db, '_> {
         constrained.then(|| builder.build())
     }
 
-    /// Preserve the precise element types of an immediately consumed list or set literal.
-    ///
-    /// A tuple carries the element types into equality-based narrowing, including negative
-    /// constraints for singleton elements. This view does not describe a set's length or order.
     fn inline_membership_rhs_type(
         &self,
         rhs: &ast::Expr,
@@ -3974,13 +3785,6 @@ impl<'db> NarrowingConstraintsBuilder<'db, '_> {
             )
         }
 
-        /// Attempt to find an underlying class literal for purposes of `if type(x) is Y` narrowing.
-        ///
-        /// We deliberately return `None` for generic-alias types, since narrowing based
-        /// on `if type(x) is Y[int]` isn't valid (this expression will never return `true`
-        /// at runtime). Similarly, we return `None` for `type[Y[int]]`, type variables
-        /// bound to `type[Y[int]]`, and type aliases where the underlying value is a
-        /// generic class.
         fn find_underlying_class<'db>(
             db: &'db dyn Db,
             env: &ProgramEnvironment<'db>,
@@ -4007,10 +3811,6 @@ impl<'db> NarrowingConstraintsBuilder<'db, '_> {
             }
         }
 
-        /// Return the expression being tested by an exact runtime-class check.
-        ///
-        /// `x.__class__` is modeled as equivalent to `type(x)` by [`Type::dunder_class`], so
-        /// comparing either expression with a class can narrow `x`.
         fn exact_class_narrowing_target<'a, 'db>(
             db: &'db dyn Db,
             inference: &ExpressionInference<'db>,
@@ -4991,13 +4791,6 @@ impl<'db> NarrowingConstraintsBuilder<'db, '_> {
         }
     }
 
-    /// Narrow tagged unions of `TypedDict`s with `Literal` keys.
-    ///
-    /// Given a subscript expression like `union["tag"]` where `union` is a `TypedDict` (or union
-    /// containing `TypedDict`s), and a comparison value like `"foo"`, this method creates a
-    /// constraint on `union` (not `union["tag"]`) that narrows it based on the tag value.
-    ///
-    /// Returns `Some((place, constraint))` if narrowing is possible, `None` otherwise.
     fn narrow_typeddict_subscript(
         &self,
         subscript_value_type: Type<'db>,
@@ -5054,7 +4847,6 @@ impl<'db> NarrowingConstraintsBuilder<'db, '_> {
         Some((place, NarrowingConstraint::intersection(intersection)))
     }
 
-    /// Narrow tagged unions of `TypedDict`s based on the truthiness of a `Literal` key.
     fn narrow_typeddict_subscript_by_truthiness(
         &self,
         subscript_value_type: Type<'db>,
@@ -5111,20 +4903,20 @@ impl<'db> NarrowingConstraintsBuilder<'db, '_> {
         }
     }
 
-    /// Narrow unions of tuples by comparing an element's value.
-    ///
-    /// Given a subscript expression like `t[0]` where `t` is a union of tuple types, and a
-    /// comparison value like `"foo"`, this method creates a constraint on `t` that narrows it
-    /// based on the element value at that index.
-    ///
-    /// For example:
-    /// ```python
-    /// def _(t: tuple[Literal["a"], A] | tuple[Literal["b"], B]):
-    ///     if t[0] == "a":
-    ///         reveal_type(t)  # tuple[Literal["a"], A]
-    /// ```
-    ///
-    /// Returns `Some((place, constraint))` if narrowing is possible, `None` otherwise.
+    #[doc = " Narrow unions of tuples by comparing an element's value."]
+    #[doc = ""]
+    #[doc = " Given a subscript expression like `t[0]` where `t` is a union of tuple types, and a"]
+    #[doc = " comparison value like `\"foo\"`, this method creates a constraint on `t` that narrows it"]
+    #[doc = " based on the element value at that index."]
+    #[doc = ""]
+    #[doc = " For example:"]
+    #[doc = " ```python"]
+    #[doc = " def _(t: tuple[Literal[\"a\"], A] | tuple[Literal[\"b\"], B]):"]
+    #[doc = "     if t[0] == \"a\":"]
+    #[doc = "         reveal_type(t)  # tuple[Literal[\"a\"], A]"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Returns `Some((place, constraint))` if narrowing is possible, `None` otherwise."]
     fn narrow_tuple_subscript(
         &self,
         subscript_value_type: Type<'db>,
@@ -5151,7 +4943,6 @@ impl<'db> NarrowingConstraintsBuilder<'db, '_> {
         )
     }
 
-    /// Narrow unions of tuples based on the truthiness of an element.
     fn narrow_tuple_subscript_by_truthiness(
         &self,
         inference: &ExpressionInference<'db>,
@@ -5177,7 +4968,6 @@ impl<'db> NarrowingConstraintsBuilder<'db, '_> {
         )
     }
 
-    /// Apply an element's type constraint to its containing tuple union.
     fn narrow_tuple_subscript_by_type(
         &self,
         inference: &ExpressionInference<'db>,
@@ -5210,7 +5000,6 @@ impl<'db> NarrowingConstraintsBuilder<'db, '_> {
         )
     }
 
-    /// Retain tuple union members whose indexed element can satisfy a predicate.
     fn filter_tuple_subscript(
         &self,
         subscript_value_type: Type<'db>,
@@ -5400,24 +5189,24 @@ fn typeddict_declares_key<'db>(db: &'db dyn Db, ty: Type<'db>, key: &str) -> boo
     }
 }
 
-/// Return a synthesized `TypedDict` that represents safe subscript access for a present key on a
-/// `TypedDict`-containing type.
-///
-/// For `TypedDict`s, a positive key-membership test proves more than containment: it also makes
-/// string-literal subscript access with that key valid. In the `if` branch below, the `Bar` arm
-/// keeps its original shape but is intersected with this schema so `u["foo"]` is accepted:
-///
-/// ```python
-/// class Foo(TypedDict):
-///     foo: int
-///
-/// class Bar(TypedDict):
-///     bar: int
-///
-/// def f(u: Foo | Bar):
-///     if "foo" in u:
-///         reveal_type(u["foo"])  # object
-/// ```
+#[doc = " Return a synthesized `TypedDict` that represents safe subscript access for a present key on a"]
+#[doc = " `TypedDict`-containing type."]
+#[doc = ""]
+#[doc = " For `TypedDict`s, a positive key-membership test proves more than containment: it also makes"]
+#[doc = " string-literal subscript access with that key valid. In the `if` branch below, the `Bar` arm"]
+#[doc = " keeps its original shape but is intersected with this schema so `u[\"foo\"]` is accepted:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " class Foo(TypedDict):"]
+#[doc = "     foo: int"]
+#[doc = ""]
+#[doc = " class Bar(TypedDict):"]
+#[doc = "     bar: int"]
+#[doc = ""]
+#[doc = " def f(u: Foo | Bar):"]
+#[doc = "     if \"foo\" in u:"]
+#[doc = "         reveal_type(u[\"foo\"])  # object"]
+#[doc = " ```"]
 fn required_typeddict_key<'db>(
     db: &'db dyn Db,
     key: &str,
@@ -5431,20 +5220,20 @@ fn required_typeddict_key<'db>(
     TypedDictType::from_schema_items(db, schema)
 }
 
-/// Return a synthesized protocol that records a true key-membership test without implying
-/// subscript access.
-///
-/// For non-`TypedDict` types, `"key" in value` only proves that membership is true. It does not
-/// prove that `value["key"]` is valid:
-///
-/// ```python
-/// def f(s: Literal["abc"]):
-///     if "a" in s:
-///         s["a"]  # Runtime `TypeError`
-/// ```
-///
-/// Non-`TypedDict` union arms therefore receive this `__contains__` protocol instead of the
-/// synthesized `TypedDict` used for `TypedDict` arms.
+#[doc = " Return a synthesized protocol that records a true key-membership test without implying"]
+#[doc = " subscript access."]
+#[doc = ""]
+#[doc = " For non-`TypedDict` types, `\"key\" in value` only proves that membership is true. It does not"]
+#[doc = " prove that `value[\"key\"]` is valid:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " def f(s: Literal[\"abc\"]):"]
+#[doc = "     if \"a\" in s:"]
+#[doc = "         s[\"a\"]  # Runtime `TypeError`"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Non-`TypedDict` union arms therefore receive this `__contains__` protocol instead of the"]
+#[doc = " synthesized `TypedDict` used for `TypedDict` arms."]
 fn key_membership_contains_protocol<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -5466,7 +5255,6 @@ fn key_membership_contains_protocol<'db>(
     )
 }
 
-/// Visit matching `TypedDict` field types, ignoring other alternatives and missing fields.
 fn visit_matching_typeddict_field_types<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -5509,10 +5297,6 @@ fn visit_matching_typeddict_field_types<'db>(
     }
 }
 
-/// Check if any tuple in the union has an out-of-bounds index.
-///
-/// If the index is out of bounds for any tuple, we should skip narrowing entirely
-/// since a diagnostic will be emitted elsewhere for the out-of-bounds access.
 fn any_tuple_has_out_of_bounds_index<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,

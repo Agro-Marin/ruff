@@ -10,26 +10,16 @@ use crate::system::AnySystemPath;
 
 pub(crate) type DocumentVersion = i32;
 
-/// A regular text file or the content of a notebook cell.
-///
-/// The state of an individual document in the server. Stays up-to-date
-/// with changes made by the user, including unsaved changes.
 #[derive(Debug, Clone)]
 pub struct TextDocument {
-    /// The URI as sent by the client
     uri: Uri,
 
-    /// The string contents of the document.
     contents: String,
 
-    /// The latest version of the document, set by the LSP client. The server will panic in
-    /// debug mode if we attempt to update the document with an 'older' version.
     version: DocumentVersion,
 
-    /// The language ID of the document as provided by the client.
     language_id: LanguageId,
 
-    /// For cells, the path to the notebook document.
     notebook: Option<AnySystemPath>,
 }
 

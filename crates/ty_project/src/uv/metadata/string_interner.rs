@@ -1,5 +1,3 @@
-//! Shares repeated dependency strings while deserializing a uv metadata response.
-
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::fmt;

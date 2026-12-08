@@ -3,7 +3,6 @@ use std::process::Output;
 
 use super::{Result, SystemPath, SystemPathBuf};
 
-/// An owned description of a command to execute with a [`CommandExecutor`].
 #[derive(Debug)]
 pub struct Command {
     executable: String,
@@ -13,7 +12,6 @@ pub struct Command {
 }
 
 impl Command {
-    /// Creates a command for the given executable.
     pub fn new(executable: impl Into<String>) -> Self {
         Self {
             executable: executable.into(),
@@ -23,13 +21,11 @@ impl Command {
         }
     }
 
-    /// Adds an argument to the command.
     pub fn arg(&mut self, argument: impl Into<String>) -> &mut Self {
         self.arguments.push(argument.into());
         self
     }
 
-    /// Adds multiple arguments to the command.
     pub fn args<I, S>(&mut self, arguments: I) -> &mut Self
     where
         I: IntoIterator<Item = S>,
@@ -39,34 +35,30 @@ impl Command {
         self
     }
 
-    /// Sets the working directory for the command.
     pub fn current_dir(&mut self, directory: impl AsRef<SystemPath>) -> &mut Self {
         self.current_directory = Some(directory.as_ref().to_path_buf());
         self
     }
 
-    /// Clears the inherited environment and any variables previously set on this command.
     pub fn env_clear(&mut self) -> &mut Self {
         self.environment.clear();
         self
     }
 
-    /// Sets an environment variable for the command.
     pub fn env(&mut self, name: impl Into<String>, value: impl Into<String>) -> &mut Self {
         self.environment.set(name, value);
         self
     }
 
-    /// Removes an environment variable from the command.
     pub fn env_remove(&mut self, name: impl Into<String>) -> &mut Self {
         self.environment.remove(name);
         self
     }
 
-    /// Returns the environment variables explicitly set or removed for the command.
-    ///
-    /// Removed variables have a value of `None`. Variables inherited from the parent process
-    /// are not included.
+    #[doc = " Returns the environment variables explicitly set or removed for the command."]
+    #[doc = ""]
+    #[doc = " Removed variables have a value of `None`. Variables inherited from the parent process"]
+    #[doc = " are not included."]
     #[cfg_attr(
         not(feature = "os"),
         expect(dead_code, reason = "available to non-OS command executors")
@@ -78,7 +70,7 @@ impl Command {
             .map(|(name, value)| (name.as_str(), value.as_deref()))
     }
 
-    /// Returns whether the command clears environment variables inherited from its parent process.
+    #[doc = " Returns whether the command clears environment variables inherited from its parent process."]
     #[cfg_attr(
         not(feature = "os"),
         expect(dead_code, reason = "available to non-OS command executors")
@@ -87,17 +79,14 @@ impl Command {
         self.environment.get_clear()
     }
 
-    /// Returns the executable to invoke.
     pub fn get_executable(&self) -> &str {
         &self.executable
     }
 
-    /// Returns the arguments passed to the executable.
     pub fn get_args(&self) -> &[String] {
         &self.arguments
     }
 
-    /// Returns the command's working directory, if explicitly configured.
     pub fn get_current_dir(&self) -> Option<&SystemPath> {
         self.current_directory.as_deref()
     }
@@ -107,7 +96,6 @@ impl Command {
     }
 }
 
-/// Environment changes relative to an inherited environment.
 #[derive(Debug, Default)]
 pub(super) struct CommandEnv {
     clear: bool,
@@ -141,7 +129,6 @@ impl CommandEnv {
         }
     }
 
-    /// Uses `environment` as a base without replacing explicit changes.
     fn merge(&mut self, environment: &Self) {
         if self.clear {
             return;
@@ -156,11 +143,8 @@ impl CommandEnv {
     }
 }
 
-/// Executes [`Command`]s.
 pub trait CommandExecutor: Send + Sync {
-    /// Runs a command and captures its standard output and standard error.
     fn execute(&self, command: Command) -> Result<Output>;
 
-    /// Creates an owned executor that can be moved to another thread.
     fn dyn_clone(&self) -> Box<dyn CommandExecutor>;
 }

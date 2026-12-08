@@ -9,31 +9,31 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for `os.getenv` calls with invalid default values.
-///
-/// ## Why is this bad?
-/// If an environment variable is set, `os.getenv` will return its value as
-/// a string. If the environment variable is _not_ set, `os.getenv` will
-/// return `None`, or the default value if one is provided.
-///
-/// If the default value is not a string or `None`, then it will be
-/// inconsistent with the return type of `os.getenv`, which can lead to
-/// confusing behavior.
-///
-/// ## Example
-/// ```python
-/// import os
-///
-/// int(os.getenv("FOO", 1))
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import os
-///
-/// int(os.getenv("FOO", "1"))
-/// ```
+#[doc = r#"## What it does
+Checks for `os.getenv` calls with invalid default values.
+
+## Why is this bad?
+If an environment variable is set, `os.getenv` will return its value as
+a string. If the environment variable is _not_ set, `os.getenv` will
+return `None`, or the default value if one is provided.
+
+If the default value is not a string or `None`, then it will be
+inconsistent with the return type of `os.getenv`, which can lead to
+confusing behavior.
+
+## Example
+```python
+import os
+
+int(os.getenv("FOO", 1))
+```
+
+Use instead:
+```python
+import os
+
+int(os.getenv("FOO", "1"))
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.255", category = Category::Suspicious)]
 pub(crate) struct InvalidEnvvarDefault;
@@ -45,7 +45,6 @@ impl Violation for InvalidEnvvarDefault {
     }
 }
 
-/// PLW1508
 pub(crate) fn invalid_envvar_default(
     checker: &Checker,
     call: &ast::ExprCall,

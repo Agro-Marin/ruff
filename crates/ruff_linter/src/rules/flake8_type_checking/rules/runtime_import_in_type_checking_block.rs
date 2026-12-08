@@ -15,44 +15,44 @@ use crate::rules::flake8_type_checking::helpers::{filter_contained, quote_annota
 use crate::rules::flake8_type_checking::imports::ImportBinding;
 use crate::{Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for imports that are required at runtime but are only defined in
-/// type-checking blocks.
-///
-/// ## Why is this bad?
-/// The type-checking block is not executed at runtime, so if the only definition
-/// of a symbol is in a type-checking block, it will not be available at runtime.
-///
-/// If [`lint.flake8-type-checking.quote-annotations`] is set to `true`,
-/// annotations will be wrapped in quotes if doing so would enable the
-/// corresponding import to remain in the type-checking block.
-///
-/// ## Example
-/// ```python
-/// from typing import TYPE_CHECKING
-///
-/// if TYPE_CHECKING:
-///     import foo
-///
-///
-/// def bar() -> None:
-///     foo.bar()  # raises NameError: name 'foo' is not defined
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import foo
-///
-///
-/// def bar() -> None:
-///     foo.bar()
-/// ```
-///
-/// ## Options
-/// - `lint.flake8-type-checking.quote-annotations`
-///
-/// ## References
-/// - [PEP 563: Runtime annotation resolution and `TYPE_CHECKING`](https://peps.python.org/pep-0563/#runtime-annotation-resolution-and-type-checking)
+#[doc = r#"## What it does
+Checks for imports that are required at runtime but are only defined in
+type-checking blocks.
+
+## Why is this bad?
+The type-checking block is not executed at runtime, so if the only definition
+of a symbol is in a type-checking block, it will not be available at runtime.
+
+If [`lint.flake8-type-checking.quote-annotations`] is set to `true`,
+annotations will be wrapped in quotes if doing so would enable the
+corresponding import to remain in the type-checking block.
+
+## Example
+```python
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import foo
+
+
+def bar() -> None:
+    foo.bar()  # raises NameError: name 'foo' is not defined
+```
+
+Use instead:
+```python
+import foo
+
+
+def bar() -> None:
+    foo.bar()
+```
+
+## Options
+- `lint.flake8-type-checking.quote-annotations`
+
+## References
+- [PEP 563: Runtime annotation resolution and `TYPE_CHECKING`](https://peps.python.org/pep-0563/#runtime-annotation-resolution-and-type-checking)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.8.0", category = Category::Correctness)]
 pub(crate) struct RuntimeImportInTypeCheckingBlock {
@@ -90,15 +90,11 @@ impl Violation for RuntimeImportInTypeCheckingBlock {
 
 #[derive(Debug, Clone, Copy, Hash, PartialEq, Eq)]
 enum Action {
-    /// The import should be moved out of the type-checking block.
     Move,
-    /// All usages of the import should be wrapped in quotes.
     Quote,
-    /// The import should be ignored.
     Ignore,
 }
 
-/// TC004
 pub(crate) fn runtime_import_in_type_checking_block(checker: &Checker, scope: &Scope) {
     let mut actions: FxHashMap<(NodeId, Action), Vec<ImportBinding>> = FxHashMap::default();
 
@@ -263,7 +259,6 @@ pub(crate) fn runtime_import_in_type_checking_block(checker: &Checker, scope: &S
     }
 }
 
-/// Generate a [`Fix`] to quote runtime usages for imports in a type-checking block.
 fn quote_imports(checker: &Checker, node_id: NodeId, imports: &[ImportBinding]) -> Fix {
     let quote_reference_edits = filter_contained(
         imports
@@ -294,7 +289,6 @@ fn quote_imports(checker: &Checker, node_id: NodeId, imports: &[ImportBinding]) 
     ))
 }
 
-/// Generate a [`Fix`] to remove runtime imports from a type-checking block.
 fn move_imports(checker: &Checker, node_id: NodeId, imports: &[ImportBinding]) -> Result<Fix> {
     let statement = checker.semantic().statement(node_id);
     let parent = checker.semantic().parent_statement(node_id);
@@ -339,15 +333,6 @@ fn move_imports(checker: &Checker, node_id: NodeId, imports: &[ImportBinding]) -
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Strategy {
-    /// The import should be moved out of the type-checking block.
-    ///
-    /// This is required when at least one reference to the symbol is in a runtime-required context.
-    /// For example, given `from foo import Bar`, `x = Bar()` would be runtime-required.
     MoveImport,
-    /// All usages of the import should be wrapped in quotes.
-    ///
-    /// This is acceptable when all references to the symbol are in a runtime-evaluated, but not
-    /// runtime-required context. For example, given `from foo import Bar`, `x: Bar` would be
-    /// runtime-evaluated, but not runtime-required.
     QuoteUsages,
 }

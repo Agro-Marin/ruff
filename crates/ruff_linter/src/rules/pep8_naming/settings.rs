@@ -1,5 +1,3 @@
-//! Settings for the `pep8-naming` plugin.
-
 use std::error::Error;
 use std::fmt;
 use std::fmt::Formatter;
@@ -43,7 +41,6 @@ impl fmt::Display for Settings {
     }
 }
 
-/// Error returned by the [`TryFrom`] implementation of [`Settings`].
 #[derive(Debug)]
 pub enum SettingsError {
     InvalidIgnoreName(globset::Error),
@@ -67,9 +64,6 @@ impl Error for SettingsError {
     }
 }
 
-/// The default names to ignore.
-///
-/// Must be kept in-sync with the `matches!` macro in [`IgnoreNames::matches`].
 static DEFAULTS: &[&str] = &[
     "setUp",
     "tearDown",
@@ -95,7 +89,6 @@ pub enum IgnoreNames {
 }
 
 impl IgnoreNames {
-    /// Create a new [`IgnoreNames`] from the given options.
     pub fn from_options(
         ignore_names: Option<Vec<String>>,
         extend_ignore_names: Option<Vec<String>>,
@@ -131,7 +124,6 @@ impl IgnoreNames {
         Ok(IgnoreNames::UserProvided { matcher, literals })
     }
 
-    /// Returns `true` if the given name matches any of the ignored patterns.
     pub fn matches(&self, name: &str) -> bool {
         match self {
             IgnoreNames::Default => matches!(
@@ -153,7 +145,6 @@ impl IgnoreNames {
         }
     }
 
-    /// Create a new [`IgnoreNames`] from the given patterns.
     pub fn from_patterns(
         patterns: impl IntoIterator<Item = String>,
     ) -> Result<Self, SettingsError> {

@@ -10,55 +10,55 @@ use crate::codes::Category;
 use crate::importer::ImportRequest;
 use crate::{Applicability, Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for simple `__iter__` methods that return `Generator`, and for
-/// simple `__aiter__` methods that return `AsyncGenerator`.
-///
-/// ## Why is this bad?
-/// Using `(Async)Iterator` for these methods is simpler and more elegant. More
-/// importantly, it also reflects the fact that the precise kind of iterator
-/// returned from an `__iter__` method is usually an implementation detail that
-/// could change at any time. Type annotations help define a contract for a
-/// function; implementation details should not leak into that contract.
-///
-/// For example:
-/// ```python
-/// from collections.abc import AsyncGenerator, Generator
-/// from typing import Any
-///
-///
-/// class CustomIterator:
-///     def __iter__(self) -> Generator:
-///         yield from range(42)
-///
-///
-/// class CustomIterator2:
-///     def __iter__(self) -> Generator[str, Any, None]:
-///         yield from "abcdefg"
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from collections.abc import Iterator
-///
-///
-/// class CustomIterator:
-///     def __iter__(self) -> Iterator:
-///         yield from range(42)
-///
-///
-/// class CustomIterator2:
-///     def __iter__(self) -> Iterator[str]:
-///         yield from "abdefg"
-/// ```
-///
-/// ## Fix safety
-/// This rule tries hard to avoid false-positive errors, and the rule's fix
-/// should always be safe for `.pyi` stub files. However, there is a slightly
-/// higher chance that a false positive might be emitted by this rule when
-/// applied to runtime Python (`.py` files). As such, the fix is marked as
-/// unsafe for any `__iter__` or `__aiter__` method in a `.py` file that has
-/// more than two statements (including docstrings) in its body.
+#[doc = r#"## What it does
+Checks for simple `__iter__` methods that return `Generator`, and for
+simple `__aiter__` methods that return `AsyncGenerator`.
+
+## Why is this bad?
+Using `(Async)Iterator` for these methods is simpler and more elegant. More
+importantly, it also reflects the fact that the precise kind of iterator
+returned from an `__iter__` method is usually an implementation detail that
+could change at any time. Type annotations help define a contract for a
+function; implementation details should not leak into that contract.
+
+For example:
+```python
+from collections.abc import AsyncGenerator, Generator
+from typing import Any
+
+
+class CustomIterator:
+    def __iter__(self) -> Generator:
+        yield from range(42)
+
+
+class CustomIterator2:
+    def __iter__(self) -> Generator[str, Any, None]:
+        yield from "abcdefg"
+```
+
+Use instead:
+```python
+from collections.abc import Iterator
+
+
+class CustomIterator:
+    def __iter__(self) -> Iterator:
+        yield from range(42)
+
+
+class CustomIterator2:
+    def __iter__(self) -> Iterator[str]:
+        yield from "abdefg"
+```
+
+## Fix safety
+This rule tries hard to avoid false-positive errors, and the rule's fix
+should always be safe for `.pyi` stub files. However, there is a slightly
+higher chance that a false positive might be emitted by this rule when
+applied to runtime Python (`.py` files). As such, the fix is marked as
+unsafe for any `__iter__` or `__aiter__` method in a `.py` file that has
+more than two statements (including docstrings) in its body."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.2.0", category = Category::Style)]
 pub(crate) struct GeneratorReturnFromIterMethod {
@@ -89,7 +89,6 @@ impl Violation for GeneratorReturnFromIterMethod {
     }
 }
 
-/// PYI058
 pub(crate) fn bad_generator_return_type(function_def: &ast::StmtFunctionDef, checker: &Checker) {
     if function_def.is_async {
         return;
@@ -221,12 +220,10 @@ pub(crate) fn bad_generator_return_type(function_def: &ast::StmtFunctionDef, che
     });
 }
 
-/// Returns `true` if the [`ast::Expr`] is a `None` literal or a `typing.Any` expression.
 fn is_any_or_none(expr: &ast::Expr, semantic: &SemanticModel) -> bool {
     expr.is_none_literal_expr() || semantic.match_typing_expr(expr, "Any")
 }
 
-/// Generate a [`Fix`] to convert the return type annotation to `Iterator` or `AsyncIterator`.
 fn generate_fix(
     function_def: &ast::StmtFunctionDef,
     returns: &ast::Expr,

@@ -7,31 +7,31 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for `if` statements with complex conditionals in stubs.
-///
-/// ## Why is this bad?
-/// Type checkers understand simple conditionals to express variations between
-/// different Python versions and platforms. However, complex tests may not be
-/// understood by a type checker, leading to incorrect inferences when they
-/// analyze your code.
-///
-/// ## Example
-/// ```pyi
-/// import sys
-///
-/// if (3, 10) <= sys.version_info < (3, 12): ...
-/// ```
-///
-/// Use instead:
-/// ```pyi
-/// import sys
-///
-/// if sys.version_info >= (3, 10) and sys.version_info < (3, 12): ...
-/// ```
-///
-/// ## References
-/// - [Typing documentation: Version and platform checking](https://typing.python.org/en/latest/spec/directives.html#version-and-platform-checks)
+#[doc = r#"## What it does
+Checks for `if` statements with complex conditionals in stubs.
+
+## Why is this bad?
+Type checkers understand simple conditionals to express variations between
+different Python versions and platforms. However, complex tests may not be
+understood by a type checker, leading to incorrect inferences when they
+analyze your code.
+
+## Example
+```pyi
+import sys
+
+if (3, 10) <= sys.version_info < (3, 12): ...
+```
+
+Use instead:
+```pyi
+import sys
+
+if sys.version_info >= (3, 10) and sys.version_info < (3, 12): ...
+```
+
+## References
+- [Typing documentation: Version and platform checking](https://typing.python.org/en/latest/spec/directives.html#version-and-platform-checks)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.276", category = Category::Suspicious)]
 pub(crate) struct ComplexIfStatementInStub;
@@ -44,7 +44,6 @@ impl Violation for ComplexIfStatementInStub {
     }
 }
 
-/// PYI002
 pub(crate) fn complex_if_statement_in_stub(checker: &Checker, test: &Expr) {
     let Expr::Compare(ast::ExprCompare { operands, .. }) = test else {
         checker.report_diagnostic(ComplexIfStatementInStub, test.range());

@@ -15,50 +15,50 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix, fix};
 
-/// ## What it does
-/// Checks for `if` statements (without `elif` or `else` branches) where the
-/// body contains only `pass` or `...`
-///
-/// ## Why is this bad?
-/// An `if` statement with an empty body either does nothing (when the
-/// condition is side-effect-free) or could be replaced with just the
-/// condition expression (when it has side effects). This pattern commonly
-/// arises when auto-fixers remove unused imports from conditional blocks
-/// (e.g., version-dependent imports), leaving behind an empty skeleton.
-///
-/// ## Example
-/// ```python
-/// import sys
-///
-/// if sys.version_info >= (3, 11):
-///     pass
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import sys
-/// ```
-///
-/// ## Fix safety
-/// When the condition is side-effect-free, the fix removes the entire `if`
-/// statement.
-///
-/// When the condition has side effects (e.g., a function call), the fix
-/// replaces the `if` statement with just the condition as an expression
-/// statement, preserving the side effects.
-///
-/// Note: conditions consisting solely of a name expression (like
-/// `if x: pass`) are treated as side-effect-free, even though `if x`
-/// implicitly calls `x.__bool__()` (or `x.__len__()`), which could have
-/// side effects if overridden. In practice this is very rare, but if you
-/// rely on this behavior, suppress the diagnostic with `# noqa: RUF050`.
-///
-/// ## Related rules
-/// - [`needless-else (RUF047)`]: Detects empty `else` clauses. For `if`/`else`
-///   statements where all branches are empty, `RUF047` first removes the empty
-///   `else`, and then this rule catches the remaining empty `if`.
-/// - [`empty-type-checking-block (TC005)`]: Detects empty `if TYPE_CHECKING`
-///   blocks specifically.
+#[doc = r#"## What it does
+Checks for `if` statements (without `elif` or `else` branches) where the
+body contains only `pass` or `...`
+
+## Why is this bad?
+An `if` statement with an empty body either does nothing (when the
+condition is side-effect-free) or could be replaced with just the
+condition expression (when it has side effects). This pattern commonly
+arises when auto-fixers remove unused imports from conditional blocks
+(e.g., version-dependent imports), leaving behind an empty skeleton.
+
+## Example
+```python
+import sys
+
+if sys.version_info >= (3, 11):
+    pass
+```
+
+Use instead:
+```python
+import sys
+```
+
+## Fix safety
+When the condition is side-effect-free, the fix removes the entire `if`
+statement.
+
+When the condition has side effects (e.g., a function call), the fix
+replaces the `if` statement with just the condition as an expression
+statement, preserving the side effects.
+
+Note: conditions consisting solely of a name expression (like
+`if x: pass`) are treated as side-effect-free, even though `if x`
+implicitly calls `x.__bool__()` (or `x.__len__()`), which could have
+side effects if overridden. In practice this is very rare, but if you
+rely on this behavior, suppress the diagnostic with `# noqa: RUF050`.
+
+## Related rules
+- [`needless-else (RUF047)`]: Detects empty `else` clauses. For `if`/`else`
+  statements where all branches are empty, `RUF047` first removes the empty
+  `else`, and then this rule catches the remaining empty `if`.
+- [`empty-type-checking-block (TC005)`]: Detects empty `if TYPE_CHECKING`
+  blocks specifically."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.15.8", category = Category::Complexity)]
 pub(crate) struct UnnecessaryIf;
@@ -74,7 +74,6 @@ impl AlwaysFixableViolation for UnnecessaryIf {
     }
 }
 
-/// RUF050
 pub(crate) fn unnecessary_if(checker: &Checker, stmt: &StmtIf) {
     let StmtIf {
         test,
@@ -119,7 +118,6 @@ pub(crate) fn unnecessary_if(checker: &Checker, stmt: &StmtIf) {
     }
 }
 
-/// Return the `if` condition in a form that remains a single valid expression statement.
 fn condition_as_expression_statement(test: &Expr, stmt: &StmtIf, checker: &Checker) -> String {
     let has_top_level_line_break = has_top_level_line_break(test.range(), checker.tokens());
 
@@ -137,10 +135,6 @@ fn condition_as_expression_statement(test: &Expr, stmt: &StmtIf, checker: &Check
     }
 }
 
-/// Returns `true` if an expression contains a line break at the top level.
-///
-/// Such expressions need parentheses to remain a single expression statement when extracted from
-/// an `if` condition.
 fn has_top_level_line_break(range: TextRange, tokens: &Tokens) -> bool {
     let mut nesting = 0u32;
 
@@ -158,7 +152,6 @@ fn has_top_level_line_break(range: TextRange, tokens: &Tokens) -> bool {
     false
 }
 
-/// Returns `true` if the `if` statement contains a comment
 fn if_contains_comments(stmt: &StmtIf, checker: &Checker) -> bool {
     let source = checker.source();
 
@@ -175,7 +168,6 @@ fn if_contains_comments(stmt: &StmtIf, checker: &Checker) -> bool {
         || if_has_trailing_comment(stmt, last_stmt, stmt_full_end, checker)
 }
 
-/// Returns `true` if the `if` branch has a trailing own-line comment
 fn if_has_trailing_comment(
     stmt: &StmtIf,
     last_body_stmt: &ruff_python_ast::Stmt,

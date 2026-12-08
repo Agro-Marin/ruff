@@ -10,8 +10,6 @@ use crate::{Db, ProgramEnvironment};
 use ty_python_core::static_dunder_all::static_dunder_all;
 use ty_python_core::{ProgramFile, SemanticIndex, Truthiness, semantic_index};
 
-/// Returns a set of names in the `__all__` variable for `file`, [`None`] if it is not defined or
-/// if it contains invalid elements.
 #[salsa::tracked(returns(as_ref), cycle_initial=|_, _, _| None, heap_size=ruff_memory_usage::heap_size)]
 pub(crate) fn dunder_all_names(db: &dyn Db, file: ProgramFile<'_>) -> Option<FxHashSet<Name>> {
     if let Some(names) = static_dunder_all(db, file) {
@@ -28,23 +26,17 @@ pub(crate) fn dunder_all_names(db: &dyn Db, file: ProgramFile<'_>) -> Option<FxH
     collector.into_names()
 }
 
-/// A visitor that collects the names in the `__all__` variable of a module.
 struct DunderAllNamesCollector<'db> {
     db: &'db dyn Db,
     env: ProgramEnvironment<'db>,
     file: ProgramFile<'db>,
 
-    /// The semantic index for the module.
     index: &'db SemanticIndex<'db>,
 
-    /// The origin of the `__all__` variable in the current module, [`None`] if it is not defined.
     origin: Option<DunderAllOrigin>,
 
-    /// A flag indicating whether the module uses unrecognized `__all__` idioms or there are any
-    /// invalid elements in `__all__`.
     invalid: bool,
 
-    /// A set of names found in `__all__` for the current module.
     names: FxHashSet<Name>,
 }
 
@@ -61,10 +53,6 @@ impl<'db> DunderAllNamesCollector<'db> {
         }
     }
 
-    /// Updates the origin of `__all__` in the current module.
-    ///
-    /// This will clear existing names if the origin is changed to mimic the behavior of overriding
-    /// `__all__` in the current module.
     fn update_origin(&mut self, origin: DunderAllOrigin) {
         if self.origin.is_some() {
             self.names.clear();
@@ -72,10 +60,6 @@ impl<'db> DunderAllNamesCollector<'db> {
         self.origin = Some(origin);
     }
 
-    /// Extends the current set of names with the names from the given expression which can be
-    /// either a list/tuple/set of string-literal names or a module's `__all__` variable.
-    ///
-    /// Returns `true` if the expression is a valid list/tuple/set or module `__all__`, `false` otherwise.
     fn extend(&mut self, expr: &ast::Expr) -> bool {
         let db = self.db;
         match expr {
@@ -108,9 +92,6 @@ impl<'db> DunderAllNamesCollector<'db> {
         }
     }
 
-    /// Processes a call idiom for `__all__` and updates the set of names accordingly.
-    ///
-    /// Returns `true` if the call idiom is recognized and valid, `false` otherwise.
     fn process_call_idiom(
         &mut self,
         function_name: &ast::Identifier,
@@ -148,11 +129,6 @@ impl<'db> DunderAllNamesCollector<'db> {
         true
     }
 
-    /// Returns the names in `__all__` from the module imported from the given `import_from`
-    /// statement.
-    ///
-    /// Returns [`None`] if module resolution fails, invalid syntax, or if the module does not have
-    /// a `__all__` variable.
     fn dunder_all_names_for_import_from(
         &self,
         import_from: &ast::StmtImportFrom,
@@ -168,20 +144,12 @@ impl<'db> DunderAllNamesCollector<'db> {
         )
     }
 
-    /// Infer the type of a standalone expression.
-    ///
-    /// # Panics
-    ///
-    /// This function panics if `expr` was not marked as a standalone expression during semantic indexing.
     fn standalone_expression_type(&self, expr: &ast::Expr) -> Type<'db> {
         let db = self.db;
         infer_expression_types(db, self.index.expression(expr), TypeContext::default())
             .expression_type(expr)
     }
 
-    /// Evaluate the given expression and return its truthiness.
-    ///
-    /// Returns [`None`] if the expression type doesn't implement `__bool__` correctly.
     fn evaluate_test_expr(&self, expr: &ast::Expr) -> Option<Truthiness> {
         let db = self.db;
         self.standalone_expression_type(expr)
@@ -189,9 +157,6 @@ impl<'db> DunderAllNamesCollector<'db> {
             .ok()
     }
 
-    /// Add valid names to the set.
-    ///
-    /// Returns `false` if any of the names are invalid.
     fn add_names(&mut self, exprs: &[ast::Expr]) -> bool {
         for expr in exprs {
             let Some(name) = create_name(expr) else {
@@ -202,10 +167,6 @@ impl<'db> DunderAllNamesCollector<'db> {
         true
     }
 
-    /// Consumes `self` and returns the collected set of names.
-    ///
-    /// Returns [`None`] if `__all__` is not defined in the current module or if it contains
-    /// invalid elements.
     fn into_names(mut self) -> Option<FxHashSet<Name>> {
         let db = self.db;
         if self.origin.is_none() {
@@ -405,23 +366,17 @@ impl<'db> StatementVisitor<'db> for DunderAllNamesCollector<'db> {
 
 #[derive(Debug, Clone)]
 enum DunderAllOrigin {
-    /// The `__all__` variable is defined in the current module.
     CurrentModule,
 
-    /// The `__all__` variable is imported from another module.
     ExternalModule,
 
-    /// The `__all__` variable is imported from a module via a `*`-import.
     StarImport,
 }
 
-/// Checks if the given expression is a name expression for `__all__`.
 fn is_dunder_all(expr: &ast::Expr) -> bool {
     matches!(expr, ast::Expr::Name(ast::ExprName { id, .. }) if id == "__all__")
 }
 
-/// Create and return a [`Name`] from the given expression, [`None`] if it is an invalid expression
-/// for a `__all__` element.
 fn create_name(expr: &ast::Expr) -> Option<Name> {
     Some(Name::new(expr.as_string_literal_expr()?.value.to_str()))
 }

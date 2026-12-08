@@ -1,85 +1,3 @@
-//! Computes source edits for Python file and package directory renames.
-//!
-//! ## Overview
-//!
-//! [`will_rename_files`] maps filesystem renames to module names, then computes edits for import
-//! statements and references in indexed project files.
-//!
-//! EXAMPLE:
-//!
-//! When `pkg/old.py` is renamed to `pkg/new.py`, the following code:
-//!
-//! ```python
-//! from pkg import old
-//! print(old.C)
-//! ```
-//!
-//! is updated like so:
-//!
-//! ```python
-//! from pkg import new
-//! print(new.C)
-//! ```
-//!
-//! [`will_rename_files`] computes edits over all files in parallel using [`edits_for_file`]. That
-//! computes edits for a single file in two AST passes:
-//!
-//! 1. [`ImportStatementVisitor`] computes import statement edits and records which import
-//!    definitions change their bound names. For example, `from pkg import old` becoming
-//!    `from pkg import new` records the import definition's `old` to `new` change. Conversely,
-//!    an import statement that uses an explicit alias (e.g. `from pkg import new as old`)
-//!    preserves the bound name, so it produces no such mapping.
-//! 2. [`ModuleReferenceVisitor`] updates references to those definitions, using reaching
-//!    definitions to distinguish them from unrelated bindings with the same spelling. It also
-//!    updates module attributes, such as `pkg.old` becoming `pkg.new`.
-//!
-//! Function bodies can reference imports that appear later in the file. The first pass therefore
-//! collects all bound name changes before the second pass computes reference edits. Both passes'
-//! edits are combined to produce the final result.
-//!
-//! ## Terminology
-//!
-//! Below is the anatomy of the two types of import statement.
-//!
-//! A "plain" import statement:
-//!
-//! ```text
-//!              Alias
-//!        +---------------+
-//! import pkg.old as stable
-//!        |          |
-//!        |          explicit alias
-//!        imported name
-//! ```
-//!
-//! and an "import-from" statement:
-//!
-//! ```text
-//!                       Alias
-//!                   +-----------+
-//! from ..pkg import old as stable
-//!      | |            |      |
-//!      | module name  |      explicit alias
-//!      |              imported name
-//!      |
-//!      import level
-//! ```
-//!
-//! From there, we can layer on a few additional terms.
-//!
-//! | Term | Meaning | Example |
-//! | --- | --- | --- |
-//! | Bound name | A name introduced by an import. | `stable` in both diagrams. |
-//! | Module reference | The use of a module in an expression. | `old` in `old.C`; `pkg.old` in `pkg.old.C`. |
-//! | Re-export | A name that a module imports from elsewhere and makes available through its own namespace. | `facade.py`: `from pkg import old`; elsewhere: `from facade import old`. |
-//! | Imported name edit | Replacement of an imported name. | `import old` → `import new`, `import pkg.old` → `import pkg.new` |
-//! | Module name edit | Replacement of the module name in an import-from statement. | `from old import C` → `from new import C`. |
-//! | Bound name change | Change to a bound name caused by an imported name edit. | `old` → `new`; no bound name change for an explicit alias like `as stable`. |
-//! | Reference edit | Replacement at a module reference. | `old.C` → `new.C`. |
-//! | Source edit | Source range and replacement text. | Range of `old`, replacement `new`. |
-//!
-//! The above terms are used consistently throughout this module.
-
 use std::borrow::Cow;
 
 use crate::RangedValue;
@@ -103,60 +21,60 @@ use ty_python_core::definition::{Definition, DefinitionKind};
 use ty_python_semantic::types::Type;
 use ty_python_semantic::{DefinitionResolution, HasType, SemanticModel};
 
-/// Computes source edits for a batch of Python file and package directory renames.
-///
-/// The following types of rename request are not yet supported:
-///
-/// - A request that changes a module parent (e.g., renaming `a.old` to `b.new` or `new`)
-/// - A request that moves a package directory to a different filesystem parent
-/// - A request that renames an `__init__.py` or `__init__.pyi` file
-/// - A request that changes the extension of a module (e.g., from `.py` to `.pyi`)
-/// - A request that renames one directory of a namespace package spread across multiple search
-///   paths
-/// - Requests in a batch that give multiple modules the same new import name
-///
-/// When a rename batch contains both supported and unsupported requests, the unsupported requests
-/// are skipped while the supported ones produce edits as normal.
-///
-/// The returned edits refer to the original files and source ranges. The caller must sort the edits
-/// and handle duplicates and overlaps before applying them.
-///
-/// ## Unsupported edits
-///
-/// Even for supported renames, some occurrences are not updated:
-///
-/// - Name references supplied by star imports, such as `from pkg import *`. Whether the renamed
-///   binding remains exported depends on `__all__`, visibility rules, and further re-exports.
-/// - Names in `global` and `nonlocal` scope declarations, and references whose resolution crosses
-///   those declarations. A scope declaration also governs writes of unrelated values, so changing
-///   it requires a coordinated symbol rename across scopes.
-/// - Names and attributes being assigned to or deleted. Assignments may replace the imported value,
-///   and ordinary read lookup can fall back to an outer binding that a deletion would not affect.
-///   Receiver expressions can still be updated.
-/// - Names in ordinary strings, including `__all__` entries and dynamic imports (although module
-///   references in string annotations are supported). Such strings can be computed at runtime,
-///   and matching their text does not establish that they refer to the renamed module or binding.
-///
-/// Other edits may still be returned, so an import can be updated while a reference to its old
-/// name remains unchanged.
-///
-/// Additionally, an ambiguous imported name is left unchanged even when other names in the same
-/// import-from statement are updated. For example, suppose we rename `old.py` to `new.py` and
-/// `other.py` to `another.py`:
-///
-/// ```python
-/// # facade.py
-/// import old
-/// import other
-/// if flag:
-///     old = 0
-///
-/// # use.py
-/// from facade import other, old
-/// ```
-///
-/// In the import from `facade`, `old` may or may not refer to the renamed module, so it is left
-/// unchanged. The import becomes `from facade import another, old`.
+#[doc = " Computes source edits for a batch of Python file and package directory renames."]
+#[doc = ""]
+#[doc = " The following types of rename request are not yet supported:"]
+#[doc = ""]
+#[doc = " - A request that changes a module parent (e.g., renaming `a.old` to `b.new` or `new`)"]
+#[doc = " - A request that moves a package directory to a different filesystem parent"]
+#[doc = " - A request that renames an `__init__.py` or `__init__.pyi` file"]
+#[doc = " - A request that changes the extension of a module (e.g., from `.py` to `.pyi`)"]
+#[doc = " - A request that renames one directory of a namespace package spread across multiple search"]
+#[doc = "   paths"]
+#[doc = " - Requests in a batch that give multiple modules the same new import name"]
+#[doc = ""]
+#[doc = " When a rename batch contains both supported and unsupported requests, the unsupported requests"]
+#[doc = " are skipped while the supported ones produce edits as normal."]
+#[doc = ""]
+#[doc = " The returned edits refer to the original files and source ranges. The caller must sort the edits"]
+#[doc = " and handle duplicates and overlaps before applying them."]
+#[doc = ""]
+#[doc = " ## Unsupported edits"]
+#[doc = ""]
+#[doc = " Even for supported renames, some occurrences are not updated:"]
+#[doc = ""]
+#[doc = " - Name references supplied by star imports, such as `from pkg import *`. Whether the renamed"]
+#[doc = "   binding remains exported depends on `__all__`, visibility rules, and further re-exports."]
+#[doc = " - Names in `global` and `nonlocal` scope declarations, and references whose resolution crosses"]
+#[doc = "   those declarations. A scope declaration also governs writes of unrelated values, so changing"]
+#[doc = "   it requires a coordinated symbol rename across scopes."]
+#[doc = " - Names and attributes being assigned to or deleted. Assignments may replace the imported value,"]
+#[doc = "   and ordinary read lookup can fall back to an outer binding that a deletion would not affect."]
+#[doc = "   Receiver expressions can still be updated."]
+#[doc = " - Names in ordinary strings, including `__all__` entries and dynamic imports (although module"]
+#[doc = "   references in string annotations are supported). Such strings can be computed at runtime,"]
+#[doc = "   and matching their text does not establish that they refer to the renamed module or binding."]
+#[doc = ""]
+#[doc = " Other edits may still be returned, so an import can be updated while a reference to its old"]
+#[doc = " name remains unchanged."]
+#[doc = ""]
+#[doc = " Additionally, an ambiguous imported name is left unchanged even when other names in the same"]
+#[doc = " import-from statement are updated. For example, suppose we rename `old.py` to `new.py` and"]
+#[doc = " `other.py` to `another.py`:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " # facade.py"]
+#[doc = " import old"]
+#[doc = " import other"]
+#[doc = " if flag:"]
+#[doc = "     old = 0"]
+#[doc = ""]
+#[doc = " # use.py"]
+#[doc = " from facade import other, old"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " In the import from `facade`, `old` may or may not refer to the renamed module, so it is left"]
+#[doc = " unchanged. The import becomes `from facade import another, old`."]
 pub fn will_rename_files(db: &dyn Db, renames: &[FileRename]) -> Vec<FileRenameEdit> {
     let module_name_changes = ModuleNameChanges::new(db, renames);
     if module_name_changes.is_empty() {
@@ -173,25 +91,15 @@ pub fn will_rename_files(db: &dyn Db, renames: &[FileRename]) -> Vec<FileRenameE
         .collect()
 }
 
-/// One file or directory rename in a batch.
 pub struct FileRename {
-    /// The source path before the rename.
     pub old_path: SystemPathBuf,
-    /// The destination path, which need not exist yet.
     pub new_path: SystemPathBuf,
 }
 
-/// A replacement and the file range containing it.
 pub type FileRenameEdit = RangedValue<String>;
 
-/// Maps old module names to new module names for supported renames.
 struct ModuleNameChanges<'db> {
-    /// Tracks old and new name information for each module or package in the rename batch.
     module_renames: FxHashMap<&'db ModuleName, ModuleRename>,
-    /// Whether the batch contains package directory renames.
-    ///
-    /// File renames match only exact module names. When this is false, a lookup for `pkg.sub.module`
-    /// can skip checking its package prefixes `pkg.sub` and `pkg` for renames.
     has_package_renames: bool,
     renamed_module_name_components: FxHashSet<&'db str>,
     renamed_component_matchers: Vec<NameMatcher<'db>>,
@@ -223,11 +131,6 @@ impl<'db> ModuleNameChanges<'db> {
         self.module_renames.is_empty()
     }
 
-    /// Returns the new name of a resolved module affected by this batch.
-    ///
-    /// An exact file rename takes precedence over any directory rename that matches a prefix of the
-    /// same module name. Otherwise, a matching directory rename replaces the package prefix of the
-    /// module name and keeps its suffix (e.g., `pkg.old.helpers` becomes `pkg.new.helpers`).
     fn new_module_name(
         &self,
         model: &SemanticModel<'db>,
@@ -266,7 +169,6 @@ impl<'db> ModuleNameChanges<'db> {
         self.renamed_module_name_components.contains(component)
     }
 
-    /// Returns whether the source may need edits for these module name changes.
     fn may_affect_source(&self, source: &str) -> bool {
         self.renamed_component_matchers
             .iter()
@@ -274,24 +176,17 @@ impl<'db> ModuleNameChanges<'db> {
     }
 }
 
-/// A validated file or package directory rename.
 enum ModuleRename {
     File(ModuleName),
     Package(PackageRename),
 }
 
 struct PackageRename {
-    /// The source directory whose modules and subpackages move with this rename.
     old_directory: SystemPathBuf,
-    /// The destination package name, which replaces the old prefix in affected module names.
     new_prefix: ModuleName,
 }
 
 impl PackageRename {
-    /// Returns whether the module resolves entirely within the directory being renamed.
-    ///
-    /// For instance, this is false when the rename targets only one directory of a namespace package
-    /// split across several locations.
     fn moves_module<'db>(&self, model: &SemanticModel<'db>, module: Module<'db>) -> bool {
         let db = model.db();
         let environment = model.program_file().resolver_environment(db);
@@ -314,16 +209,6 @@ impl PackageRename {
     }
 }
 
-/// Computes edits for one candidate file in two AST passes.
-///
-/// 1. [`ImportStatementVisitor`] extracts source edits and bound name changes from import
-///    statements.
-/// 2. [`ModuleReferenceVisitor`] computes edits to each reference to an imported module.
-///    Reaching definitions determine which module references need updating after a bound name change.
-///
-/// Computing import statement edits first lets us base reference edits on the bound name changes,
-/// accounting for explicit aliases and re-exports. A rejected imported name edit leaves its bound
-/// name unchanged.
 fn edits_for_file(
     db: &dyn Db,
     file: File,
@@ -360,38 +245,6 @@ fn edits_for_file(
     edits
 }
 
-/// Computes imported name and module name edits, and records bound name changes.
-///
-/// For example, renaming `pkg.old` to `pkg.new` changes
-///
-/// ```python
-/// import pkg.old
-/// ```
-///
-/// to
-///
-/// ```python
-/// import pkg.new
-/// ```
-///
-/// and
-///
-/// ```python
-/// from pkg.old import C
-/// ```
-///
-/// to
-///
-/// ```python
-/// from pkg.new import C
-/// ```
-///
-/// For the moment, the computed edits never change the form of an import statement. For instance,
-/// we never introduce an explicit alias where there wasn't one before, or change the import level in
-/// a relative import.
-///
-/// The visitor shares an [`ImportAnalyzer`] with the reference pass to reuse
-/// analysis as to how an import's bound name changes.
 struct ImportStatementVisitor<'a, 'db> {
     model: &'a SemanticModel<'db>,
     analyzer: &'a mut ImportAnalyzer<'db>,
@@ -407,7 +260,6 @@ impl<'a, 'db> ImportStatementVisitor<'a, 'db> {
         }
     }
 
-    /// Computes imported name edits for a plain import statement, such as `import old` to `import new`.
     fn edit_plain_import(&mut self, statement: &ast::StmtImport) {
         for alias in &statement.names {
             if let EditDecision::Yes(new_imported_name) = self
@@ -419,10 +271,6 @@ impl<'a, 'db> ImportStatementVisitor<'a, 'db> {
         }
     }
 
-    /// Computes imported name and module name edits for an import-from statement.
-    ///
-    /// For example, `from pkg import old` becomes `from pkg import new`, and
-    /// `from pkg.old import C` becomes `from pkg.new import C`.
     fn edit_import_from(&mut self, statement: &ast::StmtImportFrom) {
         let Some(resolved_module) = self.model.resolve_module(
             statement.module.as_ref().map(ast::Identifier::as_str),
@@ -447,7 +295,6 @@ impl<'a, 'db> ImportStatementVisitor<'a, 'db> {
         }
     }
 
-    /// Constructs a module name edit while preserving the import level.
     fn import_from_module_edit(
         &self,
         statement: &ast::StmtImportFrom,
@@ -482,12 +329,6 @@ impl<'a, 'db> ImportStatementVisitor<'a, 'db> {
         Some(self.source_edit(old_module_name.range, replacement))
     }
 
-    /// Records an imported name edit and any resulting bound name change.
-    ///
-    /// For example, renaming `pkg/old.py` to `pkg/new.py` changes the imported name `pkg.old` in
-    /// `import pkg.old` to `pkg.new`, but keeps the bound name `pkg`. Conversely, the same rename
-    /// changes the imported name `old` in `from pkg import old` to `new` and also changes the bound
-    /// name.
     fn record_imported_name_edit(&mut self, alias: &ast::Alias, new_imported_name: String) {
         if let Some(new_bound_name) = bound_name_replacement(alias, &new_imported_name) {
             let definition =
@@ -503,7 +344,6 @@ impl<'a, 'db> ImportStatementVisitor<'a, 'db> {
             .push(self.source_edit(alias.name.range, new_imported_name));
     }
 
-    /// Constructs a source edit, such as replacing the imported name `old` with `new`.
     fn source_edit(&self, range: TextRange, replacement: String) -> FileRenameEdit {
         RangedValue {
             range: FileRange::new(self.model.file(), range),
@@ -522,7 +362,6 @@ impl<'a> StatementVisitor<'a> for ImportStatementVisitor<'a, '_> {
     }
 }
 
-/// Returns the new bound name if changing the imported name also changes its binding.
 fn bound_name_replacement<'name>(
     alias: &ast::Alias,
     new_imported_name: &'name str,
@@ -536,7 +375,6 @@ fn bound_name_replacement<'name>(
     (old_bound_name != new_bound_name).then_some(new_bound_name)
 }
 
-/// Retrieves the first component of an imported name: `pkg` for `pkg.old`, or `old` for `old`.
 fn first_component(imported_name: &str) -> &str {
     imported_name
         .split_once('.')
@@ -548,15 +386,10 @@ type BoundNameChanges<'db> = FxHashMap<Definition<'db>, String>;
 
 #[derive(Default)]
 struct ImportStatementChanges<'db> {
-    /// Source edits to imported names and module names.
     edits: Vec<FileRenameEdit>,
-    /// Maps import definitions to new bound names for reference edits.
     bound_name_changes: BoundNameChanges<'db>,
 }
 
-/// Determines how file renames affect imported names and their bindings.
-///
-/// Bound name analysis follows re-exports and is cached by import definition.
 struct ImportAnalyzer<'db> {
     db: &'db dyn Db,
     module_name_changes: &'db ModuleNameChanges<'db>,
@@ -576,8 +409,6 @@ impl<'db> ImportAnalyzer<'db> {
         }
     }
 
-    /// Chooses an imported name edit for a plain import statement (e.g., `pkg.old` to `pkg.new`
-    /// in the statement `import pkg.old`).
     fn should_edit_imported_name_for_plain_import(
         &self,
         model: &SemanticModel<'db>,
@@ -597,10 +428,6 @@ impl<'db> ImportAnalyzer<'db> {
         EditDecision::replace_if_changed(alias.name.as_str(), new_module_name.as_str())
     }
 
-    /// Chooses an imported name edit for an import-from statement, including re-exports.
-    ///
-    /// For example, renaming `pkg.old` can change the imported name `old` in both
-    /// `from pkg import old` and `from facade import old` when `facade` re-exports `old`.
     fn should_edit_imported_name_for_import_from(
         &mut self,
         model: &SemanticModel<'db>,
@@ -633,9 +460,6 @@ impl<'db> ImportAnalyzer<'db> {
         self.should_edit_module_member(model, resolved_module, alias.name.as_str())
     }
 
-    /// Identifies an imported name that resolves to a direct submodule.
-    ///
-    /// For example, `old` in `from pkg import old` when it resolves to `pkg/old.py`.
     fn directly_imported_submodule(
         &self,
         model: &SemanticModel<'db>,
@@ -669,31 +493,31 @@ impl<'db> ImportAnalyzer<'db> {
         None
     }
 
-    /// Decides whether to edit `bound_name` when it is imported from `resolved_module`
-    /// (e.g., `old` in `from facade import old`) or accessed as an attribute
-    /// (e.g., `old` in `facade.old`).
-    ///
-    /// This follows import definitions through re-exports. An explicit alias preserves the bound
-    /// name even when the imported name changes.
-    ///
-    /// A `Yes` decision requires every possible definition to produce the same replacement; `No`
-    /// requires every definition to preserve the name. Otherwise, the method returns `Omit`.
-    /// For example:
-    ///
-    /// ```python
-    /// # facade.py
-    /// if flag:
-    ///     from pkg import old
-    /// else:
-    ///     old = 1
-    /// ```
-    ///
-    /// Renaming `pkg.old` to `pkg.new` changes the imported name to `new`, but the assignment
-    /// keeps `old`. Neither name works in both branches, so the method returns `Omit` for `old`.
-    ///
-    /// Missing definitions and disagreements between a stub and its runtime module also lead to
-    /// `Omit`. If a cycle is detected, this method returns `Omit` without caching the affected
-    /// bound name changes.
+    #[doc = " Decides whether to edit `bound_name` when it is imported from `resolved_module`"]
+    #[doc = " (e.g., `old` in `from facade import old`) or accessed as an attribute"]
+    #[doc = " (e.g., `old` in `facade.old`)."]
+    #[doc = ""]
+    #[doc = " This follows import definitions through re-exports. An explicit alias preserves the bound"]
+    #[doc = " name even when the imported name changes."]
+    #[doc = ""]
+    #[doc = " A `Yes` decision requires every possible definition to produce the same replacement; `No`"]
+    #[doc = " requires every definition to preserve the name. Otherwise, the method returns `Omit`."]
+    #[doc = " For example:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " # facade.py"]
+    #[doc = " if flag:"]
+    #[doc = "     from pkg import old"]
+    #[doc = " else:"]
+    #[doc = "     old = 1"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Renaming `pkg.old` to `pkg.new` changes the imported name to `new`, but the assignment"]
+    #[doc = " keeps `old`. Neither name works in both branches, so the method returns `Omit` for `old`."]
+    #[doc = ""]
+    #[doc = " Missing definitions and disagreements between a stub and its runtime module also lead to"]
+    #[doc = " `Omit`. If a cycle is detected, this method returns `Omit` without caching the affected"]
+    #[doc = " bound name changes."]
     fn should_edit_module_member(
         &mut self,
         model: &SemanticModel<'db>,
@@ -783,10 +607,6 @@ impl<'db> ImportAnalyzer<'db> {
         }
     }
 
-    /// Determines and caches whether the bound name introduced by an import definition changes.
-    ///
-    /// Revisiting a definition while its analysis is in progress detects a cycle. Cyclic results
-    /// are not cached because their outcome can depend on where the analysis started.
     fn should_edit_import_definition(
         &mut self,
         import_definition: Definition<'db>,
@@ -830,28 +650,6 @@ impl<'db> ImportAnalyzer<'db> {
     }
 }
 
-/// Computes reference edits for renamed modules.
-///
-/// For example, when `from pkg import old` becomes `from pkg import new`,
-/// this visitor computes an edit to change a module reference such as
-///
-/// ```python
-/// old.C
-/// ```
-///
-/// to
-///
-/// ```python
-/// new.C
-/// ```
-///
-/// It also rewrites module references through attributes: renaming `pkg.old`
-/// to `pkg.new` can change `pkg.old.C` to `pkg.new.C`.
-///
-/// For module references through names, reaching definitions connect each
-/// reference to the bound name changes recorded by [`ImportStatementVisitor`].
-/// For module references through attributes, the visitor uses module types and, when the receiver
-/// defines the attribute, [`ImportAnalyzer`] to decide whether and how to edit it.
 struct ModuleReferenceVisitor<'a, 'db> {
     db: &'db dyn Db,
     model: &'a SemanticModel<'db>,
@@ -879,8 +677,6 @@ impl<'a, 'db> ModuleReferenceVisitor<'a, 'db> {
         }
     }
 
-    /// Chooses a reference edit for a name by considering the definitions that connect that name
-    /// to a bound name change from an import statement.
     fn edit_name_reference(&mut self, name: &ast::ExprName) {
         let Some(resolution) = self.model.reaching_definitions(name) else {
             return;
@@ -909,11 +705,6 @@ impl<'a, 'db> ModuleReferenceVisitor<'a, 'db> {
         self.record_reference_edit(name.range(), builder.finish());
     }
 
-    /// Chooses a reference edit for an attribute such as `pkg.old`.
-    ///
-    /// Both the attribute and its receiver must resolve to modules.
-    /// For attributes defined in the receiver's module, [`ImportAnalyzer`] determines
-    /// whether their names change.
     fn edit_attribute_reference(&mut self, attribute: &ast::ExprAttribute) {
         if !attribute.ctx.is_load() {
             return;
@@ -962,10 +753,6 @@ impl<'a, 'db> ModuleReferenceVisitor<'a, 'db> {
         self.record_reference_edit(attribute.attr.range, decision);
     }
 
-    /// Computes reference edits in string annotations, such as `value: 'old.C'`.
-    ///
-    /// Ordinary strings in `__all__ = ["old"]` or `importlib.import_module("pkg.old")`
-    /// are left unchanged.
     fn edit_string_annotation_references(&mut self, string: &ast::ExprStringLiteral) {
         if !self
             .analyzer
@@ -989,7 +776,6 @@ impl<'a, 'db> ModuleReferenceVisitor<'a, 'db> {
         self.edits.extend(visitor.edits);
     }
 
-    /// Records a module reference edit.
     fn record_reference_edit(&mut self, range: TextRange, decision: EditDecision) {
         let EditDecision::Yes(replacement) = decision else {
             return;
@@ -1032,16 +818,6 @@ impl<'a> SourceOrderVisitor<'a> for ModuleReferenceVisitor<'a, '_> {
     }
 }
 
-/// Combines edit decisions for a name's reachable definitions.
-///
-/// The edit is omitted when the definitions disagree or their resolution is incomplete. For
-/// example, if branches execute `from a import x` and `from b import x`, renaming `a.x` to `a.y`
-/// and `b.x` to `b.z` rewrites both imported names but leaves the module reference in a subsequent
-/// `print(x)` unchanged: neither `y` nor `z` works for both branches. Such partial results can
-/// require manual fixes.
-///
-/// Possible unboundness alone does not prevent edits: a conditional import can still establish
-/// the same replacement wherever the name is bound.
 struct EditDecisionBuilder {
     decision: Option<EditDecision>,
 }
@@ -1076,16 +852,12 @@ impl EditDecisionBuilder {
 
 #[derive(Clone, Eq, PartialEq)]
 enum EditDecision {
-    /// Preserve the imported name or module reference.
     No,
-    /// Replace the imported name or module reference with this value.
     Yes(String),
-    /// We cannot determine whether or how to change the name, so omit its edit.
     Omit,
 }
 
 impl EditDecision {
-    /// Returns `Yes` if the names differ, or `No` if they match.
     fn replace_if_changed(old: &str, new: &str) -> Self {
         if old != new {
             return Self::Yes(new.to_string());
@@ -1094,7 +866,6 @@ impl EditDecision {
     }
 }
 
-/// Returns the module name mappings for supported renames in a batch.
 fn validate_renames<'db>(
     db: &'db dyn Db,
     renames: &[FileRename],
@@ -1145,7 +916,6 @@ fn validate_renames<'db>(
     module_renames
 }
 
-/// Maps a supported file rename to distinct old and new module names.
 fn validate_file_rename<'db>(
     db: &'db dyn Db,
     file: File,
@@ -1190,7 +960,6 @@ fn validate_file_rename<'db>(
     Some((old_module_name, new_module_name))
 }
 
-/// Maps a supported package rename to its preferred old and new module names.
 fn validate_package_rename<'db>(
     db: &'db dyn Db,
     old_directory: &SystemPath,
@@ -1235,8 +1004,6 @@ fn validate_package_rename<'db>(
     ))
 }
 
-/// Derives a package name from the first applicable search path, preserving the directory's
-/// basename.
 fn package_name_for_directory(db: &dyn Db, directory: &SystemPath) -> Option<ModuleName> {
     let basename = directory.file_name()?;
 
@@ -1261,7 +1028,6 @@ fn package_name_for_directory(db: &dyn Db, directory: &SystemPath) -> Option<Mod
     None
 }
 
-/// Derives a module name from the first applicable search path, without requiring the path to exist.
 fn module_name_for_path(db: &dyn Db, path: &SystemPath) -> Option<ModuleName> {
     module_names_for_path(db, path).next()
 }
@@ -1275,7 +1041,6 @@ fn module_names_for_path<'a>(
         .filter_map(move |search_path| search_path.module_name_for_system_path(path))
 }
 
-/// Locates a renamed module, preferring its runtime implementation over its typing definition.
 fn resolve_module_for_rename<'db>(
     db: &'db dyn ty_module_resolver::Db,
     resolver_environment: ResolverEnvironment<'db>,
@@ -1296,16 +1061,12 @@ fn resolve_module_for_rename<'db>(
         })
 }
 
-/// A module selected for renaming and the resolution mode that selected it.
 struct RenameTarget<'db> {
     module: Module<'db>,
     mode: ModuleResolveMode,
 }
 
 impl RenameTarget<'_> {
-    /// Returns the package's directories using the mode that selected this rename target.
-    ///
-    /// Returns `None` for single-file modules.
     fn package_directories(&self, db: &dyn ty_module_resolver::Db) -> Option<Vec<SystemPathBuf>> {
         self.module.package_directories(db, self.mode)
     }
@@ -1315,7 +1076,6 @@ fn resolver_environment(db: &dyn Db) -> ResolverEnvironment<'_> {
     db.project().program(db).resolver_environment(db)
 }
 
-/// Returns the module represented by a node's inferred type, if it is a module literal.
 fn resolved_module_for_node<'db, T: HasType>(
     model: &SemanticModel<'db>,
     node: &T,
@@ -2332,7 +2092,6 @@ mod tests {
         ");
     }
 
-    /// Computes rename edits and shows their ranges and replacements in the original sources.
     fn rename_edits(renames: &[(&str, &str)], sources: &[(&str, &str)]) -> String {
         let db = test_db(sources);
         let renames = file_renames(renames);
@@ -2380,7 +2139,6 @@ mod tests {
             .collect()
     }
 
-    /// Asserts that the rename batch produces no source edits.
     #[track_caller]
     fn assert_no_edits(renames: &[(&str, &str)], sources: &[(&str, &str)]) {
         assert_eq!(rename_edits(renames, sources), "No edits");

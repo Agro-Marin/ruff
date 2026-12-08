@@ -1,12 +1,3 @@
-//! Attribute-write resolution shared by assignment inference, protocol compatibility, and variance.
-//!
-//! This module resolves the Python lookup semantics for `object.attribute = value` into an
-//! [`AttributeWriteRequirement`]. The requirement retains alternatives such as union elements,
-//! descriptors, instance fallbacks, and `__setattr__` instead of deciding whether a particular
-//! value type is valid. Assignment inference can therefore provide contextual inference and
-//! diagnostics, while protocol checking can evaluate the same lookup result using its active type
-//! relation and constraint set.
-
 use crate::Db;
 use ty_module_resolver::KnownModule;
 use ty_python_core::{definition::Definition, use_def_map};
@@ -29,67 +20,38 @@ use crate::place::{
 };
 use crate::{Program, ProgramEnvironment};
 
-/// The operation required to write an attribute.
-///
-/// This representation is shared between real assignments and synthetic protocol
-/// writes. It deliberately does not infer a value expression, emit diagnostics, or
-/// decide whether assigning to a `Final` member is allowed: those decisions differ
-/// between its two consumers.
 pub(super) enum AttributeWriteRequirement<'db> {
-    /// A write must be valid for every union element or type-variable constraint.
     All {
         object_ty: Type<'db>,
         element_tys: &'db [Type<'db>],
         receiver: Option<Type<'db>>,
     },
-    /// A write to an intersection may target any positive intersection element.
     Any {
         object_ty: Type<'db>,
         intersection: IntersectionType<'db>,
         receiver: Option<Type<'db>>,
     },
-    /// A value may be assigned without an attribute-specific constraint.
     Unconstrained,
-    /// The attribute cannot be assigned.
     CannotAssign,
-    /// A module symbol, with its type and origin when the symbol is known.
-    ///
-    /// `None` represents an unresolved module attribute rather than an unconstrained write.
     Module(Option<(Type<'db>, TypeOrigin)>),
-    /// The effective instance-write requirement of a declared protocol member.
-    ///
-    /// `write` is `None` for a read-only member. Qualifiers are retained so assignment inference
-    /// can distinguish `Final` and `ClassVar` diagnostics from other non-writable members.
-    /// `receiver_ty` is the receiver used to resolve `write`.
     ProtocolMember {
         receiver_ty: Type<'db>,
         write: Option<ProtocolMemberWriteRequirement<'db>>,
         qualifiers: TypeQualifiers,
     },
-    /// A write through an instance, resolved against its class and instance attributes.
     Instance {
         object_ty: Type<'db>,
         receiver: Option<Type<'db>>,
         member: InstanceAttributeWriteMember<'db>,
     },
-    /// A write through a class object, resolved against its metaclass and class attributes.
     Class {
         object_ty: Type<'db>,
         member: ClassAttributeWriteMember<'db>,
     },
 }
 
-/// How a writable protocol member validates an assigned value.
 pub(super) enum ProtocolMemberWriteRequirement<'db> {
-    /// Check the assigned value against a directly representable write type.
     AssignableTo(Type<'db>),
-    /// Invoke every possible descriptor setter with the assigned value.
-    ///
-    /// `domain` is the precisely derived write type when that domain fits in [`Type`]. A
-    /// representable domain constrains contextual inference, assignment, and protocol
-    /// compatibility. Calling the original descriptor still validates the complete setter
-    /// contract. `None` preserves a known write capability whose generic or set-theoretic domain
-    /// cannot be represented precisely.
     Descriptor {
         descriptor_ty: Type<'db>,
         domain: Option<Type<'db>>,
@@ -97,10 +59,6 @@ pub(super) enum ProtocolMemberWriteRequirement<'db> {
 }
 
 impl<'db> ProtocolMemberWriteRequirement<'db> {
-    /// Which type is accepted in a write to this protocol member?
-    ///
-    /// Returns `None` if that type cannot be represented directly (if the protocol
-    /// member is a custom descriptor whose domain cannot be represented directly).
     pub(super) fn accepted_type(&self) -> Option<Type<'db>> {
         match self {
             Self::AssignableTo(ty) => Some(*ty),
@@ -109,28 +67,16 @@ impl<'db> ProtocolMemberWriteRequirement<'db> {
     }
 }
 
-/// The member that governs a write through an instance.
-///
-/// A declared class member takes precedence over an instance fallback. A custom `__setattr__` is
-/// used only when neither lookup produces a declared write target; callers separately account for
-/// a terminal `__setattr__` that blocks every write.
 pub(super) enum InstanceAttributeWriteMember<'db> {
-    /// The resolved declaration is a `ClassVar`, which cannot be assigned through an instance.
     ClassVar,
-    /// A class or MRO member governs the write.
-    ///
-    /// The fallback is also required when the explicit member is only possibly defined.
     Explicit {
         member: ExplicitAttributeWriteRequirement<'db>,
         fallback: Option<FallbackAttributeWriteRequirement<'db>>,
     },
-    /// No class member governs the write, but an instance declaration does.
     Instance(FallbackAttributeWriteRequirement<'db>),
-    /// No declared member was found, so the write is governed by `__setattr__`.
     SetAttr,
 }
 
-/// Resolve attribute-specific dispatch through inherited frozen-dataclass setters.
 pub(super) fn instance_setattr_dispatch<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -145,8 +91,6 @@ pub(super) fn instance_setattr_dispatch<'db>(
         })
 }
 
-/// Resolve `__setattr__` on the selected lookup alternative, preserving the original receiver
-/// for `Self` while checking the method's receiver parameter against that alternative.
 pub(super) fn attribute_setattr_member<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -186,7 +130,6 @@ pub(super) fn attribute_setattr_member<'db>(
     })
 }
 
-/// Whether or not an attribute write is blocked by the receiver's `__setattr__` method.
 pub(super) fn instance_attribute_write_is_blocked<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -214,36 +157,21 @@ pub(super) fn instance_attribute_write_is_blocked<'db>(
     }
 }
 
-/// The member that governs a write through a class object.
-///
-/// A data descriptor on the metaclass takes precedence over the class object's own attributes,
-/// which in turn take precedence over definitely non-data metaclass members. If the metaclass
-/// member is absent, possibly undefined, or could be a non-data descriptor, the class object's own
-/// attributes form the fallback.
 pub(super) enum ClassAttributeWriteMember<'db> {
-    /// A metaclass member governs the write, optionally alongside a class-attribute fallback.
     Explicit {
         member: ExplicitAttributeWriteRequirement<'db>,
         fallback: Option<FallbackAttributeWriteRequirement<'db>>,
     },
-    /// No metaclass member governs the write, but a class attribute does.
     ClassAttribute(FallbackAttributeWriteRequirement<'db>),
-    /// Neither lookup found a writable declaration.
-    ///
-    /// `has_instance_attribute` distinguishes assigning an instance-only declaration through the
-    /// class from assigning a wholly unknown attribute.
     Unresolved { has_instance_attribute: bool },
 }
 
-/// How an explicitly resolved member accepts a write.
 pub(super) enum ExplicitAttributeWriteRequirement<'db> {
-    /// Invoke a concrete descriptor's `__set__` method.
     Descriptor {
         descriptor_ty: Type<'db>,
         receiver_ty: Type<'db>,
         qualifiers: TypeQualifiers,
     },
-    /// Check the assigned value directly against the member's effective write type.
     AssignableTo {
         ty: Type<'db>,
         origin: TypeOrigin,
@@ -261,54 +189,45 @@ impl ExplicitAttributeWriteRequirement<'_> {
     }
 }
 
-/// A receiver-level write target that can govern the write instead of the type member.
 pub(super) enum FallbackAttributeWriteRequirement<'db> {
-    /// Check the value against `ty`, retaining whether the declaration may be absent at runtime.
     AssignableTo {
         ty: Type<'db>,
         origin: TypeOrigin,
         qualifiers: TypeQualifiers,
         possibly_missing: bool,
     },
-    /// The fallback may exist, but lookup did not produce a usable write type.
     PossiblyMissing,
 }
 
-/// The members that can govern an attribute write.
-///
-/// For a class-object receiver, the type member is found on the metaclass while the receiver member
-/// is found on the class's own MRO:
-///
-/// ```python
-/// class Descriptor:
-///     def __set__(self, instance: object, value: object) -> None: ...
-///
-/// class Meta(type):
-///     data = Descriptor()  # Type member: Meta.data
-///     plain = object()  # Type member: Meta.plain
-///
-/// class C(metaclass=Meta):
-///     data: int  # Receiver member: C.data
-///     plain: int  # Receiver member: C.plain
-///
-/// C.data = 1
-/// C.plain = 1
-/// ```
+#[doc = " The members that can govern an attribute write."]
+#[doc = ""]
+#[doc = " For a class-object receiver, the type member is found on the metaclass while the receiver member"]
+#[doc = " is found on the class's own MRO:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " class Descriptor:"]
+#[doc = "     def __set__(self, instance: object, value: object) -> None: ..."]
+#[doc = ""]
+#[doc = " class Meta(type):"]
+#[doc = "     data = Descriptor()  # Type member: Meta.data"]
+#[doc = "     plain = object()  # Type member: Meta.plain"]
+#[doc = ""]
+#[doc = " class C(metaclass=Meta):"]
+#[doc = "     data: int  # Receiver member: C.data"]
+#[doc = "     plain: int  # Receiver member: C.plain"]
+#[doc = ""]
+#[doc = " C.data = 1"]
+#[doc = " C.plain = 1"]
+#[doc = " ```"]
 pub(super) enum AssignmentAttributeMembers<'db> {
-    /// The type member governs the write, as `Meta.data` does above because it is a data descriptor.
-    /// If the type member may be missing or may be a non-data descriptor, the corresponding
-    /// receiver member (`C.data`) is retained as `receiver_fallback`.
     TypeMember {
         member: PlaceAndQualifiers<'db>,
         receiver_fallback: Option<PlaceAndQualifiers<'db>>,
     },
-    /// The receiver member governs the write, as `C.plain` does above because `Meta.plain` is
-    /// definitely not a data descriptor.
     ReceiverMember(PlaceAndQualifiers<'db>),
 }
 
 impl<'db> AssignmentAttributeMembers<'db> {
-    /// Return the member whose descriptor protocol applies to the receiver, if any.
     pub(super) fn type_member(self) -> Option<PlaceAndQualifiers<'db>> {
         match self {
             Self::TypeMember { member, .. } => Some(member),
@@ -325,21 +244,12 @@ impl<'db> AssignmentAttributeMembers<'db> {
         }
     }
 
-    /// Iterate over every member that can govern the write at runtime.
     pub(super) fn effective_members(self) -> impl Iterator<Item = PlaceAndQualifiers<'db>> {
         let receiver_member = self.receiver_member().copied();
         [self.type_member(), receiver_member].into_iter().flatten()
     }
 }
 
-/// Resolve the receiver-level requirements for writing `object_ty.attribute`.
-///
-/// This expands aliases, preserves the all-arms rule for unions and the any-positive-arm rule for
-/// intersections, and dispatches instance and class-object writes to their respective lookup
-/// paths. It does not compare the assigned value with the resulting types.
-///
-/// When expanding a type variable's bounds or constraints, `receiver` retains the original type
-/// variable for `Self` binding while `object_ty` selects the lookup alternative.
 pub(super) fn attribute_write_requirement<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -538,24 +448,24 @@ fn member_attribute_write_requirement<'db>(
     }
 }
 
-/// Return a receiver annotation that redeclares an inherited nested class as instance storage.
-/// Class objects use receiver annotations declared on their metaclass.
-/// The caller has resolved the attribute to a nested class on the receiver's type and excluded
-/// data descriptors.
-///
-/// A subclass can add writes while preserving the inherited read type:
-///
-/// ```python
-/// class Base:
-///     class Meta: ...
-///
-/// class Child(Base):
-///     def __init__(self):
-///         self.Meta: type[Base.Meta] = Base.Meta
-/// ```
-///
-/// A nearer nested class definition restores the read-only contract, including when the receiver
-/// annotation and nested class definition belong to the same class.
+#[doc = " Return a receiver annotation that redeclares an inherited nested class as instance storage."]
+#[doc = " Class objects use receiver annotations declared on their metaclass."]
+#[doc = " The caller has resolved the attribute to a nested class on the receiver's type and excluded"]
+#[doc = " data descriptors."]
+#[doc = ""]
+#[doc = " A subclass can add writes while preserving the inherited read type:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " class Base:"]
+#[doc = "     class Meta: ..."]
+#[doc = ""]
+#[doc = " class Child(Base):"]
+#[doc = "     def __init__(self):"]
+#[doc = "         self.Meta: type[Base.Meta] = Base.Meta"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " A nearer nested class definition restores the read-only contract, including when the receiver"]
+#[doc = " annotation and nested class definition belong to the same class."]
 pub(super) fn nested_class_instance_override<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -601,11 +511,6 @@ pub(super) fn nested_class_instance_override<'db>(
     None
 }
 
-/// Resolve the declared member that governs an instance attribute write.
-///
-/// The returned requirement preserves a possibly-defined class member and its instance fallback,
-/// because both runtime paths must accept the write. If neither exists, the caller must evaluate
-/// `__setattr__`.
 fn instance_attribute_write_requirement<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -701,10 +606,6 @@ fn instance_attribute_write_requirement<'db>(
     instance(member)
 }
 
-/// Resolve a class-object write against the metaclass and then the class object's attributes.
-///
-/// The receiver must be convertible to an instance type so that `Self` in class-attribute
-/// declarations can be bound consistently with normal class-object member lookup.
 fn class_attribute_write_requirement<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -819,20 +720,20 @@ fn class_attribute_write_requirement<'db>(
     AttributeWriteRequirement::Class { object_ty, member }
 }
 
-/// Recover the concrete descriptor hidden by an uncertain metaclass-member annotation.
-///
-/// The declared type describes the descriptor object, not the values accepted by its setter.
-/// Inspecting the binding preserves the setter's actual value contract:
-///
-/// ```python
-/// class DescriptorMeta(type):
-///     def __set__(self, instance: object, value: str) -> None: ...
-///
-/// class Descriptor(metaclass=DescriptorMeta): ...
-///
-/// class Meta(type):
-///     attribute: type[object] = Descriptor
-/// ```
+#[doc = " Recover the concrete descriptor hidden by an uncertain metaclass-member annotation."]
+#[doc = ""]
+#[doc = " The declared type describes the descriptor object, not the values accepted by its setter."]
+#[doc = " Inspecting the binding preserves the setter's actual value contract:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " class DescriptorMeta(type):"]
+#[doc = "     def __set__(self, instance: object, value: str) -> None: ..."]
+#[doc = ""]
+#[doc = " class Descriptor(metaclass=DescriptorMeta): ..."]
+#[doc = ""]
+#[doc = " class Meta(type):"]
+#[doc = "     attribute: type[object] = Descriptor"]
+#[doc = " ```"]
 fn possible_class_attribute_descriptor<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -859,14 +760,6 @@ fn possible_class_attribute_descriptor<'db>(
         .then_some(descriptor_ty)
 }
 
-/// Convert an explicitly resolved member into either a descriptor call or a direct type check.
-///
-/// A slot descriptor writes directly to instance storage, so the receiver's instance declaration
-/// determines its write type even when a subclass overrides the slot owner's annotation.
-///
-/// Descriptor behavior is used only when `__set__` is found with
-/// [`MemberLookupPolicy::REQUIRE_CONCRETE`]. An `Any` or `Unknown` base therefore does not cause an
-/// ordinary attribute to be treated as a data descriptor.
 fn explicit_attribute_write_requirement<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -923,10 +816,6 @@ fn explicit_attribute_write_requirement<'db>(
     }
 }
 
-/// A staticmethod found on the receiver's type can be shadowed by its underlying function.
-/// This also applies to a class object shadowing a staticmethod on its metaclass. Replacing a
-/// descriptor in the owner's namespace instead goes through the receiver fallback and retains
-/// the descriptor type.
 fn shadowed_descriptor_write_type<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -948,10 +837,6 @@ fn shadowed_descriptor_write_type<'db>(
     }
 }
 
-/// Convert an instance fallback into a write type, binding `Self` to the receiver.
-///
-/// This also applies dataclass converter semantics and preserves possible undefinedness for the
-/// assignment diagnostic layer.
 fn instance_fallback_write_requirement<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -982,10 +867,6 @@ fn instance_fallback_write_requirement<'db>(
     }
 }
 
-/// Bind an annotation using the selected lookup class and the original receiver.
-///
-/// A constrained type variable has no single nominal class. The concrete lookup alternative
-/// identifies which `Self` variables belong to this receiver without widening them to its bound.
 fn bind_attribute_self_typevars<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1018,7 +899,6 @@ fn bind_attribute_self_typevars<'db>(
     )
 }
 
-/// Convert a class-attribute fallback into a write type, binding `Self` to the class instance.
 fn class_fallback_write_requirement<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1056,11 +936,6 @@ fn class_fallback_write_requirement<'db>(
     }
 }
 
-/// Return the accepted type for writes to a declared attribute.
-///
-/// A dataclass field with a converter accepts the converter's input type, not
-/// the field's post-conversion type. For example, a field declared as `int` with a
-/// `(str) -> int` converter is read as `int` but accepts `str` assignments.
 fn effective_write_type<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1079,22 +954,22 @@ fn effective_write_type<'db>(
     }
 }
 
-/// Return whether a property setter is terminal for this receiver and value type.
-///
-/// This is intentionally specific to `property`: other descriptors are governed by the result of
-/// their concrete `__set__` call. Both successful and failed call bindings retain the declared
-/// return type, so either can establish that the selected setter returns `Never`/`NoReturn`.
-///
-/// ```python
-/// from typing import Never
-///
-/// class Model:
-///     @property
-///     def value(self) -> int: ...
-///
-///     @value.setter
-///     def value(self, value: int) -> Never: ...
-/// ```
+#[doc = " Return whether a property setter is terminal for this receiver and value type."]
+#[doc = ""]
+#[doc = " This is intentionally specific to `property`: other descriptors are governed by the result of"]
+#[doc = " their concrete `__set__` call. Both successful and failed call bindings retain the declared"]
+#[doc = " return type, so either can establish that the selected setter returns `Never`/`NoReturn`."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " from typing import Never"]
+#[doc = ""]
+#[doc = " class Model:"]
+#[doc = "     @property"]
+#[doc = "     def value(self) -> int: ..."]
+#[doc = ""]
+#[doc = "     @value.setter"]
+#[doc = "     def value(self, value: int) -> Never: ..."]
+#[doc = " ```"]
 pub(super) fn property_setter_returns_never<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1112,20 +987,20 @@ pub(super) fn property_setter_returns_never<'db>(
     })
 }
 
-/// Resolve class-object members when a class attribute can shadow its metaclass member.
-///
-/// A definitely non-data metaclass member is shadowed entirely. If the metaclass member's
-/// descriptor status is uncertain, both members remain possible write targets.
-///
-/// ```python
-/// class Meta(type):
-///     attribute = object()
-///
-/// class C(metaclass=Meta):
-///     attribute: int
-///
-/// C.attribute = 1
-/// ```
+#[doc = " Resolve class-object members when a class attribute can shadow its metaclass member."]
+#[doc = ""]
+#[doc = " A definitely non-data metaclass member is shadowed entirely. If the metaclass member's"]
+#[doc = " descriptor status is uncertain, both members remain possible write targets."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " class Meta(type):"]
+#[doc = "     attribute = object()"]
+#[doc = ""]
+#[doc = " class C(metaclass=Meta):"]
+#[doc = "     attribute: int"]
+#[doc = ""]
+#[doc = " C.attribute = 1"]
+#[doc = " ```"]
 fn class_object_assignment_members<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1162,17 +1037,6 @@ fn class_object_assignment_members<'db>(
     })
 }
 
-/// Return the members considered by attribute assignment in lookup-precedence order.
-///
-/// The type member comes from class-member lookup. A member found directly on the receiver is
-/// queried when the type member is absent or possibly undefined. For class objects, a class-MRO
-/// member instead takes precedence over a definitely non-data metaclass member and remains an
-/// alternative when the metaclass member's descriptor status is uncertain. Composite and dynamic
-/// receiver types return `None`; their callers either decompose them before this point or handle
-/// them without member lookup.
-///
-/// This helper deliberately does not bind `Self` or interpret descriptors so that assignment,
-/// protocol compatibility, and `Final` validation share exactly the same lookup precedence.
 pub(super) fn assignment_attribute_members<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1269,10 +1133,6 @@ fn descriptor_setter<'db>(
         .place
 }
 
-/// Checks whether `__set__` can be called with this receiver without constraining the written
-/// value. The receiver's type can require the same writable protocol member that this descriptor
-/// implements. Treat a recursive check of the same descriptor and receiver as provisionally
-/// successful; the outer protocol check still validates the member's read and write types.
 #[salsa::tracked(returns(copy), cycle_initial=|_, _, _, _, _| true, heap_size=ruff_memory_usage::heap_size)]
 fn descriptor_setter_accepts_receiver<'db>(
     db: &'db dyn Db,
@@ -1293,7 +1153,6 @@ fn descriptor_setter_accepts_receiver<'db>(
     )
 }
 
-/// The values accepted by a descriptor setter, when representable as a single type.
 #[derive(Copy, Clone)]
 pub(super) enum DescriptorSetterDomain<'db> {
     Missing,
@@ -1301,7 +1160,6 @@ pub(super) enum DescriptorSetterDomain<'db> {
     Deferred,
 }
 
-/// Derive the values accepted by every possible descriptor setter when they fit in [`Type`].
 pub(super) fn descriptor_setter_domain<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1328,7 +1186,6 @@ pub(super) fn descriptor_setter_domain<'db>(
     }
 }
 
-/// Derive the values accepted by one possible runtime descriptor.
 fn single_descriptor_setter_domain<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1381,7 +1238,6 @@ enum DescriptorSetterSignatureDomain<'db> {
     Deferred,
 }
 
-/// Derive the values accepted by one setter overload when they fit in [`Type`].
 fn descriptor_setter_signature_domain<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1465,24 +1321,24 @@ fn may_contain_signature_typevar<'db>(
         .is_some_and(|generic_context| may_contain_typevar_from(db, env, ty, generic_context))
 }
 
-/// Union the value parameter types accepted by a property's setter overloads.
-///
-/// Keep the first available signature definition so callers can bind `Self` in the
-/// setter's defining context. Return `None` if the setter is not callable or a signature
-/// has no positional value parameter.
-///
-/// ```python
-/// from typing import Self
-///
-/// class Node:
-///     @property
-///     def next(self) -> Self: ...
-///
-///     @next.setter
-///     def next(self, value: Self) -> None: ...
-/// ```
-///
-/// This returns the unbound `Self` and the setter definition; callers choose its receiver.
+#[doc = " Union the value parameter types accepted by a property's setter overloads."]
+#[doc = ""]
+#[doc = " Keep the first available signature definition so callers can bind `Self` in the"]
+#[doc = " setter's defining context. Return `None` if the setter is not callable or a signature"]
+#[doc = " has no positional value parameter."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " from typing import Self"]
+#[doc = ""]
+#[doc = " class Node:"]
+#[doc = "     @property"]
+#[doc = "     def next(self) -> Self: ..."]
+#[doc = ""]
+#[doc = "     @next.setter"]
+#[doc = "     def next(self, value: Self) -> None: ..."]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " This returns the unbound `Self` and the setter definition; callers choose its receiver."]
 pub(super) fn property_setter_value_type<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1499,9 +1355,6 @@ pub(super) fn property_setter_value_type<'db>(
     Some((UnionType::from_elements(db, env, set_types), definition))
 }
 
-/// Bind the setter's accepted value type to the receiver used for this write.
-/// The setter definition retained by [`property_setter_value_type`] identifies which
-/// `Self` variables belong to the property, including when the property is inherited.
 fn property_set_type<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1531,11 +1384,6 @@ fn property_set_type<'db>(
 }
 
 impl<'c, 'db> TypeRelationChecker<'_, 'c, 'db> {
-    /// Checks a required attribute write using normal attribute-assignment lookup.
-    ///
-    /// Resolution is shared with real assignments, but this path evaluates the result using the
-    /// active type relation and constraints instead of inferring an expression or emitting an
-    /// assignment diagnostic.
     pub(super) fn check_attribute_write(
         &self,
         db: &'db dyn Db,

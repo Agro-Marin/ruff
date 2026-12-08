@@ -17,26 +17,26 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::fix::snippet::SourceCodeSnippet;
 
-/// ## What it does
-/// Checks for mutations to an iterable during a loop iteration.
-///
-/// ## Why is this bad?
-/// When iterating over an iterable, mutating the iterable can lead to unexpected
-/// behavior, like skipping elements or infinite loops.
-///
-/// ## Example
-/// ```python
-/// items = [1, 2, 3]
-///
-/// for item in items:
-///     print(item)
-///
-///     # Create an infinite loop by appending to the list.
-///     items.append(item)
-/// ```
-///
-/// ## References
-/// - [Python documentation: Mutable Sequence Types](https://docs.python.org/3/library/stdtypes.html#typesseq-mutable)
+#[doc = r#"## What it does
+Checks for mutations to an iterable during a loop iteration.
+
+## Why is this bad?
+When iterating over an iterable, mutating the iterable can lead to unexpected
+behavior, like skipping elements or infinite loops.
+
+## Example
+```python
+items = [1, 2, 3]
+
+for item in items:
+    print(item)
+
+    # Create an infinite loop by appending to the list.
+    items.append(item)
+```
+
+## References
+- [Python documentation: Mutable Sequence Types](https://docs.python.org/3/library/stdtypes.html#typesseq-mutable)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.3.7", category = Category::Suspicious)]
 pub(crate) struct LoopIteratorMutation {
@@ -54,7 +54,6 @@ impl Violation for LoopIteratorMutation {
     }
 }
 
-/// B909
 pub(crate) fn loop_iterator_mutation(checker: &Checker, stmt_for: &StmtFor) {
     let StmtFor {
         target,
@@ -106,12 +105,6 @@ pub(crate) fn loop_iterator_mutation(checker: &Checker, stmt_for: &StmtFor) {
     }
 }
 
-/// Whether `body` contains a `break`, `return`, or `raise` that would cause
-/// the enclosing loop's `else` clause to be skipped.
-///
-/// See [the Python tutorial on `else` clauses on loops][else-clauses].
-///
-/// [else-clauses]: https://docs.python.org/3/tutorial/controlflow.html#else-clauses-on-loops
 fn body_may_skip_else(body: &[Stmt]) -> bool {
     let mut finder = SkipsElseFinder::default();
     finder.visit_body(body);
@@ -151,15 +144,11 @@ impl StatementVisitor<'_> for SkipsElseFinder {
     }
 }
 
-/// Whether `body` has an unconditional terminator at its top level.
-/// Used to decide if a `try` statement's `finally` clause always exits the
-/// enclosing control flow (loop or function).
 fn unconditionally_terminates(body: &[Stmt]) -> bool {
     body.iter()
         .any(|stmt| matches!(stmt, Stmt::Return(_) | Stmt::Raise(_) | Stmt::Break(_)))
 }
 
-/// Returns `true` if the method mutates when called on an iterator.
 fn is_mutating_function(function_name: &str) -> bool {
     matches!(
         function_name,
@@ -182,14 +171,6 @@ fn is_mutating_function(function_name: &str) -> bool {
     )
 }
 
-/// Collects mutations to a loop iterable, accounting for control flow.
-///
-/// Mutations in different arms of `if`/`try`/`for`/`while` are tracked in
-/// separate branches so a terminator in one arm can't clear a sibling's
-/// mutations. On arm exit, mutations merge back into the enclosing branch.
-///
-/// `loop_depth` prevents a nested loop's `break` from clearing the outer
-/// loop's mutations.
 #[derive(Debug)]
 struct LoopMutationsVisitor<'a> {
     iter: &'a Expr,
@@ -202,7 +183,6 @@ struct LoopMutationsVisitor<'a> {
 }
 
 impl<'a> LoopMutationsVisitor<'a> {
-    /// Initialize the visitor.
     fn new(iter: &'a Expr, target: &'a Expr, index: &'a Expr) -> Self {
         Self {
             iter,
@@ -215,13 +195,11 @@ impl<'a> LoopMutationsVisitor<'a> {
         }
     }
 
-    /// Allocate a fresh branch ID and make it current.
     fn enter_new_branch(&mut self) {
         self.next_branch_id += 1;
         self.branch = self.next_branch_id;
     }
 
-    /// Merge the current branch's mutations into `parent` and switch to it.
     fn merge_branch_into(&mut self, parent: u32) {
         if let Some(child_mutations) = self.mutations.remove(&self.branch) {
             self.mutations
@@ -232,12 +210,10 @@ impl<'a> LoopMutationsVisitor<'a> {
         self.branch = parent;
     }
 
-    /// Register a mutation.
     fn add_mutation(&mut self, range: TextRange) {
         self.mutations.entry(self.branch).or_default().push(range);
     }
 
-    /// Handle, e.g., `del items[0]`.
     fn handle_delete(&mut self, range: TextRange, targets: &[Expr]) {
         for target in targets {
             if let Expr::Subscript(ExprSubscript {
@@ -255,7 +231,6 @@ impl<'a> LoopMutationsVisitor<'a> {
         }
     }
 
-    /// Handle, e.g., `items[0] = 1`.
     fn handle_assign(&mut self, range: TextRange, targets: &[Expr]) {
         for target in targets {
             if let Expr::Subscript(ExprSubscript {
@@ -277,14 +252,12 @@ impl<'a> LoopMutationsVisitor<'a> {
         }
     }
 
-    /// Handle, e.g., `items += [1]`.
     fn handle_aug_assign(&mut self, range: TextRange, target: &Expr) {
         if ComparableExpr::from(self.iter) == ComparableExpr::from(target) {
             self.add_mutation(range);
         }
     }
 
-    /// Handle, e.g., `items.append(1)`.
     fn handle_call(&mut self, func: &Expr) {
         if let Expr::Attribute(ExprAttribute {
             range,
@@ -303,7 +276,6 @@ impl<'a> LoopMutationsVisitor<'a> {
     }
 }
 
-/// Walk statements to detect mutations and track control-flow terminators.
 impl<'a> Visitor<'a> for LoopMutationsVisitor<'a> {
     fn visit_body(&mut self, body: &'a [Stmt]) {
         for stmt in body {

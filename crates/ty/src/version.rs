@@ -1,8 +1,6 @@
-//! Code for representing ty's release version number.
 use serde::Serialize;
 use std::fmt;
 
-/// Information about the git repository where ty was built from.
 #[derive(Serialize)]
 pub(crate) struct CommitInfo {
     short_commit_hash: String,
@@ -12,19 +10,13 @@ pub(crate) struct CommitInfo {
     commits_since_last_tag: u32,
 }
 
-/// ty's version.
 #[derive(Serialize)]
 pub(crate) struct VersionInfo {
-    /// ty's version, such as "0.5.1"
     version: String,
-    /// Information about the git commit we may have been built from.
-    ///
-    /// `None` if not built from a git repo or if retrieval failed.
     commit_info: Option<CommitInfo>,
 }
 
 impl fmt::Display for VersionInfo {
-    /// Formatted version information: `<version>[+<commits>] (<commit> <date>)`
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}", self.version)?;
 
@@ -45,7 +37,6 @@ impl From<VersionInfo> for clap::builder::Str {
     }
 }
 
-/// Returns information about ty's version.
 pub(crate) fn version() -> VersionInfo {
     macro_rules! option_env_str {
         ($name:expr) => {

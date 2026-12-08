@@ -19,10 +19,6 @@ use rustc_hash::FxHashSet;
 use ty_module_resolver::KnownModule;
 use ty_python_core::ProgramFile;
 
-/// A test representation of a type that can be transformed unambiguously into a real Type,
-/// given a db.
-///
-/// TODO: We should add some variants that exercise generic classes and specializations thereof.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Ty {
     Never,
@@ -40,7 +36,6 @@ pub(crate) enum Ty {
     EnumLiteral(&'static str),
     SingleMemberEnumLiteral,
     BuiltinInstance(&'static str),
-    /// Members of the `abc` stdlib module
     AbcInstance(&'static str),
     AbcClassLiteral(&'static str),
     TypingLiteral,
@@ -68,13 +63,8 @@ pub(crate) enum Ty {
         params: CallableParams,
         returns: Box<Ty>,
     },
-    /// `unittest.mock.Mock` is interesting because it is a nominal instance type
-    /// where the class has `Any` in its MRO
     UnittestMockInstance,
     UnittestMockLiteral,
-    /// Instances of various `NewType`s that we construct in `setup.rs`.
-    /// `FloatNewType` and `ComplexNewType` are interesting because they are the only
-    /// kinds of `NewType`s that can have unions as their concrete base types.
     IntNewtypeInstance,
     StrNewtypeInstance,
     FloatNewtypeInstance,
@@ -380,28 +370,6 @@ fn newtype_instance<'db>(db: &'db dyn Db, env: &ProgramEnvironment<'db>, name: &
     }
 }
 
-/// A `QuickCheck` input generated without dynamic components, including in nested unions, tuples,
-/// and callables.
-///
-/// Some type properties, such as reflexivity of subtyping, only hold for fully static types. It is
-/// tempting to generate an arbitrary [`Ty`] and express such a property as an implication:
-///
-/// ```text
-/// t.is_fully_static(db, env) => t.is_subtype_of(db, env, t)
-/// ```
-///
-/// However, the property-test macro implements implications as `!premise || conclusion`. Every
-/// non-static input therefore counts as a successful `QuickCheck` iteration even though the property
-/// itself was never checked. If `QUICKCHECK_TESTS=100000`, the test can report 100,000 successful
-/// iterations while checking reflexivity for far fewer types. Properties with two fully static
-/// inputs lose even more coverage because both inputs must satisfy the premise.
-///
-/// Filtering also disproportionately removes nested unions, tuples, and callables: each additional
-/// component gives the generated type another opportunity to contain a dynamic type. Generating
-/// fully static components directly ensures that every `QuickCheck` iteration checks the property
-/// and that complex types remain represented alongside simple ones.
-///
-/// See <https://github.com/astral-sh/ruff/pull/27693> for the discussion of this coverage problem.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct FullyStaticTy(Ty);
 
@@ -519,13 +487,6 @@ fn arbitrary_core_type(g: &mut Gen, fully_static: bool) -> Ty {
     )
 }
 
-/// Constructs an arbitrary type.
-///
-/// The `size` parameter controls the depth of the type tree. For example,
-/// a simple type like `int` has a size of 0, `Union[int, str]` has a size
-/// of 1, `tuple[int, Union[str, bytes]]` has a size of 2, etc.
-///
-/// The `fully_static` parameter, if `true`, limits generation to fully static types.
 fn arbitrary_type(g: &mut Gen, size: u32, fully_static: bool) -> Ty {
     if size == 0 {
         arbitrary_core_type(g, fully_static)

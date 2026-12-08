@@ -1,5 +1,3 @@
-//! Insert statements into Python code.
-
 use std::ops::Add;
 
 use ruff_diagnostics::Edit;
@@ -14,46 +12,20 @@ use ruff_text_size::{Ranged, TextRange, TextSize};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Placement<'a> {
-    /// The content will be inserted inline with the existing code (i.e., within semicolon-delimited
-    /// statements).
     Inline,
-    /// The content will be inserted on its own line.
     OwnLine,
-    /// The content will be inserted as an indented block.
     Indented(&'a str),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Insertion<'a> {
-    /// The content to add before the insertion.
     prefix: &'a str,
-    /// The location at which to insert.
     location: TextSize,
-    /// The content to add after the insertion.
     suffix: &'a str,
-    /// The line placement of insertion.
     placement: Placement<'a>,
 }
 
 impl<'a> Insertion<'a> {
-    /// Create an [`Insertion`] to insert (e.g.) an import statement at the start of a given
-    /// file or cell, along with a prefix and suffix to use for the insertion.
-    ///
-    /// For example, given the following code:
-    ///
-    /// ```python
-    /// """Hello, world!"""
-    ///
-    /// import os
-    /// ```
-    ///
-    /// The insertion returned will begin at the start of the `import os` statement, and will
-    /// include a trailing newline.
-    ///
-    /// If `within_range` is set, the insertion will be limited to the specified range. That is,
-    /// the insertion is constrained to the given range rather than the start of the file.
-    /// This is used for insertions in notebook cells where the source code and AST are for
-    /// the entire notebook but the insertion should be constrained to a specific cell.
     pub fn start_of_file(
         body: &[Stmt],
         contents: &str,
@@ -110,26 +82,26 @@ impl<'a> Insertion<'a> {
         Insertion::own_line("", location, stylist.line_ending().as_str())
     }
 
-    /// Create an [`Insertion`] to insert (e.g.) an import after the end of the given
-    /// [`Stmt`], along with a prefix and suffix to use for the insertion.
-    ///
-    /// For example, given the following code:
-    ///
-    /// ```python
-    /// """Hello, world!"""
-    ///
-    /// import os
-    /// import math
-    ///
-    ///
-    /// def foo():
-    ///     pass
-    /// ```
-    ///
-    /// The insertion returned will begin after the newline after the last import statement, which
-    /// in this case is the line after `import math`, and will include a trailing newline.
-    ///
-    /// The statement itself is assumed to be at the top-level of the module.
+    #[doc = " Create an [`Insertion`] to insert (e.g.) an import after the end of the given"]
+    #[doc = " [`Stmt`], along with a prefix and suffix to use for the insertion."]
+    #[doc = ""]
+    #[doc = " For example, given the following code:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " \"\"\"Hello, world!\"\"\""]
+    #[doc = ""]
+    #[doc = " import os"]
+    #[doc = " import math"]
+    #[doc = ""]
+    #[doc = ""]
+    #[doc = " def foo():"]
+    #[doc = "     pass"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " The insertion returned will begin after the newline after the last import statement, which"]
+    #[doc = " in this case is the line after `import math`, and will include a trailing newline."]
+    #[doc = ""]
+    #[doc = " The statement itself is assumed to be at the top-level of the module."]
     pub fn end_of_statement(stmt: &Stmt, contents: &str, stylist: &Stylist) -> Insertion<'static> {
         let location = stmt.end();
         if let Some(offset) = match_semicolon(&contents[location.to_usize()..]) {
@@ -145,30 +117,30 @@ impl<'a> Insertion<'a> {
         }
     }
 
-    /// Create an [`Insertion`] to insert an additional member to import
-    /// into a `from <module> import member1, member2, ...` statement.
-    ///
-    /// For example, given the following code:
-    ///
-    /// ```python
-    /// """Hello, world!"""
-    ///
-    /// from collections import Counter
-    ///
-    ///
-    /// def foo():
-    ///     pass
-    /// ```
-    ///
-    /// The insertion returned will begin after `Counter` but before the
-    /// newline terminator. Callers can then call [`Insertion::into_edit`]
-    /// with the additional member to add. A comma delimiter is handled
-    /// automatically.
-    ///
-    /// The statement itself is assumed to be at the top-level of the module.
-    ///
-    /// This returns `None` when `stmt` isn't a `from ... import ...`
-    /// statement.
+    #[doc = " Create an [`Insertion`] to insert an additional member to import"]
+    #[doc = " into a `from <module> import member1, member2, ...` statement."]
+    #[doc = ""]
+    #[doc = " For example, given the following code:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " \"\"\"Hello, world!\"\"\""]
+    #[doc = ""]
+    #[doc = " from collections import Counter"]
+    #[doc = ""]
+    #[doc = ""]
+    #[doc = " def foo():"]
+    #[doc = "     pass"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " The insertion returned will begin after `Counter` but before the"]
+    #[doc = " newline terminator. Callers can then call [`Insertion::into_edit`]"]
+    #[doc = " with the additional member to add. A comma delimiter is handled"]
+    #[doc = " automatically."]
+    #[doc = ""]
+    #[doc = " The statement itself is assumed to be at the top-level of the module."]
+    #[doc = ""]
+    #[doc = " This returns `None` when `stmt` isn't a `from ... import ...`"]
+    #[doc = " statement."]
     pub fn existing_import(stmt: &Stmt, tokens: &Tokens) -> Option<Insertion<'static>> {
         let Stmt::ImportFrom(ref import_from) = *stmt else {
             return None;
@@ -189,20 +161,20 @@ impl<'a> Insertion<'a> {
         Some(Insertion::inline(" ", at, ""))
     }
 
-    /// Create an [`Insertion`] to insert (e.g.) an import statement at the start of a given
-    /// block, along with a prefix and suffix to use for the insertion.
-    ///
-    /// For example, given the following code:
-    ///
-    /// ```python
-    /// if TYPE_CHECKING:
-    ///     import os
-    /// ```
-    ///
-    /// The insertion returned will begin at the start of the `import os` statement, and will
-    /// include a trailing newline.
-    ///
-    /// The block itself is assumed to be at the top-level of the module.
+    #[doc = " Create an [`Insertion`] to insert (e.g.) an import statement at the start of a given"]
+    #[doc = " block, along with a prefix and suffix to use for the insertion."]
+    #[doc = ""]
+    #[doc = " For example, given the following code:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " if TYPE_CHECKING:"]
+    #[doc = "     import os"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " The insertion returned will begin at the start of the `import os` statement, and will"]
+    #[doc = " include a trailing newline."]
+    #[doc = ""]
+    #[doc = " The block itself is assumed to be at the top-level of the module."]
     pub fn start_of_block(
         mut location: TextSize,
         contents: &'a str,
@@ -262,7 +234,6 @@ impl<'a> Insertion<'a> {
         Insertion::inline("", location, "; ")
     }
 
-    /// Convert this [`Insertion`] into an [`Edit`] that inserts the given content.
     pub fn into_edit(self, content: &str) -> Edit {
         let Insertion {
             prefix,
@@ -282,13 +253,10 @@ impl<'a> Insertion<'a> {
         )
     }
 
-    /// Returns `true` if this [`Insertion`] is inline.
     pub fn is_inline(&self) -> bool {
         matches!(self.placement, Placement::Inline)
     }
 
-    /// Create an [`Insertion`] that inserts content inline (i.e., within semicolon-delimited
-    /// statements).
     fn inline(prefix: &'a str, location: TextSize, suffix: &'a str) -> Self {
         Self {
             prefix,
@@ -298,7 +266,6 @@ impl<'a> Insertion<'a> {
         }
     }
 
-    /// Create an [`Insertion`] that starts on its own line.
     fn own_line(prefix: &'a str, location: TextSize, suffix: &'a str) -> Self {
         Self {
             prefix,
@@ -308,7 +275,6 @@ impl<'a> Insertion<'a> {
         }
     }
 
-    /// Create an [`Insertion`] that starts on its own line, with the given indentation.
     fn indented(
         prefix: &'a str,
         location: TextSize,
@@ -324,7 +290,6 @@ impl<'a> Insertion<'a> {
     }
 }
 
-/// Find the end of the docstring (first string statement).
 fn match_docstring_end(body: &[Stmt]) -> Option<TextSize> {
     let stmt = body.first()?;
     if !is_docstring_stmt(stmt) {
@@ -333,7 +298,6 @@ fn match_docstring_end(body: &[Stmt]) -> Option<TextSize> {
     Some(stmt.end())
 }
 
-/// If the next token is a semicolon, return its offset.
 fn match_semicolon(s: &str) -> Option<TextSize> {
     for (offset, c) in s.char_indices() {
         match c {
@@ -345,7 +309,6 @@ fn match_semicolon(s: &str) -> Option<TextSize> {
     None
 }
 
-/// If the next token is a continuation (`\`), return its offset.
 fn match_continuation(s: &str) -> Option<TextSize> {
     for (offset, c) in s.char_indices() {
         match c {

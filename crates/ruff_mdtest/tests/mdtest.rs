@@ -1,7 +1,6 @@
 use anyhow::anyhow;
 use camino::Utf8Path;
 
-/// See `crates/ty_test/README.md` for documentation on these tests.
 #[expect(clippy::needless_pass_by_value)]
 fn mdtest(fixture_path: &Utf8Path, content: String) -> datatest_stable::Result<()> {
     let short_title = fixture_path

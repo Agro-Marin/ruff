@@ -1,4 +1,3 @@
-//! Odoo rules: the static checks of Odoo's `test_lint` addon, native in ruff.
 pub(crate) mod helpers;
 pub(crate) mod model;
 pub(crate) mod rules;
@@ -98,10 +97,6 @@ mod tests {
         Ok(())
     }
 
-    /// Every source snippet that `test_lint`'s checker unit tests parsed, linted
-    /// with every Odoo rule: the cases those tests encoded, kept as a regression
-    /// corpus once the Python checkers were retired. Each line is
-    /// `<file>:<line>:<column> <code>`.
     #[test]
     fn lint_cases() -> Result<()> {
         let settings = settings::LinterSettings::for_rules(

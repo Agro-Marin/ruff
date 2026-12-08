@@ -2,7 +2,6 @@ use std::fmt::Formatter;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
-/// Signals a [`CancellationToken`] that it should be canceled.
 #[derive(Debug, Clone)]
 pub struct CancellationTokenSource {
     cancelled: Arc<AtomicBool>,
@@ -21,21 +20,18 @@ impl CancellationTokenSource {
         }
     }
 
-    /// Creates a new token that uses this source.
     pub fn token(&self) -> CancellationToken {
         CancellationToken {
             cancelled: self.cancelled.clone(),
         }
     }
 
-    /// Requests cancellation for operations using this token.
     pub fn cancel(&self) {
         self.cancelled
             .store(true, std::sync::atomic::Ordering::Relaxed);
     }
 }
 
-/// Token signals whether an operation should be canceled.
 #[derive(Debug, Clone)]
 pub struct CancellationToken {
     cancelled: Arc<AtomicBool>,
@@ -47,7 +43,6 @@ impl CancellationToken {
     }
 }
 
-/// The operation was canceled by the provided [`CancellationToken`].
 #[derive(Debug)]
 pub struct Canceled;
 

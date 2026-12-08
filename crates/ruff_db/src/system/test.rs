@@ -14,17 +14,9 @@ use super::WritableSystem;
 use super::command::CommandEnv;
 use super::walk_directory::WalkDirectoryBuilder;
 
-/// System implementation intended for testing.
-///
-/// It uses a memory-file system by default, but can be switched to the real file system for tests
-/// verifying more advanced file system features.
-///
-/// ## Warning
-/// Don't use this system for production code. It's intended for testing only.
 #[derive(Debug)]
 pub struct TestSystem {
     inner: Arc<dyn WritableSystem + RefUnwindSafe + Send + Sync>,
-    /// Environment changes shared by system lookups and cloned command executors.
     environment: Arc<Mutex<CommandEnv>>,
 }
 
@@ -45,17 +37,14 @@ impl TestSystem {
         }
     }
 
-    /// Clears the inherited environment and any previously set variables.
     pub fn clear_env_vars(&self) {
         self.environment.lock().unwrap().clear();
     }
 
-    /// Sets an environment variable override. This takes precedence over the inner system.
     pub fn set_env_var(&self, name: impl Into<String>, value: impl Into<String>) {
         self.environment.lock().unwrap().set(name, value);
     }
 
-    /// Sets multiple environment variable overrides.
     pub fn set_env_vars<I, K, V>(&self, variables: I)
     where
         I: IntoIterator<Item = (K, V)>,
@@ -68,29 +57,19 @@ impl TestSystem {
         }
     }
 
-    /// Removes an environment variable override, making it appear as not set.
     pub fn remove_env_var(&self, name: impl Into<String>) {
         self.environment.lock().unwrap().remove(name);
     }
 
-    /// Returns the [`InMemorySystem`].
-    ///
-    /// ## Panics
-    /// If the underlying test system isn't the [`InMemorySystem`].
     pub fn in_memory(&self) -> &InMemorySystem {
         self.as_in_memory()
             .expect("The test db is not using a memory file system")
     }
 
-    /// Returns the `InMemorySystem` or `None` if the underlying test system isn't the [`InMemorySystem`].
     fn as_in_memory(&self) -> Option<&InMemorySystem> {
         self.system().as_any().downcast_ref::<InMemorySystem>()
     }
 
-    /// Returns the memory file system.
-    ///
-    /// ## Panics
-    /// If the underlying test system isn't the [`InMemorySystem`].
     pub fn memory_file_system(&self) -> &MemoryFileSystem {
         self.in_memory().fs()
     }
@@ -102,7 +81,6 @@ impl TestSystem {
         self.inner = Arc::new(system);
     }
 
-    /// Returns the system wrapped by this test system.
     pub fn system(&self) -> &dyn WritableSystem {
         &*self.inner
     }
@@ -251,14 +229,9 @@ impl WritableSystem for TestSystem {
     }
 }
 
-/// File mutation helpers for databases, intended for tests.
-///
-/// Operations return an error when the database's system does not support writing.
 pub trait DbWithWritableSystem: Db + Sized {
-    /// Returns the writable system, or an error if writing is unsupported.
     fn writable_system(&self) -> Result<&dyn WritableSystem>;
 
-    /// Writes the content of the given file and notifies the Db about the change.
     fn write_file(&mut self, path: impl AsRef<SystemPath>, content: impl AsRef<str>) -> Result<()> {
         let path = path.as_ref();
         match self.writable_system()?.write_file(path, content.as_ref()) {
@@ -286,13 +259,11 @@ pub trait DbWithWritableSystem: Db + Sized {
         }
     }
 
-    /// Writes auto-dedented text to a file.
     fn write_dedented(&mut self, path: &str, content: &str) -> Result<()> {
         self.write_file(path, ruff_python_trivia::textwrap::dedent(content))?;
         Ok(())
     }
 
-    /// Writes the content of the given files and notifies the Db about the change.
     fn write_files<P, C, I>(&mut self, files: I) -> Result<()>
     where
         I: IntoIterator<Item = (P, C)>,
@@ -306,7 +277,6 @@ pub trait DbWithWritableSystem: Db + Sized {
         Ok(())
     }
 
-    /// Removes the file at the given path and notifies the Db about the change.
     fn remove_file(&mut self, path: impl AsRef<SystemPath>) -> Result<()> {
         let path = path.as_ref();
         self.writable_system()?.remove_file(path)?;
@@ -315,18 +285,11 @@ pub trait DbWithWritableSystem: Db + Sized {
     }
 }
 
-/// Extension trait for databases that use [`TestSystem`].
-///
-/// Provides various helper function that ease testing.
 pub trait DbWithTestSystem: Db + Sized {
     fn test_system(&self) -> &TestSystem;
 
     fn test_system_mut(&mut self) -> &mut TestSystem;
 
-    /// Writes the content of the given virtual file.
-    ///
-    /// ## Panics
-    /// If the db isn't using the [`InMemorySystem`].
     fn write_virtual_file(
         &mut self,
         path: impl AsRef<SystemVirtualPath>,
@@ -338,11 +301,6 @@ pub trait DbWithTestSystem: Db + Sized {
             .write_virtual_file(path, content);
     }
 
-    /// Uses the given system instead of the testing system.
-    ///
-    /// This useful for testing advanced file system features like permissions, symlinks, etc.
-    ///
-    /// Note that any files written to the memory file system won't be copied over.
     fn use_system<S>(&mut self, os: S)
     where
         S: WritableSystem + Send + Sync + RefUnwindSafe + 'static,
@@ -350,10 +308,6 @@ pub trait DbWithTestSystem: Db + Sized {
         self.test_system_mut().use_system(os);
     }
 
-    /// Returns the memory file system.
-    ///
-    /// ## Panics
-    /// If the underlying test system isn't the [`InMemorySystem`].
     fn memory_file_system(&self) -> &MemoryFileSystem {
         self.test_system().memory_file_system()
     }

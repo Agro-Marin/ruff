@@ -7,50 +7,50 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for `for` loops that can be replaced with `yield from` expressions.
-///
-/// ## Why is this bad?
-/// If a `for` loop only contains a `yield` statement, it can be replaced with a
-/// `yield from` expression, which is more concise and idiomatic.
-///
-/// ## Example
-/// ```python
-/// def bar():
-///     for x in foo:
-///         yield x
-///
-///     global y
-///     for y in foo:
-///         yield y
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def bar():
-///     yield from foo
-///
-///     for _element in foo:
-///         y = _element
-///         yield y
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe, as converting a `for` loop to a `yield
-/// from` expression can change the behavior of the program in rare cases.
-/// For example, if a generator is being sent values via `send`, then rewriting
-/// to a `yield from` could lead to an attribute error if the underlying
-/// generator does not implement the `send` method.
-///
-/// Additionally, if at least one target is `global` or `nonlocal`,
-/// no fix will be offered.
-///
-/// In most cases, however, the fix is safe, and such a modification should have
-/// no effect on the behavior of the program.
-///
-/// ## References
-/// - [Python documentation: The `yield` statement](https://docs.python.org/3/reference/simple_stmts.html#the-yield-statement)
-/// - [PEP 380 – Syntax for Delegating to a Subgenerator](https://peps.python.org/pep-0380/)
+#[doc = r#"## What it does
+Checks for `for` loops that can be replaced with `yield from` expressions.
+
+## Why is this bad?
+If a `for` loop only contains a `yield` statement, it can be replaced with a
+`yield from` expression, which is more concise and idiomatic.
+
+## Example
+```python
+def bar():
+    for x in foo:
+        yield x
+
+    global y
+    for y in foo:
+        yield y
+```
+
+Use instead:
+```python
+def bar():
+    yield from foo
+
+    for _element in foo:
+        y = _element
+        yield y
+```
+
+## Fix safety
+This rule's fix is marked as unsafe, as converting a `for` loop to a `yield
+from` expression can change the behavior of the program in rare cases.
+For example, if a generator is being sent values via `send`, then rewriting
+to a `yield from` could lead to an attribute error if the underlying
+generator does not implement the `send` method.
+
+Additionally, if at least one target is `global` or `nonlocal`,
+no fix will be offered.
+
+In most cases, however, the fix is safe, and such a modification should have
+no effect on the behavior of the program.
+
+## References
+- [Python documentation: The `yield` statement](https://docs.python.org/3/reference/simple_stmts.html#the-yield-statement)
+- [PEP 380 – Syntax for Delegating to a Subgenerator](https://peps.python.org/pep-0380/)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.210", category = Category::Style)]
 pub(crate) struct YieldInForLoop;
@@ -68,7 +68,6 @@ impl Violation for YieldInForLoop {
     }
 }
 
-/// UP028
 pub(crate) fn yield_in_for_loop(checker: &Checker, stmt_for: &ast::StmtFor) {
     if checker.semantic().in_async_context() {
         return;
@@ -158,8 +157,6 @@ pub(crate) fn yield_in_for_loop(checker: &Checker, stmt_for: &ast::StmtFor) {
     }
 }
 
-/// Return `true` if the two expressions are equivalent, and both consistent solely
-/// of tuples and names.
 fn is_same_expr(left: &Expr, right: &Expr) -> bool {
     match (&left, &right) {
         (Expr::Name(left), Expr::Name(right)) => left.id == right.id,
@@ -174,8 +171,6 @@ fn is_same_expr(left: &Expr, right: &Expr) -> bool {
     }
 }
 
-/// Collect all named variables in an expression consisting solely of tuples and
-/// names.
 fn collect_names<'a>(expr: &'a Expr) -> Box<dyn Iterator<Item = &'a ast::ExprName> + 'a> {
     Box::new(
         expr.as_name_expr().into_iter().chain(

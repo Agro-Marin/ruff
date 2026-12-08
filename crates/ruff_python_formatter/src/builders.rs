@@ -5,7 +5,6 @@ use crate::context::{NodeLevel, WithNodeLevel};
 use crate::other::commas::has_magic_trailing_comma;
 use crate::prelude::*;
 
-/// Adds parentheses and indents `content` if it doesn't fit on a line.
 pub(crate) fn parenthesize_if_expands<'ast, T>(content: &T) -> ParenthesizeIfExpands<'_, 'ast>
 where
     T: Format<PyFormatContext<'ast>>,
@@ -58,11 +57,7 @@ impl<'ast> Format<PyFormatContext<'ast>> for ParenthesizeIfExpands<'_, 'ast> {
     }
 }
 
-/// Provides Python specific extensions to [`Formatter`].
 pub(crate) trait PyFormatterExtensions<'ast, 'buf, 'state> {
-    /// A builder that separates each element by a `,` and a [`soft_line_break_or_space`].
-    /// It emits a trailing `,` that is only shown if the enclosing group expands. It forces the enclosing
-    /// group to expand if the last item has a trailing `comma` and the magical comma option is enabled.
     fn join_comma_separated<'fmt>(
         &'fmt mut self,
         sequence_end: TextSize,
@@ -82,11 +77,8 @@ impl<'buf, 'ast, 'state> PyFormatterExtensions<'ast, 'buf, 'state>
 
 #[derive(Copy, Clone, Debug)]
 enum Entries {
-    /// No previous entry
     None,
-    /// One previous ending at the given position.
     One(TextSize),
-    /// More than one entry, the last one ending at the specific position.
     MoreThanOne(TextSize),
 }
 
@@ -116,12 +108,8 @@ impl Entries {
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Default)]
 pub(crate) enum TrailingComma {
-    /// Add a trailing comma if the group breaks and there's more than one element (or if the last
-    /// element has a trailing comma and the magical trailing comma option is enabled).
     #[default]
     MoreThanOne,
-    /// Add a trailing comma if the group breaks (or if the last element has a trailing comma and
-    /// the magical trailing comma option is enabled).
     OneOrMore,
 }
 
@@ -144,10 +132,6 @@ impl<'fmt, 'ast, 'buf, 'state> JoinCommaSeparatedBuilder<'fmt, 'ast, 'buf, 'stat
         }
     }
 
-    /// Set the trailing comma behavior for the builder. Trailing commas will only be inserted if
-    /// the group breaks, and will _always_ be inserted if the last element has a trailing comma
-    /// (and the magical trailing comma option is enabled). However, this setting dictates whether
-    /// trailing commas are inserted for single element groups.
     pub(crate) fn with_trailing_comma(mut self, trailing_comma: TrailingComma) -> Self {
         self.trailing_comma = trailing_comma;
         self

@@ -33,27 +33,27 @@ impl From<YieldOutsideFunctionKind> for DeferralKeyword {
     }
 }
 
-/// ## What it does
-/// Checks for `yield`, `yield from`, and `await` usages outside of functions.
-///
-/// ## Why is this bad?
-/// The use of `yield`, `yield from`, or `await` outside of a function will
-/// raise a `SyntaxError`.
-///
-/// ## Example
-/// ```python
-/// class Foo:
-///     yield 1
-/// ```
-///
-/// ## Notebook behavior
-/// As an exception, `await` is allowed at the top level of a Jupyter notebook
-/// (see: [autoawait]).
-///
-/// ## References
-/// - [Python documentation: `yield`](https://docs.python.org/3/reference/simple_stmts.html#the-yield-statement)
-///
-/// [autoawait]: https://ipython.readthedocs.io/en/stable/interactive/autoawait.html
+#[doc = r#"## What it does
+Checks for `yield`, `yield from`, and `await` usages outside of functions.
+
+## Why is this bad?
+The use of `yield`, `yield from`, or `await` outside of a function will
+raise a `SyntaxError`.
+
+## Example
+```python
+class Foo:
+    yield 1
+```
+
+## Notebook behavior
+As an exception, `await` is allowed at the top level of a Jupyter notebook
+(see: [autoawait]).
+
+## References
+- [Python documentation: `yield`](https://docs.python.org/3/reference/simple_stmts.html#the-yield-statement)
+
+[autoawait]: https://ipython.readthedocs.io/en/stable/interactive/autoawait.html"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.22", category = Category::Correctness)]
 pub(crate) struct YieldOutsideFunction {

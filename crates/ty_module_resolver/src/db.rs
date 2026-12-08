@@ -74,13 +74,11 @@ pub(crate) mod tests {
             ResolverEnvironment::new(self, self.python_version, self.search_paths.as_ref())
         }
 
-        /// Takes the salsa events.
         pub(crate) fn take_salsa_events(&mut self) -> Vec<salsa::Event> {
             let mut events = self.events.lock().unwrap();
             std::mem::take(&mut *events)
         }
 
-        /// Clears the salsa events.
         pub(crate) fn clear_salsa_events(&mut self) {
             self.take_salsa_events();
         }

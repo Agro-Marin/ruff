@@ -1,7 +1,6 @@
 use std::fmt::Debug;
 use std::str::FromStr;
 
-/// A Python integer literal. Represents both small (fits in an `i64`) and large integers.
 #[derive(Clone, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct Int(Number);
@@ -9,7 +8,6 @@ pub struct Int(Number);
 impl FromStr for Int {
     type Err = std::num::ParseIntError;
 
-    /// Parse an [`Int`] from a string.
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s.parse::<u64>() {
             Ok(value) => Ok(Int::small(value)),
@@ -31,20 +29,14 @@ impl Int {
     pub const ZERO: Int = Int(Number::Small(0));
     pub const ONE: Int = Int(Number::Small(1));
 
-    /// Create an [`Int`] to represent a value that can be represented as an `i64`.
     fn small(value: u64) -> Self {
         Self(Number::Small(value))
     }
 
-    /// Create an [`Int`] to represent a value that cannot be represented as an `i64`.
     fn big(value: impl Into<Box<str>>) -> Self {
         Self(Number::Big(value.into()))
     }
 
-    /// Parse an [`Int`] from a string with a given radix, like `0x95D`.
-    ///
-    /// Takes, as input, the numerical portion (`95D`), the parsed base (`16`), and the entire
-    /// token (`0x95D`).
     pub fn from_str_radix(
         number: &str,
         radix: u32,
@@ -65,7 +57,6 @@ impl Int {
         }
     }
 
-    /// Return the [`Int`] as an u8, if it can be represented as that data type.
     pub fn as_u8(&self) -> Option<u8> {
         match &self.0 {
             Number::Small(small) => u8::try_from(*small).ok(),
@@ -73,7 +64,6 @@ impl Int {
         }
     }
 
-    /// Return the [`Int`] as an u16, if it can be represented as that data type.
     pub fn as_u16(&self) -> Option<u16> {
         match &self.0 {
             Number::Small(small) => u16::try_from(*small).ok(),
@@ -81,7 +71,6 @@ impl Int {
         }
     }
 
-    /// Return the [`Int`] as an u32, if it can be represented as that data type.
     fn as_u32(&self) -> Option<u32> {
         match &self.0 {
             Number::Small(small) => u32::try_from(*small).ok(),
@@ -89,7 +78,6 @@ impl Int {
         }
     }
 
-    /// Return the [`Int`] as an u64, if it can be represented as that data type.
     pub const fn as_u64(&self) -> Option<u64> {
         match &self.0 {
             Number::Small(small) => Some(*small),
@@ -97,7 +85,6 @@ impl Int {
         }
     }
 
-    /// Return the [`Int`] as an usize, if it can be represented as that data type.
     pub fn as_usize(&self) -> Option<usize> {
         match &self.0 {
             Number::Small(small) => usize::try_from(*small).ok(),
@@ -105,7 +92,6 @@ impl Int {
         }
     }
 
-    /// Return the [`Int`] as an i8, if it can be represented as that data type.
     pub fn as_i8(&self) -> Option<i8> {
         match &self.0 {
             Number::Small(small) => i8::try_from(*small).ok(),
@@ -113,7 +99,6 @@ impl Int {
         }
     }
 
-    /// Return the [`Int`] as an i16, if it can be represented as that data type.
     fn as_i16(&self) -> Option<i16> {
         match &self.0 {
             Number::Small(small) => i16::try_from(*small).ok(),
@@ -121,7 +106,6 @@ impl Int {
         }
     }
 
-    /// Return the [`Int`] as an i32, if it can be represented as that data type.
     pub fn as_i32(&self) -> Option<i32> {
         match &self.0 {
             Number::Small(small) => i32::try_from(*small).ok(),
@@ -129,7 +113,6 @@ impl Int {
         }
     }
 
-    /// Return the [`Int`] as an i64, if it can be represented as that data type.
     pub fn as_i64(&self) -> Option<i64> {
         match &self.0 {
             Number::Small(small) => i64::try_from(*small).ok(),
@@ -219,9 +202,7 @@ impl From<u64> for Int {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 enum Number {
-    /// A "small" number that can be represented as an `u64`.
     Small(u64),
-    /// A "large" number that cannot be represented as an `u64`.
     Big(Box<str>),
 }
 

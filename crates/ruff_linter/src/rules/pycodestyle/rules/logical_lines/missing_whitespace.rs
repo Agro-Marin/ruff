@@ -9,21 +9,21 @@ use crate::{AlwaysFixableViolation, Fix};
 
 use super::{DefinitionState, LogicalLine};
 
-/// ## What it does
-/// Checks for missing whitespace after `,`, `;`, and `:`.
-///
-/// ## Why is this bad?
-/// Missing whitespace after `,`, `;`, and `:` makes the code harder to read.
-///
-/// ## Example
-/// ```python
-/// a = (1,2)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// a = (1, 2)
-/// ```
+#[doc = r#"## What it does
+Checks for missing whitespace after `,`, `;`, and `:`.
+
+## Why is this bad?
+Missing whitespace after `,`, `;`, and `:` makes the code harder to read.
+
+## Example
+```python
+a = (1,2)
+```
+
+Use instead:
+```python
+a = (1, 2)
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.0.269", category = Category::Formatting)]
 pub(crate) struct MissingWhitespace {
@@ -41,7 +41,6 @@ impl AlwaysFixableViolation for MissingWhitespace {
     }
 }
 
-/// E231
 pub(crate) fn missing_whitespace(line: &LogicalLine, context: &LintContext) {
     let mut interpolated_strings = 0u32;
     let mut definition_state = DefinitionState::from_tokens(line.tokens());

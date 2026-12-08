@@ -10,11 +10,6 @@ use crate::server::api::traits::{
 use crate::session::SessionSnapshot;
 use crate::session::client::Client;
 
-/// Handles `callHierarchy/incomingCalls`.
-///
-/// Implements `BackgroundRequestHandler` rather than the document variant
-/// because the prepared item may live in a file that is not open in the
-/// current session — the request still has to work.
 pub(crate) struct CallHierarchyIncomingCallsRequestHandler;
 
 impl RequestHandler for CallHierarchyIncomingCallsRequestHandler {

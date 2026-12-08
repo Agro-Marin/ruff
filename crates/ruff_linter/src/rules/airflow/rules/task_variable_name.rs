@@ -8,30 +8,30 @@ use ruff_text_size::Ranged;
 
 use crate::checkers::ast::Checker;
 
-/// ## What it does
-/// Checks that the task variable name matches the `task_id` value for
-/// Airflow Operators.
-///
-/// ## Why is this bad?
-/// When initializing an Airflow Operator, for consistency, the variable
-/// name should match the `task_id` value. This makes it easier to
-/// follow the flow of the Dag.
-///
-/// ## Example
-/// ```python
-/// from airflow.operators import PythonOperator
-///
-///
-/// incorrect_name = PythonOperator(task_id="my_task")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from airflow.operators import PythonOperator
-///
-///
-/// my_task = PythonOperator(task_id="my_task")
-/// ```
+#[doc = r#"## What it does
+Checks that the task variable name matches the `task_id` value for
+Airflow Operators.
+
+## Why is this bad?
+When initializing an Airflow Operator, for consistency, the variable
+name should match the `task_id` value. This makes it easier to
+follow the flow of the Dag.
+
+## Example
+```python
+from airflow.operators import PythonOperator
+
+
+incorrect_name = PythonOperator(task_id="my_task")
+```
+
+Use instead:
+```python
+from airflow.operators import PythonOperator
+
+
+my_task = PythonOperator(task_id="my_task")
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.271", category = Category::Style)]
 pub(crate) struct AirflowVariableNameTaskIdMismatch {
@@ -46,7 +46,6 @@ impl Violation for AirflowVariableNameTaskIdMismatch {
     }
 }
 
-/// AIR001
 pub(crate) fn variable_name_task_id(checker: &Checker, targets: &[Expr], value: &Expr) {
     if !checker.semantic().seen_module(Modules::AIRFLOW) {
         return;

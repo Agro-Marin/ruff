@@ -5,24 +5,20 @@ use ruff_python_ast::name::QualifiedName;
 
 use crate::{AnyImport, Imported};
 
-/// A list of names imported via any import statement.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, CacheKey)]
 pub struct NameImports(Vec<NameImport>);
 
-/// A representation of an individual name imported via any import statement.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, CacheKey)]
 pub enum NameImport {
     Import(ModuleNameImport),
     ImportFrom(MemberNameImport),
 }
 
-/// A representation of an individual name imported via an `import` statement.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, CacheKey)]
 pub struct ModuleNameImport {
     pub name: Alias,
 }
 
-/// A representation of an individual name imported via a `from ... import` statement.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, CacheKey)]
 pub struct MemberNameImport {
     pub module: Option<String>,
@@ -43,7 +39,6 @@ impl NameImports {
 }
 
 impl NameImport {
-    /// Returns the name under which the member is bound (e.g., given `from foo import bar as baz`, returns `baz`).
     pub fn bound_name(&self) -> &str {
         match self {
             NameImport::Import(import) => {
@@ -57,7 +52,6 @@ impl NameImport {
         }
     }
 
-    /// Returns the [`QualifiedName`] of the imported name (e.g., given `from foo import bar as baz`, returns `["foo", "bar"]`).
     pub fn qualified_name(&self) -> QualifiedName<'_> {
         match self {
             NameImport::Import(import) => QualifiedName::user_defined(&import.name.name),
@@ -71,14 +65,12 @@ impl NameImport {
 }
 
 impl NameImport {
-    /// Returns `true` if the [`NameImport`] matches the specified name and binding.
     pub fn matches(&self, name: &str, binding: &AnyImport) -> bool {
         name == self.bound_name() && self.qualified_name() == *binding.qualified_name()
     }
 }
 
 impl ModuleNameImport {
-    /// Creates a new `Import` to import the specified module.
     pub fn module(name: String) -> Self {
         Self {
             name: Alias {
@@ -99,7 +91,6 @@ impl ModuleNameImport {
 }
 
 impl MemberNameImport {
-    /// Creates a new `ImportFrom` to import a member from the specified module.
     pub fn member(module: String, name: String) -> Self {
         Self {
             module: Some(module),
@@ -160,7 +151,6 @@ impl std::fmt::Display for MemberNameImport {
 }
 
 pub trait FutureImport {
-    /// Returns `true` if this import is from the `__future__` module.
     fn is_future_import(&self, target_version: PythonVersion) -> bool;
 }
 

@@ -11,32 +11,18 @@ use ruff_source_file::{OneIndexed, SourceLocation};
 use ruff_text_size::{Ranged, TextRange, TextSize};
 use ty_project::ProjectDatabase;
 
-/// A range in an LSP text document (cell or a regular document).
 #[derive(Clone, Debug, Default)]
 pub(crate) struct LspRange {
     range: lsp_types::Range,
 
-    /// The URI of this range's text document
     uri: Option<lsp_types::Uri>,
 }
 
 impl LspRange {
-    /// Returns the range within this document.
-    ///
-    /// Only use `range` when you already have a URI context and this range is guaranteed
-    /// to be within the same document/cell:
-    /// - Selection ranges within a `LocationLink` (where `target_uri` provides context)
-    /// - Additional ranges in the same cell (e.g., `selection_range` when you already have `target_range`)
-    ///
-    /// Do NOT use this for standalone ranges - use [`Self::to_location`] instead to ensure
-    /// the URI and range are consistent.
     pub(crate) fn local_range(&self) -> lsp_types::Range {
         self.range
     }
 
-    /// Converts this range into an LSP location.
-    ///
-    /// Returns `None` if the URI for this file couldn't be resolved.
     pub(crate) fn to_location(&self) -> Option<lsp_types::Location> {
         Some(lsp_types::Location {
             uri: self.uri.clone()?,
@@ -52,28 +38,18 @@ impl LspRange {
     }
 }
 
-/// A position in an LSP text document (cell or a regular document).
 #[derive(Clone, Debug, Default)]
 pub(crate) struct LspPosition {
     position: lsp_types::Position,
 
-    /// The URI of this range's text document
     uri: Option<lsp_types::Uri>,
 }
 
 impl LspPosition {
-    /// Returns the position within this document.
-    ///
-    /// Only use [`Self::local_position`] when you already have a URI context and this position is guaranteed
-    /// to be within the same document/cell
-    ///
-    /// Do NOT use this for standalone positions - use [`Self::to_location`] instead to ensure
-    /// the URI and position are consistent.
     pub(crate) fn local_position(&self) -> lsp_types::Position {
         self.position
     }
 
-    /// Returns the uri of the text document this position belongs to.
     #[expect(unused)]
     fn uri(&self) -> Option<&lsp_types::Uri> {
         self.uri.as_ref()
@@ -81,11 +57,6 @@ impl LspPosition {
 }
 
 pub(crate) trait RangeExt {
-    /// Convert an LSP Range to a [`TextRange`].
-    ///
-    /// Returns `None` if `file` is a notebook and the
-    /// cell identified by `uri` can't be looked up or if the notebook
-    /// isn't open in the editor.
     fn to_text_range(
         &self,
         db: &dyn Db,
@@ -110,26 +81,12 @@ impl RangeExt for lsp_types::Range {
     }
 }
 
-/// Returns the range of the notebook cell identified by `cell_uri` in the notebook's
-/// concatenated Python source, including the newline that separates it from the next cell.
-///
-/// Returns `None` if `file` isn't an open notebook, if the cell can't be found, or if the cell
-/// isn't part of the notebook's Python source (for example, because it uses a cell magic).
 pub(crate) fn cell_range(db: &dyn Db, file: File, cell_uri: &lsp_types::Uri) -> Option<TextRange> {
     let cell_index = db.notebook_document(file)?.cell_index_by_uri(cell_uri)?;
     source_text(db, file).as_notebook()?.cell_range(cell_index)
 }
 
 pub(crate) trait PositionExt {
-    /// Convert an LSP Position to internal `TextSize`.
-    ///
-    /// For notebook support, this uses the URI to determine which cell the position
-    /// refers to, and maps the cell-relative position to the absolute position in the
-    /// concatenated notebook file.
-    ///
-    /// Returns `None` if `file` is a notebook and the
-    /// cell identified by `uri` can't be looked up or if the notebook
-    /// isn't open in the editor.
     fn to_text_size(
         &self,
         db: &dyn Db,
@@ -177,13 +134,6 @@ impl PositionExt for lsp_types::Position {
 }
 
 pub(crate) trait TextSizeExt {
-    /// Converts `self` into a position in an LSP text document (can be a cell or regular document).
-    ///
-    /// Returns `None` if the position can't be converted:
-    ///
-    /// * If `file` is a notebook but the notebook isn't open in the editor,
-    ///   preventing us from looking up the corresponding cell.
-    /// * If `position` is out of bounds.
     fn to_lsp_position(
         &self,
         db: &dyn Db,
@@ -225,13 +175,6 @@ impl TextSizeExt for TextSize {
 }
 
 pub(crate) trait ToRangeExt {
-    /// Converts self into a range into an LSP text document (can be a cell or regular document).
-    ///
-    /// Returns `None` if the range can't be converted:
-    ///
-    /// * If `file` is a notebook but the notebook isn't open in the editor,
-    ///   preventing us from looking up the corresponding cell.
-    /// * If range is out of bounds.
     fn to_lsp_range(&self, db: &dyn Db, file: File, encoding: PositionEncoding)
     -> Option<LspRange>;
 }
@@ -262,8 +205,6 @@ fn text_range_to_lsp_range(
     }
 }
 
-/// Helper function to convert an LSP Position to internal `TextSize`.
-/// This is used internally by the `PositionExt` trait and other helpers.
 fn lsp_position_to_text_size(
     position: lsp_types::Position,
     text: &str,
@@ -280,9 +221,6 @@ fn lsp_position_to_text_size(
     )
 }
 
-/// Helper function to convert an LSP Range to internal `TextRange`.
-/// This is used internally by the `RangeExt` trait and in special cases
-/// where `db` and `file` are not available (e.g., when applying document changes).
 pub(crate) fn lsp_range_to_text_range(
     range: lsp_types::Range,
     text: &str,
@@ -348,8 +286,6 @@ fn source_location_to_position(location: &SourceLocation) -> lsp_types::Position
 }
 
 pub(crate) trait FileRangeExt {
-    /// Converts this file range to an `LspRange`, which then requires an explicit
-    /// decision about how to use it (as a local range or as a location).
     fn to_lsp_range(&self, db: &dyn Db, encoding: PositionEncoding) -> Option<LspRange>;
 }
 
@@ -359,9 +295,6 @@ impl FileRangeExt for FileRange {
     }
 }
 
-/// Attempts to resolve the location for a file and range. This includes
-/// mapping system paths back into their proper vendored
-/// path types (if applicable).
 pub(crate) fn resolve_file_uri_range(
     db: &ProjectDatabase,
     file_uri: &Uri,

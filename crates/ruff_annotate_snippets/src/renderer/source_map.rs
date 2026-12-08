@@ -537,7 +537,6 @@ impl<'a> MultilineAnnotation<'a> {
         self.depth += 1;
     }
 
-    /// Compare two `MultilineAnnotation`s considering only the `Span` they cover.
     pub(crate) fn same_span(&self, other: &MultilineAnnotation<'_>) -> bool {
         self.start == other.start && self.end == other.end
     }
@@ -603,16 +602,11 @@ pub(crate) struct AnnotatedLineInfo<'a> {
     pub(crate) keep: bool,
 }
 
-/// A source code location used for error reporting.
 #[derive(Clone, Copy, Debug, Default, PartialOrd, Ord, PartialEq, Eq)]
 pub(crate) struct Loc {
-    /// The (1-based) line number.
     pub(crate) line: usize,
-    /// The (0-based) column offset.
     pub(crate) char: usize,
-    /// The (0-based) column offset when displayed.
     pub(crate) display: usize,
-    /// The (0-based) byte offset.
     pub(crate) byte: usize,
 }
 
@@ -632,7 +626,6 @@ enum EndLine {
 }
 
 impl EndLine {
-    /// The number of characters this line ending occupies in bytes.
     pub(crate) fn len(self) -> usize {
         match self {
             EndLine::Eof => 0,
@@ -680,8 +673,6 @@ pub(crate) type SplicedLines<'a> = (
     Vec<Vec<SubstitutionHighlight>>,
 );
 
-/// Used to translate between `Span`s and byte positions within a single output line in highlighted
-/// code of structured suggestions.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct SubstitutionHighlight {
     pub(crate) start: usize,
@@ -708,10 +699,6 @@ impl<'a> TrimmedPatch<'a> {
         !self.replacement.is_empty() && self.replaces_meaningful_content(sm)
     }
 
-    /// Whether this is a replacement that overwrites source with a snippet
-    /// in a way that isn't a superset of the original string. For example,
-    /// replacing "abc" with "abcde" is not destructive, but replacing it
-    /// it with "abx" is, since the "c" character is lost.
     pub(crate) fn is_destructive_replacement(&self, sm: &SourceMap<'_>) -> bool {
         self.is_replacement(sm)
             && sm
@@ -725,10 +712,6 @@ impl<'a> TrimmedPatch<'a> {
     }
 }
 
-/// Given an original string like `AACC`, and a suggestion like `AABBCC`, try to detect
-/// the case where a substring of the suggestion is "sandwiched" in the original, like
-/// `BB` is. Return the length of the prefix, the "trimmed" suggestion, and the length
-/// of the suffix.
 pub(crate) fn as_substr<'a>(
     original: &'a str,
     suggestion: &'a str,

@@ -6,40 +6,40 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for uses of `Unpack[]` on Python 3.11 and above, and suggests
-/// using `*` instead.
-///
-/// ## Why is this bad?
-/// [PEP 646] introduced a new syntax for unpacking sequences based on the `*`
-/// operator. This syntax is more concise and readable than the previous
-/// `Unpack[]` syntax.
-///
-/// ## Example
-/// ```python
-/// from typing import Unpack
-///
-///
-/// def foo(*args: Unpack[tuple[int, ...]]) -> None:
-///     pass
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def foo(*args: *tuple[int, ...]) -> None:
-///     pass
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe, as `Unpack[T]` and `*T` are considered
-/// different values when introspecting types at runtime. However, in most cases,
-/// the fix should be safe to apply.
-///
-/// ## Options
-///
-/// - `target-version`
-///
-/// [PEP 646]: https://peps.python.org/pep-0646/
+#[doc = r#"## What it does
+Checks for uses of `Unpack[]` on Python 3.11 and above, and suggests
+using `*` instead.
+
+## Why is this bad?
+[PEP 646] introduced a new syntax for unpacking sequences based on the `*`
+operator. This syntax is more concise and readable than the previous
+`Unpack[]` syntax.
+
+## Example
+```python
+from typing import Unpack
+
+
+def foo(*args: Unpack[tuple[int, ...]]) -> None:
+    pass
+```
+
+Use instead:
+```python
+def foo(*args: *tuple[int, ...]) -> None:
+    pass
+```
+
+## Fix safety
+This rule's fix is marked as unsafe, as `Unpack[T]` and `*T` are considered
+different values when introspecting types at runtime. However, in most cases,
+the fix should be safe to apply.
+
+## Options
+
+- `target-version`
+
+[PEP 646]: https://peps.python.org/pep-0646/"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.10.0", category = Category::Complexity)]
 pub(crate) struct NonPEP646Unpack;
@@ -57,7 +57,6 @@ impl Violation for NonPEP646Unpack {
     }
 }
 
-/// UP044
 pub(crate) fn use_pep646_unpack(checker: &Checker, expr: &ExprSubscript) {
     if checker.target_version() < PythonVersion::PY311 {
         return;
@@ -93,7 +92,6 @@ pub(crate) fn use_pep646_unpack(checker: &Checker, expr: &ExprSubscript) {
     )));
 }
 
-/// Determine whether the [`ExprSubscript`] is in a subscript index (e.g., `Generic[Unpack[int]]`).
 fn in_subscript_index(expr: &ExprSubscript, semantic: &SemanticModel) -> bool {
     let parent = semantic
         .current_expressions()
@@ -124,8 +122,6 @@ fn in_subscript_index(expr: &ExprSubscript, semantic: &SemanticModel) -> bool {
     false
 }
 
-/// Determine whether the [`ExprSubscript`] is attached to a variadic argument in a function
-/// definition (e.g., `def f(*args: Unpack[int])`).
 fn in_vararg(expr: &ExprSubscript, semantic: &SemanticModel) -> bool {
     let parent = semantic.current_statement().as_function_def_stmt();
 

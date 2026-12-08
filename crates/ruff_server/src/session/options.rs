@@ -18,29 +18,20 @@ use crate::{
 
 pub(crate) type WorkspaceOptionsMap = FxHashMap<Uri, ClientOptions>;
 
-/// Determines how multiple conflicting configurations should be resolved - in this
-/// case, the configuration from the client settings and configuration from local
-/// `.toml` files (aka 'workspace' configuration).
 #[derive(Clone, Copy, Debug, Deserialize, Default, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum ConfigurationPreference {
-    /// Configuration set in the editor takes priority over configuration set in `.toml` files.
     #[default]
     EditorFirst,
-    /// Configuration set in `.toml` files takes priority over configuration set in the editor.
     FilesystemFirst,
-    /// `.toml` files are ignored completely, and only the editor configuration is used.
     EditorOnly,
 }
 
-/// A direct representation of the `configuration` schema within the client settings.
 #[derive(Clone, Debug, Deserialize)]
 #[cfg_attr(test, derive(PartialEq, Eq))]
 #[serde(untagged)]
 pub(super) enum ClientConfiguration {
-    /// A path to a configuration file.
     String(String),
-    /// An object containing the configuration options.
     Object(Map<String, Value>),
 }
 
@@ -74,7 +65,6 @@ impl GlobalOptions {
     }
 }
 
-/// This is a direct representation of the settings schema sent by the client.
 #[derive(Clone, Debug, Deserialize, Default)]
 #[cfg_attr(test, derive(PartialEq, Eq))]
 #[serde(rename_all = "camelCase")]
@@ -89,18 +79,10 @@ pub(crate) struct ClientOptions {
     line_length: Option<LineLength>,
     configuration_preference: Option<ConfigurationPreference>,
 
-    /// If `true` or [`None`], show syntax errors as diagnostics.
-    ///
-    /// This is useful when using Ruff with other language servers, allowing the user to refer
-    /// to syntax errors from only one source.
     show_syntax_errors: Option<bool>,
 }
 
 impl ClientOptions {
-    /// Resolves the options.
-    ///
-    /// Returns `Ok` if all options are valid. Otherwise, returns `Err` with the partially resolved settings
-    /// (ignoring any invalid settings). Error messages about the invalid settings are logged with tracing.
     #[expect(
         clippy::result_large_err,
         reason = "The error is as large as the Ok variant"
@@ -166,7 +148,6 @@ impl ClientOptions {
             .collect()
     }
 
-    /// Update the preview flag for the linter and the formatter with the given value.
     fn set_preview(&mut self, preview: bool) {
         match self.lint.as_mut() {
             None => self.lint = Some(LintOptions::default().with_preview(preview)),
@@ -196,20 +177,14 @@ impl Combine for ClientOptions {
     }
 }
 
-/// Settings needed to initialize tracing. These will only be
-/// read from the global configuration.
 #[derive(Debug, Deserialize, Default)]
 #[cfg_attr(test, derive(PartialEq, Eq))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct TracingOptions {
     pub(crate) log_level: Option<crate::logging::LogLevel>,
-    /// Path to the log file - tildes and environment variables are supported.
     pub(crate) log_file: Option<PathBuf>,
 }
 
-/// This is a direct representation of the workspace settings schema,
-/// which inherits the schema of [`ClientOptions`] and adds extra fields
-/// to describe the workspace it applies to.
 #[derive(Debug, Deserialize)]
 #[cfg_attr(test, derive(PartialEq, Eq))]
 #[serde(rename_all = "camelCase")]
@@ -306,8 +281,6 @@ impl Combine for CodeActionParameters {
     }
 }
 
-/// This is the exact schema for initialization options sent in by the client
-/// during initialization.
 #[derive(Debug, Deserialize)]
 #[cfg_attr(test, derive(PartialEq, Eq))]
 #[serde(untagged)]
@@ -333,17 +306,13 @@ impl Default for InitializationOptions {
     }
 }
 
-/// Built from the initialization options provided by the client.
 #[derive(Debug)]
 pub(crate) struct AllOptions {
     pub(crate) global: GlobalOptions,
-    /// If this is `None`, the client only passed in global settings.
     pub(crate) workspace: Option<WorkspaceOptionsMap>,
 }
 
 impl AllOptions {
-    /// Initializes the controller from the serialized initialization options.
-    /// This fails if `options` are not valid initialization options.
     pub(crate) fn from_value(options: serde_json::Value, client: &Client) -> Self {
         Self::from_init_options(
             serde_json::from_value(options)
@@ -361,7 +330,6 @@ impl AllOptions {
         )
     }
 
-    /// Update the preview flag for both the global and all workspace settings.
     pub(crate) fn set_preview(&mut self, preview: bool) {
         self.global.set_preview(preview);
         if let Some(workspace_options) = self.workspace.as_mut() {
@@ -450,7 +418,6 @@ impl<T> Combine for Vec<T> {
     }
 }
 
-/// Implements [`Combine`] for a value that always returns `self` when combined with another value.
 macro_rules! impl_noop_combine {
     ($name:ident) => {
         impl Combine for $name {

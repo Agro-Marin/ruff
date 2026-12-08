@@ -2,7 +2,6 @@ use std::fmt::{Debug, Formatter};
 
 use ruff_text_size::{Ranged, TextRange};
 
-/// The source code of a document that gets formatted
 #[derive(Copy, Clone, Eq, PartialEq, Ord, PartialOrd, Default)]
 pub struct SourceCode<'a> {
     text: &'a str,
@@ -52,10 +51,6 @@ impl Debug for SourceCode<'_> {
     }
 }
 
-/// A slice into the source text of a document.
-///
-/// It only stores the range in production builds for a more compact representation, but it
-/// keeps the original text in debug builds for better developer experience.
 #[derive(Clone, Eq, PartialEq)]
 pub struct SourceCodeSlice {
     range: TextRange,
@@ -64,7 +59,6 @@ pub struct SourceCodeSlice {
 }
 
 impl SourceCodeSlice {
-    /// Returns the slice's text.
     #[inline]
     pub fn text<'a>(&self, code: SourceCode<'a>) -> &'a str {
         assert!(

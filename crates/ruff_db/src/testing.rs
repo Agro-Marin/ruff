@@ -1,5 +1,3 @@
-//! Test helpers for working with Salsa databases
-
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::layer::SubscriberExt;
 
@@ -78,9 +76,6 @@ pub fn assert_function_query_was_not_run_by_name<Db>(
     });
 }
 
-/// Assert that the Salsa query described by the generic parameter `C`
-/// was executed at least once with the input `input`
-/// in the history span represented by `events`.
 pub fn assert_function_query_was_run<Db, Q, QDb, I, R>(
     db: &Db,
     query: Q,
@@ -142,33 +137,33 @@ fn query_name<Q>(_query: &Q) -> &'static str {
         .unwrap_or(full_qualified_query_name)
 }
 
-/// Sets up logging for the current thread. It captures all `ty` and `ruff` events.
-///
-/// Useful for capturing the tracing output in a failing test.
-///
-/// # Examples
-/// ```
-/// use ruff_db::testing::setup_logging;
-/// let _logging = setup_logging();
-///
-/// tracing::info!("This message will be printed to stderr");
-/// ```
+#[doc = " Sets up logging for the current thread. It captures all `ty` and `ruff` events."]
+#[doc = ""]
+#[doc = " Useful for capturing the tracing output in a failing test."]
+#[doc = ""]
+#[doc = " # Examples"]
+#[doc = " ```"]
+#[doc = " use ruff_db::testing::setup_logging;"]
+#[doc = " let _logging = setup_logging();"]
+#[doc = ""]
+#[doc = " tracing::info!(\"This message will be printed to stderr\");"]
+#[doc = " ```"]
 pub fn setup_logging() -> LoggingGuard {
     LoggingBuilder::new().build()
 }
 
-/// Sets up logging for the current thread and uses the passed filter to filter the shown events.
-/// Useful for capturing the tracing output in a failing test.
-///
-/// # Examples
-/// ```
-/// use ruff_db::testing::setup_logging_with_filter;
-/// let _logging = setup_logging_with_filter("ty_module_resolver::resolver");
-/// ```
-///
-/// # Filter
-/// See [`tracing_subscriber::EnvFilter`] for the `filter`'s syntax.
-///
+#[doc = " Sets up logging for the current thread and uses the passed filter to filter the shown events."]
+#[doc = " Useful for capturing the tracing output in a failing test."]
+#[doc = ""]
+#[doc = " # Examples"]
+#[doc = " ```"]
+#[doc = " use ruff_db::testing::setup_logging_with_filter;"]
+#[doc = " let _logging = setup_logging_with_filter(\"ty_module_resolver::resolver\");"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " # Filter"]
+#[doc = " See [`tracing_subscriber::EnvFilter`] for the `filter`'s syntax."]
+#[doc = ""]
 pub fn setup_logging_with_filter(filter: &str) -> Option<LoggingGuard> {
     LoggingBuilder::with_filter(filter).map(LoggingBuilder::build)
 }

@@ -8,43 +8,43 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::pylint::helpers::is_known_dunder_method;
 
-/// ## What it does
-/// Checks for dunder methods that have no special meaning in Python 3.
-///
-/// ## Why is this bad?
-/// Misspelled or no longer supported dunder name methods may cause your code to not function
-/// as expected.
-///
-/// Since dunder methods are associated with customizing the behavior
-/// of a class in Python, introducing a dunder method such as `__foo__`
-/// that diverges from standard Python dunder methods could potentially
-/// confuse someone reading the code.
-///
-/// This rule will detect all methods starting and ending with at least
-/// one underscore (e.g., `_str_`), but ignores known dunder methods (like
-/// `__init__`), as well as methods that are marked with [`@override`][override].
-///
-/// Additional dunder methods names can be allowed via the
-/// [`lint.pylint.allow-dunder-method-names`] setting.
-///
-/// ## Example
-///
-/// ```python
-/// class Foo:
-///     def __init_(self): ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// class Foo:
-///     def __init__(self): ...
-/// ```
-///
-/// ## Options
-/// - `lint.pylint.allow-dunder-method-names`
-///
-/// [override]: https://docs.python.org/3/library/typing.html#typing.override
+#[doc = r#"## What it does
+Checks for dunder methods that have no special meaning in Python 3.
+
+## Why is this bad?
+Misspelled or no longer supported dunder name methods may cause your code to not function
+as expected.
+
+Since dunder methods are associated with customizing the behavior
+of a class in Python, introducing a dunder method such as `__foo__`
+that diverges from standard Python dunder methods could potentially
+confuse someone reading the code.
+
+This rule will detect all methods starting and ending with at least
+one underscore (e.g., `_str_`), but ignores known dunder methods (like
+`__init__`), as well as methods that are marked with [`@override`][override].
+
+Additional dunder methods names can be allowed via the
+[`lint.pylint.allow-dunder-method-names`] setting.
+
+## Example
+
+```python
+class Foo:
+    def __init_(self): ...
+```
+
+Use instead:
+
+```python
+class Foo:
+    def __init__(self): ...
+```
+
+## Options
+- `lint.pylint.allow-dunder-method-names`
+
+[override]: https://docs.python.org/3/library/typing.html#typing.override"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.0.285", category = Category::Pedantic)]
 pub(crate) struct BadDunderMethodName {
@@ -59,7 +59,6 @@ impl Violation for BadDunderMethodName {
     }
 }
 
-/// PLW3201
 pub(crate) fn bad_dunder_method_name(checker: &Checker, method: &ast::StmtFunctionDef) {
     if checker.source_type.is_stub() {
         return;

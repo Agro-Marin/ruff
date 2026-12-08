@@ -25,7 +25,6 @@ pub struct Program<'db> {
 impl get_size2::GetSize for Program<'_> {}
 
 impl<'db> Program<'db> {
-    /// Creates a program from settings whose search roots have already been registered.
     pub fn from_settings(db: &'db dyn Db, settings: &ProgramSettings) -> Self {
         let ProgramSettings {
             python_version,
@@ -61,8 +60,6 @@ pub struct ProgramSettings {
     pub python_version: PythonVersionWithSource,
     pub python_platform: PythonPlatform,
     pub search_paths: SearchPaths,
-    /// The resolved Python environment. Queries must use this instead of resolving the environment
-    /// again, so that changes invalidate their cached results.
     pub python_environment: Result<Option<PythonEnvironment>, PythonEnvironmentError>,
 }
 
@@ -76,7 +73,6 @@ impl ProgramSettings {
         }
     }
 
-    /// The selected environment, or the last usable one if resolution failed.
     pub fn last_usable_python_environment(&self) -> Option<&PythonEnvironment> {
         match &self.python_environment {
             Ok(environment) => environment.as_ref(),
@@ -84,9 +80,6 @@ impl ProgramSettings {
         }
     }
 
-    /// The root of the resolved virtual environment, for watching `pyvenv.cfg` and directory changes.
-    /// System installations are unlikely to be recreated, and watching a prefix such as `/usr`
-    /// recursively would be expensive.
     pub fn virtual_environment(&self) -> Option<&SystemPath> {
         self.last_usable_python_environment()
             .filter(|environment| environment.is_virtual())
@@ -94,7 +87,6 @@ impl ProgramSettings {
     }
 }
 
-/// A failed environment selection that retains the previous environment for watching and recovery.
 #[derive(Clone, Debug, Eq, PartialEq, get_size2::GetSize)]
 pub struct PythonEnvironmentError {
     pub message: Box<str>,

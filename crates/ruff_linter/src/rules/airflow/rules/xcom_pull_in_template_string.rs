@@ -10,45 +10,45 @@ use crate::codes::Category;
 use crate::rules::airflow::helpers::is_airflow_builtin_or_provider;
 use crate::{FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for Airflow operator keyword arguments that use a Jinja template
-/// string containing a single `xcom_pull` call to retrieve another task's
-/// output.
-///
-/// ## Why is this bad?
-/// Using `{{ ti.xcom_pull(task_ids='some_task') }}` as a string template to
-/// access the output of an upstream task is less readable and more
-/// error-prone than using the `.output` attribute on the task object
-/// directly. The `.output` attribute provides better IDE support and makes
-/// task dependencies more explicit.
-///
-/// ## Example
-/// ```python
-/// from airflow.operators.python import PythonOperator
-///
-///
-/// task_1 = PythonOperator(task_id="task_1", python_callable=my_func)
-/// task_2 = PythonOperator(
-///     task_id="task_2",
-///     op_args="{{ ti.xcom_pull(task_ids='task_1') }}",
-/// )
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from airflow.operators.python import PythonOperator
-///
-///
-/// task_1 = PythonOperator(task_id="task_1", python_callable=my_func)
-/// task_2 = PythonOperator(
-///     task_id="task_2",
-///     op_args=task_1.output,
-/// )
-/// ```
-///
-/// ## Fix safety
-/// The fix is always unsafe because the variable in scope that matches the
-/// task ID may not be the Airflow task object that produced the `XCom` value.
+#[doc = r#"## What it does
+Checks for Airflow operator keyword arguments that use a Jinja template
+string containing a single `xcom_pull` call to retrieve another task's
+output.
+
+## Why is this bad?
+Using `{{ ti.xcom_pull(task_ids='some_task') }}` as a string template to
+access the output of an upstream task is less readable and more
+error-prone than using the `.output` attribute on the task object
+directly. The `.output` attribute provides better IDE support and makes
+task dependencies more explicit.
+
+## Example
+```python
+from airflow.operators.python import PythonOperator
+
+
+task_1 = PythonOperator(task_id="task_1", python_callable=my_func)
+task_2 = PythonOperator(
+    task_id="task_2",
+    op_args="{{ ti.xcom_pull(task_ids='task_1') }}",
+)
+```
+
+Use instead:
+```python
+from airflow.operators.python import PythonOperator
+
+
+task_1 = PythonOperator(task_id="task_1", python_callable=my_func)
+task_2 = PythonOperator(
+    task_id="task_2",
+    op_args=task_1.output,
+)
+```
+
+## Fix safety
+The fix is always unsafe because the variable in scope that matches the
+task ID may not be the Airflow task object that produced the `XCom` value."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.15.11", category = Category::Complexity)]
 pub(crate) struct AirflowXcomPullInTemplateString {
@@ -72,7 +72,6 @@ impl Violation for AirflowXcomPullInTemplateString {
     }
 }
 
-/// AIR201
 pub(crate) fn xcom_pull_in_template_string(checker: &Checker, call: &ast::ExprCall) {
     if !checker.semantic().seen_module(Modules::AIRFLOW) {
         return;
@@ -123,14 +122,6 @@ pub(crate) fn xcom_pull_in_template_string(checker: &Checker, call: &ast::ExprCa
     }
 }
 
-/// Parse a Jinja template string to extract a single `xcom_pull` task ID.
-///
-/// Returns the task ID if the entire string is a single `{{ ti.xcom_pull(task_ids='...') }}`
-/// or `{{ task_instance.xcom_pull(task_ids='...') }}` template. The `task_ids` value may also
-/// be wrapped in a list or tuple (e.g. `task_ids=['...']`), and an optional
-/// `key='return_value'` argument is allowed in either order (since it is the
-/// default). Returns `None` if the string contains other content, multiple
-/// task IDs, or non-default keyword arguments.
 fn parse_xcom_pull_template(s: &str) -> Option<String> {
     let mut cursor = Cursor::new(s);
     eat_whitespace(&mut cursor);
@@ -240,11 +231,6 @@ fn parse_identifier<'a>(cursor: &mut Cursor<'a>) -> Option<&'a str> {
     Some(&source[..len])
 }
 
-/// Parse a quoted string delimited by single or double quotes.
-///
-/// Returns `None` if the string contains escape sequences (e.g. `\'`),
-/// since Jinja supports them and correctly handling escaped content is
-/// out of scope for this rule.
 fn parse_quoted_string<'a>(cursor: &mut Cursor<'a>) -> Option<&'a str> {
     let quote_char = if cursor.eat_char('\'') {
         '\''
@@ -266,8 +252,6 @@ fn parse_quoted_string<'a>(cursor: &mut Cursor<'a>) -> Option<&'a str> {
     Some(value)
 }
 
-/// Parse a task ID value, which may be a plain quoted string or wrapped in
-/// a single-element list or tuple: `'task'`, `['task']`, `('task',)`.
 fn parse_task_id_value<'a>(cursor: &mut Cursor<'a>) -> Option<&'a str> {
     let closing_bracket = if cursor.eat_char('[') {
         eat_whitespace(cursor);

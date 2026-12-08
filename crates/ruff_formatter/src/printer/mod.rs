@@ -30,7 +30,6 @@ mod printer_options;
 mod queue;
 mod stack;
 
-/// Prints the format elements into a string
 #[derive(Debug, Default)]
 pub struct Printer<'a> {
     options: PrinterOptions,
@@ -47,13 +46,10 @@ impl<'a> Printer<'a> {
         }
     }
 
-    /// Prints the passed in element as well as all its content
     pub(crate) fn print(self, document: &'a Document) -> PrintResult<Printed> {
         self.print_with_indent(document, 0)
     }
 
-    /// Prints the passed in element as well as all its content,
-    /// starting at the specified indentation level
     #[tracing::instrument(level = "debug", name = "Printer::print", skip_all)]
     pub(crate) fn print_with_indent(
         mut self,
@@ -86,7 +82,6 @@ impl<'a> Printer<'a> {
         ))
     }
 
-    /// Prints a single element and push the following elements to queue
     #[inline(always)]
     fn print_element(
         &mut self,
@@ -585,25 +580,6 @@ impl<'a> Printer<'a> {
         }
     }
 
-    /// Tries to fit as much content as possible on a single line.
-    ///
-    /// `Fill` is a sequence of *item*, *separator*, *item*, *separator*, *item*, ... entries.
-    /// The goal is to fit as many items (with their separators) on a single line as possible and
-    /// first expand the *separator* if the content exceeds the print width and only fallback to expanding
-    /// the *item*s if the *item* or the *item* and the expanded *separator* don't fit on the line.
-    ///
-    /// The implementation handles the following 5 cases:
-    ///
-    /// - The *item*, *separator*, and the *next item* fit on the same line.
-    ///   Print the *item* and *separator* in flat mode.
-    /// - The *item* and *separator* fit on the line but there's not enough space for the *next item*.
-    ///   Print the *item* in flat mode and the *separator* in expanded mode.
-    /// - The *item* fits on the line but the *separator* does not in flat mode.
-    ///   Print the *item* in flat mode and the *separator* in expanded mode.
-    /// - The *item* fits on the line but the *separator* does not in flat **NOR** expanded mode.
-    ///   Print the *item* and *separator* in expanded mode.
-    /// - The *item* does not fit on the line.
-    ///   Print the *item* and *separator* in expanded mode.
     fn print_fill_entries(
         &mut self,
         queue: &mut PrintQueue<'a>,
@@ -708,7 +684,6 @@ impl<'a> Printer<'a> {
         }
     }
 
-    /// Semantic alias for [`Self::print_entry`] for fill items.
     fn print_fill_item(
         &mut self,
         queue: &mut PrintQueue<'a>,
@@ -718,7 +693,6 @@ impl<'a> Printer<'a> {
         self.print_entry(queue, stack, args, TagKind::Entry)
     }
 
-    /// Semantic alias for [`Self::print_entry`] for fill separators.
     fn print_fill_separator(
         &mut self,
         queue: &mut PrintQueue<'a>,
@@ -728,10 +702,6 @@ impl<'a> Printer<'a> {
         self.print_entry(queue, stack, args, TagKind::Entry)
     }
 
-    /// Fully print an element (print the element itself and all its descendants)
-    ///
-    /// Unlike [`print_element`], this function ensures the entire element has
-    /// been printed when it returns and the queue is back to its original state
     fn print_entry(
         &mut self,
         queue: &mut PrintQueue<'a>,
@@ -802,49 +772,31 @@ impl<'a> Printer<'a> {
 
 #[derive(Copy, Clone, Debug)]
 enum FillPairLayout {
-    /// The item, separator, and next item fit. Print the first item and the separator in flat mode.
     Flat,
 
-    /// The item and separator fit but the next element does not. Print the item in flat mode and
-    /// the separator in expanded mode.
     ItemFlatSeparatorExpanded,
 
-    /// The item does not fit. Print the item and any potential separator in expanded mode.
     Expanded,
 
-    /// The item fits but the separator does not in flat mode. If the separator fits in expanded mode then
-    /// print the item in flat and the separator in expanded mode, otherwise print both in expanded mode.
     ItemMaybeFlat,
 }
 
-/// Printer state that is global to all elements.
-/// Stores the result of the print operation (buffer and mappings) and at what
-/// position the printer currently is.
 #[derive(Default, Debug)]
 struct PrinterState<'a> {
-    /// The formatted output.
     buffer: String,
 
-    /// The source markers that map source positions to formatted positions.
     source_markers: Vec<SourceMarker>,
 
-    /// The next source position that should be flushed when writing the next text.
     pending_source_position: Option<TextSize>,
 
-    /// The current indentation that should be written before the next text.
     pending_indent: Indentation,
 
-    /// Caches if the code up to the next newline has been measured to fit on a single line.
-    /// This is used to avoid re-measuring the same content multiple times.
     measured_group_fits: bool,
 
-    /// The offset at which the current line in `buffer` starts.
     line_start: usize,
 
-    /// The accumulated unicode-width of all characters on the current line.
     line_width: u32,
 
-    /// The line suffixes that should be printed at the end of the line.
     line_suffixes: LineSuffixes<'a>,
     verbatim_markers: Vec<TextRange>,
     group_modes: GroupModes,
@@ -861,8 +813,6 @@ impl PrinterState<'_> {
     }
 }
 
-/// Tracks the mode in which groups with ids are printed. Stores the groups at `group.id()` index.
-/// This is based on the assumption that the group ids for a single document are dense.
 #[derive(Debug, Default)]
 struct GroupModes(Vec<Option<PrintMode>>);
 
@@ -891,10 +841,8 @@ impl GroupModes {
 
 #[derive(Copy, Clone, Eq, PartialEq, Debug)]
 enum Indentation {
-    /// Indent the content by `count` levels by using the indentation sequence specified by the printer options.
     Level(u16),
 
-    /// Indent the content by n-`level`s using the indentation sequence specified by the printer options and `align` spaces.
     Align { level: u16, align: NonZeroU8 },
 }
 
@@ -903,12 +851,10 @@ impl Indentation {
         matches!(self, Indentation::Level(0))
     }
 
-    /// Creates a new indentation level with a zero-indent.
     const fn new() -> Self {
         Indentation::Level(0)
     }
 
-    /// Returns the indentation level
     fn level(self) -> u16 {
         match self {
             Indentation::Level(count) => count,
@@ -916,7 +862,6 @@ impl Indentation {
         }
     }
 
-    /// Returns the number of trailing align spaces or 0 if none
     fn align(self) -> u8 {
         match self {
             Indentation::Level(_) => 0,
@@ -924,12 +869,6 @@ impl Indentation {
         }
     }
 
-    /// Increments the level by one.
-    ///
-    /// The behaviour depends on the [`indent_style`][IndentStyle] if this is an [`Indent::Align`]:
-    /// - **Tabs**: `align` is converted into an indent. This results in `level` increasing by two: once for the align, once for the level increment
-    /// - **Spaces**: Increments the `level` by one and keeps the `align` unchanged.
-    ///   Keeps any  the current value is [`Indent::Align`] and increments the level by one.
     fn increment_level(self, indent_style: IndentStyle) -> Self {
         match self {
             Indentation::Level(count) => Indentation::Level(count + 1),
@@ -946,11 +885,6 @@ impl Indentation {
         }
     }
 
-    /// Decrements the indent by one by:
-    /// - Reducing the level by one if this is [`Indent::Level`]
-    /// - Removing the `align` if this is [`Indent::Align`]
-    ///
-    /// No-op if the level is already zero.
     fn decrement(self) -> Self {
         match self {
             Indentation::Level(level) => Indentation::Level(level.saturating_sub(1)),
@@ -958,9 +892,6 @@ impl Indentation {
         }
     }
 
-    /// Adds an `align` of `count` spaces to the current indentation.
-    ///
-    /// It increments the `level` value if the current value is [`Indent::IndentAlign`].
     fn set_align(self, count: NonZeroU8) -> Self {
         match self {
             Indentation::Level(indent_count) => Indentation::Align {
@@ -990,7 +921,6 @@ struct FitsMeasurer<'a, 'print> {
     printer: &'print mut Printer<'a>,
     must_be_flat: bool,
 
-    /// Bomb that enforces that finish is explicitly called to restore the `fits_stack` and `fits_queue` vectors.
     bomb: DebugDropBomb,
 }
 
@@ -1036,8 +966,6 @@ impl<'a, 'print> FitsMeasurer<'a, 'print> {
         }
     }
 
-    /// Tests if it's possible to print the content of the queue up to the first hard line break
-    /// or the end of the document on a single line without exceeding the line width.
     fn fits<P>(&mut self, predicate: &mut P) -> PrintResult<bool>
     where
         P: FitsEndPredicate,
@@ -1061,27 +989,14 @@ impl<'a, 'print> FitsMeasurer<'a, 'print> {
         Ok(true)
     }
 
-    /// Tests if the content of a `Fill` item fits in [`PrintMode::Flat`].
-    ///
-    /// Returns `Err` if the top element of the queue is not a [`Tag::StartEntry`]
-    /// or if the document has any mismatching start/end tags.
     fn fill_item_fits(&mut self) -> PrintResult<bool> {
         self.fill_entry_fits(PrintMode::Flat)
     }
 
-    /// Tests if the content of a `Fill` separator fits with `mode`.
-    ///
-    /// Returns `Err` if the top element of the queue is not a [`Tag::StartEntry`]
-    /// or if the document has any mismatching start/end tags.
     fn fill_separator_fits(&mut self, mode: PrintMode) -> PrintResult<bool> {
         self.fill_entry_fits(mode)
     }
 
-    /// Tests if the elements between the [`Tag::StartEntry`] and [`Tag::EndEntry`]
-    /// of a fill item or separator fits with `mode`.
-    ///
-    /// Returns `Err` if the queue isn't positioned at a [`Tag::StartEntry`] or if
-    /// the matching [`Tag::EndEntry`] is missing.
     fn fill_entry_fits(&mut self, mode: PrintMode) -> PrintResult<bool> {
         let start_entry = self.queue.top();
 
@@ -1101,7 +1016,6 @@ impl<'a, 'print> FitsMeasurer<'a, 'print> {
         Ok(fits)
     }
 
-    /// Tests if the passed element fits on the current line or not.
     #[inline(always)]
     fn fits_element(&mut self, element: &'a FormatElement) -> PrintResult<Fits> {
         #[allow(clippy::enum_glob_use)]
@@ -1534,7 +1448,6 @@ impl From<bool> for Fits {
     }
 }
 
-/// State used when measuring if a group fits on a single line
 #[derive(Debug)]
 struct FitsState {
     pending_indent: Indentation,
@@ -1544,22 +1457,14 @@ struct FitsState {
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 enum MeasureMode {
-    /// The content fits if a hard line break or soft line break in [`PrintMode::Expanded`] is seen
-    /// before exceeding the configured print width.
-    /// Returns
     FirstLine,
 
-    /// The content only fits if none of the lines exceed the print width. Lines are terminated by either
-    /// a hard line break or a soft line break in [`PrintMode::Expanded`].
     AllLines,
 
-    /// Measures all lines and allows lines to exceed the configured line width. Useful when it only matters
-    /// whether the content *before* and *after* fits.
     AllLinesAllowTextOverflow,
 }
 
 impl MeasureMode {
-    /// Returns `true` if this mode allows text exceeding the configured line width.
     const fn allows_text_overflow(self) -> bool {
         matches!(self, MeasureMode::AllLinesAllowTextOverflow)
     }
@@ -1576,9 +1481,7 @@ impl From<BestFittingMode> for MeasureMode {
 
 #[derive(Copy, Clone, Debug)]
 enum Text<'a> {
-    /// ASCII only text that contains no line breaks or tab characters.
     Token(&'a str),
-    /// Arbitrary text. May contain `\n` line breaks, tab characters, or unicode characters.
     Text {
         text: &'a str,
         text_width: TextWidth,

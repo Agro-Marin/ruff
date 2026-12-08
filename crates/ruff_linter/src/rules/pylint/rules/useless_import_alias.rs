@@ -7,40 +7,40 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for import aliases that do not rename the original package.
-/// This rule does not apply in `__init__.py` files.
-///
-/// ## Why is this bad?
-/// The import alias is redundant and should be removed to avoid confusion.
-///
-/// ## Fix safety
-/// This fix is marked as always unsafe because the user may be intentionally
-/// re-exporting the import. While statements like `import numpy as numpy`
-/// appear redundant, they can have semantic meaning in certain contexts.
-///
-/// ## Example
-/// ```python
-/// import numpy as numpy
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import numpy as np
-/// ```
-///
-/// or
-///
-/// ```python
-/// import numpy
-/// ```
-///
-/// ## Options
-///
-/// The rule will emit a diagnostic but not a fix if the import is required by the `isort`
-/// configuration option:
-///
-/// - `lint.isort.required-imports`
+#[doc = r#"## What it does
+Checks for import aliases that do not rename the original package.
+This rule does not apply in `__init__.py` files.
+
+## Why is this bad?
+The import alias is redundant and should be removed to avoid confusion.
+
+## Fix safety
+This fix is marked as always unsafe because the user may be intentionally
+re-exporting the import. While statements like `import numpy as numpy`
+appear redundant, they can have semantic meaning in certain contexts.
+
+## Example
+```python
+import numpy as numpy
+```
+
+Use instead:
+```python
+import numpy as np
+```
+
+or
+
+```python
+import numpy
+```
+
+## Options
+
+The rule will emit a diagnostic but not a fix if the import is required by the `isort`
+configuration option:
+
+- `lint.isort.required-imports`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.156", category = Category::Complexity)]
 pub(crate) struct UselessImportAlias {
@@ -68,7 +68,6 @@ impl Violation for UselessImportAlias {
     }
 }
 
-/// PLC0414
 pub(crate) fn useless_import_alias(checker: &Checker, alias: &Alias) {
     let Some(asname) = &alias.asname else {
         return;
@@ -99,7 +98,6 @@ pub(crate) fn useless_import_alias(checker: &Checker, alias: &Alias) {
     }
 }
 
-/// PLC0414
 pub(crate) fn useless_import_from_alias(
     checker: &Checker,
     alias: &Alias,

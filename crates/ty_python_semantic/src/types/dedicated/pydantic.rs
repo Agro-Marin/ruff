@@ -34,12 +34,10 @@ use crate::types::{
     definition_expression_type_in_scope,
 };
 
-/// Pydantic treats underscore-prefixed annotations as private instance attributes.
 pub(in crate::types) fn is_private_attribute(name: &str) -> bool {
     name.starts_with('_')
 }
 
-/// Metadata that controls Pydantic-specific model synthesis.
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 pub(crate) struct ModelMetadata<'db> {
     #[returns(deref)]
@@ -130,14 +128,14 @@ impl<'db> ModelMetadata<'db> {
     }
 }
 
-/// Pydantic-specific metadata resolved from a field's annotation (via `Annotation`)
-/// and right-hand side `Field(...)` specifier.
-///
-/// For example:
-/// ```py
-/// class Model(BaseModel):
-///     value: Annotated[int, Strict()] = Field(default=0)
-/// ```
+#[doc = " Pydantic-specific metadata resolved from a field's annotation (via `Annotation`)"]
+#[doc = " and right-hand side `Field(...)` specifier."]
+#[doc = ""]
+#[doc = " For example:"]
+#[doc = " ```py"]
+#[doc = " class Model(BaseModel):"]
+#[doc = "     value: Annotated[int, Strict()] = Field(default=0)"]
+#[doc = " ```"]
 pub(in crate::types) struct FieldMetadata<'db> {
     pub(in crate::types) default_ty: Option<Type<'db>>,
     pub(in crate::types) init: bool,
@@ -159,12 +157,6 @@ impl Default for FieldMetadata<'_> {
 }
 
 impl<'db> FieldMetadata<'db> {
-    /// Collect Pydantic field metadata from the right-hand side of a field's assignment.
-    ///
-    /// For example, collect the default value and alias from the following field assignment:
-    /// ```py
-    /// field: int = Field(default=0, alias="field_alias")
-    /// ```
     fn collect_from_rhs_type(&mut self, db: &'db dyn Db, rhs_type: Option<Type<'db>>) {
         match rhs_type {
             Some(Type::KnownInstance(KnownInstanceType::Field(field))) => {
@@ -175,18 +167,6 @@ impl<'db> FieldMetadata<'db> {
         }
     }
 
-    /// Collect Pydantic field metadata from a field's annotation.
-    ///
-    /// For example, collect the strictness metadata from the following field annotation:
-    /// ```py
-    /// field: Annotated[int, Strict()]
-    /// ```
-    ///
-    /// This method also handles the case where the annotation is an alias to an `Annotated` type, such as:
-    /// ```py
-    /// field: StrictInt
-    /// ```
-    /// where `StrictInt` is defined as `StrictInt = Annotated[int, Strict()]`.
     fn collect_from_annotation(
         &mut self,
         db: &'db dyn Db,
@@ -275,7 +255,6 @@ impl<'db> FieldMetadata<'db> {
         self.collect_from_annotated(db, origin, value, specialization);
     }
 
-    /// Collect Pydantic field metadata from the `Annotated` part of a field's annotation.
     fn collect_from_annotated(
         &mut self,
         db: &'db dyn Db,
@@ -416,8 +395,6 @@ struct ScopedDefinition<'db> {
     scope: ScopeId<'db>,
 }
 
-/// Look up an `Annotated` argument in the scope of the field or type alias that defines it.
-/// Expressions parsed from a quoted annotation have no scope in the semantic index.
 fn field_expression_type<'db>(
     db: &'db dyn Db,
     definition: ScopedDefinition<'db>,
@@ -433,7 +410,6 @@ fn type_alias_strictness<'db>(db: &'db dyn Db, definition: Definition<'db>) -> C
     metadata.strict
 }
 
-/// Resolve a Pydantic field's metadata from its annotation and right-hand side.
 pub(in crate::types) fn field_metadata<'db>(
     db: &'db dyn Db,
     definition: Option<Definition<'db>>,
@@ -456,21 +432,12 @@ pub(in crate::types) fn field_metadata<'db>(
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, get_size2::GetSize)]
 pub(crate) struct ModelConfig {
-    /// The `extra` configuration controls whether the synthesized constructor accepts keyword
-    /// arguments that do not correspond to declared model fields.
     extra: Option<ExtraBehavior>,
-    /// The `strict` configuration controls whether constructor parameters accept values that
-    /// Pydantic can coerce to the declared field type.
     strict: ConfigBoolean,
-    /// Whether model fields can be populated from attributes on arbitrary objects.
     from_attributes: ConfigBoolean,
-    /// Whether assignments to fields on model instances are forbidden.
     frozen: ConfigBoolean,
-    /// Whether fields with aliases can be initialized by their alias.
     validate_by_alias: ConfigBoolean,
-    /// Whether fields with aliases can be initialized by their field name.
     validate_by_name: ConfigBoolean,
-    /// The deprecated setting that enables validation by both alias and field name.
     populate_by_name: ConfigBoolean,
 }
 
@@ -487,7 +454,6 @@ impl ModelConfig {
         }
     }
 
-    /// Merge `other` into this config, with values from `other` taking precedence.
     fn merge(&mut self, other: Self) {
         self.extra = other.extra.or(self.extra);
         self.strict = other.strict.or(self.strict);
@@ -498,7 +464,6 @@ impl ModelConfig {
         self.populate_by_name = other.populate_by_name.or(self.populate_by_name);
     }
 
-    /// Resolve compatibility behavior after inherited and local configuration has been merged.
     fn validation_config(self) -> (ConfigBoolean, ConfigBoolean) {
         let mut validate_by_alias = self.validate_by_alias;
         let mut validate_by_name = self.validate_by_name;
@@ -537,14 +502,10 @@ impl ExtraBehavior {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, get_size2::GetSize)]
 pub enum ConfigBoolean {
-    /// No value was specified at this precedence level, so a lower-precedence value can apply.
     #[default]
     Unspecified,
-    /// The setting was explicitly disabled.
     Disabled,
-    /// The setting was explicitly enabled.
     Enabled,
-    /// A value was specified, but it could not be resolved statically.
     Unknown,
 }
 
@@ -569,7 +530,6 @@ impl ConfigBoolean {
         if self.is_unspecified() { other } else { self }
     }
 
-    /// Resolve a boolean configuration value from its inferred type.
     pub(in crate::types) fn from_type(value: Type<'_>) -> Self {
         if value == Type::bool_literal(true) {
             Self::Enabled
@@ -580,9 +540,6 @@ impl ConfigBoolean {
         }
     }
 
-    /// Resolve this value to a boolean, using `default` when it is unspecified.
-    ///
-    /// An unknown value resolves to `true`.
     const fn enabled_or(self, default: bool) -> bool {
         match self {
             Self::Unspecified => default,
@@ -609,7 +566,6 @@ pub(in crate::types) fn is_model<'db>(db: &'db dyn Db, class: StaticClassLiteral
         .any(|base| base.is_known(db, KnownClass::PydanticBaseModel))
 }
 
-/// How a Pydantic model handles attribute assignments.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::types) enum SetAttrBehavior {
     Frozen,
@@ -617,7 +573,6 @@ pub(in crate::types) enum SetAttrBehavior {
     CustomSetAttr,
 }
 
-/// Return the model's assignment behavior for `attribute`, or `None` if it cannot be determined.
 pub(in crate::types) fn setattr_behavior(
     db: &dyn Db,
     env: &ProgramEnvironment<'_>,
@@ -649,8 +604,6 @@ pub(in crate::types) fn setattr_behavior(
     })
 }
 
-/// Check whether attribute assignments use Pydantic's setter. Return `None` if the MRO does not
-/// resolve to a known setter.
 pub(in crate::types) fn uses_base_model_setattr<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -675,10 +628,6 @@ pub(in crate::types) fn uses_base_model_setattr<'db>(
     None
 }
 
-/// Return whether a field specifier's `default` argument provides a default value.
-///
-/// Pydantic's `Field(...)` uses the ellipsis as a required-field sentinel, so it does not provide
-/// a default value.
 pub(in crate::types) fn field_provides_default(
     db: &dyn Db,
     function: FunctionType<'_>,
@@ -688,10 +637,6 @@ pub(in crate::types) fn field_provides_default(
         || !function.is_known(db, KnownFunction::PydanticField)
 }
 
-/// Return `true` if fields in `class` are keyword-only constructor parameters.
-///
-/// Pydantic model fields are generally keyword-only, but a root model's `root` field can also be
-/// passed positionally.
 pub(in crate::types) fn constructor_fields_are_keyword_only(
     db: &dyn Db,
     class: StaticClassLiteral<'_>,
@@ -707,10 +652,6 @@ fn is_root_model<'db>(db: &'db dyn Db, class: StaticClassLiteral<'db>) -> bool {
         .any(|base| base.is_known(db, KnownClass::PydanticRootModel))
 }
 
-/// Return `true` if fields are optional constructor parameters for `class`.
-///
-/// A settings model can populate any field from environment variables or another configured
-/// settings source, so no field value is necessarily required at the call site.
 pub(in crate::types) fn constructor_fields_are_optional(
     db: &dyn Db,
     class: StaticClassLiteral<'_>,
@@ -721,11 +662,6 @@ pub(in crate::types) fn constructor_fields_are_optional(
         .any(|base| base.is_known(db, KnownClass::PydanticBaseSettings))
 }
 
-/// Add the specialized constructor parameters accepted by a settings model.
-///
-/// Pydantic settings models accept underscore-prefixed parameters that override values from
-/// `model_config` for a single instantiation. These parameters are defined on
-/// `BaseSettings.__init__`, so we reuse them instead of duplicating their names and types.
 pub(in crate::types) fn extend_settings_constructor_parameters<'db>(
     db: &'db dyn Db,
     class: StaticClassLiteral<'db>,
@@ -995,7 +931,6 @@ fn class_keyword_config(db: &dyn Db, class: StaticClassLiteral<'_>) -> ModelConf
     }
 }
 
-/// Return the input type accepted by a Pydantic field's synthesized constructor parameter.
 pub(in crate::types) fn constructor_parameter_type<'db>(
     db: &'db dyn Db,
     class: StaticClassLiteral<'db>,
@@ -1018,11 +953,6 @@ pub(in crate::types) fn constructor_parameter_type<'db>(
     lax_input_type(db, &env, field_type)
 }
 
-/// Return whether `field_name` has a Pydantic field validator that receives the raw input.
-///
-/// A before validator can transform arbitrary values before Pydantic validates them against the
-/// declared field type, while a plain validator bypasses that validation entirely. We therefore
-/// cannot derive a useful input type from the field annotation alone.
 #[salsa::tracked(returns(copy), heap_size=ruff_memory_usage::heap_size)]
 pub(in crate::types) fn has_before_or_plain_field_validator<'db>(
     db: &'db dyn Db,
@@ -1116,7 +1046,6 @@ fn function_has_before_or_plain_field_validator<'db>(
     })
 }
 
-/// Return the documented Python input type accepted by Pydantic for `field_type` in lax mode.
 fn lax_input_type<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1284,11 +1213,6 @@ fn lax_input_type_impl<'db>(
     lax_alias(db, env, alias)
 }
 
-/// Return the input type accepted for a Pydantic root model field.
-///
-/// This builds a union of the root model instance and its transformed raw root type. For example,
-/// a field annotated with an `IntList` derived from `RootModel[list[int]]` accepts both an
-/// `IntList` instance and an `Iterable[LaxInt]`.
 fn root_model_input_type<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1326,11 +1250,6 @@ fn root_model_input_type<'db>(
     ))
 }
 
-/// Return the input type accepted for an ordinary Pydantic model field.
-///
-/// By default, Pydantic accepts either an instance of the model or a mapping of string keys to
-/// input values. Other custom validators can accept additional input types, which are not modeled
-/// here.
 fn model_input_type<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1361,7 +1280,6 @@ fn model_input_type<'db>(
     ))
 }
 
-/// Return the known module, name, and class literal for an instance's nominal class.
 fn instance_symbol<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1372,7 +1290,6 @@ fn instance_symbol<'db>(
     Some((module, class.name(db).as_str(), class))
 }
 
-/// Return a lax-input alias like `LaxInt` from `ty_extensions.pydantic`.
 fn lax_alias<'db>(db: &'db dyn Db, env: &ProgramEnvironment<'db>, name: &str) -> Type<'db> {
     match known_module_symbol(db, env, KnownModule::TyExtensionsPydantic, name)
         .place
@@ -1387,17 +1304,10 @@ fn lax_alias<'db>(db: &'db dyn Db, env: &ProgramEnvironment<'db>, name: &str) ->
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ModelInitBehavior {
-    /// The model inherits Pydantic's ordinary `BaseModel` initializer.
     BaseModel,
-    /// The model inherits `BaseSettings.__init__`, which accepts settings control parameters
-    /// such as `_env_file` as well as model fields. The model's `extra` configuration determines
-    /// whether other keyword arguments are stored, discarded, or rejected.
     BaseSettings,
-    /// The first custom initializer in the MRO accepts arbitrary keyword arguments.
     CustomVariadic,
-    /// The first custom initializer in the MRO has a fixed parameter list.
     CustomFixed,
-    /// The model has a specialized Pydantic initializer or no recognized initializer.
     Other,
 }
 
@@ -1440,11 +1350,6 @@ fn model_init_behavior(db: &dyn Db, class: StaticClassLiteral<'_>) -> ModelInitB
     ModelInitBehavior::Other
 }
 
-/// Return `true` if `class` should synthesize a field-derived constructor signature.
-///
-/// A fixed custom initializer on an intermediate base class controls the constructor accepted by
-/// its subclasses. A variadic custom initializer still allows Pydantic to validate field values
-/// passed via keyword arguments.
 pub(in crate::types) fn synthesizes_constructor_signature_from_fields(
     db: &dyn Db,
     class: StaticClassLiteral<'_>,
@@ -1452,7 +1357,6 @@ pub(in crate::types) fn synthesizes_constructor_signature_from_fields(
     model_init_behavior(db, class) != ModelInitBehavior::CustomFixed
 }
 
-/// Return `true` if `class` should accept extra keywords in its synthesized constructor.
 pub(in crate::types) fn model_init_accepts_extra(
     db: &dyn Db,
     class: StaticClassLiteral<'_>,
@@ -1467,7 +1371,6 @@ pub(in crate::types) fn model_init_accepts_extra(
         )
 }
 
-/// Return `true` if extra keywords passed to `class` are silently discarded by Pydantic.
 fn model_init_discards_extra(
     db: &dyn Db,
     class: StaticClassLiteral<'_>,
@@ -1480,7 +1383,6 @@ fn model_init_discards_extra(
         )
 }
 
-/// Report keyword arguments that the Pydantic model constructor silently discards.
 pub(in crate::types) fn report_discarded_extra_arguments<'db>(
     context: &InferContext<'db, '_>,
     class: ClassType<'db>,
@@ -1538,9 +1440,6 @@ pub(in crate::types) fn report_discarded_extra_arguments<'db>(
     }
 }
 
-/// Create the catch-all keyword parameter for a Pydantic model constructor.
-///
-/// Start with `extra` and append underscores until the name does not collide with a model field.
 pub(in crate::types) fn extra_parameter<'db>(parameters: &[Parameter<'db>]) -> Parameter<'db> {
     let mut name = String::from("extra");
 

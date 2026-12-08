@@ -2,29 +2,27 @@ use ruff_python_ast::{PySourceType, PythonVersion};
 
 use crate::{AsMode, Mode};
 
-/// Options for controlling how a source file is parsed.
-///
-/// You can construct a [`ParseOptions`] directly from a [`Mode`]:
-///
-/// ```
-/// use ruff_python_parser::{Mode, ParseOptions};
-///
-/// let options = ParseOptions::from(Mode::Module);
-/// ```
-///
-/// or from a [`PySourceType`]
-///
-/// ```
-/// use ruff_python_ast::PySourceType;
-/// use ruff_python_parser::ParseOptions;
-///
-/// let options = ParseOptions::from(PySourceType::Python);
-/// ```
+#[doc = " Options for controlling how a source file is parsed."]
+#[doc = ""]
+#[doc = " You can construct a [`ParseOptions`] directly from a [`Mode`]:"]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = " use ruff_python_parser::{Mode, ParseOptions};"]
+#[doc = ""]
+#[doc = " let options = ParseOptions::from(Mode::Module);"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " or from a [`PySourceType`]"]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = " use ruff_python_ast::PySourceType;"]
+#[doc = " use ruff_python_parser::ParseOptions;"]
+#[doc = ""]
+#[doc = " let options = ParseOptions::from(PySourceType::Python);"]
+#[doc = " ```"]
 #[derive(Clone, Debug)]
 pub struct ParseOptions {
-    /// Specify the mode in which the code will be parsed.
     pub(crate) mode: Mode,
-    /// Target version for detecting version-related syntax errors.
     pub(crate) target_version: PythonVersion,
 }
 

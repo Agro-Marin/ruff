@@ -9,39 +9,39 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{Applicability, Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for `itertools.starmap` calls where the second argument is a `zip` call.
-///
-/// ## Why is this bad?
-/// `zip`-ping iterables only to unpack them later from within `starmap` is unnecessary.
-/// For such cases, `map()` should be used instead.
-///
-/// ## Example
-///
-/// ```python
-/// from itertools import starmap
-///
-///
-/// starmap(func, zip(a, b))
-/// starmap(func, zip(a, b, strict=True))
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// map(func, a, b)
-/// map(func, a, b, strict=True)  # 3.14+
-/// ```
-///
-/// ## Fix safety
-///
-/// This rule's fix is marked as unsafe if the `starmap` or `zip` expressions contain comments that
-/// would be deleted by applying the fix. Otherwise, the fix can be applied safely.
-///
-/// ## Fix availability
-///
-/// This rule will emit a diagnostic but not suggest a fix if `map` has been shadowed from its
-/// builtin binding.
+#[doc = r#"## What it does
+Checks for `itertools.starmap` calls where the second argument is a `zip` call.
+
+## Why is this bad?
+`zip`-ping iterables only to unpack them later from within `starmap` is unnecessary.
+For such cases, `map()` should be used instead.
+
+## Example
+
+```python
+from itertools import starmap
+
+
+starmap(func, zip(a, b))
+starmap(func, zip(a, b, strict=True))
+```
+
+Use instead:
+
+```python
+map(func, a, b)
+map(func, a, b, strict=True)  # 3.14+
+```
+
+## Fix safety
+
+This rule's fix is marked as unsafe if the `starmap` or `zip` expressions contain comments that
+would be deleted by applying the fix. Otherwise, the fix can be applied safely.
+
+## Fix availability
+
+This rule will emit a diagnostic but not suggest a fix if `map` has been shadowed from its
+builtin binding."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.12.0", category = Category::Complexity)]
 pub(crate) struct StarmapZip;
@@ -59,7 +59,6 @@ impl Violation for StarmapZip {
     }
 }
 
-/// RUF058
 pub(crate) fn starmap_zip(checker: &Checker, call: &ExprCall, qualified_name: &QualifiedName) {
     let semantic = checker.semantic();
 
@@ -110,7 +109,6 @@ pub(crate) fn starmap_zip(checker: &Checker, call: &ExprCall, qualified_name: &Q
     }
 }
 
-/// Replace the `starmap` call with a call to the `map` builtin, if `map` has not been shadowed.
 fn replace_with_map(starmap: &ExprCall, zip: &ExprCall, checker: &Checker) -> Option<Fix> {
     if !checker.semantic().has_builtin_binding("map") {
         return None;

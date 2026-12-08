@@ -13,20 +13,20 @@ use crate::checkers::ast::Checker;
 use crate::codes::{Category, Rule};
 use crate::rules::odoo::helpers::{class_start, in_addon, is_test_path};
 
-/// ## What it does
-/// Checks for a call that dials out of Odoo directly (`requests`, `httpx`,
-/// `urllib`, `aiohttp`, `smtplib`, `paramiko`, `boto3`...), and for a class
-/// that subclasses a dialing client.
-///
-/// ## Why is this bad?
-/// A call through `env['ir.egress']` has its address checked, its connection
-/// pinned, every redirect checked again and its response capped; a direct dial
-/// has none of that. A configured vendor goes through integration's
-/// `get_api_client(env, code)`, an XML-RPC peer through
-/// `ir.egress.xmlrpc_proxy`. A dial no HTTP session can carry checks its host
-/// through `ir.egress.check_host` and connects through `netguard.dial`, as
-/// SMTP, IMAP and POP do: a subclass whose socket hook calls `netguard.dial` is
-/// pinned and not reported.
+#[doc = r#"## What it does
+Checks for a call that dials out of Odoo directly (`requests`, `httpx`,
+`urllib`, `aiohttp`, `smtplib`, `paramiko`, `boto3`...), and for a class
+that subclasses a dialing client.
+
+## Why is this bad?
+A call through `env['ir.egress']` has its address checked, its connection
+pinned, every redirect checked again and its response capped; a direct dial
+has none of that. A configured vendor goes through integration's
+`get_api_client(env, code)`, an XML-RPC peer through
+`ir.egress.xmlrpc_proxy`. A dial no HTTP session can carry checks its host
+through `ir.egress.check_host` and connects through `netguard.dial`, as
+SMTP, IMAP and POP do: a subclass whose socket hook calls `netguard.dial` is
+pinned and not reported."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Security)]
 pub(crate) struct RawEgress {
@@ -51,14 +51,14 @@ impl Violation for RawEgress {
     }
 }
 
-/// ## What it does
-/// Checks for a secret (a key whose name holds `KEY`, `TOKEN`, `SECRET`,
-/// `PASSW` or `CREDENTIAL`) written into `os.environ`.
-///
-/// ## Why is this bad?
-/// `os.environ` belongs to the whole worker: every later subprocess and every
-/// other company's work inherits it. The child process takes the secret in its
-/// own `env=` mapping.
+#[doc = r#"## What it does
+Checks for a secret (a key whose name holds `KEY`, `TOKEN`, `SECRET`,
+`PASSW` or `CREDENTIAL`) written into `os.environ`.
+
+## Why is this bad?
+`os.environ` belongs to the whole worker: every later subprocess and every
+other company's work inherits it. The child process takes the secret in its
+own `env=` mapping."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Security)]
 pub(crate) struct SecretInEnviron;
@@ -127,9 +127,6 @@ const DIAL_CALLS: &[&str] = &[
     "ftplib.FTP_TLS",
 ];
 
-/// The method each client opens its connection through: answered by
-/// `netguard.dial`, the subclass connects only to the addresses `ir.egress`
-/// checked.
 fn socket_hook(client: &str) -> Option<&'static str> {
     match client {
         "smtplib.SMTP" | "smtplib.SMTP_SSL" => Some("_get_socket"),
@@ -145,7 +142,6 @@ const NETGUARD_DIAL: &str = "odoo.libs.netguard.dial";
 static SECRET_NAME: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)KEY|TOKEN|SECRET|PASSW|CREDENTIAL").expect("valid regex"));
 
-/// `a.b.c` for an attribute chain on a name; empty for anything else.
 fn dotted(expr: &Expr) -> String {
     let mut parts = Vec::new();
     let mut expr = expr;
@@ -161,9 +157,6 @@ fn dotted(expr: &Expr) -> String {
     parts.join(".")
 }
 
-/// What the module's imports bind, anywhere in it: `import a.b as c` binds `c`
-/// to `a.b`, a plain `import a.b` binds `a` (the call then spells `a.b.x`
-/// itself), and `from m import x as y` binds `y` to `m.x`.
 #[derive(Default)]
 struct Imports {
     modules: FxHashMap<String, String>,
@@ -181,7 +174,6 @@ impl Imports {
         })
     }
 
-    /// The expression's dotted name with its head resolved, or as spelled.
     fn resolved(&self, expr: &Expr) -> String {
         let dotted = dotted(expr);
         self.resolve(&dotted).unwrap_or(dotted)
@@ -241,7 +233,6 @@ impl<'a> Visitor<'a> for Imports {
     }
 }
 
-/// Every class of the module, at any depth, and every call.
 #[derive(Default)]
 struct Nodes<'a> {
     classes: Vec<&'a ast::StmtClassDef>,
@@ -264,8 +255,6 @@ impl<'a> Visitor<'a> for Nodes<'a> {
     }
 }
 
-/// Whether a socket hook calls `netguard.dial`, and whether it calls its own
-/// `super()` method.
 fn hook_calls(statement: &Stmt, hook: &ast::StmtFunctionDef, imports: &Imports) -> (bool, bool) {
     let mut calls = Nodes::default();
     visitor::walk_stmt(&mut calls, statement);
@@ -285,9 +274,6 @@ fn hook_calls(statement: &Stmt, hook: &ast::StmtFunctionDef, imports: &Imports) 
     (dials, supers)
 }
 
-/// The classes that subclass a socket client and connect through
-/// `netguard.dial`, directly or through a pinned class of the module, with the
-/// hook they pin.
 fn pinned_classes<'a>(
     classes: &[&'a ast::StmtClassDef],
     imports: &Imports,
@@ -334,7 +320,6 @@ fn pinned_classes<'a>(
     pinned
 }
 
-/// E8518
 fn raw_egress(checker: &Checker, suite: &Suite, imports: &Imports) {
     let mut nodes = Nodes::default();
     nodes.visit_body(suite);
@@ -377,8 +362,6 @@ fn has_secret_key(expr: &Expr) -> bool {
     matches!(expr, Expr::Dict(dict) if dict.items.iter().any(|item| is_secret_key(item.key.as_ref())))
 }
 
-/// The spellings `os.environ` goes by in the module: imported, or aliased by a
-/// plain assignment.
 struct Environ {
     spellings: Vec<String>,
 }
@@ -395,7 +378,6 @@ impl<'a> Visitor<'a> for Environ {
     }
 }
 
-/// What writes a secret into `os.environ`.
 struct Writes<'s> {
     environ: &'s [String],
     putenv: &'s [String],
@@ -465,7 +447,6 @@ impl<'a> Visitor<'a> for Writes<'_> {
     }
 }
 
-/// E8519
 fn secret_in_environ(checker: &Checker, suite: &Suite, imports: &Imports) {
     let mut spellings: Vec<String> = imports
         .modules
@@ -507,7 +488,6 @@ fn secret_in_environ(checker: &Checker, suite: &Suite, imports: &Imports) {
     }
 }
 
-/// E8518, E8519
 pub(crate) fn egress(checker: &Checker, suite: &Suite) {
     let path = checker.path();
     if is_test_path(path) {

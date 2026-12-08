@@ -1,6 +1,3 @@
-//! Fuzzer harness which merely explores the parse/unparse coverage space and tries to make it
-//! crash. On its own, this fuzzer is (hopefully) not going to find a crash.
-
 #![no_main]
 
 use libfuzzer_sys::{Corpus, fuzz_target};

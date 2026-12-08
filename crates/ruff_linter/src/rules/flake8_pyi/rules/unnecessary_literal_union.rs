@@ -8,45 +8,45 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for the presence of multiple literal types in a union.
-///
-/// ## Why is this bad?
-/// `Literal["foo", 42]` has identical semantics to
-/// `Literal["foo"] | Literal[42]`, but is clearer and more concise.
-///
-/// ## Example
-/// ```pyi
-/// from typing import Literal
-///
-/// field: Literal[1] | Literal[2] | str
-/// ```
-///
-/// Use instead:
-/// ```pyi
-/// from typing import Literal
-///
-/// field: Literal[1, 2] | str
-/// ```
-///
-/// ## Fix safety
-/// This fix is marked unsafe if it would delete any comments within the replacement range.
-///
-/// An example to illustrate where comments are preserved and where they are not:
-///
-/// ```pyi
-/// from typing import Literal
-///
-/// field: (
-///     # deleted comment
-///     Literal["a", "b"]  # deleted comment
-///     # deleted comment
-///     | Literal["c", "d"]  # preserved comment
-/// )
-/// ```
-///
-/// ## References
-/// - [Python documentation: `typing.Literal`](https://docs.python.org/3/library/typing.html#typing.Literal)
+#[doc = r#"## What it does
+Checks for the presence of multiple literal types in a union.
+
+## Why is this bad?
+`Literal["foo", 42]` has identical semantics to
+`Literal["foo"] | Literal[42]`, but is clearer and more concise.
+
+## Example
+```pyi
+from typing import Literal
+
+field: Literal[1] | Literal[2] | str
+```
+
+Use instead:
+```pyi
+from typing import Literal
+
+field: Literal[1, 2] | str
+```
+
+## Fix safety
+This fix is marked unsafe if it would delete any comments within the replacement range.
+
+An example to illustrate where comments are preserved and where they are not:
+
+```pyi
+from typing import Literal
+
+field: (
+    # deleted comment
+    Literal["a", "b"]  # deleted comment
+    # deleted comment
+    | Literal["c", "d"]  # preserved comment
+)
+```
+
+## References
+- [Python documentation: `typing.Literal`](https://docs.python.org/3/library/typing.html#typing.Literal)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.278", category = Category::Complexity)]
 pub(crate) struct UnnecessaryLiteralUnion {
@@ -69,7 +69,6 @@ impl Violation for UnnecessaryLiteralUnion {
     }
 }
 
-/// PYI030
 pub(crate) fn unnecessary_literal_union<'a>(checker: &Checker, expr: &'a Expr) {
     let mut literal_exprs = Vec::new();
     let mut other_exprs = Vec::new();

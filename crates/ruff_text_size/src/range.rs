@@ -8,9 +8,9 @@ use {
     },
 };
 
-/// A range in text, represented as a pair of [`TextSize`][struct@TextSize].
-///
-/// It is a logic error for `start` to be greater than `end`.
+#[doc = " A range in text, represented as a pair of [`TextSize`][struct@TextSize]."]
+#[doc = ""]
+#[doc = " It is a logic error for `start` to be greater than `end`."]
 #[derive(Default, Copy, Clone, Eq, PartialEq, Hash)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct TextRange {
@@ -25,24 +25,24 @@ impl fmt::Debug for TextRange {
 }
 
 impl TextRange {
-    /// Creates a new `TextRange` with the given `start` and `end` (`start..end`).
-    ///
-    /// # Panics
-    ///
-    /// Panics if `end < start`.
-    ///
-    /// # Examples
-    ///
-    /// ```rust
-    /// # use ruff_text_size::*;
-    /// let start = TextSize::from(5);
-    /// let end = TextSize::from(10);
-    /// let range = TextRange::new(start, end);
-    ///
-    /// assert_eq!(range.start(), start);
-    /// assert_eq!(range.end(), end);
-    /// assert_eq!(range.len(), end - start);
-    /// ```
+    #[doc = " Creates a new `TextRange` with the given `start` and `end` (`start..end`)."]
+    #[doc = ""]
+    #[doc = " # Panics"]
+    #[doc = ""]
+    #[doc = " Panics if `end < start`."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```rust"]
+    #[doc = " # use ruff_text_size::*;"]
+    #[doc = " let start = TextSize::from(5);"]
+    #[doc = " let end = TextSize::from(10);"]
+    #[doc = " let range = TextRange::new(start, end);"]
+    #[doc = ""]
+    #[doc = " assert_eq!(range.start(), start);"]
+    #[doc = " assert_eq!(range.end(), end);"]
+    #[doc = " assert_eq!(range.len(), end - start);"]
+    #[doc = " ```"]
     #[inline]
     #[track_caller]
     pub const fn new(start: TextSize, end: TextSize) -> TextRange {
@@ -50,38 +50,38 @@ impl TextRange {
         TextRange { start, end }
     }
 
-    /// Create a new `TextRange` with the given `offset` and `len` (`offset..offset + len`).
-    ///
-    /// # Examples
-    ///
-    /// ```rust
-    /// # use ruff_text_size::*;
-    /// let text = "0123456789";
-    ///
-    /// let offset = TextSize::from(2);
-    /// let length = TextSize::from(5);
-    /// let range = TextRange::at(offset, length);
-    ///
-    /// assert_eq!(range, TextRange::new(offset, offset + length));
-    /// assert_eq!(&text[range], "23456")
-    /// ```
+    #[doc = " Create a new `TextRange` with the given `offset` and `len` (`offset..offset + len`)."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```rust"]
+    #[doc = " # use ruff_text_size::*;"]
+    #[doc = " let text = \"0123456789\";"]
+    #[doc = ""]
+    #[doc = " let offset = TextSize::from(2);"]
+    #[doc = " let length = TextSize::from(5);"]
+    #[doc = " let range = TextRange::at(offset, length);"]
+    #[doc = ""]
+    #[doc = " assert_eq!(range, TextRange::new(offset, offset + length));"]
+    #[doc = " assert_eq!(&text[range], \"23456\")"]
+    #[doc = " ```"]
     #[inline]
     pub fn at(offset: TextSize, len: TextSize) -> TextRange {
         TextRange::new(offset, offset + len)
     }
 
-    /// Create a zero-length range at the specified offset (`offset..offset`).
-    ///
-    /// # Examples
-    ///
-    /// ```rust
-    /// # use ruff_text_size::*;
-    /// let point: TextSize;
-    /// # point = TextSize::from(3);
-    /// let range = TextRange::empty(point);
-    /// assert!(range.is_empty());
-    /// assert_eq!(range, TextRange::new(point, point));
-    /// ```
+    #[doc = " Create a zero-length range at the specified offset (`offset..offset`)."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```rust"]
+    #[doc = " # use ruff_text_size::*;"]
+    #[doc = " let point: TextSize;"]
+    #[doc = " # point = TextSize::from(3);"]
+    #[doc = " let range = TextRange::empty(point);"]
+    #[doc = " assert!(range.is_empty());"]
+    #[doc = " assert_eq!(range, TextRange::new(point, point));"]
+    #[doc = " ```"]
     #[inline]
     pub fn empty(offset: TextSize) -> TextRange {
         TextRange {
@@ -90,20 +90,20 @@ impl TextRange {
         }
     }
 
-    /// Create a range up to the given end (`..end`).
-    ///
-    /// # Examples
-    ///
-    /// ```rust
-    /// # use ruff_text_size::*;
-    /// let point: TextSize;
-    /// # point = TextSize::from(12);
-    /// let range = TextRange::up_to(point);
-    ///
-    /// assert_eq!(range.len(), point);
-    /// assert_eq!(range, TextRange::new(0.into(), point));
-    /// assert_eq!(range, TextRange::at(0.into(), point));
-    /// ```
+    #[doc = " Create a range up to the given end (`..end`)."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```rust"]
+    #[doc = " # use ruff_text_size::*;"]
+    #[doc = " let point: TextSize;"]
+    #[doc = " # point = TextSize::from(12);"]
+    #[doc = " let range = TextRange::up_to(point);"]
+    #[doc = ""]
+    #[doc = " assert_eq!(range.len(), point);"]
+    #[doc = " assert_eq!(range, TextRange::new(0.into(), point));"]
+    #[doc = " assert_eq!(range, TextRange::at(0.into(), point));"]
+    #[doc = " ```"]
     #[inline]
     pub fn up_to(end: TextSize) -> TextRange {
         TextRange {
@@ -113,21 +113,21 @@ impl TextRange {
     }
 }
 
-/// Identity methods.
+#[doc = " Identity methods."]
 impl TextRange {
-    /// The start point of this range.
+    #[doc = " The start point of this range."]
     #[inline]
     pub const fn start(self) -> TextSize {
         self.start
     }
 
-    /// The end point of this range.
+    #[doc = " The end point of this range."]
     #[inline]
     pub const fn end(self) -> TextSize {
         self.end
     }
 
-    /// The size of this range.
+    #[doc = " The size of this range."]
     #[inline]
     pub const fn len(self) -> TextSize {
         TextSize {
@@ -135,88 +135,88 @@ impl TextRange {
         }
     }
 
-    /// Check if this range is empty.
+    #[doc = " Check if this range is empty."]
     #[inline]
     pub const fn is_empty(self) -> bool {
         self.start().raw == self.end().raw
     }
 }
 
-/// Manipulation methods.
+#[doc = " Manipulation methods."]
 impl TextRange {
-    /// Check if this range contains an offset.
-    ///
-    /// The end index is considered excluded.
-    ///
-    /// # Examples
-    ///
-    /// ```rust
-    /// # use ruff_text_size::*;
-    /// let (start, end): (TextSize, TextSize);
-    /// # start = 10.into(); end = 20.into();
-    /// let range = TextRange::new(start, end);
-    /// assert!(range.contains(start));
-    /// assert!(!range.contains(end));
-    /// ```
+    #[doc = " Check if this range contains an offset."]
+    #[doc = ""]
+    #[doc = " The end index is considered excluded."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```rust"]
+    #[doc = " # use ruff_text_size::*;"]
+    #[doc = " let (start, end): (TextSize, TextSize);"]
+    #[doc = " # start = 10.into(); end = 20.into();"]
+    #[doc = " let range = TextRange::new(start, end);"]
+    #[doc = " assert!(range.contains(start));"]
+    #[doc = " assert!(!range.contains(end));"]
+    #[doc = " ```"]
     #[inline]
     pub fn contains(self, offset: TextSize) -> bool {
         self.start() <= offset && offset < self.end()
     }
 
-    /// Check if this range contains an offset.
-    ///
-    /// The end index is considered included.
-    ///
-    /// # Examples
-    ///
-    /// ```rust
-    /// # use ruff_text_size::*;
-    /// let (start, end): (TextSize, TextSize);
-    /// # start = 10.into(); end = 20.into();
-    /// let range = TextRange::new(start, end);
-    /// assert!(range.contains_inclusive(start));
-    /// assert!(range.contains_inclusive(end));
-    /// ```
+    #[doc = " Check if this range contains an offset."]
+    #[doc = ""]
+    #[doc = " The end index is considered included."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```rust"]
+    #[doc = " # use ruff_text_size::*;"]
+    #[doc = " let (start, end): (TextSize, TextSize);"]
+    #[doc = " # start = 10.into(); end = 20.into();"]
+    #[doc = " let range = TextRange::new(start, end);"]
+    #[doc = " assert!(range.contains_inclusive(start));"]
+    #[doc = " assert!(range.contains_inclusive(end));"]
+    #[doc = " ```"]
     #[inline]
     pub fn contains_inclusive(self, offset: TextSize) -> bool {
         self.start() <= offset && offset <= self.end()
     }
 
-    /// Check if this range completely contains another range.
-    ///
-    /// # Examples
-    ///
-    /// ```rust
-    /// # use ruff_text_size::*;
-    /// let larger = TextRange::new(0.into(), 20.into());
-    /// let smaller = TextRange::new(5.into(), 15.into());
-    /// assert!(larger.contains_range(smaller));
-    /// assert!(!smaller.contains_range(larger));
-    ///
-    /// // a range always contains itself
-    /// assert!(larger.contains_range(larger));
-    /// assert!(smaller.contains_range(smaller));
-    /// ```
+    #[doc = " Check if this range completely contains another range."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```rust"]
+    #[doc = " # use ruff_text_size::*;"]
+    #[doc = " let larger = TextRange::new(0.into(), 20.into());"]
+    #[doc = " let smaller = TextRange::new(5.into(), 15.into());"]
+    #[doc = " assert!(larger.contains_range(smaller));"]
+    #[doc = " assert!(!smaller.contains_range(larger));"]
+    #[doc = ""]
+    #[doc = " // a range always contains itself"]
+    #[doc = " assert!(larger.contains_range(larger));"]
+    #[doc = " assert!(smaller.contains_range(smaller));"]
+    #[doc = " ```"]
     #[inline]
     pub fn contains_range(self, other: TextRange) -> bool {
         self.start() <= other.start() && other.end() <= self.end()
     }
 
-    /// The range covered by both ranges, if it exists.
-    /// If the ranges touch but do not overlap, the output range is empty.
-    ///
-    /// # Examples
-    ///
-    /// ```rust
-    /// # use ruff_text_size::*;
-    /// assert_eq!(
-    ///     TextRange::intersect(
-    ///         TextRange::new(0.into(), 10.into()),
-    ///         TextRange::new(5.into(), 15.into()),
-    ///     ),
-    ///     Some(TextRange::new(5.into(), 10.into())),
-    /// );
-    /// ```
+    #[doc = " The range covered by both ranges, if it exists."]
+    #[doc = " If the ranges touch but do not overlap, the output range is empty."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```rust"]
+    #[doc = " # use ruff_text_size::*;"]
+    #[doc = " assert_eq!("]
+    #[doc = "     TextRange::intersect("]
+    #[doc = "         TextRange::new(0.into(), 10.into()),"]
+    #[doc = "         TextRange::new(5.into(), 15.into()),"]
+    #[doc = "     ),"]
+    #[doc = "     Some(TextRange::new(5.into(), 10.into())),"]
+    #[doc = " );"]
+    #[doc = " ```"]
     #[inline]
     pub fn intersect(self, other: TextRange) -> Option<TextRange> {
         let start = cmp::max(self.start(), other.start());
@@ -227,20 +227,20 @@ impl TextRange {
         Some(TextRange::new(start, end))
     }
 
-    /// Extends the range to cover `other` as well.
-    ///
-    /// # Examples
-    ///
-    /// ```rust
-    /// # use ruff_text_size::*;
-    /// assert_eq!(
-    ///     TextRange::cover(
-    ///         TextRange::new(0.into(), 5.into()),
-    ///         TextRange::new(15.into(), 20.into()),
-    ///     ),
-    ///     TextRange::new(0.into(), 20.into()),
-    /// );
-    /// ```
+    #[doc = " Extends the range to cover `other` as well."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```rust"]
+    #[doc = " # use ruff_text_size::*;"]
+    #[doc = " assert_eq!("]
+    #[doc = "     TextRange::cover("]
+    #[doc = "         TextRange::new(0.into(), 5.into()),"]
+    #[doc = "         TextRange::new(15.into(), 20.into()),"]
+    #[doc = "     ),"]
+    #[doc = "     TextRange::new(0.into(), 20.into()),"]
+    #[doc = " );"]
+    #[doc = " ```"]
     #[inline]
     #[must_use]
     pub fn cover(self, other: TextRange) -> TextRange {
@@ -249,31 +249,31 @@ impl TextRange {
         TextRange::new(start, end)
     }
 
-    /// Extends the range to cover `other` offsets as well.
-    ///
-    /// # Examples
-    ///
-    /// ```rust
-    /// # use ruff_text_size::*;
-    /// assert_eq!(
-    ///     TextRange::empty(0.into()).cover_offset(20.into()),
-    ///     TextRange::new(0.into(), 20.into()),
-    /// )
-    /// ```
+    #[doc = " Extends the range to cover `other` offsets as well."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```rust"]
+    #[doc = " # use ruff_text_size::*;"]
+    #[doc = " assert_eq!("]
+    #[doc = "     TextRange::empty(0.into()).cover_offset(20.into()),"]
+    #[doc = "     TextRange::new(0.into(), 20.into()),"]
+    #[doc = " )"]
+    #[doc = " ```"]
     #[inline]
     #[must_use]
     pub fn cover_offset(self, offset: TextSize) -> TextRange {
         self.cover(TextRange::empty(offset))
     }
 
-    /// Add an offset to this range.
-    ///
-    /// Note that this is not appropriate for changing where a `TextRange` is
-    /// within some string; rather, it is for changing the reference anchor
-    /// that the `TextRange` is measured against.
-    ///
-    /// The unchecked version (`Add::add`) will _always_ panic on overflow,
-    /// in contrast to primitive integers, which check in debug mode only.
+    #[doc = " Add an offset to this range."]
+    #[doc = ""]
+    #[doc = " Note that this is not appropriate for changing where a `TextRange` is"]
+    #[doc = " within some string; rather, it is for changing the reference anchor"]
+    #[doc = " that the `TextRange` is measured against."]
+    #[doc = ""]
+    #[doc = " The unchecked version (`Add::add`) will _always_ panic on overflow,"]
+    #[doc = " in contrast to primitive integers, which check in debug mode only."]
     #[inline]
     pub fn checked_add(self, offset: TextSize) -> Option<TextRange> {
         Some(TextRange {
@@ -282,14 +282,14 @@ impl TextRange {
         })
     }
 
-    /// Subtract an offset from this range.
-    ///
-    /// Note that this is not appropriate for changing where a `TextRange` is
-    /// within some string; rather, it is for changing the reference anchor
-    /// that the `TextRange` is measured against.
-    ///
-    /// The unchecked version (`Sub::sub`) will _always_ panic on overflow,
-    /// in contrast to primitive integers, which check in debug mode only.
+    #[doc = " Subtract an offset from this range."]
+    #[doc = ""]
+    #[doc = " Note that this is not appropriate for changing where a `TextRange` is"]
+    #[doc = " within some string; rather, it is for changing the reference anchor"]
+    #[doc = " that the `TextRange` is measured against."]
+    #[doc = ""]
+    #[doc = " The unchecked version (`Sub::sub`) will _always_ panic on overflow,"]
+    #[doc = " in contrast to primitive integers, which check in debug mode only."]
     #[inline]
     fn checked_sub(self, offset: TextSize) -> Option<TextRange> {
         Some(TextRange {
@@ -298,39 +298,39 @@ impl TextRange {
         })
     }
 
-    /// Relative order of the two ranges (overlapping ranges are considered
-    /// equal).
-    ///
-    ///
-    /// This is useful when, for example, binary searching an array of disjoint
-    /// ranges.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// # use ruff_text_size::*;
-    /// # use std::cmp::Ordering;
-    ///
-    /// let a = TextRange::new(0.into(), 3.into());
-    /// let b = TextRange::new(4.into(), 5.into());
-    /// assert_eq!(a.ordering(b), Ordering::Less);
-    ///
-    /// let a = TextRange::new(0.into(), 3.into());
-    /// let b = TextRange::new(3.into(), 5.into());
-    /// assert_eq!(a.ordering(b), Ordering::Less);
-    ///
-    /// let a = TextRange::new(0.into(), 3.into());
-    /// let b = TextRange::new(2.into(), 5.into());
-    /// assert_eq!(a.ordering(b), Ordering::Equal);
-    ///
-    /// let a = TextRange::new(0.into(), 3.into());
-    /// let b = TextRange::new(2.into(), 2.into());
-    /// assert_eq!(a.ordering(b), Ordering::Equal);
-    ///
-    /// let a = TextRange::new(2.into(), 3.into());
-    /// let b = TextRange::new(2.into(), 2.into());
-    /// assert_eq!(a.ordering(b), Ordering::Greater);
-    /// ```
+    #[doc = " Relative order of the two ranges (overlapping ranges are considered"]
+    #[doc = " equal)."]
+    #[doc = ""]
+    #[doc = ""]
+    #[doc = " This is useful when, for example, binary searching an array of disjoint"]
+    #[doc = " ranges."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " # use ruff_text_size::*;"]
+    #[doc = " # use std::cmp::Ordering;"]
+    #[doc = ""]
+    #[doc = " let a = TextRange::new(0.into(), 3.into());"]
+    #[doc = " let b = TextRange::new(4.into(), 5.into());"]
+    #[doc = " assert_eq!(a.ordering(b), Ordering::Less);"]
+    #[doc = ""]
+    #[doc = " let a = TextRange::new(0.into(), 3.into());"]
+    #[doc = " let b = TextRange::new(3.into(), 5.into());"]
+    #[doc = " assert_eq!(a.ordering(b), Ordering::Less);"]
+    #[doc = ""]
+    #[doc = " let a = TextRange::new(0.into(), 3.into());"]
+    #[doc = " let b = TextRange::new(2.into(), 5.into());"]
+    #[doc = " assert_eq!(a.ordering(b), Ordering::Equal);"]
+    #[doc = ""]
+    #[doc = " let a = TextRange::new(0.into(), 3.into());"]
+    #[doc = " let b = TextRange::new(2.into(), 2.into());"]
+    #[doc = " assert_eq!(a.ordering(b), Ordering::Equal);"]
+    #[doc = ""]
+    #[doc = " let a = TextRange::new(2.into(), 3.into());"]
+    #[doc = " let b = TextRange::new(2.into(), 2.into());"]
+    #[doc = " assert_eq!(a.ordering(b), Ordering::Greater);"]
+    #[doc = " ```"]
     #[inline]
     pub fn ordering(self, other: TextRange) -> Ordering {
         if self.end() <= other.start() {
@@ -342,125 +342,125 @@ impl TextRange {
         }
     }
 
-    /// Returns a new range with the start offset set to the
-    /// value given and the end offset unchanged from this
-    /// range.
-    ///
-    /// ## Panics
-    ///
-    /// When `offset > self.end()`.
-    ///
-    /// ## Examples
-    ///
-    /// ```
-    /// use ruff_text_size::{Ranged, TextRange, TextSize};
-    ///
-    /// let range = TextRange::new(TextSize::from(5), TextSize::from(10));
-    /// let new = range.with_start(TextSize::from(8));
-    /// assert_eq!(new, TextRange::new(TextSize::from(8), TextSize::from(10)));
-    /// ```
+    #[doc = " Returns a new range with the start offset set to the"]
+    #[doc = " value given and the end offset unchanged from this"]
+    #[doc = " range."]
+    #[doc = ""]
+    #[doc = " ## Panics"]
+    #[doc = ""]
+    #[doc = " When `offset > self.end()`."]
+    #[doc = ""]
+    #[doc = " ## Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ruff_text_size::{Ranged, TextRange, TextSize};"]
+    #[doc = ""]
+    #[doc = " let range = TextRange::new(TextSize::from(5), TextSize::from(10));"]
+    #[doc = " let new = range.with_start(TextSize::from(8));"]
+    #[doc = " assert_eq!(new, TextRange::new(TextSize::from(8), TextSize::from(10)));"]
+    #[doc = " ```"]
     #[inline]
     #[must_use]
     pub fn with_start(&self, offset: TextSize) -> TextRange {
         TextRange::new(offset, self.end())
     }
 
-    /// Returns a new range with the end offset set to the
-    /// value given and the start offset unchanged from this
-    /// range.
-    ///
-    /// ## Panics
-    ///
-    /// When `offset < self.start()`.
-    ///
-    /// ## Examples
-    ///
-    /// ```
-    /// use ruff_text_size::{Ranged, TextRange, TextSize};
-    ///
-    /// let range = TextRange::new(TextSize::from(5), TextSize::from(10));
-    /// let new = range.with_end(TextSize::from(8));
-    /// assert_eq!(new, TextRange::new(TextSize::from(5), TextSize::from(8)));
-    /// ```
+    #[doc = " Returns a new range with the end offset set to the"]
+    #[doc = " value given and the start offset unchanged from this"]
+    #[doc = " range."]
+    #[doc = ""]
+    #[doc = " ## Panics"]
+    #[doc = ""]
+    #[doc = " When `offset < self.start()`."]
+    #[doc = ""]
+    #[doc = " ## Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ruff_text_size::{Ranged, TextRange, TextSize};"]
+    #[doc = ""]
+    #[doc = " let range = TextRange::new(TextSize::from(5), TextSize::from(10));"]
+    #[doc = " let new = range.with_end(TextSize::from(8));"]
+    #[doc = " assert_eq!(new, TextRange::new(TextSize::from(5), TextSize::from(8)));"]
+    #[doc = " ```"]
     #[inline]
     #[must_use]
     pub fn with_end(&self, offset: TextSize) -> TextRange {
         TextRange::new(self.start(), offset)
     }
 
-    /// Subtracts an offset from the start position.
-    ///
-    ///
-    /// ## Panics
-    /// If `start - amount` is less than zero.
-    ///
-    /// ## Examples
-    ///
-    /// ```
-    /// use ruff_text_size::{Ranged, TextRange, TextSize};
-    ///
-    /// let range = TextRange::new(TextSize::from(5), TextSize::from(10));
-    /// assert_eq!(range.sub_start(TextSize::from(2)), TextRange::new(TextSize::from(3), TextSize::from(10)));
-    /// ```
+    #[doc = " Subtracts an offset from the start position."]
+    #[doc = ""]
+    #[doc = ""]
+    #[doc = " ## Panics"]
+    #[doc = " If `start - amount` is less than zero."]
+    #[doc = ""]
+    #[doc = " ## Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ruff_text_size::{Ranged, TextRange, TextSize};"]
+    #[doc = ""]
+    #[doc = " let range = TextRange::new(TextSize::from(5), TextSize::from(10));"]
+    #[doc = " assert_eq!(range.sub_start(TextSize::from(2)), TextRange::new(TextSize::from(3), TextSize::from(10)));"]
+    #[doc = " ```"]
     #[inline]
     #[must_use]
     pub fn sub_start(&self, amount: TextSize) -> TextRange {
         TextRange::new(self.start() - amount, self.end())
     }
 
-    /// Adds an offset to the start position.
-    ///
-    /// ## Panics
-    /// If `start + amount > end`
-    ///
-    /// ## Examples
-    ///
-    /// ```
-    /// use ruff_text_size::{Ranged, TextRange, TextSize};
-    ///
-    /// let range = TextRange::new(TextSize::from(5), TextSize::from(10));
-    /// assert_eq!(range.add_start(TextSize::from(3)), TextRange::new(TextSize::from(8), TextSize::from(10)));
-    /// ```
+    #[doc = " Adds an offset to the start position."]
+    #[doc = ""]
+    #[doc = " ## Panics"]
+    #[doc = " If `start + amount > end`"]
+    #[doc = ""]
+    #[doc = " ## Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ruff_text_size::{Ranged, TextRange, TextSize};"]
+    #[doc = ""]
+    #[doc = " let range = TextRange::new(TextSize::from(5), TextSize::from(10));"]
+    #[doc = " assert_eq!(range.add_start(TextSize::from(3)), TextRange::new(TextSize::from(8), TextSize::from(10)));"]
+    #[doc = " ```"]
     #[inline]
     #[must_use]
     pub fn add_start(&self, amount: TextSize) -> TextRange {
         TextRange::new(self.start() + amount, self.end())
     }
 
-    /// Subtracts an offset from the end position.
-    ///
-    ///
-    /// ## Panics
-    /// If `end - amount < 0` or `end - amount < start`
-    ///
-    /// ## Examples
-    ///
-    /// ```
-    /// use ruff_text_size::{Ranged, TextRange, TextSize};
-    ///
-    /// let range = TextRange::new(TextSize::from(5), TextSize::from(10));
-    /// assert_eq!(range.sub_end(TextSize::from(2)), TextRange::new(TextSize::from(5), TextSize::from(8)));
-    /// ```
+    #[doc = " Subtracts an offset from the end position."]
+    #[doc = ""]
+    #[doc = ""]
+    #[doc = " ## Panics"]
+    #[doc = " If `end - amount < 0` or `end - amount < start`"]
+    #[doc = ""]
+    #[doc = " ## Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ruff_text_size::{Ranged, TextRange, TextSize};"]
+    #[doc = ""]
+    #[doc = " let range = TextRange::new(TextSize::from(5), TextSize::from(10));"]
+    #[doc = " assert_eq!(range.sub_end(TextSize::from(2)), TextRange::new(TextSize::from(5), TextSize::from(8)));"]
+    #[doc = " ```"]
     #[inline]
     #[must_use]
     pub fn sub_end(&self, amount: TextSize) -> TextRange {
         TextRange::new(self.start(), self.end() - amount)
     }
 
-    /// Adds an offset to the end position.
-    ///
-    ///
-    /// ## Panics
-    /// If `end + amount > u32::MAX`
-    ///
-    /// ## Examples
-    ///
-    /// ```
-    /// use ruff_text_size::{Ranged, TextRange, TextSize};
-    ///
-    /// let range = TextRange::new(TextSize::from(5), TextSize::from(10));
-    /// assert_eq!(range.add_end(TextSize::from(2)), TextRange::new(TextSize::from(5), TextSize::from(12)));
-    /// ```
+    #[doc = " Adds an offset to the end position."]
+    #[doc = ""]
+    #[doc = ""]
+    #[doc = " ## Panics"]
+    #[doc = " If `end + amount > u32::MAX`"]
+    #[doc = ""]
+    #[doc = " ## Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ruff_text_size::{Ranged, TextRange, TextSize};"]
+    #[doc = ""]
+    #[doc = " let range = TextRange::new(TextSize::from(5), TextSize::from(10));"]
+    #[doc = " assert_eq!(range.add_end(TextSize::from(2)), TextRange::new(TextSize::from(5), TextSize::from(12)));"]
+    #[doc = " ```"]
     #[inline]
     #[must_use]
     pub fn add_end(&self, amount: TextSize) -> TextRange {
@@ -468,15 +468,15 @@ impl TextRange {
     }
 }
 
-/// Conversion methods.
+#[doc = " Conversion methods."]
 impl TextRange {
-    /// A convenience routine for converting this range to a
-    /// standard library range that satisfies the `RangeBounds`
-    /// trait.
-    ///
-    /// This is also available as a `From` trait implementation,
-    /// but this method avoids the need to specify types to help
-    /// inference.
+    #[doc = " A convenience routine for converting this range to a"]
+    #[doc = " standard library range that satisfies the `RangeBounds`"]
+    #[doc = " trait."]
+    #[doc = ""]
+    #[doc = " This is also available as a `From` trait implementation,"]
+    #[doc = " but this method avoids the need to specify types to help"]
+    #[doc = " inference."]
     #[inline]
     #[must_use]
     pub fn to_std_range(&self) -> Range<usize> {

@@ -8,33 +8,33 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for uses of `assert False`.
-///
-/// ## Why is this bad?
-/// Python removes `assert` statements when running in optimized mode
-/// (`python -O`), making `assert False` an unreliable means of
-/// raising an `AssertionError`.
-///
-/// Instead, raise an `AssertionError` directly.
-///
-/// ## Example
-/// ```python
-/// assert False
-/// ```
-///
-/// Use instead:
-/// ```python
-/// raise AssertionError
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe, as changing an `assert` to a
-/// `raise` will change the behavior of your program when running in
-/// optimized mode (`python -O`).
-///
-/// ## References
-/// - [Python documentation: `assert`](https://docs.python.org/3/reference/simple_stmts.html#the-assert-statement)
+#[doc = r#"## What it does
+Checks for uses of `assert False`.
+
+## Why is this bad?
+Python removes `assert` statements when running in optimized mode
+(`python -O`), making `assert False` an unreliable means of
+raising an `AssertionError`.
+
+Instead, raise an `AssertionError` directly.
+
+## Example
+```python
+assert False
+```
+
+Use instead:
+```python
+raise AssertionError
+```
+
+## Fix safety
+This rule's fix is marked as unsafe, as changing an `assert` to a
+`raise` will change the behavior of your program when running in
+optimized mode (`python -O`).
+
+## References
+- [Python documentation: `assert`](https://docs.python.org/3/reference/simple_stmts.html#the-assert-statement)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.67", category = Category::Pedantic)]
 pub(crate) struct AssertFalse;
@@ -79,7 +79,6 @@ fn assertion_error(msg: Option<&Expr>) -> Stmt {
     })
 }
 
-/// B011
 pub(crate) fn assert_false(checker: &Checker, stmt: &Stmt, test: &Expr, msg: Option<&Expr>) {
     if !is_const_false(test) {
         return;

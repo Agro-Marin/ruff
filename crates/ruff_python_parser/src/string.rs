@@ -1,5 +1,3 @@
-//! Parsing of string literals, bytes literals, and implicit string concatenation.
-
 use bstr::ByteSlice;
 use std::fmt;
 
@@ -86,15 +84,10 @@ enum EscapedChar {
 }
 
 struct StringParser<'src> {
-    /// The raw content of the string e.g., the `foo` part in `"foo"`.
     source: &'src str,
-    /// Current position of the parser in the source.
     cursor: usize,
-    /// Flags that can be used to query information about the string.
     flags: AnyStringFlags,
-    /// The location of the first character in the source from the start of the file.
     offset: TextSize,
-    /// The range of the string literal.
     range: TextRange,
 }
 
@@ -116,23 +109,16 @@ impl<'src> StringParser<'src> {
         skipped_str
     }
 
-    /// Returns the current position of the parser considering the offset.
     #[inline]
     fn position(&self) -> TextSize {
         self.compute_position(self.cursor)
     }
 
-    /// Computes the position of the cursor considering the offset.
     #[inline]
     fn compute_position(&self, cursor: usize) -> TextSize {
         self.offset + TextSize::try_from(cursor).unwrap()
     }
 
-    /// Returns the next byte in the string, if there is one.
-    ///
-    /// # Panics
-    ///
-    /// When the next byte is a part of a multi-byte character.
     #[inline]
     fn next_byte(&mut self) -> Option<u8> {
         self.source.as_bytes()[self.cursor..].first().map(|&byte| {
@@ -228,7 +214,6 @@ impl<'src> StringParser<'src> {
         })
     }
 
-    /// Parse an escaped character, returning the new character.
     fn parse_escaped_char(&mut self) -> Result<Option<EscapedChar>, LexicalError> {
         let Some(first_char) = self.next_char() else {
             return Err(LexicalError::new(
@@ -1040,7 +1025,6 @@ mod tests {
         insta::assert_debug_snapshot!(suite);
     }
 
-    /// <https://github.com/astral-sh/ruff/issues/8355>
     #[test]
     fn test_dont_panic_on_8_in_octal_escape() {
         let source = r"bold = '\038[1m'";

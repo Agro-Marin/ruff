@@ -35,7 +35,6 @@ impl UvMetadata {
         &self.workspace_root
     }
 
-    /// Workspace members returned by uv. Empty for standalone scripts.
     #[cfg(test)]
     pub(crate) fn members(&self) -> &[WorkspaceMember] {
         &self.members
@@ -90,7 +89,6 @@ impl UvMetadata {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, get_size2::GetSize)]
 pub(crate) struct WorkspaceMember {
     pub(crate) name: Box<str>,
-    /// Directory containing the member's `pyproject.toml`.
     pub(crate) path: SystemPathBuf,
     #[serde(deserialize_with = "string_interner::deserialize")]
     id: CharStr,
@@ -225,12 +223,6 @@ fn existing_directory(
     Ok(path)
 }
 
-/// The uv metadata used to discover the workspace and check imports against its dependencies.
-///
-/// See uv's [schema documentation] and [serialization types] for the upstream format.
-///
-/// [schema documentation]: https://docs.astral.sh/uv/reference/internals/metadata/#schema
-/// [serialization types]: https://github.com/astral-sh/uv/blob/main/crates/uv-resolver/src/lock/export/metadata.rs
 #[derive(Deserialize)]
 struct WorkspaceMetadata {
     workspace_root: PathBuf,

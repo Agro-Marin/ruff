@@ -114,33 +114,33 @@ impl fmt::Display for LiteralType {
     }
 }
 
-/// ## What it does
-/// Checks for unnecessary calls to `str`, `bytes`, `int`, `float`, `bool`, and `complex`.
-///
-/// ## Why is this bad?
-/// The mentioned constructors can be replaced with their respective literal
-/// forms, which are more readable and idiomatic.
-///
-/// ## Example
-/// ```python
-/// str("foo")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// "foo"
-/// ```
-///
-/// ## Fix safety
-/// The fix is marked as unsafe if it might remove comments.
-///
-/// ## References
-/// - [Python documentation: `str`](https://docs.python.org/3/library/stdtypes.html#str)
-/// - [Python documentation: `bytes`](https://docs.python.org/3/library/stdtypes.html#bytes)
-/// - [Python documentation: `int`](https://docs.python.org/3/library/functions.html#int)
-/// - [Python documentation: `float`](https://docs.python.org/3/library/functions.html#float)
-/// - [Python documentation: `bool`](https://docs.python.org/3/library/functions.html#bool)
-/// - [Python documentation: `complex`](https://docs.python.org/3/library/functions.html#complex)
+#[doc = r#"## What it does
+Checks for unnecessary calls to `str`, `bytes`, `int`, `float`, `bool`, and `complex`.
+
+## Why is this bad?
+The mentioned constructors can be replaced with their respective literal
+forms, which are more readable and idiomatic.
+
+## Example
+```python
+str("foo")
+```
+
+Use instead:
+```python
+"foo"
+```
+
+## Fix safety
+The fix is marked as unsafe if it might remove comments.
+
+## References
+- [Python documentation: `str`](https://docs.python.org/3/library/stdtypes.html#str)
+- [Python documentation: `bytes`](https://docs.python.org/3/library/stdtypes.html#bytes)
+- [Python documentation: `int`](https://docs.python.org/3/library/functions.html#int)
+- [Python documentation: `float`](https://docs.python.org/3/library/functions.html#float)
+- [Python documentation: `bool`](https://docs.python.org/3/library/functions.html#bool)
+- [Python documentation: `complex`](https://docs.python.org/3/library/functions.html#complex)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.193", category = Category::Style)]
 pub(crate) struct NativeLiterals {
@@ -167,7 +167,6 @@ impl AlwaysFixableViolation for NativeLiterals {
     }
 }
 
-/// Returns `true` if the keyword argument is redundant for the given builtin.
 fn is_redundant_keyword(builtin: &str, keyword: &ast::Keyword) -> bool {
     let Some(arg) = keyword.arg.as_ref() else {
         return false;
@@ -179,7 +178,6 @@ fn is_redundant_keyword(builtin: &str, keyword: &ast::Keyword) -> bool {
     }
 }
 
-/// UP018
 pub(crate) fn native_literals(
     checker: &Checker,
     call: &ast::ExprCall,

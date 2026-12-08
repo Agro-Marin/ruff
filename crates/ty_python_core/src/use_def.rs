@@ -1,250 +1,250 @@
-//! First, some terminology:
-//!
-//! * A "place" is semantically a location where a value can be read or written, and syntactically,
-//!   an expression that can be the target of an assignment, e.g. `x`, `x[0]`, `x.y`. (The term is
-//!   borrowed from Rust). In Python syntax, an expression like `f().x` is also allowed as the
-//!   target so it can be called a place, but we do not record declarations / bindings like `f().x:
-//!   int`, `f().x = ...`. Type checking itself can be done by recording only assignments to names,
-//!   but in order to perform type narrowing by attribute/subscript assignments, they must also be
-//!   recorded.
-//!
-//! * A "binding" gives a new value to a place. This includes many different Python statements
-//!   (assignment statements of course, but also imports, `def` and `class` statements, `as`
-//!   clauses in `with` and `except` statements, match patterns, and others) and even one
-//!   expression kind (named expressions). It notably does not include annotated assignment
-//!   statements without a right-hand side value; these do not assign any new value to the place.
-//!   We consider function parameters to be bindings as well, since (from the perspective of the
-//!   function's internal scope), a function parameter begins the scope bound to a value.
-//!
-//! * A "declaration" establishes an upper bound type for the values that a variable may be
-//!   permitted to take on. Annotated assignment statements (with or without an RHS value) are
-//!   declarations; annotated function parameters are also declarations. We consider `def` and
-//!   `class` statements to also be declarations, so as to prohibit accidentally shadowing them.
-//!
-//! Annotated assignments with a right-hand side, and annotated function parameters, are both
-//! bindings and declarations.
-//!
-//! We use [`Definition`] as the universal term (and Salsa tracked struct) encompassing both
-//! bindings and declarations. (This sacrifices a bit of type safety in exchange for improved
-//! performance via fewer Salsa tracked structs and queries, since most declarations -- typed
-//! parameters and annotated assignments with RHS -- are both bindings and declarations.)
-//!
-//! At any given use of a variable, we can ask about both its "declared type" and its "inferred
-//! type". These may be different, but the inferred type must always be assignable to the declared
-//! type; that is, the declared type is always wider, and the inferred type may be more precise. If
-//! we see an invalid assignment, we emit a diagnostic and abandon our inferred type, deferring to
-//! the declared type (this allows an explicit annotation to override bad inference, without a
-//! cast), maintaining the invariant.
-//!
-//! The **inferred type** represents the most precise type we believe encompasses all possible
-//! values for the variable at a given use. It is based on a union of the bindings which can reach
-//! that use through some control flow path, and the narrowing constraints that control flow must
-//! have passed through between the binding and the use. For example, in this code:
-//!
-//! ```python
-//! x = 1 if flag else None
-//! if x is not None:
-//!     use(x)
-//! ```
-//!
-//! For the use of `x` on the third line, the inferred type should be `Literal[1]`. This is based
-//! on the binding on the first line, which assigns the type `Literal[1] | None`, and the narrowing
-//! constraint on the second line, which rules out the type `None`, since control flow must pass
-//! through this constraint to reach the use in question.
-//!
-//! The **declared type** represents the code author's declaration (usually through a type
-//! annotation) that a given variable should not be assigned any type outside the declared type. In
-//! our model, declared types are also control-flow-sensitive; we allow the code author to
-//! explicitly redeclare the same variable with a different type. So for a given binding of a
-//! variable, we will want to ask which declarations of that variable can reach that binding, in
-//! order to determine whether the binding is permitted, or should be a type error. For example:
-//!
-//! ```python
-//! from pathlib import Path
-//! def f(path: str):
-//!     path: Path = Path(path)
-//! ```
-//!
-//! In this function, the initial declared type of `path` is `str`, meaning that the assignment
-//! `path = Path(path)` would be a type error, since it assigns to `path` a value whose type is not
-//! assignable to `str`. This is the purpose of declared types: they prevent accidental assignment
-//! of the wrong type to a variable.
-//!
-//! But in some cases it is useful to "shadow" or "redeclare" a variable with a new type, and we
-//! permit this, as long as it is done with an explicit re-annotation. So `path: Path =
-//! Path(path)`, with the explicit `: Path` annotation, is permitted.
-//!
-//! The general rule is that whatever declaration(s) can reach a given binding determine the
-//! validity of that binding. If there is a path in which the place is not declared, that is a
-//! declaration of `Unknown`. If multiple declarations can reach a binding, we union them, but by
-//! default we also issue a type error, since this implicit union of declared types may hide an
-//! error.
-//!
-//! Imports are bindings rather than declarations, but a member or wildcard import can inherit a
-//! `Final` qualifier from its source. We track this as a qualifier-only declaration that
-//! does not establish a declared type or replace a declaration or the undeclared sentinel.
-//! Ordinary assignments preserve it, another import replaces or clears it, and an explicit
-//! declaration shadows it. This storage is an implementation detail: declaration queries still
-//! return only genuine declarations, while separate imported-`Final` queries expose the imports
-//! whose source qualifiers need to be checked during type inference.
-//!
-//! To support type inference, we build a map from each use of a place to the bindings live at
-//! that use, and the type narrowing constraints that apply to each binding.
-//!
-//! Let's take this code sample:
-//!
-//! ```python
-//! x = 1
-//! x = 2
-//! y = x
-//! if flag:
-//!     x = 3
-//! else:
-//!     x = 4
-//! z = x
-//! ```
-//!
-//! In this snippet, we have four bindings of `x` (the statements assigning `1`, `2`, `3`, and `4`
-//! to it), and two uses of `x` (the `y = x` and `z = x` assignments). The first binding of `x`
-//! does not reach any use, because it's immediately replaced by the second binding, before any use
-//! happens. (A linter could thus flag the statement `x = 1` as likely superfluous.)
-//!
-//! The first use of `x` has one live binding: the assignment `x = 2`.
-//!
-//! Things get a bit more complex when we have branches. We will definitely take either the `if` or
-//! the `else` branch. Thus, the second use of `x` has two live bindings: `x = 3` and `x = 4`. The
-//! `x = 2` assignment is no longer visible, because it must be replaced by either `x = 3` or `x =
-//! 4`, no matter which branch was taken. We don't know which branch was taken, so we must consider
-//! both bindings as live, which means eventually we would (in type inference) look at these two
-//! bindings and infer a type of `Literal[3, 4]` -- the union of `Literal[3]` and `Literal[4]` --
-//! for the second use of `x`.
-//!
-//! So that's one question our use-def map needs to answer: given a specific use of a place, which
-//! binding(s) can reach that use. In [`crate::ast_ids::AstIds`] we number
-//! all uses (that means a `Name`/`ExprAttribute`/`ExprSubscript` node with `Load` context)
-//! so we have a `ScopedUseId` to efficiently represent each use.
-//!
-//! We also need to know, for a given definition of a place, what type narrowing constraints apply
-//! to it. For instance, in this code sample:
-//!
-//! ```python
-//! x = 1 if flag else None
-//! if x is not None:
-//!     use(x)
-//! ```
-//!
-//! At the use of `x`, the live binding of `x` is `1 if flag else None`, which would infer as the
-//! type `Literal[1] | None`. But the constraint `x is not None` dominates this use, which means we
-//! can rule out the possibility that `x` is `None` here, which should give us the type
-//! `Literal[1]` for this use.
-//!
-//! For declared types, we need to be able to answer the question "given a binding to a place,
-//! which declarations of that place can reach the binding?" This allows us to emit a diagnostic
-//! if the binding is attempting to bind a value of a type that is not assignable to the declared
-//! type for that place, at that point in control flow.
-//!
-//! We also need to know, given a declaration of a place, what the inferred type of that place is
-//! at that point. This allows us to emit a diagnostic in a case like `x = "foo"; x: int`. The
-//! binding `x = "foo"` occurs before the declaration `x: int`, so according to our
-//! control-flow-sensitive interpretation of declarations, the assignment is not an error. But the
-//! declaration is an error, since it would violate the "inferred type must be assignable to
-//! declared type" rule.
-//!
-//! Another case we need to handle is when a place is referenced from a different scope (for
-//! example, an import or a nonlocal reference). We call this "public" use of a place. For public
-//! use of a place, we prefer the declared type, if there are any declarations of that place; if
-//! not, we fall back to the inferred type. So we also need to know which declarations and bindings
-//! can reach the end of the scope.
-//!
-//! Technically, public use of a place could occur from any point in control flow of the scope
-//! where the place is defined (via inline imports and import cycles, in the case of an import, or
-//! via a function call partway through the local scope that ends up using a place from the scope
-//! via a global or nonlocal reference.) But modeling this fully accurately requires whole-program
-//! analysis that isn't tractable for an efficient analysis, since it means a given place could
-//! have a different type every place it's referenced throughout the program, depending on the
-//! shape of arbitrarily-sized call/import graphs. So we follow other Python type checkers in
-//! making the simplifying assumption that usually the scope will finish execution before its
-//! places are made visible to other scopes; for instance, most imports will import from a
-//! complete module, not a partially-executed module. (We may want to get a little smarter than
-//! this in the future for some closures, but for now this is where we start.)
-//!
-//! The data structure we build to answer these questions is the `UseDefMap`. It has a
-//! `bindings_by_use` table of reaching bindings indexed by [`ScopedUseId`]
-//! (plus an interned bindings table), a
-//! `definitions_by_definition` map of [`DefinitionsAtDefinition`], and `symbol_states` and
-//! `member_states` vectors indexed by [`ScopedSymbolId`]/[`ScopedMemberId`]. The values are (in
-//! principle) a list of live bindings at that use/definition, or at the end of the scope for that
-//! place, with a list of the dominating constraints for each binding.
-//!
-//! In order to avoid vectors-of-vectors-of-vectors and all the allocations that would entail, we
-//! don't actually store these "list of visible definitions" as a vector of [`Definition`].
-//! Instead, [`Bindings`] and [`Declarations`] are structs which use bit-sets to track
-//! definitions (and constraints, in the case of bindings) in terms of [`ScopedDefinitionId`] and
-//! [`ScopedPredicateId`], which are indices into the `all_definitions` and `predicates`
-//! indexvecs in the [`UseDefMap`].
-//!
-//! There is another special kind of possible "definition" for a place: there might be a path from
-//! the scope entry to a given use in which the place is never bound. We model this with a special
-//! "unbound/undeclared" definition at logical index zero. If that sentinel definition is present
-//! in the live bindings at a given use, it means that there is a possible path through control
-//! flow in which that place is unbound. Similarly, if that sentinel is present in the live
-//! declarations, it means that the place is (possibly) undeclared.
-//!
-//! To build a [`UseDefMap`], the [`UseDefMapBuilder`] is notified of each new use, definition, and
-//! constraint as they are encountered by the
-//! [`crate::builder::SemanticIndexBuilder`] AST visit. For
-//! each place, the builder tracks the `PlaceState` (`Bindings` and `Declarations`) for that place.
-//! When we hit a use or definition of a place, we record the necessary parts of the current state
-//! for that place that we need for that use or definition. When we reach the end of the scope, it
-//! records the state for each place as the public definitions of that place.
-//!
-//! ```python
-//! x = 1
-//! x = 2
-//! y = x
-//! if flag:
-//!     x = 3
-//! else:
-//!     x = 4
-//! z = x
-//! ```
-//!
-//! Let's walk through the above example. Initially we do not have any record of `x`. When we add
-//! the new place (before we process the first binding), we create a new undefined `PlaceState`
-//! which has a single live binding (the "unbound" definition) and a single live declaration (the
-//! "undeclared" definition). When we see `x = 1`, we record that as the sole live binding of `x`.
-//! The "unbound" binding is no longer visible. Then we see `x = 2`, and we replace `x = 1` as the
-//! sole live binding of `x`. When we get to `y = x`, we record that the live bindings for that use
-//! of `x` are just the `x = 2` definition.
-//!
-//! Then we hit the `if` branch. We visit the `test` node (`flag` in this case), since that will
-//! happen regardless. Then we take a pre-branch snapshot of the current state for all places,
-//! which we'll need later. Then we record `flag` as a possible constraint on the current binding
-//! (`x = 2`), and go ahead and visit the `if` body. When we see `x = 3`, it replaces `x = 2`
-//! (constrained by `flag`) as the sole live binding of `x`. At the end of the `if` body, we take
-//! another snapshot of the current place state; we'll call this the post-if-body snapshot.
-//!
-//! Now we need to visit the `else` clause. The conditions when entering the `else` clause should
-//! be the pre-if conditions; if we are entering the `else` clause, we know that the `if` test
-//! failed and we didn't execute the `if` body. So we first reset the builder to the pre-if state,
-//! using the snapshot we took previously (meaning we now have `x = 2` as the sole binding for `x`
-//! again), and record a *negative* `flag` constraint for all live bindings (`x = 2`). We then
-//! visit the `else` clause, where `x = 4` replaces `x = 2` as the sole live binding of `x`.
-//!
-//! Now we reach the end of the if/else, and want to visit the following code. The state here needs
-//! to reflect that we might have gone through the `if` branch, or we might have gone through the
-//! `else` branch, and we don't know which. So we need to "merge" our current builder state
-//! (reflecting the end-of-else state, with `x = 4` as the only live binding) with our post-if-body
-//! snapshot (which has `x = 3` as the only live binding). The result of this merge is that we now
-//! have two live bindings of `x`: `x = 3` and `x = 4`.
-//!
-//! Another piece of information that the `UseDefMap` needs to provide are reachability constraints.
-//! See `reachability_constraints.rs` for more details, in particular how they apply to bindings.
-//!
-//! The [`UseDefMapBuilder`] itself just exposes methods for taking a snapshot, resetting to a
-//! snapshot, and merging a snapshot into the current state. The logic using these methods lives in
-//! [`SemanticIndexBuilder`](crate::builder::SemanticIndexBuilder), e.g. where it
-//! visits a `StmtIf` node.
+#![doc = " First, some terminology:"]
+#![doc = ""]
+#![doc = " * A \"place\" is semantically a location where a value can be read or written, and syntactically,"]
+#![doc = "   an expression that can be the target of an assignment, e.g. `x`, `x[0]`, `x.y`. (The term is"]
+#![doc = "   borrowed from Rust). In Python syntax, an expression like `f().x` is also allowed as the"]
+#![doc = "   target so it can be called a place, but we do not record declarations / bindings like `f().x:"]
+#![doc = "   int`, `f().x = ...`. Type checking itself can be done by recording only assignments to names,"]
+#![doc = "   but in order to perform type narrowing by attribute/subscript assignments, they must also be"]
+#![doc = "   recorded."]
+#![doc = ""]
+#![doc = " * A \"binding\" gives a new value to a place. This includes many different Python statements"]
+#![doc = "   (assignment statements of course, but also imports, `def` and `class` statements, `as`"]
+#![doc = "   clauses in `with` and `except` statements, match patterns, and others) and even one"]
+#![doc = "   expression kind (named expressions). It notably does not include annotated assignment"]
+#![doc = "   statements without a right-hand side value; these do not assign any new value to the place."]
+#![doc = "   We consider function parameters to be bindings as well, since (from the perspective of the"]
+#![doc = "   function's internal scope), a function parameter begins the scope bound to a value."]
+#![doc = ""]
+#![doc = " * A \"declaration\" establishes an upper bound type for the values that a variable may be"]
+#![doc = "   permitted to take on. Annotated assignment statements (with or without an RHS value) are"]
+#![doc = "   declarations; annotated function parameters are also declarations. We consider `def` and"]
+#![doc = "   `class` statements to also be declarations, so as to prohibit accidentally shadowing them."]
+#![doc = ""]
+#![doc = " Annotated assignments with a right-hand side, and annotated function parameters, are both"]
+#![doc = " bindings and declarations."]
+#![doc = ""]
+#![doc = " We use [`Definition`] as the universal term (and Salsa tracked struct) encompassing both"]
+#![doc = " bindings and declarations. (This sacrifices a bit of type safety in exchange for improved"]
+#![doc = " performance via fewer Salsa tracked structs and queries, since most declarations -- typed"]
+#![doc = " parameters and annotated assignments with RHS -- are both bindings and declarations.)"]
+#![doc = ""]
+#![doc = " At any given use of a variable, we can ask about both its \"declared type\" and its \"inferred"]
+#![doc = " type\". These may be different, but the inferred type must always be assignable to the declared"]
+#![doc = " type; that is, the declared type is always wider, and the inferred type may be more precise. If"]
+#![doc = " we see an invalid assignment, we emit a diagnostic and abandon our inferred type, deferring to"]
+#![doc = " the declared type (this allows an explicit annotation to override bad inference, without a"]
+#![doc = " cast), maintaining the invariant."]
+#![doc = ""]
+#![doc = " The **inferred type** represents the most precise type we believe encompasses all possible"]
+#![doc = " values for the variable at a given use. It is based on a union of the bindings which can reach"]
+#![doc = " that use through some control flow path, and the narrowing constraints that control flow must"]
+#![doc = " have passed through between the binding and the use. For example, in this code:"]
+#![doc = ""]
+#![doc = " ```python"]
+#![doc = " x = 1 if flag else None"]
+#![doc = " if x is not None:"]
+#![doc = "     use(x)"]
+#![doc = " ```"]
+#![doc = ""]
+#![doc = " For the use of `x` on the third line, the inferred type should be `Literal[1]`. This is based"]
+#![doc = " on the binding on the first line, which assigns the type `Literal[1] | None`, and the narrowing"]
+#![doc = " constraint on the second line, which rules out the type `None`, since control flow must pass"]
+#![doc = " through this constraint to reach the use in question."]
+#![doc = ""]
+#![doc = " The **declared type** represents the code author's declaration (usually through a type"]
+#![doc = " annotation) that a given variable should not be assigned any type outside the declared type. In"]
+#![doc = " our model, declared types are also control-flow-sensitive; we allow the code author to"]
+#![doc = " explicitly redeclare the same variable with a different type. So for a given binding of a"]
+#![doc = " variable, we will want to ask which declarations of that variable can reach that binding, in"]
+#![doc = " order to determine whether the binding is permitted, or should be a type error. For example:"]
+#![doc = ""]
+#![doc = " ```python"]
+#![doc = " from pathlib import Path"]
+#![doc = " def f(path: str):"]
+#![doc = "     path: Path = Path(path)"]
+#![doc = " ```"]
+#![doc = ""]
+#![doc = " In this function, the initial declared type of `path` is `str`, meaning that the assignment"]
+#![doc = " `path = Path(path)` would be a type error, since it assigns to `path` a value whose type is not"]
+#![doc = " assignable to `str`. This is the purpose of declared types: they prevent accidental assignment"]
+#![doc = " of the wrong type to a variable."]
+#![doc = ""]
+#![doc = " But in some cases it is useful to \"shadow\" or \"redeclare\" a variable with a new type, and we"]
+#![doc = " permit this, as long as it is done with an explicit re-annotation. So `path: Path ="]
+#![doc = " Path(path)`, with the explicit `: Path` annotation, is permitted."]
+#![doc = ""]
+#![doc = " The general rule is that whatever declaration(s) can reach a given binding determine the"]
+#![doc = " validity of that binding. If there is a path in which the place is not declared, that is a"]
+#![doc = " declaration of `Unknown`. If multiple declarations can reach a binding, we union them, but by"]
+#![doc = " default we also issue a type error, since this implicit union of declared types may hide an"]
+#![doc = " error."]
+#![doc = ""]
+#![doc = " Imports are bindings rather than declarations, but a member or wildcard import can inherit a"]
+#![doc = " `Final` qualifier from its source. We track this as a qualifier-only declaration that"]
+#![doc = " does not establish a declared type or replace a declaration or the undeclared sentinel."]
+#![doc = " Ordinary assignments preserve it, another import replaces or clears it, and an explicit"]
+#![doc = " declaration shadows it. This storage is an implementation detail: declaration queries still"]
+#![doc = " return only genuine declarations, while separate imported-`Final` queries expose the imports"]
+#![doc = " whose source qualifiers need to be checked during type inference."]
+#![doc = ""]
+#![doc = " To support type inference, we build a map from each use of a place to the bindings live at"]
+#![doc = " that use, and the type narrowing constraints that apply to each binding."]
+#![doc = ""]
+#![doc = " Let's take this code sample:"]
+#![doc = ""]
+#![doc = " ```python"]
+#![doc = " x = 1"]
+#![doc = " x = 2"]
+#![doc = " y = x"]
+#![doc = " if flag:"]
+#![doc = "     x = 3"]
+#![doc = " else:"]
+#![doc = "     x = 4"]
+#![doc = " z = x"]
+#![doc = " ```"]
+#![doc = ""]
+#![doc = " In this snippet, we have four bindings of `x` (the statements assigning `1`, `2`, `3`, and `4`"]
+#![doc = " to it), and two uses of `x` (the `y = x` and `z = x` assignments). The first binding of `x`"]
+#![doc = " does not reach any use, because it's immediately replaced by the second binding, before any use"]
+#![doc = " happens. (A linter could thus flag the statement `x = 1` as likely superfluous.)"]
+#![doc = ""]
+#![doc = " The first use of `x` has one live binding: the assignment `x = 2`."]
+#![doc = ""]
+#![doc = " Things get a bit more complex when we have branches. We will definitely take either the `if` or"]
+#![doc = " the `else` branch. Thus, the second use of `x` has two live bindings: `x = 3` and `x = 4`. The"]
+#![doc = " `x = 2` assignment is no longer visible, because it must be replaced by either `x = 3` or `x ="]
+#![doc = " 4`, no matter which branch was taken. We don't know which branch was taken, so we must consider"]
+#![doc = " both bindings as live, which means eventually we would (in type inference) look at these two"]
+#![doc = " bindings and infer a type of `Literal[3, 4]` -- the union of `Literal[3]` and `Literal[4]` --"]
+#![doc = " for the second use of `x`."]
+#![doc = ""]
+#![doc = " So that's one question our use-def map needs to answer: given a specific use of a place, which"]
+#![doc = " binding(s) can reach that use. In [`crate::ast_ids::AstIds`] we number"]
+#![doc = " all uses (that means a `Name`/`ExprAttribute`/`ExprSubscript` node with `Load` context)"]
+#![doc = " so we have a `ScopedUseId` to efficiently represent each use."]
+#![doc = ""]
+#![doc = " We also need to know, for a given definition of a place, what type narrowing constraints apply"]
+#![doc = " to it. For instance, in this code sample:"]
+#![doc = ""]
+#![doc = " ```python"]
+#![doc = " x = 1 if flag else None"]
+#![doc = " if x is not None:"]
+#![doc = "     use(x)"]
+#![doc = " ```"]
+#![doc = ""]
+#![doc = " At the use of `x`, the live binding of `x` is `1 if flag else None`, which would infer as the"]
+#![doc = " type `Literal[1] | None`. But the constraint `x is not None` dominates this use, which means we"]
+#![doc = " can rule out the possibility that `x` is `None` here, which should give us the type"]
+#![doc = " `Literal[1]` for this use."]
+#![doc = ""]
+#![doc = " For declared types, we need to be able to answer the question \"given a binding to a place,"]
+#![doc = " which declarations of that place can reach the binding?\" This allows us to emit a diagnostic"]
+#![doc = " if the binding is attempting to bind a value of a type that is not assignable to the declared"]
+#![doc = " type for that place, at that point in control flow."]
+#![doc = ""]
+#![doc = " We also need to know, given a declaration of a place, what the inferred type of that place is"]
+#![doc = " at that point. This allows us to emit a diagnostic in a case like `x = \"foo\"; x: int`. The"]
+#![doc = " binding `x = \"foo\"` occurs before the declaration `x: int`, so according to our"]
+#![doc = " control-flow-sensitive interpretation of declarations, the assignment is not an error. But the"]
+#![doc = " declaration is an error, since it would violate the \"inferred type must be assignable to"]
+#![doc = " declared type\" rule."]
+#![doc = ""]
+#![doc = " Another case we need to handle is when a place is referenced from a different scope (for"]
+#![doc = " example, an import or a nonlocal reference). We call this \"public\" use of a place. For public"]
+#![doc = " use of a place, we prefer the declared type, if there are any declarations of that place; if"]
+#![doc = " not, we fall back to the inferred type. So we also need to know which declarations and bindings"]
+#![doc = " can reach the end of the scope."]
+#![doc = ""]
+#![doc = " Technically, public use of a place could occur from any point in control flow of the scope"]
+#![doc = " where the place is defined (via inline imports and import cycles, in the case of an import, or"]
+#![doc = " via a function call partway through the local scope that ends up using a place from the scope"]
+#![doc = " via a global or nonlocal reference.) But modeling this fully accurately requires whole-program"]
+#![doc = " analysis that isn't tractable for an efficient analysis, since it means a given place could"]
+#![doc = " have a different type every place it's referenced throughout the program, depending on the"]
+#![doc = " shape of arbitrarily-sized call/import graphs. So we follow other Python type checkers in"]
+#![doc = " making the simplifying assumption that usually the scope will finish execution before its"]
+#![doc = " places are made visible to other scopes; for instance, most imports will import from a"]
+#![doc = " complete module, not a partially-executed module. (We may want to get a little smarter than"]
+#![doc = " this in the future for some closures, but for now this is where we start.)"]
+#![doc = ""]
+#![doc = " The data structure we build to answer these questions is the `UseDefMap`. It has a"]
+#![doc = " `bindings_by_use` table of reaching bindings indexed by [`ScopedUseId`]"]
+#![doc = " (plus an interned bindings table), a"]
+#![doc = " `definitions_by_definition` map of [`DefinitionsAtDefinition`], and `symbol_states` and"]
+#![doc = " `member_states` vectors indexed by [`ScopedSymbolId`]/[`ScopedMemberId`]. The values are (in"]
+#![doc = " principle) a list of live bindings at that use/definition, or at the end of the scope for that"]
+#![doc = " place, with a list of the dominating constraints for each binding."]
+#![doc = ""]
+#![doc = " In order to avoid vectors-of-vectors-of-vectors and all the allocations that would entail, we"]
+#![doc = " don't actually store these \"list of visible definitions\" as a vector of [`Definition`]."]
+#![doc = " Instead, [`Bindings`] and [`Declarations`] are structs which use bit-sets to track"]
+#![doc = " definitions (and constraints, in the case of bindings) in terms of [`ScopedDefinitionId`] and"]
+#![doc = " [`ScopedPredicateId`], which are indices into the `all_definitions` and `predicates`"]
+#![doc = " indexvecs in the [`UseDefMap`]."]
+#![doc = ""]
+#![doc = " There is another special kind of possible \"definition\" for a place: there might be a path from"]
+#![doc = " the scope entry to a given use in which the place is never bound. We model this with a special"]
+#![doc = " \"unbound/undeclared\" definition at logical index zero. If that sentinel definition is present"]
+#![doc = " in the live bindings at a given use, it means that there is a possible path through control"]
+#![doc = " flow in which that place is unbound. Similarly, if that sentinel is present in the live"]
+#![doc = " declarations, it means that the place is (possibly) undeclared."]
+#![doc = ""]
+#![doc = " To build a [`UseDefMap`], the [`UseDefMapBuilder`] is notified of each new use, definition, and"]
+#![doc = " constraint as they are encountered by the"]
+#![doc = " [`crate::builder::SemanticIndexBuilder`] AST visit. For"]
+#![doc = " each place, the builder tracks the `PlaceState` (`Bindings` and `Declarations`) for that place."]
+#![doc = " When we hit a use or definition of a place, we record the necessary parts of the current state"]
+#![doc = " for that place that we need for that use or definition. When we reach the end of the scope, it"]
+#![doc = " records the state for each place as the public definitions of that place."]
+#![doc = ""]
+#![doc = " ```python"]
+#![doc = " x = 1"]
+#![doc = " x = 2"]
+#![doc = " y = x"]
+#![doc = " if flag:"]
+#![doc = "     x = 3"]
+#![doc = " else:"]
+#![doc = "     x = 4"]
+#![doc = " z = x"]
+#![doc = " ```"]
+#![doc = ""]
+#![doc = " Let's walk through the above example. Initially we do not have any record of `x`. When we add"]
+#![doc = " the new place (before we process the first binding), we create a new undefined `PlaceState`"]
+#![doc = " which has a single live binding (the \"unbound\" definition) and a single live declaration (the"]
+#![doc = " \"undeclared\" definition). When we see `x = 1`, we record that as the sole live binding of `x`."]
+#![doc = " The \"unbound\" binding is no longer visible. Then we see `x = 2`, and we replace `x = 1` as the"]
+#![doc = " sole live binding of `x`. When we get to `y = x`, we record that the live bindings for that use"]
+#![doc = " of `x` are just the `x = 2` definition."]
+#![doc = ""]
+#![doc = " Then we hit the `if` branch. We visit the `test` node (`flag` in this case), since that will"]
+#![doc = " happen regardless. Then we take a pre-branch snapshot of the current state for all places,"]
+#![doc = " which we'll need later. Then we record `flag` as a possible constraint on the current binding"]
+#![doc = " (`x = 2`), and go ahead and visit the `if` body. When we see `x = 3`, it replaces `x = 2`"]
+#![doc = " (constrained by `flag`) as the sole live binding of `x`. At the end of the `if` body, we take"]
+#![doc = " another snapshot of the current place state; we'll call this the post-if-body snapshot."]
+#![doc = ""]
+#![doc = " Now we need to visit the `else` clause. The conditions when entering the `else` clause should"]
+#![doc = " be the pre-if conditions; if we are entering the `else` clause, we know that the `if` test"]
+#![doc = " failed and we didn't execute the `if` body. So we first reset the builder to the pre-if state,"]
+#![doc = " using the snapshot we took previously (meaning we now have `x = 2` as the sole binding for `x`"]
+#![doc = " again), and record a *negative* `flag` constraint for all live bindings (`x = 2`). We then"]
+#![doc = " visit the `else` clause, where `x = 4` replaces `x = 2` as the sole live binding of `x`."]
+#![doc = ""]
+#![doc = " Now we reach the end of the if/else, and want to visit the following code. The state here needs"]
+#![doc = " to reflect that we might have gone through the `if` branch, or we might have gone through the"]
+#![doc = " `else` branch, and we don't know which. So we need to \"merge\" our current builder state"]
+#![doc = " (reflecting the end-of-else state, with `x = 4` as the only live binding) with our post-if-body"]
+#![doc = " snapshot (which has `x = 3` as the only live binding). The result of this merge is that we now"]
+#![doc = " have two live bindings of `x`: `x = 3` and `x = 4`."]
+#![doc = ""]
+#![doc = " Another piece of information that the `UseDefMap` needs to provide are reachability constraints."]
+#![doc = " See `reachability_constraints.rs` for more details, in particular how they apply to bindings."]
+#![doc = ""]
+#![doc = " The [`UseDefMapBuilder`] itself just exposes methods for taking a snapshot, resetting to a"]
+#![doc = " snapshot, and merging a snapshot into the current state. The logic using these methods lives in"]
+#![doc = " [`SemanticIndexBuilder`](crate::builder::SemanticIndexBuilder), e.g. where it"]
+#![doc = " visits a `StmtIf` node."]
 
 use std::collections::hash_map::Entry;
 use std::hash::{Hash as _, Hasher as _};
@@ -290,43 +290,31 @@ pub use place_state::LiveBinding;
 pub use place_state::ScopedDefinitionId;
 pub(super) use place_state::{FutureDefinitions, PreviousDefinitions};
 
-/// Summarizes whether the live control-flow paths leave a symbol bound.
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub(super) enum LiveBindingStatus {
-    /// No live path contains a binding.
     Unbound,
-    /// Some live paths contain a binding and others leave the symbol unbound.
     PossiblyBound,
-    /// Every live path contains a binding.
     Bound,
 }
 
-/// Describes how a binding changes the imported qualifiers for a place.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum ImportedQualifierAction {
-    /// An ordinary binding leaves previous imported qualifiers in place.
     Preserve,
-    /// The imported member or wildcard binding may contribute a `Final` qualifier.
     Record,
-    /// A module import removes previous imported qualifiers from its scope.
     Clear,
 }
 
-/// Identifies a [`LoopHeader`] within a single scope's [`UseDefMap`].
 #[newtype_index]
 #[derive(get_size2::GetSize)]
 pub struct LoopHeaderId;
 
-/// Uniquely identifies an interned [`Bindings`] entry in [`UseDefMap::interned_bindings`].
 #[newtype_index]
 #[derive(get_size2::GetSize, salsa::SalsaValue)]
 struct InternedBindingsId;
 
-/// A retained set of bindings and constraints at a point in one scope's control flow.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct BindingsSnapshotId(InternedBindingsId);
 
-/// Uniquely identifies an interned [`Declarations`] entry in [`UseDefMap::interned_declarations`].
 #[newtype_index]
 #[derive(get_size2::GetSize, salsa::SalsaValue)]
 struct InternedDeclarationsId;
@@ -470,11 +458,6 @@ impl PlaceStateInterner {
     }
 }
 
-/// Compact, retained representation of the interned binding vectors for a scope.
-///
-/// The builder needs a `SmallVec` and an optional unbound constraint while constructing each
-/// binding state. Neither is needed after the semantic index is built, so the retained map stores
-/// cumulative end offsets into one contiguous array instead.
 #[derive(Debug, PartialEq, Eq, Hash, get_size2::GetSize)]
 struct RetainedBindings {
     ends: FrozenIndexVec<InternedBindingsId, u32>,
@@ -541,10 +524,8 @@ impl Index<InternedBindingsId> for RetainedBindings {
     }
 }
 
-/// Compact, retained representation of the interned declaration vectors for a scope.
 #[derive(Debug, PartialEq, Eq, Hash, get_size2::GetSize)]
 struct RetainedDeclarations {
-    /// The exclusive end of each state in `live_declarations`; its start is the previous end.
     ends: FrozenIndexVec<InternedDeclarationsId, u32>,
     live_declarations: Box<[LiveDeclaration]>,
 }
@@ -610,9 +591,7 @@ impl Index<InternedDeclarationsId> for RetainedDeclarations {
 #[derive(Clone, Debug, Eq, PartialEq, get_size2::GetSize)]
 struct RetainedPlaceStates {
     end_of_scope: InternedPlaceStateId,
-    /// The reachable histories exclude their implicit initial unbound/undeclared entries.
     reachable: InternedPlaceStateId,
-    /// Both initial entries have this reachability constraint and are reconstructed by iterators.
     initial_reachability: ScopedReachabilityConstraintId,
 }
 
@@ -628,7 +607,6 @@ enum InternedEnclosingSnapshotId {
     Bindings(InternedBindingsId),
 }
 
-/// Lookup tables needed to evaluate reachability and narrowing constraints.
 #[derive(Debug, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 struct ConstraintTables<'db> {
     predicates: Predicates<'db>,
@@ -637,11 +615,6 @@ struct ConstraintTables<'db> {
     narrowing_constraints: NarrowingConstraints,
 }
 
-/// Predicate-place pairs for which type narrowing may produce a constraint.
-///
-/// Reachability gates can contain predicates that are unrelated to the place being narrowed.
-/// Keeping the conservative targets computed while building the semantic index lets type
-/// inference skip constructing those predicates' full narrowing maps.
 #[derive(Debug, Default, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 pub struct PredicateNarrowingTargets(Box<[(ScopedPredicateId, ScopedPlaceId)]>);
 
@@ -653,7 +626,6 @@ impl PredicateNarrowingTargets {
         Self(entries.into_boxed_slice())
     }
 
-    /// Returns whether `predicate` may narrow `place`.
     pub fn contains(&self, predicate: ScopedPredicateId, place: ScopedPlaceId) -> bool {
         self.0
             .binary_search_by_key(&(place, predicate), |&(predicate, place)| {
@@ -662,7 +634,6 @@ impl PredicateNarrowingTargets {
             .is_ok()
     }
 
-    /// Returns whether any predicate may narrow `place`.
     pub fn contains_place(&self, place: ScopedPlaceId) -> bool {
         self.0
             .binary_search_by_key(&place, |&(_, target)| target)
@@ -670,41 +641,20 @@ impl PredicateNarrowingTargets {
     }
 }
 
-/// Fields that are empty in most use-def maps.
-///
-/// These fields share an allocation to avoid storing five collection headers in every
-/// [`UseDefMap`]. They are not otherwise semantically related.
 #[derive(Debug, PartialEq, Eq, get_size2::GetSize)]
 struct UseDefMapExtra {
-    /// [`Bindings`] reaching a [`ScopedUseId`].
     bindings_by_use: PackedIds<InternedBindingsId>,
 
-    /// Bindings before an `if` chain, for uses in its final `elif` condition.
     if_chain_start_by_use: FrozenMap<ScopedUseId, InternedBindingsId>,
 
-    /// [`Bindings`] for each member reaching a [`ScopedUseId`].
-    ///
-    /// This is only used for kwargs expressions, whose corresponding `bindings_by_use` entry
-    /// is empty.
     multi_bindings_by_use: MultiBindingsByUse,
 
-    /// Retained [`PlaceState`] values for each member.
     member_states: FrozenIndexVec<ScopedMemberId, RetainedPlaceStates>,
 
-    /// Snapshots of bindings used to resolve references from nested scopes.
     enclosing_snapshots: FrozenIndexVec<ScopedEnclosingSnapshotId, InternedEnclosingSnapshotId>,
 
-    /// Completed loop headers in this scope.
     loop_headers: FrozenIndexVec<LoopHeaderId, LoopHeader>,
 
-    /// Node IDs of "boolean tests".
-    ///
-    /// See [`super::SemanticIndexBuilder::visit_boolean_test`] for details on what a boolean
-    /// test is, and how this field is used during type inference.
-    ///
-    /// The stored IDs exclude any entries that are nested inside another such test in this
-    /// scope. They are guaranteed to be in sorted order, so that they can be queried using a
-    /// binary search.
     boolean_test_roots: Box<[NodeIndex]>,
 }
 
@@ -722,13 +672,9 @@ static ALWAYS_UNBOUND_BINDINGS: LazyLock<Bindings> =
 static ALWAYS_UNDECLARED_DECLARATIONS: LazyLock<Declarations> =
     LazyLock::new(|| Declarations::undeclared(ScopedReachabilityConstraintId::ALWAYS_TRUE));
 
-/// One event in a scope's use-def history.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 enum DefinitionEntry<'db> {
-    /// The early declaration of a combined definition whose binding is recorded separately.
-    /// It participates in declaration lookup, but not in binding-usage analysis.
     DeclarationPart(Definition<'db>),
-    /// A binding or standalone declaration with no recorded use.
     Unused(Definition<'db>),
     Used(Definition<'db>),
     Undefined,
@@ -749,7 +695,6 @@ impl<'db> DefinitionEntry<'db> {
 
 static_assertions::assert_eq_size!(DefinitionEntry<'static>, DefinitionState<'static>);
 
-/// Retained definition states, excluding the implicit unbound definition at index zero.
 #[derive(Debug, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 struct RetainedDefinitions<'db> {
     states: Box<[DefinitionEntry<'db>]>,
@@ -788,80 +733,46 @@ impl<'db> RetainedDefinitions<'db> {
     }
 }
 
-/// Applicable definitions and constraints for every use of a name.
 #[derive(Debug, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 pub struct UseDefMap<'db> {
-    /// Definition states in this scope, plus an implicit "unbound"/"undeclared" definition at
-    /// index zero.
     all_definitions: RetainedDefinitions<'db>,
 
-    /// Constraint lookup tables, absent when all retained constraints are built-in terminal
-    /// values that require no table lookup.
     constraint_tables: Option<Box<ConstraintTables<'db>>>,
 
-    /// Interned [`Bindings`] values.
     interned_bindings: Arc<RetainedBindings>,
-    /// Interned [`Declarations`] values.
     interned_declarations: Arc<RetainedDeclarations>,
 
-    /// Tracks the reachability constraint for statements and certain sub-expressions
-    /// (e.g. ternary branches, boolean operator operands), keyed by their text range.
-    /// Used to suppress diagnostics in unreachable code.
     range_reachability: Box<[(TextRange, RangeInfo)]>,
 
-    /// If the definition is a binding (only) -- `x = 1` for example -- then we need
-    /// [`Declarations`] to know whether this binding is permitted by the live declarations and
-    /// imported qualifiers.
-    ///
-    /// If the definition is both a declaration and a binding -- `x: int = 1` for example -- then
-    /// we don't actually need anything here, all we'll need to validate is that our own RHS is a
-    /// valid assignment to our own annotation.
-    ///
-    /// If the definition is a declaration (only) -- `x: int` for example -- then we need
-    /// [`Bindings`] to know whether this declaration is consistent with the previously
-    /// inferred type.
-    ///
-    /// If we see a binding to a `Final`-qualified symbol, we also need the bindings to find
-    /// previous bindings to that symbol. If there are any, the assignment is invalid.
-    ///
-    /// Entries whose prior state is the start-of-scope default (always unbound and, if present,
-    /// always undeclared) are omitted. Lookups use [`ALWAYS_UNBOUND_BINDINGS`] and
-    /// [`ALWAYS_UNDECLARED_DECLARATIONS`], which are initialized lazily and shared by every map.
     definitions_by_definition: FrozenMap<
         Definition<'db>,
         DefinitionsAtDefinition<InternedBindingsId, InternedDeclarationsId>,
     >,
 
-    /// Retained [`PlaceState`] values for each symbol.
     symbol_states: FrozenIndexVec<ScopedSymbolId, RetainedPlaceStates>,
 
-    /// Collection fields omitted when they would all be empty.
     extra: Option<Box<UseDefMapExtra>>,
 
-    /// Whether or not the end of the scope is reachable.
-    ///
-    /// This is used to check if the function can implicitly return `None`.
-    /// For example:
-    /// ```py
-    /// def f(cond: bool) -> int | None:
-    ///     if cond:
-    ///        return 1
-    ///
-    /// def g() -> int:
-    ///     if True:
-    ///        return 1
-    /// ```
-    ///
-    /// Function `f` may implicitly return `None`, but `g` cannot.
-    ///
-    /// This is used by `is_end_of_scope_reachable` in the `ty_python_semantic` crate.
+    #[doc = " Whether or not the end of the scope is reachable."]
+    #[doc = ""]
+    #[doc = " This is used to check if the function can implicitly return `None`."]
+    #[doc = " For example:"]
+    #[doc = " ```py"]
+    #[doc = " def f(cond: bool) -> int | None:"]
+    #[doc = "     if cond:"]
+    #[doc = "        return 1"]
+    #[doc = ""]
+    #[doc = " def g() -> int:"]
+    #[doc = "     if True:"]
+    #[doc = "        return 1"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Function `f` may implicitly return `None`, but `g` cannot."]
+    #[doc = ""]
+    #[doc = " This is used by `is_end_of_scope_reachable` in the `ty_python_semantic` crate."]
     end_of_scope_reachability: ScopedReachabilityConstraintId,
 }
 
-/// Shares equivalent scope-local binding and declaration tables within a file.
-///
-/// Their IDs are interpreted through each scope's own definitions and constraints, so
-/// identical tables can share storage without sharing the scope-specific data they reference.
 #[derive(Default)]
 pub(super) struct UseDefMapInterner {
     bindings: FxHashSet<Arc<RetainedBindings>>,
@@ -869,14 +780,6 @@ pub(super) struct UseDefMapInterner {
     stub_layouts: FxHashMap<SmallVec<[bool; 8]>, StubParameterLayout>,
 }
 
-/// Binding and declaration tables for a function whose body contains only `pass` or `...`.
-/// Each distinct parameter binds its symbol once. An annotated parameter also declares it.
-/// These functions share a layout because the tables refer to definitions by scope-local index.
-///
-/// ```python
-/// def first(x: int, y): ...
-/// def second(a: str, b): pass
-/// ```
 struct StubParameterLayout {
     bindings: Arc<RetainedBindings>,
     declarations: Arc<RetainedDeclarations>,
@@ -891,8 +794,6 @@ pub(super) struct StubParameter<'db> {
 }
 
 impl StubParameterLayout {
-    /// Returns the annotation pattern in definition order. A repeated symbol shadows an
-    /// earlier parameter, so the annotation pattern alone cannot describe that scope.
     fn key(parameters: &[StubParameter<'_>]) -> Option<SmallVec<[bool; 8]>> {
         let mut key = SmallVec::with_capacity(parameters.len());
         for (index, parameter) in parameters.iter().enumerate() {
@@ -904,8 +805,6 @@ impl StubParameterLayout {
         Some(key)
     }
 
-    /// Pairs the shared tables with the definitions their indices refer to in this function.
-    /// The function also keeps its own reachability information for source ranges.
     fn instantiate<'db>(
         &self,
         parameters: Vec<StubParameter<'db>>,
@@ -931,9 +830,6 @@ impl StubParameterLayout {
 }
 
 impl UseDefMapInterner {
-    /// Reuses the layout of an earlier stub in this file when the same parameter positions
-    /// have annotations. The first occurrence and signatures with duplicate names build
-    /// their binding and declaration tables from the individual parameters.
     pub(super) fn finish<'db>(
         &mut self,
         mut builder: Box<UseDefMapBuilder<'db>>,
@@ -984,7 +880,6 @@ impl UseDefMapInterner {
     }
 }
 
-/// Information about a given range of source code.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, get_size2::GetSize)]
 struct RangeInfo {
     reachability: ScopedReachabilityConstraintId,
@@ -1064,10 +959,6 @@ impl<'db> UseDefMap<'db> {
         self.end_of_scope_reachability
     }
 
-    /// Definitions relevant to usage analysis, including standalone declarations.
-    ///
-    /// The early declaration part of a combined definition is omitted: its later binding entry
-    /// carries the usage information for that definition.
     pub fn definitions_with_usage(
         &self,
     ) -> impl Iterator<Item = (ScopedDefinitionId, Definition<'db>, bool)> + '_ {
@@ -1090,8 +981,6 @@ impl<'db> UseDefMap<'db> {
         )
     }
 
-    /// Return the state before the enclosing `if` chain for a use in its final `elif` condition.
-    /// No snapshot is recorded when the chain ends with an `else` branch.
     pub fn if_chain_start_for_use(&self, use_id: ScopedUseId) -> Option<BindingsSnapshotId> {
         self.extra
             .as_deref()?
@@ -1186,10 +1075,6 @@ impl<'db> UseDefMap<'db> {
             })
     }
 
-    /// Return `true` if `node` is one of the tests recorded in
-    /// [`UseDefMapExtra::boolean_test_roots`].
-    ///
-    /// See [`super::SemanticIndexBuilder::visit_boolean_test`] for details on what this is used for.
     pub(crate) fn is_boolean_test_root(&self, node: NodeIndex) -> bool {
         self.extra.as_ref().is_some_and(|extra| {
             debug_assert!(
@@ -1314,10 +1199,6 @@ impl<'db> UseDefMap<'db> {
         )
     }
 
-    /// Imports that may contribute a `Final` qualifier at this binding.
-    ///
-    /// These imports do not declare a type. Whether their source is actually `Final` is
-    /// determined during type inference.
     pub fn imported_final_candidates_at_binding(
         &self,
         binding: Definition<'db>,
@@ -1390,7 +1271,6 @@ impl<'db> UseDefMap<'db> {
         }
     }
 
-    /// Imports that may contribute a `Final` qualifier at the end of the scope.
     pub fn end_of_scope_imported_final_candidates(
         &self,
         place: ScopedPlaceId,
@@ -1404,7 +1284,6 @@ impl<'db> UseDefMap<'db> {
         )
     }
 
-    /// Imports that may contribute a `Final` qualifier anywhere in the scope.
     pub fn reachable_imported_final_candidates(
         &self,
         place: ScopedPlaceId,
@@ -1493,34 +1372,18 @@ impl<'db> UseDefMap<'db> {
     }
 }
 
-/// Uniquely identifies a snapshot of an enclosing scope place state that can be used to resolve a
-/// reference in a nested scope.
-///
-/// An eager scope has its entire body executed immediately at the location where it is defined.
-/// For any free references in the nested scope, we use the bindings that are visible at the point
-/// where the nested scope is defined, instead of using the public type of the place.
-///
-/// There is a unique ID for each distinct [`EnclosingSnapshotKey`] in the file.
 #[newtype_index]
 #[derive(get_size2::GetSize)]
 pub(crate) struct ScopedEnclosingSnapshotId;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, get_size2::GetSize)]
 pub(crate) struct EnclosingSnapshotKey {
-    /// The enclosing scope containing the bindings
     pub(crate) enclosing_scope: FileScopeId,
-    /// The referenced place (in the enclosing scope)
     pub(crate) enclosing_place: ScopedPlaceId,
-    /// The nested scope containing the reference
     pub(crate) nested_scope: FileScopeId,
-    /// Laziness of the nested scope (technically redundant, but convenient to have here)
     pub(crate) nested_laziness: ScopeLaziness,
 }
 
-/// Snapshots of enclosing scope place states for resolving a reference in a nested scope.
-/// If the nested scope is eager, the snapshot is simply recorded and used as is.
-/// If it is lazy, every time the outer symbol is reassigned, the snapshot is updated to add the
-/// new binding.
 type EnclosingSnapshots = IndexVec<ScopedEnclosingSnapshotId, EnclosingSnapshot>;
 
 #[derive(Clone, Debug)]
@@ -1580,7 +1443,6 @@ impl std::iter::FusedIterator for BindingWithConstraintsIterator<'_, '_> {}
 
 pub struct BindingWithConstraints<'map, 'db> {
     pub binding: DefinitionState<'db>,
-    /// Stable binding order within the containing scope.
     pub binding_order: ScopedDefinitionId,
     pub narrowing_constraint: NarrowingEvaluator<'map, 'db>,
     pub reachability_constraint: ScopedReachabilityConstraintId,
@@ -1635,7 +1497,6 @@ impl<'map, 'db> DeclarationsIterator<'map, 'db> {
 #[derive(Debug, Clone)]
 pub struct DeclarationWithConstraint<'db> {
     pub declaration: DefinitionState<'db>,
-    /// Stable declaration order within the containing scope.
     pub declaration_order: ScopedDefinitionId,
     pub reachability_constraint: ScopedReachabilityConstraintId,
 }
@@ -1664,16 +1525,12 @@ impl<'db> Iterator for DeclarationsIterator<'_, 'db> {
 
 impl std::iter::FusedIterator for DeclarationsIterator<'_, '_> {}
 
-/// A member or wildcard import whose source may carry a `Final` qualifier.
 #[derive(Debug, Clone, Copy)]
 pub struct ImportedFinalCandidate<'db> {
     pub definition: Definition<'db>,
     pub reachability_constraint: ScopedReachabilityConstraintId,
 }
 
-/// Imports whose source qualifiers can affect a place at a particular point in control flow.
-///
-/// Unlike declaration iterators, this iterator never includes an undeclared sentinel.
 #[derive(Clone)]
 pub struct ImportedFinalCandidatesIterator<'map, 'db> {
     all_definitions: &'map RetainedDefinitions<'db>,
@@ -1718,9 +1575,6 @@ impl std::iter::FusedIterator for ImportedFinalCandidatesIterator<'_, '_> {}
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, get_size2::GetSize)]
 struct ReachableDefinitions {
-    /// Reachability when the place was first encountered. Reachable histories always retain this
-    /// initial unbound/undeclared state. End-of-scope histories can discard it when a later
-    /// definition shadows it. Keeping it separate lets the remaining definitions share storage.
     initial_reachability: ScopedReachabilityConstraintId,
     bindings: Bindings,
     declarations: Declarations,
@@ -1736,7 +1590,6 @@ impl ReachableDefinitions {
     }
 }
 
-/// A snapshot of the definitions and constraints state at a particular point in control flow.
 #[derive(Clone, Debug)]
 pub(super) struct FlowSnapshot {
     symbol_states: IndexVec<ScopedSymbolId, PendingPlaceState>,
@@ -1753,7 +1606,6 @@ impl FlowSnapshot {
     }
 }
 
-/// Identifies a node in the tree of pending reachability constraints.
 #[newtype_index]
 struct PendingReachabilityId;
 
@@ -1764,10 +1616,6 @@ struct PendingReachabilityConstraint {
     narrowing_constraint: ScopedNarrowingConstraint,
 }
 
-/// An append-only tree of scope-wide reachability constraints and narrowing gates.
-///
-/// Each [`PendingPlaceState`] remembers the last node applied for each constraint kind, so
-/// snapshots can share place states and defer applying subsequent constraints until needed.
 #[derive(Debug)]
 struct PendingReachability {
     constraints: IndexVec<PendingReachabilityId, PendingReachabilityConstraint>,
@@ -1803,10 +1651,6 @@ impl PendingReachability {
         });
     }
 
-    /// Applies both constraint kinds between the place's last materialized nodes and `target`.
-    ///
-    /// The place's node must be an ancestor of `target`. After materialization, the place is
-    /// uniquely owned for mutation and records `target` as its last applied node.
     fn materialize<'a>(
         &self,
         pending: &'a mut PendingPlaceState,
@@ -1880,11 +1724,6 @@ impl PendingReachability {
         Rc::make_mut(&mut pending.state)
     }
 
-    /// Returns the materialized place state for immutable access.
-    ///
-    /// Call this instead of [`Self::materialize`] when the state will only be read. If the pending
-    /// constraints are already materialized, this preserves the shared [`Rc`] instead of making
-    /// the state uniquely owned.
     fn materialize_ref<'a>(
         &self,
         pending: &'a mut PendingPlaceState,
@@ -1903,10 +1742,6 @@ impl PendingReachability {
         &pending.state
     }
 
-    /// Returns the place state needed to resolve a use.
-    ///
-    /// Pending narrowing gates are only needed to preserve path correlations across a later place
-    /// change or merge, so they are not materialized here.
     fn materialize_ref_at_use<'a>(
         &self,
         pending: &'a mut PendingPlaceState,
@@ -1917,9 +1752,6 @@ impl PendingReachability {
         &pending.state
     }
 
-    /// Combines the constraints after `ancestor` through `target` into a single constraint.
-    ///
-    /// `ancestor` must be an ancestor of `target`.
     fn constraint_between(
         &self,
         ancestor: PendingReachabilityId,
@@ -1941,9 +1773,6 @@ impl PendingReachability {
         constraint
     }
 
-    /// Combines the narrowing gates after `ancestor` through `target` into one constraint.
-    ///
-    /// `ancestor` must be an ancestor of `target`.
     fn narrowing_constraint_between(
         &self,
         ancestor: PendingReachabilityId,
@@ -1971,7 +1800,6 @@ impl PendingReachability {
         constraint
     }
 
-    /// Returns the lowest common ancestor of two nodes in the pending-constraint tree.
     fn common_ancestor(
         &self,
         mut left: PendingReachabilityId,
@@ -1988,7 +1816,6 @@ impl PendingReachability {
     }
 }
 
-/// A copy-on-write place state and the last reachability node materialized into it.
 #[derive(Clone, Debug)]
 struct PendingPlaceState {
     state: Rc<PlaceState>,
@@ -2018,11 +1845,6 @@ fn pending_place_state_mut<'a>(
 }
 
 impl PendingReachability {
-    /// Merges an alternative branch's place states into the current control-flow path.
-    ///
-    /// States shared by both branches only need their path constraints merged. States that differ
-    /// are materialized before their bindings and declarations are merged, while places absent
-    /// from the alternative branch are treated as undefined on that path.
     fn merge_place_states<I: Idx>(
         &self,
         current_states: &mut IndexVec<I, PendingPlaceState>,
@@ -2154,8 +1976,6 @@ impl PendingReachability {
     }
 }
 
-/// A snapshot of the state of a single symbol (e.g. `obj`) and all of its associated members
-/// (e.g. `obj.attr`, `obj["key"]`).
 pub(super) struct SingleSymbolSnapshot {
     symbol_state: PlaceState,
     associated_member_states: FxHashMap<ScopedMemberId, PlaceState>,
@@ -2164,86 +1984,53 @@ pub(super) struct SingleSymbolSnapshot {
 #[derive(Debug)]
 pub(super) struct UseDefMapBuilder<'db> {
     pub(super) stub_parameters: Option<Vec<StubParameter<'db>>>,
-    /// Append-only history of declarations and bindings, including their usage state.
     all_definitions: IndexVec<ScopedDefinitionId, DefinitionEntry<'db>>,
 
-    /// Builder of predicates.
     predicates: PredicatesBuilder<'db>,
 
-    /// Predicate-place pairs for which a narrowing constraint was recorded.
     predicate_narrowing_targets: Vec<(ScopedPredicateId, ScopedPlaceId)>,
 
-    /// Builder of reachability constraints.
     pub(super) reachability_constraints: ReachabilityConstraintsBuilder,
 
-    /// Builder of narrowing constraints.
     pub(super) narrowing_constraints: NarrowingConstraintsBuilder,
 
-    /// Live bindings at each use.
     bindings_by_use: IndexVec<ScopedUseId, Bindings>,
 
-    /// Live bindings associated with each so-far-recorded use.
-    ///
-    /// Unlike `bindings_by_use`, this field supports associating multiple bindings with a
-    /// single use. This is only used for kwargs expressions, whose corresponding `bindings_by_use`
-    /// entry is empty.
     multi_bindings_by_use: FxHashMap<ScopedUseId, Vec<Bindings>>,
 
-    /// Tracks whether or not the current point in control flow is reachable from the
-    /// start of the scope.
     pub(super) reachability: ScopedReachabilityConstraintId,
 
-    /// Tracks the reachability constraint for statements and certain sub-expressions,
-    /// keyed by their text range.
     range_reachability: Vec<(TextRange, RangeInfo)>,
 
-    /// Node IDs collected for [`UseDefMapExtra::boolean_test_roots`], before sorting.
     boolean_test_roots: Vec<NodeIndex>,
 
-    /// Identifies the current control-flow path for exception checkpoints.
-    ///
-    /// Unlike `reachability`, this excludes per-call gates so repeated calls with unchanged
-    /// bindings share a checkpoint.
     checkpoint_flow: ScopedReachabilityConstraintId,
 
-    /// Restorable identity of the bindings visible to exception handlers.
     checkpoint_state: ExceptionCheckpointState,
 
-    /// Active only while visiting the final `elif` condition of an `if` chain without an `else`.
     if_chain_start: Option<FlowSnapshot>,
 
     if_chain_start_by_use: Vec<(ScopedUseId, Bindings)>,
 
-    /// Live bindings for each so-far-recorded definition and, for binding-only definitions, the
-    /// live declarations, including qualifier-only declarations for imports.
     definitions_by_definition:
         FxHashMap<Definition<'db>, DefinitionsAtDefinition<Bindings, Declarations>>,
 
-    /// Currently live bindings and declarations for each place.
     symbol_states: IndexVec<ScopedSymbolId, PendingPlaceState>,
 
     member_states: IndexVec<ScopedMemberId, PendingPlaceState>,
 
-    /// Reachability constraints that apply to every currently live place are recorded here and
-    /// folded into individual place states only when that place is observed or changed.
     pending_reachability: PendingReachability,
 
-    /// All potentially reachable bindings and declarations, for each place.
     reachable_symbol_definitions: IndexVec<ScopedSymbolId, ReachableDefinitions>,
 
     reachable_member_definitions: IndexVec<ScopedMemberId, ReachableDefinitions>,
 
-    /// Snapshots of place states in this scope that can be used to resolve a reference in a
-    /// nested scope.
     enclosing_snapshots: EnclosingSnapshots,
 
-    /// Loop headers reserved before walking a loop and populated afterward.
     loop_headers: IndexVec<LoopHeaderId, LoopHeader>,
 
-    /// Is this a class scope?
     is_class_scope: bool,
 
-    /// Whether reachability predicates should also preserve narrowing across branches.
     reachability_narrowing_enabled: bool,
 }
 
@@ -2333,16 +2120,11 @@ impl<'db> UseDefMapBuilder<'db> {
         self.all_definitions.next_index()
     }
 
-    /// Identifies the visible bindings and control-flow path observed by an exception handler.
     pub(super) fn exception_checkpoint_key(&self) -> ExceptionCheckpointKey {
         self.checkpoint_state
             .key((!self.reachability_constraints.is_saturated()).then_some(self.checkpoint_flow))
     }
 
-    /// Record a binding and update imported qualifiers according to `imported_qualifier_action`.
-    ///
-    /// Ordinary bindings preserve imported qualifiers. Imports replace them: member and wildcard
-    /// imports may themselves carry qualifiers, while module imports clear them.
     pub(super) fn record_binding(
         &mut self,
         place: ScopedPlaceId,
@@ -2431,7 +2213,6 @@ impl<'db> UseDefMapBuilder<'db> {
         }
     }
 
-    /// Records a narrowing constraint for only the specified places.
     pub(super) fn record_narrowing_constraint_for_places(
         &mut self,
         predicate: ScopedPredicateId,
@@ -2450,8 +2231,6 @@ impl<'db> UseDefMapBuilder<'db> {
         self.record_narrowing_constraint_node_for_places(atom, places);
     }
 
-    /// Records a narrowing constraint on the current live bindings that were read by the
-    /// corresponding earlier uses.
     pub(super) fn record_narrowing_constraint_for_bindings_at_use(
         &mut self,
         predicate: ScopedPredicateId,
@@ -2483,7 +2262,6 @@ impl<'db> UseDefMapBuilder<'db> {
         );
     }
 
-    /// Records a narrowing constraint on the current live bindings selected by definition ID.
     pub(super) fn record_narrowing_constraint_for_bindings(
         &mut self,
         predicate: ScopedPredicateId,
@@ -2515,12 +2293,6 @@ impl<'db> UseDefMapBuilder<'db> {
         );
     }
 
-    /// Records a negated narrowing constraint for only the specified places.
-    ///
-    /// The positive and negative constraints use the same predicate ID. This lets `P or not P`
-    /// simplify to `ALWAYS_TRUE`, so narrowing cancels out after a complete `if`/`else`. The
-    /// predicate's possible targets are independent of its polarity and were already recorded
-    /// with the positive constraint.
     pub(super) fn record_negated_narrowing_constraint_for_places(
         &mut self,
         predicate: ScopedPredicateId,
@@ -2536,7 +2308,6 @@ impl<'db> UseDefMapBuilder<'db> {
         self.record_narrowing_constraint_node_for_places(negated, places);
     }
 
-    /// Records a narrowing constraint node for the specified places.
     fn record_narrowing_constraint_node_for_places(
         &mut self,
         constraint: ScopedNarrowingConstraint,
@@ -2581,12 +2352,6 @@ impl<'db> UseDefMapBuilder<'db> {
         }
     }
 
-    /// Snapshot the state of a single symbol and all of its associated members, at the current
-    /// point in control flow.
-    ///
-    /// This is only used for `*`-import reachability constraints, which are handled differently
-    /// to most other reachability constraints. See the doc-comment for
-    /// [`Self::record_and_negate_star_import_reachability_constraint`] for more details.
     pub(super) fn single_symbol_snapshot(
         &mut self,
         symbol: ScopedSymbolId,
@@ -2618,35 +2383,6 @@ impl<'db> UseDefMapBuilder<'db> {
         }
     }
 
-    /// This method exists solely for handling `*`-import reachability constraints.
-    ///
-    /// The reason why we add reachability constraints for [`Definition`]s created by `*` imports
-    /// is laid out in the doc-comment for `StarImportPlaceholderPredicate`. But treating these
-    /// reachability constraints in the use-def map the same way as all other reachability constraints
-    /// was shown to lead to [significant regressions] for small codebases where typeshed
-    /// dominates. (Although `*` imports are not common generally, they are used in several
-    /// important places by typeshed.)
-    ///
-    /// To solve these regressions, it was observed that we could do significantly less work for
-    /// `*`-import definitions. We do a number of things differently here to our normal handling of
-    /// reachability constraints:
-    ///
-    /// - We only apply and negate the reachability constraints to a single symbol, rather than to
-    ///   all symbols. This is possible here because, unlike most definitions, we know in advance that
-    ///   exactly one definition occurs inside the "if-true" predicate branch, and we know exactly
-    ///   which definition it is.
-    ///
-    /// - We only snapshot the state for a single place prior to the definition, rather than doing
-    ///   expensive calls to [`Self::snapshot`]. Again, this is possible because we know
-    ///   that only a single definition occurs inside the "if-predicate-true" predicate branch.
-    ///
-    /// - Normally we take care to check whether an "if-predicate-true" branch or an
-    ///   "if-predicate-false" branch contains a terminal statement: these can affect the reachability
-    ///   of symbols defined inside either branch. However, in the case of `*`-import definitions,
-    ///   this is unnecessary (and therefore not done in this method), since we know that a `*`-import
-    ///   predicate cannot create a terminal statement inside either branch.
-    ///
-    /// [significant regressions]: https://github.com/astral-sh/ruff/pull/17286#issuecomment-2786755746
     pub(super) fn record_and_negate_star_import_reachability_constraint(
         &mut self,
         reachability_id: ScopedReachabilityConstraintId,
@@ -2730,10 +2466,6 @@ impl<'db> UseDefMapBuilder<'db> {
         self.record_reachability_constraint_impl(reachability_constraint, narrowing_constraint);
     }
 
-    /// Records a reachability predicate and its corresponding narrowing gate together.
-    ///
-    /// Reachability is materialized when a place is used, while the narrowing gate remains pending
-    /// until that place is changed or merged.
     pub(super) fn record_non_terminal_call_constraints(
         &mut self,
         reachability_constraint: ScopedReachabilityConstraintId,
@@ -2796,10 +2528,6 @@ impl<'db> UseDefMapBuilder<'db> {
         );
     }
 
-    /// Record some or all of a definition that both declares a type and binds a value.
-    ///
-    /// Annotated assignments can declare before their RHS and bind afterward. Each phase gets a
-    /// fresh scoped ID, so definitions created by the RHS remain in execution order.
     pub(super) fn record_combined_definition(
         &mut self,
         place: ScopedPlaceId,
@@ -2876,7 +2604,6 @@ impl<'db> UseDefMapBuilder<'db> {
         );
     }
 
-    /// Appends the bindings for a source use and returns its scope-local ordinal.
     pub(super) fn record_use(&mut self, place: ScopedPlaceId) -> ScopedUseId {
         let use_id = self.bindings_by_use.next_index();
         if let Some(snapshot) = &mut self.if_chain_start {
@@ -2963,11 +2690,6 @@ impl<'db> UseDefMapBuilder<'db> {
             .map(LiveBinding::binding)
     }
 
-    /// Returns the current boundness of `symbol` after applying pending reachability constraints.
-    ///
-    /// Bindings on statically unreachable paths do not contribute to the result. This is stricter
-    /// than [`Symbol::is_bound`](crate::symbol::Symbol::is_bound), which records whether the symbol
-    /// is bound anywhere in the scope without considering control flow.
     pub(super) fn symbol_live_binding_status(
         &mut self,
         symbol: ScopedSymbolId,
@@ -3020,10 +2742,6 @@ impl<'db> UseDefMapBuilder<'db> {
         self.range_reachability.push((range, this_range_info));
     }
 
-    /// Record a "boolean test" expression that Python tests for truthiness.
-    ///
-    /// See [`super::SemanticIndexBuilder::visit_boolean_test`] for details on what a boolean
-    /// test is, and how the recorded "boolean test roots" are used during type inference.
     pub(super) fn record_boolean_test_root(&mut self, node: NodeIndex) {
         self.boolean_test_roots.push(node);
     }
@@ -3117,7 +2835,6 @@ impl<'db> UseDefMapBuilder<'db> {
         }
     }
 
-    /// Take a snapshot of the current visible-places state.
     pub(super) fn snapshot(&self) -> FlowSnapshot {
         FlowSnapshot {
             symbol_states: self.symbol_states.clone(),
@@ -3129,7 +2846,6 @@ impl<'db> UseDefMapBuilder<'db> {
         }
     }
 
-    /// Get the current binding IDs for a place without materializing pending constraints.
     pub(super) fn current_binding_ids(
         &self,
         place: ScopedPlaceId,
@@ -3141,7 +2857,6 @@ impl<'db> UseDefMapBuilder<'db> {
         pending.state.bindings().iter().map(LiveBinding::binding)
     }
 
-    /// Get the current live bindings for a place.
     pub(super) fn current_bindings(
         &mut self,
         place: ScopedPlaceId,
@@ -3162,7 +2877,6 @@ impl<'db> UseDefMapBuilder<'db> {
         bindings.iter().copied()
     }
 
-    /// Restore the current builder places state to the given snapshot.
     pub(super) fn restore(&mut self, snapshot: FlowSnapshot) {
         self.checkpoint_state.restore(snapshot.checkpoint_state);
         let num_symbols = self.symbol_states.len();
@@ -3183,9 +2897,6 @@ impl<'db> UseDefMapBuilder<'db> {
         self.member_states.resize(num_members, undefined);
     }
 
-    /// Merge the given snapshot into the current state, reflecting that we might have taken either
-    /// path to get here. The new state for each place should include definitions from both the
-    /// prior state and the snapshot.
     pub(super) fn merge(&mut self, snapshot: FlowSnapshot) {
         if snapshot.reachability == ScopedReachabilityConstraintId::ALWAYS_FALSE {
             return;
@@ -3228,8 +2939,6 @@ impl<'db> UseDefMapBuilder<'db> {
             .add_or_constraint(self.checkpoint_flow, snapshot.checkpoint_flow);
     }
 
-    /// Records deferred stub parameters in definition order so duplicate names retain
-    /// their earlier bindings and declarations during construction.
     fn record_stub_parameters(&mut self, parameters: Vec<StubParameter<'db>>) {
         for StubParameter {
             symbol,
@@ -3259,8 +2968,6 @@ impl<'db> UseDefMapBuilder<'db> {
         }
     }
 
-    /// Drops the default ranges that served as barriers between non-contiguous ranges
-    /// with the same reachability while building the map.
     fn finish_ranges(&mut self) -> Box<[(TextRange, RangeInfo)]> {
         let mut ranges = std::mem::take(&mut self.range_reachability);
         ranges.retain(|(_, info)| *info != RangeInfo::default());
@@ -3430,7 +3137,6 @@ impl<'db> UseDefMapBuilder<'db> {
         }
     }
 
-    /// Retains reachable definitions without duplicating their initial unbound/undeclared entries.
     fn intern_reachable_place_states<I: Idx>(
         end_of_scope: IndexVec<I, InternedPlaceStateId>,
         reachable: IndexVec<I, ReachableDefinitions>,

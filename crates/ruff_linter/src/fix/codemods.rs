@@ -1,5 +1,3 @@
-//! Interface for editing code snippets. These functions take statements or expressions as input,
-//! and return the modified code snippet as output.
 use std::borrow::Cow;
 
 use anyhow::{Result, bail};
@@ -19,7 +17,6 @@ use ruff_text_size::Ranged;
 use crate::Locator;
 use crate::cst::matchers::match_statement;
 
-/// Glue code to make libcst codegen work with ruff's Stylist
 pub(crate) trait CodegenStylist<'a>: Codegen<'a> {
     fn codegen_stylist(&self, stylist: &'a Stylist) -> String;
 }
@@ -36,9 +33,6 @@ impl<'a, T: Codegen<'a>> CodegenStylist<'a> for T {
     }
 }
 
-/// Given an import statement, remove any imports that are specified in the `imports` iterator.
-///
-/// Returns `Ok(None)` if the statement is empty after removing the imports.
 pub(crate) fn remove_imports<'a>(
     member_names: impl Iterator<Item = &'a str>,
     stmt: &Stmt,
@@ -135,9 +129,6 @@ pub(crate) fn remove_imports<'a>(
     Ok(Some(tree.codegen_stylist(stylist)))
 }
 
-/// Given an import statement, remove any imports that are not specified in the `imports` slice.
-///
-/// Returns the modified import statement.
 pub(crate) fn retain_imports(
     member_names: &[&str],
     stmt: &Stmt,
@@ -195,7 +186,6 @@ pub(crate) fn retain_imports(
     Ok(tree.codegen_stylist(stylist))
 }
 
-/// Create an NFKC-normalized qualified name from a libCST node.
 fn qualified_name_from_name_or_attribute(module: &NameOrAttribute) -> String {
     fn collect_segments<'a>(expr: &'a Expression, parts: &mut SmallVec<[&'a str; 8]>) {
         match expr {
@@ -213,14 +203,6 @@ fn qualified_name_from_name_or_attribute(module: &NameOrAttribute) -> String {
         }
     }
 
-    /// Attempt to create an [`UnqualifiedName`] from a libCST expression.
-    ///
-    /// Strictly speaking, the `UnqualifiedName` returned by this function may be invalid,
-    /// since it hasn't been NFKC-normalized. In order for an `UnqualifiedName` to be
-    /// comparable to one constructed from a `ruff_python_ast` node, it has to undergo
-    /// NFKC normalization. As a local function, however, this is fine;
-    /// the outer function always performs NFKC normalization before returning the
-    /// qualified name to the caller.
     fn unqualified_name_from_expression<'a>(
         expr: &'a Expression<'a>,
     ) -> Option<UnqualifiedName<'a>> {

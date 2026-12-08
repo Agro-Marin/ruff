@@ -8,25 +8,25 @@ use crate::checkers::ast::LintContext;
 use crate::codes::Category;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for strings that contain the control character `BS`.
-///
-/// ## Why is this bad?
-/// Control characters are displayed differently by different text editors and
-/// terminals.
-///
-/// By using the `\b` sequence in lieu of the `BS` control character, the
-/// string will contain the same value, but will render visibly in all editors.
-///
-/// ## Example
-/// ```python
-/// x = ""
-/// ```
-///
-/// Use instead:
-/// ```python
-/// x = "\b"
-/// ```
+#[doc = r#"## What it does
+Checks for strings that contain the control character `BS`.
+
+## Why is this bad?
+Control characters are displayed differently by different text editors and
+terminals.
+
+By using the `\b` sequence in lieu of the `BS` control character, the
+string will contain the same value, but will render visibly in all editors.
+
+## Example
+```python
+x = ""
+```
+
+Use instead:
+```python
+x = "\b"
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.257", category = Category::Suspicious)]
 pub(crate) struct InvalidCharacterBackspace;
@@ -44,25 +44,25 @@ impl Violation for InvalidCharacterBackspace {
     }
 }
 
-/// ## What it does
-/// Checks for strings that contain the raw control character `SUB`.
-///
-/// ## Why is this bad?
-/// Control characters are displayed differently by different text editors and
-/// terminals.
-///
-/// By using the `\x1a` sequence in lieu of the `SUB` control character, the
-/// string will contain the same value, but will render visibly in all editors.
-///
-/// ## Example
-/// ```python
-/// x = ""
-/// ```
-///
-/// Use instead:
-/// ```python
-/// x = "\x1a"
-/// ```
+#[doc = r#"## What it does
+Checks for strings that contain the raw control character `SUB`.
+
+## Why is this bad?
+Control characters are displayed differently by different text editors and
+terminals.
+
+By using the `\x1a` sequence in lieu of the `SUB` control character, the
+string will contain the same value, but will render visibly in all editors.
+
+## Example
+```python
+x = ""
+```
+
+Use instead:
+```python
+x = "\x1a"
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.257", category = Category::Suspicious)]
 pub(crate) struct InvalidCharacterSub;
@@ -80,25 +80,25 @@ impl Violation for InvalidCharacterSub {
     }
 }
 
-/// ## What it does
-/// Checks for strings that contain the raw control character `ESC`.
-///
-/// ## Why is this bad?
-/// Control characters are displayed differently by different text editors and
-/// terminals.
-///
-/// By using the `\x1b` sequence in lieu of the `ESC` control character, the
-/// string will contain the same value, but will render visibly in all editors.
-///
-/// ## Example
-/// ```python
-/// x = ""
-/// ```
-///
-/// Use instead:
-/// ```python
-/// x = "\x1b"
-/// ```
+#[doc = r#"## What it does
+Checks for strings that contain the raw control character `ESC`.
+
+## Why is this bad?
+Control characters are displayed differently by different text editors and
+terminals.
+
+By using the `\x1b` sequence in lieu of the `ESC` control character, the
+string will contain the same value, but will render visibly in all editors.
+
+## Example
+```python
+x = ""
+```
+
+Use instead:
+```python
+x = "\x1b"
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.257", category = Category::Suspicious)]
 pub(crate) struct InvalidCharacterEsc;
@@ -116,25 +116,25 @@ impl Violation for InvalidCharacterEsc {
     }
 }
 
-/// ## What it does
-/// Checks for strings that contain the raw control character `NUL` (0 byte).
-///
-/// ## Why is this bad?
-/// Control characters are displayed differently by different text editors and
-/// terminals.
-///
-/// By using the `\0` sequence in lieu of the `NUL` control character, the
-/// string will contain the same value, but will render visibly in all editors.
-///
-/// ## Example
-/// ```python
-/// x = ""
-/// ```
-///
-/// Use instead:
-/// ```python
-/// x = "\0"
-/// ```
+#[doc = r#"## What it does
+Checks for strings that contain the raw control character `NUL` (0 byte).
+
+## Why is this bad?
+Control characters are displayed differently by different text editors and
+terminals.
+
+By using the `\0` sequence in lieu of the `NUL` control character, the
+string will contain the same value, but will render visibly in all editors.
+
+## Example
+```python
+x = ""
+```
+
+Use instead:
+```python
+x = "\0"
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.257", category = Category::Suspicious)]
 pub(crate) struct InvalidCharacterNul;
@@ -152,24 +152,24 @@ impl Violation for InvalidCharacterNul {
     }
 }
 
-/// ## What it does
-/// Checks for strings that contain the zero width space character.
-///
-/// ## Why is this bad?
-/// This character is rendered invisibly in some text editors and terminals.
-///
-/// By using the `\u200B` sequence, the string will contain the same value,
-/// but will render visibly in all editors.
-///
-/// ## Example
-/// ```python
-/// x = "Dear Sir/Madam"
-/// ```
-///
-/// Use instead:
-/// ```python
-/// x = "Dear Sir\u200b/\u200bMadam"  # zero width space
-/// ```
+#[doc = r#"## What it does
+Checks for strings that contain the zero width space character.
+
+## Why is this bad?
+This character is rendered invisibly in some text editors and terminals.
+
+By using the `\u200B` sequence, the string will contain the same value,
+but will render visibly in all editors.
+
+## Example
+```python
+x = "Dear Sir/Madam"
+```
+
+Use instead:
+```python
+x = "Dear Sir\u200b/\u200bMadam"  # zero width space
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.257", category = Category::Suspicious)]
 pub(crate) struct InvalidCharacterZeroWidthSpace;
@@ -187,11 +187,6 @@ impl Violation for InvalidCharacterZeroWidthSpace {
     }
 }
 
-/// Helper that allows us to exit early before embarking on expensive walks
-/// of all tokens for various pylint rules.
-///
-/// Interpolation depth matters for fixes, so we avoid walking every token
-/// unless the source contains a character one of these rules could report.
 pub(crate) fn contains_invalid_string_character(source: &str) -> bool {
     let bytes = source.as_bytes();
     memchr::memchr3(0, 0x08, 0x1a, bytes).is_some()
@@ -199,7 +194,6 @@ pub(crate) fn contains_invalid_string_character(source: &str) -> bool {
         || memchr::memmem::find(bytes, "\u{200b}".as_bytes()).is_some()
 }
 
-/// PLE2510, PLE2512, PLE2513, PLE2514, PLE2515
 pub(crate) fn invalid_string_characters(
     context: &LintContext,
     token: &Token,

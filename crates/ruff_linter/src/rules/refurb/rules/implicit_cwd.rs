@@ -6,29 +6,29 @@ use crate::codes::Category;
 use crate::{Edit, Fix, FixAvailability, Violation};
 use crate::{checkers::ast::Checker, importer::ImportRequest};
 
-/// ## What it does
-/// Checks for current-directory lookups using `Path().resolve()`.
-///
-/// ## Why is this bad?
-/// When looking up the current directory, prefer `Path.cwd()` over
-/// `Path().resolve()`, as `Path.cwd()` is more explicit in its intent.
-///
-/// ## Example
-/// ```python
-/// from pathlib import Path
-///
-/// cwd = Path().resolve()
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from pathlib import Path
-///
-/// cwd = Path.cwd()
-/// ```
-///
-/// ## References
-/// - [Python documentation: `Path.cwd`](https://docs.python.org/3/library/pathlib.html#pathlib.Path.cwd)
+#[doc = r#"## What it does
+Checks for current-directory lookups using `Path().resolve()`.
+
+## Why is this bad?
+When looking up the current directory, prefer `Path.cwd()` over
+`Path().resolve()`, as `Path.cwd()` is more explicit in its intent.
+
+## Example
+```python
+from pathlib import Path
+
+cwd = Path().resolve()
+```
+
+Use instead:
+```python
+from pathlib import Path
+
+cwd = Path.cwd()
+```
+
+## References
+- [Python documentation: `Path.cwd`](https://docs.python.org/3/library/pathlib.html#pathlib.Path.cwd)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.5.0", category = Category::Complexity)]
 pub(crate) struct ImplicitCwd;
@@ -46,7 +46,6 @@ impl Violation for ImplicitCwd {
     }
 }
 
-/// FURB177
 pub(crate) fn no_implicit_cwd(checker: &Checker, call: &ExprCall) {
     if !call.arguments.is_empty() {
         return;

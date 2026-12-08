@@ -10,33 +10,33 @@ use crate::fix::edits;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 use crate::{checkers::ast::Checker, fix::snippet::SourceCodeSnippet};
 
-/// ## What it does
-/// Checks for use of `zip()` to iterate over keys and values of a dictionary at once.
-///
-/// ## Why is this bad?
-/// The `dict` type provides an `.items()` method which is faster and more readable.
-///
-/// ## Example
-/// ```python
-/// flag_stars = {"USA": 50, "Slovenia": 3, "Panama": 2, "Australia": 6}
-///
-/// for country, stars in zip(flag_stars.keys(), flag_stars.values()):
-///     print(f"{country}'s flag has {stars} stars.")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// flag_stars = {"USA": 50, "Slovenia": 3, "Panama": 2, "Australia": 6}
-///
-/// for country, stars in flag_stars.items():
-///     print(f"{country}'s flag has {stars} stars.")
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as safe, unless the expression contains comments.
-///
-/// ## References
-/// - [Python documentation: `dict.items`](https://docs.python.org/3/library/stdtypes.html#dict.items)
+#[doc = r#"## What it does
+Checks for use of `zip()` to iterate over keys and values of a dictionary at once.
+
+## Why is this bad?
+The `dict` type provides an `.items()` method which is faster and more readable.
+
+## Example
+```python
+flag_stars = {"USA": 50, "Slovenia": 3, "Panama": 2, "Australia": 6}
+
+for country, stars in zip(flag_stars.keys(), flag_stars.values()):
+    print(f"{country}'s flag has {stars} stars.")
+```
+
+Use instead:
+```python
+flag_stars = {"USA": 50, "Slovenia": 3, "Panama": 2, "Australia": 6}
+
+for country, stars in flag_stars.items():
+    print(f"{country}'s flag has {stars} stars.")
+```
+
+## Fix safety
+This rule's fix is marked as safe, unless the expression contains comments.
+
+## References
+- [Python documentation: `dict.items`](https://docs.python.org/3/library/stdtypes.html#dict.items)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.2.0", category = Category::Complexity)]
 pub(crate) struct ZipDictKeysAndValues {
@@ -65,7 +65,6 @@ impl AlwaysFixableViolation for ZipDictKeysAndValues {
     }
 }
 
-/// SIM911
 pub(crate) fn zip_dict_keys_and_values(checker: &Checker, expr: &ast::ExprCall) {
     let ast::ExprCall {
         func,

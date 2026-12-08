@@ -7,35 +7,35 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for function calls with parameters that indicate the use of insecure
-/// SSL and TLS protocol versions.
-///
-/// ## Why is this bad?
-/// Several highly publicized exploitable flaws have been discovered in all
-/// versions of SSL and early versions of TLS. The following versions are
-/// considered insecure, and should be avoided:
-/// - SSL v2
-/// - SSL v3
-/// - TLS v1
-/// - TLS v1.1
-///
-/// This method supports detection on the Python's built-in `ssl` module and
-/// the `pyOpenSSL` module.
-///
-/// ## Example
-/// ```python
-/// import ssl
-///
-/// ssl.wrap_socket(ssl_version=ssl.PROTOCOL_TLSv1)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import ssl
-///
-/// ssl.wrap_socket(ssl_version=ssl.PROTOCOL_TLSv1_2)
-/// ```
+#[doc = r#"## What it does
+Checks for function calls with parameters that indicate the use of insecure
+SSL and TLS protocol versions.
+
+## Why is this bad?
+Several highly publicized exploitable flaws have been discovered in all
+versions of SSL and early versions of TLS. The following versions are
+considered insecure, and should be avoided:
+- SSL v2
+- SSL v3
+- TLS v1
+- TLS v1.1
+
+This method supports detection on the Python's built-in `ssl` module and
+the `pyOpenSSL` module.
+
+## Example
+```python
+import ssl
+
+ssl.wrap_socket(ssl_version=ssl.PROTOCOL_TLSv1)
+```
+
+Use instead:
+```python
+import ssl
+
+ssl.wrap_socket(ssl_version=ssl.PROTOCOL_TLSv1_2)
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.2.0", category = Category::Security)]
 pub(crate) struct SslInsecureVersion {
@@ -50,7 +50,6 @@ impl Violation for SslInsecureVersion {
     }
 }
 
-/// S502
 pub(crate) fn ssl_insecure_version(
     checker: &Checker,
     call: &ExprCall,
@@ -87,7 +86,6 @@ pub(crate) fn ssl_insecure_version(
     }
 }
 
-/// Returns `true` if the given protocol name is insecure.
 fn is_insecure_protocol(name: &str) -> bool {
     matches!(
         name,

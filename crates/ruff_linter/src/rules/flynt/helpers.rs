@@ -1,7 +1,6 @@
 use ruff_python_ast::{self as ast, Arguments, ConversionFlag, Expr};
 use ruff_text_size::TextRange;
 
-/// Wrap an expression in a [`ast::FStringElement::Expression`] with no special formatting.
 fn to_interpolated_string_interpolation_element(inner: &Expr) -> ast::InterpolatedStringElement {
     ast::InterpolatedStringElement::Interpolation(ast::InterpolatedElement {
         expression: Box::new(inner.clone()),
@@ -13,7 +12,6 @@ fn to_interpolated_string_interpolation_element(inner: &Expr) -> ast::Interpolat
     })
 }
 
-/// Convert a string to a [`ast::InterpolatedStringLiteralElement `].
 pub(super) fn to_interpolated_string_literal_element(s: &str) -> ast::InterpolatedStringElement {
     ast::InterpolatedStringElement::Literal(ast::InterpolatedStringLiteralElement {
         value: Box::from(s),
@@ -22,8 +20,6 @@ pub(super) fn to_interpolated_string_literal_element(s: &str) -> ast::Interpolat
     })
 }
 
-/// Figure out if `expr` represents a "simple" call
-/// (i.e. one that can be safely converted to a formatted value).
 fn is_simple_call(expr: &Expr) -> bool {
     match expr {
         Expr::Call(ast::ExprCall {
@@ -42,8 +38,6 @@ fn is_simple_call(expr: &Expr) -> bool {
     }
 }
 
-/// Figure out if `func` represents a "simple" callee (a bare name, or a chain of simple
-/// attribute accesses).
 fn is_simple_callee(func: &Expr) -> bool {
     match func {
         Expr::Name(_) => true,
@@ -52,7 +46,6 @@ fn is_simple_callee(func: &Expr) -> bool {
     }
 }
 
-/// Convert an expression to an f-string or t-string element (if it looks like a good idea).
 pub(super) fn to_interpolated_string_element(
     expr: &Expr,
 ) -> Option<ast::InterpolatedStringElement> {

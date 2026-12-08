@@ -1,80 +1,3 @@
-//! Manages the Python environments used to check projects and standalone scripts.
-//!
-//! ty needs to know which Python version and packages are available when checking a file. For
-//! project files, uv provides metadata about the workspace's environment. Standalone scripts can
-//! declare their own requirements in inline metadata, so uv may need to create and synchronize
-//! separate environments for them.
-//!
-//! The project environment is resolved during initial discovery. The file index identifies
-//! standalone scripts by reading their inline metadata, but does not synchronize their environments.
-//!
-//! The CLI requests synchronization for indexed scripts and applies the results before checking.
-//! Checks use the environment available when they run; they never invoke uv. Waiting before the
-//! check is necessary because the script's dependencies and Python version must be known to
-//! produce accurate diagnostics.
-//!
-//! The language server synchronizes scripts on open and save. With workspace diagnostics enabled,
-//! it also synchronizes closed scripts at startup and after relevant file or configuration changes.
-//!
-//! These operations run in the background because synchronizing scripts can create environments
-//! and install packages. Waiting for them would increase the latency of other editor requests;
-//! for example, semantic tokens should remain available while synchronization is running.
-//! This avoids a rust-analyzer-like experience where editor operations wait for `cargo check` to
-//! complete before becoming available.
-//!
-//! When `diagnosticMode` is `off` or `openFilesOnly`, ty doesn't report diagnostics for closed
-//! scripts. We accept incomplete navigation in those scripts to avoid scanning the project and
-//! installing dependencies for files the user may never open. Until ty synchronizes a script's
-//! environment on open, unresolved imports can cause LSP requests to miss symbols from its
-//! dependencies or references to those symbols in the script.
-//!
-//! While a script's first uv sync is pending, the language server reports empty diagnostics for
-//! that script to avoid incorrect missing-dependency errors. Workspace diagnostics continue
-//! checking other files. After applying the synchronization result, the server resumes suspended
-//! requests and refreshes diagnostics.
-//!
-//! Refreshing a synchronized environment does not defer diagnostics. Projects and scripts continue
-//! using their most recently applied environments until the refresh results are applied.
-//!
-//! uv reads files from disk, not from the editor. If a user adds a script metadata block to an
-//! open file, ty does not request synchronization until the file is saved. It keeps checking the
-//! file using ty's settings, so existing diagnostics stay visible. Once the file is saved and uv
-//! finishes synchronization, ty checks it again using the environment returned by uv.
-//!
-//! If a project reload selects uv for an open script, the language server
-//! waits for the next save or reopen to request synchronization. This avoids rereading open
-//! scripts on a configuration change to check whether their inline metadata has been saved.
-//! Disabling the setting takes effect immediately because ty checks it when looking up the
-//! script's environment.
-//!
-//! CLI watch mode also schedules requests in the background after filesystem changes, but delays
-//! the next check until those requests have completed. Repeated changes to a project or script
-//! are combined so only the latest requested update runs after the current one.
-//!
-//! The main loop applies project metadata by rediscovering the existing project, including when uv
-//! fails. Each script's virtual environment is represented by a stable [`ScriptEnvironment`] Salsa
-//! input. Updating these inputs invalidates semantic queries that depend on the Python version or
-//! module search paths, ensuring that checks are rerun after synchronization.
-//!
-//! Applying an update cancels active queries and waits for their database snapshots to be dropped.
-//! A query waiting for an existing environment input to be updated would therefore prevent that
-//! update. Semantic queries therefore use the available environment without waiting for
-//! synchronization. The host applies results through [`UvEnvironments::poll_sync`].
-//!
-//! # Scheduling and capacity
-//!
-//! [`UvEnvironments::request_sync`] owns request construction, coalescing, and submission in one
-//! call. The request and result queues have no fixed capacity, so submission does not wait for uv.
-//! Each project or script has at most one job queued, running, or awaiting result processing. A
-//! newer request replaces the latest follow-up rather than adding another job. Queue lengths are
-//! therefore bounded by the number of projects and scripts, not the number of changes. The worker
-//! count limits concurrent uv processes, but the queues do not apply backpressure to the host.
-//!
-//! A newer request cancels the previous job if a worker has not started it yet. Running uv processes
-//! are allowed to finish. Both cancelled and executed jobs report completion; only then can
-//! `poll_sync` submit the latest follow-up, keeping the same progress reporter. This avoids both
-//! overlapping synchronizations for one environment and accumulating cancelled queue entries.
-
 use std::hash::Hasher;
 use std::sync::Arc;
 
@@ -98,30 +21,16 @@ use crate::{Db, ProjectReloadResult, ProjectSyncProgressFactory, UvSyncProgress}
 type ProgressFactory<'factory> =
     dyn Fn(&dyn Db, File) -> Option<Box<dyn UvSyncProgress>> + 'factory;
 
-/// Returns the Salsa input representing `file`'s script environment.
-///
-/// The CLI and language server normally synchronize the script's virtual environment before it
-/// is needed. This function never invokes uv; it returns the [`ScriptEnvironment`] input so
-/// semantic queries can depend on it.
-///
-/// If no [`ScriptEnvironment`] exists, creates one without uv metadata. Its identity
-/// remains the same when synchronization later provides that metadata, just as a [`File`]
-/// continues to identify the same path when a previously nonexistent file is created. Updating
-/// the existing input ensures Salsa invalidates queries that read it before initialization.
-///
-/// Returns `None` if script integration is disabled or the script is not an actual file on disk.
 pub(crate) fn script_environment(db: &dyn Db, file: File) -> Option<ScriptEnvironment> {
     db.uv_environments().environment(db, file)
 }
 
-/// Coordinates project and PEP 723 script environments using `uv metadata`.
 #[derive(Clone, Default)]
 pub struct UvEnvironments {
     inner: Arc<UvEnvironmentsInner>,
 }
 
 impl UvEnvironments {
-    /// Requests fresh workspace metadata for project rediscovery.
     pub fn request_project_sync(
         &self,
         db: &dyn Db,
@@ -155,29 +64,10 @@ impl UvEnvironments {
         );
     }
 
-    /// Returns a receiver for background synchronization wakeups.
-    ///
-    /// A wakeup indicates that synchronization results may be ready to process with
-    /// [`poll_sync`](Self::poll_sync). Wakeups are coalesced, so one signal can represent
-    /// multiple completed synchronizations.
-    ///
-    /// The CLI and language-server main loops wait on this receiver alongside their other events.
-    /// When signaled, they call [`poll_sync`](Self::poll_sync) to apply project and script results
-    /// and refresh the affected diagnostics.
     pub fn sync_wakeups(&self) -> Receiver<()> {
         self.inner.sync_wakeups.clone()
     }
 
-    /// Returns whether diagnostics for `file` should wait for its first uv synchronization.
-    ///
-    /// A `false` result does not guarantee that initialization has finished. It may not have been
-    /// requested yet, and another database handle can request it after this call. Callers must submit
-    /// any required initial synchronization before scheduling operations that rely on this check.
-    ///
-    /// A synchronized environment stays available during a refresh. A pending environment stays
-    /// pending until [`poll_sync`](Self::poll_sync) applies its result, even if uv has finished.
-    ///
-    /// Salsa does not track changes to the pending state.
     pub(crate) fn is_initialization_pending(&self, db: &dyn Db, file: File) -> bool {
         self.existing_entry(file).is_some_and(|entry| {
             if script_tag(db, file).is_none() || !use_uv_for_script(db, file) {
@@ -194,18 +84,6 @@ impl UvEnvironments {
         })
     }
 
-    /// Requests a background uv sync for `file` if its environment needs updating.
-    ///
-    /// This is a no-op for files that aren't scripts. This method cancels
-    /// any in-flight requests for files that used to be scripts or files
-    /// that changed their uv sync settings .
-    ///
-    /// On the first sync, `availability` controls when ty can report type errors. `Available`
-    /// allows checking with the current Python version and import paths while uv runs. `Pending`
-    /// defers those diagnostics until ty applies the uv result. During later syncs, ty keeps
-    /// checking against the previous environment.
-    ///
-    /// Submission does not wait for uv or queue space.
     pub fn request_sync(
         &self,
         db: &mut dyn Db,
@@ -289,17 +167,6 @@ impl UvEnvironments {
         );
     }
 
-    /// Applies completed background requests to their projects or script environments.
-    ///
-    /// Background workers cannot apply their results because updating an existing Salsa input
-    /// requires mutable access to the database. The CLI and language-server main loops call this
-    /// method after receiving a [`sync_wakeups`](Self::sync_wakeups) notification.
-    ///
-    /// If a newer synchronization was requested while the current one was pending, discards the
-    /// outdated result and schedules the newer request instead, transferring the existing progress
-    /// reporter. Cancelled jobs also schedule their replacement without changing the environment.
-    ///
-    /// Reports project completions and changed scripts so callers can refresh diagnostics.
     pub fn poll_sync(&self, db: &mut dyn Db) -> UvSyncChanges {
         db.trigger_cancellation();
         let mut changes = UvSyncChanges::default();
@@ -435,13 +302,6 @@ impl UvEnvironments {
         changes
     }
 
-    /// Returns whether any project or script synchronization is pending.
-    ///
-    /// A request stays pending until [`poll_sync`](Self::poll_sync) applies its result, even if uv
-    /// has already finished.
-    ///
-    /// The result reflects the current state. A new synchronization can be requested after this
-    /// method returns.
     pub fn has_pending_synchronizations(&self) -> bool {
         self.inner.project.lock().is_some()
             || self
@@ -482,11 +342,9 @@ impl UvEnvironments {
 
 impl std::panic::RefUnwindSafe for UvEnvironments {}
 
-/// Changes applied by polling completed uv metadata requests.
 #[derive(Debug, Default)]
 pub struct UvSyncChanges {
     pub scripts: Vec<File>,
-    /// `Some` also reports completion when rediscovery leaves the project unchanged or fails.
     pub project: Option<ProjectReloadResult>,
 }
 
@@ -496,8 +354,6 @@ impl UvSyncChanges {
     }
 }
 
-/// Applied workspace metadata and the error from its latest request.
-/// Both fields are absent when no workspace metadata has been requested.
 #[derive(Debug, Default, Clone, PartialEq, Eq, get_size2::GetSize)]
 pub struct UvWorkspace {
     pub(crate) metadata: Option<UvMetadata>,
@@ -505,9 +361,6 @@ pub struct UvWorkspace {
 }
 
 impl UvWorkspace {
-    /// Obtains uv workspace metadata for `path`.
-    ///
-    /// Failures are retained as diagnostics for the project to report.
     pub fn discover(path: &SystemPath, system: &dyn System) -> Self {
         let metadata = Uv::new(system)
             .map_err(UvMetadataError::Lookup)
@@ -534,61 +387,24 @@ impl UvWorkspace {
     }
 }
 
-/// Whether diagnostics can use the default environment during a script's first synchronization.
-///
-/// When opening a script, the initial environment lacks its declared dependencies and can produce
-/// incorrect results. Operations affected by those dependencies, such as semantic diagnostics,
-/// should be deferred. Operations such as semantic tokens can continue.
-///
-/// During a resync, the previous environment remains a reasonable approximation. If an unsaved edit
-/// turns an ordinary file into a script, its default environment is also used: it already reflects
-/// the script's settings, and synchronization is deferred until the file is saved.
 #[derive(Clone, Copy)]
 pub enum ScriptEnvironmentAvailability {
-    /// Defer semantic diagnostics until the first uv result is applied.
     Pending,
 
-    /// Continue reporting semantic diagnostics using the default environment.
     Available,
 }
 
-/// Identifies when a script's environment needs to be synchronized.
-///
-/// Matching keys allow an existing environment or synchronization request to be reused without
-/// invoking uv again. The key changes when the script's PEP 723 metadata or configured Python
-/// override changes; edits elsewhere in the script leave it unchanged.
 pub(crate) type ScriptEnvironmentCacheKey = u64;
 
-/// The stable Salsa identity for a script's environment.
-///
-/// Like [`File`], this input can exist before the resource it represents is initialized. If
-/// semantic analysis reaches a script before synchronization, [`script_environment`] creates
-/// this input without invoking uv.
-///
-/// The CLI or language server later synchronizes the script and updates the same input. Keeping
-/// its identity stable ensures that Salsa invalidates queries which observed the earlier
-/// environment when its Python version, module search paths, or initialization error changes.
 #[salsa::input(heap_size=ruff_memory_usage::heap_size)]
 #[derive(Debug)]
 pub(crate) struct ScriptEnvironment {
-    /// The cache key of the most recently completed synchronization.
-    ///
-    /// `None` means the environment has not been synchronized yet. Both successful and failed
-    /// synchronizations store their cache key, preventing repeated uv invocations until the script
-    /// metadata or Python override changes.
     #[returns(copy)]
     synchronized_cache_key: Option<ScriptEnvironmentCacheKey>,
 
-    /// The environment metadata returned by the most recent successful synchronization.
-    ///
-    /// `None` means the environment has not been synchronized or synchronization failed.
-    /// [`initialization_error`](Self::initialization_error) distinguishes those cases.
     #[returns(as_ref)]
     pub(crate) uv_metadata: Option<UvMetadata>,
 
-    /// The error from the most recent synchronization.
-    ///
-    /// `None` if synchronization has not completed or completed successfully.
     #[returns(as_ref)]
     pub(crate) initialization_error: Option<ScriptInitializationError>,
 }
@@ -596,7 +412,6 @@ pub(crate) struct ScriptEnvironment {
 #[derive(Debug, PartialEq, Eq, get_size2::GetSize)]
 pub(crate) struct ScriptInitializationError {
     pub(crate) diagnostic: Diagnostic,
-    /// The setting's source can move without another uv synchronization.
     pub(crate) explain_uv_setting: bool,
 }
 
@@ -629,64 +444,29 @@ struct ProjectSync {
 
 type ScriptEnvironmentEntry = Mutex<ScriptEnvironmentState>;
 
-/// The synchronization state of one script environment.
-///
-/// Ensures that at most one synchronization runs for a script at a time.
 #[derive(Default)]
 enum ScriptEnvironmentState {
-    /// No [`ScriptEnvironment`] exists and no synchronization is running.
     #[default]
     Vacant,
 
-    /// The last synchronized environment, or the default environment before synchronization.
-    ///
-    /// A completed synchronization stores its metadata and any initialization error in the
-    /// [`ScriptEnvironment`] input. If semantic analysis reaches a script before synchronization
-    /// has been requested, [`script_environment`] creates an input without uv metadata instead.
-    ///
-    /// For example, when an unsaved edit adds script metadata to a file, synchronization is
-    /// deferred until the file is saved. Checking continues with the default environment so
-    /// existing diagnostics do not disappear in the meantime.
-    ///
-    /// The environment does not necessarily match the latest script metadata. The CLI or language
-    /// server is responsible for requesting synchronization when an updated environment is needed.
     Current { environment: ScriptEnvironment },
 
-    /// A background synchronization is initializing or updating the script's virtual environment.
-    ///
-    /// If no input exists yet, one is created before synchronization starts so semantic queries
-    /// have a stable Salsa identity to depend on.
-    ///
-    /// The background worker cannot update the [`ScriptEnvironment`] because modifying a Salsa
-    /// input requires mutable access to the database. Instead, the CLI or language-server main loop
-    /// updates it when synchronization finishes.
     Synchronizing {
-        /// The [`ScriptEnvironment`] input that will receive the synchronization result.
         environment: ScriptEnvironment,
 
         availability: ScriptEnvironmentAvailability,
 
-        /// The active synchronization and the next request, if any.
         sync: InFlightSync,
     },
 }
 
-/// An active synchronization and the latest request to run after it.
-///
-/// At most one additional request is retained. If the script changes repeatedly while uv is
-/// running, newer requests replace the pending request instead of accumulating in a queue.
 struct InFlightSync {
     active_cache_key: ScriptEnvironmentCacheKey,
-    /// The latest requested metadata, or `None` if synchronization was disabled.
     latest_request: Option<ScriptSyncRequest>,
-    /// Signals the worker to skip this request if it has not started.
     cancellation: CancellationTokenSource,
 }
 
 impl InFlightSync {
-    /// Updates the synchronization to run after the active request.
-    ///
-    /// A changed request cancels the queued job. An already running uv process can finish.
     fn update_next_request(&mut self, request: ScriptSyncRequest) -> bool {
         if self
             .latest_request
@@ -702,11 +482,6 @@ impl InFlightSync {
     }
 }
 
-/// Applies a completed synchronization to the existing [`ScriptEnvironment`] input.
-///
-/// Stores the returned metadata or initialization error and records the synchronized cache key.
-/// Updating the input invalidates semantic queries that depend on the script's virtual
-/// environment.
 fn apply_sync_result(
     db: &mut dyn Db,
     environment: ScriptEnvironment,

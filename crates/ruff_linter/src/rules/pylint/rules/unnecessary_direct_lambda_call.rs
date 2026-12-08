@@ -7,25 +7,25 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for unnecessary direct calls to lambda expressions.
-///
-/// ## Why is this bad?
-/// Calling a lambda expression directly is unnecessary. The expression can be
-/// executed inline instead to improve readability.
-///
-/// ## Example
-/// ```python
-/// area = (lambda r: 3.14 * r**2)(radius)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// area = 3.14 * radius**2
-/// ```
-///
-/// ## References
-/// - [Python documentation: Lambdas](https://docs.python.org/3/reference/expressions.html#lambda)
+#[doc = r#"## What it does
+Checks for unnecessary direct calls to lambda expressions.
+
+## Why is this bad?
+Calling a lambda expression directly is unnecessary. The expression can be
+executed inline instead to improve readability.
+
+## Example
+```python
+area = (lambda r: 3.14 * r**2)(radius)
+```
+
+Use instead:
+```python
+area = 3.14 * radius**2
+```
+
+## References
+- [Python documentation: Lambdas](https://docs.python.org/3/reference/expressions.html#lambda)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.153", category = Category::Complexity)]
 pub(crate) struct UnnecessaryDirectLambdaCall;
@@ -37,7 +37,6 @@ impl Violation for UnnecessaryDirectLambdaCall {
     }
 }
 
-/// PLC3002
 pub(crate) fn unnecessary_direct_lambda_call(checker: &Checker, expr: &Expr, func: &Expr) {
     if let Expr::Lambda(_) = func {
         checker.report_diagnostic(UnnecessaryDirectLambdaCall, expr.range());

@@ -1,32 +1,3 @@
-//! Testing server for the ty language server.
-//!
-//! This module provides mock server infrastructure for testing LSP functionality using a
-//! temporary directory on the real filesystem.
-//!
-//! The design is inspired by the Starlark LSP test server but adapted for ty server architecture.
-//!
-//! To get started, use the [`TestServerBuilder`] to configure the server with workspace folders,
-//! enable or disable specific client capabilities, and add test files. Then, use the [`build`]
-//! method to create the [`TestServer`]. This will start the server and perform the initialization
-//! handshake. It might be useful to call [`wait_until_workspaces_are_initialized`] to ensure that
-//! the server side initialization is complete before sending any requests.
-//!
-//! Once the setup is done, you can use the server to [`send_request`] and [`send_notification`] to
-//! send messages to the server and [`await_response`], [`await_request`], and
-//! [`await_notification`] to wait for responses, requests, and notifications from the server.
-//!
-//! The [`Drop`] implementation of the [`TestServer`] ensures that the server is shut down
-//! gracefully using the LSP protocol. It also asserts that all messages sent by the server
-//! have been handled by the test client before the server is dropped.
-//!
-//! [`build`]: TestServerBuilder::build
-//! [`wait_until_workspaces_are_initialized`]: TestServer::wait_until_workspaces_are_initialized
-//! [`send_request`]: TestServer::send_request
-//! [`send_notification`]: TestServer::send_notification
-//! [`await_response`]: TestServer::await_response
-//! [`await_request`]: TestServer::await_request
-//! [`await_notification`]: TestServer::await_notification
-
 mod call_hierarchy;
 mod closed_documents;
 mod code_actions;
@@ -99,22 +70,16 @@ use ty_project::UseUv;
 use ty_project::uv_test_env_vars;
 use ty_server::{ClientOptions, LogLevel, Server, init_logging};
 
-/// Number of times to retry receiving a message before giving up
 const RETRY_COUNT: usize = 5;
 
 static INIT_TRACING: OnceLock<()> = OnceLock::new();
 
-/// Setup tracing for the test server.
-///
-/// This will make sure that the tracing subscriber is initialized only once, so that running
-/// multiple tests does not cause multiple subscribers to be registered.
 fn setup_tracing() {
     INIT_TRACING.get_or_init(|| {
         init_logging(LogLevel::Debug, None);
     });
 }
 
-/// Errors when receiving a notification or request from the server.
 #[derive(thiserror::Error, Debug)]
 pub(crate) enum ServerMessageError {
     #[error("waiting for message timed out")]
@@ -136,10 +101,8 @@ impl From<ReceiveError> for ServerMessageError {
     }
 }
 
-/// Errors when receiving a response from the server.
 #[derive(thiserror::Error, Debug)]
 pub(crate) enum AwaitResponseError {
-    /// The response came back, but was an error response, not a successful one.
     #[error("request failed because the server replied with an error: {0:?}")]
     RequestFailed(ResponseError),
 
@@ -174,55 +137,29 @@ pub(crate) enum ReceiveError {
     ServerDisconnected,
 }
 
-/// A test server for the ty language server that provides helpers for sending requests,
-/// correlating responses, and handling notifications.
 pub(crate) struct TestServer {
-    /// The thread that's actually running the server.
-    ///
-    /// This is an [`Option`] so that the join handle can be taken out when the server is dropped,
-    /// allowing the server thread to be joined and cleaned up properly.
     server_thread: Option<JoinHandle<()>>,
 
-    /// Connection to communicate with the server.
-    ///
-    /// This is an [`Option`] so that it can be taken out when the server is dropped, allowing
-    /// the connection to be cleaned up properly.
     client_connection: Option<Connection>,
 
-    /// Test context that provides the project root directory that holds all test files.
-    ///
-    /// This directory is automatically cleaned up when the [`TestServer`] is dropped.
     test_context: TestContext,
 
-    /// Incrementing counter to automatically generate request IDs
     request_counter: i32,
 
-    /// A mapping of request IDs to responses received from the server.
-    ///
-    /// Valid responses contain exactly one response but may contain multiple responses
-    /// when the server sends multiple responses for a single request.
-    /// The responses are guaranteed to never be empty.
     responses: FxHashMap<RequestId, smallvec::SmallVec<[Response; 1]>>,
 
-    /// An ordered queue of all the notifications received from the server
     notifications: VecDeque<lsp_server::Notification>,
 
-    /// An ordered queue of all the requests received from the server
     requests: VecDeque<lsp_server::Request>,
 
-    /// The response from server initialization
     initialize_response: Option<InitializeResult>,
 
-    /// Workspace configurations for `workspace/configuration` requests
     workspace_configurations: HashMap<Uri, ClientOptions>,
 
-    /// Whether a Shutdown request has been sent by the test
-    /// and the exit sequence should be skipped during `Drop`
     shutdown_requested: bool,
 }
 
 impl TestServer {
-    /// Create a new test server with the given workspace configurations
     fn new(
         workspaces: Vec<(WorkspaceFolder, Option<ClientOptions>)>,
         test_context: TestContext,
@@ -289,7 +226,6 @@ impl TestServer {
         .initialize(workspace_folders, capabilities, initialization_options)
     }
 
-    /// Perform LSP initialization handshake
     fn initialize(
         mut self,
         workspace_folders: Vec<WorkspaceFolder>,
@@ -312,12 +248,6 @@ impl TestServer {
         self
     }
 
-    /// Wait until the server has initialized all workspaces.
-    ///
-    /// This will wait until the client receives a `workspace/configuration` request from the
-    /// server, and handles the request.
-    ///
-    /// This should only be called if the server is expected to send this request.
     #[track_caller]
     pub(crate) fn wait_until_workspaces_are_initialized(mut self) -> Self {
         let (request_id, params) = self.await_request::<ConfigurationRequest>();
@@ -325,16 +255,10 @@ impl TestServer {
         self
     }
 
-    /// Drain all messages from the server.
     fn drain_messages(&mut self) {
         while let Ok(()) = self.receive(Some(Duration::from_millis(10))) {}
     }
 
-    /// Validate that there are no pending messages from the server.
-    ///
-    /// This should be called before the test server is dropped to ensure that all server messages
-    /// have been properly consumed by the test. If there are any pending messages, this will panic
-    /// with detailed information about what was left unconsumed.
     #[track_caller]
     fn assert_no_pending_messages(&self) {
         let mut errors = Vec::new();
@@ -361,18 +285,11 @@ impl TestServer {
         );
     }
 
-    /// Generate a new request ID
     fn next_request_id(&mut self) -> RequestId {
         self.request_counter += 1;
         RequestId::from(self.request_counter)
     }
 
-    /// Send a message to the server.
-    ///
-    /// # Panics
-    ///
-    /// If the server is still running but the client connection got dropped, or if the server
-    /// exited unexpectedly or panicked.
     #[track_caller]
     fn send(&mut self, message: Message) {
         if self
@@ -387,11 +304,6 @@ impl TestServer {
         }
     }
 
-    /// Send a request to the server and return the request ID.
-    ///
-    /// The caller can use this ID to later retrieve the response using [`await_response`].
-    ///
-    /// [`await_response`]: TestServer::await_response
     pub(crate) fn send_request<R>(&mut self, params: R::Params) -> RequestId
     where
         R: Request,
@@ -407,7 +319,6 @@ impl TestServer {
         id
     }
 
-    /// Send a notification to the server.
     pub(crate) fn send_notification<N>(&mut self, params: N::Params)
     where
         N: Notification,
@@ -417,20 +328,6 @@ impl TestServer {
         self.send(Message::Notification(notification));
     }
 
-    /// Wait for a server response corresponding to the given request ID.
-    ///
-    /// This should only be called if a request was already sent to the server via [`send_request`]
-    /// which returns the request ID that should be used here.
-    ///
-    /// This method will remove the response from the internal data structure, so it can only be
-    /// called once per request ID.
-    ///
-    /// # Panics
-    ///
-    /// If the server didn't send a response, the response failed with an error code, failed to deserialize,
-    /// or the server responded twice. Use [`Self::try_await_response`] if you want a non-panicking version.
-    ///
-    /// [`send_request`]: TestServer::send_request
     #[track_caller]
     pub(crate) fn await_response<R>(&mut self, id: &RequestId) -> R::Result
     where
@@ -450,15 +347,6 @@ impl TestServer {
             .unwrap_or_else(|err| panic!("Failed to receive response for request {id}: {err}"))
     }
 
-    /// Wait for a server response corresponding to the given request ID.
-    ///
-    /// This should only be called if a request was already sent to the server via [`send_request`]
-    /// which returns the request ID that should be used here.
-    ///
-    /// This method will remove the response from the internal data structure, so it can only be
-    /// called once per request ID.
-    ///
-    /// [`send_request`]: TestServer::send_request
     pub(crate) fn try_await_response<R>(
         &mut self,
         id: &RequestId,
@@ -491,21 +379,6 @@ impl TestServer {
         }
     }
 
-    /// Wait for a notification of the specified type from the server and return its parameters.
-    ///
-    /// The caller should ensure that the server is expected to send this notification type. It
-    /// will keep polling the server for this notification up to 10 times before giving up after
-    /// which it will return an error. It will also return an error if the notification is not
-    /// received within `recv_timeout` duration.
-    ///
-    /// This method will remove the notification from the internal data structure, so it should
-    /// only be called if the notification is expected to be sent by the server.
-    ///
-    /// # Panics
-    ///
-    /// If the server doesn't send the notification within the default timeout or
-    /// the notification failed to deserialize. Use [`Self::try_await_notification`] for
-    /// a panic-free alternative.
     #[track_caller]
     pub(crate) fn await_notification<N: Notification>(&mut self) -> N::Params {
         match self.try_await_notification::<N>(None) {
@@ -516,15 +389,6 @@ impl TestServer {
         }
     }
 
-    /// Wait for a notification of the specified type from the server and return its parameters.
-    ///
-    /// The caller should ensure that the server is expected to send this notification type. It
-    /// will keep polling the server for this notification up to 10 times before giving up after
-    /// which it will return an error. It will also return an error if the notification is not
-    /// received within `recv_timeout` duration.
-    ///
-    /// This method will remove the notification from the internal data structure, so it should
-    /// only be called if the notification is expected to be sent by the server.
     pub(crate) fn try_await_notification<N: Notification>(
         &mut self,
         timeout: Option<Duration>,
@@ -549,10 +413,6 @@ impl TestServer {
         Err(ServerMessageError::Timeout)
     }
 
-    /// Collects `N` publish diagnostic notifications into a map, indexed by the document URI.
-    ///
-    /// ## Panics
-    /// If there are multiple publish diagnostics notifications for the same document.
     #[track_caller]
     pub(crate) fn collect_publish_diagnostic_notifications(
         &mut self,
@@ -577,20 +437,6 @@ impl TestServer {
         results
     }
 
-    /// Wait for a request of the specified type from the server and return the request ID and
-    /// parameters.
-    ///
-    /// The caller should ensure that the server is expected to send this request type. It will
-    /// keep polling the server for this request up to 10 times before giving up after which it
-    /// will return an error. It can also return an error if the request is not received within
-    /// `recv_timeout` duration.
-    ///
-    /// This method will remove the request from the internal data structure, so it should only be
-    /// called if the request is expected to be sent by the server.
-    ///
-    /// # Panics
-    ///
-    /// If receiving the request fails.
     #[track_caller]
     pub(crate) fn await_request<R: Request>(&mut self) -> (RequestId, R::Params) {
         match self.try_await_request::<R>(None) {
@@ -601,13 +447,11 @@ impl TestServer {
         }
     }
 
-    /// Wait for and acknowledge a server-requested diagnostic refresh.
     pub(crate) fn await_diagnostic_refresh(&mut self) {
         let (id, ()) = self.await_request::<lsp_types::DiagnosticRefreshRequest>();
         self.send(Message::Response(Response::new_ok(id, ())));
     }
 
-    /// Acknowledge a successful server-to-client request.
     pub(crate) fn acknowledge_request(&mut self, id: RequestId) {
         self.send(Message::Response(Response::new_ok(id, ())));
     }
@@ -643,7 +487,6 @@ impl TestServer {
         Ok(registration_id)
     }
 
-    /// Checks server-created progress with matching begin, report, and end notifications.
     #[cfg(feature = "test-uv")]
     #[track_caller]
     pub(crate) fn assert_work_done_progress(
@@ -673,16 +516,6 @@ impl TestServer {
         }
     }
 
-    /// Wait for a request of the specified type from the server and return the request ID and
-    /// parameters.
-    ///
-    /// The caller should ensure that the server is expected to send this request type. It will
-    /// keep polling the server for this request up to 10 times before giving up after which it
-    /// will return an error. It can also return an error if the request is not received within
-    /// `recv_timeout` duration.
-    ///
-    /// This method will remove the request from the internal data structure, so it should only be
-    /// called if the request is expected to be sent by the server.
     #[track_caller]
     pub(crate) fn try_await_request<R: Request>(
         &mut self,
@@ -707,12 +540,6 @@ impl TestServer {
         Err(ServerMessageError::Timeout)
     }
 
-    /// Receive a message from the server.
-    ///
-    /// It will wait for `timeout` duration for a message to arrive. If no message is received
-    /// within that time, it will return an error.
-    ///
-    /// If `timeout` is `None`, it will use a default timeout of 10 second.
     fn receive(&mut self, timeout: Option<Duration>) -> Result<(), ReceiveError> {
         static DEFAULT_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -733,12 +560,6 @@ impl TestServer {
         Ok(())
     }
 
-    /// Handle the incoming message from the server.
-    ///
-    /// This method will store the message as follows:
-    /// - Requests are stored in `self.requests`
-    /// - Responses are stored in `self.responses` with the request ID as the key
-    /// - Notifications are stored in `self.notifications`
     fn handle_message(&mut self, message: Message) {
         match message {
             Message::Request(request) => {
@@ -784,11 +605,6 @@ impl TestServer {
         });
     }
 
-    /// Handle workspace configuration requests from the server.
-    ///
-    /// Use the [`await_request`] method to wait for the server to send this request.
-    ///
-    /// [`await_request`]: TestServer::await_request
     #[track_caller]
     fn handle_workspace_configuration_request(
         &mut self,
@@ -831,7 +647,6 @@ impl TestServer {
         self.send(Message::Response(response));
     }
 
-    /// Get the initialization result
     pub(crate) fn initialization_result(&self) -> Option<&InitializeResult> {
         self.initialize_response.as_ref()
     }
@@ -857,7 +672,6 @@ impl TestServer {
         Ok(())
     }
 
-    /// Send a `textDocument/didOpen` notification
     pub(crate) fn open_text_document(
         &mut self,
         path: impl AsRef<SystemPath>,
@@ -867,7 +681,6 @@ impl TestServer {
         self.open_text_document_with_uri(self.file_uri(path), content, version);
     }
 
-    /// Send a `textDocument/didOpen` notification for an unsaved virtual document.
     pub(crate) fn open_virtual_text_document(
         &mut self,
         path: impl AsRef<SystemVirtualPath>,
@@ -891,7 +704,6 @@ impl TestServer {
         self.send_notification::<DidOpenTextDocumentNotification>(params);
     }
 
-    /// Send a `textDocument/didChange` notification with the given content changes
     pub(crate) fn change_text_document(
         &mut self,
         path: impl AsRef<SystemPath>,
@@ -910,7 +722,6 @@ impl TestServer {
         self.send_notification::<DidChangeTextDocumentNotification>(params);
     }
 
-    /// Send a `textDocument/didSave` notification
     pub(crate) fn save_text_document(&mut self, path: impl AsRef<SystemPath>) {
         let params = DidSaveTextDocumentParams {
             text_document: TextDocumentIdentifier {
@@ -921,7 +732,6 @@ impl TestServer {
         self.send_notification::<DidSaveTextDocumentNotification>(params);
     }
 
-    /// Send a `textDocument/didClose` notification
     pub(crate) fn close_text_document(&mut self, path: impl AsRef<SystemPath>) {
         let params = DidCloseTextDocumentParams {
             text_document: TextDocumentIdentifier {
@@ -931,13 +741,11 @@ impl TestServer {
         self.send_notification::<DidCloseTextDocumentNotification>(params);
     }
 
-    /// Send a `workspace/didChangeWatchedFiles` notification with the given file events
     pub(crate) fn did_change_watched_files(&mut self, events: Vec<FileEvent>) {
         let params = DidChangeWatchedFilesParams { changes: events };
         self.send_notification::<DidChangeWatchedFilesNotification>(params);
     }
 
-    /// Sends a `workspace/didChangeWatchedFiles` notification for one path.
     pub(crate) fn did_change_watched_file(
         &mut self,
         path: impl AsRef<SystemPath>,
@@ -949,8 +757,6 @@ impl TestServer {
         }]);
     }
 
-    /// Send a `workspace/didChangeWorkspaceFolders` notification with the given added/removed
-    /// workspace folders. The paths provided should be paths to the root of the workspace folder.
     pub(crate) fn change_workspace_folders<P: AsRef<SystemPath>>(
         &mut self,
         added: impl IntoIterator<Item = P>,
@@ -1017,7 +823,6 @@ impl TestServer {
         self.send_request_await::<WillRenameFilesRequest>(lsp_types::RenameFilesParams { files })
     }
 
-    /// Send a `textDocument/diagnostic` request for the document at the given path.
     pub(crate) fn document_diagnostic_request(
         &mut self,
         path: impl AsRef<SystemPath>,
@@ -1036,7 +841,6 @@ impl TestServer {
         self.await_response::<DocumentDiagnosticRequest>(&id)
     }
 
-    /// Send a `workspace/diagnostic` request with optional previous result IDs.
     pub(crate) fn workspace_diagnostic_request(
         &mut self,
         work_done_token: Option<lsp_types::ProgressToken>,
@@ -1053,7 +857,6 @@ impl TestServer {
         self.await_response::<WorkspaceDiagnosticRequest>(&id)
     }
 
-    /// Send a `textDocument/definition` request for the document at the given path and position.
     pub(crate) fn goto_definition_request(
         &mut self,
         path: impl AsRef<SystemPath>,
@@ -1073,7 +876,6 @@ impl TestServer {
         self.await_response::<DefinitionRequest>(&id)
     }
 
-    /// Send a `textDocument/hover` request for the document at the given path and position.
     pub(crate) fn hover_request(
         &mut self,
         path: impl AsRef<SystemPath>,
@@ -1092,7 +894,6 @@ impl TestServer {
         self.await_response::<HoverRequest>(&id)
     }
 
-    /// Sends a `textDocument/inlayHint` request for the document at the given path and range.
     pub(crate) fn inlay_hints_request(
         &mut self,
         path: impl AsRef<SystemPath>,
@@ -1109,7 +910,6 @@ impl TestServer {
         self.await_response::<InlayHintRequest>(&id)
     }
 
-    /// Sends a `textDocument/completion` request for the document at the given URI and position.
     pub(crate) fn completion_request(
         &mut self,
         uri: &Uri,
@@ -1136,7 +936,6 @@ impl TestServer {
         }
     }
 
-    /// Sends a `textDocument/signatureHelp` request for the document at the given URI and position.
     pub(crate) fn signature_help_request(
         &mut self,
         uri: &Uri,
@@ -1176,18 +975,6 @@ impl TestServer {
         })
     }
 
-    /// Adds a workspace folder configuration to this wrapper's state.
-    ///
-    /// This is meant to roughly model VS Code's "Add Folder to Workspace"
-    /// functionality.
-    ///
-    /// This doesn't actually correspond to any communication with an LSP
-    /// server. To do that, you'll want `change_workspace_folders`.
-    ///
-    /// # Errors
-    ///
-    /// This can return an error when there is a problem converting the
-    /// given workspace folder root path to a URI.
     pub(crate) fn add_workspace_folder(
         &mut self,
         path: &SystemPath,
@@ -1277,7 +1064,6 @@ impl Drop for TestServer {
     }
 }
 
-/// Builder for creating test servers with specific configurations
 pub(crate) struct TestServerBuilder {
     test_context: TestContext,
     workspaces: Vec<(WorkspaceFolder, Option<ClientOptions>)>,
@@ -1287,7 +1073,6 @@ pub(crate) struct TestServerBuilder {
 }
 
 impl TestServerBuilder {
-    /// Create a new builder
     pub(crate) fn new() -> Result<Self> {
         let client_capabilities = ClientCapabilities {
             text_document: Some(TextDocumentClientCapabilities {
@@ -1311,18 +1096,15 @@ impl TestServerBuilder {
         })
     }
 
-    /// Set the initial client options for the test server.
     pub(crate) fn with_initialization_options(self, options: &ClientOptions) -> Self {
         self.with_raw_initialization_options(json!(options))
     }
 
-    /// Set raw initialization JSON for malformed or startup-only settings.
     pub(crate) fn with_raw_initialization_options(mut self, options: Value) -> Self {
         self.initialization_options = Some(options);
         self
     }
 
-    /// Use the uv executable on the test process's PATH.
     #[cfg(feature = "test-uv")]
     pub(crate) fn with_real_uv(mut self) -> Result<Self> {
         let uv = OsSystem::default().which("uv")?;
@@ -1331,21 +1113,18 @@ impl TestServerBuilder {
         Ok(self.with_env_var("UV", uv.as_str()))
     }
 
-    /// Select uv as the script project manager in the editor configuration.
     pub(crate) fn with_uv_script_manager(mut self) -> Self {
         let options = self.initialization_options.get_or_insert_with(|| json!({}));
         options["configuration"]["project-manager"]["script"] = json!("uv");
         self
     }
 
-    /// Set the legacy `experimental.useUv` editor option.
     pub(crate) fn with_use_uv(mut self, use_uv: UseUv) -> Self {
         self.initialization_options.get_or_insert_with(|| json!({}))["experimental"]["useUv"] =
             json!(use_uv);
         self
     }
 
-    /// Set an environment variable for the test server's system.
     pub(crate) fn with_env_var(
         mut self,
         name: impl Into<String>,
@@ -1355,14 +1134,6 @@ impl TestServerBuilder {
         self
     }
 
-    /// Add a workspace to the test server with the given root path and options.
-    /// An existing file can also be used to model clients that send file-valued workspace roots.
-    ///
-    /// This option will be used to respond to the `workspace/configuration` request that the
-    /// server will send to the client.
-    ///
-    /// If `options` is `None`, the test server will respond with `null` for this workspace
-    /// when the server sends a `workspace/configuration` request.
     pub(crate) fn with_workspace(
         mut self,
         workspace_root: &SystemPath,
@@ -1386,7 +1157,6 @@ impl TestServerBuilder {
         Ok(self)
     }
 
-    /// Enable or disable pull diagnostics capability
     pub(crate) fn enable_pull_diagnostics(mut self, enabled: bool) -> Self {
         self.client_capabilities
             .text_document
@@ -1399,7 +1169,6 @@ impl TestServerBuilder {
         self
     }
 
-    /// Enable server-requested refreshes for pull diagnostics.
     pub(crate) fn enable_workspace_diagnostic_refresh(mut self, enabled: bool) -> Self {
         self.client_capabilities
             .workspace
@@ -1410,7 +1179,6 @@ impl TestServerBuilder {
         self
     }
 
-    /// Enable server-created work-done progress.
     #[cfg(feature = "test-uv")]
     pub(crate) fn enable_work_done_progress(mut self, enabled: bool) -> Self {
         self.client_capabilities
@@ -1420,7 +1188,6 @@ impl TestServerBuilder {
         self
     }
 
-    /// Enable or disable dynamic registration of diagnostics capability
     pub(crate) fn enable_diagnostic_dynamic_registration(mut self, enabled: bool) -> Self {
         self.client_capabilities
             .text_document
@@ -1431,7 +1198,6 @@ impl TestServerBuilder {
         self
     }
 
-    /// Enable or disable workspace configuration capability
     pub(crate) fn enable_workspace_configuration(mut self, enabled: bool) -> Self {
         self.client_capabilities
             .workspace
@@ -1440,7 +1206,6 @@ impl TestServerBuilder {
         self
     }
 
-    /// Enable or disable inlay hints capability
     pub(crate) fn enable_inlay_hints(mut self, enabled: bool) -> Self {
         self.client_capabilities
             .text_document
@@ -1453,7 +1218,6 @@ impl TestServerBuilder {
         self
     }
 
-    /// Enable server-requested refreshes for inlay hints.
     pub(crate) fn enable_inlay_hint_refresh(mut self, enabled: bool) -> Self {
         self.client_capabilities
             .workspace
@@ -1464,7 +1228,6 @@ impl TestServerBuilder {
         self
     }
 
-    /// Enable or disable the completion snippet capability.
     pub(crate) fn enable_completion_snippets(mut self, enabled: bool) -> Self {
         self.client_capabilities
             .text_document
@@ -1477,7 +1240,6 @@ impl TestServerBuilder {
         self
     }
 
-    /// Enable dynamic file watching, optionally with relative patterns.
     pub(crate) fn with_watched_file_support(mut self, relative_pattern_support: bool) -> Self {
         self.client_capabilities
             .workspace
@@ -1510,7 +1272,6 @@ impl TestServerBuilder {
         self
     }
 
-    /// Set the hover content format preference for the client
     pub(crate) fn with_hover_content_format(mut self, formats: Vec<lsp_types::MarkupKind>) -> Self {
         self.client_capabilities
             .text_document
@@ -1521,7 +1282,6 @@ impl TestServerBuilder {
         self
     }
 
-    /// Set the completion documentation format preference for the client
     pub(crate) fn with_completion_documentation_format(
         mut self,
         formats: Vec<lsp_types::MarkupKind>,
@@ -1537,7 +1297,6 @@ impl TestServerBuilder {
         self
     }
 
-    /// Advertise support for ty's fully rendered diagnostic output.
     pub(crate) fn with_full_diagnostic_output(mut self) -> Self {
         let experimental = self
             .client_capabilities
@@ -1550,7 +1309,6 @@ impl TestServerBuilder {
         self
     }
 
-    /// Advertise support for the `ty.triggerParameterHints` completion command.
     pub(crate) fn with_trigger_parameter_hints_command(mut self) -> Self {
         let experimental = self
             .client_capabilities
@@ -1566,7 +1324,6 @@ impl TestServerBuilder {
         self
     }
 
-    /// Enable or disable location link support for goto implementations
     pub(crate) fn enable_implementations_link_support(mut self, enabled: bool) -> Self {
         self.client_capabilities
             .text_document
@@ -1577,7 +1334,6 @@ impl TestServerBuilder {
         self
     }
 
-    /// Set custom client capabilities (overrides any previously set capabilities)
     #[expect(dead_code)]
     pub(crate) fn with_client_capabilities(mut self, capabilities: ClientCapabilities) -> Self {
         self.client_capabilities = capabilities;
@@ -1592,7 +1348,6 @@ impl TestServerBuilder {
         Uri::from_file_path(self.file_path(path).as_std_path()).expect("Path must be a valid URI")
     }
 
-    /// Write a file to the test directory
     pub(crate) fn with_file(
         self,
         path: impl AsRef<SystemPath>,
@@ -1606,7 +1361,6 @@ impl TestServerBuilder {
         Ok(self)
     }
 
-    /// Write multiple files to the test directory
     pub(crate) fn with_files<P, C, I>(mut self, files: I) -> Result<Self>
     where
         I: IntoIterator<Item = (P, C)>,
@@ -1619,7 +1373,6 @@ impl TestServerBuilder {
         Ok(self)
     }
 
-    /// Build the test server
     pub(crate) fn build(self) -> TestServer {
         TestServer::new(
             self.workspaces,
@@ -1631,13 +1384,6 @@ impl TestServerBuilder {
     }
 }
 
-/// A context specific to a server test.
-///
-/// This creates a temporary directory that is used as the current working directory for the server
-/// in which the test files are stored. This also holds the insta settings scope that filters out
-/// the temporary directory path from snapshots.
-///
-/// This is similar to the `CliTest` in `ty` crate.
 struct TestContext {
     _temp_dir: TempDir,
     _settings_scope: SettingsBindDropGuard,

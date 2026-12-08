@@ -22,12 +22,6 @@ use crate::{
 };
 use ty_python_core::definition::Definition;
 
-/// A Salsa-interned constraint set. This is only needed to have something appropriately small to
-/// put in a [`KnownInstance::ConstraintSet`]. We don't actually manipulate these as part of using
-/// constraint sets to check things like assignability; they're only used as a debugging aid in
-/// mdtests. In theory, that means there's no need for this to be interned; being tracked would be
-/// sufficient. However, we currently think that tracked structs are unsound w.r.t. salsa cycles,
-/// so out of an abundance of caution, we are interning the struct.
 #[salsa::interned(debug, constructor=new_internal, heap_size=ruff_memory_usage::heap_size)]
 pub struct InternedConstraintSet<'db> {
     #[returns(ref)]
@@ -49,7 +43,6 @@ impl<'db> InternedConstraintSet<'db> {
     }
 }
 
-/// A Salsa-interned solution path exposed to mdtests as `ConstraintSetSolution`.
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 pub struct InternedConstraintSetSolution<'db> {
     #[returns(ref)]
@@ -58,7 +51,6 @@ pub struct InternedConstraintSetSolution<'db> {
 
 impl get_size2::GetSize for InternedConstraintSetSolution<'_> {}
 
-/// A salsa-interned payload for `functools.partial(...)` instances.
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 pub struct FunctoolsPartialInstance<'db> {
     #[returns(copy)]
@@ -69,11 +61,6 @@ pub struct FunctoolsPartialInstance<'db> {
 
 impl get_size2::GetSize for FunctoolsPartialInstance<'_> {}
 
-/// A classmethod or staticmethod descriptor that retains the complete wrapped callable.
-///
-/// The nominal `classmethod[T, P, R]` and `staticmethod[P, R]` types expose only a
-/// callable signature, which cannot preserve the wrapped object's attributes or
-/// correlations between its overloads.
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 pub struct MethodWrapper<'db> {
     #[returns(copy)]
@@ -91,9 +78,6 @@ pub enum MethodWrapperKind {
 }
 
 impl<'db> MethodWrapper<'db> {
-    /// Construct a method descriptor, retaining function and callable representations that
-    /// already encode the matching descriptor binding. Other callables need a separate wrapper
-    /// to expose the descriptor's own attributes.
     pub(super) fn wrap(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -198,103 +182,52 @@ impl<'db> MethodWrapper<'db> {
     }
 }
 
-/// Singleton types that are heavily special-cased by ty. Despite its name,
-/// quite a different type to [`super::NominalInstanceType`].
-///
-/// In many ways, this enum behaves similarly to [`super::SpecialFormType`].
-/// Unlike instances of that variant, however, `Type::KnownInstance`s do not exist
-/// at a location that can be known prior to any analysis by ty, and each variant
-/// of `KnownInstanceType` can have multiple instances (as, unlike `SpecialFormType`,
-/// `KnownInstanceType` variants can hold associated data). Instances of this type
-/// are generally created by operations at runtime in some way, such as a type alias
-/// statement, a typevar definition, or an instance of `Generic[T]` in a class's
-/// bases list.
 #[derive(Copy, Clone, Debug, Eq, Hash, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub enum KnownInstanceType<'db> {
-    /// The type of `Protocol[T]`, `Protocol[U, S]`, etc -- usually only found in a class's bases list.
-    ///
-    /// Note that unsubscripted `Protocol` is represented by [`super::SpecialFormType::Protocol`], not this type.
-    ///
-    /// The context is `None` for `Protocol[()]`, which has no type variables and is distinct from
-    /// an unsubscripted `Protocol`.
     SubscriptedProtocol(Option<GenericContext<'db>>),
 
-    /// The type of `Generic[T]`, `Generic[U, S]`, etc -- usually only found in a class's bases list.
-    ///
-    /// Note that unsubscripted `Generic` is represented by [`super::SpecialFormType::Generic`], not this type.
-    ///
-    /// The context is `None` for `Generic[()]`, which has no type variables and is distinct from an
-    /// unsubscripted `Generic`.
     SubscriptedGeneric(Option<GenericContext<'db>>),
 
-    /// A single instance of `typing.TypeVar`
     TypeVar(TypeVarInstance<'db>),
 
-    /// A single instance of `typing.TypeAliasType` (PEP 695 type alias)
     TypeAliasType(TypeAliasType<'db>),
 
-    /// A single instance of `warnings.deprecated` or `typing_extensions.deprecated`
     Deprecated(DeprecatedInstance<'db>),
 
-    /// A single instance of `dataclasses.Field`
     Field(FieldInstance<'db>),
 
-    /// A constraint set, which is exposed in mdtests as an instance of
-    /// `ty_extensions._internal.ConstraintSet`.
     ConstraintSet(InternedConstraintSet<'db>),
 
-    /// A solution path, which is exposed in mdtests as an instance of
-    /// `ty_extensions._internal.ConstraintSetSolution`.
     ConstraintSetSolution(InternedConstraintSetSolution<'db>),
 
-    /// A generic context, which is exposed in mdtests as an instance of
-    /// `ty_extensions._internal.GenericContext`.
     GenericContext(GenericContext<'db>),
 
-    /// A specialization, which is exposed in mdtests as an instance of
-    /// `ty_extensions._internal.Specialization`.
     Specialization(Specialization<'db>),
 
-    /// A single instance of `types.UnionType`, which stores the elements of
-    /// a PEP 604 union, or a `typing.Union`.
     UnionType(UnionTypeInstance<'db>),
 
-    /// A single instance of `typing.Literal`
     Literal(InternedType<'db>),
 
-    /// A single instance of `typing.Annotated`
     Annotated(InternedType<'db>),
 
-    /// An instance of `typing.GenericAlias` representing a `type[...]` expression.
     TypeGenericAlias(InternedType<'db>),
 
-    /// An instance of `typing.GenericAlias` representing a `Callable[...]` expression.
     Callable(CallableType<'db>),
 
-    /// A literal string which is the right-hand side of a PEP 613 `TypeAlias`.
     LiteralStringAlias(InternedType<'db>),
 
-    /// An identity callable created with `typing.NewType(name, base)`, which behaves like a
-    /// subtype of `base` in type expressions. See the `struct NewType` payload for an example.
     NewType(NewType<'db>),
 
-    /// A single sentinel object created with `typing_extensions.Sentinel`.
     Sentinel(SentinelInstance<'db>),
 
-    /// The inferred spec for a functional `NamedTuple` class.
     NamedTupleSpec(NamedTupleSpec<'db>),
 
-    /// A `functools.partial(func, ...)` call result where we could determine
-    /// the remaining callable signature after binding some arguments.
     FunctoolsPartial(FunctoolsPartialInstance<'db>),
 
-    /// A `range(...)` call result where we could determine whether it is non-empty.
     Range { is_non_empty: bool },
 
-    /// The bound `__call__` attribute of a precise `functools.partial(...)` result.
     FunctoolsPartialCall(FunctoolsPartialInstance<'db>),
 
-    /// A class or static method wrapping a decorated callable, or its bound method.
     MethodWrapper(MethodWrapper<'db>),
 }
 
@@ -494,11 +427,6 @@ impl<'db> KnownInstanceType<'db> {
         self.class(db).to_class_literal(db, env)
     }
 
-    /// Return the instance type which this type is a subtype of.
-    ///
-    /// For example, an alias created using the `type` statement is an instance of
-    /// `typing.TypeAliasType`, so `KnownInstanceType::TypeAliasType(_).instance_fallback(db, python_version)`
-    /// returns `Type::NominalInstance(NominalInstanceType { class: <typing.TypeAliasType> })`.
     pub(super) fn instance_fallback(
         self,
         db: &'db dyn Db,
@@ -511,10 +439,6 @@ impl<'db> KnownInstanceType<'db> {
         }
     }
 
-    /// Return the type denoted by this retained runtime type-expression object.
-    ///
-    /// This is the scope-independent subset of `Type::in_type_expression` used when a value
-    /// reaches a `TypeForm` position after it has already been inferred in value context.
     pub(crate) fn type_form_argument(
         self,
         db: &'db dyn Db,
@@ -536,7 +460,6 @@ impl<'db> KnownInstanceType<'db> {
         }
     }
 
-    /// Return whether this known instance can represent a type expression at runtime.
     pub(crate) fn is_type_form_value(self) -> bool {
         matches!(
             self,
@@ -552,7 +475,6 @@ impl<'db> KnownInstanceType<'db> {
         )
     }
 
-    /// Return `true` if this symbol is an instance of `class`.
     pub(super) fn is_instance_of(
         self,
         db: &'db dyn Db,
@@ -562,7 +484,6 @@ impl<'db> KnownInstanceType<'db> {
         self.class(db).is_subclass_of(db, env, class)
     }
 
-    /// Return the repr of the symbol at runtime
     pub(super) fn repr<'env>(
         self,
         db: &'db dyn Db,
@@ -676,7 +597,6 @@ impl<'db> KnownInstanceType<'db> {
     }
 }
 
-/// Contains information about a sentinel object created with `typing_extensions.Sentinel`.
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 pub struct SentinelInstance<'db> {
     #[returns(ref)]
@@ -698,45 +618,31 @@ impl<'db> SentinelInstance<'db> {
     }
 }
 
-/// Data regarding a `warnings.deprecated` or `typing_extensions.deprecated` decorator.
 #[derive(Copy, Clone, Debug, Eq, Hash, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub struct DeprecatedInstance<'db> {
-    /// The message for the deprecation
     pub(crate) message: Option<StringLiteralType<'db>>,
 }
 
-/// Contains information about instances of `dataclasses.Field`, typically created using
-/// `dataclasses.field()`.
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 pub struct FieldInstance<'db> {
-    /// The type of the default value for this field. This is derived from the `default` or
-    /// `default_factory` arguments to `dataclasses.field()`.
     #[returns(copy)]
     pub default_type: Option<Type<'db>>,
 
-    /// Whether this field is part of the `__init__` signature, or not.
     #[returns(copy)]
     pub init: bool,
 
-    /// Whether or not this field can only be passed as a keyword argument to `__init__`.
     #[returns(copy)]
     pub kw_only: Option<bool>,
 
-    /// This name is used to provide an alternative parameter name in the synthesized `__init__` method.
     #[returns(ref)]
     pub alias: Option<Box<str>>,
 
-    /// The converter types for this field, if a `converter` argument was provided.
-    /// The first element is the input type (first positional parameter), the second is the
-    /// output type (return type of the converter callable).
     #[returns(copy)]
     pub converter: Option<(Type<'db>, Type<'db>)>,
 
-    /// The mode selected by Pydantic's `strict` argument.
     #[returns(copy)]
     pub strict: ConfigBoolean,
 
-    /// Whether Pydantic's `frozen` argument makes this field immutable.
     #[returns(copy)]
     pub frozen: ConfigBoolean,
 }
@@ -820,8 +726,6 @@ impl<'db> FieldInstance<'db> {
 
 #[salsa::tracked]
 impl<'db> FunctoolsPartialInstance<'db> {
-    /// Normalizes the wrapped and reduced callables. Union alternatives can share inner
-    /// partials, so reuse their normalization when walking the chain.
     #[salsa::tracked(returns(copy), heap_size=ruff_memory_usage::heap_size)]
     fn recursive_type_normalized_impl(
         self,
@@ -861,7 +765,6 @@ impl<'db> FunctoolsPartialInstance<'db> {
         ))
     }
 
-    /// Applies a type mapping to both the wrapped callable and the exposed reduced callable.
     fn apply_type_mapping_impl(
         self,
         db: &'db dyn Db,
@@ -883,7 +786,6 @@ impl<'db> FunctoolsPartialInstance<'db> {
     }
 }
 
-/// A salsa-interned `Type`
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 pub struct InternedType<'db> {
     #[returns(copy)]

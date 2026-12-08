@@ -1,5 +1,3 @@
-//! Implementation of Printf-Style string formatting
-//! as per the [Python Docs](https://docs.python.org/3/library/stdtypes.html#printf-style-string-formatting).
 use std::{
     fmt,
     iter::{Enumerate, Peekable},

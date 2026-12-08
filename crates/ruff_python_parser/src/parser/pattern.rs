@@ -13,7 +13,6 @@ use crate::{ParseErrorType, UnsupportedSyntaxErrorKind};
 
 use super::expression::ExpressionContext;
 
-/// The set of tokens that can start a literal pattern.
 const LITERAL_PATTERN_START_SET: TokenSet = TokenSet::new([
     TokenKind::None,
     TokenKind::True,
@@ -26,7 +25,6 @@ const LITERAL_PATTERN_START_SET: TokenSet = TokenSet::new([
     TokenKind::Plus,
 ]);
 
-/// The set of tokens that can start a pattern.
 const PATTERN_START_SET: TokenSet = TokenSet::new([
     TokenKind::Star,
     TokenKind::Identifier,
@@ -36,7 +34,6 @@ const PATTERN_START_SET: TokenSet = TokenSet::new([
 ])
 .union(LITERAL_PATTERN_START_SET);
 
-/// The set of tokens that can start a mapping pattern.
 const MAPPING_PATTERN_START_SET: TokenSet = TokenSet::new([
     TokenKind::DoubleStar,
     TokenKind::Identifier,
@@ -44,19 +41,14 @@ const MAPPING_PATTERN_START_SET: TokenSet = TokenSet::new([
 .union(LITERAL_PATTERN_START_SET);
 
 impl Parser<'_> {
-    /// Returns `true` if the current token is a valid start of a pattern.
     pub(super) fn at_pattern_start(&self) -> bool {
         self.at_ts(PATTERN_START_SET) || self.at_soft_keyword()
     }
 
-    /// Returns `true` if the current token is a valid start of a mapping pattern.
     pub(super) fn at_mapping_pattern_start(&self) -> bool {
         self.at_ts(MAPPING_PATTERN_START_SET) || self.at_soft_keyword()
     }
 
-    /// Entry point to start parsing a pattern.
-    ///
-    /// See: <https://docs.python.org/3/reference/compound_stmts.html#grammar-token-python-grammar-patterns>
     pub(super) fn parse_match_patterns(&mut self) -> Pattern {
         let start = self.node_start();
 
@@ -72,9 +64,6 @@ impl Parser<'_> {
         }
     }
 
-    /// Parses an `or_pattern` or an `as_pattern`.
-    ///
-    /// See: <https://docs.python.org/3/reference/compound_stmts.html#grammar-token-python-grammar-pattern>
     fn parse_match_pattern(&mut self, allow_star_pattern: AllowStarPattern) -> Pattern {
         let start = self.node_start();
 
@@ -118,9 +107,6 @@ impl Parser<'_> {
         lhs
     }
 
-    /// Parses a pattern.
-    ///
-    /// See: <https://docs.python.org/3/reference/compound_stmts.html#grammar-token-python-grammar-closed_pattern>
     fn parse_match_pattern_lhs(&mut self, allow_star_pattern: AllowStarPattern) -> Pattern {
         self.with_recursion(|parser| {
             let start = parser.node_start();
@@ -155,13 +141,6 @@ impl Parser<'_> {
         })
     }
 
-    /// Parses a mapping pattern.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `{` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/compound_stmts.html#mapping-patterns>
     fn parse_match_pattern_mapping(&mut self) -> ast::PatternMatchMapping {
         let start = self.node_start();
         self.bump(TokenKind::Lbrace);
@@ -242,13 +221,6 @@ impl Parser<'_> {
         }
     }
 
-    /// Parses a star pattern.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `*` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/compound_stmts.html#grammar-token-python-grammar-star_pattern>
     fn parse_match_pattern_star(&mut self) -> ast::PatternMatchStar {
         let start = self.node_start();
         self.bump(TokenKind::Star);
@@ -266,7 +238,6 @@ impl Parser<'_> {
         }
     }
 
-    /// Parses a binding target in an `as` or mapping pattern.
     fn parse_match_pattern_target(&mut self) -> ast::Identifier {
         // test_err invalid_match_pattern_target
         // match value:
@@ -280,13 +251,6 @@ impl Parser<'_> {
         identifier
     }
 
-    /// Parses a parenthesized pattern or a sequence pattern.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `(` or `[` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/compound_stmts.html#sequence-patterns>
     fn parse_parenthesized_or_sequence_pattern(&mut self) -> Pattern {
         let start = self.node_start();
         let parentheses = if self.eat(TokenKind::Lpar) {
@@ -332,13 +296,6 @@ impl Parser<'_> {
         pattern
     }
 
-    /// Parses the rest of a sequence pattern, given the first element.
-    ///
-    /// If the `parentheses` is `None`, it is an [open sequence pattern].
-    ///
-    /// See: <https://docs.python.org/3/reference/compound_stmts.html#sequence-patterns>
-    ///
-    /// [open sequence pattern]: https://docs.python.org/3/reference/compound_stmts.html#grammar-token-python-grammar-open_sequence_pattern
     fn parse_sequence_match_pattern(
         &mut self,
         first_element: Pattern,
@@ -371,9 +328,6 @@ impl Parser<'_> {
         }
     }
 
-    /// Parses a literal pattern.
-    ///
-    /// See: <https://docs.python.org/3/reference/compound_stmts.html#grammar-token-python-grammar-literal_pattern>
     fn parse_match_pattern_literal(&mut self) -> Pattern {
         let start = self.node_start();
         match self.current_token_kind() {
@@ -568,14 +522,6 @@ impl Parser<'_> {
         }
     }
 
-    /// Parses a complex literal pattern, given the `lhs` pattern and the `start`
-    /// position of the pattern.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `+` or `-` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/compound_stmts.html#literal-patterns>
     fn parse_complex_literal_pattern(
         &mut self,
         lhs: Pattern,
@@ -624,7 +570,6 @@ impl Parser<'_> {
         }
     }
 
-    /// Parses an attribute expression until the current token is not a `.`.
     fn parse_attr_expr_for_match_pattern(&mut self, mut lhs: Expr, start: TextSize) -> Expr {
         while self.current_token_kind() == TokenKind::Dot {
             lhs = Expr::Attribute(self.parse_attribute_expression(
@@ -637,15 +582,6 @@ impl Parser<'_> {
         lhs
     }
 
-    /// Parses the [pattern arguments] in a class pattern.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `(` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/compound_stmts.html#class-patterns>
-    ///
-    /// [pattern arguments]: https://docs.python.org/3/reference/compound_stmts.html#grammar-token-python-grammar-pattern_arguments
     fn parse_match_pattern_class(
         &mut self,
         cls: Pattern,
@@ -779,8 +715,6 @@ impl AllowStarPattern {
     }
 }
 
-/// Returns `true` if the given expression is a real number literal or a unary
-/// addition or subtraction of a real number literal.
 const fn is_real_number(expr: &Expr) -> bool {
     match expr {
         Expr::NumberLiteral(ast::ExprNumberLiteral {
@@ -796,7 +730,6 @@ const fn is_real_number(expr: &Expr) -> bool {
     }
 }
 
-/// Returns `true` if the given expression is a complex number literal.
 const fn is_complex_number(expr: &Expr) -> bool {
     matches!(
         expr,

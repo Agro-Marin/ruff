@@ -20,9 +20,6 @@ pub(crate) fn is_pathlib_path_call(checker: &Checker, expr: &Expr) -> bool {
     })
 }
 
-/// Check if the given segments represent a pathlib Path subclass or `PackagePath` with preview mode support.
-/// In stable mode, only checks for `Path` and `PurePath`. In preview mode, also checks for
-/// `PosixPath`, `PurePosixPath`, `WindowsPath`, `PureWindowsPath`, and `PackagePath`.
 pub(crate) fn is_pure_path_subclass_with_preview(checker: &Checker, segments: &[&str]) -> bool {
     let is_core_pathlib = matches!(segments, ["pathlib", "Path" | "PurePath"]);
 
@@ -46,9 +43,6 @@ pub(crate) fn is_pure_path_subclass_with_preview(checker: &Checker, segments: &[
     false
 }
 
-/// We check functions that take only 1 argument,  this does not apply to functions
-/// with `dir_fd` argument, because `dir_fd` is not supported by pathlib,
-/// so check if it's set to non-default values
 pub(crate) fn check_os_pathlib_single_arg_calls(
     checker: &Checker,
     call: &ExprCall,
@@ -110,7 +104,6 @@ fn get_name_expr(expr: &Expr) -> Option<&ast::ExprName> {
     }
 }
 
-/// Returns `true` if the given expression looks like a file descriptor, i.e., if it is an integer.
 pub(crate) fn is_file_descriptor(expr: &Expr, semantic: &SemanticModel) -> bool {
     if matches!(
         expr,
@@ -206,15 +199,12 @@ pub(crate) fn has_unknown_keywords_or_starred_expr(
     })
 }
 
-/// Returns `true` if argument `name` is set to a non-default `None` value.
 pub(crate) fn is_argument_non_default(arguments: &Arguments, name: &str, position: usize) -> bool {
     arguments
         .find_argument_value(name, position)
         .is_some_and(|expr| !expr.is_none_literal_expr())
 }
 
-/// Returns `true` if the given call is a top-level expression in its statement.
-/// This means the call's return value is not used, so return type changes don't matter.
 pub(crate) fn is_top_level_expression_in_statement(checker: &Checker) -> bool {
     checker.semantic().current_expression_parent().is_none()
         && checker.semantic().current_statement().is_expr_stmt()

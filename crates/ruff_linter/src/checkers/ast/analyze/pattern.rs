@@ -6,7 +6,6 @@ use crate::checkers::ast::Checker;
 use crate::codes::Rule;
 use crate::rules::pep8_naming;
 
-/// Run lint rules over a [`Pattern`] syntax node.
 pub(crate) fn pattern(pattern: &Pattern, checker: &Checker) {
     let (Pattern::MatchAs(ast::PatternMatchAs {
         name: Some(name), ..

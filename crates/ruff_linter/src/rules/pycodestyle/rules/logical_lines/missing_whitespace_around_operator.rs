@@ -8,27 +8,27 @@ use crate::rules::pycodestyle::helpers::is_non_logical_token;
 use crate::rules::pycodestyle::rules::logical_lines::{DefinitionState, LogicalLine};
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for missing whitespace around all operators.
-///
-/// ## Why is this bad?
-/// According to [PEP 8], there should be one space before and after all
-/// assignment (`=`), augmented assignment (`+=`, `-=`, etc.), comparison,
-/// and Booleans operators.
-///
-/// ## Example
-/// ```python
-/// if number==42:
-///     print('you have found the meaning of life')
-/// ```
-///
-/// Use instead:
-/// ```python
-/// if number == 42:
-///     print('you have found the meaning of life')
-/// ```
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#pet-peeves
+#[doc = r#"## What it does
+Checks for missing whitespace around all operators.
+
+## Why is this bad?
+According to [PEP 8], there should be one space before and after all
+assignment (`=`), augmented assignment (`+=`, `-=`, etc.), comparison,
+and Booleans operators.
+
+## Example
+```python
+if number==42:
+    print('you have found the meaning of life')
+```
+
+Use instead:
+```python
+if number == 42:
+    print('you have found the meaning of life')
+```
+
+[PEP 8]: https://peps.python.org/pep-0008/#pet-peeves"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.0.269", category = Category::Formatting)]
 pub(crate) struct MissingWhitespaceAroundOperator;
@@ -44,30 +44,30 @@ impl AlwaysFixableViolation for MissingWhitespaceAroundOperator {
     }
 }
 
-/// ## What it does
-/// Checks for missing whitespace arithmetic operators.
-///
-/// ## Why is this bad?
-/// [PEP 8] recommends never using more than one space, and always having the
-/// same amount of whitespace on both sides of a binary operator.
-///
-/// For consistency, this rule enforces one space before and after an
-/// arithmetic operator (`+`, `-`, `/`, and `*`).
-///
-/// (Note that [PEP 8] suggests only adding whitespace around the operator with
-/// the lowest precedence, but that authors should "use [their] own judgment".)
-///
-/// ## Example
-/// ```python
-/// number = 40+2
-/// ```
-///
-/// Use instead:
-/// ```python
-/// number = 40 + 2
-/// ```
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#other-recommendations
+#[doc = r#"## What it does
+Checks for missing whitespace arithmetic operators.
+
+## Why is this bad?
+[PEP 8] recommends never using more than one space, and always having the
+same amount of whitespace on both sides of a binary operator.
+
+For consistency, this rule enforces one space before and after an
+arithmetic operator (`+`, `-`, `/`, and `*`).
+
+(Note that [PEP 8] suggests only adding whitespace around the operator with
+the lowest precedence, but that authors should "use [their] own judgment".)
+
+## Example
+```python
+number = 40+2
+```
+
+Use instead:
+```python
+number = 40 + 2
+```
+
+[PEP 8]: https://peps.python.org/pep-0008/#other-recommendations"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.0.269", category = Category::Formatting)]
 pub(crate) struct MissingWhitespaceAroundArithmeticOperator;
@@ -83,30 +83,30 @@ impl AlwaysFixableViolation for MissingWhitespaceAroundArithmeticOperator {
     }
 }
 
-/// ## What it does
-/// Checks for missing whitespace around bitwise and shift operators.
-///
-/// ## Why is this bad?
-/// [PEP 8] recommends never using more than one space, and always having the
-/// same amount of whitespace on both sides of a binary operator.
-///
-/// For consistency, this rule enforces one space before and after bitwise and
-/// shift operators (`<<`, `>>`, `&`, `|`, `^`).
-///
-/// (Note that [PEP 8] suggests only adding whitespace around the operator with
-/// the lowest precedence, but that authors should "use [their] own judgment".)
-///
-/// ## Example
-/// ```python
-/// x = 128<<1
-/// ```
-///
-/// Use instead:
-/// ```python
-/// x = 128 << 1
-/// ```
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#other-recommendations
+#[doc = r#"## What it does
+Checks for missing whitespace around bitwise and shift operators.
+
+## Why is this bad?
+[PEP 8] recommends never using more than one space, and always having the
+same amount of whitespace on both sides of a binary operator.
+
+For consistency, this rule enforces one space before and after bitwise and
+shift operators (`<<`, `>>`, `&`, `|`, `^`).
+
+(Note that [PEP 8] suggests only adding whitespace around the operator with
+the lowest precedence, but that authors should "use [their] own judgment".)
+
+## Example
+```python
+x = 128<<1
+```
+
+Use instead:
+```python
+x = 128 << 1
+```
+
+[PEP 8]: https://peps.python.org/pep-0008/#other-recommendations"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.0.269", category = Category::Formatting)]
 pub(crate) struct MissingWhitespaceAroundBitwiseOrShiftOperator;
@@ -122,30 +122,30 @@ impl AlwaysFixableViolation for MissingWhitespaceAroundBitwiseOrShiftOperator {
     }
 }
 
-/// ## What it does
-/// Checks for missing whitespace around the modulo operator.
-///
-/// ## Why is this bad?
-/// [PEP 8] recommends never using more than one space, and always having the
-/// same amount of whitespace on both sides of a binary operator.
-///
-/// For consistency, this rule enforces one space before and after a modulo
-/// operator (`%`).
-///
-/// (Note that [PEP 8] suggests only adding whitespace around the operator with
-/// the lowest precedence, but that authors should "use [their] own judgment".)
-///
-/// ## Example
-/// ```python
-/// remainder = 10%2
-/// ```
-///
-/// Use instead:
-/// ```python
-/// remainder = 10 % 2
-/// ```
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#other-recommendations
+#[doc = r#"## What it does
+Checks for missing whitespace around the modulo operator.
+
+## Why is this bad?
+[PEP 8] recommends never using more than one space, and always having the
+same amount of whitespace on both sides of a binary operator.
+
+For consistency, this rule enforces one space before and after a modulo
+operator (`%`).
+
+(Note that [PEP 8] suggests only adding whitespace around the operator with
+the lowest precedence, but that authors should "use [their] own judgment".)
+
+## Example
+```python
+remainder = 10%2
+```
+
+Use instead:
+```python
+remainder = 10 % 2
+```
+
+[PEP 8]: https://peps.python.org/pep-0008/#other-recommendations"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.0.269", category = Category::Formatting)]
 pub(crate) struct MissingWhitespaceAroundModuloOperator;
@@ -161,7 +161,6 @@ impl AlwaysFixableViolation for MissingWhitespaceAroundModuloOperator {
     }
 }
 
-/// E225, E226, E227, E228
 pub(crate) fn missing_whitespace_around_operator(line: &LogicalLine, context: &LintContext) {
     let mut definition_state = DefinitionState::from_tokens(line.tokens());
     let mut tokens = line.tokens().iter().peekable();
@@ -292,16 +291,10 @@ pub(crate) fn missing_whitespace_around_operator(line: &LogicalLine, context: &L
 
 #[derive(Copy, Clone, Eq, PartialEq, Debug)]
 enum NeedsSpace {
-    /// Needs a leading and trailing space.
     Yes,
 
-    /// Doesn't need a leading or trailing space. Or in other words, we don't care how many
-    /// leading or trailing spaces that token has.
     No,
 
-    /// Needs consistent leading and trailing spacing. The operator needs spacing if
-    /// * it has a leading space
-    /// * it has a trailing space
     Optional,
 }
 

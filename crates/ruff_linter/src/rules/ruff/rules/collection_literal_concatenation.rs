@@ -7,42 +7,42 @@ use crate::codes::Category;
 use crate::fix::snippet::SourceCodeSnippet;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for uses of the `+` operator to concatenate collections.
-///
-/// ## Why is this bad?
-/// In Python, the `+` operator can be used to concatenate collections (e.g.,
-/// `x + y` to concatenate the lists `x` and `y`).
-///
-/// However, collections can be concatenated more efficiently using the
-/// unpacking operator (e.g., `[*x, *y]` to concatenate `x` and `y`).
-///
-/// Prefer the unpacking operator to concatenate collections, as it is more
-/// readable and flexible. The `*` operator can unpack any iterable, whereas
-///  `+` operates only on particular sequences which, in many cases, must be of
-/// the same type.
-///
-/// ## Example
-/// ```python
-/// foo = [2, 3, 4]
-/// bar = [1] + foo + [5, 6]
-/// ```
-///
-/// Use instead:
-/// ```python
-/// foo = [2, 3, 4]
-/// bar = [1, *foo, 5, 6]
-/// ```
-///
-/// ## Fix safety
-///
-/// The fix is always marked as unsafe because the `+` operator uses the `__add__` magic method and
-/// `*`-unpacking uses the `__iter__` magic method. Both of these could have custom
-/// implementations, causing the fix to change program behaviour.
-///
-/// ## References
-/// - [PEP 448 – Additional Unpacking Generalizations](https://peps.python.org/pep-0448/)
-/// - [Python documentation: Sequence Types — `list`, `tuple`, `range`](https://docs.python.org/3/library/stdtypes.html#sequence-types-list-tuple-range)
+#[doc = r#"## What it does
+Checks for uses of the `+` operator to concatenate collections.
+
+## Why is this bad?
+In Python, the `+` operator can be used to concatenate collections (e.g.,
+`x + y` to concatenate the lists `x` and `y`).
+
+However, collections can be concatenated more efficiently using the
+unpacking operator (e.g., `[*x, *y]` to concatenate `x` and `y`).
+
+Prefer the unpacking operator to concatenate collections, as it is more
+readable and flexible. The `*` operator can unpack any iterable, whereas
+ `+` operates only on particular sequences which, in many cases, must be of
+the same type.
+
+## Example
+```python
+foo = [2, 3, 4]
+bar = [1] + foo + [5, 6]
+```
+
+Use instead:
+```python
+foo = [2, 3, 4]
+bar = [1, *foo, 5, 6]
+```
+
+## Fix safety
+
+The fix is always marked as unsafe because the `+` operator uses the `__add__` magic method and
+`*`-unpacking uses the `__iter__` magic method. Both of these could have custom
+implementations, causing the fix to change program behaviour.
+
+## References
+- [PEP 448 – Additional Unpacking Generalizations](https://peps.python.org/pep-0448/)
+- [Python documentation: Sequence Types — `list`, `tuple`, `range`](https://docs.python.org/3/library/stdtypes.html#sequence-types-list-tuple-range)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.227", category = Category::Pedantic)]
 pub(crate) struct CollectionLiteralConcatenation {
@@ -97,7 +97,6 @@ enum Type {
     Tuple,
 }
 
-/// Recursively merge all the tuples and lists in the expression.
 fn concatenate_expressions(expr: &Expr) -> Option<(Expr, Type)> {
     let Expr::BinOp(ast::ExprBinOp {
         left,
@@ -179,7 +178,6 @@ fn concatenate_expressions(expr: &Expr) -> Option<(Expr, Type)> {
     Some((new_expr, type_))
 }
 
-/// RUF005
 pub(crate) fn collection_literal_concatenation(checker: &Checker, expr: &Expr) {
     if matches!(
         checker.semantic().current_expression_parent(),

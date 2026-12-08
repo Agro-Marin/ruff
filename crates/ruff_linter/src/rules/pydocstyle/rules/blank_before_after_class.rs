@@ -10,45 +10,45 @@ use crate::docstrings::Docstring;
 use crate::registry::Rule;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for docstrings on class definitions that are not preceded by a
-/// blank line.
-///
-/// ## Why is this bad?
-/// Use a blank line to separate the docstring from the class definition, for
-/// consistency.
-///
-/// This rule may not apply to all projects; its applicability is a matter of
-/// convention. By default, this rule is disabled when using the `google`,
-/// `numpy`, and `pep257` conventions.
-///
-/// For an alternative, see [D211].
-///
-/// ## Example
-///
-/// ```python
-/// class PhotoMetadata:
-///     """Metadata about a photo."""
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// class PhotoMetadata:
-///
-///     """Metadata about a photo."""
-/// ```
-///
-/// ## Formatter compatibility
-/// We recommend against using this rule alongside the [formatter]. The
-/// formatter removes blank lines before class docstrings, which conflicts
-/// with this rule's requirement to include them.
-///
-/// ## Options
-/// - `lint.pydocstyle.convention`
-///
-/// [D211]: https://docs.astral.sh/ruff/rules/blank-line-before-class
-/// [formatter]: https://docs.astral.sh/ruff/formatter
+#[doc = r#"## What it does
+Checks for docstrings on class definitions that are not preceded by a
+blank line.
+
+## Why is this bad?
+Use a blank line to separate the docstring from the class definition, for
+consistency.
+
+This rule may not apply to all projects; its applicability is a matter of
+convention. By default, this rule is disabled when using the `google`,
+`numpy`, and `pep257` conventions.
+
+For an alternative, see [D211].
+
+## Example
+
+```python
+class PhotoMetadata:
+    """Metadata about a photo."""
+```
+
+Use instead:
+
+```python
+class PhotoMetadata:
+
+    """Metadata about a photo."""
+```
+
+## Formatter compatibility
+We recommend against using this rule alongside the [formatter]. The
+formatter removes blank lines before class docstrings, which conflicts
+with this rule's requirement to include them.
+
+## Options
+- `lint.pydocstyle.convention`
+
+[D211]: https://docs.astral.sh/ruff/rules/blank-line-before-class
+[formatter]: https://docs.astral.sh/ruff/formatter"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.70", category = Category::Formatting)]
 pub(crate) struct IncorrectBlankLineBeforeClass;
@@ -64,44 +64,44 @@ impl AlwaysFixableViolation for IncorrectBlankLineBeforeClass {
     }
 }
 
-/// ## What it does
-/// Checks for class methods that are not separated from the class's docstring
-/// by a blank line.
-///
-/// ## Why is this bad?
-/// [PEP 257] recommends the use of a blank line to separate a class's
-/// docstring from its methods.
-///
-/// This rule may not apply to all projects; its applicability is a matter of
-/// convention. By default, this rule is enabled when using the `numpy` and `pep257`
-/// conventions, and disabled when using the `google` convention.
-///
-/// ## Example
-/// ```python
-/// class PhotoMetadata:
-///     """Metadata about a photo."""
-///     def __init__(self, file: Path):
-///         ...
-/// ```
-///
-/// Use instead:
-/// ```python
-/// class PhotoMetadata:
-///     """Metadata about a photo."""
-///
-///     def __init__(self, file: Path):
-///         ...
-/// ```
-///
-/// ## Options
-/// - `lint.pydocstyle.convention`
-///
-/// ## References
-/// - [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
-/// - [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)
-/// - [Google Python Style Guide - Docstrings](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings)
-///
-/// [PEP 257]: https://peps.python.org/pep-0257/
+#[doc = r#"## What it does
+Checks for class methods that are not separated from the class's docstring
+by a blank line.
+
+## Why is this bad?
+[PEP 257] recommends the use of a blank line to separate a class's
+docstring from its methods.
+
+This rule may not apply to all projects; its applicability is a matter of
+convention. By default, this rule is enabled when using the `numpy` and `pep257`
+conventions, and disabled when using the `google` convention.
+
+## Example
+```python
+class PhotoMetadata:
+    """Metadata about a photo."""
+    def __init__(self, file: Path):
+        ...
+```
+
+Use instead:
+```python
+class PhotoMetadata:
+    """Metadata about a photo."""
+
+    def __init__(self, file: Path):
+        ...
+```
+
+## Options
+- `lint.pydocstyle.convention`
+
+## References
+- [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
+- [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)
+- [Google Python Style Guide - Docstrings](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings)
+
+[PEP 257]: https://peps.python.org/pep-0257/"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.70", category = Category::Formatting)]
 pub(crate) struct IncorrectBlankLineAfterClass;
@@ -117,39 +117,39 @@ impl AlwaysFixableViolation for IncorrectBlankLineAfterClass {
     }
 }
 
-/// ## What it does
-/// Checks for docstrings on class definitions that are preceded by a blank
-/// line.
-///
-/// ## Why is this bad?
-/// Avoid introducing any blank lines between a class definition and its
-/// docstring, for consistency.
-///
-/// This rule may not apply to all projects; its applicability is a matter of
-/// convention. By default, this rule is enabled when using the `google`,
-/// `numpy`, and `pep257` conventions.
-///
-/// For an alternative, see [D203].
-///
-/// ## Example
-///
-/// ```python
-/// class PhotoMetadata:
-///
-///     """Metadata about a photo."""
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// class PhotoMetadata:
-///     """Metadata about a photo."""
-/// ```
-///
-/// ## Options
-/// - `lint.pydocstyle.convention`
-///
-/// [D203]: https://docs.astral.sh/ruff/rules/incorrect-blank-line-before-class
+#[doc = r#"## What it does
+Checks for docstrings on class definitions that are preceded by a blank
+line.
+
+## Why is this bad?
+Avoid introducing any blank lines between a class definition and its
+docstring, for consistency.
+
+This rule may not apply to all projects; its applicability is a matter of
+convention. By default, this rule is enabled when using the `google`,
+`numpy`, and `pep257` conventions.
+
+For an alternative, see [D203].
+
+## Example
+
+```python
+class PhotoMetadata:
+
+    """Metadata about a photo."""
+```
+
+Use instead:
+
+```python
+class PhotoMetadata:
+    """Metadata about a photo."""
+```
+
+## Options
+- `lint.pydocstyle.convention`
+
+[D203]: https://docs.astral.sh/ruff/rules/incorrect-blank-line-before-class"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.70", category = Category::Formatting)]
 pub(crate) struct BlankLineBeforeClass;
@@ -165,7 +165,6 @@ impl AlwaysFixableViolation for BlankLineBeforeClass {
     }
 }
 
-/// D203, D204, D211
 pub(crate) fn blank_before_after_class(checker: &Checker, docstring: &Docstring) {
     let Some(class) = docstring.definition.as_class_def() else {
         return;

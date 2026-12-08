@@ -20,16 +20,7 @@ pub struct PyFormatContext<'a> {
     tokens: &'a Tokens,
     node_level: NodeLevel,
     indent_level: IndentLevel,
-    /// Set to a non-None value when the formatter is running on a code
-    /// snippet within a docstring. The value should be the quote character of the
-    /// docstring containing the code snippet.
-    ///
-    /// Various parts of the formatter may inspect this state to change how it
-    /// works. For example, multi-line strings will always be written with a
-    /// quote style that is inverted from the one here in order to ensure that
-    /// the formatted Python code will be valid.
     docstring: Option<Quote>,
-    /// The state of the formatter with respect to f-strings and t-strings.
     interpolated_string_state: InterpolatedStringState,
 }
 
@@ -90,20 +81,10 @@ impl<'a> PyFormatContext<'a> {
         self.trivia.parenthesized().contains(expression.range())
     }
 
-    /// Returns a non-None value only if the formatter is running on a code
-    /// snippet within a docstring.
-    ///
-    /// The quote character returned corresponds to the quoting used for the
-    /// docstring containing the code snippet currently being formatted.
     pub(crate) fn docstring(&self) -> Option<Quote> {
         self.docstring
     }
 
-    /// Return a new context suitable for formatting code snippets within a
-    /// docstring.
-    ///
-    /// The quote character given should correspond to the quote character used
-    /// for the docstring containing the code snippets.
     pub(crate) fn in_docstring(self, quote: Quote) -> PyFormatContext<'a> {
         PyFormatContext {
             docstring: Some(quote),
@@ -122,7 +103,6 @@ impl<'a> PyFormatContext<'a> {
         self.interpolated_string_state = interpolated_string_state;
     }
 
-    /// Returns `true` if preview mode is enabled.
     pub(crate) const fn is_preview(&self) -> bool {
         self.options.preview().is_enabled()
     }
@@ -153,26 +133,13 @@ impl Debug for PyFormatContext<'_> {
 
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) enum InterpolatedStringState {
-    /// The formatter is inside the elements of an f-string or t-string, including
-    /// literal text and interpolations. In `f"foo {x}"`, this state is active
-    /// while formatting both `foo ` and `{x}`.
-    ///
-    /// The containing `InterpolatedStringContext` is the surrounding f-string context.
     InsideInterpolatedElement(InterpolatedStringContext),
-    /// The formatter is inside more than one nested interpolated string, such as
-    /// in `nested` in:
-    ///
-    /// ```py
-    /// f"{f'''{'nested'} inner'''} outer"
-    /// ```
     NestedInterpolatedElement(InterpolatedStringContext),
-    /// The formatter is outside an f-string.
     #[default]
     Outside,
 }
 
 impl InterpolatedStringState {
-    /// Entering another interpolated string increases the nesting depth.
     pub(crate) fn enter_string(self, context: InterpolatedStringContext) -> Self {
         match self {
             Self::Outside => Self::InsideInterpolatedElement(context),
@@ -192,36 +159,26 @@ impl InterpolatedStringState {
         }
     }
 
-    /// Returns `true` if the interpolated string state is [`Self::NestedInterpolatedElement`].
     pub(crate) fn is_nested(self) -> bool {
         matches!(self, Self::NestedInterpolatedElement(..))
     }
 }
 
-/// The position of a top-level statement in the module.
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Default)]
 pub(crate) enum TopLevelStatementPosition {
-    /// This is the last top-level statement in the module.
     Last,
-    /// Any other top-level statement.
     #[default]
     Other,
 }
 
-/// What's the enclosing level of the outer node.
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub(crate) enum NodeLevel {
-    /// Formatting statements on the module level.
     TopLevel(TopLevelStatementPosition),
 
-    /// Formatting the body statements of a [compound statement](https://docs.python.org/3/reference/compound_stmts.html#compound-statements)
-    /// (`if`, `while`, `match`, etc.).
     CompoundStatement,
 
-    /// The root or any sub-expression.
     Expression(Option<GroupId>),
 
-    /// Formatting nodes that are enclosed by a parenthesized (any `[]`, `{}` or `()`) expression.
     ParenthesizedExpression,
 }
 
@@ -232,7 +189,6 @@ impl Default for NodeLevel {
 }
 
 impl NodeLevel {
-    /// Returns `true` if the expression is in a parenthesized context.
     pub(crate) const fn is_parenthesized(self) -> bool {
         matches!(
             self,
@@ -240,13 +196,11 @@ impl NodeLevel {
         )
     }
 
-    /// Returns `true` if this is the last top-level statement in the module.
     pub(crate) const fn is_last_top_level_statement(self) -> bool {
         matches!(self, NodeLevel::TopLevel(TopLevelStatementPosition::Last))
     }
 }
 
-/// Change the [`NodeLevel`] of the formatter for the lifetime of this struct
 pub(crate) struct WithNodeLevel<'ast, 'buf, B>
 where
     B: Buffer<Context = PyFormatContext<'ast>>,
@@ -304,44 +258,22 @@ where
     }
 }
 
-/// The current indent level of the formatter.
-///
-/// One can determine the width of the indent itself (in number of ASCII
-/// space characters) by multiplying the indent level by the configured indent
-/// width.
-///
-/// This is specifically used inside the docstring code formatter for
-/// implementing its "dynamic" line width mode. Namely, in the nested call to
-/// the formatter, when "dynamic" mode is enabled, the line width is set to
-/// `min(1, line_width - indent_level * indent_width)`, where `line_width` in
-/// this context is the global line width setting.
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub(crate) struct IndentLevel {
-    /// The numeric level. It is incremented for every whole indent in Python
-    /// source code.
-    ///
-    /// Note that the first indentation level is actually 1, since this starts
-    /// at 0 and is incremented when the first top-level statement is seen. So
-    /// even though the first top-level statement in Python source will have no
-    /// indentation, its indentation level is 1.
     level: u16,
 }
 
 impl IndentLevel {
-    /// Returns a new indent level for the given value.
     pub(crate) fn new(level: u16) -> IndentLevel {
         IndentLevel { level }
     }
 
-    /// Returns the next indent level.
     pub(crate) fn increment(self) -> IndentLevel {
         IndentLevel {
             level: self.level.saturating_add(1),
         }
     }
 
-    /// Convert this indent level into a specific number of ASCII whitespace
-    /// characters based on the given indent width.
     pub(crate) fn to_ascii_spaces(self, width: IndentWidth) -> u16 {
         let width = u16::try_from(width.value()).unwrap_or(u16::MAX);
         let level = self.level.saturating_sub(1);
@@ -349,8 +281,6 @@ impl IndentLevel {
     }
 }
 
-/// Change the [`IndentLevel`] of the formatter for the lifetime of this
-/// struct.
 pub(crate) struct WithIndentLevel<'a, B, D>
 where
     D: DerefMut<Target = B>,

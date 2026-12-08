@@ -59,7 +59,6 @@ pub(crate) fn violation_metadata(input: DeriveInput) -> syn::Result<TokenStream>
     })
 }
 
-/// Collect all doc comment attributes into a string
 fn get_docs(attrs: &[Attribute]) -> syn::Result<String> {
     let mut explanation = String::new();
     for attr in attrs {
@@ -77,17 +76,17 @@ fn get_docs(attrs: &[Attribute]) -> syn::Result<String> {
     Ok(explanation)
 }
 
-/// Extract the rule metadata attributes.
-///
-/// These attributes look like:
-///
-/// ```ignore
-/// #[violation_metadata(stable_since = "1.2.3", category = Category::Correctness)]
-/// struct MyRule;
-/// ```
-///
-/// The rule status is stored as a `TokenStream` so that the version string literal can be combined
-/// with the proper `RuleStatus` variant, e.g. `RuleStatus::Stable` for `stable_since` above.
+#[doc = " Extract the rule metadata attributes."]
+#[doc = ""]
+#[doc = " These attributes look like:"]
+#[doc = ""]
+#[doc = " ```ignore"]
+#[doc = " #[violation_metadata(stable_since = \"1.2.3\", category = Category::Correctness)]"]
+#[doc = " struct MyRule;"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " The rule status is stored as a `TokenStream` so that the version string literal can be combined"]
+#[doc = " with the proper `RuleStatus` variant, e.g. `RuleStatus::Stable` for `stable_since` above."]
 fn get_metadata(attrs: &[Attribute]) -> syn::Result<Metadata> {
     let mut metadata = Metadata::default();
     for attr in attrs {
@@ -154,9 +153,6 @@ fn parse_attr<'a, const LEN: usize>(
 }
 
 fn parse_version(meta: &ParseNestedMeta) -> syn::Result<LitStr> {
-    /// Match either a semantic version with an optional `v` prefix for versions before 0.5.0
-    /// (`v0.2.3`, `0.12.34`) or the special `NEXT_RUFF_VERSION` placeholder that is updated by
-    /// rooster in releases.
     static VERSION: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"^(v0.[0-4].\d+|\d+\.\d+\.\d+|NEXT_RUFF_VERSION)$").unwrap());
 

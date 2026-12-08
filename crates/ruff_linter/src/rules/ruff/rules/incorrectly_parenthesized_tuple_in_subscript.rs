@@ -6,38 +6,38 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for consistent style regarding whether nonempty tuples in subscripts
-/// are parenthesized.
-///
-/// The exact nature of this violation depends on the setting
-/// [`lint.ruff.parenthesize-tuple-in-subscript`]. By default, the use of
-/// parentheses is considered a violation.
-///
-/// This rule is not applied inside "typing contexts" (type annotations,
-/// type aliases and subscripted class bases), as these have their own specific
-/// conventions around them.
-///
-/// ## Why is this bad?
-/// It is good to be consistent and, depending on the codebase, one or the other
-/// convention may be preferred.
-///
-/// ## Example
-///
-/// ```python
-/// directions = {(0, 1): "North", (1, 0): "East", (0, -1): "South", (-1, 0): "West"}
-/// directions[(0, 1)]
-/// ```
-///
-/// Use instead (with default setting):
-///
-/// ```python
-/// directions = {(0, 1): "North", (1, 0): "East", (0, -1): "South", (-1, 0): "West"}
-/// directions[0, 1]
-/// ```
-///
-/// ## Options
-/// - `lint.ruff.parenthesize-tuple-in-subscript`
+#[doc = r#"## What it does
+Checks for consistent style regarding whether nonempty tuples in subscripts
+are parenthesized.
+
+The exact nature of this violation depends on the setting
+[`lint.ruff.parenthesize-tuple-in-subscript`]. By default, the use of
+parentheses is considered a violation.
+
+This rule is not applied inside "typing contexts" (type annotations,
+type aliases and subscripted class bases), as these have their own specific
+conventions around them.
+
+## Why is this bad?
+It is good to be consistent and, depending on the codebase, one or the other
+convention may be preferred.
+
+## Example
+
+```python
+directions = {(0, 1): "North", (1, 0): "East", (0, -1): "South", (-1, 0): "West"}
+directions[(0, 1)]
+```
+
+Use instead (with default setting):
+
+```python
+directions = {(0, 1): "North", (1, 0): "East", (0, -1): "South", (-1, 0): "West"}
+directions[0, 1]
+```
+
+## Options
+- `lint.ruff.parenthesize-tuple-in-subscript`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.5.7", category = Category::Pedantic)]
 pub(crate) struct IncorrectlyParenthesizedTupleInSubscript {
@@ -63,7 +63,6 @@ impl AlwaysFixableViolation for IncorrectlyParenthesizedTupleInSubscript {
     }
 }
 
-/// RUF031
 pub(crate) fn subscript_with_parenthesized_tuple(checker: &Checker, subscript: &ExprSubscript) {
     let prefer_parentheses = checker.settings().ruff.parenthesize_tuple_in_subscript;
 

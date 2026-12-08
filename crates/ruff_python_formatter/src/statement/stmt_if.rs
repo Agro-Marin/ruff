@@ -54,8 +54,6 @@ impl FormatNodeRule<StmtIf> for FormatStmtIf {
     }
 }
 
-/// Extracted so we can implement `FormatElifElseClause` but also pass in `last_node` from
-/// `FormatStmtIf`
 pub(crate) fn format_elif_else_clause(
     item: &ElifElseClause,
     f: &mut PyFormatter,

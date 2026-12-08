@@ -8,27 +8,27 @@ use crate::codes::Category;
 use crate::fix;
 use crate::{AlwaysFixableViolation, Fix};
 
-/// ## What it does
-/// Checks for the use of `__metaclass__ = type` in class definitions.
-///
-/// ## Why is this bad?
-/// Since Python 3, `__metaclass__ = type` is implied and can thus be omitted.
-///
-/// ## Example
-///
-/// ```python
-/// class Foo:
-///     __metaclass__ = type
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// class Foo: ...
-/// ```
-///
-/// ## References
-/// - [PEP 3115 – Metaclasses in Python 3000](https://peps.python.org/pep-3115/)
+#[doc = r#"## What it does
+Checks for the use of `__metaclass__ = type` in class definitions.
+
+## Why is this bad?
+Since Python 3, `__metaclass__ = type` is implied and can thus be omitted.
+
+## Example
+
+```python
+class Foo:
+    __metaclass__ = type
+```
+
+Use instead:
+
+```python
+class Foo: ...
+```
+
+## References
+- [PEP 3115 – Metaclasses in Python 3000](https://peps.python.org/pep-3115/)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.155", category = Category::Style)]
 pub(crate) struct UselessMetaclassType;
@@ -44,7 +44,6 @@ impl AlwaysFixableViolation for UselessMetaclassType {
     }
 }
 
-/// UP001
 pub(crate) fn useless_metaclass_type(
     checker: &Checker,
     stmt: &Stmt,

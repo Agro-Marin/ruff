@@ -9,27 +9,27 @@ use crate::checkers::ast::LintContext;
 use crate::codes::Category;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for a # symbol appearing on a line not followed by an actual comment.
-///
-/// ## Why is this bad?
-/// Empty comments don't provide any clarity to the code, and just add clutter.
-/// Either add a comment or delete the empty comment.
-///
-/// ## Example
-/// ```python
-/// class Foo:  #
-///     pass
-/// ```
-///
-/// Use instead:
-/// ```python
-/// class Foo:
-///     pass
-/// ```
-///
-/// ## References
-/// - [Pylint documentation](https://pylint.pycqa.org/en/latest/user_guide/messages/refactor/empty-comment.html)
+#[doc = r#"## What it does
+Checks for a # symbol appearing on a line not followed by an actual comment.
+
+## Why is this bad?
+Empty comments don't provide any clarity to the code, and just add clutter.
+Either add a comment or delete the empty comment.
+
+## Example
+```python
+class Foo:  #
+    pass
+```
+
+Use instead:
+```python
+class Foo:
+    pass
+```
+
+## References
+- [Pylint documentation](https://pylint.pycqa.org/en/latest/user_guide/messages/refactor/empty-comment.html)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.5.0", category = Category::Style)]
 pub(crate) struct EmptyComment;
@@ -47,7 +47,6 @@ impl Violation for EmptyComment {
     }
 }
 
-/// PLR2044
 pub(crate) fn empty_comments(
     context: &LintContext,
     comment_ranges: &CommentRanges,
@@ -65,7 +64,6 @@ pub(crate) fn empty_comments(
     }
 }
 
-/// Return a [`Diagnostic`] if the comment at the given [`TextRange`] is empty.
 fn empty_comment(context: &LintContext, range: TextRange, locator: &Locator, indexer: &Indexer) {
     if !locator
         .slice(range)

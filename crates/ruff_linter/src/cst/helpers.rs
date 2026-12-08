@@ -3,12 +3,10 @@ use libcst_native::{
     SimpleWhitespace, UnaryOperation,
 };
 
-/// Return a [`ParenthesizableWhitespace`] containing a single space.
 pub(crate) fn space() -> ParenthesizableWhitespace<'static> {
     ParenthesizableWhitespace::SimpleWhitespace(SimpleWhitespace(" "))
 }
 
-/// Ensure that a [`ParenthesizableWhitespace`] contains at least one space.
 pub(crate) fn or_space(whitespace: ParenthesizableWhitespace) -> ParenthesizableWhitespace {
     if whitespace == ParenthesizableWhitespace::default() {
         space()
@@ -17,7 +15,6 @@ pub(crate) fn or_space(whitespace: ParenthesizableWhitespace) -> Parenthesizable
     }
 }
 
-/// Negate a condition, i.e., `a` => `not a` and `not a` => `a`.
 pub(crate) fn negate<'a>(expression: &Expression<'a>) -> Expression<'a> {
     if let Expression::UnaryOperation(expression) = expression {
         if matches!(expression.operator, libcst_native::UnaryOp::Not { .. }) {

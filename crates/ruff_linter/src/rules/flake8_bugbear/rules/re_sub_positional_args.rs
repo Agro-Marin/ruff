@@ -11,36 +11,36 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for calls to `re.sub`, `re.subn`, and `re.split` that pass `count`,
-/// `maxsplit`, or `flags` as positional arguments.
-///
-/// ## Why is this bad?
-/// Passing `count`, `maxsplit`, or `flags` as positional arguments to
-/// `re.sub`, `re.subn`, or `re.split` can lead to confusion, as most methods in
-/// the `re` module accept `flags` as the third positional argument, while
-/// `re.sub`, `re.subn`, and `re.split` have different signatures.
-///
-/// Instead, pass `count`, `maxsplit`, and `flags` as keyword arguments.
-///
-/// ## Example
-/// ```python
-/// import re
-///
-/// re.split("pattern", "replacement", 1)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import re
-///
-/// re.split("pattern", "replacement", maxsplit=1)
-/// ```
-///
-/// ## References
-/// - [Python documentation: `re.sub`](https://docs.python.org/3/library/re.html#re.sub)
-/// - [Python documentation: `re.subn`](https://docs.python.org/3/library/re.html#re.subn)
-/// - [Python documentation: `re.split`](https://docs.python.org/3/library/re.html#re.split)
+#[doc = r#"## What it does
+Checks for calls to `re.sub`, `re.subn`, and `re.split` that pass `count`,
+`maxsplit`, or `flags` as positional arguments.
+
+## Why is this bad?
+Passing `count`, `maxsplit`, or `flags` as positional arguments to
+`re.sub`, `re.subn`, or `re.split` can lead to confusion, as most methods in
+the `re` module accept `flags` as the third positional argument, while
+`re.sub`, `re.subn`, and `re.split` have different signatures.
+
+Instead, pass `count`, `maxsplit`, and `flags` as keyword arguments.
+
+## Example
+```python
+import re
+
+re.split("pattern", "replacement", 1)
+```
+
+Use instead:
+```python
+import re
+
+re.split("pattern", "replacement", maxsplit=1)
+```
+
+## References
+- [Python documentation: `re.sub`](https://docs.python.org/3/library/re.html#re.sub)
+- [Python documentation: `re.subn`](https://docs.python.org/3/library/re.html#re.subn)
+- [Python documentation: `re.split`](https://docs.python.org/3/library/re.html#re.split)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.278", category = Category::Pedantic)]
 pub(crate) struct ReSubPositionalArgs {
@@ -58,7 +58,6 @@ impl Violation for ReSubPositionalArgs {
     }
 }
 
-/// B034
 pub(crate) fn re_sub_positional_args(
     checker: &Checker,
     call: &ast::ExprCall,

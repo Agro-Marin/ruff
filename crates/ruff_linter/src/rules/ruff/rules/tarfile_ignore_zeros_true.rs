@@ -8,35 +8,35 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for `tarfile` archives opened with `ignore_zeros=True`.
-///
-/// ## Why is this bad?
-/// By default, `tarfile` stops at the first empty block. `ignore_zeros=True`
-/// makes it skip empty *and invalid* blocks and read on, a mode the Python
-/// documentation recommends only for concatenated or damaged archives.
-///
-/// It is usually enabled to tolerate a missing end-of-archive marker, but it
-/// relaxes every other structural check too. The archive's contents then
-/// depend on how Python recovers from malformed data, so a crafted archive can
-/// yield different members here than under a stricter parser.
-///
-/// ## Example
-/// ```python
-/// import tarfile
-///
-/// tar = tarfile.open("archive.tar", ignore_zeros=True)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import tarfile
-///
-/// tar = tarfile.open("archive.tar")
-/// ```
-///
-/// ## References
-/// - [Python documentation: `tarfile.TarFile`](https://docs.python.org/3/library/tarfile.html#tarfile.TarFile)
+#[doc = r#"## What it does
+Checks for `tarfile` archives opened with `ignore_zeros=True`.
+
+## Why is this bad?
+By default, `tarfile` stops at the first empty block. `ignore_zeros=True`
+makes it skip empty *and invalid* blocks and read on, a mode the Python
+documentation recommends only for concatenated or damaged archives.
+
+It is usually enabled to tolerate a missing end-of-archive marker, but it
+relaxes every other structural check too. The archive's contents then
+depend on how Python recovers from malformed data, so a crafted archive can
+yield different members here than under a stricter parser.
+
+## Example
+```python
+import tarfile
+
+tar = tarfile.open("archive.tar", ignore_zeros=True)
+```
+
+Use instead:
+```python
+import tarfile
+
+tar = tarfile.open("archive.tar")
+```
+
+## References
+- [Python documentation: `tarfile.TarFile`](https://docs.python.org/3/library/tarfile.html#tarfile.TarFile)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.17.4", category = Category::Security)]
 pub(crate) struct TarfileIgnoreZerosTrue {
@@ -54,7 +54,6 @@ impl Violation for TarfileIgnoreZerosTrue {
     }
 }
 
-/// `tarfile-ignore-zeros-true`
 pub(crate) fn tarfile_ignore_zeros_true(
     checker: &Checker,
     call: &ast::ExprCall,

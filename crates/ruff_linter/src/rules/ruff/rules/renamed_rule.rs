@@ -6,29 +6,29 @@ use crate::AlwaysFixableViolation;
 use crate::checkers::ast::LintContext;
 use crate::codes::Category;
 
-/// ## What it does
-///
-/// Checks Ruff configuration files for redirected rule names, codes, and prefixes.
-///
-/// ## Why is this bad?
-///
-/// A redirected selector still selects the same rules as its replacement. Using the current
-/// selector makes it easier to find those rules in Ruff's documentation.
-///
-/// ## Example
-///
-/// ```toml
-/// [tool.ruff.lint]
-/// select = ["TCH"]
-/// ignore = ["TCH002"]
-/// ```
-///
-/// Use instead:
-/// ```toml
-/// [tool.ruff.lint]
-/// select = ["TC"]
-/// ignore = ["TC002"]
-/// ```
+#[doc = r#"## What it does
+
+Checks Ruff configuration files for redirected rule names, codes, and prefixes.
+
+## Why is this bad?
+
+A redirected selector still selects the same rules as its replacement. Using the current
+selector makes it easier to find those rules in Ruff's documentation.
+
+## Example
+
+```toml
+[tool.ruff.lint]
+select = ["TCH"]
+ignore = ["TCH002"]
+```
+
+Use instead:
+```toml
+[tool.ruff.lint]
+select = ["TC"]
+ignore = ["TC002"]
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.17.5", category = Category::Suspicious)]
 pub(crate) struct RenamedRule {
@@ -59,7 +59,6 @@ impl AlwaysFixableViolation for RenamedRule {
     }
 }
 
-/// `RUF202`
 pub(crate) fn renamed_rule(
     context: &LintContext,
     original: &'static str,

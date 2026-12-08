@@ -10,39 +10,39 @@ use ruff_text_size::Ranged;
 use crate::Violation;
 use crate::checkers::ast::Checker;
 
-/// ## What it does
-/// Checks for `for` loops with explicit loop-index variables that can be replaced
-/// with `enumerate()`.
-///
-/// In [preview], this rule checks for index variables initialized with any integer rather than only
-/// a literal zero.
-///
-/// ## Why is this bad?
-/// When iterating over a sequence, it's often desirable to keep track of the
-/// index of each element alongside the element itself. Prefer the `enumerate`
-/// builtin over manually incrementing a counter variable within the loop, as
-/// `enumerate` is more concise and idiomatic.
-///
-/// ## Example
-/// ```python
-/// fruits = ["apple", "banana", "cherry"]
-/// i = 0
-/// for fruit in fruits:
-///     print(f"{i + 1}. {fruit}")
-///     i += 1
-/// ```
-///
-/// Use instead:
-/// ```python
-/// fruits = ["apple", "banana", "cherry"]
-/// for i, fruit in enumerate(fruits):
-///     print(f"{i + 1}. {fruit}")
-/// ```
-///
-/// ## References
-/// - [Python documentation: `enumerate`](https://docs.python.org/3/library/functions.html#enumerate)
-///
-/// [preview]: https://docs.astral.sh/ruff/preview/
+#[doc = r#"## What it does
+Checks for `for` loops with explicit loop-index variables that can be replaced
+with `enumerate()`.
+
+In [preview], this rule checks for index variables initialized with any integer rather than only
+a literal zero.
+
+## Why is this bad?
+When iterating over a sequence, it's often desirable to keep track of the
+index of each element alongside the element itself. Prefer the `enumerate`
+builtin over manually incrementing a counter variable within the loop, as
+`enumerate` is more concise and idiomatic.
+
+## Example
+```python
+fruits = ["apple", "banana", "cherry"]
+i = 0
+for fruit in fruits:
+    print(f"{i + 1}. {fruit}")
+    i += 1
+```
+
+Use instead:
+```python
+fruits = ["apple", "banana", "cherry"]
+for i, fruit in enumerate(fruits):
+    print(f"{i + 1}. {fruit}")
+```
+
+## References
+- [Python documentation: `enumerate`](https://docs.python.org/3/library/functions.html#enumerate)
+
+[preview]: https://docs.astral.sh/ruff/preview/"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.2.0", category = Category::Complexity)]
 pub(crate) struct EnumerateForLoop {
@@ -57,7 +57,6 @@ impl Violation for EnumerateForLoop {
     }
 }
 
-/// SIM113
 pub(crate) fn enumerate_for_loop(checker: &Checker, for_stmt: &ast::StmtFor) {
     if for_stmt.is_async {
         return;
@@ -152,8 +151,6 @@ pub(crate) fn enumerate_for_loop(checker: &Checker, for_stmt: &ast::StmtFor) {
     }
 }
 
-/// If the statement is an index increment statement (e.g., `i += 1`), return
-/// the name of the index variable.
 fn match_index_increment(stmt: &Stmt) -> Option<&ast::ExprName> {
     let Stmt::AugAssign(ast::StmtAugAssign {
         target,

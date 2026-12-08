@@ -26,11 +26,6 @@ use crate::types::{
 use crate::{Db, ProgramEnvironment};
 
 impl<'db> TypeInferenceBuilder<'db, '_> {
-    /// Make sure that the attribute assignment `obj.attribute = value` is valid.
-    ///
-    /// `target` is the node for the left-hand side, `object_ty` is the type of `obj`, `attribute` is
-    /// the name of the attribute being assigned, `value` is the right-hand side, and `infer_value_ty`
-    /// infers its type with the supplied context. If the assignment is invalid, emit diagnostics.
     pub(super) fn validate_attribute_assignment(
         &mut self,
         target: &ast::ExprAttribute,
@@ -94,20 +89,14 @@ enum ContextualInference {
     Speculate,
 }
 
-/// Whether a resolved write target contributes or suppresses a property deprecation.
 #[derive(Clone, Copy)]
 enum AttributeDeprecation<'db> {
-    /// No declared member provides an alternative to another member's deprecated accessor.
     Missing,
-    /// A non-deprecated member can provide the implementation in an intersection.
     NotDeprecated,
-    /// Accessor deprecations checked at the assignment site.
     Deprecated(PropertyDeprecations<'db>),
 }
 
 impl<'db> AttributeDeprecation<'db> {
-    /// Inspect a resolved requirement without inferring or validating the assigned value.
-    /// Composite requirements need further attribute lookups.
     fn from_requirement(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -175,7 +164,6 @@ impl<'db> AttributeDeprecation<'db> {
         }
     }
 
-    /// A union can invoke either target, so either target can contribute a deprecation.
     fn union(self, db: &'db dyn Db, other: Self) -> Self {
         match (self, other) {
             (Self::Deprecated(left), Self::Deprecated(right)) => {
@@ -189,8 +177,6 @@ impl<'db> AttributeDeprecation<'db> {
         }
     }
 
-    /// An intersection can use a non-deprecated member instead, but an absent member cannot
-    /// provide an alternative implementation.
     fn intersection(self, db: &'db dyn Db, other: Self) -> Self {
         match (self, other) {
             (Self::NotDeprecated, _) | (_, Self::NotDeprecated) => Self::NotDeprecated,
@@ -220,25 +206,22 @@ impl<'db> AssignmentAttributeWriteEvaluator<'_, 'db, '_, '_> {
         }
     }
 
-    /// Infer the value again using the context that succeeded.
-    ///
-    /// The earlier inference was only a trial, so its result was not saved.
     fn infer_with_last_context(&mut self, emit_diagnostics: bool) -> Type<'db> {
         self.infer_value(self.infer_value_ty.last_tcx(), emit_diagnostics)
     }
 
-    /// Infer an attribute-assignment value using the context provided by `__setattr__`, then
-    /// validate the synthesized setter call and return both its result and the inferred value type.
-    ///
-    /// ```python
-    /// from collections.abc import Callable
-    ///
-    /// class Custom:
-    ///     def __setattr__(self, name: str, value: Callable[[int], int]) -> None: ...
-    ///
-    /// instance = Custom()
-    /// instance.callback = lambda value: value + 1  # `value` is inferred as `int`.
-    /// ```
+    #[doc = " Infer an attribute-assignment value using the context provided by `__setattr__`, then"]
+    #[doc = " validate the synthesized setter call and return both its result and the inferred value type."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " from collections.abc import Callable"]
+    #[doc = ""]
+    #[doc = " class Custom:"]
+    #[doc = "     def __setattr__(self, name: str, value: Callable[[int], int]) -> None: ..."]
+    #[doc = ""]
+    #[doc = " instance = Custom()"]
+    #[doc = " instance.callback = lambda value: value + 1  # `value` is inferred as `int`."]
+    #[doc = " ```"]
     fn infer_and_try_call_setattr(
         &mut self,
         setattr_member: PlaceAndQualifiers<'db>,
@@ -268,10 +251,6 @@ impl<'db> AssignmentAttributeWriteEvaluator<'_, 'db, '_, '_> {
         (setattr_result, value_ty)
     }
 
-    /// Validate the assignment and optionally record its accessor deprecations.
-    /// After validation short-circuits, a pure collector inspects the remaining alternatives
-    /// without changing the inference context selected for the assigned value.
-    /// When provided, `deprecation` receives the result even if validation fails.
     fn evaluate(
         &mut self,
         requirement: &AttributeWriteRequirement<'db>,
@@ -849,11 +828,6 @@ impl<'db> AssignmentAttributeWriteEvaluator<'_, 'db, '_, '_> {
         }
     }
 
-    /// Yield each possible descriptor type so writes can be checked one alternative at a time.
-    ///
-    /// For example, if an attribute has type `IntDescriptor | StrDescriptor`, an assignment must
-    /// satisfy both setters: either descriptor could be present at runtime. Checking them
-    /// separately lets the caller stop and report the first alternative that rejects the write.
     fn descriptor_write_alternatives(
         &self,
         descriptor_ty: Type<'db>,
@@ -873,14 +847,6 @@ impl<'db> AssignmentAttributeWriteEvaluator<'_, 'db, '_, '_> {
         })
     }
 
-    /// Check the setter call and return whether the setter is always or only possibly present.
-    /// Return `None` when the write fails, reporting the error if `emit_diagnostics` is enabled.
-    ///
-    /// For example, a descriptor can define `__set__(self, instance, value: int)` inside an
-    /// `if flag:` block. Assigning an integer returns `Some(PossiblyUndefined)`: the call is valid
-    /// when the setter exists, but the setter might be absent. An unconditional setter accepting
-    /// the same value returns `Some(AlwaysDefined)`. Passing a string to either setter returns
-    /// `None`, since the call is invalid when the setter exists.
     fn evaluate_descriptor_write(
         &mut self,
         descriptor_ty: Type<'db>,

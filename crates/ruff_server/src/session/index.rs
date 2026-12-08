@@ -24,35 +24,26 @@ use super::settings::ClientSettings;
 
 mod ruff_settings;
 
-/// Stores and tracks all open documents in a session, along with their associated settings.
 #[derive(Default)]
 pub(crate) struct Index {
-    /// Maps all document file URIs to the associated document controller
     documents: FxHashMap<Uri, DocumentController>,
 
-    /// Maps opaque cell URIs to a notebook URI (document)
     notebook_cells: FxHashMap<Uri, Uri>,
 
-    /// Maps a workspace folder root to its settings.
     settings: WorkspaceSettingsIndex,
 }
 
-/// Settings associated with a workspace.
 struct WorkspaceSettings {
     client_settings: Arc<ClientSettings>,
     ruff_settings: ruff_settings::RuffSettingsIndex,
 }
 
-/// A mutable handler to an underlying document.
 #[derive(Debug)]
 enum DocumentController {
     Text(Arc<TextDocument>),
     Notebook(Arc<NotebookDocument>),
 }
 
-/// A read-only query to an open document.
-/// This query can 'select' a text document, full notebook, or a specific notebook cell.
-/// It also includes document settings.
 #[derive(Clone)]
 pub(crate) enum DocumentQuery {
     Text {
@@ -61,9 +52,7 @@ pub(crate) enum DocumentQuery {
         settings: Arc<RuffSettings>,
     },
     Notebook {
-        /// The selected notebook cell, if it exists.
         cell_uri: Option<Uri>,
-        /// The URI of the notebook.
         file_uri: Uri,
         notebook: Arc<NotebookDocument>,
         settings: Arc<RuffSettings>,
@@ -240,15 +229,6 @@ impl Index {
         Some(controller.make_ref(cell_uri, uri, document_settings))
     }
 
-    /// Reload the settings for all the workspace folders that contain the changed files.
-    ///
-    /// This method avoids re-indexing the same workspace multiple times if multiple files
-    /// belonging to the same workspace have been changed.
-    ///
-    /// The file events are expected to only contain paths that map to configuration files. This is
-    /// registered in [`try_register_capabilities`] method.
-    ///
-    /// [`try_register_capabilities`]: crate::server::Server::try_register_capabilities
     pub(super) fn reload_settings(&mut self, changes: &[FileEvent], client: &Client) {
         let mut indexed = FxHashSet::default();
 
@@ -366,17 +346,14 @@ impl Index {
             .map(|(_, settings)| settings)
     }
 
-    /// Returns an iterator over the workspace root folders contained in this index.
     pub(super) fn workspace_root_folders(&self) -> impl Iterator<Item = &Path> {
         self.settings.keys().map(PathBuf::as_path)
     }
 
-    /// Returns the number of open documents.
     pub(super) fn open_documents_len(&self) -> usize {
         self.documents.len()
     }
 
-    /// Returns an iterator over the paths to the configuration files in the index.
     pub(super) fn config_file_paths(&self) -> impl Iterator<Item = &Path> {
         self.settings
             .values()
@@ -384,17 +361,12 @@ impl Index {
     }
 }
 
-/// Maps a workspace folder root to its settings.
 #[derive(Default)]
 struct WorkspaceSettingsIndex {
     index: BTreeMap<PathBuf, WorkspaceSettings>,
 }
 
 impl WorkspaceSettingsIndex {
-    /// Register a workspace folder with the given settings.
-    ///
-    /// If the `workspace_settings` is [`Some`], it is preferred over the global settings for the
-    /// workspace. Otherwise, the global settings are used exclusively.
     fn register_workspace(
         &mut self,
         workspace: &Workspace,
@@ -524,7 +496,6 @@ impl DocumentController {
 }
 
 impl DocumentQuery {
-    /// Retrieve the original key that describes this document query.
     pub(crate) fn make_key(&self) -> DocumentKey {
         match self {
             Self::Text { file_uri, .. } => DocumentKey::Text(file_uri.clone()),
@@ -536,14 +507,12 @@ impl DocumentQuery {
         }
     }
 
-    /// Get the document settings associated with this query.
     pub(crate) fn settings(&self) -> &RuffSettings {
         match self {
             Self::Text { settings, .. } | Self::Notebook { settings, .. } => settings,
         }
     }
 
-    /// Generate a Python source kind used by the linter.
     pub(crate) fn make_python_source_kind(
         &self,
         source_type: ruff_python_ast::PySourceType,
@@ -559,7 +528,6 @@ impl DocumentQuery {
         }
     }
 
-    /// Attempts to access the underlying notebook document that this query is selecting.
     pub(crate) fn as_notebook(&self) -> Option<&NotebookDocument> {
         match self {
             Self::Notebook { notebook, .. } => Some(notebook),
@@ -567,7 +535,6 @@ impl DocumentQuery {
         }
     }
 
-    /// Get the source type for linter-oriented operations.
     pub(crate) fn source_type_for_lint(&self) -> ruff_python_ast::SourceType {
         match self {
             Self::Text { settings, .. } => settings
@@ -580,7 +547,6 @@ impl DocumentQuery {
         }
     }
 
-    /// Get the source type for formatter-oriented operations.
     pub(crate) fn source_type_for_format(&self) -> ruff_python_ast::SourceType {
         match self {
             Self::Text { settings, .. } => settings
@@ -593,7 +559,6 @@ impl DocumentQuery {
         }
     }
 
-    /// Get the version of document selected by this query.
     pub(crate) fn version(&self) -> DocumentVersion {
         match self {
             Self::Text { document, .. } => document.version(),
@@ -601,34 +566,22 @@ impl DocumentQuery {
         }
     }
 
-    /// Get the URI for the document selected by this query.
     fn file_uri(&self) -> &Uri {
         match self {
             Self::Text { file_uri, .. } | Self::Notebook { file_uri, .. } => file_uri,
         }
     }
 
-    /// Get the path for the document selected by this query.
-    ///
-    /// Returns `None` if this is an unsaved (untitled) document.
-    ///
-    /// The path isn't guaranteed to point to a real path on the filesystem. This is the case
-    /// for unsaved (untitled) documents.
     pub(crate) fn file_path(&self) -> Option<PathBuf> {
         self.file_uri().to_file_path().ok()
     }
 
-    /// Get the path for the document selected by this query, ignoring whether the file exists on disk.
-    ///
-    /// Returns the URI's path if this is an unsaved (untitled) document.
     pub(crate) fn virtual_file_path(&self) -> Cow<'_, Path> {
         self.file_path()
             .map(Cow::Owned)
             .unwrap_or_else(|| Cow::Borrowed(Path::new(self.file_uri().path())))
     }
 
-    /// Attempt to access the single inner text document selected by the query.
-    /// If this query is selecting an entire notebook document, this will return `None`.
     pub(crate) fn as_single_document(&self) -> Result<&TextDocument, SingleDocumentError> {
         match self {
             Self::Text { document, .. } => Ok(document),

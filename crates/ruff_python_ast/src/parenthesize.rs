@@ -4,15 +4,6 @@ use ruff_text_size::{Ranged, TextLen, TextRange};
 use crate::AnyNodeRef;
 use crate::ExprRef;
 
-/// Returns an iterator over the ranges of the optional parentheses surrounding an expression.
-///
-/// E.g. for `((f()))` with `f()` as expression, the iterator returns the ranges (1, 6) and (0, 7).
-///
-/// Note that without a parent the range can be inaccurate, e.g. `f(a)` we falsely return a set of
-/// parentheses around `a` even if the parentheses actually belong to `f`. That is why you should
-/// generally prefer [`parenthesized_range`].
-///
-/// Prefer [`crate::token::parentheses_iterator`] if you have access to [`crate::token::Tokens`].
 fn parentheses_iterator<'a>(
     expr: ExprRef<'a>,
     parent: Option<AnyNodeRef>,
@@ -43,10 +34,6 @@ fn parentheses_iterator<'a>(
         .map(|(right, left)| TextRange::new(left.start(), right.end()))
 }
 
-/// Returns the [`TextRange`] of a given expression including parentheses, if the expression is
-/// parenthesized; or `None`, if the expression is not parenthesized.
-///
-/// Prefer [`crate::token::parenthesized_range`] if you have access to [`crate::token::Tokens`].
 pub fn parenthesized_range(
     expr: ExprRef,
     parent: AnyNodeRef,

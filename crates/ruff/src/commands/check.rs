@@ -29,7 +29,6 @@ use crate::args::ConfigArguments;
 use crate::cache::{Cache, PackageCacheMap, PackageCaches};
 use crate::diagnostics::Diagnostics;
 
-/// Run the linter over a collection of files.
 pub(crate) fn check(
     files: &[PathBuf],
     root_settings: &RootSettings,
@@ -184,8 +183,6 @@ pub(crate) fn check(
     Ok(all_diagnostics)
 }
 
-/// Wraps [`lint_path`](crate::diagnostics::lint_path) in a [`catch_unwind`](std::panic::catch_unwind) and emits
-/// a diagnostic if the linting the file panics.
 fn lint_path(
     path: &Path,
     package: Option<PackageRoot<'_>>,
@@ -231,8 +228,6 @@ mod test {
 
     use super::check;
 
-    /// We check that regular python files, pyproject.toml and jupyter notebooks all handle io
-    /// errors gracefully
     #[test]
     fn unreadable_files() -> Result<()> {
         let path = "E902.py";

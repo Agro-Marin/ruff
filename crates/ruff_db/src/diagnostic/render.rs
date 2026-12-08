@@ -58,17 +58,13 @@ mod rdjson;
 #[cfg(feature = "serde")]
 mod sarif;
 
-/// Renders diagnostics in a particular output format.
 pub trait Renderer {
-    /// Renders diagnostics to a formatter.
     fn render(&self, f: &mut std::fmt::Formatter, diagnostics: &[Diagnostic]) -> std::fmt::Result;
 
-    /// Returns a display implementation for these diagnostics.
     fn display<'a>(&'a self, diagnostics: &'a [Diagnostic]) -> impl std::fmt::Display + 'a {
         std::fmt::from_fn(move |f| self.render(f, diagnostics))
     }
 
-    /// Writes diagnostics to an I/O writer.
     fn write(
         &self,
         writer: &mut dyn std::io::Write,
@@ -107,25 +103,12 @@ impl std::io::Write for FmtAdapter<'_> {
     }
 }
 
-/// A sequence of resolved diagnostics.
-///
-/// Resolving a diagnostic refers to the process of restructuring its internal
-/// data in a way that enables rendering decisions. For example, a `Span`
-/// on an `Annotation` in a `Diagnostic` is intentionally very minimal, and
-/// thus doesn't have information like line numbers or even the actual file
-/// path. Resolution retrieves this information and puts it into a structured
-/// representation specifically intended for diagnostic rendering.
-///
-/// The lifetime `'a` refers to the shorter of the lifetimes between the file
-/// resolver and the diagnostic itself. (The resolved types borrow data from
-/// both.)
 #[derive(Debug)]
 struct Resolved<'a> {
     diagnostics: Vec<ResolvedDiagnostic<'a>>,
 }
 
 impl<'a> Resolved<'a> {
-    /// Creates a new resolved set of diagnostics.
     fn new(
         resolver: &'a dyn FileResolver,
         diag: &'a Diagnostic,
@@ -139,7 +122,6 @@ impl<'a> Resolved<'a> {
         Resolved { diagnostics }
     }
 
-    /// Creates a value that is amenable to rendering directly.
     fn to_renderable(&self, config: &DisplayDiagnosticConfig) -> Renderable<'_> {
         Renderable {
             diagnostics: self
@@ -151,11 +133,6 @@ impl<'a> Resolved<'a> {
     }
 }
 
-/// A single resolved diagnostic.
-///
-/// The lifetime `'a` refers to the shorter of the lifetimes between the file
-/// resolver and the diagnostic itself. (The resolved types borrow data from
-/// both.)
 #[derive(Debug)]
 struct ResolvedDiagnostic<'a> {
     level: AnnotateLevel<'static>,
@@ -168,7 +145,6 @@ struct ResolvedDiagnostic<'a> {
 }
 
 impl<'a> ResolvedDiagnostic<'a> {
-    /// Resolve a single diagnostic.
     fn from_diagnostic(
         resolver: &'a dyn FileResolver,
         config: &DisplayDiagnosticConfig,
@@ -217,7 +193,6 @@ impl<'a> ResolvedDiagnostic<'a> {
         }
     }
 
-    /// Resolve a single sub-diagnostic.
     fn from_sub_diagnostic(
         resolver: &'a dyn FileResolver,
         diag: &'a SubDiagnostic,
@@ -248,10 +223,6 @@ impl<'a> ResolvedDiagnostic<'a> {
         }
     }
 
-    /// Create a diagnostic amenable for rendering.
-    ///
-    /// `context` refers to the number of lines both before and after to show
-    /// for each snippet.
     fn to_renderable<'r>(&'r self, config: &DisplayDiagnosticConfig) -> RenderableDiagnostic<'r> {
         let mut ann_by_path: BTreeMap<&'a str, Vec<&ResolvedAnnotation<'a>>> = BTreeMap::new();
         for ann in &self.annotations {
@@ -338,12 +309,6 @@ impl<'a> ResolvedDiagnostic<'a> {
     }
 }
 
-/// A resolved annotation with information needed for rendering.
-///
-/// For example, this annotation has the corresponding file path, entire
-/// source code and the line numbers corresponding to its range in the source
-/// code. This information can be used to create renderable data and also
-/// sort/organize the annotations into snippets.
 #[derive(Debug)]
 struct ResolvedAnnotation<'a> {
     path: &'a str,
@@ -358,11 +323,6 @@ struct ResolvedAnnotation<'a> {
 }
 
 impl<'a> ResolvedAnnotation<'a> {
-    /// Resolve an annotation.
-    ///
-    /// `path` is the path of the file that this annotation points to.
-    ///
-    /// `input` is the contents of the file that this annotation points to.
     fn new(
         path: &'a str,
         diagnostic_source: &DiagnosticSource,
@@ -399,50 +359,23 @@ impl<'a> ResolvedAnnotation<'a> {
     }
 }
 
-/// A single unit of rendering consisting of one or more diagnostics.
-///
-/// There is always exactly one "main" diagnostic that comes first, followed by
-/// zero or more sub-diagnostics.
-///
-/// The lifetime parameter `'r` refers to the lifetime of whatever created this
-/// renderable value. This is usually the lifetime of `Resolved`.
 #[derive(Debug)]
 struct Renderable<'r> {
     diagnostics: Vec<RenderableDiagnostic<'r>>,
 }
 
-/// A single diagnostic amenable to rendering.
 #[derive(Debug)]
 struct RenderableDiagnostic<'r> {
-    /// The severity of the diagnostic.
     level: AnnotateLevel<'static>,
-    /// The ID of the diagnostic. The ID can usually be used on the CLI or in a
-    /// config file to change the severity of a lint.
-    ///
-    /// An ID is always present for top-level diagnostics and always absent for
-    /// sub-diagnostics.
     id: Option<&'r str>,
     documentation_url: Option<&'r str>,
-    /// The message emitted with the diagnostic, before any snippets are
-    /// rendered.
     message: &'r str,
-    /// A collection of collections of snippets. Each collection of snippets
-    /// should be from the same file, and none of the snippets inside of a
-    /// collection should overlap with one another or be directly adjacent.
     snippets_by_input: Vec<RenderableSnippets<'r>>,
-    /// Whether or not the diagnostic is fixable.
-    ///
-    /// This is rendered as a `[*]` indicator after the diagnostic ID.
     is_fixable: bool,
-    /// Offset to align the header sigil (`-->`) with the subsequent line number separators.
-    ///
-    /// This is only needed for formatter diagnostics where we don't render a snippet via
-    /// `annotate-snippets` and thus the alignment isn't computed automatically.
     header_offset: usize,
 }
 
 impl RenderableDiagnostic<'_> {
-    /// Convert this to an "annotate" snippet.
     fn to_annotate(&self) -> AnnotateGroup<'_> {
         let snippets = self.snippets_by_input.iter().flat_map(|snippets| {
             let path = snippets.path;
@@ -466,36 +399,14 @@ impl RenderableDiagnostic<'_> {
     }
 }
 
-/// A collection of renderable snippets for a single file.
 #[derive(Debug)]
 struct RenderableSnippets<'r> {
-    /// The path to the file from which all snippets originate from.
     path: &'r str,
-    /// The snippets, the in order of desired rendering.
     snippets: Vec<RenderableSnippet<'r>>,
-    /// Whether this contains any snippets with any annotations marked
-    /// as primary. This is useful for re-sorting snippets such that
-    /// the ones with primary annotations are rendered first.
     has_primary: bool,
 }
 
 impl<'r> RenderableSnippets<'r> {
-    /// Creates a new collection of renderable snippets.
-    ///
-    /// `context` is the number of lines to include before and after each
-    /// snippet.
-    ///
-    /// `path` is the file path containing the given snippets. (They should all
-    /// come from the same file path.)
-    ///
-    /// The lifetime parameter `'r` refers to the lifetime of the resolved
-    /// annotation given (since the renderable snippet returned borrows from
-    /// the resolved annotation's `Input`). This is no longer than the lifetime
-    /// of the resolver that produced the resolved annotation.
-    ///
-    /// # Panics
-    ///
-    /// When `resolved_snippets.is_empty()`.
     fn new<'a>(
         context: usize,
         path: &'r str,
@@ -519,58 +430,16 @@ impl<'r> RenderableSnippets<'r> {
     }
 }
 
-/// A single snippet of code that is rendered as part of a diagnostic message.
-///
-/// The intent is that a snippet for one diagnostic does not overlap (or is
-/// even directly adjacent to) any other snippets for that same diagnostic.
-/// Callers creating a `RenderableSnippet` should enforce this guarantee by
-/// grouping annotations according to the lines on which they start and stop.
-///
-/// Snippets from different diagnostics (including sub-diagnostics) may
-/// overlap.
 #[derive(Debug)]
 struct RenderableSnippet<'r> {
-    /// The actual snippet text.
     snippet: Cow<'r, str>,
-    /// The absolute line number corresponding to where this
-    /// snippet begins.
     line_start: OneIndexed,
-    /// A non-zero number of annotations on this snippet.
     annotations: Vec<RenderableAnnotation<'r>>,
-    /// Whether this snippet contains at least one primary
-    /// annotation.
     has_primary: bool,
-    /// The cell index in a Jupyter notebook, if this snippet refers to a notebook.
-    ///
-    /// This is used for rendering annotations with offsets like `cell 1:2:3` instead of simple row
-    /// and column numbers.
     cell_index: Option<usize>,
 }
 
 impl<'r> RenderableSnippet<'r> {
-    /// Creates a new snippet with one or more annotations that is ready to be
-    /// rendered.
-    ///
-    /// The first line of the snippet is the smallest line number on which one
-    /// of the annotations begins, minus the context window size. The last line
-    /// is the largest line number on which one of the annotations ends, plus
-    /// the context window size.
-    ///
-    /// For Jupyter notebooks, the context window may also be truncated at cell
-    /// boundaries. If multiple annotations are present, and they point to
-    /// different cells, these will have already been split into separate
-    /// snippets by `ResolvedDiagnostic::to_renderable`.
-    ///
-    /// Callers should guarantee that the `input` on every `ResolvedAnnotation`
-    /// given is identical.
-    ///
-    /// The lifetime of the snippet returned is only tied to the lifetime of
-    /// the borrowed resolved annotation given (which is no longer than the
-    /// lifetime of the resolver that produced the resolved annotation).
-    ///
-    /// # Panics
-    ///
-    /// When `anns.is_empty()`.
     fn new<'a>(context: usize, anns: &'a [&'r ResolvedAnnotation<'r>]) -> RenderableSnippet<'r> {
         assert!(
             !anns.is_empty(),
@@ -634,7 +503,6 @@ impl<'r> RenderableSnippet<'r> {
         }
     }
 
-    /// Convert this to an "annotate" snippet.
     fn to_annotate<'a>(&'a self, path: &'a str) -> AnnotateSnippet<'a, AnnotateAnnotation<'a>> {
         AnnotateSnippet::source(self.snippet.as_ref())
             .path(path)
@@ -649,30 +517,15 @@ impl<'r> RenderableSnippet<'r> {
     }
 }
 
-/// A single annotation represented in a way that is amenable to rendering.
 #[derive(Debug)]
 struct RenderableAnnotation<'r> {
-    /// The range of the annotation relative to the snippet
-    /// it points to. This is *not* the absolute range in the
-    /// corresponding file.
     range: TextRange,
-    /// An optional message or label associated with this annotation.
     message: Option<&'r str>,
-    /// Whether this annotation is considered "primary" or not.
     is_primary: bool,
-    /// Whether the snippet for this annotation should be hidden instead of rendered.
     hide_snippet: bool,
 }
 
 impl<'r> RenderableAnnotation<'r> {
-    /// Create a new renderable annotation.
-    ///
-    /// `snippet_start` should be the absolute offset at which the snippet
-    /// pointing to by the given annotation begins.
-    ///
-    /// The lifetime of the resolved annotation does not matter. The `'r`
-    /// lifetime parameter here refers to the lifetime of the resolver that
-    /// created the given `ResolvedAnnotation`.
     fn new(snippet_start: TextSize, ann: &'_ ResolvedAnnotation<'r>) -> RenderableAnnotation<'r> {
         let range = TextRange::new(
             ann.range.start().saturating_sub(snippet_start),
@@ -686,7 +539,6 @@ impl<'r> RenderableAnnotation<'r> {
         }
     }
 
-    /// Convert this to an "annotate" annotation.
     fn to_annotate(&self) -> AnnotateAnnotation<'_> {
         let kind = if self.is_primary {
             AnnotationKind::Primary
@@ -701,35 +553,15 @@ impl<'r> RenderableAnnotation<'r> {
     }
 }
 
-/// A trait that facilitates the retrieval of source code from a `Span`.
-///
-/// At present, this is tightly coupled with a Salsa database. In the future,
-/// it is intended for this resolver to become an abstraction providing a
-/// similar API. We define things this way for now to keep the Salsa coupling
-/// at "arm's" length, and to make it easier to do the actual de-coupling in
-/// the future.
-///
-/// For example, at time of writing (2025-03-07), the plan is (roughly) for
-/// Ruff to grow its own interner of file paths so that a `Span` can store an
-/// interned ID instead of a (roughly) `Arc<Path>`. This interner is planned
-/// to be entirely separate from the Salsa interner used by ty, and so,
-/// callers will need to pass in a different "resolver" for turning `Span`s
-/// into actual file paths/contents. The infrastructure for this isn't fully in
-/// place, but this type serves to demarcate the intended abstraction boundary.
 pub trait FileResolver {
-    /// Returns the path associated with the file given.
     fn path(&self, file: File) -> &str;
 
-    /// Returns the input contents associated with the file given.
     fn input(&self, file: File) -> Input;
 
-    /// Returns the [`NotebookIndex`] associated with the file given, if it's a Jupyter notebook.
     fn notebook_index(&self, file: &UnifiedFile) -> Option<NotebookIndex>;
 
-    /// Returns whether the file given is a Jupyter notebook.
     fn is_notebook(&self, file: &UnifiedFile) -> bool;
 
-    /// Returns the current working directory.
     fn current_directory(&self) -> &Path;
 }
 
@@ -808,25 +640,12 @@ impl FileResolver for &dyn Db {
     }
 }
 
-/// An abstraction over a unit of user input.
-///
-/// A single unit of user input usually corresponds to a `File`.
-/// This contains the actual content of that input as well as a
-/// line index for efficiently querying its contents.
 #[derive(Clone, Debug)]
 pub struct Input {
     pub(crate) text: SourceText,
     pub(crate) line_index: LineIndex,
 }
 
-/// Returns the line number accounting for the given `len`
-/// number of preceding context lines.
-///
-/// The line number returned is guaranteed to be less than
-/// or equal to `start`.
-///
-/// In Jupyter notebooks, lines outside the cell containing
-/// `start` will be omitted.
 fn context_before(
     source: &SourceCode<'_, '_>,
     len: usize,
@@ -854,15 +673,6 @@ fn context_before(
     line
 }
 
-/// Returns the line number accounting for the given `len`
-/// number of following context lines.
-///
-/// The line number returned is guaranteed to be greater
-/// than or equal to `start` and no greater than the
-/// number of lines in `source`.
-///
-/// In Jupyter notebooks, lines outside the cell containing
-/// `start` will be omitted.
 fn context_after(
     source: &SourceCode<'_, '_>,
     len: usize,
@@ -891,17 +701,6 @@ fn context_after(
     line
 }
 
-/// Given some source code and annotation ranges, this routine replaces
-/// unprintable characters with printable representations of them.
-///
-/// The source code and annotations returned are updated to reflect changes made
-/// to the source code (if any).
-///
-/// We don't need to normalize whitespace, such as converting tabs to spaces,
-/// because `annotate-snippets` handles that internally. Similarly, it's safe to
-/// modify the annotation ranges by inserting 3-byte Unicode replacements
-/// because `annotate-snippets` will account for their actual width when
-/// rendering and displaying the column to the user.
 fn replace_unprintable<'r>(
     source: &'r str,
     mut annotations: Vec<RenderableAnnotation<'r>>,
@@ -989,7 +788,6 @@ impl<'r> EscapedSourceCode<'r> {
     }
 }
 
-/// A stub implementation of [`FileResolver`] intended for testing.
 pub struct DummyFileResolver;
 
 impl FileResolver for DummyFileResolver {
@@ -2361,8 +2159,6 @@ watermelon
         Junit,
     }
 
-    /// A small harness for setting up an environment specifically for testing
-    /// diagnostic rendering.
     pub(super) struct TestEnvironment {
         db: TestDb,
         config: DisplayDiagnosticConfig,
@@ -2370,9 +2166,6 @@ watermelon
     }
 
     impl TestEnvironment {
-        /// Create a new test harness.
-        ///
-        /// This uses the default diagnostic rendering configuration.
         pub(super) fn new() -> TestEnvironment {
             let mut env = TestEnvironment {
                 db: TestDb::new(),
@@ -2383,28 +2176,20 @@ watermelon
             env
         }
 
-        /// Set the number of contextual lines to include for each snippet
-        /// in diagnostic rendering.
         pub(super) fn context(&mut self, lines: usize) {
             let config = self.config.clone();
             self.config = config.context(lines);
         }
 
-        /// Set the "merge window" for annotations and fix diff hunks in this test.
-        ///
-        /// Nearby annotations or fix edits are rendered in a single source frame even when their
-        /// configured context windows would not otherwise overlap.
         pub(super) fn merge_window(&mut self, lines: usize) {
             let config = self.config.clone();
             self.config = config.merge_window(lines);
         }
 
-        /// Set the output format to use in diagnostic rendering.
         pub(super) fn format(&mut self, format: DiagnosticFormat) {
             self.format = format;
         }
 
-        /// Enable preview functionality for diagnostic rendering.
         #[allow(
             dead_code,
             reason = "This is currently only used for JSON but will be needed soon for other formats"
@@ -2414,44 +2199,26 @@ watermelon
             self.config = config.preview(yes);
         }
 
-        /// Hide diagnostic severity when rendering.
         pub(super) fn hide_severity(&mut self, yes: bool) {
             let config = self.config.clone();
             self.config = config.hide_severity(yes);
         }
 
-        /// Show fix availability when rendering.
         pub(super) fn show_fix_status(&mut self, yes: bool) {
             let config = self.config.clone();
             self.config = config.with_show_fix_status(yes);
         }
 
-        /// The lowest fix applicability to show when rendering.
         pub(super) fn fix_applicability(&mut self, applicability: Applicability) {
             let config = self.config.clone();
             self.config = config.with_fix_applicability(applicability);
         }
 
-        /// Add a file with the given path and contents to this environment.
         pub(super) fn add(&mut self, path: &str, contents: &str) {
             let path = SystemPath::new(path);
             self.db.write_file(path, contents).unwrap();
         }
 
-        /// Conveniently create a `Span` that points into a file in this
-        /// environment.
-        ///
-        /// The path given must have been added via `TestEnvironment::add`.
-        ///
-        /// The offset strings given should be in `{line}(:{offset})?` format.
-        /// `line` is a 1-indexed offset corresponding to the line number,
-        /// while `offset` is a 0-indexed *byte* offset starting from the
-        /// beginning of the corresponding line. When `offset` is missing from
-        /// the start of the span, it is assumed to be `0`. When `offset` is
-        /// missing from the end of the span, it is assumed to be the length
-        /// of the corresponding line minus one. (The "minus one" is because
-        /// otherwise, the span will end where the next line begins, and this
-        /// confuses `ruff_annotate_snippets` as of 2025-03-13.)
         fn span(&self, path: &str, line_offset_start: &str, line_offset_end: &str) -> Span {
             let span = self.path(path);
 
@@ -2474,15 +2241,11 @@ watermelon
             span.with_range(TextRange::new(start, end))
         }
 
-        /// Like `span`, but only attaches a file path.
         pub(super) fn path(&self, path: &str) -> Span {
             let file = system_path_to_file(&self.db, path).unwrap();
             Span::from(file)
         }
 
-        /// A convenience function for returning a builder for a diagnostic
-        /// with "error" severity and canned values for its identifier
-        /// and message.
         pub(super) fn err(&mut self) -> DiagnosticBuilder<'_> {
             self.builder(
                 "test-diagnostic",
@@ -2491,14 +2254,10 @@ watermelon
             )
         }
 
-        /// A convenience function for returning a builder for a
-        /// sub-diagnostic with "error" severity and canned values for
-        /// its identifier and message.
         fn sub_warn(&mut self) -> SubDiagnosticBuilder<'_> {
             self.sub_builder(SubDiagnosticSeverity::Warning, "sub-diagnostic message")
         }
 
-        /// Returns a builder for tersely constructing diagnostics.
         pub(super) fn builder(
             &mut self,
             identifier: &'static str,
@@ -2509,13 +2268,11 @@ watermelon
             DiagnosticBuilder { env: self, diag }
         }
 
-        /// A convenience function for returning a builder for an invalid syntax diagnostic.
         fn invalid_syntax(&mut self, message: &str) -> DiagnosticBuilder<'_> {
             let diag = Diagnostic::new(DiagnosticId::InvalidSyntax, Severity::Error, message);
             DiagnosticBuilder { env: self, diag }
         }
 
-        /// Returns a builder for tersely constructing sub-diagnostics.
         fn sub_builder(
             &mut self,
             severity: SubDiagnosticSeverity,
@@ -2525,18 +2282,10 @@ watermelon
             SubDiagnosticBuilder { env: self, subdiag }
         }
 
-        /// Render the given diagnostic into a `String`.
-        ///
-        /// (This will set the "printed" flag on `Diagnostic`.)
         pub(super) fn render(&self, diag: &Diagnostic) -> String {
             self.render_diagnostics(std::slice::from_ref(diag))
         }
 
-        /// Render the given diagnostics into a `String`.
-        ///
-        /// See `render` for rendering a single diagnostic.
-        ///
-        /// (This will set the "printed" flag on `Diagnostic`.)
         pub(super) fn render_diagnostics(&self, diagnostics: &[Diagnostic]) -> String {
             std::fmt::from_fn(|f| match self.format {
                 DiagnosticFormat::Full => {
@@ -2605,30 +2354,16 @@ watermelon
         }
     }
 
-    /// A helper builder for tersely populating a `Diagnostic`.
-    ///
-    /// If you need to mutate the diagnostic in a way that isn't
-    /// supported by this builder, and this only needs to be done
-    /// infrequently, consider doing it more verbosely on `diag`
-    /// itself.
     pub(super) struct DiagnosticBuilder<'e> {
         env: &'e mut TestEnvironment,
         diag: Diagnostic,
     }
 
     impl<'e> DiagnosticBuilder<'e> {
-        /// Return the built diagnostic.
         pub(super) fn build(self) -> Diagnostic {
             self.diag
         }
 
-        /// Add a primary annotation with a message.
-        ///
-        /// If the message is empty, then an annotation without any
-        /// message be created.
-        ///
-        /// See the docs on `TestEnvironment::span` for the meaning of
-        /// `path`, `line_offset_start` and `line_offset_end`.
         pub(super) fn primary(
             mut self,
             path: &str,
@@ -2645,13 +2380,6 @@ watermelon
             self
         }
 
-        /// Add a secondary annotation with a message.
-        ///
-        /// If the message is empty, then an annotation without any
-        /// message be created.
-        ///
-        /// See the docs on `TestEnvironment::span` for the meaning of
-        /// `path`, `line_offset_start` and `line_offset_end`.
         pub(super) fn secondary(
             mut self,
             path: &str,
@@ -2668,32 +2396,27 @@ watermelon
             self
         }
 
-        /// Set the secondary code on the diagnostic.
         fn secondary_code(mut self, secondary_code: &str) -> DiagnosticBuilder<'e> {
             self.diag
                 .set_secondary_code(SecondaryCode::new(secondary_code.to_string()));
             self
         }
 
-        /// Set the fix on the diagnostic.
         fn fix(mut self, fix: Fix) -> DiagnosticBuilder<'e> {
             self.diag.set_fix(fix);
             self
         }
 
-        /// Set the noqa offset on the diagnostic.
         fn noqa_offset(mut self, noqa_offset: TextSize) -> DiagnosticBuilder<'e> {
             self.diag.set_noqa_offset(noqa_offset);
             self
         }
 
-        /// Adds a "help" sub-diagnostic with the given message.
         pub(super) fn help(mut self, message: impl IntoDiagnosticMessage) -> DiagnosticBuilder<'e> {
             self.diag.help(message);
             self
         }
 
-        /// Adds a sub-diagnostic constructed with this diagnostic's environment.
         fn sub(
             mut self,
             f: impl Fn(&mut TestEnvironment) -> SubDiagnostic,
@@ -2703,37 +2426,22 @@ watermelon
             self
         }
 
-        /// Set the documentation URL for the diagnostic.
         pub(super) fn documentation_url(mut self, url: impl Into<String>) -> DiagnosticBuilder<'e> {
             self.diag.set_documentation_url(Some(url.into()));
             self
         }
     }
 
-    /// A helper builder for tersely populating a `SubDiagnostic`.
-    ///
-    /// If you need to mutate the sub-diagnostic in a way that isn't
-    /// supported by this builder, and this only needs to be done
-    /// infrequently, consider doing it more verbosely on `diag`
-    /// itself.
     struct SubDiagnosticBuilder<'e> {
         env: &'e mut TestEnvironment,
         subdiag: SubDiagnostic,
     }
 
     impl<'e> SubDiagnosticBuilder<'e> {
-        /// Return the built sub-diagnostic.
         fn build(self) -> SubDiagnostic {
             self.subdiag
         }
 
-        /// Add a primary annotation with a message.
-        ///
-        /// If the message is empty, then an annotation without any
-        /// message be created.
-        ///
-        /// See the docs on `TestEnvironment::span` for the meaning of
-        /// `path`, `line_offset_start` and `line_offset_end`.
         fn primary(
             mut self,
             path: &str,
@@ -2750,13 +2458,6 @@ watermelon
             self
         }
 
-        /// Add a secondary annotation with a message.
-        ///
-        /// If the message is empty, then an annotation without any
-        /// message be created.
-        ///
-        /// See the docs on `TestEnvironment::span` for the meaning of
-        /// `path`, `line_offset_start` and `line_offset_end`.
         fn secondary(
             mut self,
             path: &str,
@@ -2788,7 +2489,6 @@ watermelon
         (line_number, Some(offset))
     }
 
-    /// Create Ruff-style diagnostics for testing the various output formats.
     pub(crate) fn create_diagnostics(
         format: DiagnosticFormat,
     ) -> (TestEnvironment, Vec<Diagnostic>) {
@@ -2870,7 +2570,6 @@ def fibonacci(n):
         (env, diagnostics)
     }
 
-    /// Create Ruff-style syntax error diagnostics for testing the various output formats.
     pub(crate) fn create_syntax_error_diagnostics(
         format: DiagnosticFormat,
     ) -> (TestEnvironment, Vec<Diagnostic>) {
@@ -2898,27 +2597,27 @@ if call(foo
         (env, diagnostics)
     }
 
-    /// A Jupyter notebook for testing diagnostics.
-    ///
-    ///
-    /// The concatenated cells look like this:
-    ///
-    /// ```python
-    /// # cell 1
-    /// import os
-    /// # cell 2
-    /// import math
-    ///
-    /// print('hello world')
-    /// # cell 3
-    /// def foo():
-    ///     print()
-    ///     x = 1
-    /// ```
-    ///
-    /// The first diagnostic is on the unused `os` import with location cell 1, row 2, column 8
-    /// (`cell 1:2:8`). The second diagnostic is the unused `math` import at `cell 2:2:8`, and the
-    /// third diagnostic is an unfixable unused variable at `cell 3:4:5`.
+    #[doc = " A Jupyter notebook for testing diagnostics."]
+    #[doc = ""]
+    #[doc = ""]
+    #[doc = " The concatenated cells look like this:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " # cell 1"]
+    #[doc = " import os"]
+    #[doc = " # cell 2"]
+    #[doc = " import math"]
+    #[doc = ""]
+    #[doc = " print('hello world')"]
+    #[doc = " # cell 3"]
+    #[doc = " def foo():"]
+    #[doc = "     print()"]
+    #[doc = "     x = 1"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " The first diagnostic is on the unused `os` import with location cell 1, row 2, column 8"]
+    #[doc = " (`cell 1:2:8`). The second diagnostic is the unused `math` import at `cell 2:2:8`, and the"]
+    #[doc = " third diagnostic is an unfixable unused variable at `cell 3:4:5`."]
     pub(super) static NOTEBOOK: &str = r##"
         {
  "cells": [
@@ -2960,7 +2659,6 @@ if call(foo
 }
 "##;
 
-    /// Create Ruff-style diagnostics for testing the various output formats for a notebook.
     pub(crate) fn create_notebook_diagnostics(
         format: DiagnosticFormat,
     ) -> (TestEnvironment, Vec<Diagnostic>) {

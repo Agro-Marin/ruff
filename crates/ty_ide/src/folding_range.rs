@@ -18,23 +18,16 @@ const PARENTHESES: (TokenKind, TokenKind) = (TokenKind::Lpar, TokenKind::Rpar);
 const BRACKETS: (TokenKind, TokenKind) = (TokenKind::Lsqb, TokenKind::Rsqb);
 const BRACES: (TokenKind, TokenKind) = (TokenKind::Lbrace, TokenKind::Rbrace);
 
-/// The kind of a folding range.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FoldingRangeKind {
-    /// A comment block.
     Comment,
-    /// An import block.
     Imports,
-    /// A region (e.g., `# region` / `# endregion`).
     Region,
 }
 
-/// A folding range in the source code.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FoldingRange {
-    /// The range to fold.
     pub range: TextRange,
-    /// The kind of folding range.
     pub kind: Option<FoldingRangeKind>,
 }
 
@@ -53,7 +46,6 @@ impl From<TextRange> for FoldingRange {
     }
 }
 
-/// Returns a list of folding ranges for the given file.
 pub fn folding_ranges(
     db: &dyn Db,
     file: PythonFile<'_>,
@@ -123,7 +115,6 @@ impl<'a> FoldingRangeVisitor<'a> {
             .is_none_or(|range_filter| range_filter.contains_range(range))
     }
 
-    /// Add the given folding range if it spans multiple lines.
     fn add_range(&mut self, folding_range: impl Into<FoldingRange>) -> bool {
         let folding_range = folding_range.into();
         if !self.contains_range_filter(folding_range.range) {
@@ -136,7 +127,6 @@ impl<'a> FoldingRangeVisitor<'a> {
         true
     }
 
-    /// Adds a single folding range for a block.
     fn add_block_range(&mut self, parent: AnyNodeRef<'a>, range: TextRange) {
         if self.add_range(range) {
             self.active_block_fold_start_lines
@@ -147,7 +137,6 @@ impl<'a> FoldingRangeVisitor<'a> {
         }
     }
 
-    /// Adds a folding range for an expression.
     fn add_expression_range(&mut self, range: TextRange) -> bool {
         let line_start = self.source.line_start(range.start());
         if self
@@ -161,8 +150,6 @@ impl<'a> FoldingRangeVisitor<'a> {
         self.add_range(range)
     }
 
-    /// Add a folding range for an expression that excludes enclosing delimiters like parentheses
-    /// or square braces.
     fn add_delimited_expression_range(
         &mut self,
         range: TextRange,
@@ -179,7 +166,6 @@ impl<'a> FoldingRangeVisitor<'a> {
         self.add_expression_range(range)
     }
 
-    /// Adds a folding range for an expression if it is enclosed in parentheses.
     fn add_parenthesized_expression_range(
         &mut self,
         expr: ExprRef<'a>,
@@ -251,14 +237,6 @@ impl<'a> FoldingRangeVisitor<'a> {
         self.source[range].contains('\n') || self.source[range].contains('\r')
     }
 
-    /// Compute folding ranges for consecutive import statements.
-    /// Import blocks separated by blank lines are folded separately.
-    ///
-    /// TODO: It might be better to move this logic into the AST
-    /// visitor via `enter_node`. I found it clearer to write it as
-    /// a single separate pass over a sequence of statements. But if
-    /// this ends up being a perf issue, it should be possible to
-    /// do this within the existing AST pass.
     fn add_import_ranges(&mut self, stmts: &[Stmt]) {
         let mut import_range: Option<TextRange> = None;
         let mut prev_import_end: Option<TextSize> = None;
@@ -303,7 +281,6 @@ impl<'a> FoldingRangeVisitor<'a> {
         }
     }
 
-    /// Check if there's a blank line appearing anywhere between two positions.
     fn has_blank_line_between(&self, start: TextSize, end: TextSize) -> bool {
         let mut count = 0usize;
         for line in self.source[TextRange::new(start, end)].universal_newlines() {
@@ -315,7 +292,6 @@ impl<'a> FoldingRangeVisitor<'a> {
         count >= 2
     }
 
-    /// Compute folding ranges for `# region` / `# endregion` comments.
     fn add_custom_region_ranges(&mut self, own_line_comment_ranges: &[TextRange]) {
         let mut region_starts: Vec<TextSize> = Vec::new();
 
@@ -338,7 +314,6 @@ impl<'a> FoldingRangeVisitor<'a> {
         }
     }
 
-    /// Compute folding ranges for consecutive comment lines.
     fn add_comment_ranges(&mut self, own_line_comment_ranges: &[TextRange]) {
         let mut comment_block_range: Option<TextRange> = None;
 
@@ -391,8 +366,6 @@ impl<'a> FoldingRangeVisitor<'a> {
         }
     }
 
-    /// Add a folding range for a docstring if present at the start of a body.
-    /// Handles string literals, f-strings, and t-strings (but not bytes literals).
     fn add_docstring_range(&mut self, body: &[Stmt]) {
         let Some(first_stmt) = body.first() else {
             return;
@@ -412,7 +385,6 @@ impl<'a> FoldingRangeVisitor<'a> {
         self.add_range(FoldingRange::from(first_stmt.range()).with_kind(FoldingRangeKind::Comment));
     }
 
-    /// Attempts to find the start of the given token in the given range.
     fn find_token_start(&self, target: TokenKind, search_range: TextRange) -> Option<TextSize> {
         self.tokens
             .in_range(search_range)
@@ -421,7 +393,6 @@ impl<'a> FoldingRangeVisitor<'a> {
             .map(Ranged::start)
     }
 
-    /// Finds where a class or function definition actually starts once we skip over decorators.
     fn definition_header_start<D: Ranged>(
         &self,
         keyword: TokenKind,
@@ -434,12 +405,6 @@ impl<'a> FoldingRangeVisitor<'a> {
             .unwrap_or(search_start)
     }
 
-    /// Returns the start offsets for a block's full fold and body fold.
-    ///
-    /// The first offset marks the line on which we should start the full fold (the actual character
-    /// offset will be computed as the end of this line).
-    ///
-    /// The second offset marks where we start scanning for the newline that begins the body fold.
     fn block_range_starts(&self, parent: AnyNodeRef<'a>) -> (TextSize, TextSize) {
         match parent {
             AnyNodeRef::StmtFunctionDef(func) => {
@@ -471,7 +436,6 @@ impl<'a> FoldingRangeVisitor<'a> {
         }
     }
 
-    /// Adds folding ranges for a block.
     fn add_block_ranges<T: Ranged>(&mut self, parent: AnyNodeRef<'a>, block: &[T]) {
         let (block_start, body_header_start) = self.block_range_starts(parent);
         let full_range = self.full_block_range(block_start, block);
@@ -479,8 +443,6 @@ impl<'a> FoldingRangeVisitor<'a> {
         self.add_distinct_block_ranges(parent, full_range, body_range);
     }
 
-    /// Adds the full range if present, and also adds the body range if both present and distinct
-    /// from the full range.
     fn add_distinct_block_ranges(
         &mut self,
         parent: AnyNodeRef<'a>,
@@ -497,7 +459,6 @@ impl<'a> FoldingRangeVisitor<'a> {
         }
     }
 
-    /// Returns a folding range for a full block, preserving the first line of the block header.
     fn full_block_range<T: Ranged>(&self, block_start: TextSize, block: &[T]) -> Option<TextRange> {
         let last_block_statement = block.last()?;
         let start = self.source.line_end(block_start);
@@ -510,7 +471,6 @@ impl<'a> FoldingRangeVisitor<'a> {
         Some(TextRange::new(start, end))
     }
 
-    /// Returns a folding range for just the body of a block.
     fn block_body_range<T: Ranged>(
         &self,
         header_start: TextSize,
@@ -529,7 +489,6 @@ impl<'a> FoldingRangeVisitor<'a> {
         Some(TextRange::new(block_fold_start, last_block_statement.end()))
     }
 
-    /// Returns the range inside a delimiter pair that bounds the given range.
     fn delimited_range(
         &self,
         range: TextRange,
@@ -551,7 +510,6 @@ impl<'a> FoldingRangeVisitor<'a> {
         Some(TextRange::new(opening_token.end(), closing_token.start()))
     }
 
-    /// Searches for a given keyword and, if present, adds folds for the block it defines.
     fn add_block_ranges_after_keyword<T: Ranged>(
         &mut self,
         parent: AnyNodeRef<'a>,
@@ -2389,7 +2347,6 @@ with open("file.txt") as f:
         "#);
     }
 
-    /// Regression test for <https://github.com/astral-sh/ty/issues/3106>
     #[test]
     fn folding_range_comment_block() {
         let test = CursorTest::builder()

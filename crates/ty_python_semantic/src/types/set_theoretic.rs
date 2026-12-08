@@ -24,11 +24,8 @@ pub(crate) use builder::{IntersectionBuilder, UnionBuilder};
 
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 pub struct UnionType<'db> {
-    /// The union type includes values in any of these types.
     #[returns(deref)]
     pub elements: Box<[Type<'db>]>,
-    /// Whether the value pointed to by this type is recursively defined.
-    /// If `Yes`, union literal widening is performed early.
     #[returns(copy)]
     pub(crate) recursively_defined: RecursivelyDefined,
 }
@@ -87,11 +84,6 @@ impl get_size2::GetSize for UnionType<'_> {}
 
 #[salsa::tracked]
 impl<'db> UnionType<'db> {
-    /// Create a union from a list of elements
-    /// (which may be eagerly simplified into a different variant of [`Type`] altogether).
-    ///
-    /// For performance reasons, consider using [`UnionType::from_two_elements`] if
-    /// the union is constructed from exactly two elements.
     pub fn from_elements<I, T>(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -131,7 +123,6 @@ impl<'db> UnionType<'db> {
         }
     }
 
-    /// Create a union type `A | B` from two elements `A` and `B`.
     pub fn from_two_elements(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -157,8 +148,6 @@ impl<'db> UnionType<'db> {
         union_from_two_elements(db, TypePair::new(db, env.program(db), a, b))
     }
 
-    /// Normalize a pair without unpacking aliases. Repeated annotations often share the
-    /// same operand types even when their enclosing function signatures differ.
     pub(crate) fn from_two_elements_leave_aliases(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -175,7 +164,6 @@ impl<'db> UnionType<'db> {
         .normalize(db)
     }
 
-    /// Create a union from a list of elements without unpacking type aliases.
     pub(crate) fn from_elements_leave_aliases<I, T>(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -204,10 +192,6 @@ impl<'db> UnionType<'db> {
         builder.build()
     }
 
-    /// Returns `true` if the union contains exactly the provided type as a member.
-    ///
-    /// Note that this method constructs and Salsa-memoizes an index for large unions to avoid
-    /// repeated linear scans.
     pub(super) fn contains_member(self, db: &'db dyn Db, ty: Type<'db>) -> bool {
         #[salsa::tracked(returns(ref), heap_size=ruff_memory_usage::heap_size)]
         fn element_set<'db>(db: &'db dyn Db, union: UnionType<'db>) -> FxHashSet<Type<'db>> {
@@ -222,14 +206,10 @@ impl<'db> UnionType<'db> {
         }
     }
 
-    /// Returns `true` if any direct element of this union is a type alias.
     pub(crate) fn has_aliases(self, db: &'db dyn Db) -> bool {
         self.elements(db).iter().copied().any(Type::is_alias_like)
     }
 
-    /// Recursively expands aliases that expose top-level union elements.
-    ///
-    /// Aliases nested inside non-union elements remain part of those elements.
     pub(crate) fn expand_aliases(
         self,
         db: &'db dyn Db,
@@ -279,11 +259,6 @@ impl<'db> UnionType<'db> {
         builder.build()
     }
 
-    /// Widen tuple unions that acquire new lengths between successive cycle results.
-    ///
-    /// Normalizing an existing union during cycle recovery does not imply that its tuple lengths
-    /// are growing. Compare the results of successive iterations so stable, finite unions keep
-    /// their shapes, including unions nested in a collection's type arguments.
     pub(crate) fn widen_growing_tuples(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -345,11 +320,6 @@ impl<'db> UnionType<'db> {
         )
     }
 
-    /// A fallible version of [`UnionType::from_elements`].
-    ///
-    /// If all items in `elements` are `Some()`, the result of unioning all elements is returned.
-    /// As soon as a `None` element in the iterable is encountered,
-    /// the function short-circuits and returns `None`.
     pub(crate) fn try_from_elements<I, T>(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -366,7 +336,6 @@ impl<'db> UnionType<'db> {
         Some(builder.build())
     }
 
-    /// Map the union's elements, preserving open bodies during structural substitutions.
     pub(super) fn apply_type_mapping_impl<'a>(
         self,
         db: &'db dyn Db,
@@ -390,8 +359,6 @@ impl<'db> UnionType<'db> {
         }
     }
 
-    /// Apply a transformation function to all elements of the union,
-    /// and create a new union from the resulting set of types.
     pub(crate) fn map(
         self,
         db: &'db dyn Db,
@@ -404,7 +371,6 @@ impl<'db> UnionType<'db> {
         mapped
     }
 
-    /// A version of [`UnionType::map`] that does not unpack type aliases.
     pub(super) fn map_leave_aliases(
         self,
         db: &'db dyn Db,
@@ -449,13 +415,6 @@ impl<'db> UnionType<'db> {
         Type::Union(self)
     }
 
-    /// A fallible version of [`UnionType::map`].
-    ///
-    /// For each element in `self`, `transform_fn` is called on that element.
-    /// If `transform_fn` returns `Some()` for all elements in `self`,
-    /// the result of unioning all transformed elements is returned.
-    /// As soon as `transform_fn` returns `None` for an element, however,
-    /// the function short-circuits and returns `None`.
     pub(crate) fn try_map(
         self,
         db: &'db dyn Db,
@@ -508,10 +467,6 @@ impl<'db> UnionType<'db> {
         Some(InstanceProjection::new(instance, is_exact))
     }
 
-    /// Returns a shared fully static supertype for a union of literal-value types.
-    ///
-    /// The returned type is broader than the literal types themselves. For example, the
-    /// supertype for `Literal["a"] | Literal["b"]` is `LiteralString`.
     pub(crate) fn common_literal_supertype(
         self,
         db: &'db dyn Db,
@@ -699,8 +654,6 @@ impl<'db> UnionType<'db> {
         Some(builder.build())
     }
 
-    /// Identify some specific unions of known classes, currently the ones that `float` and
-    /// `complex` expand into in type position.
     pub(crate) fn known(self, db: &'db dyn Db) -> Option<KnownUnion> {
         let mut has_int = false;
         let mut has_float = false;
@@ -728,7 +681,6 @@ pub(crate) enum KnownUnion {
 }
 
 impl KnownUnion {
-    /// Returns the class whose annotation denotes this numeric-tower union.
     pub(crate) const fn annotation_class(self) -> KnownClass {
         match self {
             Self::Float => KnownClass::Float,
@@ -736,7 +688,6 @@ impl KnownUnion {
         }
     }
 
-    /// Returns whether this union contains exact instances of `class`.
     pub(crate) const fn contains(self, class: KnownClass) -> bool {
         match self {
             Self::Float => matches!(class, KnownClass::Int | KnownClass::Float),
@@ -770,34 +721,13 @@ impl KnownUnion {
 
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 pub struct IntersectionType<'db> {
-    /// The intersection type includes only values in all of these types.
     #[returns(ref)]
     pub(crate) positive: FxOrderSet<Type<'db>>,
 
-    /// The intersection type does not include any value in any of these types.
-    ///
-    /// Negation types aren't expressible in annotations, and are most likely to arise from type
-    /// narrowing along with intersections (e.g. `if not isinstance(...)`), so we represent them
-    /// directly in intersections rather than as a separate type.
     #[returns(ref)]
     pub(crate) negative: NegativeIntersectionElements<'db>,
 }
 
-/// To avoid unnecessary allocations for the common case of 1 negative elements,
-/// we use this enum to represent the negative elements of an intersection type.
-///
-/// It should otherwise have identical behavior to `FxOrderSet<Type<'db>>`.
-///
-/// Note that we do not try to maintain the invariant that length-0 collections
-/// are always represented using `Self::Empty`, and that length-1 collections
-/// are always represented using `Self::Single`: `Self::Multiple` is permitted
-/// to have 0-1 elements in its wrapped data, and this could happen if you called
-/// `Self::swap_remove` or `Self::swap_remove_index` on an instance that is
-/// already the `Self::Multiple` variant. Maintaining the invariant that
-/// 0-length or 1-length collections are always represented using `Self::Empty`
-/// and `Self::Single` would add overhead to methods like `Self::swap_remove`,
-/// and would have little value. At the point when you're calling that method, a
-/// heap allocation has already taken place.
 #[derive(Debug, Clone, get_size2::GetSize, Default, salsa::SalsaValue)]
 pub enum NegativeIntersectionElements<'db> {
     #[default]
@@ -835,10 +765,6 @@ impl<'db> NegativeIntersectionElements<'db> {
         self.len() == 0
     }
 
-    /// Insert the type into the collection.
-    ///
-    /// Returns `true` if the elements was newly added.
-    /// Returns `false` if the element was already present in the collection.
     pub(crate) fn insert(&mut self, ty: Type<'db>) -> bool {
         match self {
             Self::Empty => {
@@ -857,7 +783,6 @@ impl<'db> NegativeIntersectionElements<'db> {
         }
     }
 
-    /// Shrink the capacity of the collection as much as possible.
     fn shrink_to_fit(&mut self) {
         match self {
             Self::Empty | Self::Single(_) => {}
@@ -865,15 +790,6 @@ impl<'db> NegativeIntersectionElements<'db> {
         }
     }
 
-    /// Remove `ty` from the collection.
-    ///
-    /// Returns `true` if `ty` was previously in the collection and has now been removed.
-    /// Returns `false` if `ty` was never present in the collection.
-    ///
-    /// If `ty` was previously present in the collection,
-    /// the last element in the collection is popped off the end of the collection
-    /// and placed at the index where `ty` was previously, allowing this method to complete
-    /// in O(1) time (average).
     fn swap_remove(&mut self, ty: &Type<'db>) -> bool {
         match self {
             Self::Empty => false,
@@ -889,11 +805,6 @@ impl<'db> NegativeIntersectionElements<'db> {
         }
     }
 
-    /// Remove the element at `index` from the collection.
-    ///
-    /// The element is removed by swapping it with the last element
-    /// of the collection and popping it off, allowing this method to complete
-    /// in O(1) time (average).
     fn swap_remove_index(&mut self, index: usize) -> Option<Type<'db>> {
         match self {
             Self::Empty => None,
@@ -910,8 +821,6 @@ impl<'db> NegativeIntersectionElements<'db> {
         }
     }
 
-    /// Apply a transformation to all elements in this collection,
-    /// and return a new collection of the transformed elements.
     fn map(&self, map_fn: impl Fn(&Type<'db>) -> Type<'db>) -> Self {
         match self {
             NegativeIntersectionElements::Empty => NegativeIntersectionElements::Empty,
@@ -924,10 +833,6 @@ impl<'db> NegativeIntersectionElements<'db> {
         }
     }
 
-    /// Apply a fallible transformation to all elements in this collection,
-    /// and return a new collection of the transformed elements.
-    ///
-    /// Returns `None` if `map_fn` fails for any element in the collection.
     fn try_map(&self, map_fn: impl Fn(&Type<'db>) -> Option<Type<'db>>) -> Option<Self> {
         match self {
             NegativeIntersectionElements::Empty => Some(NegativeIntersectionElements::Empty),
@@ -1005,7 +910,6 @@ pub(crate) fn walk_intersection_type<'db, V: visitor::TypeVisitor<'db> + ?Sized>
 
 #[salsa::tracked]
 impl<'db> IntersectionType<'db> {
-    /// Returns whether a direct positive or negative element is a type alias.
     pub(crate) fn has_aliases(self, db: &'db dyn Db) -> bool {
         self.positive(db)
             .iter()
@@ -1014,7 +918,6 @@ impl<'db> IntersectionType<'db> {
             .any(Type::is_alias_like)
     }
 
-    /// Normalize direct aliases without expanding aliases nested inside containers.
     pub(crate) fn expand_aliases(
         self,
         db: &'db dyn Db,
@@ -1030,7 +933,6 @@ impl<'db> IntersectionType<'db> {
         builder.build()
     }
 
-    /// Return the compact enum-complement view of this intersection, if it has one.
     pub(crate) fn enum_complement(
         self,
         db: &'db dyn Db,
@@ -1039,7 +941,6 @@ impl<'db> IntersectionType<'db> {
         EnumComplement::from_intersection_parts(db, env, self.positive(db), self.negative(db))
     }
 
-    /// Return the exact finite alternatives represented by this intersection, if available.
     pub fn finite_alternatives(
         self,
         db: &'db dyn Db,
@@ -1049,7 +950,6 @@ impl<'db> IntersectionType<'db> {
             .map(|complement| complement.remaining_literal_types(db, env))
     }
 
-    /// Return the exact finite alternative union represented by this intersection, if available.
     pub(crate) fn finite_alternative_union(
         self,
         db: &'db dyn Db,
@@ -1061,7 +961,6 @@ impl<'db> IntersectionType<'db> {
         )
     }
 
-    /// Return the finite alternatives only if they remain concise enough for display.
     pub(crate) fn finite_alternatives_for_display(
         self,
         db: &'db dyn Db,
@@ -1072,10 +971,6 @@ impl<'db> IntersectionType<'db> {
             .remaining_literal_types_for_display(db, env, max_literals)
     }
 
-    /// Create an intersection type `E1 & E2 & ... & En` from a list of (positive) elements.
-    ///
-    /// For performance reasons, consider using [`IntersectionType::from_two_elements`] if
-    /// the intersection is constructed from exactly two elements.
     pub(crate) fn from_elements<I, T>(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -1103,15 +998,6 @@ impl<'db> IntersectionType<'db> {
         }
     }
 
-    /// Create an intersection type `E1 & E2 & ... & En` from a list of (positive) elements, while
-    /// ensuring that we only expand an intersection of unions within a limited budget.
-    ///
-    /// Our `Type` representation is in DNF, which means that the size of an intersection of unions
-    /// grows as the product of all of the union sizes. [`from_elements`][Self::from_elements] will
-    /// blindly calculate that full expansion. This method detects when we exceed a fixed budget of
-    /// work, and if so, returns `None`. (Redundant terms do not count toward the budget.)
-    ///
-    /// Like [`from_elements`][Self::from_elements], a successful result is exact.
     pub(crate) fn bounded_from_elements<I, T>(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -1125,7 +1011,6 @@ impl<'db> IntersectionType<'db> {
         IntersectionBuilder::bounded_from_elements(db, env, elements)
     }
 
-    /// Create an intersection type `A & B` from two elements `A` and `B`.
     pub(crate) fn from_two_elements(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -1150,8 +1035,6 @@ impl<'db> IntersectionType<'db> {
         intersection_from_two_elements(db, TypePair::new(db, env.program(db), a, b))
     }
 
-    /// Create `positive & ~negative` directly so the positive operand can prune branches
-    /// while distributing the complement.
     pub(crate) fn from_positive_and_negative(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -1212,8 +1095,6 @@ impl<'db> IntersectionType<'db> {
         Some(IntersectionType::new(db, positive, negative))
     }
 
-    /// Returns an iterator over the positive elements of the intersection. If
-    /// there are no positive elements, returns a single `object` type.
     pub(crate) fn positive_elements_or_object(
         self,
         db: &'db dyn Db,
@@ -1226,7 +1107,6 @@ impl<'db> IntersectionType<'db> {
         }
     }
 
-    /// Map both signs of the intersection, preserving open bodies during structural substitutions.
     pub(super) fn apply_type_mapping_impl<'a>(
         self,
         db: &'db dyn Db,
@@ -1278,8 +1158,6 @@ impl<'db> IntersectionType<'db> {
         }
     }
 
-    /// Map a type transformation over all positive elements of the intersection. Leave the
-    /// negative elements unchanged.
     pub(crate) fn map_positive(
         self,
         db: &'db dyn Db,
@@ -1296,8 +1174,6 @@ impl<'db> IntersectionType<'db> {
         builder.build()
     }
 
-    /// Filter-map the positive members and intersect the results. Return `None` if no members
-    /// map successfully or the intersection exceeds the expansion budget.
     pub(crate) fn bounded_filter_map_positive(
         self,
         db: &'db dyn Db,
@@ -1311,11 +1187,6 @@ impl<'db> IntersectionType<'db> {
         Self::bounded_from_elements(db, env, mapped.iter().copied())
     }
 
-    /// Compute the `__class__` type for class-backed protocols and `TypedDict` instances,
-    /// whose runtime classes differ from their internal meta-types.
-    ///
-    /// Negative instance constraints are not transferred: an object not satisfying `P` does not
-    /// imply that other instances of its class cannot satisfy `P`.
     pub(crate) fn try_dunder_class(
         self,
         db: &'db dyn Db,
@@ -1449,9 +1320,6 @@ impl<'db> IntersectionType<'db> {
         }
     }
 
-    /// Return a version of this intersection type where any type variables in the positive elements
-    /// have been replaced by their bounds or constraints, and where any newtypes in the positive elements
-    /// have been replaced by their concrete base types.
     pub(crate) fn with_expanded_typevars_and_newtypes(
         self,
         db: &'db dyn Db,
@@ -1468,32 +1336,32 @@ impl<'db> IntersectionType<'db> {
         self.negative(db).iter().copied()
     }
 
-    /// Project an intersection containing class-object types into the corresponding instance types.
-    ///
-    /// A projected positive element supplies a sound instance-space over-approximation for the
-    /// whole intersection. Other positive elements can constrain class objects in a domain with no
-    /// instance-space projection, so omitting them is also a sound over-approximation. Negative
-    /// elements cannot be projected: a class object excluded by an exact-class negative can still
-    /// have subclasses whose instances inhabit the excluded class's instance type. Without a
-    /// projected positive element, we cannot tell whether the intersection contains class objects
-    /// at all. The result is exact only when every positive element projects exactly and there are
-    /// no negative elements.
-    ///
-    /// For example, Python narrowing can produce `type[Base] & ~TypeOf[Base]`:
-    ///
-    /// ```py
-    /// class Base: ...
-    /// class Child(Base): ...
-    ///
-    /// def make(cls: type[Base]) -> Base:
-    ///     if cls is not Base:
-    ///         return cls()  # `cls` can be `Child`, so this can return a `Child` instance.
-    ///     return Base()
-    /// ```
-    ///
-    /// Projecting only the positive `type[Base]` is an over-approximation, since we have no
-    /// representation of an exact instance type excluding subclasses, and projecting the negative
-    /// `~TypeOf[Base]` to `~Base` would incorrectly exclude `Child` instances too.
+    #[doc = " Project an intersection containing class-object types into the corresponding instance types."]
+    #[doc = ""]
+    #[doc = " A projected positive element supplies a sound instance-space over-approximation for the"]
+    #[doc = " whole intersection. Other positive elements can constrain class objects in a domain with no"]
+    #[doc = " instance-space projection, so omitting them is also a sound over-approximation. Negative"]
+    #[doc = " elements cannot be projected: a class object excluded by an exact-class negative can still"]
+    #[doc = " have subclasses whose instances inhabit the excluded class's instance type. Without a"]
+    #[doc = " projected positive element, we cannot tell whether the intersection contains class objects"]
+    #[doc = " at all. The result is exact only when every positive element projects exactly and there are"]
+    #[doc = " no negative elements."]
+    #[doc = ""]
+    #[doc = " For example, Python narrowing can produce `type[Base] & ~TypeOf[Base]`:"]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " class Base: ..."]
+    #[doc = " class Child(Base): ..."]
+    #[doc = ""]
+    #[doc = " def make(cls: type[Base]) -> Base:"]
+    #[doc = "     if cls is not Base:"]
+    #[doc = "         return cls()  # `cls` can be `Child`, so this can return a `Child` instance."]
+    #[doc = "     return Base()"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Projecting only the positive `type[Base]` is an over-approximation, since we have no"]
+    #[doc = " representation of an exact instance type excluding subclasses, and projecting the negative"]
+    #[doc = " `~TypeOf[Base]` to `~Base` would incorrectly exclude `Child` instances too."]
     pub(crate) fn to_instance(
         self,
         db: &'db dyn Db,

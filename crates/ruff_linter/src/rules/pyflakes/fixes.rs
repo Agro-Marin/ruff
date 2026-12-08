@@ -13,7 +13,6 @@ use crate::Edit;
 use crate::Locator;
 use crate::cst::matchers::{match_call_mut, match_dict, transform_expression};
 
-/// Generate a [`Edit`] to remove unused keys from format dict.
 pub(super) fn remove_unused_format_arguments_from_dict(
     unused_arguments: &[usize],
     dict: &ast::ExprDict,
@@ -36,7 +35,6 @@ pub(super) fn remove_unused_format_arguments_from_dict(
     .map(|output| Edit::range_replacement(output, dict.range()))
 }
 
-/// Generate a [`Edit`] to remove unused keyword arguments from a `format` call.
 pub(super) fn remove_unused_keyword_arguments_from_format_call(
     unused_arguments: &[usize],
     call: &ast::ExprCall,
@@ -63,7 +61,6 @@ pub(super) fn remove_unused_keyword_arguments_from_format_call(
     .map(|output| Edit::range_replacement(output, call.range()))
 }
 
-/// Generate a [`Edit`] to remove unused positional arguments from a `format` call.
 pub(crate) fn remove_unused_positional_arguments_from_format_call(
     unused_arguments: &[usize],
     call: &ast::ExprCall,
@@ -97,7 +94,6 @@ pub(crate) fn remove_unused_positional_arguments_from_format_call(
     .map(|output| Edit::range_replacement(output, call.range()))
 }
 
-/// Generate a [`Edit`] to remove the binding from an exception handler.
 pub(crate) fn remove_exception_handler_assignment(
     bound_exception: &Binding,
     locator: &Locator,

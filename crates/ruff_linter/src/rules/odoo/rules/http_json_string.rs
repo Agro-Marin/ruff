@@ -7,15 +7,15 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::odoo::helpers::{in_addon, is_test_path, returns, route_decorator};
 
-/// ## What it does
-/// Checks for a `type="http"` route that returns `json.dumps(...)`.
-///
-/// ## Why is this bad?
-/// A `type="http"` route answering JSON must say so: a bare `json.dumps` string
-/// goes out as `text/html`, and the client's `post()`/`get()` helpers refuse to
-/// parse it.
-///
-/// A route without `type=` is an HTTP route.
+#[doc = r#"## What it does
+Checks for a `type="http"` route that returns `json.dumps(...)`.
+
+## Why is this bad?
+A `type="http"` route answering JSON must say so: a bare `json.dumps` string
+goes out as `text/html`, and the client's `post()`/`get()` helpers refuse to
+parse it.
+
+A route without `type=` is an HTTP route."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Correctness)]
 pub(crate) struct HttpJsonString;
@@ -32,7 +32,6 @@ impl Violation for HttpJsonString {
     }
 }
 
-/// The first `type=` keyword decides; a route without one is an HTTP route.
 fn is_http_route(route: &ast::ExprCall) -> bool {
     route
         .arguments
@@ -56,7 +55,6 @@ fn is_json_dumps(expr: &Expr) -> bool {
     }
 }
 
-/// E8515
 pub(crate) fn http_json_string(checker: &Checker, function: &ast::StmtFunctionDef) {
     let path = checker.path();
     if !in_addon(path) || is_test_path(path) {

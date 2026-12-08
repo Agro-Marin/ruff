@@ -1,28 +1,6 @@
-//! A boxed bit slice that supports a constant-time `rank` operation.
-
 use bitvec::prelude::{BitBox, BitVec, Msb0, bitvec};
 use get_size2::GetSize;
 
-/// A boxed bit slice that supports a constant-time `rank` operation.
-///
-/// This can be used to "shrink" a large vector, where you only need to keep certain elements, and
-/// you want to continue to use the index in the large vector to identify each element.
-///
-/// First you create a new smaller vector, keeping only the elements of the large vector that you
-/// care about. Now you need a way to translate an index into the large vector (which no longer
-/// exists) into the corresponding index into the smaller vector. To do that, you create a bit
-/// slice, containing a bit for every element of the original large vector. Each bit in the bit
-/// slice indicates whether that element of the large vector was kept in the smaller vector. And
-/// the `rank` of the bit gives us the index of the element in the smaller vector.
-///
-/// However, the naive implementation of `rank` is O(n) in the size of the bit slice. To address
-/// that, we use a standard trick: we divide the bit slice into 64-bit chunks, and when
-/// constructing the bit slice, precalculate the rank of the first bit in each chunk. Then, to
-/// calculate the rank of an arbitrary bit, we first grab the precalculated rank of the chunk that
-/// bit belongs to, and add the rank of the bit within its (fixed-sized) chunk.
-///
-/// This trick adds O(1.5) bits of overhead per large vector element on 64-bit platforms, and O(2)
-/// bits of overhead on 32-bit platforms.
 #[derive(Clone, Debug, Eq, Hash, PartialEq, GetSize)]
 pub struct RankBitBox {
     #[get_size(size_fn = bit_box_size)]
@@ -83,7 +61,6 @@ impl RankBitBox {
         self.bits.iter_ones()
     }
 
-    /// Returns the number of bits _before_ (and not including) the given index that are set.
     #[inline]
     pub fn rank(&self, index: usize) -> u32 {
         let chunk_index = index / CHUNK_SIZE;

@@ -7,66 +7,66 @@ use crate::codes::Category;
 use crate::importer::ImportRequest;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for uses of `os.path.commonprefix`.
-///
-/// ## Why is this bad?
-/// `os.path.commonprefix` performs a character-by-character string
-/// comparison rather than comparing path components. This leads to
-/// incorrect results when paths share a common string prefix that
-/// is not a valid path component.
-///
-/// `os.path.commonpath` correctly compares path components.
-///
-/// `os.path.commonprefix` is deprecated as of Python 3.15.
-///
-/// ## Example
-/// ```python
-/// import os
-///
-/// # Returns "/usr/l" — not a valid directory!
-/// os.path.commonprefix(["/usr/lib", "/usr/local/lib"])
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import os
-///
-/// # Returns "/usr" — correct common path
-/// os.path.commonpath(["/usr/lib", "/usr/local/lib"])
-/// ```
-///
-/// ## Fix safety
-///
-/// This fix is marked as unsafe because `os.path.commonprefix` and
-/// `os.path.commonpath` have different semantics:
-///
-/// - `commonprefix` performs a character-by-character string comparison
-///   and returns the longest common string prefix.
-/// - `commonpath` compares path components and returns the longest common
-///   path prefix.
-///
-/// If you are intentionally using `commonprefix` for non-path string
-/// comparisons (e.g., finding a common prefix among arbitrary strings
-/// like version numbers or identifiers), see the
-/// [error suppression](https://docs.astral.sh/ruff/linter/#error-suppression)
-/// documentation for ways to disable this rule.
-///
-/// For example:
-///
-/// ```python
-/// import os
-///
-/// # commonprefix works on non-path strings
-/// os.path.commonprefix(["12345", "12378"])  # "123"
-/// os.path.commonpath(["12345", "12378"])  # ""
-/// ```
-///
-/// ## References
-/// - [Python documentation: `os.path.commonprefix`](https://docs.python.org/3/library/os.path.html#os.path.commonprefix)
-/// - [Python documentation: `os.path.commonpath`](https://docs.python.org/3/library/os.path.html#os.path.commonpath)
-/// - [Why `os.path.commonprefix` is deprecated](https://sethmlarson.dev/deprecate-confusing-apis-like-os-path-commonprefix)
-/// - [CPython deprecation issue](https://github.com/python/cpython/issues/144347)
+#[doc = r#"## What it does
+Checks for uses of `os.path.commonprefix`.
+
+## Why is this bad?
+`os.path.commonprefix` performs a character-by-character string
+comparison rather than comparing path components. This leads to
+incorrect results when paths share a common string prefix that
+is not a valid path component.
+
+`os.path.commonpath` correctly compares path components.
+
+`os.path.commonprefix` is deprecated as of Python 3.15.
+
+## Example
+```python
+import os
+
+# Returns "/usr/l" — not a valid directory!
+os.path.commonprefix(["/usr/lib", "/usr/local/lib"])
+```
+
+Use instead:
+```python
+import os
+
+# Returns "/usr" — correct common path
+os.path.commonpath(["/usr/lib", "/usr/local/lib"])
+```
+
+## Fix safety
+
+This fix is marked as unsafe because `os.path.commonprefix` and
+`os.path.commonpath` have different semantics:
+
+- `commonprefix` performs a character-by-character string comparison
+  and returns the longest common string prefix.
+- `commonpath` compares path components and returns the longest common
+  path prefix.
+
+If you are intentionally using `commonprefix` for non-path string
+comparisons (e.g., finding a common prefix among arbitrary strings
+like version numbers or identifiers), see the
+[error suppression](https://docs.astral.sh/ruff/linter/#error-suppression)
+documentation for ways to disable this rule.
+
+For example:
+
+```python
+import os
+
+# commonprefix works on non-path strings
+os.path.commonprefix(["12345", "12378"])  # "123"
+os.path.commonpath(["12345", "12378"])  # ""
+```
+
+## References
+- [Python documentation: `os.path.commonprefix`](https://docs.python.org/3/library/os.path.html#os.path.commonprefix)
+- [Python documentation: `os.path.commonpath`](https://docs.python.org/3/library/os.path.html#os.path.commonpath)
+- [Why `os.path.commonprefix` is deprecated](https://sethmlarson.dev/deprecate-confusing-apis-like-os-path-commonprefix)
+- [CPython deprecation issue](https://github.com/python/cpython/issues/144347)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.17.0", category = Category::Suspicious)]
 pub(crate) struct OsPathCommonprefix;
@@ -84,7 +84,6 @@ impl Violation for OsPathCommonprefix {
     }
 }
 
-/// RUF071
 pub(crate) fn os_path_commonprefix(checker: &Checker, call: &ast::ExprCall, segments: &[&str]) {
     if segments != ["os", "path", "commonprefix"] {
         return;

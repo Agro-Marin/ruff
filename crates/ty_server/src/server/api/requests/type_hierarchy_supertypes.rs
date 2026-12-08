@@ -8,11 +8,6 @@ use crate::server::api::type_hierarchy::{TypeHierarchyKind, hierarchy_handler};
 use crate::session::SessionSnapshot;
 use crate::session::client::Client;
 
-/// Handles a `typeHierarchy/supertypes` request.
-///
-/// Note that this implements the `BackgroundRequestHandler` because the
-/// request might be for a symbol in a document that is not open in the current
-/// session.
 pub(crate) struct TypeHierarchySupertypesRequestHandler;
 
 impl RequestHandler for TypeHierarchySupertypesRequestHandler {

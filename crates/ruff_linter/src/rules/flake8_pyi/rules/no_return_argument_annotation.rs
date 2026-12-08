@@ -9,38 +9,38 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use ruff_python_ast::PythonVersion;
 
-/// ## What it does
-/// Checks for uses of `typing.NoReturn` (and `typing_extensions.NoReturn`) for
-/// parameter annotations.
-///
-/// ## Why is this bad?
-/// Prefer `Never` over `NoReturn` for parameter annotations. `Never` has a
-/// clearer name in these contexts, since it makes little sense to talk about a
-/// parameter annotation "not returning".
-///
-/// This is a purely stylistic lint: the two types have identical semantics for
-/// type checkers. Both represent Python's "[bottom type]" (a type that has no
-/// members).
-///
-/// ## Example
-/// ```pyi
-/// from typing import NoReturn
-///
-/// def foo(x: NoReturn): ...
-/// ```
-///
-/// Use instead:
-/// ```pyi
-/// from typing import Never
-///
-/// def foo(x: Never): ...
-/// ```
-///
-/// ## References
-/// - [Python documentation: `typing.Never`](https://docs.python.org/3/library/typing.html#typing.Never)
-/// - [Python documentation: `typing.NoReturn`](https://docs.python.org/3/library/typing.html#typing.NoReturn)
-///
-/// [bottom type]: https://en.wikipedia.org/wiki/Bottom_type
+#[doc = r#"## What it does
+Checks for uses of `typing.NoReturn` (and `typing_extensions.NoReturn`) for
+parameter annotations.
+
+## Why is this bad?
+Prefer `Never` over `NoReturn` for parameter annotations. `Never` has a
+clearer name in these contexts, since it makes little sense to talk about a
+parameter annotation "not returning".
+
+This is a purely stylistic lint: the two types have identical semantics for
+type checkers. Both represent Python's "[bottom type]" (a type that has no
+members).
+
+## Example
+```pyi
+from typing import NoReturn
+
+def foo(x: NoReturn): ...
+```
+
+Use instead:
+```pyi
+from typing import Never
+
+def foo(x: Never): ...
+```
+
+## References
+- [Python documentation: `typing.Never`](https://docs.python.org/3/library/typing.html#typing.Never)
+- [Python documentation: `typing.NoReturn`](https://docs.python.org/3/library/typing.html#typing.NoReturn)
+
+[bottom type]: https://en.wikipedia.org/wiki/Bottom_type"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.272", category = Category::Style)]
 pub(crate) struct NoReturnArgumentAnnotationInStub {
@@ -55,7 +55,6 @@ impl Violation for NoReturnArgumentAnnotationInStub {
     }
 }
 
-/// PYI050
 pub(crate) fn no_return_argument_annotation(checker: &Checker, parameters: &ast::Parameters) {
     for annotation in parameters
         .iter()

@@ -5,7 +5,6 @@
 use ruff_db::vendored::VendoredFileSystem;
 use std::sync::LazyLock;
 
-/// The source commit of the vendored typeshed.
 pub const SOURCE_COMMIT: &str =
     include_str!("../vendor/typeshed/source_commit.txt").trim_ascii_end();
 

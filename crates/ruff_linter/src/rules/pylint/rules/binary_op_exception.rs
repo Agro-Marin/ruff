@@ -22,31 +22,31 @@ impl From<&ast::BoolOp> for BoolOp {
     }
 }
 
-/// ## What it does
-/// Checks for `except` clauses that attempt to catch multiple
-/// exceptions with a binary operation (`and` or `or`).
-///
-/// ## Why is this bad?
-/// A binary operation will not catch multiple exceptions. Instead, the binary
-/// operation will be evaluated first, and the result of _that_ operation will
-/// be caught (for an `or` operation, this is typically the first exception in
-/// the list). This is almost never the desired behavior.
-///
-/// ## Example
-/// ```python
-/// try:
-///     pass
-/// except A or B:
-///     pass
-/// ```
-///
-/// Use instead:
-/// ```python
-/// try:
-///     pass
-/// except (A, B):
-///     pass
-/// ```
+#[doc = r#"## What it does
+Checks for `except` clauses that attempt to catch multiple
+exceptions with a binary operation (`and` or `or`).
+
+## Why is this bad?
+A binary operation will not catch multiple exceptions. Instead, the binary
+operation will be evaluated first, and the result of _that_ operation will
+be caught (for an `or` operation, this is typically the first exception in
+the list). This is almost never the desired behavior.
+
+## Example
+```python
+try:
+    pass
+except A or B:
+    pass
+```
+
+Use instead:
+```python
+try:
+    pass
+except (A, B):
+    pass
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.258", category = Category::Suspicious)]
 pub(crate) struct BinaryOpException {
@@ -65,7 +65,6 @@ impl Violation for BinaryOpException {
     }
 }
 
-/// PLW0711
 pub(crate) fn binary_op_exception(checker: &Checker, except_handler: &ExceptHandler) {
     let ExceptHandler::ExceptHandler(ast::ExceptHandlerExceptHandler { type_, .. }) =
         except_handler;

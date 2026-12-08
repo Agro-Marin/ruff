@@ -11,32 +11,32 @@ use ruff_python_semantic::Modules;
 use ruff_text_size::Ranged;
 use ruff_text_size::TextRange;
 
-/// ## What it does
-/// Checks for uses of deprecated Airflow functions and values that still have
-/// a compatibility layer.
-///
-/// ## Why is this bad?
-/// Airflow 3.0 removed various deprecated functions, members, and other
-/// values. Some have more modern replacements. Others are considered too niche
-/// and not worth continued maintenance in Airflow.
-/// Even though these symbols still work fine on Airflow 3.0, they are expected to be removed in a future version.
-/// Where available, users should replace the removed functionality with the new alternatives.
-///
-/// ## Example
-/// ```python
-/// from airflow import Dataset
-///
-///
-/// Dataset(uri="test://test/")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from airflow.sdk import Asset
-///
-///
-/// Asset(uri="test://test/")
-/// ```
+#[doc = r#"## What it does
+Checks for uses of deprecated Airflow functions and values that still have
+a compatibility layer.
+
+## Why is this bad?
+Airflow 3.0 removed various deprecated functions, members, and other
+values. Some have more modern replacements. Others are considered too niche
+and not worth continued maintenance in Airflow.
+Even though these symbols still work fine on Airflow 3.0, they are expected to be removed in a future version.
+Where available, users should replace the removed functionality with the new alternatives.
+
+## Example
+```python
+from airflow import Dataset
+
+
+Dataset(uri="test://test/")
+```
+
+Use instead:
+```python
+from airflow.sdk import Asset
+
+
+Asset(uri="test://test/")
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.13.0", category = Category::Pedantic)]
 pub(crate) struct Airflow3SuggestedUpdate {
@@ -86,7 +86,6 @@ impl Violation for Airflow3SuggestedUpdate {
     }
 }
 
-/// AIR311
 pub(crate) fn airflow_3_0_suggested_update_expr(checker: &Checker, expr: &Expr) {
     if !checker.semantic().seen_module(Modules::AIRFLOW) {
         return;
@@ -115,8 +114,6 @@ pub(crate) fn airflow_3_0_suggested_update_expr(checker: &Checker, expr: &Expr) 
     }
 }
 
-/// Check if the `deprecated` keyword argument is being used and create a diagnostic if so along
-/// with a possible `replacement`.
 fn diagnostic_for_argument(
     checker: &Checker,
     arguments: &Arguments,
@@ -148,15 +145,6 @@ fn diagnostic_for_argument(
         )));
     }
 }
-/// Check whether a removed Airflow argument is passed.
-///
-/// For example:
-///
-/// ```python
-/// from airflow import DAG
-///
-/// DAG(sla="@daily")
-/// ```
 fn check_call_arguments(checker: &Checker, qualified_name: &QualifiedName, arguments: &Arguments) {
     match qualified_name.segments() {
         ["airflow", .., "DAG" | "dag"] => {
@@ -173,20 +161,6 @@ fn check_call_arguments(checker: &Checker, qualified_name: &QualifiedName, argum
     }
 }
 
-/// Check whether a removed Airflow name is used.
-///
-/// For example:
-///
-/// ```python
-/// from airflow import Dataset
-/// from airflow import datasets
-///
-/// # Accessing via attribute
-/// datasets.Dataset()
-///
-/// # Or, directly
-/// Dataset()
-/// ```
 fn check_name(checker: &Checker, expr: &Expr, range: TextRange) {
     let semantic = checker.semantic();
 

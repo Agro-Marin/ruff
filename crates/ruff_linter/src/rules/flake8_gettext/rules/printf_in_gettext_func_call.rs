@@ -7,44 +7,44 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::flake8_gettext::is_ngettext_call;
 
-/// ## What it does
-/// Checks for printf-style formatted strings in `gettext` function calls.
-///
-/// ## Why is this bad?
-/// In the `gettext` API, the `gettext` function (often aliased to `_`) returns
-/// a translation of its input argument by looking it up in a translation
-/// catalog.
-///
-/// Calling `gettext` with a formatted string as its argument can cause
-/// unexpected behavior. Since the formatted string is resolved before the
-/// function call, the translation catalog will look up the formatted string,
-/// rather than the printf-style template.
-///
-/// Instead, format the value returned by the function call, rather than
-/// its argument.
-///
-/// ## Example
-/// ```python
-/// from gettext import gettext as _
-///
-/// name = "Maria"
-/// _("Hello, %s!" % name)  # Looks for "Hello, Maria!".
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from gettext import gettext as _
-///
-/// name = "Maria"
-/// _("Hello, %s!") % name  # Looks for "Hello, %s!".
-/// ```
-///
-/// ## Options
-///
-/// - `lint.flake8-gettext.function-names`
-///
-/// ## References
-/// - [Python documentation: `gettext` — Multilingual internationalization services](https://docs.python.org/3/library/gettext.html)
+#[doc = r#"## What it does
+Checks for printf-style formatted strings in `gettext` function calls.
+
+## Why is this bad?
+In the `gettext` API, the `gettext` function (often aliased to `_`) returns
+a translation of its input argument by looking it up in a translation
+catalog.
+
+Calling `gettext` with a formatted string as its argument can cause
+unexpected behavior. Since the formatted string is resolved before the
+function call, the translation catalog will look up the formatted string,
+rather than the printf-style template.
+
+Instead, format the value returned by the function call, rather than
+its argument.
+
+## Example
+```python
+from gettext import gettext as _
+
+name = "Maria"
+_("Hello, %s!" % name)  # Looks for "Hello, Maria!".
+```
+
+Use instead:
+```python
+from gettext import gettext as _
+
+name = "Maria"
+_("Hello, %s!") % name  # Looks for "Hello, %s!".
+```
+
+## Options
+
+- `lint.flake8-gettext.function-names`
+
+## References
+- [Python documentation: `gettext` — Multilingual internationalization services](https://docs.python.org/3/library/gettext.html)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.260", category = Category::Suspicious)]
 pub(crate) struct PrintfInGetTextFuncCall {
@@ -63,7 +63,6 @@ impl Violation for PrintfInGetTextFuncCall {
     }
 }
 
-/// INT003
 pub(crate) fn printf_in_gettext_func_call(checker: &Checker, func: &Expr, args: &[Expr]) {
     if let Some(first) = args.first() {
         if is_printf_format(first) {
@@ -79,8 +78,6 @@ pub(crate) fn printf_in_gettext_func_call(checker: &Checker, func: &Expr, args: 
     }
 }
 
-/// Return `true` if `expr` is a printf-style formatting expression, such as
-/// `"%s" % 123`.
 fn is_printf_format(expr: &Expr) -> bool {
     let Expr::BinOp(ast::ExprBinOp {
         op: Operator::Mod,

@@ -14,8 +14,6 @@ use crate::types::{
     IntersectionType, KnownInstanceType, RecursiveType, Type, TypeAliasType, UnionBuilder,
 };
 
-/// Return whether the outer type may be a tuple, without searching nested arguments or members.
-/// A recursion cutoff conservatively counts as a possible tuple.
 fn may_be_tuple<'db>(db: &'db dyn Db, env: &ProgramEnvironment<'db>, ty: Type<'db>) -> bool {
     struct TupleShapeVisitor<'a, 'db> {
         env: &'a ProgramEnvironment<'db>,
@@ -113,19 +111,16 @@ fn may_be_tuple<'db>(db: &'db dyn Db, env: &ProgramEnvironment<'db>, ty: Type<'d
     visitor.may_be_tuple.get()
 }
 
-/// Tracks the typevars of a collection to which tuple size promotion should **not** apply.
 #[derive(Default)]
 pub(crate) struct TupleSizePromotionConstraints<'db> {
     blocked_typevars: FxHashSet<BoundTypeVarIdentity<'db>>,
 }
 
 impl<'db> TupleSizePromotionConstraints<'db> {
-    /// Records that a typevar has a declared type. This makes it ineligible for tuple size promotion.
     pub(crate) fn record_declared_type(&mut self, typevar_identity: BoundTypeVarIdentity<'db>) {
         self.blocked_typevars.insert(typevar_identity);
     }
 
-    /// Records whether an inferred collection element blocks tuple size promotion for the typevar.
     pub(crate) fn record_inferred_expression_type(
         &mut self,
         db: &'db dyn Db,
@@ -139,7 +134,6 @@ impl<'db> TupleSizePromotionConstraints<'db> {
         }
     }
 
-    /// Block tuple size promotion if this type variable is assigned a possible tuple type.
     pub(crate) fn record_unpromotable_type(
         &mut self,
         db: &'db dyn Db,
@@ -152,22 +146,10 @@ impl<'db> TupleSizePromotionConstraints<'db> {
         }
     }
 
-    /// Reports whether or not tuple size promotion is allowed for the given typevar in light
-    /// of the constraints recorded on this object.
     pub(crate) fn allow(&self, typevar_identity: BoundTypeVarIdentity<'db>) -> bool {
         !self.blocked_typevars.contains(&typevar_identity)
     }
 
-    /// Reports whether an inferred collection element allows tuple size promotion. Tuple types
-    /// from annotations or nonliteral expressions keep their shape.
-    ///
-    /// For `items = [(1,), (2, 3)]`, both tuple literals are eligible, so their differing lengths
-    /// may be widened to `tuple[int, ...]`. With `pair = (2, 3)` followed by
-    /// `items = [(1,), pair]`, the nonliteral `pair` blocks promotion for the collection.
-    ///
-    /// The supplied `ty` should already have undergone literal promotion, so `(2, 3)` has the
-    /// homogeneous type `tuple[int, int]` when checking its eligibility.
-    /// If no source expression is available, any tuple type blocks tuple-size promotion.
     pub(crate) fn allows_expression(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -179,8 +161,6 @@ impl<'db> TupleSizePromotionConstraints<'db> {
             || !may_be_tuple(db, env, ty)
     }
 
-    /// Returns true if the given expression is either a non-starred homogeneous tuple literal or the
-    /// empty tuple (and hence is eligible for tuple size promotion).
     fn is_promotable_tuple_literal(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -192,7 +172,6 @@ impl<'db> TupleSizePromotionConstraints<'db> {
     }
 }
 
-/// Represents a single tuple literal whose type in the inferred collection type might be widened.
 enum TupleSizePromotionCandidate<'db> {
     Empty,
     Homogeneous {
@@ -202,8 +181,6 @@ enum TupleSizePromotionCandidate<'db> {
 }
 
 impl<'db> TupleSizePromotionCandidate<'db> {
-    /// Returns an eligible candidate if the given type represents one (i.e., it is a
-    /// fixed-length homogeneous tuple or the empty tuple).
     fn from_type(db: &'db dyn Db, env: &ProgramEnvironment<'db>, ty: Type<'db>) -> Option<Self> {
         let tuple_spec = ty.exact_tuple_instance_spec(db)?;
         let TupleSpec::Fixed(tuple) = tuple_spec.as_ref() else {
@@ -224,8 +201,6 @@ impl<'db> TupleSizePromotionCandidate<'db> {
     }
 }
 
-/// Represents a group of tuple types extracted from a larger union. The types in this group may
-/// be widened in the final inferred type for the collection literal.
 struct HomogeneousTupleUnionGroup<'db> {
     element_type: Type<'db>,
     original_tuple_types: Vec<Type<'db>>,
@@ -243,15 +218,12 @@ impl<'db> HomogeneousTupleUnionGroup<'db> {
         }
     }
 
-    /// Adds a tuple to this homogeneous union group.
     fn add(&mut self, original_tuple_type: Type<'db>, length: usize) {
         self.has_multiple_lengths |= length != self.first_length;
         self.original_tuple_types.push(original_tuple_type);
     }
 }
 
-/// Partitions a union into two sets prior to rebuilding it: one for elements that are not
-/// candidates for tuple size promotion, and another for groups of homogeneous tuple elements that are.
 fn partition_tuple_union_elements<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -287,27 +259,27 @@ fn partition_tuple_union_elements<'db>(
 }
 
 impl<'db> Type<'db> {
-    /// Within a larger union, promotes every group of homogeneous, fixed-length tuples of differing
-    /// lengths to a single variadic tuple.
-    ///
-    /// This deliberately only applies to unions; a standalone tuple keeps its shape.
-    ///
-    /// The caller is responsible for checking that every tuple source that contributes to this
-    /// union is eligible for promotion (see [`TupleSizePromotionConstraints`]).
-    ///
-    /// # Example
-    ///
-    /// In the code below, we promote `dict[str, tuple[str, str] | tuple[str, str, str, str]]`
-    /// to `dict[str, tuple[str, ...]]`:
-    ///
-    /// ```python
-    /// languages = {
-    ///     "python": (".py", ".pyi"),
-    ///     "javascript": (".js", ".jsx", ".ts", ".tsx"),
-    /// }
-    /// reveal_type(languages)  # revealed: dict[str, tuple[str, ...]]
-    /// ```
-    ///
+    #[doc = " Within a larger union, promotes every group of homogeneous, fixed-length tuples of differing"]
+    #[doc = " lengths to a single variadic tuple."]
+    #[doc = ""]
+    #[doc = " This deliberately only applies to unions; a standalone tuple keeps its shape."]
+    #[doc = ""]
+    #[doc = " The caller is responsible for checking that every tuple source that contributes to this"]
+    #[doc = " union is eligible for promotion (see [`TupleSizePromotionConstraints`])."]
+    #[doc = ""]
+    #[doc = " # Example"]
+    #[doc = ""]
+    #[doc = " In the code below, we promote `dict[str, tuple[str, str] | tuple[str, str, str, str]]`"]
+    #[doc = " to `dict[str, tuple[str, ...]]`:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " languages = {"]
+    #[doc = "     \"python\": (\".py\", \".pyi\"),"]
+    #[doc = "     \"javascript\": (\".js\", \".jsx\", \".ts\", \".tsx\"),"]
+    #[doc = " }"]
+    #[doc = " reveal_type(languages)  # revealed: dict[str, tuple[str, ...]]"]
+    #[doc = " ```"]
+    #[doc = ""]
     pub(crate) fn promote_tuple_size_in_union(
         self,
         db: &'db dyn Db,

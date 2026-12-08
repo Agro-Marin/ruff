@@ -1,5 +1,3 @@
-//! Tests the interaction of the `analyze graph` command.
-
 #![cfg(not(target_arch = "wasm32"))]
 #![cfg(not(windows))]
 
@@ -331,8 +329,6 @@ fn string_detection_attribute() -> Result<()> {
     Ok(())
 }
 
-/// If the full string resolves as a module, no fallback should occur—the graph
-/// should point at the exact file, not its parent.
 #[test]
 fn string_detection_exact_module() -> Result<()> {
     let tempdir = TempDir::new()?;
@@ -368,8 +364,6 @@ fn string_detection_exact_module() -> Result<()> {
     Ok(())
 }
 
-/// Multiple trailing components should be stripped until a module is found.
-/// `"ruff.c.Outer.Inner"` should resolve to `ruff/c.py`.
 #[test]
 fn string_detection_deep_attribute() -> Result<()> {
     let tempdir = TempDir::new()?;
@@ -405,9 +399,6 @@ fn string_detection_deep_attribute() -> Result<()> {
     Ok(())
 }
 
-/// With `min_dots=2` (the default), a string with 3+ dots can still fall back
-/// as long as the resolved prefix retains at least 2 dots.
-/// `"a.b.c.d.Cls"` (4 dots) → fallback to `"a.b.c.d"` (3 dots, ≥ 2) ✓.
 #[test]
 fn string_detection_min_dots_deep_fallback() -> Result<()> {
     let tempdir = TempDir::new()?;
@@ -459,8 +450,6 @@ fn string_detection_min_dots_deep_fallback() -> Result<()> {
     Ok(())
 }
 
-/// A string that passes the dot filter but where no prefix resolves to an
-/// existing module should produce no edge.
 #[test]
 fn string_detection_unresolvable() -> Result<()> {
     let tempdir = TempDir::new()?;
@@ -492,8 +481,6 @@ fn string_detection_unresolvable() -> Result<()> {
     Ok(())
 }
 
-/// String import fallback should work with `src` configuration, resolving
-/// through non-root source directories.
 #[test]
 fn string_detection_with_src() -> Result<()> {
     let tempdir = TempDir::new()?;
@@ -801,12 +788,6 @@ fn nested_imports() -> Result<()> {
     Ok(())
 }
 
-/// Test for venv resolution with the `--python` flag.
-///
-/// Based on the [albatross-virtual-workspace] example from the uv repo and the report in [#16598].
-///
-/// [albatross-virtual-workspace]: https://github.com/astral-sh/uv/tree/aa629c4a/scripts/workspaces/albatross-virtual-workspace
-/// [#16598]: https://github.com/astral-sh/ruff/issues/16598
 #[test]
 fn venv() -> Result<()> {
     let tempdir = TempDir::new()?;
@@ -992,10 +973,6 @@ fn notebook_basic() -> Result<()> {
     Ok(())
 }
 
-/// Test that the `src` configuration option is respected.
-///
-/// This is useful for monorepos where there are multiple source directories that need to be
-/// included in the module resolution search path.
 #[test]
 fn src_option() -> Result<()> {
     let tempdir = TempDir::new()?;
@@ -1052,7 +1029,6 @@ fn src_option() -> Result<()> {
     Ok(())
 }
 
-/// Test that glob patterns in `src` are expanded.
 #[test]
 fn src_glob_expansion() -> Result<()> {
     let tempdir = TempDir::new()?;

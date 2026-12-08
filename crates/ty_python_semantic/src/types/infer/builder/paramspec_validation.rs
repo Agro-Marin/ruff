@@ -11,14 +11,6 @@ use ruff_python_ast as ast;
 use ruff_text_size::Ranged;
 use ty_python_core::SemanticIndex;
 
-/// Validate the usage of `ParamSpec` components (`P.args` and `P.kwargs`) across all
-/// parameters of a function.
-///
-/// This enforces several rules from the typing spec:
-/// - `P.args` and `P.kwargs` must always be used together
-/// - When `*args: P.args` is present, `**kwargs: P.kwargs` must also be present (same P)
-/// - `P` must already be in scope
-/// - No keyword-only parameters are allowed between `*args: P.args` and `**kwargs: P.kwargs`
 pub(super) fn validate_paramspec_components<'db>(
     context: &'db InferContext<'db, '_>,
     index: &SemanticIndex<'db>,

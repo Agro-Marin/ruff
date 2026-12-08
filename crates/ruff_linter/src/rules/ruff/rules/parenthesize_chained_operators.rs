@@ -7,33 +7,33 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for chained operators where adding parentheses could improve the
-/// clarity of the code.
-///
-/// ## Why is this bad?
-/// `and` always binds more tightly than `or` when chaining the two together,
-/// but this can be hard to remember (and sometimes surprising).
-/// Adding parentheses in these situations can greatly improve code readability,
-/// with no change to semantics or performance.
-///
-/// For example:
-/// ```python
-/// a, b, c = 1, 0, 2
-/// x = a or b and c
-///
-/// d, e, f = 0, 1, 2
-/// y = d and e or f
-/// ```
-///
-/// Use instead:
-/// ```python
-/// a, b, c = 1, 0, 2
-/// x = a or (b and c)
-///
-/// d, e, f = 0, 1, 2
-/// y = (d and e) or f
-/// ```
+#[doc = r#"## What it does
+Checks for chained operators where adding parentheses could improve the
+clarity of the code.
+
+## Why is this bad?
+`and` always binds more tightly than `or` when chaining the two together,
+but this can be hard to remember (and sometimes surprising).
+Adding parentheses in these situations can greatly improve code readability,
+with no change to semantics or performance.
+
+For example:
+```python
+a, b, c = 1, 0, 2
+x = a or b and c
+
+d, e, f = 0, 1, 2
+y = d and e or f
+```
+
+Use instead:
+```python
+a, b, c = 1, 0, 2
+x = a or (b and c)
+
+d, e, f = 0, 1, 2
+y = (d and e) or f
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.8.0", category = Category::Pedantic)]
 pub(crate) struct ParenthesizeChainedOperators;
@@ -51,7 +51,6 @@ impl AlwaysFixableViolation for ParenthesizeChainedOperators {
     }
 }
 
-/// RUF021
 pub(crate) fn parenthesize_chained_logical_operators(checker: &Checker, expr: &ast::ExprBoolOp) {
     if expr.op.is_and() {
         return;

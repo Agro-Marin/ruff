@@ -18,7 +18,6 @@ use ruff_notebook::Notebook;
 
 pub static IDENTIFIERS: LazyLock<Mutex<Vec<&'static str>>> = LazyLock::new(Mutex::default);
 
-/// Warn a user once, with uniqueness determined by the given ID.
 #[macro_export]
 macro_rules! warn_user_once_by_id {
     ($id:expr, $($arg:tt)*) => {
@@ -37,8 +36,6 @@ macro_rules! warn_user_once_by_id {
 
 pub static MESSAGES: LazyLock<Mutex<FxHashSet<String>>> = LazyLock::new(Mutex::default);
 
-/// Warn a user once, if warnings are enabled, with uniqueness determined by the content of the
-/// message.
 #[macro_export]
 macro_rules! warn_user_once_by_message {
     ($($arg:tt)*) => {
@@ -55,7 +52,6 @@ macro_rules! warn_user_once_by_message {
     };
 }
 
-/// Warn a user once, with uniqueness determined by the calling location itself.
 #[macro_export]
 macro_rules! warn_user_once {
     ($($arg:tt)*) => {
@@ -97,15 +93,10 @@ macro_rules! notify_user {
 
 #[derive(Debug, Default, PartialOrd, Ord, PartialEq, Eq, Copy, Clone)]
 pub enum LogLevel {
-    /// No output ([`log::LevelFilter::Off`]).
     Silent,
-    /// Only show lint violations, with no decorative output
-    /// ([`log::LevelFilter::Off`]).
     Quiet,
-    /// All user-facing output ([`log::LevelFilter::Info`]).
     #[default]
     Default,
-    /// All user-facing output ([`log::LevelFilter::Debug`]).
     Verbose,
 }
 
@@ -161,8 +152,6 @@ pub fn set_up_logging(level: LogLevel) -> Result<()> {
     Ok(())
 }
 
-/// A wrapper around [`ParseError`] to translate byte offsets to user-facing
-/// source code locations (typically, line and column numbers).
 #[derive(Debug)]
 pub struct DisplayParseError {
     error: ParseError,
@@ -171,7 +160,6 @@ pub struct DisplayParseError {
 }
 
 impl DisplayParseError {
-    /// Create a [`DisplayParseError`] from a [`ParseError`] and a [`SourceKind`].
     pub fn from_source_kind(
         error: ParseError,
         path: Option<PathBuf>,
@@ -188,7 +176,6 @@ impl DisplayParseError {
         )
     }
 
-    /// Create a [`DisplayParseError`] from a [`ParseError`] and a [`SourceCode`].
     fn from_source_code(
         error: ParseError,
         path: Option<PathBuf>,
@@ -221,12 +208,10 @@ impl DisplayParseError {
         }
     }
 
-    /// Return the path of the file in which the error occurred.
     pub fn path(&self) -> Option<&Path> {
         self.path.as_deref()
     }
 
-    /// Return the underlying [`ParseError`].
     pub fn error(&self) -> &ParseError {
         &self.error
     }
@@ -275,9 +260,7 @@ impl Display for DisplayParseError {
 
 #[derive(Debug)]
 enum ErrorLocation {
-    /// The error occurred in a Python file.
     File(LineColumn),
-    /// The error occurred in a Jupyter cell.
     Cell(OneIndexed, LineColumn),
 }
 

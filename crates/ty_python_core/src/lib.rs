@@ -70,9 +70,6 @@ pub mod program_file;
 pub use program::Program;
 pub use program_file::ProgramFile;
 
-/// Returns the semantic index for `file`.
-///
-/// Prefer using [`symbol_table`] when working with symbols from a single scope.
 #[salsa::tracked(returns(ref), no_eq, heap_size=ruff_memory_usage::heap_size)]
 pub fn semantic_index<'db>(db: &'db dyn Db, file: ProgramFile<'db>) -> SemanticIndex<'db> {
     let _span = tracing::trace_span!("semantic_index", ?file).entered();
@@ -82,11 +79,6 @@ pub fn semantic_index<'db>(db: &'db dyn Db, file: ProgramFile<'db>) -> SemanticI
     SemanticIndexBuilder::new(db, file, &module).build()
 }
 
-/// Returns the place table for a specific `scope`.
-///
-/// Using [`place_table`] over [`semantic_index`] has the advantage that
-/// Salsa can avoid invalidating dependent queries if this scope's place table
-/// is unchanged.
 #[salsa::tracked(returns(deref), heap_size=ruff_memory_usage::heap_size)]
 pub fn place_table<'db>(db: &'db dyn Db, scope: ScopeId<'db>) -> Arc<PlaceTable> {
     let program_file = scope.program_file(db);
@@ -95,11 +87,6 @@ pub fn place_table<'db>(db: &'db dyn Db, scope: ScopeId<'db>) -> Arc<PlaceTable>
     index.shared_place_table(scope.file_scope_id(db))
 }
 
-/// Returns the use-def map for a specific `scope`.
-///
-/// Using [`use_def_map`] over [`semantic_index`] has the advantage that
-/// Salsa can avoid invalidating dependent queries if this scope's use-def map
-/// is unchanged.
 #[salsa::tracked(returns(deref), heap_size=ruff_memory_usage::heap_size)]
 pub fn use_def_map<'db>(db: &'db dyn Db, scope: ScopeId<'db>) -> Arc<UseDefMap<'db>> {
     let program_file = scope.program_file(db);
@@ -108,41 +95,41 @@ pub fn use_def_map<'db>(db: &'db dyn Db, scope: ScopeId<'db>) -> Arc<UseDefMap<'
     Arc::clone(&index.use_def_maps[scope.file_scope_id(db)])
 }
 
-/// All the bindings made in a loop, which are visible to the entire loop via "loop header
-/// definitions" (a.k.a. loop-back bindings)
-///
-/// Loop control flow analysis needs a way for uses early in the loop to see bindings that come
-/// later, reflecting the fact that a previous iteration of the loop might've already executed
-/// those bindings. For example:
-///
-/// ```py
-/// x = "A"
-/// while some_condition():
-///     # The loop entry value (in the first iteration) and the following binding (in other
-///     # iterations) are both visible at this use.
-///     reveal_type(x)  # revealed: Literal["A", "B"]
-///     x = "B"
-/// ```
-///
-/// As an important special case, these loop header definitions also combine with fixpoint
-/// iteration to let us infer `int` for loop variables. For example:
-///
-/// ```py
-/// i = 0  # revealed: Literal[0]
-/// while i < 1_000_000:
-///     i += 1  # revealed: int
-/// ```
-///
-/// The add-assign statement `i += 1` is both a use and a binding. The use sees the `i = 0` binding
-/// at the top, and it also sees *itself* via the loop header definition of `i`. When we infer the
-/// type of `i` in or after the loop, fixpoint iteration produces an ever-expanding union of
-/// literals (`Literal[0, 1, 2, ...]`) until we eventually reach the threshold for widening to
-/// `int` and stop iterating. (See `should_widen` and `widen_literal_types`.)
-///
-/// Loop header definitions are synthesized before walking the loop body, but the bindings in the
-/// header are only known after walking all loop-back edges. The builder reserves a [`LoopHeaderId`]
-/// before the walk, fills the corresponding header afterward, and publishes the completed headers
-/// in the scope's [`UseDefMap`].
+#[doc = " All the bindings made in a loop, which are visible to the entire loop via \"loop header"]
+#[doc = " definitions\" (a.k.a. loop-back bindings)"]
+#[doc = ""]
+#[doc = " Loop control flow analysis needs a way for uses early in the loop to see bindings that come"]
+#[doc = " later, reflecting the fact that a previous iteration of the loop might've already executed"]
+#[doc = " those bindings. For example:"]
+#[doc = ""]
+#[doc = " ```py"]
+#[doc = " x = \"A\""]
+#[doc = " while some_condition():"]
+#[doc = "     # The loop entry value (in the first iteration) and the following binding (in other"]
+#[doc = "     # iterations) are both visible at this use."]
+#[doc = "     reveal_type(x)  # revealed: Literal[\"A\", \"B\"]"]
+#[doc = "     x = \"B\""]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " As an important special case, these loop header definitions also combine with fixpoint"]
+#[doc = " iteration to let us infer `int` for loop variables. For example:"]
+#[doc = ""]
+#[doc = " ```py"]
+#[doc = " i = 0  # revealed: Literal[0]"]
+#[doc = " while i < 1_000_000:"]
+#[doc = "     i += 1  # revealed: int"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " The add-assign statement `i += 1` is both a use and a binding. The use sees the `i = 0` binding"]
+#[doc = " at the top, and it also sees *itself* via the loop header definition of `i`. When we infer the"]
+#[doc = " type of `i` in or after the loop, fixpoint iteration produces an ever-expanding union of"]
+#[doc = " literals (`Literal[0, 1, 2, ...]`) until we eventually reach the threshold for widening to"]
+#[doc = " `int` and stop iterating. (See `should_widen` and `widen_literal_types`.)"]
+#[doc = ""]
+#[doc = " Loop header definitions are synthesized before walking the loop body, but the bindings in the"]
+#[doc = " header are only known after walking all loop-back edges. The builder reserves a [`LoopHeaderId`]"]
+#[doc = " before the walk, fills the corresponding header afterward, and publishes the completed headers"]
+#[doc = " in the scope's [`UseDefMap`]."]
 #[derive(Debug, Clone, Default, PartialEq, Eq, get_size2::GetSize)]
 pub struct LoopHeader {
     bindings: FxHashMap<ScopedPlaceId, SmallVec<[LiveBinding; 1]>>,
@@ -171,10 +158,6 @@ impl LoopHeader {
     }
 }
 
-/// Returns all attribute assignments as scope IDs for a specific class body scope.
-///
-/// Only call this when doing type inference on the same file as `class_body_scope`, otherwise it
-/// introduces a direct dependency on that file's AST.
 pub fn attribute_scopes<'db>(
     db: &'db dyn Db,
     class_body_scope: ScopeId<'db>,
@@ -221,7 +204,6 @@ pub fn attribute_scopes<'db>(
         })
 }
 
-/// Returns the module global scope of `file`.
 #[salsa::tracked(returns(copy), heap_size=ruff_memory_usage::heap_size)]
 pub fn global_scope<'db>(db: &'db dyn Db, file: ProgramFile<'db>) -> ScopeId<'db> {
     let _span = tracing::trace_span!("global_scope", ?file).entered();
@@ -277,89 +259,58 @@ impl<'db> DefinitionsByNode<'db> {
     }
 }
 
-/// The place tables and use-def maps for all scopes in a file.
 #[derive(Debug, get_size2::GetSize, salsa::SalsaValue)]
 pub struct SemanticIndex<'db> {
-    /// List of all place tables in this file, indexed by scope.
     place_tables: FrozenIndexVec<FileScopeId, Arc<PlaceTable>>,
 
-    /// List of all scopes in this file.
     scopes: FrozenIndexVec<FileScopeId, Scope>,
 
-    /// Map from a node creating a definition to its definition.
     definitions_by_node: DefinitionsByNode<'db>,
 
-    /// Map from a standalone expression to its [`Expression`] ingredient.
     expressions_by_node: FxHashMap<ExpressionNodeKey, Expression<'db>>,
 
-    /// Map from an unpacking target to its [`unpack::Unpack`] ingredient.
     unpacks_by_target: FrozenMap<ExpressionNodeKey, unpack::Unpack<'db>>,
 
-    /// Map from a standalone statement to its [`Statement`] ingredient.
     statements_by_node: FxHashMap<StatementNodeKey, Statement<'db>>,
 
-    /// Map from nodes that create a scope to the scope they create.
     scopes_by_node: FxHashMap<NodeWithScopeKey, FileScopeId>,
 
-    /// Map from a lambda expression to its containing statement.
     enclosing_lambda_statements: FrozenMap<ExpressionNodeKey, Statement<'db>>,
 
     collections_by_use: FrozenMap<ExpressionNodeKey, Definition<'db>>,
 
     uses_by_collection: FrozenMap<Definition<'db>, Box<[(Statement<'db>, ExpressionNodeKey)]>>,
 
-    /// Map from the file-local [`FileScopeId`] to the salsa-ingredient [`ScopeId`].
     scope_ids_by_scope: FrozenIndexVec<FileScopeId, ScopeId<'db>>,
 
-    /// Use-def map for each scope in this file.
     use_def_maps: FrozenIndexVec<FileScopeId, Arc<UseDefMap<'db>>>,
 
-    /// Lexical scopes and scope-local use IDs recorded at source occurrences.
-    ///
-    /// Note: We should not depend on this map when analysing other files or
-    /// changing a file invalidates all dependents.
     ast_ids: AstIds,
 
-    /// The set of modules that are imported anywhere within this file.
     imported_modules: FrozenSet<ModuleName>,
 
-    /// Flags about the global scope (code usage impacting inference)
     has_future_annotations: bool,
 
-    /// Map of all of the enclosing snapshots that appear in this file.
     enclosing_snapshots: FrozenMap<EnclosingSnapshotKey, ScopedEnclosingSnapshotId>,
 
-    /// List of all semantic syntax errors in this file.
     semantic_syntax_errors: Vec<SemanticSyntaxError>,
 
-    /// Set of all generator functions in this file.
     generator_functions: FrozenSet<FileScopeId>,
 
-    /// Set of all asynchronous comprehensions in this file.
     async_comprehensions: FrozenSet<FileScopeId>,
 
-    /// Node indices of syntactic annotation roots, sorted in source order. Annotations cannot
-    /// contain other syntactic annotations, so their ranges do not overlap. Storing only indices
-    /// avoids duplicating ranges and scopes already available from the AST and the recorded expression scopes.
     annotations: Box<[NodeIndex]>,
 
-    /// Narrowing alias metadata for predicate leaf names.
-    /// When a predicate references an alias variable (e.g., `is_none` from `is_none = x is None`),
-    /// the alias Name node is mapped to its aliased expression for constraint-generation time.
     narrowing_alias_predicates: FrozenMap<ExpressionNodeKey, NarrowingAliasPredicate<'db>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 pub struct NarrowingAliasPredicate<'db> {
-    /// Aliased expression, e.g., `x is None` in `is_none = x is None`.
     pub expression: Expression<'db>,
-    /// Loop-header definitions for narrowed places that can reach this use from loops entered
-    /// after evaluating the alias.
     pub intervening_loop_headers: Box<[ScopedDefinitionId]>,
 }
 
 impl<'db> SemanticIndex<'db> {
-    /// Returns the recorded use of an expression, if it loads a tracked place.
     pub fn try_expression_use_id(
         &self,
         expression: ast::ExprRef<'_>,
@@ -367,26 +318,19 @@ impl<'db> SemanticIndex<'db> {
         self.ast_ids.try_use_id(expression)
     }
 
-    /// Returns the [`PlaceUse`](ast_ids::PlaceUse) for an expression that reads an indexed place.
     pub fn expression_place_use(&self, expr: ast::ExprRef<'_>) -> Option<ast_ids::PlaceUse> {
         self.ast_ids.place_use(expr)
     }
 
-    /// Returns the place table for a specific scope.
-    ///
-    /// Use the Salsa cached [`place_table()`] query if you only need the
-    /// place table for a single scope.
     #[track_caller]
     pub fn place_table(&self, scope_id: FileScopeId) -> &PlaceTable {
         &self.place_tables[scope_id]
     }
 
-    /// Shares the existing place table with another per-scope query result.
     pub fn shared_place_table(&self, scope_id: FileScopeId) -> Arc<PlaceTable> {
         Arc::clone(&self.place_tables[scope_id])
     }
 
-    /// Returns alias metadata for an alias Name node in a predicate, if one exists.
     pub fn narrowing_alias_predicate(
         &self,
         key: impl Into<ExpressionNodeKey>,
@@ -394,20 +338,11 @@ impl<'db> SemanticIndex<'db> {
         self.narrowing_alias_predicates.get(&key.into())
     }
 
-    /// Returns the use-def map for a specific scope.
-    ///
-    /// Use the Salsa cached [`use_def_map()`] query if you only need the
-    /// use-def map for a single scope.
     #[track_caller]
     pub fn use_def_map(&self, scope_id: FileScopeId) -> &UseDefMap<'db> {
         &self.use_def_maps[scope_id]
     }
 
-    /// Returns the set of modules that are imported anywhere in this file.
-    ///
-    /// This set only considers `import` statements, not `from...import` statements.
-    /// See `ModuleLiteralType::available_submodule_attributes` for discussion
-    /// of why this analysis is intentionally limited.
     pub fn imported_modules(&self) -> impl Iterator<Item = &ModuleName> {
         self.imported_modules.iter()
     }
@@ -417,7 +352,6 @@ impl<'db> SemanticIndex<'db> {
         &self.ast_ids
     }
 
-    /// Returns the ID of the `expression`'s enclosing scope.
     #[track_caller]
     pub fn expression_scope_id<E>(&self, expression: &E) -> FileScopeId
     where
@@ -427,7 +361,6 @@ impl<'db> SemanticIndex<'db> {
             .expect("Expression to be part of a scope if it is from the same module")
     }
 
-    /// Returns the ID of the `expression`'s enclosing scope.
     pub fn try_expression_scope_id<E>(&self, expression: &E) -> Option<FileScopeId>
     where
         E: HasTrackedScope,
@@ -435,20 +368,20 @@ impl<'db> SemanticIndex<'db> {
         self.ast_ids.expression_scope(expression)
     }
 
-    /// Returns the scope enclosing the syntactic annotation containing `expression`, if any.
-    ///
-    /// `module` must correspond to the same file and revision as this index.
-    ///
-    /// ```python
-    /// from typing import Annotated
-    ///
-    /// def example(items: list[int]) -> None:
-    ///     result: Annotated[int, (item for item in items)]
-    /// ```
-    ///
-    /// The yielded `item` belongs to the generator's scope, and the iterable `items` belongs to
-    /// `example`'s scope. This method returns `example`'s scope for both, because both expressions
-    /// occur in the annotation on `result`.
+    #[doc = " Returns the scope enclosing the syntactic annotation containing `expression`, if any."]
+    #[doc = ""]
+    #[doc = " `module` must correspond to the same file and revision as this index."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " from typing import Annotated"]
+    #[doc = ""]
+    #[doc = " def example(items: list[int]) -> None:"]
+    #[doc = "     result: Annotated[int, (item for item in items)]"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " The yielded `item` belongs to the generator's scope, and the iterable `items` belongs to"]
+    #[doc = " `example`'s scope. This method returns `example`'s scope for both, because both expressions"]
+    #[doc = " occur in the annotation on `result`."]
     pub fn annotation_parent_scope_id(
         &self,
         module: &ParsedModuleRef,
@@ -469,20 +402,17 @@ impl<'db> SemanticIndex<'db> {
         }
     }
 
-    /// Returns the [`Scope`] of the `expression`'s enclosing scope.
     #[allow(unused)]
     #[track_caller]
     pub fn expression_scope(&self, expression: &impl HasTrackedScope) -> &Scope {
         &self.scopes[self.expression_scope_id(expression)]
     }
 
-    /// Returns the [`Scope`] with the given id.
     #[track_caller]
     pub fn scope(&self, id: FileScopeId) -> &Scope {
         &self.scopes[id]
     }
 
-    /// Returns the tracked scope for an ID assigned by this index.
     pub fn scope_id(&self, id: FileScopeId) -> ScopeId<'db> {
         self.scope_ids_by_scope[id]
     }
@@ -495,17 +425,6 @@ impl<'db> SemanticIndex<'db> {
         self.place_table(scope).symbol(symbol).is_global()
     }
 
-    /// Returns `true` if the given symbol in the given scope resolves to the global scope, either
-    /// because:
-    ///
-    /// 1. The given scope *is* the global scope.
-    /// 2. The symbol is explicitly declared `global` in the given scope.
-    /// 3. The symbol is a free variable in the given scope, and no enclosing function scope
-    ///    defines it.
-    ///
-    /// The third case requires walking ancestor scopes until we encounter either a binding or a
-    /// `nonlocal` declaration (those aren't allowed to resolve to the global scope, so we don't
-    /// need to chase them).
     pub fn symbol_resolves_to_global_scope(
         &self,
         symbol: ScopedSymbolId,
@@ -532,20 +451,16 @@ impl<'db> SemanticIndex<'db> {
         unreachable!("should return true at the global scope above");
     }
 
-    /// Returns the id of the parent scope.
     pub fn parent_scope_id(&self, scope_id: FileScopeId) -> Option<FileScopeId> {
         let scope = self.scope(scope_id);
         scope.parent()
     }
 
-    /// Returns the parent scope of `scope_id`.
     #[track_caller]
     pub fn parent_scope(&self, scope_id: FileScopeId) -> Option<&Scope> {
         Some(&self.scopes[self.parent_scope_id(scope_id)?])
     }
 
-    /// Return the [`Definition`] of the class enclosing this method, given the
-    /// method's body scope, or `None` if it is not a method.
     pub fn class_definition_of_method(
         &self,
         function_body_scope: FileScopeId,
@@ -581,8 +496,6 @@ impl<'db> SemanticIndex<'db> {
         self.enclosing_lambda_statements.get(&lambda).copied()
     }
 
-    /// If this is a potentially constraining use of an unannotated collection initializer, returns
-    /// its definition.
     pub fn unannotated_collection_initializer(
         &self,
         collection_use: &ast::Expr,
@@ -590,7 +503,6 @@ impl<'db> SemanticIndex<'db> {
         self.collections_by_use.get(&collection_use.into()).copied()
     }
 
-    /// Returns all potentially constraining uses of the given unannotated collection initializer.
     pub fn constraining_collection_uses(
         &self,
         collection_def: Definition<'db>,
@@ -608,28 +520,28 @@ impl<'db> SemanticIndex<'db> {
         })
     }
 
-    /// Return `true` if `expression` is an outermost "boolean test".
-    ///
-    /// A boolean test is an expression that Python tests for truthiness, such as an `if`
-    /// condition or the operand of a `not` expression. ty's `redundant-condition` and
-    /// `redundant-condition-strict` rules can warn when such a test is always true or
-    /// always false. The rules try hard to avoid emitting duplicate diagnostics on the
-    /// same boolean test, however: in this case, a naive implementation would emit two
-    /// diagnostics on the `if` test, since there is both an `if` condition that is always
-    /// falsy and a `not` operand that is always truthy:
-    ///
-    /// ```py
-    /// def func(): ...
-    ///
-    /// if not func:  # one diagnostic, or two?
-    ///     pass
-    /// ```
-    ///
-    /// This method returns `true` when passed the expression `not func` in the above
-    /// example, but `false` for `func`, which is part of a nested boolean test.
-    ///
-    /// See `SemanticIndexBuilder::visit_boolean_test` for details on how we compute
-    /// and store the required data for answering this query during semantic indexing.
+    #[doc = " Return `true` if `expression` is an outermost \"boolean test\"."]
+    #[doc = ""]
+    #[doc = " A boolean test is an expression that Python tests for truthiness, such as an `if`"]
+    #[doc = " condition or the operand of a `not` expression. ty's `redundant-condition` and"]
+    #[doc = " `redundant-condition-strict` rules can warn when such a test is always true or"]
+    #[doc = " always false. The rules try hard to avoid emitting duplicate diagnostics on the"]
+    #[doc = " same boolean test, however: in this case, a naive implementation would emit two"]
+    #[doc = " diagnostics on the `if` test, since there is both an `if` condition that is always"]
+    #[doc = " falsy and a `not` operand that is always truthy:"]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " def func(): ..."]
+    #[doc = ""]
+    #[doc = " if not func:  # one diagnostic, or two?"]
+    #[doc = "     pass"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " This method returns `true` when passed the expression `not func` in the above"]
+    #[doc = " example, but `false` for `func`, which is part of a nested boolean test."]
+    #[doc = ""]
+    #[doc = " See `SemanticIndexBuilder::visit_boolean_test` for details on how we compute"]
+    #[doc = " and store the required data for answering this query during semantic indexing."]
     pub fn is_boolean_test_root(&self, expression: &ast::Expr) -> bool {
         self.try_expression_scope_id(expression)
             .is_some_and(|scope| {
@@ -638,33 +550,30 @@ impl<'db> SemanticIndex<'db> {
             })
     }
 
-    /// Returns an iterator over the descendent scopes of `scope`.
     fn descendent_scopes(&self, scope: FileScopeId) -> DescendantsIter<'_> {
         DescendantsIter::new(&self.scopes, scope)
     }
 
-    /// Returns an iterator over the direct child scopes of `scope`.
     pub fn child_scopes(&self, scope: FileScopeId) -> ChildrenIter<'_> {
         ChildrenIter::new(&self.scopes, scope)
     }
 
-    /// Returns an iterator over all ancestors of `scope`, starting with `scope` itself.
     pub fn ancestor_scopes(&self, scope: FileScopeId) -> AncestorsIter<'_> {
         AncestorsIter::new(&self.scopes, scope)
     }
 
-    /// Returns an iterator over ancestors of `scope` that are visible for name resolution,
-    /// starting with `scope` itself. An enclosing class is visible through annotation scopes.
-    ///
-    /// For example, in this code:
-    /// ```python
-    /// x = 1
-    /// class A:
-    ///     x = 2
-    ///     def method(self):
-    ///         print(x)  # Refers to global x=1, not class x=2
-    /// ```
-    /// The `method` function can see the global scope but not the class scope.
+    #[doc = " Returns an iterator over ancestors of `scope` that are visible for name resolution,"]
+    #[doc = " starting with `scope` itself. An enclosing class is visible through annotation scopes."]
+    #[doc = ""]
+    #[doc = " For example, in this code:"]
+    #[doc = " ```python"]
+    #[doc = " x = 1"]
+    #[doc = " class A:"]
+    #[doc = "     x = 2"]
+    #[doc = "     def method(self):"]
+    #[doc = "         print(x)  # Refers to global x=1, not class x=2"]
+    #[doc = " ```"]
+    #[doc = " The `method` function can see the global scope but not the class scope."]
     pub fn visible_ancestor_scopes(
         &self,
         scope: FileScopeId,
@@ -672,10 +581,6 @@ impl<'db> SemanticIndex<'db> {
         self.ancestor_scopes(scope).visible()
     }
 
-    /// Returns the [`definition::Definition`] salsa ingredient(s) for `definition_key`.
-    ///
-    /// There will only ever be >1 `Definition` associated with a `definition_key`
-    /// if the definitions are created by a wildcard (`*`) import.
     #[track_caller]
     pub fn definitions(&self, definition_key: impl Into<DefinitionNodeKey>) -> &[Definition<'db>] {
         self.definitions_by_node
@@ -683,7 +588,6 @@ impl<'db> SemanticIndex<'db> {
             .expect("definition should be present in the semantic index")
     }
 
-    /// Returns the [`definition::Definition`] salsa ingredient(s) for `definition_node`, if any.
     pub fn try_definitions(
         &self,
         definition_node: ast::AnyNodeRef<'_>,
@@ -692,17 +596,6 @@ impl<'db> SemanticIndex<'db> {
         self.definitions_by_node.get(definition_key)
     }
 
-    /// Returns the [`definition::Definition`] salsa ingredient for `definition_key`.
-    ///
-    /// ## Panics
-    ///
-    /// If the number of definitions associated with the key is not exactly 1 and
-    /// the `debug_assertions` feature is enabled, this method will panic.
-    ///
-    /// It is generally safe to use this method for any AST node that does not
-    /// correspond to a `*` (wildcard) import, since those are the only situations
-    /// that can result in multiple definitions being associated with a single AST
-    /// node.
     #[track_caller]
     pub fn expect_single_definition(
         &self,
@@ -728,10 +621,6 @@ impl<'db> SemanticIndex<'db> {
             .copied()
     }
 
-    /// Returns the [`Expression`] ingredient for an expression node.
-    /// Panics if we have no expression ingredient for that node. We can only call this method for
-    /// standalone-inferable expressions, which we call `add_standalone_expression` for in
-    /// `SemanticIndexBuilder`.
     #[track_caller]
     pub fn expression(&self, expression_key: impl Into<ExpressionNodeKey>) -> Expression<'db> {
         self.expressions_by_node[&expression_key.into()]
@@ -746,7 +635,6 @@ impl<'db> SemanticIndex<'db> {
             .copied()
     }
 
-    /// Returns the [`unpack::Unpack`] ingredient for an unpacking target, if any.
     pub fn try_unpack(&self, target: impl Into<ExpressionNodeKey>) -> Option<unpack::Unpack<'db>> {
         self.unpacks_by_target.get(&target.into()).copied()
     }
@@ -763,40 +651,23 @@ impl<'db> SemanticIndex<'db> {
         self.statements_by_node.get(&statement_key.into()).copied()
     }
 
-    /// Returns the id of the scope that `node` creates.
-    /// This is different from [`definition::Definition::scope`] which
-    /// returns the scope in which that definition is defined in.
     #[track_caller]
     pub fn node_scope(&self, node: NodeWithScopeRef) -> FileScopeId {
         self.scopes_by_node[&node.node_key()]
     }
 
-    /// Returns the id of the scope that `node` creates, if it exists.
     pub fn try_node_scope(&self, node: NodeWithScopeRef) -> Option<FileScopeId> {
         self.scopes_by_node.get(&node.node_key()).copied()
     }
 
-    /// Returns the id of the scope that the node identified by `key` creates.
-    ///
-    /// This is useful when you have a [`NodeWithScopeKey`] constructed from an
-    /// [`AstNodeRef`](crate::ast_node_ref::AstNodeRef) and want to avoid loading
-    /// the parsed module just to look up the scope.
     pub fn node_scope_by_key(&self, key: NodeWithScopeKey) -> FileScopeId {
         self.scopes_by_node[&key]
     }
 
-    /// Checks if there is an import of `__future__.annotations` in the global scope, which affects
-    /// the logic for type inference.
     pub fn has_future_annotations(&self) -> bool {
         self.has_future_annotations
     }
 
-    /// Returns
-    /// * `NoLongerInEagerContext` if the nested scope is no longer in an eager context
-    ///   (that is, not every scope that will be traversed is eager) and no lazy snapshots were found.
-    /// *  an iterator of bindings for a particular nested scope reference if the bindings exist.
-    /// *  a narrowing constraint if there are no bindings, but there is a narrowing constraint for an enclosing scope place.
-    /// * `NotFound` if the narrowing constraint / bindings do not exist in the nested scope.
     pub fn enclosing_snapshot(
         &self,
         enclosing_scope: FileScopeId,
@@ -849,7 +720,6 @@ impl<'db> SemanticIndex<'db> {
 pub struct AncestorScope<'a> {
     pub id: FileScopeId,
     pub scope: &'a Scope,
-    /// Whether lexical name lookup from the starting scope can see names bound in this scope.
     pub is_lexically_visible: bool,
 }
 
@@ -866,9 +736,6 @@ impl<'a> AncestorsIter<'a> {
         }
     }
 
-    /// Includes the lexical visibility of each scope. A class namespace is visible in the
-    /// class itself and through any intervening annotation scopes (e.g. both the value and
-    /// the type parameters of a generic type alias).
     pub fn with_lexical_visibility(self) -> impl Iterator<Item = AncestorScope<'a>> {
         let mut class_visible = true;
         self.map(move |(id, scope)| {
@@ -969,13 +836,9 @@ impl FusedIterator for ChildrenIter<'_> {}
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq, get_size2::GetSize)]
 pub enum Truthiness {
-    /// For an object `x`, `bool(x)` will always return `True`
     AlwaysTrue,
-    /// For an object `x`, `bool(x)` will always return `False`
     AlwaysFalse,
-    /// For an object `x`, `bool(x)` could return either `True` or `False`
     Ambiguous,
-    /// No object or boolean outcome is possible, as with a value of type `Never`.
     Uninhabited,
 }
 
@@ -1019,13 +882,6 @@ impl Truthiness {
         if condition { self.negate() } else { self }
     }
 
-    /// Combine the possible outcomes of alternative paths or types.
-    ///
-    /// For types with truthiness `left` and `right`, `left.union(right)` describes the truthiness
-    /// of their union: a value can come from either type. For example,
-    /// `AlwaysTrue.union(AlwaysFalse)` is `Ambiguous`, since both boolean outcomes are possible.
-    /// In contrast, [`Truthiness::or`] models Python's `or` operator, which can skip its second
-    /// operand: `AlwaysTrue.or(AlwaysFalse)` is `AlwaysTrue`.
     #[must_use]
     pub fn union(self, other: Self) -> Self {
         match (self, other) {
@@ -1035,12 +891,6 @@ impl Truthiness {
         }
     }
 
-    /// Combine conditions using Python's short-circuit `and` semantics.
-    ///
-    /// Short-circuiting makes this operation non-commutative when an operand is `Uninhabited`.
-    /// If `stop()` returns `Never`, `flag and stop()` can complete only when `flag` is false:
-    /// `Ambiguous.and(Uninhabited)` is `AlwaysFalse`. Reversing the operands always evaluates
-    /// `stop()` first, so `Uninhabited.and(Ambiguous)` is `Uninhabited`.
     #[must_use]
     pub fn and(self, other: Self) -> Self {
         match self {
@@ -1053,7 +903,6 @@ impl Truthiness {
         }
     }
 
-    /// Like [`Truthiness::and`], but evaluates `other` only when `self` may be true.
     #[must_use]
     pub fn and_then(self, other: impl FnOnce() -> Self) -> Self {
         match self {
@@ -1062,12 +911,6 @@ impl Truthiness {
         }
     }
 
-    /// Combine conditions using Python's short-circuit `or` semantics.
-    ///
-    /// Short-circuiting makes this operation non-commutative when an operand is `Uninhabited`.
-    /// If `stop()` returns `Never`, `flag or stop()` can complete only when `flag` is true:
-    /// `Ambiguous.or(Uninhabited)` is `AlwaysTrue`. Reversing the operands always evaluates
-    /// `stop()` first, so `Uninhabited.or(Ambiguous)` is `Uninhabited`.
     #[must_use]
     pub fn or(self, other: Self) -> Self {
         match self {
@@ -1119,34 +962,26 @@ impl EvaluationMode {
     }
 }
 
-/// Specifies how the boundness of a place should be determined.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub enum BoundnessAnalysis {
-    /// The place is always considered bound.
     AssumeBound,
-    /// The boundness of the place is determined based on the visibility of the implicit
-    /// `unbound` binding. In the example below, when analyzing the visibility of the
-    /// `x = <unbound>` binding from the position of the end of the scope, it would be
-    /// `Truthiness::Ambiguous`, because it could either be visible or not, depending on the
-    /// `flag()` return value. This would result in a `Definedness::PossiblyUndefined` for `x`.
-    ///
-    /// ```py
-    /// x = <unbound>
-    ///
-    /// if flag():
-    ///     x = 1
-    /// ```
+    #[doc = " The boundness of the place is determined based on the visibility of the implicit"]
+    #[doc = " `unbound` binding. In the example below, when analyzing the visibility of the"]
+    #[doc = " `x = <unbound>` binding from the position of the end of the scope, it would be"]
+    #[doc = " `Truthiness::Ambiguous`, because it could either be visible or not, depending on the"]
+    #[doc = " `flag()` return value. This would result in a `Definedness::PossiblyUndefined` for `x`."]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " x = <unbound>"]
+    #[doc = ""]
+    #[doc = " if flag():"]
+    #[doc = "     x = 1"]
+    #[doc = " ```"]
     BasedOnUnboundVisibility,
 }
 
-/// A set of places that could possibly be narrowed by a predicate.
-///
-/// This is a conservative upper bound - all places that actually get narrowed
-/// will be in this set, but there may be additional places that end up not
-/// being narrowed after full analysis.
 pub type PossiblyNarrowedPlaces = FxHashSet<ScopedPlaceId>;
 
-/// Implemented by types for which the semantic index tracks their scope.
 pub trait HasTrackedScope: ast::HasNodeIndex {}
 
 impl HasTrackedScope for ast::Expr {}
@@ -1693,8 +1528,6 @@ def f(a: str, /, b: str, c: int = 1, *args, d: int = 2, **kwargs):
         );
     }
 
-    /// Test case to validate that the comprehension scope is correctly identified and that the target
-    /// variable is defined only in the comprehension scope and not in the global scope.
     #[test]
     fn comprehension_scope() {
         let TestCase { db, file } = test_case(
@@ -1741,8 +1574,6 @@ def f(a: str, /, b: str, c: int = 1, *args, d: int = 2, **kwargs):
         }
     }
 
-    /// Test case to validate that the `x` variable used in the comprehension is referencing the
-    /// `x` variable defined by the inner generator (`for x in iter2`) and not the outer one.
     #[test]
     fn multiple_generators() {
         let TestCase { db, file } = test_case(
@@ -1785,9 +1616,6 @@ def f(a: str, /, b: str, c: int = 1, *args, d: int = 2, **kwargs):
         assert_eq!(target.range(), TextRange::new(23.into(), 24.into()));
     }
 
-    /// Test case to validate that the nested comprehension creates a new scope which is a child of
-    /// the outer comprehension scope and the variables are correctly defined in the respective
-    /// scopes.
     #[test]
     fn nested_generators() {
         let TestCase { db, file } = test_case(

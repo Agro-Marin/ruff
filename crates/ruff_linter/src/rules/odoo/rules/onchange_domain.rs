@@ -8,15 +8,15 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::odoo::helpers::in_addon;
 
-/// ## What it does
-/// Checks for an `@api.onchange` method that builds a mapping with a `domain`
-/// key.
-///
-/// ## Why is this bad?
-/// A domain built by an onchange applies to the one form view that runs it. On
-/// the field, every reader of the field agrees on it.
-///
-/// Only the first such mapping of a method is reported.
+#[doc = r#"## What it does
+Checks for an `@api.onchange` method that builds a mapping with a `domain`
+key.
+
+## Why is this bad?
+A domain built by an onchange applies to the one form view that runs it. On
+the field, every reader of the field agrees on it.
+
+Only the first such mapping of a method is reported."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Correctness)]
 pub(crate) struct OnchangeDomain;
@@ -43,7 +43,6 @@ fn is_onchange_decorator(decorator: &ast::Decorator) -> bool {
     }
 }
 
-/// `{"domain": ...}`, `result["domain"] = ...`, or `dict(domain=...)`.
 fn is_domain_mapping(expr: &Expr) -> bool {
     match expr {
         Expr::Dict(dict) => dict
@@ -84,7 +83,6 @@ impl<'a> Visitor<'a> for FirstDomainMapping {
     }
 }
 
-/// E8509
 pub(crate) fn onchange_domain(checker: &Checker, stmt: &Stmt, function: &ast::StmtFunctionDef) {
     if !in_addon(checker.path()) || !function.decorator_list.iter().any(is_onchange_decorator) {
         return;

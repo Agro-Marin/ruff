@@ -19,42 +19,42 @@ use super::suppression_comment_visitor::{
     SuppressionCommentVisitor,
 };
 
-/// ## What it does
-/// Checks for formatter suppression comments that are ineffective or incompatible
-/// with Ruff's formatter.
-///
-/// ## Why is this bad?
-/// Suppression comments that do not actually prevent formatting could cause unintended changes
-/// when the formatter is run.
-///
-/// ## Example
-/// In the following example, all suppression comments would cause
-/// a rule violation.
-///
-/// ```python
-/// def decorator():
-///     pass
-///
-///
-/// @decorator
-/// # fmt: off
-/// def example():
-///     if True:
-///         # fmt: skip
-///         expression = [
-///             # fmt: off
-///             1,
-///             2,
-///         ]
-///         # yapf: disable
-///     # fmt: on
-///     # yapf: enable
-/// ```
-///
-/// ## Fix safety
-///
-/// This fix is always marked as unsafe because it deletes the invalid suppression comment,
-/// rather than trying to move it to a valid position, which the user more likely intended.
+#[doc = r#"## What it does
+Checks for formatter suppression comments that are ineffective or incompatible
+with Ruff's formatter.
+
+## Why is this bad?
+Suppression comments that do not actually prevent formatting could cause unintended changes
+when the formatter is run.
+
+## Example
+In the following example, all suppression comments would cause
+a rule violation.
+
+```python
+def decorator():
+    pass
+
+
+@decorator
+# fmt: off
+def example():
+    if True:
+        # fmt: skip
+        expression = [
+            # fmt: off
+            1,
+            2,
+        ]
+        # yapf: disable
+    # fmt: on
+    # yapf: enable
+```
+
+## Fix safety
+
+This fix is always marked as unsafe because it deletes the invalid suppression comment,
+rather than trying to move it to a valid position, which the user more likely intended."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.12.0", category = Category::Suspicious)]
 pub(crate) struct InvalidFormatterSuppressionComment {
@@ -75,7 +75,6 @@ impl AlwaysFixableViolation for InvalidFormatterSuppressionComment {
     }
 }
 
-/// RUF028
 pub(crate) fn ignored_formatter_suppression_comment(checker: &Checker, suite: &ast::Suite) {
     let locator = checker.locator();
     let comment_ranges: SmallVec<[SuppressionComment; 8]> = checker
@@ -124,8 +123,6 @@ impl<'src, 'loc> UselessSuppressionComments<'src, 'loc> {
             locator,
         }
     }
-    /// This function determines whether or not `comment` is a useful suppression comment.
-    /// If it isn't, it will give a reason why the comment is ignored. See [`IgnoredReason`] for more.
     fn check_suppression_comment(
         &self,
         comment: &SuppressionCommentData,
@@ -248,7 +245,6 @@ impl Display for IgnoredReason {
     }
 }
 
-/// Checks if an enclosing node is allowed to enclose a suppression comment.
 const fn is_valid_enclosing_node(node: AnyNodeRef) -> bool {
     match node {
         AnyNodeRef::ModModule(_)

@@ -14,17 +14,17 @@ pub enum ExprIfLayout {
     #[default]
     Default,
 
-    /// The [`ExprIf`] is nested inside another [`ExprIf`], so it should not be given a new
-    /// group. For example, avoid grouping the `else` clause in:
-    /// ```python
-    /// clone._iterable_class = (
-    ///     NamedValuesListIterable
-    ///     if named
-    ///     else FlatValuesListIterable
-    ///     if flat
-    ///     else ValuesListIterable
-    /// )
-    /// ```
+    #[doc = " The [`ExprIf`] is nested inside another [`ExprIf`], so it should not be given a new"]
+    #[doc = " group. For example, avoid grouping the `else` clause in:"]
+    #[doc = " ```python"]
+    #[doc = " clone._iterable_class = ("]
+    #[doc = "     NamedValuesListIterable"]
+    #[doc = "     if named"]
+    #[doc = "     else FlatValuesListIterable"]
+    #[doc = "     if flat"]
+    #[doc = "     else ValuesListIterable"]
+    #[doc = " )"]
+    #[doc = " ```"]
     Nested,
 }
 

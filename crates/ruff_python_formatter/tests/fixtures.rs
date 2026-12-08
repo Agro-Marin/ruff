@@ -358,7 +358,6 @@ fn format_file(
     (formatted_code, unsupported_syntax_errors)
 }
 
-/// Format another time and make sure that there are no changes anymore
 fn ensure_stability_when_formatting_twice(
     formatted_code: &str,
     options: &PyFormatOptions,
@@ -407,22 +406,6 @@ Formatted twice:
     }
 }
 
-/// Ensure that formatting doesn't change the AST and doesn't introduce any new unsupported syntax errors.
-///
-/// Like Black, there are a few exceptions to this "invariant" which are encoded in
-/// [`NormalizedMod`] and related structs. Namely, formatting can change indentation within strings,
-/// and can also flatten tuples within `del` statements.
-///
-/// Returns any new [`UnsupportedSyntaxError`]s in the formatted code as [`Diagnostic`]s for
-/// snapshotting.
-///
-/// As noted in the sub-diagnostic message, new syntax errors should only be accepted when they are
-/// the result of an existing syntax error in the input. For example, the formatter knows that
-/// escapes in f-strings are only allowed after Python 3.12, so it can replace escaped quotes with
-/// reused outer quote characters, which are also valid after 3.12, even if the configured Python
-/// version is lower. Such cases disrupt the fingerprint filter because the syntax error, and thus
-/// its fingerprint, is different from the input syntax error. More typical cases like using a
-/// t-string before 3.14 will be filtered out and not included in snapshots.
 fn ensure_unchanged_ast(
     unformatted_code: &str,
     formatted_code: &str,
@@ -573,11 +556,6 @@ nested-string-quote-style  = {nested_string_quote_style}"#,
     }
 }
 
-/// A visitor to collect a sequence of node IDs for fingerprinting [`UnsupportedSyntaxError`]s.
-///
-/// It visits each statement in the AST in source order and saves its range. The index of the node
-/// enclosing a syntax error's range can then be retrieved with the `node_id` method. This `node_id`
-/// should be stable across formatting runs since the formatter won't add or remove statements.
 struct StmtVisitor {
     nodes: Vec<TextRange>,
 }
@@ -589,7 +567,6 @@ impl StmtVisitor {
         visitor
     }
 
-    /// Return the index of the statement node that contains `range`.
     fn node_id(&self, range: TextRange) -> usize {
         self.nodes
             .iter()
@@ -608,7 +585,6 @@ impl<'a> SourceOrderVisitor<'a> for StmtVisitor {
     }
 }
 
-/// Collects the unsupported syntax errors and assigns a unique hash to each error.
 fn collect_unsupported_syntax_errors(
     parsed: &Parsed<Mod>,
 ) -> FxHashMap<u64, UnsupportedSyntaxError> {

@@ -8,33 +8,33 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for the use of `.digest().hex()` on a hashlib hash, like `sha512`.
-///
-/// ## Why is this bad?
-/// When generating a hex digest from a hash, it's preferable to use the
-/// `.hexdigest()` method, rather than calling `.digest()` and then `.hex()`,
-/// as the former is more concise and readable.
-///
-/// ## Example
-/// ```python
-/// from hashlib import sha512
-///
-/// hashed = sha512(b"some data").digest().hex()
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from hashlib import sha512
-///
-/// hashed = sha512(b"some data").hexdigest()
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as safe, unless the expression contains comments.
-///
-/// ## References
-/// - [Python documentation: `hashlib`](https://docs.python.org/3/library/hashlib.html)
+#[doc = r#"## What it does
+Checks for the use of `.digest().hex()` on a hashlib hash, like `sha512`.
+
+## Why is this bad?
+When generating a hex digest from a hash, it's preferable to use the
+`.hexdigest()` method, rather than calling `.digest()` and then `.hex()`,
+as the former is more concise and readable.
+
+## Example
+```python
+from hashlib import sha512
+
+hashed = sha512(b"some data").digest().hex()
+```
+
+Use instead:
+```python
+from hashlib import sha512
+
+hashed = sha512(b"some data").hexdigest()
+```
+
+## Fix safety
+This rule's fix is marked as safe, unless the expression contains comments.
+
+## References
+- [Python documentation: `hashlib`](https://docs.python.org/3/library/hashlib.html)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.5.0", category = Category::Complexity)]
 pub(crate) struct HashlibDigestHex;
@@ -52,7 +52,6 @@ impl Violation for HashlibDigestHex {
     }
 }
 
-/// FURB181
 pub(crate) fn hashlib_digest_hex(checker: &Checker, call: &ExprCall) {
     if !checker.semantic().seen_module(Modules::HASHLIB) {
         return;

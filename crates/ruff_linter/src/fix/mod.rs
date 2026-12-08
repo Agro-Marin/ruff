@@ -18,15 +18,11 @@ pub(crate) mod edits;
 pub(crate) mod snippet;
 
 pub(crate) struct FixResult {
-    /// The resulting source code, after applying all fixes.
     pub(crate) code: String,
-    /// The number of fixes applied for each [`Rule`].
     pub(crate) fixes: FixTable,
-    /// Source map for the fixed source code.
     pub(crate) source_map: SourceMap,
 }
 
-/// Fix errors in a file, and write the fixed source code to disk.
 pub(crate) fn fix_file(
     diagnostics: &[Diagnostic],
     locator: &Locator,
@@ -50,7 +46,6 @@ pub(crate) fn fix_file(
     }
 }
 
-/// Apply a series of fixes.
 fn apply_fixes<'a>(
     diagnostics: impl Iterator<Item = &'a Diagnostic>,
     locator: &'a Locator<'a>,
@@ -117,7 +112,6 @@ fn apply_fixes<'a>(
     }
 }
 
-/// Compare two fixes.
 fn cmp_fix(name1: &str, name2: &str, fix1: &Fix, fix2: &Fix) -> std::cmp::Ordering {
     let redefined_while_unused = Rule::RedefinedWhileUnused.name().as_str();
     if (name1, name2) == (redefined_while_unused, redefined_while_unused) {

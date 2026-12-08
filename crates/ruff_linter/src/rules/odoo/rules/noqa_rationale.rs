@@ -10,16 +10,16 @@ use crate::Violation;
 use crate::checkers::ast::LintContext;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for a `noqa` comment that gives no reason after its codes.
-///
-/// ## Why is this bad?
-/// A suppression without a reason cannot be reviewed: nobody can tell whether
-/// the finding it hides is a false positive, accepted debt, or a mistake. The
-/// reason is a few words after the codes, such as
-/// `# noqa: F401  re-exported by __init__`.
-///
-/// This rule reads the comments themselves and cannot be suppressed.
+#[doc = r#"## What it does
+Checks for a `noqa` comment that gives no reason after its codes.
+
+## Why is this bad?
+A suppression without a reason cannot be reviewed: nobody can tell whether
+the finding it hides is a false positive, accepted debt, or a mistake. The
+reason is a few words after the codes, such as
+`# noqa: F401  re-exported by __init__`.
+
+This rule reads the comments themselves and cannot be suppressed."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Style)]
 pub(crate) struct NoqaRationale;
@@ -37,16 +37,11 @@ impl Violation for NoqaRationale {
     }
 }
 
-/// `# noqa`, as `test_lint` reads it, without the lookahead `(?=$|[\s:])` the
-/// regex crate lacks: [`rest_of_noqa`] checks the next character itself.
 static NOQA: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)#\s*noqa").expect("valid regex"));
-/// After `noqa`: an optional colon, the comma-separated codes, and the rest.
 static TAIL: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\A:?\s*(?:[A-Za-z][\w-]*(?:\s*,\s*[A-Za-z][\w-]*)*)?(?P<rest>.*)\z")
         .expect("valid regex")
 });
-/// ruff reads a space-separated code list (`E8501 E8502` after the colon) as
-/// several codes, so codes after the first are no rationale.
 static CODE_LEAD: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\A(?:\s*[A-Z]+[0-9]+\b)+").expect("valid regex"));
 static RATIONALE_LEAD: LazyLock<Regex> =
@@ -55,7 +50,6 @@ static LETTER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\p{L}").expect("v
 
 const MIN_RATIONALE_CHARS: usize = 4;
 
-/// What follows the codes of the comment's first `noqa`, if it has one.
 fn rest_of_noqa(comment: &str) -> Option<&str> {
     NOQA.find_iter(comment).find_map(|noqa| {
         let after = &comment[noqa.end()..];
@@ -75,7 +69,6 @@ fn has_rationale(rest: &str) -> bool {
     cleaned.chars().count() >= MIN_RATIONALE_CHARS && LETTER.is_match(cleaned)
 }
 
-/// E8544
 pub(crate) fn noqa_rationale(
     context: &LintContext,
     comment_ranges: &CommentRanges,

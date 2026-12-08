@@ -13,8 +13,6 @@ impl<'a> From<&'a Box<Expr>> for ExprRef<'a> {
     }
 }
 
-/// Unowned pendant to all the literal variants of [`ast::Expr`] that stores a
-/// reference instead of an owned value.
 #[derive(Copy, Clone, Debug, PartialEq, is_macro::Is)]
 pub enum LiteralExpressionRef<'a> {
     StringLiteral(&'a ast::ExprStringLiteral),
@@ -64,8 +62,6 @@ impl<'a> From<LiteralExpressionRef<'a>> for AnyNodeRef<'a> {
 }
 
 impl LiteralExpressionRef<'_> {
-    /// Returns `true` if the literal is either a string or bytes literal that
-    /// is implicitly concatenated.
     pub fn is_implicit_concatenated(&self) -> bool {
         match self {
             LiteralExpressionRef::StringLiteral(expression) => {
@@ -79,8 +75,6 @@ impl LiteralExpressionRef<'_> {
     }
 }
 
-/// An enum that holds a reference to a string-like expression from the AST. This includes string
-/// literals, bytes literals, f-strings, and t-strings.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub enum StringLike<'a> {
     String(&'a ast::ExprStringLiteral),
@@ -94,7 +88,6 @@ impl<'a> StringLike<'a> {
         matches!(self, Self::TString(_) | Self::FString(_))
     }
 
-    /// Returns an iterator over the [`StringLikePart`] contained in this string-like expression.
     pub fn parts(&self) -> StringLikePartIter<'a> {
         match self {
             StringLike::String(expr) => StringLikePartIter::String(expr.value.iter()),
@@ -104,7 +97,6 @@ impl<'a> StringLike<'a> {
         }
     }
 
-    /// Returns `true` if the string is implicitly concatenated.
     pub fn is_implicit_concatenated(self) -> bool {
         match self {
             Self::String(ExprStringLiteral { value, .. }) => value.is_implicit_concatenated(),
@@ -215,7 +207,6 @@ impl Ranged for StringLike<'_> {
     }
 }
 
-/// An enum that holds a reference to an individual part of a string-like expression.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub enum StringLikePart<'a> {
     String(&'a ast::StringLiteral),
@@ -225,7 +216,6 @@ pub enum StringLikePart<'a> {
 }
 
 impl<'a> StringLikePart<'a> {
-    /// Returns the [`AnyStringFlags`] for the current string-like part.
     pub fn flags(&self) -> AnyStringFlags {
         match self {
             StringLikePart::String(string) => AnyStringFlags::from(string.flags),
@@ -235,7 +225,6 @@ impl<'a> StringLikePart<'a> {
         }
     }
 
-    /// Returns the range of the string's content in the source (minus prefix and quotes).
     pub fn content_range(self) -> TextRange {
         let kind = self.flags();
         TextRange::new(
@@ -321,9 +310,6 @@ impl Ranged for StringLikePart<'_> {
     }
 }
 
-/// An iterator over all the [`StringLikePart`] of a string-like expression.
-///
-/// This is created by the [`StringLike::parts`] method.
 #[derive(Clone)]
 pub enum StringLikePartIter<'a> {
     String(std::slice::Iter<'a, ast::StringLiteral>),

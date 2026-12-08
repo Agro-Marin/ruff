@@ -11,13 +11,13 @@ use crate::codes::{Category, Rule};
 use crate::rules::odoo::helpers::is_test_path;
 use crate::rules::odoo::model::{field_call, field_type};
 
-/// ## What it does
-/// Checks for a class attribute assigned again after a field declaration, or a
-/// field declared over an earlier assignment of the same name.
-///
-/// ## Why is this bad?
-/// The class body keeps the last assignment: the earlier declaration is dead
-/// while it still reads as the one in force.
+#[doc = r#"## What it does
+Checks for a class attribute assigned again after a field declaration, or a
+field declared over an earlier assignment of the same name.
+
+## Why is this bad?
+The class body keeps the last assignment: the earlier declaration is dead
+while it still reads as the one in force."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Correctness)]
 pub(crate) struct FieldRedeclared {
@@ -38,23 +38,23 @@ impl Violation for FieldRedeclared {
     }
 }
 
-/// ## What it does
-/// Checks for a field `default=` that calls a function whose value is meant
-/// per record, such as `fields.Date.today()` or `uuid4()`.
-///
-/// ## Why is this bad?
-/// A call in the declaration runs once, when the module is imported, and every
-/// record created afterwards gets that same value.
-///
-/// ## Example
-/// ```python
-/// date = fields.Date(default=fields.Date.today())
-/// ```
-///
-/// Use instead:
-/// ```python
-/// date = fields.Date(default=fields.Date.today)
-/// ```
+#[doc = r#"## What it does
+Checks for a field `default=` that calls a function whose value is meant
+per record, such as `fields.Date.today()` or `uuid4()`.
+
+## Why is this bad?
+A call in the declaration runs once, when the module is imported, and every
+record created afterwards gets that same value.
+
+## Example
+```python
+date = fields.Date(default=fields.Date.today())
+```
+
+Use instead:
+```python
+date = fields.Date(default=fields.Date.today)
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Correctness)]
 pub(crate) struct DefaultEvaluatedAtImport {
@@ -76,12 +76,12 @@ impl Violation for DefaultEvaluatedAtImport {
     }
 }
 
-/// ## What it does
-/// Checks for a selection key listed more than once in a literal selection.
-///
-/// ## Why is this bad?
-/// `Selection` stores the list as a dict: the last label wins and the others
-/// are dead.
+#[doc = r#"## What it does
+Checks for a selection key listed more than once in a literal selection.
+
+## Why is this bad?
+`Selection` stores the list as a dict: the last label wins and the others
+are dead."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Correctness)]
 pub(crate) struct SelectionDuplicateKey {
@@ -102,18 +102,18 @@ impl Violation for SelectionDuplicateKey {
     }
 }
 
-/// ## What it does
-/// Checks for a `compute=`, `inverse=`, `search=`, `selection=`,
-/// `group_expand=`, `value_sql=`, `order_by_sql=`, `group_by_sql=` or
-/// `aggregate_sql=` method name outside the family its attribute reserves:
-/// `_compute_*`, `_inverse_*`, `_search_*`, `_selection_*`, `_group_expand_*`,
-/// `_value_sql_*`, `_order_by_sql_*`, `_group_by_sql_*`, `_aggregate_sql_*`.
-/// The ORM's own `_read_group_expand_full` is the one `group_expand=` outside
-/// its family.
-///
-/// ## Why is this bad?
-/// A hook named for its family tells a reader, and the naming gates, a field
-/// hook from a helper.
+#[doc = r#"## What it does
+Checks for a `compute=`, `inverse=`, `search=`, `selection=`,
+`group_expand=`, `value_sql=`, `order_by_sql=`, `group_by_sql=` or
+`aggregate_sql=` method name outside the family its attribute reserves:
+`_compute_*`, `_inverse_*`, `_search_*`, `_selection_*`, `_group_expand_*`,
+`_value_sql_*`, `_order_by_sql_*`, `_group_by_sql_*`, `_aggregate_sql_*`.
+The ORM's own `_read_group_expand_full` is the one `group_expand=` outside
+its family.
+
+## Why is this bad?
+A hook named for its family tells a reader, and the naming gates, a field
+hook from a helper."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Style)]
 pub(crate) struct FieldHookPrefix {
@@ -143,12 +143,12 @@ impl Violation for FieldHookPrefix {
     }
 }
 
-/// ## What it does
-/// Checks for a field declaration that passes an argument by position.
-///
-/// ## Why is this bad?
-/// A positional label, comodel or selection reads as a bare string, and only
-/// the field class's signature says which it is.
+#[doc = r#"## What it does
+Checks for a field declaration that passes an argument by position.
+
+## Why is this bad?
+A positional label, comodel or selection reads as a bare string, and only
+the field class's signature says which it is."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Style)]
 pub(crate) struct FieldPositionalArgument {
@@ -170,14 +170,14 @@ impl Violation for FieldPositionalArgument {
     }
 }
 
-/// ## What it does
-/// Checks that a field declaration's keywords follow the canonical attribute
-/// order, one per line once there are two, none on the line of the call.
-///
-/// ## Why is this bad?
-/// One order reads the same in every model: what the field is, what it says,
-/// its shape, how its value is produced, how it is stored, what it points at,
-/// who tracks it, then `groups=` and `help=` last.
+#[doc = r#"## What it does
+Checks that a field declaration's keywords follow the canonical attribute
+order, one per line once there are two, none on the line of the call.
+
+## Why is this bad?
+One order reads the same in every model: what the field is, what it says,
+its shape, how its value is produced, how it is stored, what it points at,
+who tracks it, then `groups=` and `help=` last."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Style)]
 pub(crate) struct FieldAttributeOrder {
@@ -197,12 +197,12 @@ impl Violation for FieldAttributeOrder {
     }
 }
 
-/// ## What it does
-/// Checks for a field attribute the field's setup ignores: `index=` without a
-/// column, `precompute=` without `store=True`, `compute=` beside `related=`.
-///
-/// ## Why is this bad?
-/// The attribute reads as in force and does nothing.
+#[doc = r#"## What it does
+Checks for a field attribute the field's setup ignores: `index=` without a
+column, `precompute=` without `store=True`, `compute=` beside `related=`.
+
+## Why is this bad?
+The attribute reads as in force and does nothing."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Correctness)]
 pub(crate) struct DeadFieldAttribute {
@@ -222,17 +222,17 @@ impl Violation for DeadFieldAttribute {
     }
 }
 
-/// ## What it does
-/// Checks for a related field declared with `store=True`.
-///
-/// ## Why is this bad?
-/// A related field over many2one hops filters, groups, sorts and aggregates
-/// through the join; a stored copy is a second column kept in sync on every
-/// write of the source. A copy that carries a composite index or a `UNIQUE`
-/// stays, with a `noqa` naming what needs the column.
-///
-/// `Binary` and `Image` fields are not reported: `Image(related="image_1920",
-/// max_width=128, store=True)` stores a resize, not a copy.
+#[doc = r#"## What it does
+Checks for a related field declared with `store=True`.
+
+## Why is this bad?
+A related field over many2one hops filters, groups, sorts and aggregates
+through the join; a stored copy is a second column kept in sync on every
+write of the source. A copy that carries a composite index or a `UNIQUE`
+stays, with a `noqa` naming what needs the column.
+
+`Binary` and `Image` fields are not reported: `Image(related="image_1920",
+max_width=128, store=True)` stores a resize, not a copy."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Performance)]
 pub(crate) struct StoredRelated {
@@ -264,8 +264,6 @@ const HOOK_PREFIXES: [(&str, &str); 9] = [
     ("aggregate_sql", "_aggregate_sql_"),
 ];
 
-/// Calls whose value is meant per record, so `default=` wants the callable, not
-/// what it returned once at import.
 const CALLED_ONCE_AT_IMPORT: &[&str] = &[
     "today",
     "now",
@@ -284,9 +282,6 @@ const CALLED_ONCE_AT_IMPORT: &[&str] = &[
     "_",
 ];
 
-/// The order a declaration's keywords are read in. An attribute the table does
-/// not know sorts alphabetically before the tail: `write_groups`, `groups`,
-/// `help`.
 const FIELD_ATTRIBUTE_ORDER: &[&str] = &[
     "comodel_name",
     "inverse_name",
@@ -365,8 +360,6 @@ const FIELD_ATTRIBUTE_ORDER: &[&str] = &[
 ];
 const TAIL: &[&str] = &["write_groups", "groups", "help"];
 
-/// The positional parameters of each field class's `__init__`, in order; every
-/// other class takes the label first.
 fn positional_names(kind: &str) -> &'static [&'static str] {
     match kind {
         "Many2one" => &["comodel_name", "string"],
@@ -408,7 +401,6 @@ fn canonical_order<'a>(names: &[&'a str]) -> Vec<&'a str> {
     known.into_iter().chain(unknown).chain(tail).collect()
 }
 
-/// The keywords of a call as a dict reads them: the last of a repeated name wins.
 fn keyword<'a>(call: &'a ast::ExprCall, name: &str) -> Option<&'a Expr> {
     call.arguments
         .keywords
@@ -425,8 +417,6 @@ fn constant_str(expr: Option<&Expr>) -> Option<&str> {
     }
 }
 
-/// Whether the expression is a constant Python reads as false: `False`, `None`,
-/// a zero, an empty string or bytes.
 fn is_falsy_constant(expr: &Expr) -> bool {
     match expr {
         Expr::BooleanLiteral(boolean) => !boolean.value,
@@ -446,8 +436,6 @@ fn truthy(call: &ast::ExprCall, name: &str) -> bool {
     keyword(call, name).is_some_and(|value| !is_falsy_constant(value))
 }
 
-/// The names a class-body statement binds: every plain-name target of an
-/// assignment, or the target of an annotated assignment with a value.
 fn bound_names(statement: &Stmt) -> Option<(Vec<&str>, &Expr)> {
     match statement {
         Stmt::Assign(ast::StmtAssign { targets, value, .. }) => Some((
@@ -539,7 +527,6 @@ fn check_selection(checker: &Checker, name: &str, call: &ast::ExprCall) {
     }
 }
 
-/// The ORM's expander for every group of a comodel, shared by many fields.
 const ORM_GROUP_EXPAND: &str = "_read_group_expand_full";
 
 fn check_hooks(checker: &Checker, name: &str, call: &ast::ExprCall) {
@@ -686,7 +673,6 @@ fn check_stored_related(checker: &Checker, name: &str, call: &ast::ExprCall) {
     }
 }
 
-/// E8521, E8522, E8523, E8524, E8525, E8526, E8527, E8529
 pub(crate) fn field_declaration(checker: &Checker, class: &ast::StmtClassDef) {
     if is_test_path(checker.path()) {
         return;

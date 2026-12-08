@@ -9,44 +9,44 @@ use crate::codes::Category;
 
 use crate::rules::flake8_pytest_style::helpers::is_empty_or_null_string;
 
-/// ## What it does
-/// Checks for `pytest.fail` calls without a message.
-///
-/// ## Why is this bad?
-/// `pytest.fail` calls without a message make it harder to understand and debug test failures.
-///
-/// ## Example
-/// ```python
-/// import pytest
-///
-///
-/// def test_foo():
-///     pytest.fail()
-///
-///
-/// def test_bar():
-///     pytest.fail("")
-///
-///
-/// def test_baz():
-///     pytest.fail(reason="")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import pytest
-///
-///
-/// def test_foo():
-///     pytest.fail("...")
-///
-///
-/// def test_bar():
-///     pytest.fail(reason="...")
-/// ```
-///
-/// ## References
-/// - [`pytest` documentation: `pytest.fail`](https://docs.pytest.org/en/latest/reference/reference.html#pytest-fail)
+#[doc = r#"## What it does
+Checks for `pytest.fail` calls without a message.
+
+## Why is this bad?
+`pytest.fail` calls without a message make it harder to understand and debug test failures.
+
+## Example
+```python
+import pytest
+
+
+def test_foo():
+    pytest.fail()
+
+
+def test_bar():
+    pytest.fail("")
+
+
+def test_baz():
+    pytest.fail(reason="")
+```
+
+Use instead:
+```python
+import pytest
+
+
+def test_foo():
+    pytest.fail("...")
+
+
+def test_bar():
+    pytest.fail(reason="...")
+```
+
+## References
+- [`pytest` documentation: `pytest.fail`](https://docs.pytest.org/en/latest/reference/reference.html#pytest-fail)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.208", category = Category::Pedantic)]
 pub(crate) struct PytestFailWithoutMessage;
@@ -58,7 +58,6 @@ impl Violation for PytestFailWithoutMessage {
     }
 }
 
-/// PT016
 pub(crate) fn fail_call(checker: &Checker, call: &ast::ExprCall, qualified_name: &QualifiedName) {
     if matches!(qualified_name.segments(), ["pytest", "fail"]) {
         if call

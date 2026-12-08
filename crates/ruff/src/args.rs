@@ -36,20 +36,20 @@ use ruff_workspace::resolver::ConfigurationTransformer;
 use rustc_hash::FxHashMap;
 use toml;
 
-/// All configuration options that can be passed "globally",
-/// i.e., can be passed to all subcommands
+#[doc = " All configuration options that can be passed \"globally\","]
+#[doc = " i.e., can be passed to all subcommands"]
 #[derive(Debug, Default, Clone, clap::Args)]
 pub struct GlobalConfigArgs {
     #[clap(flatten)]
     log_level_args: LogLevelArgs,
-    /// Either a path to a TOML configuration file (`pyproject.toml` or `ruff.toml`),
-    /// or a TOML `<KEY> = <VALUE>` pair
-    /// (such as you might find in a `ruff.toml` configuration file)
-    /// overriding a specific configuration option
-    /// (e.g., `--config "line-length = 100"` or `--config "format.quote-style = 'single'"`).
-    /// Overrides of individual settings using this option always take precedence
-    /// over all configuration files, including configuration files that were also
-    /// specified using `--config`.
+    #[doc = " Either a path to a TOML configuration file (`pyproject.toml` or `ruff.toml`),"]
+    #[doc = " or a TOML `<KEY> = <VALUE>` pair"]
+    #[doc = " (such as you might find in a `ruff.toml` configuration file)"]
+    #[doc = " overriding a specific configuration option"]
+    #[doc = " (e.g., `--config \"line-length = 100\"` or `--config \"format.quote-style = 'single'\"`)."]
+    #[doc = " Overrides of individual settings using this option always take precedence"]
+    #[doc = " over all configuration files, including configuration files that were also"]
+    #[doc = " specified using `--config`."]
     #[arg(
         long,
         action = clap::ArgAction::Append,
@@ -59,11 +59,11 @@ pub struct GlobalConfigArgs {
         help_heading = "Global options",
     )]
     config: Vec<SingleConfigArgument>,
-    /// Ignore all configuration files.
+    #[doc = " Ignore all configuration files."]
     #[arg(long, help_heading = "Global options", global = true)]
     isolated: bool,
 
-    /// Control when colored output is used.
+    #[doc = " Control when colored output is used."]
     #[arg(
         long,
         value_name = "WHEN",
@@ -109,54 +109,54 @@ pub struct Args {
 #[expect(clippy::large_enum_variant)]
 #[derive(Debug, clap::Subcommand)]
 pub enum Command {
-    /// Run Ruff on the given files or directories.
+    #[doc = " Run Ruff on the given files or directories."]
     Check(CheckCommand),
-    /// Explain a rule (or all rules).
+    #[doc = " Explain a rule (or all rules)."]
     #[command(group = clap::ArgGroup::new("selector").multiple(false).required(true))]
     Rule {
-        /// Rule to explain
+        #[doc = " Rule to explain"]
         #[arg(value_parser=RuleParser, group = "selector", hide_possible_values = true)]
         rule: Option<Rule>,
 
-        /// Explain all rules
+        #[doc = " Explain all rules"]
         #[arg(long, conflicts_with = "rule", group = "selector")]
         all: bool,
 
-        /// Output format
+        #[doc = " Output format"]
         #[arg(long, value_enum, default_value = "text")]
         output_format: HelpFormat,
     },
-    /// List or describe the available configuration options.
+    #[doc = " List or describe the available configuration options."]
     Config {
-        /// Config key to show
+        #[doc = " Config key to show"]
         #[arg(
             value_parser = OptionStringParser,
             hide_possible_values = true
         )]
         option: Option<OptionString>,
-        /// Output format
+        #[doc = " Output format"]
         #[arg(long, value_enum, default_value = "text")]
         output_format: HelpFormat,
     },
-    /// List all supported upstream linters.
+    #[doc = " List all supported upstream linters."]
     Linter {
-        /// Output format
+        #[doc = " Output format"]
         #[arg(long, value_enum, default_value = "text")]
         output_format: HelpFormat,
     },
-    /// Clear any caches in the current directory and any subdirectories.
+    #[doc = " Clear any caches in the current directory and any subdirectories."]
     Clean,
-    /// Generate shell completion.
+    #[doc = " Generate shell completion."]
     #[clap(hide = true)]
     GenerateShellCompletion { shell: clap_complete_command::Shell },
-    /// Run the Ruff formatter on the given files or directories.
+    #[doc = " Run the Ruff formatter on the given files or directories."]
     Format(FormatCommand),
-    /// Run the language server.
+    #[doc = " Run the language server."]
     Server(ServerCommand),
-    /// Run analysis over Python source code.
+    #[doc = " Run analysis over Python source code."]
     #[clap(subcommand)]
     Analyze(AnalyzeCommand),
-    /// Display Ruff's version
+    #[doc = " Display Ruff's version"]
     Version {
         #[arg(long, value_enum, default_value = "text")]
         output_format: HelpFormat,
@@ -165,40 +165,40 @@ pub enum Command {
 
 #[derive(Debug, Subcommand)]
 pub enum AnalyzeCommand {
-    /// Generate a map of Python file dependencies or dependents.
+    #[doc = " Generate a map of Python file dependencies or dependents."]
     Graph(AnalyzeGraphCommand),
 }
 
 #[derive(Clone, Debug, clap::Parser)]
 #[expect(clippy::struct_excessive_bools)]
 pub struct AnalyzeGraphCommand {
-    /// List of files or directories to include.
+    #[doc = " List of files or directories to include."]
     #[clap(help = "List of files or directories to include [default: .]")]
     files: Vec<PathBuf>,
-    /// The direction of the import map. By default, generates a dependency map, i.e., a map from
-    /// file to files that it depends on. Use `--direction dependents` to generate a map from file
-    /// to files that depend on it.
+    #[doc = " The direction of the import map. By default, generates a dependency map, i.e., a map from"]
+    #[doc = " file to files that it depends on. Use `--direction dependents` to generate a map from file"]
+    #[doc = " to files that depend on it."]
     #[clap(long, value_enum, default_value_t)]
     direction: Direction,
-    /// Attempt to detect imports from string literals.
+    #[doc = " Attempt to detect imports from string literals."]
     #[clap(long)]
     detect_string_imports: bool,
-    /// The minimum number of dots in a string import to consider it a valid import.
+    #[doc = " The minimum number of dots in a string import to consider it a valid import."]
     #[clap(long)]
     min_dots: Option<usize>,
-    /// Enable preview mode. Use `--no-preview` to disable.
+    #[doc = " Enable preview mode. Use `--no-preview` to disable."]
     #[arg(long, overrides_with("no_preview"))]
     preview: bool,
     #[clap(long, overrides_with("preview"), hide = true)]
     no_preview: bool,
-    /// The minimum Python version that should be supported.
+    #[doc = " The minimum Python version that should be supported."]
     #[arg(long, value_enum)]
     target_version: Option<PythonVersion>,
-    /// Path to a virtual environment to use for resolving additional dependencies
+    #[doc = " Path to a virtual environment to use for resolving additional dependencies"]
     #[arg(long)]
     python: Option<PathBuf>,
-    /// Include imports that are only used for type checking (i.e., imports within `if TYPE_CHECKING:` blocks).
-    /// Use `--no-type-checking-imports` to exclude imports that are only used for type checking.
+    #[doc = " Include imports that are only used for type checking (i.e., imports within `if TYPE_CHECKING:` blocks)."]
+    #[doc = " Use `--no-type-checking-imports` to exclude imports that are only used for type checking."]
     #[arg(long, overrides_with("no_type_checking_imports"))]
     type_checking_imports: bool,
     #[arg(long, overrides_with("type_checking_imports"), hide = true)]
@@ -208,62 +208,62 @@ pub struct AnalyzeGraphCommand {
 #[derive(Clone, Debug, clap::Parser)]
 #[expect(clippy::struct_excessive_bools)]
 pub struct CheckCommand {
-    /// List of files or directories to check.
+    #[doc = " List of files or directories to check."]
     #[clap(help = "List of files or directories to check, or `-` to read from stdin [default: .]")]
     files: Vec<PathBuf>,
-    /// Apply fixes to resolve lint violations.
-    /// Use `--no-fix` to disable or `--unsafe-fixes` to include unsafe fixes.
+    #[doc = " Apply fixes to resolve lint violations."]
+    #[doc = " Use `--no-fix` to disable or `--unsafe-fixes` to include unsafe fixes."]
     #[arg(long, overrides_with("no_fix"))]
     fix: bool,
     #[clap(long, overrides_with("fix"), hide = true)]
     no_fix: bool,
-    /// Include fixes that may not retain the original intent of the code.
-    /// Use `--no-unsafe-fixes` to disable.
+    #[doc = " Include fixes that may not retain the original intent of the code."]
+    #[doc = " Use `--no-unsafe-fixes` to disable."]
     #[arg(long, overrides_with("no_unsafe_fixes"))]
     unsafe_fixes: bool,
     #[arg(long, overrides_with("unsafe_fixes"), hide = true)]
     no_unsafe_fixes: bool,
-    /// Show an enumeration of all fixed lint violations.
-    /// Use `--no-show-fixes` to disable.
+    #[doc = " Show an enumeration of all fixed lint violations."]
+    #[doc = " Use `--no-show-fixes` to disable."]
     #[arg(long, overrides_with("no_show_fixes"))]
     show_fixes: bool,
     #[clap(long, overrides_with("show_fixes"), hide = true)]
     no_show_fixes: bool,
-    /// Avoid writing any fixed files back; instead, output a diff for each changed file to stdout, and exit 0 if there are no diffs.
-    /// Implies `--fix-only`.
+    #[doc = " Avoid writing any fixed files back; instead, output a diff for each changed file to stdout, and exit 0 if there are no diffs."]
+    #[doc = " Implies `--fix-only`."]
     #[arg(long, conflicts_with = "show_fixes")]
     diff: bool,
-    /// Run in watch mode by re-running whenever files change.
+    #[doc = " Run in watch mode by re-running whenever files change."]
     #[arg(short, long)]
     watch: bool,
-    /// Apply fixes to resolve lint violations, but don't report on, or exit non-zero for, leftover violations. Implies `--fix`.
-    /// Use `--no-fix-only` to disable or `--unsafe-fixes` to include unsafe fixes.
+    #[doc = " Apply fixes to resolve lint violations, but don't report on, or exit non-zero for, leftover violations. Implies `--fix`."]
+    #[doc = " Use `--no-fix-only` to disable or `--unsafe-fixes` to include unsafe fixes."]
     #[arg(long, overrides_with("no_fix_only"))]
     fix_only: bool,
     #[clap(long, overrides_with("fix_only"), hide = true)]
     no_fix_only: bool,
-    /// Ignore any `# noqa` comments.
+    #[doc = " Ignore any `# noqa` comments."]
     #[arg(long)]
     ignore_noqa: bool,
 
-    /// Output serialization format for violations.
-    /// The default serialization format is "full".
+    #[doc = " Output serialization format for violations."]
+    #[doc = " The default serialization format is \"full\"."]
     #[arg(long, value_enum, env = "RUFF_OUTPUT_FORMAT")]
     output_format: Option<OutputFormat>,
 
-    /// Specify file to write the linter output to (default: stdout).
+    #[doc = " Specify file to write the linter output to (default: stdout)."]
     #[arg(short, long, env = "RUFF_OUTPUT_FILE")]
     output_file: Option<PathBuf>,
-    /// The minimum Python version that should be supported.
+    #[doc = " The minimum Python version that should be supported."]
     #[arg(long, value_enum)]
     target_version: Option<PythonVersion>,
-    /// Enable preview mode; checks will include unstable rules and fixes.
-    /// Use `--no-preview` to disable.
+    #[doc = " Enable preview mode; checks will include unstable rules and fixes."]
+    #[doc = " Use `--no-preview` to disable."]
     #[arg(long, overrides_with("no_preview"))]
     preview: bool,
     #[clap(long, overrides_with("preview"), hide = true)]
     no_preview: bool,
-    /// Comma-separated list of rule codes to enable (or ALL, to enable all rules).
+    #[doc = " Comma-separated list of rule codes to enable (or ALL, to enable all rules)."]
     #[arg(
         long,
         value_delimiter = ',',
@@ -273,7 +273,7 @@ pub struct CheckCommand {
         hide_possible_values = true
     )]
     select: Option<Vec<UnresolvedRuleSelector>>,
-    /// Comma-separated list of rule codes to disable.
+    #[doc = " Comma-separated list of rule codes to disable."]
     #[arg(
         long,
         value_delimiter = ',',
@@ -283,7 +283,7 @@ pub struct CheckCommand {
         hide_possible_values = true
     )]
     ignore: Option<Vec<UnresolvedRuleSelector>>,
-    /// Like --select, but adds additional rule codes on top of those already specified.
+    #[doc = " Like --select, but adds additional rule codes on top of those already specified."]
     #[arg(
         long,
         value_delimiter = ',',
@@ -293,7 +293,7 @@ pub struct CheckCommand {
         hide_possible_values = true
     )]
     extend_select: Option<Vec<UnresolvedRuleSelector>>,
-    /// Like --ignore. (Deprecated: You can just use --ignore instead.)
+    #[doc = " Like --ignore. (Deprecated: You can just use --ignore instead.)"]
     #[arg(
         long,
         value_delimiter = ',',
@@ -303,13 +303,13 @@ pub struct CheckCommand {
         hide = true
     )]
     extend_ignore: Option<Vec<UnresolvedRuleSelector>>,
-    /// List of mappings from file pattern to code to exclude.
+    #[doc = " List of mappings from file pattern to code to exclude."]
     #[arg(long, value_delimiter = ',', help_heading = "Rule selection")]
     per_file_ignores: Option<Vec<PatternPrefixPair>>,
-    /// Like `--per-file-ignores`, but adds additional ignores on top of those already specified.
+    #[doc = " Like `--per-file-ignores`, but adds additional ignores on top of those already specified."]
     #[arg(long, value_delimiter = ',', help_heading = "Rule selection")]
     extend_per_file_ignores: Option<Vec<PatternPrefixPair>>,
-    /// List of paths, used to omit files and/or directories from analysis.
+    #[doc = " List of paths, used to omit files and/or directories from analysis."]
     #[arg(
         long,
         value_delimiter = ',',
@@ -317,7 +317,7 @@ pub struct CheckCommand {
         help_heading = "File selection"
     )]
     exclude: Option<Vec<FilePattern>>,
-    /// Like --exclude, but adds additional files and directories on top of those already excluded.
+    #[doc = " Like --exclude, but adds additional files and directories on top of those already excluded."]
     #[arg(
         long,
         value_delimiter = ',',
@@ -325,7 +325,7 @@ pub struct CheckCommand {
         help_heading = "File selection"
     )]
     extend_exclude: Option<Vec<FilePattern>>,
-    /// List of rule codes to treat as eligible for fix. Only applicable when fix itself is enabled (e.g., via `--fix`).
+    #[doc = " List of rule codes to treat as eligible for fix. Only applicable when fix itself is enabled (e.g., via `--fix`)."]
     #[arg(
         long,
         value_delimiter = ',',
@@ -335,7 +335,7 @@ pub struct CheckCommand {
         hide_possible_values = true
     )]
     fixable: Option<Vec<UnresolvedRuleSelector>>,
-    /// List of rule codes to treat as ineligible for fix. Only applicable when fix itself is enabled (e.g., via `--fix`).
+    #[doc = " List of rule codes to treat as ineligible for fix. Only applicable when fix itself is enabled (e.g., via `--fix`)."]
     #[arg(
         long,
         value_delimiter = ',',
@@ -345,7 +345,7 @@ pub struct CheckCommand {
         hide_possible_values = true
     )]
     unfixable: Option<Vec<UnresolvedRuleSelector>>,
-    /// Like --fixable, but adds additional rule codes on top of those already specified.
+    #[doc = " Like --fixable, but adds additional rule codes on top of those already specified."]
     #[arg(
         long,
         value_delimiter = ',',
@@ -355,7 +355,7 @@ pub struct CheckCommand {
         hide_possible_values = true
     )]
     extend_fixable: Option<Vec<UnresolvedRuleSelector>>,
-    /// Like --unfixable. (Deprecated: You can just use --unfixable instead.)
+    #[doc = " Like --unfixable. (Deprecated: You can just use --unfixable instead.)"]
     #[arg(
         long,
         value_delimiter = ',',
@@ -365,8 +365,8 @@ pub struct CheckCommand {
         hide = true
     )]
     extend_unfixable: Option<Vec<UnresolvedRuleSelector>>,
-    /// Respect file exclusions via `.gitignore` and other standard ignore files.
-    /// Use `--no-respect-gitignore` to disable.
+    #[doc = " Respect file exclusions via `.gitignore` and other standard ignore files."]
+    #[doc = " Use `--no-respect-gitignore` to disable."]
     #[arg(
         long,
         overrides_with("no_respect_gitignore"),
@@ -375,8 +375,8 @@ pub struct CheckCommand {
     respect_gitignore: bool,
     #[clap(long, overrides_with("respect_gitignore"), hide = true)]
     no_respect_gitignore: bool,
-    /// Enforce exclusions, even for paths passed to Ruff directly on the command-line.
-    /// Use `--no-force-exclude` to disable.
+    #[doc = " Enforce exclusions, even for paths passed to Ruff directly on the command-line."]
+    #[doc = " Use `--no-force-exclude` to disable."]
     #[arg(
         long,
         overrides_with("no_force_exclude"),
@@ -385,26 +385,26 @@ pub struct CheckCommand {
     force_exclude: bool,
     #[clap(long, overrides_with("force_exclude"), hide = true)]
     no_force_exclude: bool,
-    /// Set the line-length for length-associated rules and automatic formatting.
+    #[doc = " Set the line-length for length-associated rules and automatic formatting."]
     #[arg(long, help_heading = "Rule configuration", hide = true)]
     line_length: Option<LineLength>,
-    /// Regular expression matching the name of dummy variables.
+    #[doc = " Regular expression matching the name of dummy variables."]
     #[arg(long, help_heading = "Rule configuration", hide = true)]
     dummy_variable_rgx: Option<Regex>,
-    /// Disable cache reads.
+    #[doc = " Disable cache reads."]
     #[arg(short, long, env = "RUFF_NO_CACHE", help_heading = "Miscellaneous")]
     no_cache: bool,
-    /// Path to the cache directory.
+    #[doc = " Path to the cache directory."]
     #[arg(long, env = "RUFF_CACHE_DIR", help_heading = "Miscellaneous")]
     cache_dir: Option<PathBuf>,
-    /// The name of the file when passing it through stdin.
+    #[doc = " The name of the file when passing it through stdin."]
     #[arg(long, help_heading = "Miscellaneous")]
     stdin_filename: Option<PathBuf>,
-    /// List of mappings from file extension to language (one of `python`, `ipynb`, `pyi`). For
-    /// example, to treat `.ipy` files as IPython notebooks, use `--extension ipy:ipynb`.
+    #[doc = " List of mappings from file extension to language (one of `python`, `ipynb`, `pyi`). For"]
+    #[doc = " example, to treat `.ipy` files as IPython notebooks, use `--extension ipy:ipynb`."]
     #[arg(long, value_delimiter = ',')]
     extension: Option<Vec<ExtensionPair>>,
-    /// Exit with status code "0", even upon detecting lint violations.
+    #[doc = " Exit with status code \"0\", even upon detecting lint violations."]
     #[arg(
         short,
         long,
@@ -412,18 +412,18 @@ pub struct CheckCommand {
         conflicts_with = "exit_non_zero_on_fix"
     )]
     exit_zero: bool,
-    /// Exit with a non-zero status code if any files were modified via fix, even if no lint violations remain.
+    #[doc = " Exit with a non-zero status code if any files were modified via fix, even if no lint violations remain."]
     #[arg(long, help_heading = "Miscellaneous", conflicts_with = "exit_zero")]
     exit_non_zero_on_fix: bool,
-    /// Show counts for every rule with at least one violation.
+    #[doc = " Show counts for every rule with at least one violation."]
     #[arg(
         long,
         conflicts_with = "diff",
         conflicts_with = "watch",
     )]
     statistics: bool,
-    /// Enable automatic additions of `noqa` directives to failing lines.
-    /// Optionally provide a reason to append after the codes.
+    #[doc = " Enable automatic additions of `noqa` directives to failing lines."]
+    #[doc = " Optionally provide a reason to append after the codes."]
     #[arg(
         long,
         value_name = "REASON",
@@ -441,9 +441,9 @@ pub struct CheckCommand {
         conflicts_with = "diff",
     )]
     add_noqa: Option<String>,
-    /// Enable automatic additions of `ruff: ignore` comments to failing lines.
-    /// Optionally provide a reason to append after the codes.
-    /// In preview, add suppression comments with rule names instead.
+    #[doc = " Enable automatic additions of `ruff: ignore` comments to failing lines."]
+    #[doc = " Optionally provide a reason to append after the codes."]
+    #[doc = " In preview, add suppression comments with rule names instead."]
     #[arg(
         long,
         value_name = "REASON",
@@ -461,7 +461,7 @@ pub struct CheckCommand {
         conflicts_with = "diff",
     )]
     add_ignore: Option<String>,
-    /// See the files Ruff will be run against with the current settings.
+    #[doc = " See the files Ruff will be run against with the current settings."]
     #[arg(
         long,
         conflicts_with = "add_noqa",
@@ -472,7 +472,7 @@ pub struct CheckCommand {
         conflicts_with = "watch",
     )]
     show_files: bool,
-    /// See the settings Ruff will use to lint a given Python file.
+    #[doc = " See the settings Ruff will use to lint a given Python file."]
     #[arg(
         long,
         conflicts_with = "add_noqa",
@@ -488,29 +488,29 @@ pub struct CheckCommand {
 #[derive(Clone, Debug, clap::Parser)]
 #[expect(clippy::struct_excessive_bools)]
 pub struct FormatCommand {
-    /// List of files or directories to format.
+    #[doc = " List of files or directories to format."]
     #[clap(
         help = "List of files or directories to format, or `-` to read from stdin [default: .]"
     )]
     files: Vec<PathBuf>,
-    /// Avoid writing any formatted files back; instead, exit with a non-zero status code if any
-    /// files would have been modified, and zero otherwise.
+    #[doc = " Avoid writing any formatted files back; instead, exit with a non-zero status code if any"]
+    #[doc = " files would have been modified, and zero otherwise."]
     #[arg(long)]
     check: bool,
-    /// Avoid writing any formatted files back; instead, exit with a non-zero status code and the
-    /// difference between the current file and how the formatted file would look like.
+    #[doc = " Avoid writing any formatted files back; instead, exit with a non-zero status code and the"]
+    #[doc = " difference between the current file and how the formatted file would look like."]
     #[arg(long)]
     diff: bool,
 
-    /// Disable cache reads.
+    #[doc = " Disable cache reads."]
     #[arg(short, long, env = "RUFF_NO_CACHE", help_heading = "Miscellaneous")]
     no_cache: bool,
-    /// Path to the cache directory.
+    #[doc = " Path to the cache directory."]
     #[arg(long, env = "RUFF_CACHE_DIR", help_heading = "Miscellaneous")]
     cache_dir: Option<PathBuf>,
 
-    /// Respect file exclusions via `.gitignore` and other standard ignore files.
-    /// Use `--no-respect-gitignore` to disable.
+    #[doc = " Respect file exclusions via `.gitignore` and other standard ignore files."]
+    #[doc = " Use `--no-respect-gitignore` to disable."]
     #[arg(
         long,
         overrides_with("no_respect_gitignore"),
@@ -519,7 +519,7 @@ pub struct FormatCommand {
     respect_gitignore: bool,
     #[clap(long, overrides_with("respect_gitignore"), hide = true)]
     no_respect_gitignore: bool,
-    /// List of paths, used to omit files and/or directories from analysis.
+    #[doc = " List of paths, used to omit files and/or directories from analysis."]
     #[arg(
         long,
         value_delimiter = ',',
@@ -527,7 +527,7 @@ pub struct FormatCommand {
         help_heading = "File selection"
     )]
     exclude: Option<Vec<FilePattern>>,
-    /// Like --exclude, but adds additional files and directories on top of those already excluded.
+    #[doc = " Like --exclude, but adds additional files and directories on top of those already excluded."]
     #[arg(
         long,
         value_delimiter = ',',
@@ -536,8 +536,8 @@ pub struct FormatCommand {
     )]
     pub extend_exclude: Option<Vec<FilePattern>>,
 
-    /// Enforce exclusions, even for paths passed to Ruff directly on the command-line.
-    /// Use `--no-force-exclude` to disable.
+    #[doc = " Enforce exclusions, even for paths passed to Ruff directly on the command-line."]
+    #[doc = " Use `--no-force-exclude` to disable."]
     #[arg(
         long,
         overrides_with("no_force_exclude"),
@@ -546,61 +546,61 @@ pub struct FormatCommand {
     force_exclude: bool,
     #[clap(long, overrides_with("force_exclude"), hide = true)]
     no_force_exclude: bool,
-    /// Set the line-length.
+    #[doc = " Set the line-length."]
     #[arg(long, help_heading = "Format configuration")]
     line_length: Option<LineLength>,
-    /// The name of the file when passing it through stdin.
+    #[doc = " The name of the file when passing it through stdin."]
     #[arg(long, help_heading = "Miscellaneous")]
     stdin_filename: Option<PathBuf>,
-    /// List of mappings from file extension to language (one of `python`, `ipynb`, `pyi`). For
-    /// example, to treat `.ipy` files as IPython notebooks, use `--extension ipy:ipynb`.
+    #[doc = " List of mappings from file extension to language (one of `python`, `ipynb`, `pyi`). For"]
+    #[doc = " example, to treat `.ipy` files as IPython notebooks, use `--extension ipy:ipynb`."]
     #[arg(long, value_delimiter = ',')]
     extension: Option<Vec<ExtensionPair>>,
-    /// The minimum Python version that should be supported.
+    #[doc = " The minimum Python version that should be supported."]
     #[arg(long, value_enum)]
     target_version: Option<PythonVersion>,
-    /// Enable preview mode; enables unstable formatting.
-    /// Use `--no-preview` to disable.
+    #[doc = " Enable preview mode; enables unstable formatting."]
+    #[doc = " Use `--no-preview` to disable."]
     #[arg(long, overrides_with("no_preview"))]
     preview: bool,
     #[clap(long, overrides_with("preview"), hide = true)]
     no_preview: bool,
 
-    /// When specified, Ruff will try to only format the code in the given range.
-    /// It might be necessary to extend the start backwards or the end forwards, to fully enclose a logical line.
-    /// The `<RANGE>` uses the format `<start_line>:<start_column>-<end_line>:<end_column>`.
-    ///
-    /// - The line and column numbers are 1 based.
-    /// - The column specifies the nth-unicode codepoint on that line.
-    /// - The end offset is exclusive.
-    /// - The column numbers are optional. You can write `--range=1-2` instead of `--range=1:1-2:1`.
-    /// - The end position is optional. You can write `--range=2` to format the entire document starting from the second line.
-    /// - The start position is optional. You can write `--range=-3` to format the first three lines of the document.
-    ///
-    /// The option can only be used when formatting a single file. Range formatting of notebooks is unsupported.
+    #[doc = " When specified, Ruff will try to only format the code in the given range."]
+    #[doc = " It might be necessary to extend the start backwards or the end forwards, to fully enclose a logical line."]
+    #[doc = " The `<RANGE>` uses the format `<start_line>:<start_column>-<end_line>:<end_column>`."]
+    #[doc = ""]
+    #[doc = " - The line and column numbers are 1 based."]
+    #[doc = " - The column specifies the nth-unicode codepoint on that line."]
+    #[doc = " - The end offset is exclusive."]
+    #[doc = " - The column numbers are optional. You can write `--range=1-2` instead of `--range=1:1-2:1`."]
+    #[doc = " - The end position is optional. You can write `--range=2` to format the entire document starting from the second line."]
+    #[doc = " - The start position is optional. You can write `--range=-3` to format the first three lines of the document."]
+    #[doc = ""]
+    #[doc = " The option can only be used when formatting a single file. Range formatting of notebooks is unsupported."]
     #[clap(long, help_heading = "Editor options", verbatim_doc_comment)]
     range: Option<FormatRange>,
 
-    /// Exit with a non-zero status code if any files were modified via format, even if all files were formatted successfully.
+    #[doc = " Exit with a non-zero status code if any files were modified via format, even if all files were formatted successfully."]
     #[arg(long, help_heading = "Miscellaneous", alias = "exit-non-zero-on-fix")]
     exit_non_zero_on_format: bool,
 
-    /// Output serialization format for violations, when used with `--check`.
-    /// The default serialization format is "full".
+    #[doc = " Output serialization format for violations, when used with `--check`."]
+    #[doc = " The default serialization format is \"full\"."]
     #[arg(long, value_enum, env = "RUFF_OUTPUT_FORMAT")]
     output_format: Option<OutputFormat>,
 }
 
 #[derive(Copy, Clone, Debug, clap::Parser)]
 pub struct ServerCommand {
-    /// Treat all workspaces as untrusted, disabling the uv formatter backend.
+    #[doc = " Treat all workspaces as untrusted, disabling the uv formatter backend."]
     #[arg(long)]
     untrusted_workspace: bool,
 
-    /// Enable preview mode. Use `--no-preview` to disable.
-    ///
-    /// This enables unstable server features and turns on the preview mode for the linter
-    /// and the formatter.
+    #[doc = " Enable preview mode. Use `--no-preview` to disable."]
+    #[doc = ""]
+    #[doc = " This enables unstable server features and turns on the preview mode for the linter"]
+    #[doc = " and the formatter."]
     #[arg(long, overrides_with("no_preview"))]
     preview: bool,
     #[clap(long, overrides_with("preview"), hide = true)]
@@ -630,7 +630,7 @@ pub enum HelpFormat {
 #[expect(clippy::module_name_repetitions)]
 #[derive(Debug, Default, Clone, clap::Args)]
 pub struct LogLevelArgs {
-    /// Enable verbose logging.
+    #[doc = " Enable verbose logging."]
     #[arg(
         short,
         long,
@@ -639,7 +639,7 @@ pub struct LogLevelArgs {
         help_heading = "Log levels"
     )]
     verbose: bool,
-    /// Print diagnostics, but nothing else.
+    #[doc = " Print diagnostics, but nothing else."]
     #[arg(
         short,
         long,
@@ -648,7 +648,7 @@ pub struct LogLevelArgs {
         help_heading = "Log levels"
     )]
     quiet: bool,
-    /// Disable all logging (but still exit with status code "1" upon detecting diagnostics).
+    #[doc = " Disable all logging (but still exit with status code \"1\" upon detecting diagnostics)."]
     #[arg(
         short,
         long,
@@ -673,24 +673,12 @@ impl From<&LogLevelArgs> for LogLevel {
     }
 }
 
-/// Configuration-related arguments passed via the CLI.
 #[derive(Default)]
 pub struct ConfigArguments {
-    /// Whether the user specified --isolated on the command line
     pub(crate) isolated: bool,
-    /// The logging level to be used, derived from command-line arguments passed
     pub(crate) log_level: LogLevel,
-    /// Path to a pyproject.toml or ruff.toml configuration file (etc.).
-    /// Either 0 or 1 configuration file paths may be provided on the command line.
     config_file: Option<PathBuf>,
-    /// Overrides provided via the `--config "KEY=VALUE"` option.
-    /// An arbitrary number of these overrides may be provided on the command line.
-    /// These overrides take precedence over all configuration files,
-    /// even configuration files that were also specified using `--config`.
     overrides: Configuration,
-    /// Overrides provided via dedicated flags such as `--line-length` etc.
-    /// These overrides take precedence over all configuration files,
-    /// and also over all overrides specified using any `--config "KEY=VALUE"` flags.
     per_flag_overrides: ExplicitConfigOverrides,
 }
 
@@ -764,8 +752,6 @@ impl ConfigurationTransformer for ConfigArguments {
 }
 
 impl CheckCommand {
-    /// Partition the CLI into command-line arguments and configuration
-    /// overrides.
     pub(crate) fn partition(
         self,
         global_options: GlobalConfigArgs,
@@ -823,8 +809,6 @@ impl CheckCommand {
 }
 
 impl FormatCommand {
-    /// Partition the CLI into command-line arguments and configuration
-    /// overrides.
     pub fn partition(
         self,
         global_options: GlobalConfigArgs,
@@ -859,8 +843,6 @@ impl FormatCommand {
 }
 
 impl AnalyzeGraphCommand {
-    /// Partition the CLI into command-line arguments and configuration
-    /// overrides.
     pub(crate) fn partition(
         self,
         global_options: GlobalConfigArgs,
@@ -901,22 +883,10 @@ fn resolve_bool_arg(yes: bool, no: bool) -> Option<bool> {
     }
 }
 
-/// Enumeration of various ways in which a --config CLI flag
-/// could be invalid
 #[derive(Debug)]
 enum InvalidConfigFlagReason {
     InvalidToml(toml::de::Error),
-    /// It was valid TOML, but not a valid ruff config file.
-    /// E.g. the user tried to select a rule that doesn't exist,
-    /// or tried to enable a setting that doesn't exist
     ValidTomlButInvalidRuffSchema(toml::de::Error),
-    /// It was a valid ruff config file, but the user tried to pass a
-    /// value for `extend` as part of the config override.
-    /// `extend` is special, because it affects which config files we look at
-    /// in the first place. We currently only parse --config overrides *after*
-    /// we've combined them with all the arguments from the various config files
-    /// that we found, so trying to override `extend` as part of a --config
-    /// override is forbidden.
     ExtendPassedViaConfigFlag,
 }
 
@@ -932,18 +902,6 @@ impl InvalidConfigFlagReason {
     }
 }
 
-/// Enumeration to represent a single `--config` argument
-/// passed via the CLI.
-///
-/// Using the `--config` flag, users may pass 0 or 1 paths
-/// to configuration files and an arbitrary number of
-/// "inline TOML" overrides for specific settings.
-///
-/// For example:
-///
-/// ```sh
-/// ruff check --config "path/to/ruff.toml" --config "extend-select=['E501', 'F841']" --config "lint.per-file-ignores = {'some_file.py' = ['F841']}"
-/// ```
 #[derive(Clone, Debug)]
 pub enum SingleConfigArgument {
     FilePath(PathBuf),
@@ -1096,8 +1054,6 @@ Possible choices:
     }
 }
 
-/// CLI settings that are distinct from configuration (commands, lists of files,
-/// etc.).
 #[expect(clippy::struct_excessive_bools)]
 pub(crate) struct CheckArguments {
     pub(crate) add_noqa: Option<String>,
@@ -1116,8 +1072,6 @@ pub(crate) struct CheckArguments {
     pub(crate) watch: bool,
 }
 
-/// CLI settings that are distinct from configuration (commands, lists of files,
-/// etc.).
 #[expect(clippy::struct_excessive_bools)]
 pub struct FormatArguments {
     pub check: bool,
@@ -1129,7 +1083,6 @@ pub struct FormatArguments {
     pub exit_non_zero_on_format: bool,
 }
 
-/// A text range specified by line and column numbers.
 #[derive(Copy, Clone, Debug)]
 pub struct FormatRange {
     start: LineColumn,
@@ -1137,9 +1090,6 @@ pub struct FormatRange {
 }
 
 impl FormatRange {
-    /// Converts the line:column range to a byte offset range specific for `source`.
-    ///
-    /// Returns an empty range if the start range is past the end of `source`.
     pub(super) fn to_text_range(self, source: &str, line_index: &LineIndex) -> TextRange {
         let start_byte_offset =
             line_index.offset(self.start.into(), source, PositionEncoding::Utf32);
@@ -1334,7 +1284,6 @@ impl LineColumnParseError {
     }
 }
 
-/// CLI settings that are distinct from configuration (commands, lists of files, etc.).
 #[derive(Clone, Debug)]
 pub struct AnalyzeGraphArgs {
     pub(crate) files: Vec<PathBuf>,
@@ -1342,8 +1291,6 @@ pub struct AnalyzeGraphArgs {
     pub(crate) python: Option<PathBuf>,
 }
 
-/// Configuration overrides provided via dedicated CLI flags:
-/// `--line-length`, `--respect-gitignore`, etc.
 #[derive(Clone, Default)]
 struct ExplicitConfigOverrides {
     dummy_variable_rgx: Option<Regex>,
@@ -1472,7 +1419,6 @@ impl ConfigurationTransformer for ExplicitConfigOverrides {
     }
 }
 
-/// Convert a list of `PatternPrefixPair` structs to `PerFileIgnore`.
 fn collect_per_file_ignores(pairs: Vec<PatternPrefixPair>) -> Vec<PerFileIgnore> {
     let mut per_file_ignores: FxHashMap<String, Vec<UnresolvedRuleSelector>> = FxHashMap::default();
     for pair in pairs {

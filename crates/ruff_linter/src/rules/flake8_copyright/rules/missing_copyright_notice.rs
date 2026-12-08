@@ -7,19 +7,19 @@ use crate::checkers::ast::LintContext;
 use crate::codes::Category;
 use crate::settings::LinterSettings;
 
-/// ## What it does
-/// Checks for the absence of copyright notices within Python files.
-///
-/// Note that this check only searches within the first 4096 bytes of the file.
-///
-/// ## Why is this bad?
-/// In some codebases, it's common to have a license header at the top of every
-/// file. This rule ensures that the license header is present.
-///
-/// ## Options
-/// - `lint.flake8-copyright.author`
-/// - `lint.flake8-copyright.min-file-size`
-/// - `lint.flake8-copyright.notice-rgx`
+#[doc = r#"## What it does
+Checks for the absence of copyright notices within Python files.
+
+Note that this check only searches within the first 4096 bytes of the file.
+
+## Why is this bad?
+In some codebases, it's common to have a license header at the top of every
+file. This rule ensures that the license header is present.
+
+## Options
+- `lint.flake8-copyright.author`
+- `lint.flake8-copyright.min-file-size`
+- `lint.flake8-copyright.notice-rgx`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.0", category = Category::Pedantic)]
 pub(crate) struct MissingCopyrightNotice;
@@ -31,7 +31,6 @@ impl Violation for MissingCopyrightNotice {
     }
 }
 
-/// CPY001
 pub(crate) fn missing_copyright_notice(
     locator: &Locator,
     settings: &LinterSettings,

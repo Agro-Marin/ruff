@@ -27,34 +27,34 @@ pub(crate) enum MockReference {
     Attribute,
 }
 
-/// ## What it does
-/// Checks for imports of the `mock` module that should be replaced with
-/// `unittest.mock`.
-///
-/// ## Why is this bad?
-/// Since Python 3.3, `mock` has been a part of the standard library as
-/// `unittest.mock`. The `mock` package is deprecated; use `unittest.mock`
-/// instead.
-///
-/// ## Example
-/// ```python
-/// import mock
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from unittest import mock
-/// ```
-///
-/// ## Options
-///
-/// This rule will not trigger if the `mock` import is required by the `isort` configuration.
-///
-/// - `lint.isort.required-imports`
-///
-/// ## References
-/// - [Python documentation: `unittest.mock`](https://docs.python.org/3/library/unittest.mock.html)
-/// - [PyPI: `mock`](https://pypi.org/project/mock/)
+#[doc = r#"## What it does
+Checks for imports of the `mock` module that should be replaced with
+`unittest.mock`.
+
+## Why is this bad?
+Since Python 3.3, `mock` has been a part of the standard library as
+`unittest.mock`. The `mock` package is deprecated; use `unittest.mock`
+instead.
+
+## Example
+```python
+import mock
+```
+
+Use instead:
+```python
+from unittest import mock
+```
+
+## Options
+
+This rule will not trigger if the `mock` import is required by the `isort` configuration.
+
+- `lint.isort.required-imports`
+
+## References
+- [Python documentation: `unittest.mock`](https://docs.python.org/3/library/unittest.mock.html)
+- [PyPI: `mock`](https://pypi.org/project/mock/)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.206", category = Category::Suspicious)]
 pub(crate) struct DeprecatedMockImport {
@@ -78,7 +78,6 @@ impl Violation for DeprecatedMockImport {
     }
 }
 
-/// Return a vector of all non-`mock` imports.
 fn clean_import_aliases(aliases: Vec<ImportAlias>) -> (Vec<ImportAlias>, Vec<Option<AsName>>) {
     let trailing_comma = aliases.last().and_then(|alias| alias.comma.clone());
 
@@ -161,7 +160,6 @@ fn format_mocks(
     content
 }
 
-/// Format the `import mock` rewrite.
 fn format_import(
     stmt: &Stmt,
     indent: &str,
@@ -186,7 +184,6 @@ fn format_import(
     })
 }
 
-/// Format the `from mock import ...` rewrite.
 fn format_import_from(
     stmt: &Stmt,
     indent: &str,
@@ -254,7 +251,6 @@ fn format_import_from(
     }
 }
 
-/// UP026
 pub(crate) fn deprecated_mock_attribute(checker: &Checker, attribute: &ast::ExprAttribute) {
     if !checker.semantic().seen_module(Modules::MOCK) {
         return;
@@ -277,7 +273,6 @@ pub(crate) fn deprecated_mock_attribute(checker: &Checker, attribute: &ast::Expr
     }
 }
 
-/// UP026
 pub(crate) fn deprecated_mock_import(checker: &Checker, stmt: &Stmt) {
     match stmt {
         Stmt::Import(ast::StmtImport {

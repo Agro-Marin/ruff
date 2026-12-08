@@ -10,7 +10,6 @@ use ruff_cache::CACHE_DIR_NAME;
 use ruff_linter::fs;
 use ruff_linter::logging::LogLevel;
 
-/// Clear any caches in the current directory or any subdirectories.
 pub(crate) fn clean(level: LogLevel) -> Result<()> {
     let mut stderr = BufWriter::new(io::stderr().lock());
     for entry in WalkDir::new(&*path_dedot::CWD)

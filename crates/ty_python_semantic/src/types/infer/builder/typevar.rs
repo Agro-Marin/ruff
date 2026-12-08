@@ -157,7 +157,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         self.deferred_state = previous_deferred_state;
     }
 
-    /// Validate that a `TypeVar`'s default is compatible with its bound or constraints.
     pub(super) fn validate_typevar_default(
         &mut self,
         name: Option<&str>,
@@ -441,15 +440,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         }
     }
 
-    /// Check if a PEP 695 type parameter's default references type variables from an outer scope.
-    ///
-    /// Returns `true` if such a reference was found and a diagnostic was emitted,
-    /// indicating that further default validation should be skipped.
-    ///
-    /// Note: this only handles PEP 695 type parameters in function and type alias scopes.
-    /// Class type parameter scopes are skipped here because out-of-scope references
-    /// are validated at the class level via `report_invalid_typevar_default_reference`.
-    /// Legacy `TypeVar`s are validated by `check_legacy_typevar_defaults`.
     fn check_default_for_outer_scope_typevars(
         &self,
         default_ty: Type<'db>,

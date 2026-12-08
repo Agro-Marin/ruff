@@ -8,8 +8,6 @@ use ruff_python_ast::PythonVersion;
 use ty_python_core::platform::PythonPlatform;
 use ty_python_semantic::{PythonEnvironment, SysPrefixPathOrigin};
 
-/// Setup a virtual environment in the in-memory filesystem of `db` with
-/// the specified dependencies installed.
 pub(crate) fn setup_venv(
     db: &mut Db,
     dependencies: &[String],
@@ -139,10 +137,6 @@ dependencies = [
     copy_site_packages_to_db(db, &venv_path, dest_venv_path, python_version)
 }
 
-/// Copy the site-packages directory from a real virtual environment to the in-memory filesystem of `db`.
-///
-/// This recursively copies all files from the venv's site-packages directory into the
-/// in-memory filesystem at the specified destination path.
 fn copy_site_packages_to_db(
     db: &mut Db,
     venv_path: &SystemPath,

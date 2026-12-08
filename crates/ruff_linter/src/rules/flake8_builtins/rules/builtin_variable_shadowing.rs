@@ -7,44 +7,44 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::flake8_builtins::helpers::shadows_builtin;
 
-/// ## What it does
-/// Checks for variable (and function) assignments that use the same names
-/// as builtins.
-///
-/// ## Why is this bad?
-/// Reusing a builtin name for the name of a variable increases the
-/// difficulty of reading and maintaining the code, and can cause
-/// non-obvious errors, as readers may mistake the variable for the
-/// builtin and vice versa.
-///
-/// Builtins can be marked as exceptions to this rule via the
-/// [`lint.flake8-builtins.ignorelist`] configuration option.
-///
-/// ## Example
-/// ```python
-/// def find_max(list_of_lists):
-///     max = 0
-///     for flat_list in list_of_lists:
-///         for value in flat_list:
-///             max = max(max, value)  # TypeError: 'int' object is not callable
-///     return max
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def find_max(list_of_lists):
-///     result = 0
-///     for flat_list in list_of_lists:
-///         for value in flat_list:
-///             result = max(result, value)
-///     return result
-/// ```
-///
-/// ## Options
-/// - `lint.flake8-builtins.ignorelist`
-///
-/// ## References
-/// - [_Why is it a bad idea to name a variable `id` in Python?_](https://stackoverflow.com/questions/77552/id-is-a-bad-variable-name-in-python)
+#[doc = r#"## What it does
+Checks for variable (and function) assignments that use the same names
+as builtins.
+
+## Why is this bad?
+Reusing a builtin name for the name of a variable increases the
+difficulty of reading and maintaining the code, and can cause
+non-obvious errors, as readers may mistake the variable for the
+builtin and vice versa.
+
+Builtins can be marked as exceptions to this rule via the
+[`lint.flake8-builtins.ignorelist`] configuration option.
+
+## Example
+```python
+def find_max(list_of_lists):
+    max = 0
+    for flat_list in list_of_lists:
+        for value in flat_list:
+            max = max(max, value)  # TypeError: 'int' object is not callable
+    return max
+```
+
+Use instead:
+```python
+def find_max(list_of_lists):
+    result = 0
+    for flat_list in list_of_lists:
+        for value in flat_list:
+            result = max(result, value)
+    return result
+```
+
+## Options
+- `lint.flake8-builtins.ignorelist`
+
+## References
+- [_Why is it a bad idea to name a variable `id` in Python?_](https://stackoverflow.com/questions/77552/id-is-a-bad-variable-name-in-python)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.48", category = Category::Pedantic)]
 pub(crate) struct BuiltinVariableShadowing {
@@ -59,7 +59,6 @@ impl Violation for BuiltinVariableShadowing {
     }
 }
 
-/// A001
 pub(crate) fn builtin_variable_shadowing(checker: &Checker, name: &str, range: TextRange) {
     if matches!(
         name,

@@ -1,5 +1,3 @@
-//! Run round-trip source code generation on a given Python or Jupyter notebook file.
-
 use std::fs;
 use std::path::PathBuf;
 
@@ -10,7 +8,7 @@ use ruff_python_codegen::round_trip;
 
 #[derive(clap::Args)]
 pub(crate) struct Args {
-    /// Python or Jupyter notebook file to round-trip.
+    #[doc = " Python or Jupyter notebook file to round-trip."]
     #[arg(required = true)]
     file: PathBuf,
 }

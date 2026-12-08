@@ -7,29 +7,29 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for class definitions that include unnecessary parentheses after
-/// the class name.
-///
-/// ## Why is this bad?
-/// If a class definition doesn't have any bases, the parentheses are
-/// unnecessary.
-///
-/// ## Example
-/// ```python
-/// class Foo():
-///     ...
-/// ```
-///
-/// Use instead:
-/// ```python
-/// class Foo:
-///     ...
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe if it would delete any comments
-/// within the parentheses range.
+#[doc = r#"## What it does
+Checks for class definitions that include unnecessary parentheses after
+the class name.
+
+## Why is this bad?
+If a class definition doesn't have any bases, the parentheses are
+unnecessary.
+
+## Example
+```python
+class Foo():
+    ...
+```
+
+Use instead:
+```python
+class Foo:
+    ...
+```
+
+## Fix safety
+This rule's fix is marked as unsafe if it would delete any comments
+within the parentheses range."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.273", category = Category::Style)]
 pub(crate) struct UnnecessaryClassParentheses;
@@ -45,7 +45,6 @@ impl AlwaysFixableViolation for UnnecessaryClassParentheses {
     }
 }
 
-/// UP039
 pub(crate) fn unnecessary_class_parentheses(checker: &Checker, class_def: &ast::StmtClassDef) {
     let Some(arguments) = class_def.arguments.as_deref() else {
         return;

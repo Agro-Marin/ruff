@@ -10,8 +10,6 @@ use super::DocumentVersion;
 
 pub(super) type CellId = usize;
 
-/// The state of a notebook document in the server. Contains an array of cells whose
-/// contents are internally represented by [`TextDocument`]s.
 #[derive(Clone, Debug)]
 pub(crate) struct NotebookDocument {
     cells: Vec<NotebookCell>,
@@ -20,7 +18,6 @@ pub(crate) struct NotebookDocument {
     cell_index: FxHashMap<lsp_types::Uri, CellId>,
 }
 
-/// A single cell within a notebook, which has text contents represented as a `TextDocument`.
 #[derive(Clone, Debug)]
 struct NotebookCell {
     uri: lsp_types::Uri,
@@ -56,8 +53,6 @@ impl NotebookDocument {
         })
     }
 
-    /// Generates a pseudo-representation of a notebook that lacks per-cell metadata and contextual information
-    /// but should still work with Ruff's linter.
     pub(crate) fn make_ruff_notebook(&self) -> ruff_notebook::Notebook {
         let cells = self
             .cells
@@ -187,24 +182,20 @@ impl NotebookDocument {
         Ok(())
     }
 
-    /// Get the current version of the notebook document.
     pub(crate) fn version(&self) -> DocumentVersion {
         self.version
     }
 
-    /// Get the URI for a cell by its index within the cell array.
     pub(crate) fn cell_uri_by_index(&self, index: CellId) -> Option<&lsp_types::Uri> {
         self.cells.get(index).map(|cell| &cell.uri)
     }
 
-    /// Get the text document representing the contents of a cell by the cell URI.
     pub(crate) fn cell_document_by_uri(&self, uri: &lsp_types::Uri) -> Option<&TextDocument> {
         self.cells
             .get(*self.cell_index.get(uri)?)
             .map(|cell| &cell.document)
     }
 
-    /// Returns a list of cell URIs in the order they appear in the array.
     pub(crate) fn uris(&self) -> impl Iterator<Item = &lsp_types::Uri> {
         self.cells.iter().map(|cell| &cell.uri)
     }
@@ -291,11 +282,6 @@ mod tests {
         NotebookDocument::new(0, cells, Map::default(), cell_documents).unwrap()
     }
 
-    /// This test case checks that for a notebook with three code cells, when the client sends a
-    /// change request to swap the first two cells, the notebook document is updated correctly.
-    ///
-    /// The swap operation as a change request is represented as deleting the first two cells and
-    /// adding them back in the reverse order.
     #[test]
     fn swap_cells() {
         let mut notebook = create_test_notebook(vec![

@@ -6,25 +6,25 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for uses of the `xml.etree.cElementTree` module.
-///
-/// ## Why is this bad?
-/// In Python 3.3, `xml.etree.cElementTree` was deprecated in favor of
-/// `xml.etree.ElementTree`.
-///
-/// ## Example
-/// ```python
-/// from xml.etree import cElementTree as ET
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from xml.etree import ElementTree as ET
-/// ```
-///
-/// ## References
-/// - [Python documentation: `xml.etree.ElementTree`](https://docs.python.org/3/library/xml.etree.elementtree.html)
+#[doc = r#"## What it does
+Checks for uses of the `xml.etree.cElementTree` module.
+
+## Why is this bad?
+In Python 3.3, `xml.etree.cElementTree` was deprecated in favor of
+`xml.etree.ElementTree`.
+
+## Example
+```python
+from xml.etree import cElementTree as ET
+```
+
+Use instead:
+```python
+from xml.etree import ElementTree as ET
+```
+
+## References
+- [Python documentation: `xml.etree.ElementTree`](https://docs.python.org/3/library/xml.etree.elementtree.html)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.199", category = Category::Suspicious)]
 pub(crate) struct DeprecatedCElementTree;
@@ -58,7 +58,6 @@ where
     )));
 }
 
-/// UP023
 pub(crate) fn deprecated_c_element_tree(checker: &Checker, stmt: &Stmt) {
     let preserves_laziness = checker
         .import_rewrite_preserves_laziness("xml.etree.cElementTree", "xml.etree.ElementTree");

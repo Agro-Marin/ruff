@@ -8,24 +8,24 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::pycodestyle::helpers::is_ambiguous_name;
 
-/// ## What it does
-/// Checks for the use of the characters 'l', 'O', or 'I' as class names.
-///
-/// ## Why is this bad?
-/// In some fonts, these characters are indistinguishable from the
-/// numerals one and zero. When tempted to use 'l', use 'L' instead.
-///
-/// ## Example
-///
-/// ```python
-/// class I(object): ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// class Integer(object): ...
-/// ```
+#[doc = r#"## What it does
+Checks for the use of the characters 'l', 'O', or 'I' as class names.
+
+## Why is this bad?
+In some fonts, these characters are indistinguishable from the
+numerals one and zero. When tempted to use 'l', use 'L' instead.
+
+## Example
+
+```python
+class I(object): ...
+```
+
+Use instead:
+
+```python
+class Integer(object): ...
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.35", category = Category::Pedantic)]
 pub(crate) struct AmbiguousClassName(pub String);
@@ -38,7 +38,6 @@ impl Violation for AmbiguousClassName {
     }
 }
 
-/// E742
 pub(crate) fn ambiguous_class_name(checker: &Checker, name: &Identifier) {
     if is_ambiguous_name(name) {
         checker.report_diagnostic(AmbiguousClassName(name.to_string()), name.range());

@@ -5,8 +5,6 @@ use ruff_text_size::TextSize;
 use ty_python_core::ProgramFile;
 use ty_python_semantic::SemanticModel;
 
-/// Find all document highlights for a symbol at the given position.
-/// Document highlights are limited to the current file only.
 pub fn document_highlights(
     db: &dyn Db,
     file: ProgramFile<'_>,

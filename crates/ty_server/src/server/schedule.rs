@@ -15,10 +15,6 @@ use self::{
 use crate::session::client::Client;
 pub(super) use task::{BackgroundSchedule, Task};
 
-/// The event loop thread is actually a secondary thread that we spawn from the
-/// _actual_ main thread. This secondary thread has a larger stack size
-/// than some OS defaults (Windows, for example) and is also designated as
-/// high-priority.
 pub(crate) fn spawn_main_loop(
     func: impl FnOnce() -> crate::Result<()> + Send + 'static,
 ) -> crate::Result<thread::JoinHandle<crate::Result<()>>> {
@@ -45,8 +41,6 @@ impl Scheduler {
         }
     }
 
-    /// Dispatches a `task` by either running it as a blocking function or
-    /// executing it on a background thread pool.
     pub(super) fn dispatch(
         &mut self,
         task: task::Task,

@@ -11,44 +11,44 @@ use crate::codes::Category;
 use crate::fix::edits::pad_start;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for unnecessary dict comprehension when creating a dictionary from
-/// an iterable.
-///
-/// ## Why is this bad?
-/// It's unnecessary to use a dict comprehension to build a dictionary from
-/// an iterable when the value is static.
-///
-/// Prefer `dict.fromkeys(iterable)` over `{value: None for value in iterable}`,
-/// as `dict.fromkeys` is more readable and efficient.
-///
-/// ## Example
-/// ```python
-/// {a: None for a in iterable}
-/// {a: 1 for a in iterable}
-/// ```
-///
-/// Use instead:
-/// ```python
-/// dict.fromkeys(iterable)
-/// dict.fromkeys(iterable, 1)
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe if there's comments inside the dict comprehension,
-/// as comments may be removed.
-///
-/// For example, the fix would be marked as unsafe in the following case:
-/// ```python
-/// {  # comment 1
-///     a:  # comment 2
-///     None  # comment 3
-///     for a in iterable  # comment 4
-/// }
-/// ```
-///
-/// ## References
-/// - [Python documentation: `dict.fromkeys`](https://docs.python.org/3/library/stdtypes.html#dict.fromkeys)
+#[doc = r#"## What it does
+Checks for unnecessary dict comprehension when creating a dictionary from
+an iterable.
+
+## Why is this bad?
+It's unnecessary to use a dict comprehension to build a dictionary from
+an iterable when the value is static.
+
+Prefer `dict.fromkeys(iterable)` over `{value: None for value in iterable}`,
+as `dict.fromkeys` is more readable and efficient.
+
+## Example
+```python
+{a: None for a in iterable}
+{a: 1 for a in iterable}
+```
+
+Use instead:
+```python
+dict.fromkeys(iterable)
+dict.fromkeys(iterable, 1)
+```
+
+## Fix safety
+This rule's fix is marked as unsafe if there's comments inside the dict comprehension,
+as comments may be removed.
+
+For example, the fix would be marked as unsafe in the following case:
+```python
+{  # comment 1
+    a:  # comment 2
+    None  # comment 3
+    for a in iterable  # comment 4
+}
+```
+
+## References
+- [Python documentation: `dict.fromkeys`](https://docs.python.org/3/library/stdtypes.html#dict.fromkeys)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.10.0", category = Category::Complexity)]
 pub(crate) struct UnnecessaryDictComprehensionForIterable {
@@ -73,7 +73,6 @@ impl Violation for UnnecessaryDictComprehensionForIterable {
     }
 }
 
-/// C420
 pub(crate) fn unnecessary_dict_comprehension_for_iterable(
     checker: &Checker,
     dict_comp: &ast::ExprDictComp,
@@ -158,13 +157,6 @@ pub(crate) fn unnecessary_dict_comprehension_for_iterable(
     }
 }
 
-/// Returns `true` if the expression can be shared across multiple values.
-///
-/// When converting from `{key: value for key in iterable}` to `dict.fromkeys(iterable, value)`,
-/// the `value` is shared across all values without being evaluated multiple times. If the value
-/// contains, e.g., a function call, it cannot be shared, as the function might have side effects.
-/// Similarly, if the value contains a list comprehension, it cannot be shared, as `dict.fromkeys`
-/// would leave each value with a reference to the same list.
 fn is_constant_like(expr: &Expr) -> bool {
     !any_over_expr(expr, |expr| {
         matches!(
@@ -186,11 +178,6 @@ fn is_constant_like(expr: &Expr) -> bool {
     })
 }
 
-/// Generate a [`Fix`] to replace a dict comprehension with `dict.fromkeys`.
-///
-/// For example:
-/// - Given `{n: None for n in [1,2,3]}`, generate `dict.fromkeys([1,2,3])`.
-/// - Given `{n: 1 for n in [1,2,3]}`, generate `dict.fromkeys([1,2,3], 1)`.
 fn fix_unnecessary_dict_comprehension(value: &Expr, generator: &Comprehension) -> Expr {
     let iterable = generator.iter.clone();
     let args = Arguments {

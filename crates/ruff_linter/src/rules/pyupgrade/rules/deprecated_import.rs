@@ -17,8 +17,6 @@ use ruff_python_ast::PythonVersion;
 
 use super::RequiredImports;
 
-/// An import was moved and renamed as part of a deprecation.
-/// For example, `typing.AbstractSet` was moved to `collections.abc.Set`.
 #[derive(Debug, PartialEq, Eq)]
 struct WithRename {
     module: String,
@@ -26,8 +24,6 @@ struct WithRename {
     target: String,
 }
 
-/// A series of imports from the same module were moved to another module,
-/// but retain their original names.
 #[derive(Debug, PartialEq, Eq)]
 struct WithoutRename {
     target: String,
@@ -41,33 +37,33 @@ enum Deprecation {
     WithoutRename(WithoutRename),
 }
 
-/// ## What it does
-/// Checks for uses of deprecated imports based on the minimum supported
-/// Python version.
-///
-/// ## Why is this bad?
-/// Deprecated imports may be removed in future versions of Python, and
-/// should be replaced with their new equivalents.
-///
-/// Note that, in some cases, it may be preferable to continue importing
-/// members from `typing_extensions` even after they're added to the Python
-/// standard library, as `typing_extensions` can backport bugfixes and
-/// optimizations from later Python versions. This rule thus avoids flagging
-/// imports from `typing_extensions` in such cases.
-///
-/// ## Example
-/// ```python
-/// from collections import Sequence
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from collections.abc import Sequence
-/// ```
-///
-/// ## Fix safety
-/// This fix is marked unsafe if the import statement contains comments, since
-/// rewriting the import may delete them.
+#[doc = r#"## What it does
+Checks for uses of deprecated imports based on the minimum supported
+Python version.
+
+## Why is this bad?
+Deprecated imports may be removed in future versions of Python, and
+should be replaced with their new equivalents.
+
+Note that, in some cases, it may be preferable to continue importing
+members from `typing_extensions` even after they're added to the Python
+standard library, as `typing_extensions` can backport bugfixes and
+optimizations from later Python versions. This rule thus avoids flagging
+imports from `typing_extensions` in such cases.
+
+## Example
+```python
+from collections import Sequence
+```
+
+Use instead:
+```python
+from collections.abc import Sequence
+```
+
+## Fix safety
+This fix is marked unsafe if the import statement contains comments, since
+rewriting the import may delete them."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.239", category = Category::Suspicious)]
 pub(crate) struct DeprecatedImport {
@@ -105,7 +101,6 @@ impl Violation for DeprecatedImport {
     }
 }
 
-/// Returns `true` if the module may contain deprecated imports.
 fn is_relevant_module(module: &str) -> bool {
     matches!(
         module,
@@ -382,7 +377,6 @@ impl<'a> ImportReplacer<'a> {
         }
     }
 
-    /// Return a list of deprecated imports whose members were renamed.
     fn with_renames(&self) -> Vec<WithRename> {
         let mut operations = vec![];
         if self.module == "typing" {
@@ -414,7 +408,6 @@ impl<'a> ImportReplacer<'a> {
         operations
     }
 
-    /// Return a list of deprecated imports whose members were moved, but not renamed.
     fn without_renames(&self) -> Vec<(WithoutRename, Option<String>)> {
         let mut operations = vec![];
         match self.module {
@@ -629,7 +622,6 @@ impl<'a> ImportReplacer<'a> {
         }
     }
 
-    /// Partitions imports into matched and unmatched names.
     fn partition_imports(&self, candidates: &[&str]) -> (Vec<&Alias>, Vec<&Alias>) {
         let mut matched_names = vec![];
         let mut unmatched_names = vec![];
@@ -649,8 +641,6 @@ impl<'a> ImportReplacer<'a> {
         (matched_names, unmatched_names)
     }
 
-    /// Converts a list of names and a module into an `import from`-style
-    /// import.
     fn format_import_from(&self, names: &[&Alias], module: &str) -> String {
         let qualified_names: String = names
             .iter()
@@ -668,7 +658,6 @@ impl<'a> ImportReplacer<'a> {
     }
 }
 
-/// UP035
 pub(crate) fn deprecated_import(checker: &Checker, import_from_stmt: &StmtImportFrom) {
     if import_from_stmt.level > 0 {
         return;

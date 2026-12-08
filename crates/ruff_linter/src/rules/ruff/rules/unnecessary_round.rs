@@ -10,29 +10,29 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Applicability, Edit, Fix};
 
-/// ## What it does
-/// Checks for `round()` calls that have no effect on the input.
-///
-/// ## Why is this bad?
-/// Rounding a value that's already an integer is unnecessary.
-/// It's clearer to use the value directly.
-///
-/// ## Example
-///
-/// ```python
-/// a = round(1, 0)
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// a = 1
-/// ```
-///
-/// ## Fix safety
-///
-/// The fix is marked unsafe if it is not possible to guarantee that the first argument of
-/// `round()` is of type `int`, or if the fix deletes comments.
+#[doc = r#"## What it does
+Checks for `round()` calls that have no effect on the input.
+
+## Why is this bad?
+Rounding a value that's already an integer is unnecessary.
+It's clearer to use the value directly.
+
+## Example
+
+```python
+a = round(1, 0)
+```
+
+Use instead:
+
+```python
+a = 1
+```
+
+## Fix safety
+
+The fix is marked unsafe if it is not possible to guarantee that the first argument of
+`round()` is of type `int`, or if the fix deletes comments."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.12.0", category = Category::Complexity)]
 pub(crate) struct UnnecessaryRound;
@@ -48,7 +48,6 @@ impl AlwaysFixableViolation for UnnecessaryRound {
     }
 }
 
-/// RUF057
 pub(crate) fn unnecessary_round(checker: &Checker, call: &ExprCall) {
     if !checker.semantic().match_builtin_expr(&call.func, "round") {
         return;
@@ -100,13 +99,10 @@ pub(crate) fn unnecessary_round(checker: &Checker, call: &ExprCall) {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum InferredType {
-    /// The value is an exact instance of the type in question.
     Equivalent,
-    /// The value is an instance of the type in question or a subtype thereof.
     AssignableTo,
 }
 
-/// The type of the first argument to `round()`
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum RoundedValue {
     Int(InferredType),
@@ -114,7 +110,6 @@ pub(super) enum RoundedValue {
     Other,
 }
 
-/// The type of the second argument to `round()`
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum NdigitsValue {
     NotGivenOrNone,
@@ -123,10 +118,6 @@ pub(super) enum NdigitsValue {
     Other,
 }
 
-/// Extracts the rounded and `ndigits` values from `arguments`.
-///
-/// Returns a tripled where the first element is the rounded value's expression, the second is the rounded value,
-///and the third is the `ndigits` value.
 pub(super) fn rounded_and_ndigits<'a>(
     arguments: &'a Arguments,
     semantic: &'a SemanticModel,

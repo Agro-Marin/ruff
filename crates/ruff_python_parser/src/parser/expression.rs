@@ -29,10 +29,8 @@ use crate::{
 
 use super::{InterpolatedStringElementsKind, Parenthesized, RecoveryContextKind};
 
-/// A token set consisting of a newline or end of file.
 const NEWLINE_EOF_SET: TokenSet = TokenSet::new([TokenKind::Newline, TokenKind::EndOfFile]);
 
-/// Tokens that represents a literal expression.
 const LITERAL_SET: TokenSet = TokenSet::new([
     TokenKind::Int,
     TokenKind::Float,
@@ -44,7 +42,6 @@ const LITERAL_SET: TokenSet = TokenSet::new([
     TokenKind::None,
 ]);
 
-/// Tokens that represents either an expression or the start of one.
 pub(super) const EXPR_SET: TokenSet = TokenSet::new([
     TokenKind::Identifier,
     TokenKind::Minus,
@@ -65,7 +62,6 @@ pub(super) const EXPR_SET: TokenSet = TokenSet::new([
 ])
 .union(LITERAL_SET);
 
-/// Tokens that can appear after an expression.
 const END_EXPR_SET: TokenSet = TokenSet::new([
     TokenKind::EndOfFile,
     TokenKind::Newline,
@@ -87,41 +83,29 @@ const END_EXPR_SET: TokenSet = TokenSet::new([
     TokenKind::Exclamation,
 ]);
 
-/// Tokens that can appear at the end of a sequence.
 const END_SEQUENCE_SET: TokenSet = END_EXPR_SET.remove(TokenKind::Comma);
 
 impl<'src> Parser<'src> {
-    /// Returns `true` if the parser is at an identifier or keyword (including soft keyword) token.
     pub(super) fn at_identifier_or_keyword(&self) -> bool {
         self.at(TokenKind::Identifier) || self.current_token_kind().is_keyword()
     }
 
-    /// Returns `true` if the parser is at an identifier or soft keyword token.
     pub(super) fn at_identifier_or_soft_keyword(&self) -> bool {
         self.at(TokenKind::Identifier) || self.at_soft_keyword()
     }
 
-    /// Returns `true` if the parser is at a soft keyword token.
     pub(super) fn at_soft_keyword(&self) -> bool {
         self.current_token_kind().is_soft_keyword()
     }
 
-    /// Returns `true` if the current token is the start of an expression.
     pub(super) fn at_expr(&self) -> bool {
         self.at_ts(EXPR_SET) || self.at_soft_keyword()
     }
 
-    /// Returns `true` if the current token ends a sequence.
     pub(super) fn at_sequence_end(&self) -> bool {
         self.at_ts(END_SEQUENCE_SET)
     }
 
-    /// Parses every Python expression.
-    ///
-    /// Matches the `expressions` rule in the [Python grammar]. The [`ExpressionContext`] can be
-    /// used to match the `star_expressions` rule.
-    ///
-    /// [Python grammar]: https://docs.python.org/3/reference/grammar.html
     pub(super) fn parse_expression_list(&mut self, context: ExpressionContext) -> ParsedExpr {
         let start = self.node_start();
         let parsed_expr = self.parse_conditional_expression_or_higher_impl(context);
@@ -140,15 +124,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses every Python expression except unparenthesized tuple.
-    ///
-    /// Matches the `named_expression` rule in the [Python grammar]. The [`ExpressionContext`] can
-    /// be used to match the `star_named_expression` rule.
-    ///
-    /// NOTE: If you have expressions separated by commas and want to parse them individually
-    /// instead of as a tuple, as done by [`Parser::parse_expression_list`], use this function.
-    ///
-    /// [Python grammar]: https://docs.python.org/3/reference/grammar.html
     pub(super) fn parse_named_expression_or_higher(
         &mut self,
         context: ExpressionContext,
@@ -163,18 +138,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses every Python expression except unparenthesized tuple and named expressions.
-    ///
-    /// Matches the `expression` rule in the [Python grammar].
-    ///
-    /// This uses the default [`ExpressionContext`]. Use
-    /// [`Parser::parse_conditional_expression_or_higher_impl`] if you prefer to pass in the
-    /// context.
-    ///
-    /// NOTE: If you have expressions separated by commas and want to parse them individually
-    /// instead of as a tuple, as done by [`Parser::parse_expression_list`] use this function.
-    ///
-    /// [Python grammar]: https://docs.python.org/3/reference/grammar.html
     pub(super) fn parse_conditional_expression_or_higher(&mut self) -> ParsedExpr {
         self.parse_conditional_expression_or_higher_impl(ExpressionContext::default())
     }
@@ -197,25 +160,10 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses every Python expression except unparenthesized tuples, named expressions,
-    /// and `if` expression.
-    ///
-    /// This is a combination of the `disjunction`, `starred_expression`, `yield_expr`
-    /// and `lambdef` rules of the [Python grammar].
-    ///
-    /// Note that this function parses lambda expression but reports an error as they're not
-    /// allowed in this context. This is done for better error recovery.
-    /// Use [`Parser::parse_conditional_expression_or_higher`] or any methods which calls into the
-    /// specified method to allow parsing lambda expression.
-    ///
-    /// [Python grammar]: https://docs.python.org/3/reference/grammar.html
     fn parse_simple_expression(&mut self, context: ExpressionContext) -> ParsedExpr {
         self.parse_binary_expression_or_higher(OperatorPrecedence::None, context)
     }
 
-    /// Parses a binary expression using the [Pratt parsing algorithm].
-    ///
-    /// [Pratt parsing algorithm]: https://matklad.github.io/2020/04/13/simple-but-powerful-pratt-parsing.html
     fn parse_binary_expression_or_higher(
         &mut self,
         left_precedence: OperatorPrecedence,
@@ -291,15 +239,6 @@ impl<'src> Parser<'src> {
         left
     }
 
-    /// Parses the left-hand side of an expression.
-    ///
-    /// This includes prefix expressions such as unary operators, boolean `not`,
-    /// `await`, `lambda`. It also parses atoms and postfix expressions.
-    ///
-    /// The given [`OperatorPrecedence`] is used to determine if the parsed expression
-    /// is valid in that context. For example, a unary operator is not valid
-    /// in an `await` expression in which case the `left_precedence` would
-    /// be [`OperatorPrecedence::Await`].
     fn parse_lhs_expression(
         &mut self,
         left_precedence: OperatorPrecedence,
@@ -388,13 +327,6 @@ impl<'src> Parser<'src> {
         self.parse_primary_expression(context)
     }
 
-    /// Parses an expression with a minimum precedence of bitwise `or`.
-    ///
-    /// This methods actually parses the expression using the `expression` rule
-    /// of the [Python grammar] and then validates the parsed expression. In a
-    /// sense, it matches the `bitwise_or` rule of the [Python grammar].
-    ///
-    /// [Python grammar]: https://docs.python.org/3/reference/grammar.html
     fn parse_expression_with_bitwise_or_precedence(&mut self) -> ParsedExpr {
         let parsed_expr = self.parse_conditional_expression_or_higher();
 
@@ -422,12 +354,6 @@ impl<'src> Parser<'src> {
         parsed_expr
     }
 
-    /// Parses a name.
-    ///
-    /// For an invalid name, the `id` field will be an empty string and the `ctx`
-    /// field will be [`ExprContext::Invalid`].
-    ///
-    /// See: <https://docs.python.org/3/reference/expressions.html#atom-identifiers>
     pub(super) fn parse_name(&mut self, context: ExpressionContext) -> ast::ExprName {
         let identifier = self.parse_identifier_with_context(context);
 
@@ -456,11 +382,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses an identifier.
-    ///
-    /// For an invalid identifier, the `id` field will be an empty string.
-    ///
-    /// See: <https://docs.python.org/3/reference/expressions.html#atom-identifiers>
     pub(super) fn parse_identifier(&mut self) -> ast::Identifier {
         self.parse_identifier_with_context(ExpressionContext::default())
     }
@@ -538,9 +459,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses an atom and any following calls, subscripts, or attributes.
-    ///
-    /// See: <https://docs.python.org/3/reference/expressions.html#primaries>
     fn parse_primary_expression(&mut self, context: ExpressionContext) -> ParsedExpr {
         let mut is_parenthesized = false;
         let start = self.node_start();
@@ -651,16 +569,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parse a call expression.
-    ///
-    /// The function name is parsed by the caller and passed as `func` along with
-    /// the `start` position of the call expression.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't position at a `(` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/expressions.html#calls>
     fn parse_call_expression(&mut self, func: Expr, start: TextSize) -> ast::ExprCall {
         let arguments = self.parse_arguments(ArgumentsContext::Call);
         debug_assert_eq!(self.node_range(start).end(), arguments.end());
@@ -673,13 +581,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses an argument list.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `(` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/expressions.html#grammar-token-python-grammar-argument_list>
     pub(super) fn parse_arguments(&mut self, context: ArgumentsContext) -> ast::Arguments {
         let start = self.node_start();
         self.bump(TokenKind::Lpar);
@@ -831,13 +732,6 @@ impl<'src> Parser<'src> {
         arguments
     }
 
-    /// Parses a subscript expression.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `[` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/expressions.html#subscriptions>
     fn parse_subscript_expression(
         &mut self,
         mut value: Expr,
@@ -944,9 +838,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a slice expression.
-    ///
-    /// See: <https://docs.python.org/3/reference/expressions.html#slicings>
     fn parse_slice(&mut self) -> Expr {
         const UPPER_END_SET: TokenSet =
             TokenSet::new([TokenKind::Comma, TokenKind::Colon, TokenKind::Rsqb])
@@ -1039,16 +930,6 @@ impl<'src> Parser<'src> {
         })
     }
 
-    /// Parses a unary expression.
-    ///
-    /// This includes the unary arithmetic `+` and `-`, bitwise `~`, and the
-    /// boolean `not` operators.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at any of the unary operators.
-    ///
-    /// See: <https://docs.python.org/3/reference/expressions.html#unary-arithmetic-and-bitwise-operations>
     pub(super) fn parse_unary_expression(
         &mut self,
         op: UnaryOp,
@@ -1067,13 +948,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses an attribute expression.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `.` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/expressions.html#attribute-references>
     pub(super) fn parse_attribute_expression(
         &mut self,
         value: Expr,
@@ -1093,16 +967,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a boolean operation expression.
-    ///
-    /// Note that the boolean `not` operator is parsed as a unary expression and
-    /// not as a boolean expression.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `or` or `and` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/expressions.html#boolean-operations>
     fn parse_boolean_expression(
         &mut self,
         lhs: Expr,
@@ -1136,7 +1000,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Bump the appropriate token(s) for the given comparison operator.
     fn bump_cmp_op(&mut self, op: CmpOp) {
         let (first, second) = match op {
             CmpOp::Eq => (TokenKind::EqEqual, None),
@@ -1157,18 +1020,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parse a comparison expression.
-    ///
-    /// This includes the following operators:
-    /// - Value comparisons: `==`, `!=`, `<`, `<=`, `>`, and `>=`.
-    /// - Membership tests: `in` and `not in`.
-    /// - Identity tests: `is` and `is not`.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at any of the comparison operators.
-    ///
-    /// See: <https://docs.python.org/3/reference/expressions.html#comparisons>
     fn parse_comparison_expression(
         &mut self,
         lhs: Expr,
@@ -1218,13 +1069,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses all kinds of strings and implicitly concatenated strings.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `String`, `FStringStart`, or `TStringStart` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/grammar.html> (Search "strings:")
     pub(super) fn parse_strings(&mut self) -> Expr {
         const STRING_START_SET: TokenSet = TokenSet::new([
             TokenKind::String,
@@ -1253,7 +1097,6 @@ impl<'src> Parser<'src> {
         self.handle_implicitly_concatenated_strings(strings, range)
     }
 
-    /// Parses a single string, byte literal, f-string, or t-string.
     fn parse_string(&mut self) -> StringType {
         if self.at(TokenKind::String) {
             self.parse_string_or_byte_literal()
@@ -1290,11 +1133,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Handles implicitly concatenated strings.
-    ///
-    /// # Panics
-    ///
-    /// If the length of `strings` is less than 2.
     fn handle_implicitly_concatenated_strings(
         &mut self,
         strings: Vec<StringType>,
@@ -1442,15 +1280,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a single string or byte literal.
-    ///
-    /// This does not handle implicitly concatenated strings.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `String` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/lexical_analysis.html#string-and-bytes-literals>
     fn parse_string_or_byte_literal(&mut self) -> StringType {
         let range = self.current_token_range();
         let flags = self.tokens.current_flags().as_any_string_flags();
@@ -1489,17 +1318,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses an f/t-string.
-    ///
-    /// This does not handle implicitly concatenated strings.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at an `FStringStart` or
-    /// `TStringStart` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/grammar.html> (Search "fstring:" or "tstring:")
-    /// See: <https://docs.python.org/3/reference/lexical_analysis.html#formatted-string-literals>
     fn parse_interpolated_string(
         &mut self,
         kind: InterpolatedStringKind,
@@ -1525,8 +1343,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Check `range` for comment tokens, report an `UnsupportedSyntaxError` for each one found,
-    /// and return whether any comments were found.
     fn check_fstring_comments(&mut self, range: TextRange) -> bool {
         let mut has_comments = false;
 
@@ -1548,12 +1364,6 @@ impl<'src> Parser<'src> {
         has_comments
     }
 
-    /// Parses a list of f/t-string elements.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `{`, `FStringMiddle`,
-    /// or `TStringMiddle` token.
     fn parse_interpolated_string_elements(
         &mut self,
         flags: ast::AnyStringFlags,
@@ -1612,11 +1422,6 @@ impl<'src> Parser<'src> {
         ast::InterpolatedStringElements::from(elements)
     }
 
-    /// Parses an f/t-string expression element.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `{` token.
     fn parse_interpolated_element(
         &mut self,
         flags: ast::AnyStringFlags,
@@ -1926,13 +1731,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a list or a list comprehension expression.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `[` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/expressions.html#list-displays>
     fn parse_list_like_expression(&mut self) -> Expr {
         let start = self.node_start();
 
@@ -1984,16 +1782,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a set, dict, set comprehension, or dict comprehension.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `{` token.
-    ///
-    /// See:
-    /// - <https://docs.python.org/3/reference/expressions.html#set-displays>
-    /// - <https://docs.python.org/3/reference/expressions.html#dictionary-displays>
-    /// - <https://docs.python.org/3/reference/expressions.html#displays-for-lists-sets-and-dictionaries>
     fn parse_set_or_dict_like_expression(&mut self) -> Expr {
         // test_ok pep_798_unpacking_comprehensions_py315
         // # parse_options: {"target-version": "3.15"}
@@ -2167,11 +1955,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses an expression in parentheses, a tuple expression, or a generator expression.
-    ///
-    /// Matches the `(tuple | group | genexp)` rule in the [Python grammar].
-    ///
-    /// [Python grammar]: https://docs.python.org/3/reference/grammar.html
     fn parse_parenthesized_expression(&mut self) -> ParsedExpr {
         let start = self.node_start();
         self.bump(TokenKind::Lpar);
@@ -2245,9 +2028,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses multiple items separated by a comma into a tuple expression.
-    ///
-    /// Uses the `parse_func` to parse each item in the tuple.
     pub(super) fn parse_tuple_expression(
         &mut self,
         first_element: Expr,
@@ -2281,9 +2061,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a list expression.
-    ///
-    /// See: <https://docs.python.org/3/reference/expressions.html#list-displays>
     fn parse_list_expression(&mut self, first_element: Expr, start: TextSize) -> ast::ExprList {
         if !self.at_sequence_end() {
             self.expect(TokenKind::Comma);
@@ -2309,9 +2086,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a set expression.
-    ///
-    /// See: <https://docs.python.org/3/reference/expressions.html#set-displays>
     fn parse_set_expression(&mut self, first_element: ParsedExpr, start: TextSize) -> ast::ExprSet {
         if !self.at_sequence_end() {
             self.expect(TokenKind::Comma);
@@ -2360,9 +2134,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a dictionary expression.
-    ///
-    /// See: <https://docs.python.org/3/reference/expressions.html#dictionary-displays>
     fn parse_dictionary_expression(
         &mut self,
         key: Option<Expr>,
@@ -2403,12 +2174,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a list of comprehension generators.
-    ///
-    /// These are the `for` and `async for` clauses in a comprehension, optionally
-    /// followed by `if` clauses.
-    ///
-    /// See: <https://docs.python.org/3/reference/expressions.html#grammar-token-python-grammar-comp_for>
     fn parse_generators(&mut self) -> Vec<ast::Comprehension> {
         const GENERATOR_SET: TokenSet = TokenSet::new([TokenKind::For, TokenKind::Async]);
 
@@ -2425,13 +2190,6 @@ impl<'src> Parser<'src> {
         generators
     }
 
-    /// Parses a comprehension.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at an `async` or `for` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/expressions.html#displays-for-lists-sets-and-dictionaries>
     fn parse_comprehension(&mut self) -> ast::Comprehension {
         let start = self.node_start();
 
@@ -2476,12 +2234,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a generator expression.
-    ///
-    /// The given `start` offset is the start of either the opening parenthesis if the generator is
-    /// parenthesized or the first token of the expression.
-    ///
-    /// See: <https://docs.python.org/3/reference/expressions.html#generator-expressions>
     fn parse_generator_expression(
         &mut self,
         element: Expr,
@@ -2503,9 +2255,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a list comprehension expression.
-    ///
-    /// See: <https://docs.python.org/3/reference/expressions.html#displays-for-lists-sets-and-dictionaries>
     fn parse_list_comprehension_expression(
         &mut self,
         element: Expr,
@@ -2523,9 +2272,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a dictionary comprehension expression.
-    ///
-    /// See: <https://docs.python.org/3/reference/expressions.html#displays-for-lists-sets-and-dictionaries>
     fn parse_dictionary_comprehension_expression(
         &mut self,
         key: Option<Expr>,
@@ -2545,9 +2291,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a set comprehension expression.
-    ///
-    /// See: <https://docs.python.org/3/reference/expressions.html#displays-for-lists-sets-and-dictionaries>
     fn parse_set_comprehension_expression(
         &mut self,
         element: Expr,
@@ -2565,22 +2308,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a starred expression with the given precedence.
-    ///
-    /// The expression is parsed with the highest precedence. If the precedence
-    /// of the parsed expression is lower than the given precedence, an error
-    /// is reported.
-    ///
-    /// For example, if the given precedence is [`StarredExpressionPrecedence::BitOr`],
-    /// the comparison expression is not allowed.
-    ///
-    /// Refer to the [Python grammar] for more information.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `*` token.
-    ///
-    /// [Python grammar]: https://docs.python.org/3/reference/grammar.html
     fn parse_starred_expression(&mut self, context: ExpressionContext) -> ast::ExprStarred {
         let start = self.node_start();
         self.bump(TokenKind::Star);
@@ -2607,13 +2334,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses an `await` expression.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at an `await` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/expressions.html#await-expression>
     fn parse_await_expression(&mut self) -> ast::ExprAwait {
         let start = self.node_start();
         self.bump(TokenKind::Await);
@@ -2630,13 +2350,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a `yield` expression.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `yield` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/expressions.html#yield-expressions>
     fn parse_yield_expression(&mut self) -> Expr {
         let start = self.node_start();
         self.bump(TokenKind::Yield);
@@ -2679,12 +2392,6 @@ impl<'src> Parser<'src> {
         })
     }
 
-    /// Parses a `yield from` expression.
-    ///
-    /// This method should not be used directly. Use [`Parser::parse_yield_expression`]
-    /// even when parsing a `yield from` expression.
-    ///
-    /// See: <https://docs.python.org/3/reference/expressions.html#yield-expressions>
     fn parse_yield_from_expression(&mut self, start: TextSize) -> Expr {
         let expr = self
             .parse_expression_list(ExpressionContext::default())
@@ -2704,13 +2411,6 @@ impl<'src> Parser<'src> {
         })
     }
 
-    /// Parses a named expression (`:=`).
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `:=` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/expressions.html#assignment-expressions>
     fn parse_named_expression(&mut self, mut target: Expr, start: TextSize) -> ast::ExprNamed {
         self.bump(TokenKind::ColonEqual);
 
@@ -2741,13 +2441,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a lambda expression.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `lambda` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/expressions.html#lambda>
     fn parse_lambda_expr(&mut self) -> ast::ExprLambda {
         let start = self.node_start();
         self.bump(TokenKind::Lambda);
@@ -2790,13 +2483,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses an `if` expression.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at an `if` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/expressions.html#conditional-expressions>
     fn parse_if_expression(&mut self, body: Expr, start: TextSize) -> ast::ExprIf {
         self.bump(TokenKind::If);
 
@@ -2815,12 +2501,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses an IPython escape command at the expression level.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `IpyEscapeCommand` token.
-    /// If the escape command kind is not `%` or `!`.
     fn parse_ipython_escape_command_expression(&mut self) -> ast::ExprIpyEscapeCommand {
         let start = self.node_start();
 
@@ -2844,8 +2524,6 @@ impl<'src> Parser<'src> {
         command
     }
 
-    /// Performs the following validations on the arguments:
-    /// - Generator expressions are parenthesized when required by the argument context.
     fn validate_arguments(
         &mut self,
         arguments: &ast::Arguments,
@@ -2881,14 +2559,6 @@ impl<'src> Parser<'src> {
     }
 }
 
-/// Identifies the syntactic context for an argument list.
-///
-/// Unlike calls, class definitions require a sole generator expression to be parenthesized:
-///
-/// ```python
-/// f(x for x in xs)
-/// class C((x for x in xs)): ...
-/// ```
 #[derive(Debug, Copy, Clone)]
 pub(super) enum ArgumentsContext {
     Call,
@@ -2946,9 +2616,6 @@ enum BinaryLikeOperator {
 }
 
 impl BinaryLikeOperator {
-    /// Attempts to convert the token into the corresponding binary-like operator. `next` is
-    /// required to distinguish `is not` and `not in` from their one-token alternatives.
-    /// Returns [None] if it's not a binary-like operator.
     fn try_from_tokens(current: TokenKind, next: Option<TokenKind>) -> Option<BinaryLikeOperator> {
         if let Some(bool_op) = current.as_bool_operator() {
             Some(BinaryLikeOperator::Boolean(bool_op))
@@ -2959,8 +2626,6 @@ impl BinaryLikeOperator {
         }
     }
 
-    /// Returns the [`OperatorPrecedence`] for the given operator token or [None] if the token
-    /// isn't an operator token.
     fn precedence(&self) -> OperatorPrecedence {
         match self {
             BinaryLikeOperator::Boolean(bool_op) => OperatorPrecedence::from(*bool_op),
@@ -2970,64 +2635,54 @@ impl BinaryLikeOperator {
     }
 }
 
-/// Represents the precedence used for parsing the value part of a starred expression.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum StarredExpressionPrecedence {
-    /// Matches `'*' bitwise_or` which is part of the `star_expression` rule in the
-    /// [Python grammar](https://docs.python.org/3/reference/grammar.html).
     BitwiseOr,
 
-    /// Matches `'*' expression` which is part of the `starred_expression` rule in the
-    /// [Python grammar](https://docs.python.org/3/reference/grammar.html).
     Conditional,
 }
 
-/// Represents the expression parsing context.
 #[derive(Default, Debug, Copy, Clone, PartialEq, Eq)]
 pub(super) struct ExpressionContext(ExpressionContextFlags);
 
 bitflags! {
     #[derive(Default, Debug, Copy, Clone, PartialEq, Eq)]
     struct ExpressionContextFlags: u8 {
-        /// This flag is set when the `in` keyword should be excluded from a comparison expression.
-        /// It is to avoid ambiguity in `for ... in ...` statements.
+        #[doc = " This flag is set when the `in` keyword should be excluded from a comparison expression."]
+        #[doc = " It is to avoid ambiguity in `for ... in ...` statements."]
         const EXCLUDE_IN = 1 << 0;
 
-        /// This flag is set when a starred expression should be allowed. This doesn't affect the
-        /// parsing of a starred expression as it will be parsed nevertheless. But, if it is not
-        /// allowed, an error is reported.
+        #[doc = " This flag is set when a starred expression should be allowed. This doesn't affect the"]
+        #[doc = " parsing of a starred expression as it will be parsed nevertheless. But, if it is not"]
+        #[doc = " allowed, an error is reported."]
         const ALLOW_STARRED_EXPRESSION = 1 << 1;
 
-        /// This flag is set when the value of a starred expression should be limited to bitwise OR
-        /// precedence. Matches the `* bitwise_or` grammar rule if set.
+        #[doc = " This flag is set when the value of a starred expression should be limited to bitwise OR"]
+        #[doc = " precedence. Matches the `* bitwise_or` grammar rule if set."]
         const STARRED_BITWISE_OR_PRECEDENCE = 1 << 2;
 
-        /// This flag is set when a yield expression should be allowed. This doesn't affect the
-        /// parsing of a yield expression as it will be parsed nevertheless. But, if it is not
-        /// allowed, an error is reported.
+        #[doc = " This flag is set when a yield expression should be allowed. This doesn't affect the"]
+        #[doc = " parsing of a yield expression as it will be parsed nevertheless. But, if it is not"]
+        #[doc = " allowed, an error is reported."]
         const ALLOW_YIELD_EXPRESSION = 1 << 3;
 
-        /// This flag is set when the `for` keyword, or `async` starting `async for`, should be
-        /// excluded from an expression.
+        #[doc = " This flag is set when the `for` keyword, or `async` starting `async for`, should be"]
+        #[doc = " excluded from an expression."]
         const EXCLUDE_FOR = 1 << 4;
     }
 }
 
 impl ExpressionContext {
-    /// Create a new context allowing starred expression at conditional precedence.
     pub(super) fn starred_conditional() -> Self {
         ExpressionContext::default()
             .with_starred_expression_allowed(StarredExpressionPrecedence::Conditional)
     }
 
-    /// Create a new context allowing starred expression at bitwise OR precedence.
     pub(super) fn starred_bitwise_or() -> Self {
         ExpressionContext::default()
             .with_starred_expression_allowed(StarredExpressionPrecedence::BitwiseOr)
     }
 
-    /// Create a new context allowing starred expression at bitwise OR precedence or yield
-    /// expression.
     pub(super) fn yield_or_starred_bitwise_or() -> Self {
         ExpressionContext::starred_bitwise_or().with_yield_expression_allowed()
     }
@@ -3041,8 +2696,6 @@ impl ExpressionContext {
         ExpressionContext(self.0 & !ExpressionContextFlags::ALLOW_YIELD_EXPRESSION)
     }
 
-    /// Returns a new [`ExpressionContext`] which allows starred expression with the given
-    /// precedence.
     fn with_starred_expression_allowed(self, precedence: StarredExpressionPrecedence) -> Self {
         let mut flags = self.0 | ExpressionContextFlags::ALLOW_STARRED_EXPRESSION;
         match precedence {
@@ -3056,45 +2709,36 @@ impl ExpressionContext {
         ExpressionContext(flags)
     }
 
-    /// Returns a new [`ExpressionContext`] which allows yield expression.
     fn with_yield_expression_allowed(self) -> Self {
         ExpressionContext(self.0 | ExpressionContextFlags::ALLOW_YIELD_EXPRESSION)
     }
 
-    /// Returns a new [`ExpressionContext`] which excludes `in` as part of a comparison expression.
     pub(super) fn with_in_excluded(self) -> Self {
         ExpressionContext(self.0 | ExpressionContextFlags::EXCLUDE_IN)
     }
 
-    /// Returns a new [`ExpressionContext`] which excludes `for` from an expression.
     fn with_for_excluded(self) -> Self {
         ExpressionContext(self.0 | ExpressionContextFlags::EXCLUDE_FOR)
     }
 
-    /// Returns `true` if the `in` keyword should be excluded from a comparison expression.
     const fn is_in_excluded(self) -> bool {
         self.0.contains(ExpressionContextFlags::EXCLUDE_IN)
     }
 
-    /// Returns `true` if starred expressions are allowed.
     const fn is_starred_expression_allowed(self) -> bool {
         self.0
             .contains(ExpressionContextFlags::ALLOW_STARRED_EXPRESSION)
     }
 
-    /// Returns `true` if yield expressions are allowed.
     const fn is_yield_expression_allowed(self) -> bool {
         self.0
             .contains(ExpressionContextFlags::ALLOW_YIELD_EXPRESSION)
     }
 
-    /// Returns `true` if `for` should be excluded from the expression.
     const fn is_for_excluded(self) -> bool {
         self.0.contains(ExpressionContextFlags::EXCLUDE_FOR)
     }
 
-    /// Returns the [`StarredExpressionPrecedence`] for the context, regardless of whether starred
-    /// expressions are allowed or not.
     const fn starred_expression_precedence(self) -> StarredExpressionPrecedence {
         if self
             .0

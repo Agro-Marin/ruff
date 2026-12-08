@@ -391,8 +391,6 @@ fn fix_clean_file() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// `--fix` respects the baseline so users can fix new diagnostics without also modifying code
-/// for existing ones. Users can apply all available fixes by running without a baseline.
 #[test]
 fn fix_skips_baselined_diagnostics() -> anyhow::Result<()> {
     let case = CliTest::with_files([

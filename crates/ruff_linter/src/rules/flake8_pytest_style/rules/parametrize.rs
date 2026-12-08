@@ -17,55 +17,55 @@ use crate::{Edit, Fix, FixAvailability, Violation};
 use crate::rules::flake8_pytest_style::helpers::split_names;
 use crate::rules::flake8_pytest_style::types;
 
-/// ## What it does
-/// Checks for the type of parameter names passed to `pytest.mark.parametrize`.
-///
-/// ## Why is this bad?
-/// The `argnames` argument of `pytest.mark.parametrize` takes a string or
-/// a sequence of strings. For a single parameter, it's preferable to use a
-/// string. For multiple parameters, it's preferable to use the style
-/// configured via the [`lint.flake8-pytest-style.parametrize-names-type`] setting.
-///
-/// ## Example
-///
-/// ```python
-/// import pytest
-///
-///
-/// # single parameter, always expecting string
-/// @pytest.mark.parametrize(("param",), [1, 2, 3])
-/// def test_foo(param): ...
-///
-///
-/// # multiple parameters, expecting tuple
-/// @pytest.mark.parametrize(["param1", "param2"], [(1, 2), (3, 4)])
-/// def test_bar(param1, param2): ...
-///
-///
-/// # multiple parameters, expecting tuple
-/// @pytest.mark.parametrize("param1,param2", [(1, 2), (3, 4)])
-/// def test_baz(param1, param2): ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// import pytest
-///
-///
-/// @pytest.mark.parametrize("param", [1, 2, 3])
-/// def test_foo(param): ...
-///
-///
-/// @pytest.mark.parametrize(("param1", "param2"), [(1, 2), (3, 4)])
-/// def test_bar(param1, param2): ...
-/// ```
-///
-/// ## Options
-/// - `lint.flake8-pytest-style.parametrize-names-type`
-///
-/// ## References
-/// - [`pytest` documentation: How to parametrize fixtures and test functions](https://docs.pytest.org/en/latest/how-to/parametrize.html#pytest-mark-parametrize)
+#[doc = r#"## What it does
+Checks for the type of parameter names passed to `pytest.mark.parametrize`.
+
+## Why is this bad?
+The `argnames` argument of `pytest.mark.parametrize` takes a string or
+a sequence of strings. For a single parameter, it's preferable to use a
+string. For multiple parameters, it's preferable to use the style
+configured via the [`lint.flake8-pytest-style.parametrize-names-type`] setting.
+
+## Example
+
+```python
+import pytest
+
+
+# single parameter, always expecting string
+@pytest.mark.parametrize(("param",), [1, 2, 3])
+def test_foo(param): ...
+
+
+# multiple parameters, expecting tuple
+@pytest.mark.parametrize(["param1", "param2"], [(1, 2), (3, 4)])
+def test_bar(param1, param2): ...
+
+
+# multiple parameters, expecting tuple
+@pytest.mark.parametrize("param1,param2", [(1, 2), (3, 4)])
+def test_baz(param1, param2): ...
+```
+
+Use instead:
+
+```python
+import pytest
+
+
+@pytest.mark.parametrize("param", [1, 2, 3])
+def test_foo(param): ...
+
+
+@pytest.mark.parametrize(("param1", "param2"), [(1, 2), (3, 4)])
+def test_bar(param1, param2): ...
+```
+
+## Options
+- `lint.flake8-pytest-style.parametrize-names-type`
+
+## References
+- [`pytest` documentation: How to parametrize fixtures and test functions](https://docs.pytest.org/en/latest/how-to/parametrize.html#pytest-mark-parametrize)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.208", category = Category::Pedantic)]
 pub(crate) struct PytestParametrizeNamesWrongType {
@@ -120,87 +120,87 @@ impl Violation for PytestParametrizeNamesWrongType {
     }
 }
 
-/// ## What it does
-/// Checks for the type of parameter values passed to `pytest.mark.parametrize`.
-///
-/// ## Why is this bad?
-/// The `argvalues` argument of `pytest.mark.parametrize` takes an iterator of
-/// parameter values, which can be provided as lists or tuples.
-///
-/// To aid in readability, it's recommended to use a consistent style for the
-/// list of values rows, and, in the case of multiple parameters, for each row
-/// of values.
-///
-/// The style for the list of values rows can be configured via the
-/// [`lint.flake8-pytest-style.parametrize-values-type`] setting, while the
-/// style for each row of values can be configured via the
-/// [`lint.flake8-pytest-style.parametrize-values-row-type`] setting.
-///
-/// For example, [`lint.flake8-pytest-style.parametrize-values-type`] will lead to
-/// the following expectations:
-///
-/// - `tuple`: `@pytest.mark.parametrize("value", ("a", "b", "c"))`
-/// - `list`: `@pytest.mark.parametrize("value", ["a", "b", "c"])`
-///
-/// Similarly, [`lint.flake8-pytest-style.parametrize-values-row-type`] will lead to
-/// the following expectations:
-///
-/// - `tuple`: `@pytest.mark.parametrize(("key", "value"), [("a", "b"), ("c", "d")])`
-/// - `list`: `@pytest.mark.parametrize(("key", "value"), [["a", "b"], ["c", "d"]])`
-///
-/// ## Example
-///
-/// ```python
-/// import pytest
-///
-///
-/// # expected list, got tuple
-/// @pytest.mark.parametrize("param", (1, 2))
-/// def test_foo(param): ...
-///
-///
-/// # expected top-level list, got tuple
-/// @pytest.mark.parametrize(
-///     ("param1", "param2"),
-///     (
-///         (1, 2),
-///         (3, 4),
-///     ),
-/// )
-/// def test_bar(param1, param2): ...
-///
-///
-/// # expected individual rows to be tuples, got lists
-/// @pytest.mark.parametrize(
-///     ("param1", "param2"),
-///     [
-///         [1, 2],
-///         [3, 4],
-///     ],
-/// )
-/// def test_baz(param1, param2): ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// import pytest
-///
-///
-/// @pytest.mark.parametrize("param", [1, 2, 3])
-/// def test_foo(param): ...
-///
-///
-/// @pytest.mark.parametrize(("param1", "param2"), [(1, 2), (3, 4)])
-/// def test_bar(param1, param2): ...
-/// ```
-///
-/// ## Options
-/// - `lint.flake8-pytest-style.parametrize-values-type`
-/// - `lint.flake8-pytest-style.parametrize-values-row-type`
-///
-/// ## References
-/// - [`pytest` documentation: How to parametrize fixtures and test functions](https://docs.pytest.org/en/latest/how-to/parametrize.html#pytest-mark-parametrize)
+#[doc = r#"## What it does
+Checks for the type of parameter values passed to `pytest.mark.parametrize`.
+
+## Why is this bad?
+The `argvalues` argument of `pytest.mark.parametrize` takes an iterator of
+parameter values, which can be provided as lists or tuples.
+
+To aid in readability, it's recommended to use a consistent style for the
+list of values rows, and, in the case of multiple parameters, for each row
+of values.
+
+The style for the list of values rows can be configured via the
+[`lint.flake8-pytest-style.parametrize-values-type`] setting, while the
+style for each row of values can be configured via the
+[`lint.flake8-pytest-style.parametrize-values-row-type`] setting.
+
+For example, [`lint.flake8-pytest-style.parametrize-values-type`] will lead to
+the following expectations:
+
+- `tuple`: `@pytest.mark.parametrize("value", ("a", "b", "c"))`
+- `list`: `@pytest.mark.parametrize("value", ["a", "b", "c"])`
+
+Similarly, [`lint.flake8-pytest-style.parametrize-values-row-type`] will lead to
+the following expectations:
+
+- `tuple`: `@pytest.mark.parametrize(("key", "value"), [("a", "b"), ("c", "d")])`
+- `list`: `@pytest.mark.parametrize(("key", "value"), [["a", "b"], ["c", "d"]])`
+
+## Example
+
+```python
+import pytest
+
+
+# expected list, got tuple
+@pytest.mark.parametrize("param", (1, 2))
+def test_foo(param): ...
+
+
+# expected top-level list, got tuple
+@pytest.mark.parametrize(
+    ("param1", "param2"),
+    (
+        (1, 2),
+        (3, 4),
+    ),
+)
+def test_bar(param1, param2): ...
+
+
+# expected individual rows to be tuples, got lists
+@pytest.mark.parametrize(
+    ("param1", "param2"),
+    [
+        [1, 2],
+        [3, 4],
+    ],
+)
+def test_baz(param1, param2): ...
+```
+
+Use instead:
+
+```python
+import pytest
+
+
+@pytest.mark.parametrize("param", [1, 2, 3])
+def test_foo(param): ...
+
+
+@pytest.mark.parametrize(("param1", "param2"), [(1, 2), (3, 4)])
+def test_bar(param1, param2): ...
+```
+
+## Options
+- `lint.flake8-pytest-style.parametrize-values-type`
+- `lint.flake8-pytest-style.parametrize-values-row-type`
+
+## References
+- [`pytest` documentation: How to parametrize fixtures and test functions](https://docs.pytest.org/en/latest/how-to/parametrize.html#pytest-mark-parametrize)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.208", category = Category::Pedantic)]
 pub(crate) struct PytestParametrizeValuesWrongType {
@@ -240,49 +240,49 @@ impl Violation for PytestParametrizeValuesWrongType {
     }
 }
 
-/// ## What it does
-/// Checks for duplicate test cases in `pytest.mark.parametrize`.
-///
-/// ## Why is this bad?
-/// Duplicate test cases are redundant and should be removed.
-///
-/// ## Example
-///
-/// ```python
-/// import pytest
-///
-///
-/// @pytest.mark.parametrize(
-///     ("param1", "param2"),
-///     [
-///         (1, 2),
-///         (1, 2),
-///     ],
-/// )
-/// def test_foo(param1, param2): ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// import pytest
-///
-///
-/// @pytest.mark.parametrize(
-///     ("param1", "param2"),
-///     [
-///         (1, 2),
-///     ],
-/// )
-/// def test_foo(param1, param2): ...
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe, as tests that rely on mutable global
-/// state may be affected by removing duplicate test cases.
-///
-/// ## References
-/// - [`pytest` documentation: How to parametrize fixtures and test functions](https://docs.pytest.org/en/latest/how-to/parametrize.html#pytest-mark-parametrize)
+#[doc = r#"## What it does
+Checks for duplicate test cases in `pytest.mark.parametrize`.
+
+## Why is this bad?
+Duplicate test cases are redundant and should be removed.
+
+## Example
+
+```python
+import pytest
+
+
+@pytest.mark.parametrize(
+    ("param1", "param2"),
+    [
+        (1, 2),
+        (1, 2),
+    ],
+)
+def test_foo(param1, param2): ...
+```
+
+Use instead:
+
+```python
+import pytest
+
+
+@pytest.mark.parametrize(
+    ("param1", "param2"),
+    [
+        (1, 2),
+    ],
+)
+def test_foo(param1, param2): ...
+```
+
+## Fix safety
+This rule's fix is marked as unsafe, as tests that rely on mutable global
+state may be affected by removing duplicate test cases.
+
+## References
+- [`pytest` documentation: How to parametrize fixtures and test functions](https://docs.pytest.org/en/latest/how-to/parametrize.html#pytest-mark-parametrize)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.285", category = Category::Correctness)]
 pub(crate) struct PytestDuplicateParametrizeTestCases {
@@ -328,23 +328,22 @@ fn elts_to_csv(elts: &[Expr], generator: Generator, flags: StringLiteralFlags) -
     Some(generator.expr(&node))
 }
 
-/// Returns the range of the `name` argument of `@pytest.mark.parametrize`.
-///
-/// This accounts for parenthesized expressions. For example, the following code
-/// will return the range marked with `^`:
-/// ```python
-/// @pytest.mark.parametrize(("x"), [(1, 2)])
-/// #                        ^^^^^
-/// def test(a, b):
-///     ...
-/// ```
-///
-/// This method assumes that the first argument is a string.
+#[doc = " Returns the range of the `name` argument of `@pytest.mark.parametrize`."]
+#[doc = ""]
+#[doc = " This accounts for parenthesized expressions. For example, the following code"]
+#[doc = " will return the range marked with `^`:"]
+#[doc = " ```python"]
+#[doc = " @pytest.mark.parametrize((\"x\"), [(1, 2)])"]
+#[doc = " #                        ^^^^^"]
+#[doc = " def test(a, b):"]
+#[doc = "     ..."]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " This method assumes that the first argument is a string."]
 fn get_parametrize_name_range(call: &ExprCall, expr: &Expr, tokens: &Tokens) -> Option<TextRange> {
     parenthesized_range(expr.into(), (&call.arguments).into(), tokens)
 }
 
-/// PT006
 fn check_names(checker: &Checker, call: &ExprCall, expr: &Expr, argvalues: &Expr) {
     let names_type = checker
         .settings()
@@ -518,7 +517,6 @@ fn check_names(checker: &Checker, call: &ExprCall, expr: &Expr, argvalues: &Expr
     }
 }
 
-/// PT007
 fn check_values(checker: &Checker, names: &Expr, values: &Expr) {
     let values_type = checker
         .settings()
@@ -618,15 +616,15 @@ fn check_values(checker: &Checker, names: &Expr, values: &Expr) {
     }
 }
 
-/// Given an element in a list, return the comma that follows it:
-/// ```python
-/// @pytest.mark.parametrize(
-///     "x",
-///     [.., (elt), ..],
-///              ^^^^^
-///              Tokenize this range to locate the comma.
-/// )
-/// ```
+#[doc = " Given an element in a list, return the comma that follows it:"]
+#[doc = " ```python"]
+#[doc = " @pytest.mark.parametrize("]
+#[doc = "     \"x\","]
+#[doc = "     [.., (elt), ..],"]
+#[doc = "              ^^^^^"]
+#[doc = "              Tokenize this range to locate the comma."]
+#[doc = " )"]
+#[doc = " ```"]
 fn trailing_comma(element: &Expr, source: &str, max_index: TextSize) -> TextSize {
     for token in SimpleTokenizer::starts_at(element.end(), source) {
         if matches!(token.kind, SimpleTokenKind::Comma) {
@@ -638,7 +636,6 @@ fn trailing_comma(element: &Expr, source: &str, max_index: TextSize) -> TextSize
     max_index
 }
 
-/// PT014
 fn check_duplicates(checker: &Checker, values: &Expr) {
     let (Expr::List(ast::ExprList { elts, .. }) | Expr::Tuple(ast::ExprTuple { elts, .. })) =
         values
@@ -700,11 +697,6 @@ fn handle_single_name(checker: &Checker, argnames: &Expr, value: &Expr, argvalue
     diagnostic.set_fix(fix);
 }
 
-/// Generate [`Edit`]s to unpack single-element lists or tuples in the given [`Expr`].
-/// For instance, `[(1,) (2,)]` will be transformed into `[1, 2]`.
-///
-/// If the elements of `expr` are not literal lists or tuples, `None` is returned to avoid changing
-/// behavior.
 fn unpack_single_element_items(checker: &Checker, expr: &Expr) -> Option<Vec<Edit>> {
     let (Expr::List(ast::ExprList { elts, .. }) | Expr::Tuple(ast::ExprTuple { elts, .. })) = expr
     else {

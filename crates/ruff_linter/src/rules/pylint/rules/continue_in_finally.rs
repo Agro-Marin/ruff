@@ -7,36 +7,36 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for `continue` statements inside `finally`
-///
-/// ## Why is this bad?
-/// `continue` statements were not allowed within `finally` clauses prior to
-/// Python 3.8. Using a `continue` statement within a `finally` clause can
-/// cause a `SyntaxError`.
-///
-/// ## Example
-/// ```python
-/// while True:
-///     try:
-///         pass
-///     finally:
-///         continue
-/// ```
-///
-/// Use instead:
-/// ```python
-/// while True:
-///     try:
-///         pass
-///     except Exception:
-///         pass
-///     else:
-///         continue
-/// ```
-///
-/// ## Options
-/// - `target-version`
+#[doc = r#"## What it does
+Checks for `continue` statements inside `finally`
+
+## Why is this bad?
+`continue` statements were not allowed within `finally` clauses prior to
+Python 3.8. Using a `continue` statement within a `finally` clause can
+cause a `SyntaxError`.
+
+## Example
+```python
+while True:
+    try:
+        pass
+    finally:
+        continue
+```
+
+Use instead:
+```python
+while True:
+    try:
+        pass
+    except Exception:
+        pass
+    else:
+        continue
+```
+
+## Options
+- `target-version`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.257", category = Category::Correctness)]
 pub(crate) struct ContinueInFinally;
@@ -85,7 +85,6 @@ fn traverse_body(checker: &Checker, body: &[Stmt]) {
     }
 }
 
-/// PLE0116
 pub(crate) fn continue_in_finally(checker: &Checker, body: &[Stmt]) {
     traverse_body(checker, body);
 }

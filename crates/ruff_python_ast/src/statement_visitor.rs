@@ -1,8 +1,5 @@
-//! Specialized AST visitor trait and walk functions that only visit statements.
-
 use crate::{self as ast, ElifElseClause, ExceptHandler, MatchCase, Stmt};
 
-/// A trait for AST visitors that only need to visit statements.
 pub trait StatementVisitor<'a> {
     fn visit_body(&mut self, body: &'a [Stmt]) {
         walk_body(self, body);

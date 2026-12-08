@@ -9,59 +9,59 @@ use crate::codes::Category;
 use crate::importer::ImportRequest;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for generator-based context managers annotated with `Iterator` or
-/// `AsyncIterator` instead of `Generator` or `AsyncGenerator`.
-///
-/// ## Why is this bad?
-/// `contextlib.contextmanager` and `contextlib.asynccontextmanager` require
-/// generators, which support methods such as `throw` that are not guaranteed
-/// by the iterator protocols. The iterator overloads of these decorators are
-/// deprecated in [typeshed](https://github.com/python/typeshed/blob/main/stdlib/contextlib.pyi).
-///
-/// ## Example
-///
-/// ```python
-/// from collections.abc import Iterator
-/// from contextlib import contextmanager
-///
-///
-/// @contextmanager
-/// def example() -> Iterator[int]:
-///     yield 1
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// from collections.abc import Generator
-/// from contextlib import contextmanager
-///
-///
-/// @contextmanager
-/// def example() -> Generator[int, None, None]:
-///     yield 1
-/// ```
-///
-/// On Python 3.13 and later, the fix omits the default type arguments and uses
-/// `Generator[int]` or `AsyncGenerator[int]`.
-///
-/// ## Fix safety
-/// The fix is unsafe because it changes the function's runtime annotations
-/// and may add an import, introducing a new name in the module. For a generator
-/// that returns a value, the fix uses `object` as the return type to accommodate
-/// any return value.
-///
-/// ## Known limitations
-/// The rule checks functions whose innermost decorator is a contextlib
-/// context manager and whose bodies contain a `yield` or `yield from`.
-///
-/// ## Options
-/// - `target-version`
-///
-/// ## References
-/// - [Python documentation: `contextlib.contextmanager`](https://docs.python.org/3/library/contextlib.html#contextlib.contextmanager)
-/// - [Python documentation: `contextlib.asynccontextmanager`](https://docs.python.org/3/library/contextlib.html#contextlib.asynccontextmanager)
+#[doc = r#"## What it does
+Checks for generator-based context managers annotated with `Iterator` or
+`AsyncIterator` instead of `Generator` or `AsyncGenerator`.
+
+## Why is this bad?
+`contextlib.contextmanager` and `contextlib.asynccontextmanager` require
+generators, which support methods such as `throw` that are not guaranteed
+by the iterator protocols. The iterator overloads of these decorators are
+deprecated in [typeshed](https://github.com/python/typeshed/blob/main/stdlib/contextlib.pyi).
+
+## Example
+
+```python
+from collections.abc import Iterator
+from contextlib import contextmanager
+
+
+@contextmanager
+def example() -> Iterator[int]:
+    yield 1
+```
+
+Use instead:
+
+```python
+from collections.abc import Generator
+from contextlib import contextmanager
+
+
+@contextmanager
+def example() -> Generator[int, None, None]:
+    yield 1
+```
+
+On Python 3.13 and later, the fix omits the default type arguments and uses
+`Generator[int]` or `AsyncGenerator[int]`.
+
+## Fix safety
+The fix is unsafe because it changes the function's runtime annotations
+and may add an import, introducing a new name in the module. For a generator
+that returns a value, the fix uses `object` as the return type to accommodate
+any return value.
+
+## Known limitations
+The rule checks functions whose innermost decorator is a contextlib
+context manager and whose bodies contain a `yield` or `yield from`.
+
+## Options
+- `target-version`
+
+## References
+- [Python documentation: `contextlib.contextmanager`](https://docs.python.org/3/library/contextlib.html#contextlib.contextmanager)
+- [Python documentation: `contextlib.asynccontextmanager`](https://docs.python.org/3/library/contextlib.html#contextlib.asynccontextmanager)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.16.10", category = Category::Suspicious)]
 pub(crate) struct ContextManagerIterator {
@@ -86,7 +86,6 @@ impl Violation for ContextManagerIterator {
     }
 }
 
-/// UP052
 pub(crate) fn context_manager_iterator(checker: &Checker, function: &ast::StmtFunctionDef) {
     let Some(decorator) = function.decorator_list.last() else {
         return;

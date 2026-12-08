@@ -9,7 +9,6 @@ use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Violation};
 use crate::{Edit, Fix};
 
-/// Simplified token type.
 #[derive(Copy, Clone, PartialEq, Eq)]
 enum TokenType {
     Named,
@@ -30,7 +29,6 @@ enum TokenType {
     Irrelevant,
 }
 
-/// Simplified token specialized for the task.
 #[derive(Copy, Clone)]
 struct SimpleToken {
     ty: TokenType,
@@ -84,29 +82,19 @@ impl From<(TokenKind, TextRange)> for SimpleToken {
     }
 }
 
-/// Comma context type - types of comma-delimited Python constructs.
 #[derive(Copy, Clone, PartialEq, Eq)]
 enum ContextType {
     No,
-    /// Function definition parameter list, e.g. `def foo(a,b,c)`.
     FunctionParameters,
-    /// Call argument-like item list, e.g. `f(1,2,3)`, `foo()(1,2,3)`.
     CallArguments,
-    /// Tuple-like item list, e.g. `(1,2,3)`.
     Tuple,
-    /// Subscript item list, e.g. `x[1,2,3]`, `foo()[1,2,3]`.
     Subscript,
-    /// List-like item list, e.g. `[1,2,3]`.
     List,
-    /// Dict-/set-like item list, e.g. `{1,2,3}`.
     Dict,
-    /// Lambda parameter list, e.g. `lambda a, b`.
     LambdaParameters,
-    /// Type parameter list, e.g. `def foo[T, U](): ...`
     TypeParameters,
 }
 
-/// Comma context - described a comma-delimited "situation".
 #[derive(Copy, Clone)]
 struct Context {
     ty: ContextType,
@@ -123,35 +111,35 @@ impl Context {
     }
 }
 
-/// ## What it does
-/// Checks for the absence of trailing commas.
-///
-/// ## Why is this bad?
-/// The presence of a trailing comma can reduce diff size when parameters or
-/// elements are added or removed from function calls, function definitions,
-/// literals, etc.
-///
-/// ## Example
-/// ```python
-/// foo = {
-///     "bar": 1,
-///     "baz": 2
-/// }
-/// ```
-///
-/// Use instead:
-/// ```python
-/// foo = {
-///     "bar": 1,
-///     "baz": 2,
-/// }
-/// ```
-///
-/// ## Formatter compatibility
-/// We recommend against using this rule alongside the [formatter]. The
-/// formatter enforces consistent use of trailing commas, making the rule redundant.
-///
-/// [formatter]:https://docs.astral.sh/ruff/formatter/
+#[doc = r#"## What it does
+Checks for the absence of trailing commas.
+
+## Why is this bad?
+The presence of a trailing comma can reduce diff size when parameters or
+elements are added or removed from function calls, function definitions,
+literals, etc.
+
+## Example
+```python
+foo = {
+    "bar": 1,
+    "baz": 2
+}
+```
+
+Use instead:
+```python
+foo = {
+    "bar": 1,
+    "baz": 2,
+}
+```
+
+## Formatter compatibility
+We recommend against using this rule alongside the [formatter]. The
+formatter enforces consistent use of trailing commas, making the rule redundant.
+
+[formatter]:https://docs.astral.sh/ruff/formatter/"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.223", category = Category::Formatting)]
 pub(crate) struct MissingTrailingComma;
@@ -167,37 +155,37 @@ impl AlwaysFixableViolation for MissingTrailingComma {
     }
 }
 
-/// ## What it does
-/// Checks for the presence of trailing commas on bare (i.e., unparenthesized)
-/// tuples.
-///
-/// ## Why is this bad?
-/// The presence of a misplaced comma will cause Python to interpret the value
-/// as a tuple, which can lead to unexpected behaviour.
-///
-/// ## Example
-/// ```python
-/// import json
-///
-///
-/// foo = json.dumps({"bar": 1}),
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import json
-///
-///
-/// foo = json.dumps({"bar": 1})
-/// ```
-///
-/// In the event that a tuple is intended, then use instead:
-/// ```python
-/// import json
-///
-///
-/// foo = (json.dumps({"bar": 1}),)
-/// ```
+#[doc = r#"## What it does
+Checks for the presence of trailing commas on bare (i.e., unparenthesized)
+tuples.
+
+## Why is this bad?
+The presence of a misplaced comma will cause Python to interpret the value
+as a tuple, which can lead to unexpected behaviour.
+
+## Example
+```python
+import json
+
+
+foo = json.dumps({"bar": 1}),
+```
+
+Use instead:
+```python
+import json
+
+
+foo = json.dumps({"bar": 1})
+```
+
+In the event that a tuple is intended, then use instead:
+```python
+import json
+
+
+foo = (json.dumps({"bar": 1}),)
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.223", category = Category::Suspicious)]
 pub(crate) struct TrailingCommaOnBareTuple;
@@ -209,31 +197,31 @@ impl Violation for TrailingCommaOnBareTuple {
     }
 }
 
-/// ## What it does
-/// Checks for the presence of prohibited trailing commas.
-///
-/// ## Why is this bad?
-/// Trailing commas are not essential in some cases and can therefore be viewed
-/// as unnecessary.
-///
-/// ## Example
-/// ```python
-/// foo = (1, 2, 3,)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// foo = (1, 2, 3)
-/// ```
-///
-/// ## Formatter compatibility
-/// We recommend against using this rule alongside the [formatter]. With the
-/// default `format.skip-magic-trailing-comma = false`, trailing commas can be
-/// intentional: the formatter treats them as a signal to preserve multiline
-/// formatting. When set to `true`, the formatter removes those trailing commas
-/// where possible, making this rule redundant.
-///
-/// [formatter]:https://docs.astral.sh/ruff/formatter/
+#[doc = r#"## What it does
+Checks for the presence of prohibited trailing commas.
+
+## Why is this bad?
+Trailing commas are not essential in some cases and can therefore be viewed
+as unnecessary.
+
+## Example
+```python
+foo = (1, 2, 3,)
+```
+
+Use instead:
+```python
+foo = (1, 2, 3)
+```
+
+## Formatter compatibility
+We recommend against using this rule alongside the [formatter]. With the
+default `format.skip-magic-trailing-comma = false`, trailing commas can be
+intentional: the formatter treats them as a signal to preserve multiline
+formatting. When set to `true`, the formatter removes those trailing commas
+where possible, making this rule redundant.
+
+[formatter]:https://docs.astral.sh/ruff/formatter/"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.223", category = Category::Formatting)]
 pub(crate) struct ProhibitedTrailingComma;
@@ -249,7 +237,6 @@ impl AlwaysFixableViolation for ProhibitedTrailingComma {
     }
 }
 
-/// COM812, COM818, COM819
 pub(crate) fn trailing_commas(
     lint_context: &LintContext,
     tokens: &Tokens,

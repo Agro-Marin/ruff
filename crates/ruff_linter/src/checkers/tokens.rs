@@ -1,5 +1,3 @@
-//! Lint rules based on token traversal.
-
 use std::path::Path;
 
 use ruff_notebook::CellOffsets;

@@ -7,31 +7,31 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for uses of SNMPv1 or SNMPv2.
-///
-/// ## Why is this bad?
-/// The SNMPv1 and SNMPv2 protocols are considered insecure as they do
-/// not support encryption. Instead, prefer SNMPv3, which supports
-/// encryption.
-///
-/// ## Example
-/// ```python
-/// from pysnmp.hlapi import CommunityData
-///
-/// CommunityData("public", mpModel=0)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from pysnmp.hlapi import CommunityData
-///
-/// CommunityData("public", mpModel=2)
-/// ```
-///
-/// ## References
-/// - [Cybersecurity and Infrastructure Security Agency (CISA): Alert TA17-156A](https://www.cisa.gov/news-events/alerts/2017/06/05/reducing-risk-snmp-abuse)
-/// - [Common Weakness Enumeration: CWE-319](https://cwe.mitre.org/data/definitions/319.html)
+#[doc = r#"## What it does
+Checks for uses of SNMPv1 or SNMPv2.
+
+## Why is this bad?
+The SNMPv1 and SNMPv2 protocols are considered insecure as they do
+not support encryption. Instead, prefer SNMPv3, which supports
+encryption.
+
+## Example
+```python
+from pysnmp.hlapi import CommunityData
+
+CommunityData("public", mpModel=0)
+```
+
+Use instead:
+```python
+from pysnmp.hlapi import CommunityData
+
+CommunityData("public", mpModel=2)
+```
+
+## References
+- [Cybersecurity and Infrastructure Security Agency (CISA): Alert TA17-156A](https://www.cisa.gov/news-events/alerts/2017/06/05/reducing-risk-snmp-abuse)
+- [Common Weakness Enumeration: CWE-319](https://cwe.mitre.org/data/definitions/319.html)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.218", category = Category::Security)]
 pub(crate) struct SnmpInsecureVersion;
@@ -43,7 +43,6 @@ impl Violation for SnmpInsecureVersion {
     }
 }
 
-/// S508
 pub(crate) fn snmp_insecure_version(
     checker: &Checker,
     call: &ast::ExprCall,

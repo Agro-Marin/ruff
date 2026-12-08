@@ -36,36 +36,16 @@ pub(crate) enum GotoTarget<'a> {
     ClassDef(&'a ast::StmtClassDef),
     Parameter(&'a ast::Parameter),
 
-    /// Go to on the operator of a binary operation.
-    ///
-    /// ```py
-    /// a + b
-    ///   ^
-    /// ```
     BinOp {
         expression: &'a ast::ExprBinOp,
         operator_range: TextRange,
     },
 
-    /// Go to where the operator of a unary operation is defined.
-    ///
-    /// ```py
-    /// -a
-    /// ^
-    /// ```
     UnaryOp {
         expression: &'a ast::ExprUnaryOp,
         operator_range: TextRange,
     },
 
-    /// Multi-part module names
-    /// Handles both `import foo.bar` and `from foo.bar import baz` cases
-    /// ```py
-    /// import foo.bar
-    ///        ^^^
-    /// from foo.bar import baz
-    ///          ^^^
-    /// ```
     ImportModuleComponent {
         module_name: String,
         level: u32,
@@ -73,112 +53,66 @@ pub(crate) enum GotoTarget<'a> {
         component_range: TextRange,
     },
 
-    /// Import alias in standard import statement
-    /// ```py
-    /// import foo.bar as baz
-    ///                   ^^^
-    /// ```
     ImportModuleAlias {
         alias: &'a ast::Alias,
         asname: &'a ast::Identifier,
     },
 
-    /// In an import statement, the named under which the symbol is exported
-    /// in the imported file.
-    ///
-    /// ```py
-    /// from foo import bar as baz
-    ///                 ^^^
-    /// ```
     ImportExportedName {
         alias: &'a ast::Alias,
         import_from: &'a ast::StmtImportFrom,
     },
 
-    /// Import alias in from import statement
-    /// ```py
-    /// from foo import bar as baz
-    ///                        ^^^
-    /// ```
     ImportSymbolAlias {
         alias: &'a ast::Alias,
         asname: &'a ast::Identifier,
     },
 
-    /// Go to on the exception handler variable
-    /// ```py
-    /// try: ...
-    /// except Exception as e: ...
-    ///                     ^
-    /// ```
     ExceptVariable(&'a ast::ExceptHandlerExceptHandler),
 
-    /// Go to on a keyword argument
-    /// ```py
-    /// test(a = 1)
-    ///      ^
-    /// ```
     KeywordArgument {
         keyword: &'a ast::Keyword,
         call_expression: &'a ast::ExprCall,
     },
 
-    /// Go to on the rest parameter of a pattern match
-    ///
-    /// ```py
-    /// match x:
-    ///     case {"a": a, "b": b, **rest}: ...
-    ///                             ^^^^
-    /// ```
+    #[doc = " Go to on the rest parameter of a pattern match"]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " match x:"]
+    #[doc = "     case {\"a\": a, \"b\": b, **rest}: ..."]
+    #[doc = "                             ^^^^"]
+    #[doc = " ```"]
     PatternMatchRest(&'a ast::PatternMatchMapping),
 
-    /// Go to on a keyword argument of a class pattern
-    ///
-    /// ```py
-    /// match Point3D(0, 0, 0):
-    ///     case Point3D(x=0, y=0, z=0): ...
-    ///                  ^    ^    ^
-    /// ```
+    #[doc = " Go to on a keyword argument of a class pattern"]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " match Point3D(0, 0, 0):"]
+    #[doc = "     case Point3D(x=0, y=0, z=0): ..."]
+    #[doc = "                  ^    ^    ^"]
+    #[doc = " ```"]
     PatternKeywordArgument(&'a ast::PatternKeyword),
 
-    /// Go to on a pattern star argument
-    ///
-    /// ```py
-    /// match array:
-    ///     case [*args]: ...
-    ///            ^^^^
+    #[doc = " Go to on a pattern star argument"]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " match array:"]
+    #[doc = "     case [*args]: ..."]
+    #[doc = "            ^^^^"]
     PatternMatchStarName(&'a ast::PatternMatchStar),
 
-    /// Go to on the name of a pattern match as pattern
-    ///
-    /// ```py
-    /// match x:
-    ///     case [x] as y: ...
-    ///                 ^
+    #[doc = " Go to on the name of a pattern match as pattern"]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " match x:"]
+    #[doc = "     case [x] as y: ..."]
+    #[doc = "                 ^"]
     PatternMatchAsName(&'a ast::PatternMatchAs),
 
-    /// Go to on the name of a type variable
-    ///
-    /// ```py
-    /// type Alias[T: int = bool] = list[T]
-    ///            ^
-    /// ```
     TypeParamTypeVarName(&'a ast::TypeParamTypeVar),
 
-    /// Go to on the name of a type param spec
-    ///
-    /// ```py
-    /// type Alias[**P = [int, str]] = Callable[P, int]
-    ///              ^
-    /// ```
     TypeParamParamSpecName(&'a ast::TypeParamParamSpec),
 
-    /// Go to on the name of a type var tuple
-    ///
-    /// ```py
-    /// type Alias[*Ts = ()] = tuple[*Ts]
-    ///             ^^
-    /// ```
     TypeParamTypeVarTupleName(&'a ast::TypeParamTypeVarTuple),
 
     NonLocal {
@@ -187,64 +121,25 @@ pub(crate) enum GotoTarget<'a> {
     Globals {
         identifier: &'a ast::Identifier,
     },
-    /// Go to on the invocation of a callable
-    ///
-    /// ```py
-    /// x = mymodule.MyClass(1, 2)
-    ///              ^^^^^^^
-    /// ```
-    ///
-    /// This is equivalent to `GotoTarget::Expression(callable)` but enriched
-    /// with information about the actual callable implementation.
-    ///
-    /// That is, if you click on `MyClass` in `MyClass()` it is *both* a
-    /// reference to the class and to the initializer of the class. Therefore
-    /// it would be ideal for goto-* and docstrings to be some intelligent
-    /// merging of both the class and the initializer.
     Call {
-        /// The callable that can actually be selected by a cursor
         callable: ast::ExprRef<'a>,
-        /// The call of the callable
         call: &'a ast::ExprCall,
-        /// Whether the cursor is positioned on the parenthesis.
-        ///
-        /// This is useful for tweaking the behavior of goto-def.
-        /// e.g., When on the name of a class, we jump to its
-        /// class definition. When on the paren, we jump to its
-        /// constructor (if present).
         on_parenthesis: bool,
     },
 
-    /// Go to on a sub-expression of a string annotation's sub-AST
-    ///
-    /// ```py
-    /// x: "int | None"
-    ///           ^^^^
-    /// ```
-    ///
-    /// This is equivalent to `GotoTarget::Expression` but the expression
-    /// isn't actually in the AST.
     StringAnnotationSubexpr {
-        /// The string literal that is a string annotation.
         string_expr: &'a ast::ExprStringLiteral,
-        /// The range to query in the sub-AST for the sub-expression.
         subrange: TextRange,
-        /// "How many levels of sub-ASTs are you on?"
-        /// "idk maybe 1 or 2?"
-        /// "You are like ch-- actually that's the hardcoded limit we don't allow more"
         levels: usize,
-        /// If the expression is a Name of some kind this is the name (just a cached result).
         name: Option<String>,
     },
 
-    /// Go to on a string-literal subscript key (e.g. `person["name"]`).
     SubscriptStringLiteralKey {
         subscript: &'a ast::ExprSubscript,
         literal_key: &'a str,
     },
 }
 
-/// The resolved definitions for a `GotoTarget`
 #[derive(Debug)]
 pub(crate) struct Definitions<'db>(Vec<ResolvedDefinition<'db>>);
 
@@ -283,7 +178,6 @@ impl<'db> Definitions<'db> {
         Some(Self::new(vec![resolved]))
     }
 
-    /// Apply the "goto declaration" interpretation to these definitions.
     pub(crate) fn goto_declaration(
         self,
         model: &SemanticModel<'db>,
@@ -324,10 +218,6 @@ impl<'db> Definitions<'db> {
         }
     }
 
-    /// Get the "goto-definition" interpretation of this definition
-    ///
-    /// In this case we apply stub-mapping to try to find the "real" implementation
-    /// if the definition we have is found in a stub file.
     pub(crate) fn goto_definition(
         self,
         model: &SemanticModel<'db>,
@@ -356,16 +246,11 @@ impl<'db> Definitions<'db> {
         )
     }
 
-    /// Map definitions from stub files to corresponding source implementations.
     fn map_stubs(self, db: &'db dyn ty_python_semantic::Db) -> Definitions<'db> {
         let resolved = StubMapper::new(db).map_definitions(self.0);
         Self::new(resolved)
     }
 
-    /// Map stub definitions to corresponding source implementations for implementation lookup.
-    ///
-    /// Stub definitions without source mappings are discarded. Returns `None` if no definitions
-    /// remain.
     pub(crate) fn map_stubs_for_implementation(
         self,
         db: &'db dyn ty_python_semantic::Db,
@@ -392,7 +277,6 @@ impl<'db> Definitions<'db> {
         }
     }
 
-    /// Convert these semantic definitions to editor-facing navigation targets.
     pub(crate) fn into_navigation_targets(
         self,
         db: &'db dyn ty_python_semantic::Db,
@@ -421,11 +305,6 @@ impl<'db> Definitions<'db> {
             .collect()
     }
 
-    /// Get the docstring for this definition
-    ///
-    /// Typically documentation only appears on implementations and not stubs,
-    /// so this will check both the goto-declarations and goto-definitions (in that order)
-    /// and return the first one found.
     pub(crate) fn docstring(self, db: &'db dyn SemanticDb) -> Option<Docstring> {
         for definition in &self {
             if let Some(docstring) = definition.docstring(db) {
@@ -444,13 +323,6 @@ impl<'db> Definitions<'db> {
         None
     }
 
-    /// Return true if `self` and `other` contain at least one shared `definition`.
-    ///
-    /// A symbol can resolve to multiple definitions (for example, overload groups,
-    /// property getter/setter co-definitions, or an import binding plus its
-    /// underlying definition). Intersection semantics avoid missing valid
-    /// references/renames when target ordering differs or when one occurrence
-    /// exposes only part of the co-definition set.
     pub(crate) fn intersects(&self, other: &Self) -> bool {
         self.iter().any(|definition| other.0.contains(definition))
     }
@@ -469,15 +341,6 @@ impl<'a, 'db> IntoIterator for &'a Definitions<'db> {
     }
 }
 
-/// Resolve the docstring for a call-signature's resolved definition.
-///
-/// Tries the definition's own docstring first (stub-mapped when appropriate)
-/// and falls back to [`ResolvedDefinition::implementation_docstring`], which
-/// uses type-aware overload-chain matching to pick up the runtime
-/// implementation's docstring for overloaded functions whose stubs carry none.
-///
-/// Shared by hover and signature help so both surfaces render the same
-/// docstring for a given call site.
 pub(crate) fn docstring_for_call_definition<'db>(
     db: &'db dyn Db,
     definition: Definition<'db>,
@@ -488,10 +351,6 @@ pub(crate) fn docstring_for_call_definition<'db>(
         .or_else(|| resolved.implementation_docstring(db).map(Docstring::new))
 }
 
-/// A parameter written in a `def` gets its documentation from the function docstring.
-/// A generated dataclass constructor has no `def __init__` to read. In `Foo(bar=True)`,
-/// `bar` points back to the field in the class body, where a string literal immediately
-/// following the field can document it.
 pub(crate) fn docstring_for_parameter_field<'db>(
     db: &'db dyn Db,
     definition: Option<Definition<'db>>,
@@ -581,7 +440,6 @@ impl GotoTarget<'_> {
         }
     }
 
-    /// Returns the type qualifiers (e.g. `Final`, `ClassVar`) for this goto target.
     pub(crate) fn type_qualifiers(&self, model: &SemanticModel<'_>) -> TypeQualifiers {
         match self {
             GotoTarget::Expression(expr) => model.type_qualifiers(*expr),
@@ -589,7 +447,6 @@ impl GotoTarget<'_> {
         }
     }
 
-    /// Try to get a call signature for this target.
     pub(crate) fn call_signature(&self, model: &SemanticModel) -> Option<String> {
         if let GotoTarget::Call { call, .. } = self {
             constructor_signature(model, call)
@@ -599,7 +456,6 @@ impl GotoTarget<'_> {
         }
     }
 
-    /// Gets definitions for the underlying expression, excluding call dispatch targets.
     pub(crate) fn expression_definitions<'db>(
         &self,
         model: &SemanticModel<'db>,
@@ -617,12 +473,6 @@ impl GotoTarget<'_> {
         definitions_for_expression(model, expression, alias_resolution).map(Definitions::new)
     }
 
-    /// Gets the definitions for this goto target.
-    ///
-    /// The `alias_resolution` parameter controls whether import aliases
-    /// (i.e. "x" in "from a import b as x") are resolved or returned as is.
-    /// We want to resolve them in some cases (like "goto declaration") but not in others
-    /// (like find references or rename).
     pub(crate) fn definitions<'db>(
         &self,
         model: &SemanticModel<'db>,
@@ -860,10 +710,6 @@ impl GotoTarget<'_> {
         definitions.map(Definitions::new)
     }
 
-    /// Returns the text representation of this goto target.
-    /// Returns `None` if no meaningful string representation can be provided.
-    /// This is used by the "references" feature, which looks for references
-    /// to this goto target.
     pub(crate) fn to_string(&self) -> Option<Cow<'_, str>> {
         match self {
             GotoTarget::Call {
@@ -927,7 +773,6 @@ impl GotoTarget<'_> {
         }
     }
 
-    /// Creates a `GotoTarget` from a `CoveringNode` and an offset within the node
     pub(crate) fn from_covering_node<'a>(
         model: &SemanticModel,
         covering_node: &CoveringNode<'a>,
@@ -1297,10 +1142,6 @@ impl Ranged for GotoTarget<'_> {
     }
 }
 
-/// If a function is a property setter or deleter (e.g., decorated with
-/// `@my_property.setter`), return the definitions for the property getter.
-/// This ensures that the setter/deleter function name is recognized as a
-/// co-definition of the same logical symbol as the getter.
 fn property_getter_definitions<'db>(
     function: &ast::StmtFunctionDef,
     model: &SemanticModel<'db>,
@@ -1320,7 +1161,6 @@ fn property_getter_definitions<'db>(
     None
 }
 
-/// Shared helper to get definitions for an expr (that is presumably a name/attr)
 fn definitions_for_expression<'db>(
     model: &SemanticModel<'db>,
     expression: ruff_python_ast::ExprRef<'_>,
@@ -1399,7 +1239,6 @@ pub(crate) fn find_goto_target_impl<'a>(
     GotoTarget::from_covering_node(model, &covering_node, offset, tokens)
 }
 
-/// Helper function to resolve a module name and create a navigation target.
 fn definitions_for_module<'db>(
     model: &SemanticModel<'db>,
     module: Option<&str>,
@@ -1410,7 +1249,6 @@ fn definitions_for_module<'db>(
     Some(vec![ResolvedDefinition::Module(file)])
 }
 
-/// Helper function to extract module component information from a dotted module name
 fn find_module_component(
     full_module_name: &str,
     module_start: TextSize,
@@ -1438,7 +1276,6 @@ fn find_module_component(
     None
 }
 
-/// Helper to get the module name up to the given component index
 fn import_name(module_name: &str, component_index: usize) -> &str {
     let idx = module_name
         .match_indices('.')
@@ -1449,8 +1286,6 @@ fn import_name(module_name: &str, component_index: usize) -> &str {
     &module_name[..idx]
 }
 
-/// Helper to return a parenthesis token only when the cursor (at
-/// `offset`) is on a parenthesis token.
 fn parenthesis_token(tokens: &Tokens, offset: TextSize) -> Option<Token> {
     match tokens.at_offset(offset) {
         TokenAt::Single(tok) => {

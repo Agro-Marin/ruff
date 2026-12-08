@@ -8,32 +8,32 @@ use crate::codes::Category;
 use crate::fix::snippet::SourceCodeSnippet;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for redundant `Final[Literal[...]]` annotations.
-///
-/// ## Why is this bad?
-/// All constant variables annotated as `Final` are understood as implicitly
-/// having `Literal` types by a type checker. As such, a `Final[Literal[...]]`
-/// annotation can often be replaced with a bare `Final`, annotation, which
-/// will have the same meaning to the type checker while being more concise and
-/// more readable.
-///
-/// ## Example
-///
-/// ```pyi
-/// from typing import Final, Literal
-///
-/// x: Final[Literal[42]]
-/// y: Final[Literal[42]] = 42
-/// ```
-///
-/// Use instead:
-/// ```pyi
-/// from typing import Final, Literal
-///
-/// x: Final = 42
-/// y: Final = 42
-/// ```
+#[doc = r#"## What it does
+Checks for redundant `Final[Literal[...]]` annotations.
+
+## Why is this bad?
+All constant variables annotated as `Final` are understood as implicitly
+having `Literal` types by a type checker. As such, a `Final[Literal[...]]`
+annotation can often be replaced with a bare `Final`, annotation, which
+will have the same meaning to the type checker while being more concise and
+more readable.
+
+## Example
+
+```pyi
+from typing import Final, Literal
+
+x: Final[Literal[42]]
+y: Final[Literal[42]] = 42
+```
+
+Use instead:
+```pyi
+from typing import Final, Literal
+
+x: Final = 42
+y: Final = 42
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.8.0", category = Category::Complexity)]
 pub(crate) struct RedundantFinalLiteral {
@@ -57,7 +57,6 @@ impl Violation for RedundantFinalLiteral {
     }
 }
 
-/// PYI064
 pub(crate) fn redundant_final_literal(checker: &Checker, ann_assign: &ast::StmtAnnAssign) {
     if !checker.semantic().seen_typing() {
         return;
@@ -113,7 +112,6 @@ pub(crate) fn redundant_final_literal(checker: &Checker, ann_assign: &ast::StmtA
     }
 }
 
-/// Generate a fix to convert a `Final[Literal[...]]` annotation to a `Final` annotation.
 fn generate_fix(
     annotation: &ast::ExprSubscript,
     literal: Option<&ast::Expr>,

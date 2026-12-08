@@ -1,18 +1,13 @@
 use crate::{FormatOptions, IndentStyle, IndentWidth, LineWidth};
 
-/// Options that affect how the [`crate::Printer`] prints the format tokens
 #[derive(Clone, Debug, Eq, PartialEq, Default)]
 pub struct PrinterOptions {
-    /// Width of a single tab character (does it equal 2, 4, ... spaces?)
     pub indent_width: IndentWidth,
 
-    /// Whether the printer should use tabs or spaces to indent code.
     pub indent_style: IndentStyle,
 
-    /// What's the max width of a line. Defaults to 80
     pub line_width: LineWidth,
 
-    /// The type of line ending to apply to the printed input
     pub line_ending: LineEnding,
 }
 
@@ -52,7 +47,6 @@ impl PrinterOptions {
         self.indent_style
     }
 
-    /// Width of an indent in characters.
     pub(super) const fn indent_width(&self) -> u32 {
         self.indent_width.value()
     }
@@ -91,18 +85,12 @@ impl From<PrintWidth> for u16 {
     }
 }
 
-/// Configures whether the formatter and printer generate a source map that allows mapping
-/// positions in the source document to positions in the formatted code.
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum SourceMapGeneration {
-    /// The formatter generates no source map.
     #[default]
     Disabled,
 
-    /// The formatter generates a source map that allows mapping positions in the source document
-    /// to positions in the formatted document. The ability to map positions is useful for range formatting
-    /// or when trying to identify where to move the cursor so that it matches its position in the source document.
     Enabled,
 }
 
@@ -119,14 +107,11 @@ impl SourceMapGeneration {
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum LineEnding {
-    ///  Line Feed only (\n), common on Linux and macOS as well as inside git repos
     #[default]
     LineFeed,
 
-    /// Carriage Return + Line Feed characters (\r\n), common on Windows
     CarriageReturnLineFeed,
 
-    /// Carriage Return character only (\r), used very rarely
     CarriageReturn,
 }
 
@@ -140,9 +125,6 @@ impl LineEnding {
         }
     }
 
-    /// Returns the string used to configure this line ending.
-    ///
-    /// See [`LineEnding::as_str`] for the actual string representation of the line ending.
     #[inline]
     pub const fn as_setting_str(&self) -> &'static str {
         match self {

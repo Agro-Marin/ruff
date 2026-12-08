@@ -6,27 +6,27 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for local variables that are annotated but never used.
-///
-/// ## Why is this bad?
-/// Annotations are used to provide type hints to static type checkers. If a
-/// variable is annotated but never used, the annotation is unnecessary.
-///
-/// ## Example
-/// ```python
-/// def foo():
-///     bar: int
-/// ```
-///
-/// ## Options
-///
-/// This rule ignores dummy variables, as determined by:
-///
-/// - `lint.dummy-variable-rgx`
-///
-/// ## References
-/// - [PEP 484 – Type Hints](https://peps.python.org/pep-0484/)
+#[doc = r#"## What it does
+Checks for local variables that are annotated but never used.
+
+## Why is this bad?
+Annotations are used to provide type hints to static type checkers. If a
+variable is annotated but never used, the annotation is unnecessary.
+
+## Example
+```python
+def foo():
+    bar: int
+```
+
+## Options
+
+This rule ignores dummy variables, as determined by:
+
+- `lint.dummy-variable-rgx`
+
+## References
+- [PEP 484 – Type Hints](https://peps.python.org/pep-0484/)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.172", category = Category::Correctness)]
 pub(crate) struct UnusedAnnotation {
@@ -41,7 +41,6 @@ impl Violation for UnusedAnnotation {
     }
 }
 
-/// F842
 pub(crate) fn unused_annotation(checker: &Checker, scope: &Scope) {
     for (name, range) in scope.bindings().filter_map(|(name, binding_id)| {
         let binding = checker.semantic().binding(binding_id);

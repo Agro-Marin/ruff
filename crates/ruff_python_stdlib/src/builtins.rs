@@ -1,20 +1,5 @@
-/// A list of all builtins that are available in IPython.
-///
-/// How to create this list:
-/// ```python
-/// import json
-/// from subprocess import check_output
-///
-/// builtins_python = json.loads(check_output(["python3", "-c" "import json; print(json.dumps(dir(__builtins__)))"]))
-/// builtins_ipython = json.loads(check_output(["ipython3", "-c" "import json; print(json.dumps(dir(__builtins__)))"]))
-/// print(sorted(set(builtins_ipython) - set(builtins_python)))
-/// ```
-///
-/// Intended to be kept in sync with [`is_ipython_builtin`].
 const IPYTHON_BUILTINS: &[&str] = &["__IPYTHON__", "display", "get_ipython"];
 
-/// Globally defined names which are not attributes of the builtins module, or
-/// are only present on some platforms.
 const MAGIC_GLOBALS: &[&str] = &[
     "WindowsError",
     "__annotations__",
@@ -23,12 +8,8 @@ const MAGIC_GLOBALS: &[&str] = &[
     "__file__",
 ];
 
-/// Magic globals that were removed in Python 3.15.
 const PRE_PY315_MAGIC_GLOBALS: &[&str] = &["__cached__"];
 
-/// Magic globals that are only available starting in specific Python versions.
-///
-/// `__annotate__` was introduced in Python 3.14.
 static PY314_PLUS_MAGIC_GLOBALS: &[&str] = &["__annotate__"];
 
 static ALWAYS_AVAILABLE_BUILTINS: &[&str] = &[
@@ -195,9 +176,6 @@ static PY315_PLUS_BUILTINS: &[&str] = &[
     "ImportCycleError",
 ];
 
-/// Return the list of builtins for the given Python minor version.
-///
-/// Intended to be kept in sync with [`is_python_builtin`].
 pub fn python_builtins(minor_version: u8, is_notebook: bool) -> impl Iterator<Item = &'static str> {
     let py310_builtins = if minor_version >= 10 {
         Some(PY310_PLUS_BUILTINS)
@@ -236,7 +214,6 @@ pub fn python_builtins(minor_version: u8, is_notebook: bool) -> impl Iterator<It
         .copied()
 }
 
-/// Return the list of magic globals for the given Python minor version.
 pub fn python_magic_globals(minor_version: u8) -> impl Iterator<Item = &'static str> {
     let py314_magic_globals = if minor_version >= 14 {
         Some(PY314_PLUS_MAGIC_GLOBALS)
@@ -258,9 +235,6 @@ pub fn python_magic_globals(minor_version: u8) -> impl Iterator<Item = &'static 
         .copied()
 }
 
-/// Returns `true` if the given name is that of a Python builtin.
-///
-/// Intended to be kept in sync with [`python_builtins`].
 pub fn is_python_builtin(name: &str, minor_version: u8, is_notebook: bool) -> bool {
     if is_notebook && is_ipython_builtin(name) {
         return true;
@@ -431,8 +405,6 @@ pub fn is_python_builtin(name: &str, minor_version: u8, is_notebook: bool) -> bo
     )
 }
 
-/// Return `Some(version)`, where `version` corresponds to the Python minor version
-/// in which the builtin was added
 pub fn version_builtin_was_added(name: &str) -> Option<u8> {
     if PY310_PLUS_BUILTINS.contains(&name) {
         Some(10)
@@ -449,7 +421,6 @@ pub fn version_builtin_was_added(name: &str) -> Option<u8> {
     }
 }
 
-/// Returns `true` if the given name is that of a Python builtin iterator.
 pub fn is_iterator(name: &str) -> bool {
     matches!(
         name,
@@ -457,16 +428,10 @@ pub fn is_iterator(name: &str) -> bool {
     )
 }
 
-/// Returns `true` if the given name is that of an IPython builtin.
-///
-/// Intended to be kept in sync with [`IPYTHON_BUILTINS`].
 fn is_ipython_builtin(name: &str) -> bool {
     matches!(name, "__IPYTHON__" | "display" | "get_ipython")
 }
 
-/// Returns `true` if the given name is that of a builtin exception.
-///
-/// See: <https://docs.python.org/3/library/exceptions.html#exception-hierarchy>
 pub fn is_exception(name: &str, minor_version: u8) -> bool {
     matches!(
         (minor_version, name),

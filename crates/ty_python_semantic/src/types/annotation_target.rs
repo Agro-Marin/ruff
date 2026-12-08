@@ -10,9 +10,6 @@ use crate::types::infer::{
     infer_definition_types, nearest_enclosing_function, original_class_type,
 };
 
-/// Returns whether a variable annotation is allowed on this assignment target.
-/// Names and attributes of an implicit method receiver (such as `self.x` or `cls.x`) can
-/// introduce a declaration.
 pub fn is_valid_annotation_target(db: &dyn Db, file: ProgramFile, target: &ast::Expr) -> bool {
     let ast::Expr::Attribute(attribute) = target else {
         return target.is_name_expr();
@@ -30,7 +27,6 @@ pub fn is_valid_annotation_target(db: &dyn Db, file: ProgramFile, target: &ast::
     })
 }
 
-/// Whether this method can initialize a `Final` instance attribute of its defining class.
 pub(super) fn is_final_attribute_initializer(
     db: &dyn Db,
     index: &SemanticIndex,
@@ -50,9 +46,6 @@ pub(super) fn is_final_attribute_initializer(
     }
 }
 
-/// The index marks attributes on the first parameter of the enclosing method, provided the
-/// parameter is visible through any intervening scopes. Static methods also have a first
-/// parameter, so check whether the enclosing function has an implicit receiver.
 pub(super) fn is_instance_attribute_assignment(
     db: &dyn Db,
     index: &SemanticIndex,
@@ -71,17 +64,17 @@ pub(super) fn is_instance_attribute_assignment(
             .is_some_and(|function| function.has_implicit_receiver(db))
 }
 
-/// Resolve the method scope that defines an implicit receiver referenced by the current scope.
-///
-/// Returns `None` if the name is shadowed, resolves globally, or belongs to a function that is
-/// not a method with an implicit receiver.
-///
-/// ```python
-/// class C:
-///     def method(self):
-///         def inner():
-///             self.attribute = 1
-/// ```
+#[doc = " Resolve the method scope that defines an implicit receiver referenced by the current scope."]
+#[doc = ""]
+#[doc = " Returns `None` if the name is shadowed, resolves globally, or belongs to a function that is"]
+#[doc = " not a method with an implicit receiver."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " class C:"]
+#[doc = "     def method(self):"]
+#[doc = "         def inner():"]
+#[doc = "             self.attribute = 1"]
+#[doc = " ```"]
 pub(super) fn receiver_method_scope(
     db: &dyn Db,
     index: &SemanticIndex,

@@ -7,16 +7,16 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::odoo::helpers::{callee_name, def_start, in_addon, is_test_path};
 
-/// ## What it does
-/// Checks for a route declared `auth="public"` or `auth="none"` with
-/// `csrf=False`.
-///
-/// ## Why is this bad?
-/// Such a route takes calls from machines without declaring who may make them.
-/// `auth="receiver", receiver="<model>:<field or _method>"` resolves the subject
-/// from the path and admits the request through its gate before the handler runs:
-/// an unknown caller is refused, a flood is throttled and every verdict is
-/// recorded. A page or a probe that must stay open takes a `noqa` saying why.
+#[doc = r#"## What it does
+Checks for a route declared `auth="public"` or `auth="none"` with
+`csrf=False`.
+
+## Why is this bad?
+Such a route takes calls from machines without declaring who may make them.
+`auth="receiver", receiver="<model>:<field or _method>"` resolves the subject
+from the path and admits the request through its gate before the handler runs:
+an unknown caller is refused, a flood is throttled and every verdict is
+recorded. A page or a probe that must stay open takes a `noqa` saying why."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Security)]
 pub(crate) struct ReceiverFailOpen {
@@ -38,8 +38,6 @@ impl Violation for ReceiverFailOpen {
     }
 }
 
-/// The constant keywords of the first `route(...)` decorator: the last of a
-/// repeated name wins, and a keyword whose value is not a constant is not read.
 fn route_keyword<'a>(route: &'a ast::ExprCall, name: &str) -> Option<&'a Expr> {
     route
         .arguments
@@ -51,7 +49,6 @@ fn route_keyword<'a>(route: &'a ast::ExprCall, name: &str) -> Option<&'a Expr> {
         .map(|keyword| &keyword.value)
 }
 
-/// E8528
 pub(crate) fn receiver_fail_open(checker: &Checker, function: &ast::StmtFunctionDef) {
     let path = checker.path();
     if !in_addon(path) || is_test_path(path) {

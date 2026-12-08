@@ -10,47 +10,47 @@ use crate::codes::Category;
 use crate::fix::edits;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for explicit casts to `list` on for-loop iterables.
-///
-/// ## Why is this bad?
-/// Using a `list()` call to eagerly iterate over an already-iterable type
-/// (like a tuple, list, or set) is inefficient, as it forces Python to create
-/// a new list unnecessarily.
-///
-/// Removing the `list()` call will not change the behavior of the code, but
-/// may improve performance.
-///
-/// Note that, as with all `perflint` rules, this is only intended as a
-/// micro-optimization, and will have a negligible impact on performance in
-/// most cases.
-///
-/// ## Example
-/// ```python
-/// items = (1, 2, 3)
-/// for i in list(items):
-///     print(i)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// items = (1, 2, 3)
-/// for i in items:
-///     print(i)
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe if there's comments in the
-/// `list()` call, as comments may be removed.
-///
-/// For example, the fix would be marked as unsafe in the following case:
-/// ```python
-/// items = (1, 2, 3)
-/// for i in list(  # comment
-///     items
-/// ):
-///     print(i)
-/// ```
+#[doc = r#"## What it does
+Checks for explicit casts to `list` on for-loop iterables.
+
+## Why is this bad?
+Using a `list()` call to eagerly iterate over an already-iterable type
+(like a tuple, list, or set) is inefficient, as it forces Python to create
+a new list unnecessarily.
+
+Removing the `list()` call will not change the behavior of the code, but
+may improve performance.
+
+Note that, as with all `perflint` rules, this is only intended as a
+micro-optimization, and will have a negligible impact on performance in
+most cases.
+
+## Example
+```python
+items = (1, 2, 3)
+for i in list(items):
+    print(i)
+```
+
+Use instead:
+```python
+items = (1, 2, 3)
+for i in items:
+    print(i)
+```
+
+## Fix safety
+This rule's fix is marked as unsafe if there's comments in the
+`list()` call, as comments may be removed.
+
+For example, the fix would be marked as unsafe in the following case:
+```python
+items = (1, 2, 3)
+for i in list(  # comment
+    items
+):
+    print(i)
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.276", category = Category::Performance)]
 pub(crate) struct UnnecessaryListCast;
@@ -66,7 +66,6 @@ impl AlwaysFixableViolation for UnnecessaryListCast {
     }
 }
 
-/// PERF101
 pub(crate) fn unnecessary_list_cast(checker: &Checker, iter: &Expr, body: &[Stmt]) {
     let Expr::Call(ast::ExprCall {
         func,
@@ -131,7 +130,6 @@ pub(crate) fn unnecessary_list_cast(checker: &Checker, iter: &Expr, body: &[Stmt
     }
 }
 
-/// Generate a [`Fix`] to remove a `list` cast from an expression.
 fn remove_cast(checker: &Checker, list_range: TextRange, iterable_range: TextRange) -> Fix {
     let content = edits::pad(
         checker.locator().slice(iterable_range).to_string(),
@@ -148,7 +146,6 @@ fn remove_cast(checker: &Checker, list_range: TextRange, iterable_range: TextRan
     )
 }
 
-/// A [`StatementVisitor`] that (conservatively) identifies mutations to a variable.
 #[derive(Default)]
 pub(crate) struct MutationVisitor<'a> {
     target: &'a str,
@@ -174,9 +171,6 @@ impl<'a> StatementVisitor<'a> for MutationVisitor<'a> {
     }
 }
 
-/// Check if a statement is (probably) a modification to the list assigned to the given identifier.
-///
-/// For example, `foo.append(bar)` would return `true` if `id` is `foo`.
 fn match_mutation(stmt: &Stmt, id: &str) -> bool {
     match stmt {
         Stmt::Expr(ast::StmtExpr { value, .. }) => {

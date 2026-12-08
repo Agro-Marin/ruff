@@ -9,28 +9,28 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for uses of `typing.Text` and `typing_extensions.Text`.
-///
-/// ## Why is this bad?
-/// `typing.Text` is an alias for `str`, and only exists for Python 2
-/// compatibility. As of Python 3.11, `typing.Text` is deprecated. Use `str`
-/// instead.
-///
-/// ## Example
-/// ```python
-/// from typing import Text
-///
-/// foo: Text = "bar"
-/// ```
-///
-/// Use instead:
-/// ```python
-/// foo: str = "bar"
-/// ```
-///
-/// ## References
-/// - [Python documentation: `typing.Text`](https://docs.python.org/3/library/typing.html#typing.Text)
+#[doc = r#"## What it does
+Checks for uses of `typing.Text` and `typing_extensions.Text`.
+
+## Why is this bad?
+`typing.Text` is an alias for `str`, and only exists for Python 2
+compatibility. As of Python 3.11, `typing.Text` is deprecated. Use `str`
+instead.
+
+## Example
+```python
+from typing import Text
+
+foo: Text = "bar"
+```
+
+Use instead:
+```python
+foo: str = "bar"
+```
+
+## References
+- [Python documentation: `typing.Text`](https://docs.python.org/3/library/typing.html#typing.Text)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.195", category = Category::Suspicious)]
 pub(crate) struct TypingTextStrAlias {
@@ -50,7 +50,6 @@ impl Violation for TypingTextStrAlias {
     }
 }
 
-/// UP019
 pub(crate) fn typing_text_str_alias(checker: &Checker, expr: &Expr) {
     if !checker
         .semantic()

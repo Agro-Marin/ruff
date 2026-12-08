@@ -1,5 +1,3 @@
-//! Abstract-method discovery and diagnostics shared by class validation and constructor calls.
-
 use ruff_db::{
     diagnostic::{Annotation, Span, SubDiagnostic, SubDiagnosticSeverity},
     parsed::parsed_module,
@@ -30,7 +28,6 @@ pub(super) struct AbstractMethods<'db> {
 }
 
 impl<'db> AbstractMethods<'db> {
-    /// Find methods that remain abstract after applying overrides in MRO order.
     pub(super) fn of_class(db: &'db dyn Db, class: ClassType<'db>) -> Self {
         Self {
             class,
@@ -38,7 +35,6 @@ impl<'db> AbstractMethods<'db> {
         }
     }
 
-    /// Annotate a diagnostic with the unimplemented methods and their declarations.
     pub(super) fn annotate_diagnostic(
         &self,
         db: &'db dyn Db,
@@ -205,15 +201,8 @@ impl<'db> AbstractMethods<'db> {
         }
     }
 
-    /// Unless `--verbose` was specified on the command line,
-    /// we will only print this number of abstract methods in diagnostics
-    /// complaining about abstract class instantiation (and similar)
     const DEFAULT_METHOD_NUMBER_TO_PRINT: usize = 3;
 
-    /// Return a string that contains a formatted subset of the abstract methods
-    /// in this collection.
-    ///
-    /// This is useful for diagnostics.
     pub(super) fn formatted_names(&self, db: &'db dyn Db) -> FormattedAbstractMethods {
         let len = self.methods.len();
         let max_abstract_methods_to_print = if db.verbose() {
@@ -243,10 +232,6 @@ impl<'db> AbstractMethods<'db> {
 
 #[salsa::tracked]
 impl<'db> ClassType<'db> {
-    /// Returns a map of methods on this class that were defined as abstract on a superclass
-    /// and have not been overridden with a concrete implementation anywhere in the MRO
-    ///
-    /// The value of the map is a struct containing information about the abstract method.
     #[salsa::tracked(returns(ref), heap_size=ruff_memory_usage::heap_size, cycle_initial=|_, _, _| FxIndexMap::default())]
     pub(in crate::types) fn abstract_methods(
         self,
@@ -357,11 +342,6 @@ impl<'db> ClassType<'db> {
     }
 }
 
-/// Whether a binding could resolve to a method marked with `@abstractmethod`.
-///
-/// Keep the definition dependency in this query so unrelated edits to a superclass's module do
-/// not invalidate abstract-method discovery for all of its subclasses. Use cached decorator
-/// metadata to avoid reloading ASTs that were discarded after checking their files.
 #[salsa::tracked(returns(copy), cycle_initial=|_, _, _| true)]
 fn might_be_explicitly_abstract<'db>(db: &'db dyn Db, definition: Definition<'db>) -> bool {
     let DefinitionKind::Function(function) = definition.kind(db) else {
@@ -384,9 +364,6 @@ pub(super) struct AbstractMethod<'db> {
 pub(super) struct FormattedAbstractMethods {
     inner: String,
 
-    /// Boolean flag that indicates whether the wrapped string is an exhaustive
-    /// enumeration of *all* abstract methods on a class, or only an enumeration
-    /// of a truncated subset
     pub(super) truncation_occurred: bool,
 }
 

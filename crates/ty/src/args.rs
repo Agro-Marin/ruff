@@ -31,13 +31,13 @@ pub struct Cli {
 #[expect(clippy::large_enum_variant)]
 #[derive(Debug, clap::Subcommand)]
 pub(crate) enum Command {
-    /// Check a project for type errors.
+    #[doc = " Check a project for type errors."]
     Check(CheckCommand),
 
-    /// Start the language server
+    #[doc = " Start the language server"]
     Server(ServerCommand),
 
-    /// Display ty's version
+    #[doc = " Display ty's version"]
     Version {
         #[arg(
             long,
@@ -48,11 +48,11 @@ pub(crate) enum Command {
         output_format: HelpFormat,
     },
 
-    /// Generate shell completion
+    #[doc = " Generate shell completion"]
     #[clap(hide = true)]
     GenerateShellCompletion { shell: clap_complete_command::Shell },
 
-    /// Explain rules and other parts of ty
+    #[doc = " Explain rules and other parts of ty"]
     Explain {
         #[command(subcommand)]
         command: ExplainCommand,
@@ -62,88 +62,88 @@ pub(crate) enum Command {
 #[derive(Debug, Parser)]
 #[expect(clippy::struct_excessive_bools)]
 pub(crate) struct CheckCommand {
-    /// List of files or directories to check.
+    #[doc = " List of files or directories to check."]
     #[clap(
         help = "List of files or directories to check [default: the project root]",
         value_name = "PATH"
     )]
     pub paths: Vec<SystemPathBuf>,
 
-    /// Apply fixes to resolve errors.
+    #[doc = " Apply fixes to resolve errors."]
     #[arg(long)]
     pub(crate) fix: bool,
 
-    /// Adds `ty: ignore` comments to suppress all rule diagnostics.
+    #[doc = " Adds `ty: ignore` comments to suppress all rule diagnostics."]
     #[arg(long, conflicts_with("fix"))]
     pub(crate) add_ignore: bool,
 
-    /// Path to a JSON diagnostic baseline (preview).
+    #[doc = " Path to a JSON diagnostic baseline (preview)."]
     #[arg(long, value_name = "PATH")]
     baseline: Option<SystemPathBuf>,
 
-    /// Create or update the configured diagnostic baseline (preview).
+    #[doc = " Create or update the configured diagnostic baseline (preview)."]
     #[arg(long, conflicts_with_all = ["watch", "fix", "add_ignore"])]
     pub(crate) update_baseline: bool,
 
-    /// Run the command within the given project directory.
-    ///
-    /// All `pyproject.toml` files will be discovered by walking up the directory tree from the given project directory,
-    /// as will the project's virtual environment (`.venv`) unless the `venv-path` option is set.
-    ///
-    /// Other command-line arguments (such as relative paths) will be resolved relative to the current working directory.
+    #[doc = " Run the command within the given project directory."]
+    #[doc = ""]
+    #[doc = " All `pyproject.toml` files will be discovered by walking up the directory tree from the given project directory,"]
+    #[doc = " as will the project's virtual environment (`.venv`) unless the `venv-path` option is set."]
+    #[doc = ""]
+    #[doc = " Other command-line arguments (such as relative paths) will be resolved relative to the current working directory."]
     #[arg(long, value_name = "PROJECT")]
     pub(crate) project: Option<SystemPathBuf>,
 
-    /// Path to your project's Python environment or interpreter.
-    ///
-    /// ty uses your Python environment to resolve third-party imports in your code.
-    ///
-    /// This can be a path to:
-    ///
-    /// - A Python interpreter, e.g. `.venv/bin/python3`
-    /// - A virtual environment directory, e.g. `.venv`
-    /// - A system Python [`sys.prefix`] directory, e.g. `/usr`
-    ///
-    /// If you're using a project management tool such as uv or you have an activated Conda or virtual
-    /// environment, you should not generally need to specify this option.
-    ///
-    /// [`sys.prefix`]: https://docs.python.org/3/library/sys.html#sys.prefix
+    #[doc = " Path to your project's Python environment or interpreter."]
+    #[doc = ""]
+    #[doc = " ty uses your Python environment to resolve third-party imports in your code."]
+    #[doc = ""]
+    #[doc = " This can be a path to:"]
+    #[doc = ""]
+    #[doc = " - A Python interpreter, e.g. `.venv/bin/python3`"]
+    #[doc = " - A virtual environment directory, e.g. `.venv`"]
+    #[doc = " - A system Python [`sys.prefix`] directory, e.g. `/usr`"]
+    #[doc = ""]
+    #[doc = " If you're using a project management tool such as uv or you have an activated Conda or virtual"]
+    #[doc = " environment, you should not generally need to specify this option."]
+    #[doc = ""]
+    #[doc = " [`sys.prefix`]: https://docs.python.org/3/library/sys.html#sys.prefix"]
     #[arg(long, value_name = "PATH", alias = "venv")]
     python: Option<SystemPathBuf>,
 
-    /// Custom directory to use for stdlib typeshed stubs.
+    #[doc = " Custom directory to use for stdlib typeshed stubs."]
     #[arg(long, value_name = "PATH", alias = "custom-typeshed-dir")]
     typeshed: Option<SystemPathBuf>,
 
-    /// Additional path to use as a module-resolution source (can be passed multiple times).
-    ///
-    /// This is an advanced option that should usually only be used for first-party or third-party
-    /// modules that are not installed into your Python environment in a conventional way.
-    /// Use `--python` to point ty to your Python environment if it is in an unusual location.
+    #[doc = " Additional path to use as a module-resolution source (can be passed multiple times)."]
+    #[doc = ""]
+    #[doc = " This is an advanced option that should usually only be used for first-party or third-party"]
+    #[doc = " modules that are not installed into your Python environment in a conventional way."]
+    #[doc = " Use `--python` to point ty to your Python environment if it is in an unusual location."]
     #[arg(long, value_name = "PATH")]
     extra_search_path: Option<Vec<SystemPathBuf>>,
 
-    /// Python version to assume when resolving types.
-    ///
-    /// The Python version affects allowed syntax, type definitions of the standard library, and
-    /// type definitions of first- and third-party modules that are conditional on the Python version.
-    ///
-    /// If a version is not specified on the command line or in a configuration file,
-    /// ty will try the following techniques in order of preference to determine a value:
-    /// 1. Check for the `project.requires-python` setting in a `pyproject.toml` file
-    ///    and use the minimum version from the specified range
-    /// 2. Check for an activated or configured Python environment
-    ///    and attempt to infer the Python version of that environment
-    /// 3. Fall back to the latest stable Python version supported by ty (see `ty check --help` output)
+    #[doc = " Python version to assume when resolving types."]
+    #[doc = ""]
+    #[doc = " The Python version affects allowed syntax, type definitions of the standard library, and"]
+    #[doc = " type definitions of first- and third-party modules that are conditional on the Python version."]
+    #[doc = ""]
+    #[doc = " If a version is not specified on the command line or in a configuration file,"]
+    #[doc = " ty will try the following techniques in order of preference to determine a value:"]
+    #[doc = " 1. Check for the `project.requires-python` setting in a `pyproject.toml` file"]
+    #[doc = "    and use the minimum version from the specified range"]
+    #[doc = " 2. Check for an activated or configured Python environment"]
+    #[doc = "    and attempt to infer the Python version of that environment"]
+    #[doc = " 3. Fall back to the latest stable Python version supported by ty (see `ty check --help` output)"]
     #[arg(long, value_name = "VERSION", alias = "target-version", value_enum)]
     python_version: Option<PythonVersion>,
 
-    /// Target platform to assume when resolving types.
-    ///
-    /// This is used to specialize the type of `sys.platform` and will affect the visibility
-    /// of platform-specific functions and attributes. If the value is set to `all`, no
-    /// assumptions are made about the target platform. If unspecified, the current system's
-    /// platform will be used.
+    #[doc = " Target platform to assume when resolving types."]
+    #[doc = ""]
+    #[doc = " This is used to specialize the type of `sys.platform` and will affect the visibility"]
+    #[doc = " of platform-specific functions and attributes. If the value is set to `all`, no"]
+    #[doc = " assumptions are made about the target platform. If unspecified, the current system's"]
+    #[doc = " platform will be used."]
     #[arg(long, value_name = "PLATFORM", alias = "platform")]
     python_platform: Option<String>,
 
@@ -156,40 +156,40 @@ pub(crate) struct CheckCommand {
     #[clap(flatten)]
     config: ConfigsArg,
 
-    /// The path to a `ty.toml` file to use for configuration.
-    ///
-    /// While ty configuration can be included in a `pyproject.toml` file, it is not allowed in this context.
+    #[doc = " The path to a `ty.toml` file to use for configuration."]
+    #[doc = ""]
+    #[doc = " While ty configuration can be included in a `pyproject.toml` file, it is not allowed in this context."]
     #[arg(long, env = EnvVars::TY_CONFIG_FILE, value_name = "PATH")]
     pub(crate) config_file: Option<SystemPathBuf>,
 
-    /// The format to use for printing diagnostic messages.
+    #[doc = " The format to use for printing diagnostic messages."]
     #[arg(long, env = EnvVars::TY_OUTPUT_FORMAT)]
     output_format: Option<OutputFormat>,
 
-    /// Use exit code 1 if there are any warning-level diagnostics.
-    ///
-    /// Cannot be used in combination with `--exit-zero` or `--exit-zero-on-warning`.
+    #[doc = " Use exit code 1 if there are any warning-level diagnostics."]
+    #[doc = ""]
+    #[doc = " Cannot be used in combination with `--exit-zero` or `--exit-zero-on-warning`."]
     #[arg(long, conflicts_with = "exit_zero", default_missing_value = "true", num_args=0..1)]
     error_on_warning: Option<bool>,
 
-    /// Always use exit code 0, even when there are error-level diagnostics.
-    ///
-    /// Cannot be used in combination with `--error-on-warning`.
+    #[doc = " Always use exit code 0, even when there are error-level diagnostics."]
+    #[doc = ""]
+    #[doc = " Cannot be used in combination with `--error-on-warning`."]
     #[arg(long)]
     pub(crate) exit_zero: bool,
 
-    /// Use exit code 0 if there are no error-level diagnostics.
-    ///
-    /// Cannot be used in combination with `--error-on-warning`.
+    #[doc = " Use exit code 0 if there are no error-level diagnostics."]
+    #[doc = ""]
+    #[doc = " Cannot be used in combination with `--error-on-warning`."]
     #[arg(long, conflicts_with = "error_on_warning")]
     exit_zero_on_warning: bool,
 
-    /// Watch files for changes and recheck files related to the changed files.
+    #[doc = " Watch files for changes and recheck files related to the changed files."]
     #[arg(long, short = 'W')]
     pub(crate) watch: bool,
 
-    /// Respect file exclusions via `.gitignore` and other standard ignore files.
-    /// Use `--no-respect-ignore-files` to disable.
+    #[doc = " Respect file exclusions via `.gitignore` and other standard ignore files."]
+    #[doc = " Use `--no-respect-ignore-files` to disable."]
     #[arg(
         long,
         overrides_with("no_respect_ignore_files"),
@@ -201,8 +201,8 @@ pub(crate) struct CheckCommand {
     #[clap(long, overrides_with("respect_ignore_files"), hide = true)]
     no_respect_ignore_files: bool,
 
-    /// Enforce exclusions, even for paths passed to ty directly on the command-line.
-    /// Use `--no-force-exclude` to disable.
+    #[doc = " Enforce exclusions, even for paths passed to ty directly on the command-line."]
+    #[doc = " Use `--no-force-exclude` to disable."]
     #[arg(
         long,
         overrides_with("no_force_exclude"),
@@ -212,8 +212,8 @@ pub(crate) struct CheckCommand {
     #[clap(long, overrides_with("force_exclude"), hide = true)]
     no_force_exclude: bool,
 
-    /// Exclude files containing PEP 723 inline script metadata unless passed explicitly.
-    /// Use `--include-scripts` to disable.
+    #[doc = " Exclude files containing PEP 723 inline script metadata unless passed explicitly."]
+    #[doc = " Use `--include-scripts` to disable."]
     #[arg(
         long,
         overrides_with("include_scripts"),
@@ -225,14 +225,14 @@ pub(crate) struct CheckCommand {
     #[clap(long, overrides_with("exclude_scripts"), hide = true)]
     include_scripts: bool,
 
-    /// Glob patterns for files to exclude from type checking.
-    ///
-    /// Uses gitignore-style syntax to exclude files and directories from type checking.
-    /// Supports patterns like `tests/`, `*.tmp`, `**/__pycache__/**`.
+    #[doc = " Glob patterns for files to exclude from type checking."]
+    #[doc = ""]
+    #[doc = " Uses gitignore-style syntax to exclude files and directories from type checking."]
+    #[doc = " Supports patterns like `tests/`, `*.tmp`, `**/__pycache__/**`."]
     #[arg(long, help_heading = "File selection")]
     exclude: Option<Vec<String>>,
 
-    /// Control when colored output is used.
+    #[doc = " Control when colored output is used."]
     #[arg(
         long,
         value_name = "WHEN",
@@ -241,9 +241,9 @@ pub(crate) struct CheckCommand {
     )]
     pub(crate) color: Option<TerminalColor>,
 
-    /// Hide all progress outputs.
-    ///
-    /// For example, spinners or progress bars.
+    #[doc = " Hide all progress outputs."]
+    #[doc = ""]
+    #[doc = " For example, spinners or progress bars."]
     #[arg(global = true, long, value_parser = clap::builder::BoolishValueParser::new(), help_heading = "Global options")]
     pub no_progress: bool,
 }
@@ -317,21 +317,17 @@ impl CheckCommand {
 
 #[derive(Debug, Parser)]
 pub(crate) struct ServerCommand {
-    /// Print the absolute path to the ty executable to use for the current folder.
-    ///
-    /// Discover the project from the current working directory. Use `environment.python` if it
-    /// is configured; otherwise, discover the Python environment in the normal order.
-    /// Print the path to ty if it is installed there.
-    /// If project discovery fails, use the current working directory as the discovery root.
-    /// Exit with status 0 if ty is found, 1 if discovery fails, or 2 on an unexpected error.
+    #[doc = " Print the absolute path to the ty executable to use for the current folder."]
+    #[doc = ""]
+    #[doc = " Discover the project from the current working directory. Use `environment.python` if it"]
+    #[doc = " is configured; otherwise, discover the Python environment in the normal order."]
+    #[doc = " Print the path to ty if it is installed there."]
+    #[doc = " If project discovery fails, use the current working directory as the discovery root."]
+    #[doc = " Exit with status 0 if ty is found, 1 if discovery fails, or 2 on an unexpected error."]
     #[arg(long, hide = true)]
     pub(crate) find_executable: bool,
 }
 
-/// A list of rules to enable or disable with a given severity.
-///
-/// This type is used to parse the `--error`, `--warn`, and `--ignore` arguments
-/// while preserving the order in which they were specified (arguments last override previous severities).
 #[derive(Debug)]
 pub(crate) struct RulesArg(Vec<(String, lint::Level)>);
 
@@ -426,34 +422,34 @@ impl clap::Args for RulesArg {
     }
 }
 
-/// The diagnostic output format.
+#[doc = " The diagnostic output format."]
 #[derive(Copy, Clone, Hash, Debug, PartialEq, Eq, PartialOrd, Ord, Default, clap::ValueEnum)]
 pub enum OutputFormat {
-    /// Print diagnostics verbosely, with context and helpful hints (default).
-    ///
-    /// Diagnostic messages may include additional context and
-    /// annotations on the input to help understand the message.
+    #[doc = " Print diagnostics verbosely, with context and helpful hints (default)."]
+    #[doc = ""]
+    #[doc = " Diagnostic messages may include additional context and"]
+    #[doc = " annotations on the input to help understand the message."]
     #[default]
     #[value(name = "full")]
     Full,
-    /// Print diagnostics concisely, one per line.
-    ///
-    /// This will guarantee that each diagnostic is printed on
-    /// a single line. Only the most important or primary aspects
-    /// of the diagnostic are included. Contextual information is
-    /// dropped.
+    #[doc = " Print diagnostics concisely, one per line."]
+    #[doc = ""]
+    #[doc = " This will guarantee that each diagnostic is printed on"]
+    #[doc = " a single line. Only the most important or primary aspects"]
+    #[doc = " of the diagnostic are included. Contextual information is"]
+    #[doc = " dropped."]
     #[value(name = "concise")]
     Concise,
-    /// Print diagnostics in the JSON format expected by GitLab Code Quality reports.
+    #[doc = " Print diagnostics in the JSON format expected by GitLab Code Quality reports."]
     #[value(name = "gitlab")]
     Gitlab,
-    /// Print diagnostics in the format used by GitHub Actions workflow error annotations.
+    #[doc = " Print diagnostics in the format used by GitHub Actions workflow error annotations."]
     #[value(name = "github")]
     Github,
-    /// Print diagnostics as a JUnit-style XML report.
+    #[doc = " Print diagnostics as a JUnit-style XML report."]
     #[value(name = "junit")]
     Junit,
-    /// Print diagnostics as a SARIF report.
+    #[doc = " Print diagnostics as a SARIF report."]
     #[value(name = "sarif")]
     Sarif,
 }
@@ -477,12 +473,6 @@ pub(crate) enum HelpFormat {
     Json,
 }
 
-/// A TOML `<KEY> = <VALUE>` pair
-/// (such as you might find in a `ty.toml` configuration file)
-/// overriding a specific configuration option.
-///
-/// Overrides of individual settings using this option always take precedence
-/// over all configuration files.
 #[derive(Debug, Clone)]
 pub(crate) struct ConfigsArg(Option<Options>);
 
@@ -541,15 +531,15 @@ impl ConfigsArg {
 
 #[derive(Debug, clap::Subcommand)]
 pub(crate) enum ExplainCommand {
-    /// Explain a rule (or all rules).
+    #[doc = " Explain a rule (or all rules)."]
     Rule {
-        /// Rule to explain
-        ///
-        /// Defaults to all rules if omitted.
+        #[doc = " Rule to explain"]
+        #[doc = ""]
+        #[doc = " Defaults to all rules if omitted."]
         #[arg(hide_possible_values = true)]
         rule: Option<String>,
 
-        /// Output format
+        #[doc = " Output format"]
         #[arg(long, value_enum, default_value = "text")]
         output_format: HelpFormat,
     },

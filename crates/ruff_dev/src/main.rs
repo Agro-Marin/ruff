@@ -1,7 +1,3 @@
-//! This crate implements an internal CLI for developers of Ruff.
-//!
-//! Within the ruff repository you can run it with `cargo dev`.
-
 #![allow(clippy::print_stdout, clippy::print_stderr)]
 
 use anyhow::Result;
@@ -43,52 +39,52 @@ struct Args {
 #[derive(Subcommand)]
 #[expect(clippy::large_enum_variant)]
 enum Command {
-    /// Run all code and documentation generation steps.
+    #[doc = " Run all code and documentation generation steps."]
     GenerateAll(generate_all::Args),
-    /// Generate JSON schema for the TOML configuration file.
+    #[doc = " Generate JSON schema for the TOML configuration file."]
     GenerateJSONSchema(generate_json_schema::Args),
-    /// Generate JSON schema for the ty TOML configuration file.
+    #[doc = " Generate JSON schema for the ty TOML configuration file."]
     GenerateTySchema(generate_ty_schema::Args),
-    /// Generate a Markdown-compatible table of supported lint rules.
+    #[doc = " Generate a Markdown-compatible table of supported lint rules."]
     GenerateRulesTable,
-    /// Generate the JSON redirect map for rule documentation.
+    #[doc = " Generate the JSON redirect map for rule documentation."]
     GenerateRuleRedirects,
-    /// Generate a Markdown-compatible listing of default lint rules.
+    #[doc = " Generate a Markdown-compatible listing of default lint rules."]
     GenerateDefaultRules,
     GenerateTyRules(generate_ty_rules::Args),
-    /// Generate a Markdown-compatible listing of configuration options.
+    #[doc = " Generate a Markdown-compatible listing of configuration options."]
     GenerateOptions,
     GenerateTyOptions(generate_ty_options::Args),
-    /// Generate environment variables reference for ty.
+    #[doc = " Generate environment variables reference for ty."]
     GenerateTyEnvVarsReference(generate_ty_env_vars_reference::Args),
-    /// Generate CLI help.
+    #[doc = " Generate CLI help."]
     GenerateCliHelp(generate_cli_help::Args),
-    /// Generate Markdown docs.
+    #[doc = " Generate Markdown docs."]
     GenerateDocs(generate_docs::Args),
-    /// Print the AST for a given Python file.
+    #[doc = " Print the AST for a given Python file."]
     PrintAST(print_ast::Args),
-    /// Print the LibCST CST for a given Python file.
+    #[doc = " Print the LibCST CST for a given Python file."]
     PrintCST(print_cst::Args),
-    /// Print the token stream for a given Python file.
+    #[doc = " Print the token stream for a given Python file."]
     PrintTokens(print_tokens::Args),
-    /// Run round-trip source code generation on a given Python file.
+    #[doc = " Run round-trip source code generation on a given Python file."]
     RoundTrip(round_trip::Args),
-    /// Run a ruff command n times for profiling/benchmarking
+    #[doc = " Run a ruff command n times for profiling/benchmarking"]
     Repeat {
         #[clap(flatten)]
         args: ruff::args::CheckCommand,
-        /// Run this many times
+        #[doc = " Run this many times"]
         #[clap(long)]
         repeat: usize,
     },
-    /// Several utils related to the formatter which can be run on one or more repositories. The
-    /// selected set of files in a repository is the same as for `ruff check`.
-    ///
-    /// * Check formatter stability: Format a repository twice and ensure that it looks that the
-    ///   first and second formatting look the same.
-    /// * Format: Format the files in a repository to be able to check them with `git diff`
-    /// * Statistics: The subcommand the Jaccard index between the (assumed to be black formatted)
-    ///   input and the ruff formatted output
+    #[doc = " Several utils related to the formatter which can be run on one or more repositories. The"]
+    #[doc = " selected set of files in a repository is the same as for `ruff check`."]
+    #[doc = ""]
+    #[doc = " * Check formatter stability: Format a repository twice and ensure that it looks that the"]
+    #[doc = "   first and second formatting look the same."]
+    #[doc = " * Format: Format the files in a repository to be able to check them with `git diff`"]
+    #[doc = " * Statistics: The subcommand the Jaccard index between the (assumed to be black formatted)"]
+    #[doc = "   input and the ruff formatted output"]
     FormatDev(format_dev::Args),
 }
 

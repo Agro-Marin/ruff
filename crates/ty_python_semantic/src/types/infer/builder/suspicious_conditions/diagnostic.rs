@@ -1,5 +1,3 @@
-//! Diagnostic messages and fixes for conditions selected by the redundant-condition checker.
-
 use std::borrow::Cow;
 
 use ruff_db::{
@@ -820,11 +818,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         Some(diagnostic)
     }
 
-    /// Return `Some((expr, expr_ty, expr_length))`, where `expr_ty` is the type of an object
-    /// being tested for length, and `expr_length` is its known length.
-    ///
-    /// Returns `None` if `test` is not a comparison of the form `len(x) == i` or `len(x) != i`,
-    /// where `x` has a known length.
     fn length_test_against_type_with_known_length<'a>(
         &self,
         test: &'a ast::Expr,
@@ -897,7 +890,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         diagnostic
     }
 
-    /// Find a definition's annotation if it matches the type inferred at the use site.
     fn matching_type_annotation<'ast>(
         &self,
         definition: Definition<'db>,
@@ -936,9 +928,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         ))
     }
 
-    /// Locate the iterable name and its element annotation so a fix can change only the name.
-    /// Keeping the rest of the source preserves aliases, forward references, and version-specific
-    /// syntax. Parsed string annotations retain source offsets, including nested quotes.
     fn iterable_annotation_ranges(
         &self,
         definition: Definition<'db>,
@@ -1056,7 +1045,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         }
     }
 
-    /// Whether every callable return type is known to be awaitable in this context.
     fn should_await_call(
         &self,
         expression: &ast::Expr,
@@ -1079,25 +1067,25 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         })
     }
 
-    /// Return a [`TextRange`] spanning from `branch_start` up to
-    /// the offset of the first newline character after the start of
-    /// `first_statement`. The newline itself is excluded from this range.
-    ///
-    /// For example, given this code:
-    ///
-    /// ```py
-    /// if foo:                       # line 1
-    ///     pass                      # line 2
-    /// elif bar:                     # line 3
-    ///     for i in range(10):       # line 4
-    ///         for j in range(5):    # line 5
-    ///             pass              # line 6
-    /// ```
-    ///
-    /// if this method is passed `branch_start` pointing to the start of the `elif`
-    /// node on line 3, and `first_statement` pointing to the start of the `for` loop
-    /// on line 4, this method would return a [`TextRange`] spanning from the start of
-    /// line 3 up to the end of line 4.
+    #[doc = " Return a [`TextRange`] spanning from `branch_start` up to"]
+    #[doc = " the offset of the first newline character after the start of"]
+    #[doc = " `first_statement`. The newline itself is excluded from this range."]
+    #[doc = ""]
+    #[doc = " For example, given this code:"]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " if foo:                       # line 1"]
+    #[doc = "     pass                      # line 2"]
+    #[doc = " elif bar:                     # line 3"]
+    #[doc = "     for i in range(10):       # line 4"]
+    #[doc = "         for j in range(5):    # line 5"]
+    #[doc = "             pass              # line 6"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " if this method is passed `branch_start` pointing to the start of the `elif`"]
+    #[doc = " node on line 3, and `first_statement` pointing to the start of the `for` loop"]
+    #[doc = " on line 4, this method would return a [`TextRange`] spanning from the start of"]
+    #[doc = " line 3 up to the end of line 4."]
     fn branch_range_until_first_newline(
         &self,
         branch_start: TextSize,
@@ -1299,13 +1287,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         }
     }
 
-    /// Add an explicit exhaustiveness check after a redundant final `elif`.
-    ///
-    /// Only read a plain variable whose type is a union before the chain, and which narrows
-    /// to `Never` when the condition is false. Repeating attribute access or a function call
-    /// could have side effects. Returns `None`
-    /// when no such variable or unshadowed runtime import is available.
-    /// The fix is unsafe because the new branch raises if the static assumptions fail at runtime.
     fn add_assert_never_else(&self, clause: &ast::ElifElseClause, test: &ast::Expr) -> Option<Fix> {
         let db = self.db();
         let first_statement = clause.body.first()?;
@@ -1362,8 +1343,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         ))
     }
 
-    /// Find a variable tested directly, by a comparison, or by a narrowing function.
-    /// More complex conditions cannot provide an argument without repeating their evaluation.
     fn assert_never_argument<'a>(&self, test: &'a ast::Expr) -> Option<&'a ast::ExprName> {
         if any_over_expr(test, ast::Expr::is_named_expr) {
             return None;
@@ -1417,8 +1396,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         })
     }
 
-    /// Resolve a name using the bindings and constraints that precede its `if` chain.
-    /// This preserves earlier narrowing, including constraints on captured variables.
     fn type_before_if_chain(&self, name: &ast::ExprName) -> Option<Type<'db>> {
         let db = self.db();
         let use_def = self.index.use_def_map(self.scope().file_scope_id(db));
@@ -1442,15 +1419,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         resolved.place.ignore_possibly_undefined()
     }
 
-    /// Replaces an always-true final `elif` with an `else` branch and a defensive assertion.
-    ///
-    /// Preserves the original condition, comments, branch indentation, and file-wide line-ending
-    /// style. Bare assignment expressions are parenthesized so they remain valid assertion tests.
-    /// Returns `None` when the branch has no body, its first statement cannot accommodate a new
-    /// indented assertion, or rewriting the header would discard a comment.
-    ///
-    /// The fix is unsafe because an incorrect static assumption can cause the new assertion to
-    /// fail at runtime, and optimized Python execution may remove the assertion entirely.
     fn replace_redundant_elif_with_assertion(
         &self,
         clause: &ast::ElifElseClause,
@@ -1508,8 +1476,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
     }
 }
 
-/// Returns the end of the logical line at `offset`, including its newline.
-/// A trailing backslash can extend the line beyond its last AST node's physical line.
 fn logical_line_end(source: &str, tokens: &Tokens, offset: TextSize) -> TextSize {
     tokens
         .after(offset)
@@ -1518,9 +1484,6 @@ fn logical_line_end(source: &str, tokens: &Tokens, offset: TextSize) -> TextSize
         .map_or_else(|| source.full_line_end(offset), Ranged::end)
 }
 
-/// Return the first "nontrivial" statement in `suite`, if any.
-///
-/// See [`is_trivial_statement`] for the definition of a trivial statement.
 fn first_nontrivial_statement(suite: &[ast::Stmt]) -> Option<&ast::Stmt> {
     suite.iter().find(|stmt| !is_trivial_statement(stmt))
 }
@@ -1532,12 +1495,6 @@ struct UncalledFunction {
 }
 
 impl UncalledFunction {
-    /// Add a suggestion and fix that they might have meant to call (and possibly
-    /// also await) this function.
-    ///
-    /// It's true that calling the function might not actually fix this diagnostic
-    /// if the function returns something that is always truthy. They still probably
-    /// meant to call the function, though, so it's still a useful suggestion/fix!
     fn suggest_call(self, context: &InferContext, diagnostic: &mut Diagnostic, test: &ast::Expr) {
         if matches!(test, ast::Expr::Name(_) | ast::Expr::Attribute(_)) {
             let (call, applicability) = if self.has_parameters {
@@ -1566,32 +1523,29 @@ impl UncalledFunction {
     }
 }
 
-/// A first-party `Iterable` annotation that can be replaced with `Collection`.
 #[derive(Debug)]
 struct IterableAnnotation {
     range: FileRange,
-    /// The scope where the annotation's names are resolved. Import validation uses this scope
-    /// because names can be shadowed differently at the truthiness test.
     scope: FileScopeId,
     iterable_ranges: Option<IterableAnnotationRanges>,
 }
 
-/// Source ranges for replacing `Iterable` while preserving the element annotation.
-///
-/// In this function's stringized parameter annotation, `origin` covers `Iterable` inside the
-/// string, and `element` covers `P` inside the string:
-///
-/// ```python
-/// from collections.abc import Iterable
-/// from pathlib import Path as P
-///
-/// def check(items: "Iterable[P]"):
-///     if items:
-///         print("Received paths")
-/// ```
-///
-/// The fix adds a `Collection` import and replaces `origin`, producing `"Collection[P]"` while
-/// preserving the original quotes and the alias `P`.
+#[doc = " Source ranges for replacing `Iterable` while preserving the element annotation."]
+#[doc = ""]
+#[doc = " In this function's stringized parameter annotation, `origin` covers `Iterable` inside the"]
+#[doc = " string, and `element` covers `P` inside the string:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " from collections.abc import Iterable"]
+#[doc = " from pathlib import Path as P"]
+#[doc = ""]
+#[doc = " def check(items: \"Iterable[P]\"):"]
+#[doc = "     if items:"]
+#[doc = "         print(\"Received paths\")"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " The fix adds a `Collection` import and replaces `origin`, producing `\"Collection[P]\"` while"]
+#[doc = " preserving the original quotes and the alias `P`."]
 #[derive(Debug, Clone, Copy)]
 struct IterableAnnotationRanges {
     origin: TextRange,

@@ -10,7 +10,7 @@ use ty_project::metadata::options::Options;
 
 #[derive(clap::Args)]
 pub(crate) struct Args {
-    /// Write the generated table to stdout (rather than to `ty.schema.json`).
+    #[doc = " Write the generated table to stdout (rather than to `ty.schema.json`)."]
     #[arg(long, default_value_t, value_enum)]
     pub(crate) mode: Mode,
 }

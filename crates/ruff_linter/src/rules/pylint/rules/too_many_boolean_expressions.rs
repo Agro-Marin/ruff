@@ -7,25 +7,25 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for too many Boolean expressions in an `if` statement.
-///
-/// By default, this rule allows up to 5 expressions. This can be configured
-/// using the [`lint.pylint.max-bool-expr`] option.
-///
-/// ## Why is this bad?
-/// `if` statements with many Boolean expressions are harder to understand
-/// and maintain. Consider assigning the result of the Boolean expression,
-/// or any of its sub-expressions, to a variable.
-///
-/// ## Example
-/// ```python
-/// if a and b and c and d and e and f and g and h:
-///     ...
-/// ```
-///
-/// ## Options
-/// - `lint.pylint.max-bool-expr`
+#[doc = r#"## What it does
+Checks for too many Boolean expressions in an `if` statement.
+
+By default, this rule allows up to 5 expressions. This can be configured
+using the [`lint.pylint.max-bool-expr`] option.
+
+## Why is this bad?
+`if` statements with many Boolean expressions are harder to understand
+and maintain. Consider assigning the result of the Boolean expression,
+or any of its sub-expressions, to a variable.
+
+## Example
+```python
+if a and b and c and d and e and f and g and h:
+    ...
+```
+
+## Options
+- `lint.pylint.max-bool-expr`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.1.1", category = Category::Pedantic)]
 pub(crate) struct TooManyBooleanExpressions {
@@ -44,7 +44,6 @@ impl Violation for TooManyBooleanExpressions {
     }
 }
 
-/// PLR0916
 pub(crate) fn too_many_boolean_expressions(checker: &Checker, stmt: &StmtIf) {
     if let Some(bool_op) = stmt.test.as_bool_op_expr() {
         let expressions = count_bools(bool_op);
@@ -75,7 +74,6 @@ pub(crate) fn too_many_boolean_expressions(checker: &Checker, stmt: &StmtIf) {
     }
 }
 
-/// Count the number of Boolean expressions in a `bool_op` expression.
 fn count_bools(bool_op: &ast::ExprBoolOp) -> usize {
     bool_op
         .values

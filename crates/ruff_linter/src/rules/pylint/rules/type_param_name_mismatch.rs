@@ -9,36 +9,36 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::pylint::helpers::type_param_name;
 
-/// ## What it does
-/// Checks for `TypeVar`, `TypeVarTuple`, `ParamSpec`, and `NewType`
-/// definitions in which the name of the type parameter does not match the name
-/// of the variable to which it is assigned.
-///
-/// ## Why is this bad?
-/// When defining a `TypeVar` or a related type parameter, Python allows you to
-/// provide a name for the type parameter. According to [PEP 484], the name
-/// provided to the `TypeVar` constructor must be equal to the name of the
-/// variable to which it is assigned.
-///
-/// ## Example
-/// ```python
-/// from typing import TypeVar
-///
-/// T = TypeVar("U")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from typing import TypeVar
-///
-/// T = TypeVar("T")
-/// ```
-///
-/// ## References
-/// - [Python documentation: `typing` — Support for type hints](https://docs.python.org/3/library/typing.html)
-/// - [PEP 484 – Type Hints: Generics](https://peps.python.org/pep-0484/#generics)
-///
-/// [PEP 484]:https://peps.python.org/pep-0484/#generics
+#[doc = r#"## What it does
+Checks for `TypeVar`, `TypeVarTuple`, `ParamSpec`, and `NewType`
+definitions in which the name of the type parameter does not match the name
+of the variable to which it is assigned.
+
+## Why is this bad?
+When defining a `TypeVar` or a related type parameter, Python allows you to
+provide a name for the type parameter. According to [PEP 484], the name
+provided to the `TypeVar` constructor must be equal to the name of the
+variable to which it is assigned.
+
+## Example
+```python
+from typing import TypeVar
+
+T = TypeVar("U")
+```
+
+Use instead:
+```python
+from typing import TypeVar
+
+T = TypeVar("T")
+```
+
+## References
+- [Python documentation: `typing` — Support for type hints](https://docs.python.org/3/library/typing.html)
+- [PEP 484 – Type Hints: Generics](https://peps.python.org/pep-0484/#generics)
+
+[PEP 484]:https://peps.python.org/pep-0484/#generics"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.277", category = Category::Suspicious)]
 pub(crate) struct TypeParamNameMismatch {
@@ -59,7 +59,6 @@ impl Violation for TypeParamNameMismatch {
     }
 }
 
-/// PLC0132
 pub(crate) fn type_param_name_mismatch(checker: &Checker, value: &Expr, targets: &[Expr]) {
     if !checker.semantic().seen_typing() {
         return;

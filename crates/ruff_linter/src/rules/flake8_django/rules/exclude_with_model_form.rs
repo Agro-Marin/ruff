@@ -8,34 +8,34 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::flake8_django::helpers::is_model_form;
 
-/// ## What it does
-/// Checks for the use of `exclude` in Django `ModelForm` classes.
-///
-/// ## Why is this bad?
-/// If a `ModelForm` includes the `exclude` attribute, any new field that
-/// is added to the model will automatically be exposed for modification.
-///
-/// ## Example
-/// ```python
-/// from django.forms import ModelForm
-///
-///
-/// class PostForm(ModelForm):
-///     class Meta:
-///         model = Post
-///         exclude = ["author"]
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from django.forms import ModelForm
-///
-///
-/// class PostForm(ModelForm):
-///     class Meta:
-///         model = Post
-///         fields = ["title", "content"]
-/// ```
+#[doc = r#"## What it does
+Checks for the use of `exclude` in Django `ModelForm` classes.
+
+## Why is this bad?
+If a `ModelForm` includes the `exclude` attribute, any new field that
+is added to the model will automatically be exposed for modification.
+
+## Example
+```python
+from django.forms import ModelForm
+
+
+class PostForm(ModelForm):
+    class Meta:
+        model = Post
+        exclude = ["author"]
+```
+
+Use instead:
+```python
+from django.forms import ModelForm
+
+
+class PostForm(ModelForm):
+    class Meta:
+        model = Post
+        fields = ["title", "content"]
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.253", category = Category::Security)]
 pub(crate) struct DjangoExcludeWithModelForm;
@@ -47,7 +47,6 @@ impl Violation for DjangoExcludeWithModelForm {
     }
 }
 
-/// DJ006
 pub(crate) fn exclude_with_model_form(checker: &Checker, class_def: &ast::StmtClassDef) {
     if !checker.semantic().seen_module(Modules::DJANGO) {
         return;

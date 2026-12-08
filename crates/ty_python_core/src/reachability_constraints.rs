@@ -1,7 +1,3 @@
-//! # Core data structures for recording reachability constraints.
-//!
-//! See [`crate::reachability_constraints`] for more details.
-
 use std::cmp::Ordering;
 
 use ruff_index::Idx;
@@ -12,25 +8,6 @@ use crate::narrowing_constraints::{NarrowingConstraintsBuilder, ScopedNarrowingC
 use crate::predicate::ScopedPredicateId;
 use crate::rank::{RankBitBox, RankBitBoxVec};
 
-/// A ternary formula that defines under what conditions a binding is visible. (A ternary formula
-/// is just like a boolean formula, but with `Ambiguous` as a third potential result. See the
-/// module documentation for more details.)
-///
-/// The primitive atoms of the formula are [`super::predicate::Predicate`]s, which express some
-/// property of the runtime state of the code that we are analyzing.
-///
-/// We assume that each atom has a stable value each time that the formula is evaluated. An atom
-/// that resolves to `Ambiguous` might be true or false, and we can't tell which — but within that
-/// evaluation, we assume that the atom has the _same_ unknown value each time it appears. That
-/// allows us to perform simplifications like `A ∨ !A → true` and `A ∧ !A → false`.
-///
-/// That means that when you are constructing a formula, you might need to create distinct atoms
-/// for a particular [`super::predicate::Predicate`], if your formula needs to consider how a
-/// particular runtime property might be different at different points in the execution of the
-/// program.
-///
-/// reachability constraints are normalized, so equivalent constraints are guaranteed to have equal
-/// IDs.
 #[derive(Clone, Copy, Eq, Hash, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub struct ScopedReachabilityConstraintId(u32);
 
@@ -50,9 +27,6 @@ impl std::fmt::Debug for ScopedReachabilityConstraintId {
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, get_size2::GetSize)]
 pub struct InteriorNode {
-    /// A "variable" that is evaluated as part of a TDD ternary function. For reachability
-    /// constraints, this is a `Predicate` that represents some runtime property of the Python
-    /// code that we are evaluating.
     atom: ScopedPredicateId,
     if_true: ScopedReachabilityConstraintId,
     if_ambiguous: ScopedReachabilityConstraintId,
@@ -78,15 +52,12 @@ impl InteriorNode {
 }
 
 impl ScopedReachabilityConstraintId {
-    /// A special ID that is used for an "always true" / "always visible" constraint.
     pub const ALWAYS_TRUE: ScopedReachabilityConstraintId =
         ScopedReachabilityConstraintId(0xffff_ffff);
 
-    /// A special ID that is used for an ambiguous constraint.
     pub const AMBIGUOUS: ScopedReachabilityConstraintId =
         ScopedReachabilityConstraintId(0xffff_fffe);
 
-    /// A special ID that is used for an "always false" / "never visible" constraint.
     pub const ALWAYS_FALSE: ScopedReachabilityConstraintId =
         ScopedReachabilityConstraintId(0xffff_fffd);
 
@@ -119,27 +90,15 @@ const AMBIGUOUS: ScopedReachabilityConstraintId = ScopedReachabilityConstraintId
 const ALWAYS_FALSE: ScopedReachabilityConstraintId = ScopedReachabilityConstraintId::ALWAYS_FALSE;
 const SMALLEST_TERMINAL: ScopedReachabilityConstraintId = ALWAYS_FALSE;
 
-/// Maximum number of interior TDD nodes per scope. When exceeded, new constraint
-/// operations return `AMBIGUOUS` to prevent exponential blowup on pathological inputs
-/// (e.g., a 5000-line while loop with hundreds of if-branches). This can lead to less precise
-/// reachability analysis and type narrowing.
 const MAX_INTERIOR_NODES: usize = 512 * 1024;
 
-/// A collection of reachability constraints for a given scope.
 #[derive(Debug, PartialEq, Eq, get_size2::GetSize)]
 pub struct ReachabilityConstraints {
-    /// The interior TDD nodes that were marked as used when being built.
     used_interiors: Box<[InteriorNode]>,
-    /// A bit vector indicating which interior TDD nodes were marked as used. This is indexed by
-    /// the node's [`ScopedReachabilityConstraintId`]. The rank of the corresponding bit gives the
-    /// index of that node in the `used_interiors` vector.
-    ///
-    /// If all interior nodes were retained, the original ID can be used directly instead.
     used_indices: Option<RankBitBox>,
 }
 
 impl ReachabilityConstraints {
-    /// Look up an interior node by its constraint ID.
     pub fn get_interior_node(&self, id: ScopedReachabilityConstraintId) -> InteriorNode {
         debug_assert!(!id.is_terminal());
         let raw_index = id.as_u32() as usize;
@@ -182,7 +141,6 @@ pub struct ReachabilityConstraintsBuilder {
 }
 
 impl ReachabilityConstraintsBuilder {
-    /// Returns whether new constraint combinations may lose precision at the arena limit.
     pub(crate) fn is_saturated(&self) -> bool {
         self.interiors.len() >= MAX_INTERIOR_NODES
     }
@@ -208,9 +166,6 @@ impl ReachabilityConstraintsBuilder {
         }
     }
 
-    /// Marks that a particular TDD node is used. This lets us throw away interior nodes that were
-    /// only calculated for intermediate values, and which don't need to be included in the final
-    /// built result.
     pub(crate) fn mark_used(&mut self, node: ScopedReachabilityConstraintId) {
         if !node.is_terminal() && !self.interior_used[node.index()] {
             self.interior_used.set(node.index(), true);
@@ -221,12 +176,6 @@ impl ReachabilityConstraintsBuilder {
         }
     }
 
-    /// Converts a reachability formula into a narrowing gate.
-    ///
-    /// An ambiguous reachability leaf cannot exclude a control-flow path, so its
-    /// narrowing gate is `ALWAYS_TRUE`, preserving any existing narrowing.
-    /// Interior ambiguous branches are omitted because narrowing follows the
-    /// runtime-true or runtime-false path of each predicate.
     pub(crate) fn narrowing_gate(
         &self,
         root: ScopedReachabilityConstraintId,
@@ -290,26 +239,6 @@ impl ReachabilityConstraintsBuilder {
         converted[&root]
     }
 
-    /// Implements the ordering that determines which level a TDD node appears at.
-    ///
-    /// Each interior node checks the value of a single variable (for us, a `Predicate`).
-    /// TDDs are ordered such that every path from the root of the graph to the leaves must
-    /// check each variable at most once, and must check each variable in the same order.
-    ///
-    /// We can choose any ordering that we want, as long as it's consistent — with the
-    /// caveat that terminal nodes must always be last in the ordering, since they are the
-    /// leaf nodes of the graph.
-    ///
-    /// We currently compare interior nodes by looking at the Salsa IDs of each variable's
-    /// `Predicate`, since this is already available and easy to compare. We also _reverse_
-    /// the comparison of those Salsa IDs. The Salsa IDs are assigned roughly sequentially
-    /// while traversing the source code. Reversing the comparison means `Predicate`s that
-    /// appear later in the source will tend to be placed "higher" (closer to the root) in
-    /// the TDD graph. We have found empirically that this leads to smaller TDD graphs [1],
-    /// since there are often repeated combinations of `Predicate`s from earlier in the
-    /// file.
-    ///
-    /// [1]: https://github.com/astral-sh/ruff/pull/20098
     fn cmp_atoms(
         &self,
         a: ScopedReachabilityConstraintId,
@@ -329,8 +258,6 @@ impl ReachabilityConstraintsBuilder {
         }
     }
 
-    /// Adds an interior node, ensuring that we always use the same reachability constraint ID for
-    /// equal nodes.
     fn add_interior(&mut self, node: InteriorNode) -> ScopedReachabilityConstraintId {
         if node.if_true == node.if_false {
             return node.if_true;
@@ -343,17 +270,6 @@ impl ReachabilityConstraintsBuilder {
         id
     }
 
-    /// Adds a new reachability constraint that checks a single [`super::predicate::Predicate`].
-    ///
-    /// [`ScopedPredicateId`]s are the “variables” that are evaluated by a TDD. A TDD variable has
-    /// the same value no matter how many times it appears in the ternary formula that the TDD
-    /// represents.
-    ///
-    /// However, we sometimes have to model how a `Predicate` can have a different runtime
-    /// value at different points in the execution of the program. To handle this, you can take
-    /// advantage of the fact that the [`super::predicate::Predicates`] arena does not deduplicate
-    /// `Predicate`s. You can add a `Predicate` multiple times, yielding different
-    /// `ScopedPredicateId`s, which you can then create separate TDD atoms for.
     pub(crate) fn add_atom(
         &mut self,
         predicate: ScopedPredicateId,
@@ -372,7 +288,6 @@ impl ReachabilityConstraintsBuilder {
         }
     }
 
-    /// Adds a new reachability constraint that is the ternary NOT of an existing one.
     pub(crate) fn add_not_constraint(
         &mut self,
         a: ScopedReachabilityConstraintId,
@@ -407,7 +322,6 @@ impl ReachabilityConstraintsBuilder {
         result
     }
 
-    /// Adds a new reachability constraint that is the ternary OR of two existing ones.
     #[inline]
     pub(crate) fn add_or_constraint(
         &mut self,
@@ -429,8 +343,6 @@ impl ReachabilityConstraintsBuilder {
         self.or_uncached(a, b)
     }
 
-    /// Compute the disjunction on a cache miss with the operands in ascending ID order.
-    /// The first operand is an interior node and the second can be `AMBIGUOUS`.
     fn or_uncached(
         &mut self,
         a: ScopedReachabilityConstraintId,
@@ -487,7 +399,6 @@ impl ReachabilityConstraintsBuilder {
         result
     }
 
-    /// Adds a new reachability constraint that is the ternary AND of two existing ones.
     #[inline]
     pub(crate) fn add_and_constraint(
         &mut self,
@@ -509,8 +420,6 @@ impl ReachabilityConstraintsBuilder {
         self.and_uncached(a, b)
     }
 
-    /// Compute the conjunction on a cache miss with the operands in ascending ID order.
-    /// The first operand is an interior node and the second can be `AMBIGUOUS`.
     fn and_uncached(
         &mut self,
         a: ScopedReachabilityConstraintId,

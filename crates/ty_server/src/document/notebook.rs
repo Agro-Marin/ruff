@@ -6,34 +6,17 @@ use rustc_hash::FxHashMap;
 use super::{DocumentKey, DocumentVersion};
 use crate::session::index::Index;
 
-/// A notebook document.
-///
-/// This notebook document only stores the metadata about the notebook
-/// and the cell metadata. The cell contents are stored as separate
-/// [`super::TextDocument`]s (they can be looked up by the Cell's URI).
 #[derive(Clone, Debug)]
 pub struct NotebookDocument {
     uri: lsp_types::Uri,
     cells: Vec<NotebookCell>,
     metadata: ruff_notebook::RawNotebookMetadata,
     version: DocumentVersion,
-    /// Map from Cell URI to their index in `cells`
     cell_index: FxHashMap<lsp_types::Uri, usize>,
 }
 
-/// The metadata of a single cell within a notebook.
-///
-/// The cell's content are stored as a [`TextDocument`] and can be looked up by the Cell's URI.
 #[derive(Clone, Debug)]
 struct NotebookCell {
-    /// The URI uniquely identifying the cell.
-    ///
-    /// > Cell text documents have a URI, but servers should not rely on any
-    /// > format for this URI, since it is up to the client on how it will
-    /// > create these URIs. The URIs must be unique across ALL notebook
-    /// > cells and can therefore be used to uniquely identify a notebook cell
-    /// >  or the cell’s text document.
-    /// > <https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/#notebookDocument_synchronization>
     uri: lsp_types::Uri,
     kind: NotebookCellKind,
     execution_summary: Option<lsp_types::ExecutionSummary>,
@@ -66,8 +49,6 @@ impl NotebookDocument {
         &self.uri
     }
 
-    /// Generates a pseudo-representation of a notebook that lacks per-cell metadata and contextual information
-    /// but should still work with Ruff's linter.
     pub(crate) fn to_ruff_notebook(&self, index: &Index) -> ruff_notebook::Notebook {
         let cells = self
             .cells
@@ -173,19 +154,16 @@ impl NotebookDocument {
         Ok(())
     }
 
-    /// Get the current version of the notebook document.
     pub(crate) fn version(&self) -> DocumentVersion {
         self.version
     }
 
-    /// Get the URI for a cell by its index within the cell array.
     pub(crate) fn cell_uri_by_index(&self, index: OneIndexed) -> Option<&lsp_types::Uri> {
         self.cells
             .get(index.to_zero_indexed())
             .map(|cell| &cell.uri)
     }
 
-    /// Returns a list of cell URIs in the order they appear in the array.
     pub(crate) fn cell_uris(&self) -> impl Iterator<Item = &lsp_types::Uri> {
         self.cells.iter().map(|cell| &cell.uri)
     }

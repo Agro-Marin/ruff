@@ -38,9 +38,6 @@ pub(super) struct Diagnostics {
 }
 
 impl Diagnostics {
-    /// Computes the result ID for the filtered `diagnostics`.
-    ///
-    /// The result ID is `None` if there are no diagnostics or hints.
     pub(super) fn result_id_from_hash<'a>(
         db: &dyn Db,
         diagnostics: impl Iterator<Item = &'a ruff_db::diagnostic::Diagnostic> + Clone,
@@ -82,9 +79,6 @@ impl Diagnostics {
         Some(format!("{:016x}", hasher.finish()))
     }
 
-    /// Computes the result ID for the diagnostics.
-    ///
-    /// The result ID is `None` if there are no diagnostics or hints.
     pub(super) fn result_id(
         &self,
         db: &dyn Db,
@@ -166,16 +160,13 @@ impl Diagnostics {
     }
 }
 
-/// Represents the diagnostics for a text document or a notebook document.
 pub(super) enum LspDiagnostics {
     TextDocument(Vec<Diagnostic>),
 
-    /// A map of cell URIs to the diagnostics for that cell.
     NotebookDocument(FxHashMap<Uri, Vec<Diagnostic>>),
 }
 
 impl LspDiagnostics {
-    /// Returns the diagnostics for the text document or notebook cell at `uri`.
     pub(super) fn into_document_diagnostics(self, uri: &Uri) -> Vec<Diagnostic> {
         match self {
             LspDiagnostics::TextDocument(diagnostics) => diagnostics,
@@ -186,21 +177,12 @@ impl LspDiagnostics {
     }
 }
 
-/// Publishes diagnostics for all open files that need push diagnostics.
 pub(crate) fn publish_all_document_diagnostics(session: &Session, client: &Client) {
     for document in session.file_document_handles() {
         publish_diagnostics_if_needed(&document, session, client);
     }
 }
 
-/// Publishes the diagnostics for the given document snapshot using the [publish diagnostics
-/// notification] .
-///
-/// Unlike [`publish_diagnostics`], this function only publishes diagnostics if a client doesn't support
-/// pull diagnostics and `document` is not a notebook or cell (VS Code
-/// does not support pull diagnostics for notebooks or cells (as of 2025-11-12).
-///
-/// [publish diagnostics notification]: https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#textDocument_publishDiagnostics
 pub(crate) fn publish_diagnostics_if_needed(
     document: &OpenDocumentHandle,
     session: &Session,
@@ -214,8 +196,6 @@ pub(crate) fn publish_diagnostics_if_needed(
     publish_diagnostics(document, session, client);
 }
 
-/// Publishes the diagnostics for the given document snapshot using the [publish diagnostics
-/// notification].
 pub(super) fn publish_diagnostics(
     document: &OpenDocumentHandle,
     session: &Session,
@@ -274,10 +254,6 @@ pub(super) fn publish_diagnostics(
     }
 }
 
-/// Publishes settings diagnostics for all the project at the given path
-/// using the [publish diagnostics notification].
-///
-/// [publish diagnostics notification]: https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#textDocument_publishDiagnostics
 pub(crate) fn publish_settings_diagnostics(
     session: &mut Session,
     client: &Client,
@@ -411,8 +387,6 @@ fn unnecessary_hint_to_lsp_diagnostic(
     ))
 }
 
-/// Converts the tool specific [`Diagnostic`][ruff_db::diagnostic::Diagnostic] to an LSP
-/// [`Diagnostic`].
 pub(super) fn to_lsp_diagnostic(
     db: &dyn Db,
     diagnostic: &ruff_db::diagnostic::Diagnostic,
@@ -537,7 +511,6 @@ pub(super) fn to_lsp_diagnostic(
     )
 }
 
-/// Converts an [`Annotation`] to a [`DiagnosticRelatedInformation`].
 fn annotation_to_related_information(
     db: &dyn Db,
     annotation: &Annotation,
@@ -555,7 +528,6 @@ fn annotation_to_related_information(
     })
 }
 
-/// Converts a [`SubDiagnostic`] to a [`DiagnosticRelatedInformation`].
 fn sub_diagnostic_to_related_information(
     db: &dyn Db,
     diagnostic: &SubDiagnostic,

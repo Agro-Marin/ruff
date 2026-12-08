@@ -12,8 +12,6 @@ use crate::{
     rule_selector::{PreviewOptions, Specificity},
 };
 
-/// A table to keep track of which rules fixes should have
-/// their safety overridden.
 #[derive(Debug, Clone, CacheKey, Default)]
 pub struct FixSafetyTable {
     forced_safe: RuleSet,

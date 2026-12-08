@@ -1,6 +1,5 @@
 use ruff_python_ast::token::TokenKind;
 
-/// A bit-set of `TokenKind`s
 #[derive(Clone, Copy)]
 pub(crate) struct TokenSet(u128);
 

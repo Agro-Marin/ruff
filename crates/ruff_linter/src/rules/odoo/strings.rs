@@ -1,10 +1,3 @@
-//! The string constants of an expression as Python's `ast` reports them.
-//!
-//! Since Python 3.12, an implicit concatenation that holds an f-string is one
-//! `JoinedStr`, and each run of literal text between two interpolations is one
-//! `Constant`, merged across the parts: `"IN %s" f" {x}"` holds the constant
-//! `"IN %s "`. A run starts where its first piece does: a plain string at its
-//! prefix or quote, an f-string literal piece at its first character.
 use ruff_python_ast::visitor::{self, Visitor};
 use ruff_python_ast::{self as ast, Expr, FStringPartRef, InterpolatedStringElement};
 use ruff_text_size::{Ranged, TextRange};
@@ -14,7 +7,6 @@ pub(crate) struct StringConstant {
     pub(crate) value: String,
 }
 
-/// The run of literal text being merged into one constant.
 #[derive(Default)]
 struct Run(Option<StringConstant>);
 
@@ -39,7 +31,6 @@ impl Run {
     }
 }
 
-/// One value of a `JoinedStr`: a run of literal text, or an interpolation.
 pub(crate) enum JoinedValue<'a> {
     Constant(StringConstant),
     Interpolation(&'a ast::InterpolatedElement),
@@ -63,8 +54,6 @@ fn push_elements<'a>(
     }
 }
 
-/// The values Python's `JoinedStr` holds for an f-string, its implicit
-/// concatenation included.
 pub(crate) fn joined_values(value: &ast::FStringValue) -> Vec<JoinedValue<'_>> {
     let mut values = Vec::new();
     let mut run = Run::default();
@@ -80,7 +69,6 @@ pub(crate) fn joined_values(value: &ast::FStringValue) -> Vec<JoinedValue<'_>> {
     values
 }
 
-/// The values Python's `TemplateStr` holds for a t-string.
 fn template_values(value: &ast::TStringValue) -> Vec<JoinedValue<'_>> {
     let mut values = Vec::new();
     let mut run = Run::default();
@@ -130,7 +118,6 @@ impl<'a> Visitor<'a> for Constants {
     }
 }
 
-/// Every string constant `ast.walk` meets under the expression, itself included.
 pub(crate) fn string_constants(expr: &Expr) -> Vec<StringConstant> {
     let mut constants = Constants::default();
     constants.visit_expr(expr);

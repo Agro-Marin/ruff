@@ -1,55 +1,27 @@
 use crate::{BoolOp, Expr, ExprRef, Operator, UnaryOp};
 
-/// Represents the precedence levels for Python expressions.
-/// Variants at the top have lower precedence and variants at the bottom have
-/// higher precedence.
-///
-/// See: <https://docs.python.org/3/reference/expressions.html#operator-precedence>
 #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum OperatorPrecedence {
-    /// The lowest (virtual) precedence level
     None,
-    /// Precedence of `yield` and `yield from` expressions.
     Yield,
-    /// Precedence of assignment expressions (`name := expr`).
     Assign,
-    /// Precedence of starred expressions (`*expr`).
     Starred,
-    /// Precedence of lambda expressions (`lambda args: expr`).
     Lambda,
-    /// Precedence of if/else expressions (`expr if cond else expr`).
     IfElse,
-    /// Precedence of boolean `or` expressions.
     Or,
-    /// Precedence of boolean `and` expressions.
     And,
-    /// Precedence of boolean `not` expressions.
     Not,
-    /// Precedence of comparisons (`<`, `<=`, `>`, `>=`, `!=`, `==`),
-    /// memberships (`in`, `not in`) and identity tests (`is`, `is not`).
     ComparisonsMembershipIdentity,
-    /// Precedence of bitwise `|` operator.
     BitOr,
-    /// Precedence of bitwise `^` operator.
     BitXor,
-    /// Precedence of bitwise `&` operator.
     BitAnd,
-    /// Precedence of left and right shift expressions (`<<`, `>>`).
     LeftRightShift,
-    /// Precedence of addition and subtraction expressions (`+`, `-`).
     AddSub,
-    /// Precedence of multiplication (`*`), matrix multiplication (`@`), division (`/`),
-    /// floor division (`//`) and remainder (`%`) expressions.
     MulDivRemain,
-    /// Precedence of unary positive (`+`), negative (`-`), and bitwise NOT (`~`) expressions.
     PosNegBitNot,
-    /// Precedence of exponentiation expressions (`**`).
     Exponent,
-    /// Precedence of `await` expressions.
     Await,
-    /// Precedence of call expressions (`()`), attribute access (`.`), and subscript (`[]`) expressions.
     CallAttribute,
-    /// Precedence of atomic expressions (literals, names, containers).
     Atomic,
 }
 
@@ -111,8 +83,6 @@ impl OperatorPrecedence {
         Self::from(ExprRef::from(expr))
     }
 
-    /// Returns `true` if the precedence is right-associative i.e., the operations are evaluated
-    /// from right to left.
     pub fn is_right_associative(self) -> bool {
         matches!(self, OperatorPrecedence::Exponent)
     }

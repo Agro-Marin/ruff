@@ -12,7 +12,6 @@ use ruff_python_ast::{
     StmtMatch, StmtTry, StmtWhile, StmtWith,
 };
 
-/// Return `true` if any base class matches a [`QualifiedName`] predicate.
 pub fn any_qualified_base_class<F>(
     class_def: &ast::StmtClassDef,
     semantic: &SemanticModel,
@@ -28,7 +27,6 @@ where
     })
 }
 
-/// Return `true` if any base class matches an [`Expr`] predicate.
 pub fn any_base_class<F>(
     class_def: &ast::StmtClassDef,
     semantic: &SemanticModel,
@@ -74,11 +72,6 @@ where
     inner(class_def, semantic, &mut func, &mut FxHashSet::default())
 }
 
-/// Returns an iterator over all base classes, beginning with the
-/// given class.
-///
-/// The traversal of the class hierarchy is breadth-first, since
-/// this graph tends to have small width but could be rather deep.
 pub fn iter_super_class<'stmt>(
     class_def: &'stmt ast::StmtClassDef,
     semantic: &'stmt SemanticModel,
@@ -121,8 +114,6 @@ pub fn iter_super_class<'stmt>(
     }
 }
 
-/// Return `true` if any base class, including the given class,
-/// matches an [`ast::StmtClassDef`] predicate.
 pub fn any_super_class<F>(class_def: &ast::StmtClassDef, semantic: &SemanticModel, func: F) -> bool
 where
     F: Fn(&ast::StmtClassDef) -> bool,
@@ -267,7 +258,6 @@ where
     any_stmt_in_body(&class.body, &mut func, ClassMemberBoundness::Bound)
 }
 
-/// Return `true` if `class_def` is a class that has one or more enum classes in its mro
 pub fn is_enumeration(class_def: &ast::StmtClassDef, semantic: &SemanticModel) -> bool {
     any_qualified_base_class(class_def, semantic, |qualified_name| {
         matches!(
@@ -280,7 +270,6 @@ pub fn is_enumeration(class_def: &ast::StmtClassDef, semantic: &SemanticModel) -
     })
 }
 
-/// Whether or not a class is a metaclass. Constructed by [`is_metaclass`].
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum IsMetaclass {
     Yes,
@@ -294,22 +283,22 @@ impl IsMetaclass {
     }
 }
 
-/// Check if a class has a metaclass-like `__new__` method signature.
-///
-/// A metaclass-like `__new__` method signature has:
-/// 1. Exactly 5 parameters (including cls)
-/// 2. Second parameter annotated with `str`
-/// 3. Third parameter annotated with a `tuple` type
-/// 4. Fourth parameter annotated with a `dict` type
-/// 5. Fifth parameter is keyword-variadic (`**kwargs`)
-///
-/// For example:
-///
-/// ```python
-/// class MyMetaclass(django.db.models.base.ModelBase):
-///     def __new__(cls, name: str, bases: tuple[Any, ...], attrs: dict[str, Any], **kwargs: Any) -> MyMetaclass:
-///         ...
-/// ```
+#[doc = " Check if a class has a metaclass-like `__new__` method signature."]
+#[doc = ""]
+#[doc = " A metaclass-like `__new__` method signature has:"]
+#[doc = " 1. Exactly 5 parameters (including cls)"]
+#[doc = " 2. Second parameter annotated with `str`"]
+#[doc = " 3. Third parameter annotated with a `tuple` type"]
+#[doc = " 4. Fourth parameter annotated with a `dict` type"]
+#[doc = " 5. Fifth parameter is keyword-variadic (`**kwargs`)"]
+#[doc = ""]
+#[doc = " For example:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " class MyMetaclass(django.db.models.base.ModelBase):"]
+#[doc = "     def __new__(cls, name: str, bases: tuple[Any, ...], attrs: dict[str, Any], **kwargs: Any) -> MyMetaclass:"]
+#[doc = "         ..."]
+#[doc = " ```"]
 fn has_metaclass_new_signature(class_def: &ast::StmtClassDef, semantic: &SemanticModel) -> bool {
     for stmt in &class_def.body {
         let ast::Stmt::FunctionDef(ast::StmtFunctionDef {
@@ -371,9 +360,6 @@ fn has_metaclass_new_signature(class_def: &ast::StmtClassDef, semantic: &Semanti
     false
 }
 
-/// Returns `IsMetaclass::Yes` if the given class is definitely a metaclass,
-/// `IsMetaclass::No` if it's definitely *not* a metaclass, and
-/// `IsMetaclass::Maybe` otherwise.
 pub fn is_metaclass(class_def: &ast::StmtClassDef, semantic: &SemanticModel) -> IsMetaclass {
     let mut maybe = false;
     let is_base_class = any_base_class(class_def, semantic, |expr| match expr {
@@ -413,15 +399,6 @@ pub fn is_metaclass(class_def: &ast::StmtClassDef, semantic: &SemanticModel) -> 
     }
 }
 
-/// Returns true if a class might be generic.
-///
-/// A class is considered generic if at least one of its direct bases
-/// is subscripted with a `TypeVar`-like,
-/// or if it is defined using PEP 695 syntax.
-///
-/// Therefore, a class *might* be generic if it uses PEP-695 syntax
-/// or at least one of its direct bases is a subscript expression that
-/// is subscripted with an object that *might* be a `TypeVar`-like.
 pub fn might_be_generic(class_def: &ast::StmtClassDef, semantic: &SemanticModel) -> bool {
     if class_def.type_params.is_some() {
         return true;

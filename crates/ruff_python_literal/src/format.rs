@@ -153,16 +153,6 @@ impl From<&FormatType> for char {
 }
 
 impl FormatType {
-    /// Attempt to parse the [conversion type] of the f-string.
-    ///
-    /// A conversion type is optional in an f-string.
-    /// If it is present, it is always the last character of the format specifier.
-    ///
-    /// If a valid conversion type was encountered, this function returns `Ok((Some(FormatType), remaining_text))`.
-    /// If an invalid conversion type was encountered, this function returns `Err(invalid_char)`.
-    /// If no conversion type was encountered, this function returns `Ok((None, remaining_text))`.
-    ///
-    /// [conversion type]: https://docs.python.org/3/library/string.html#format-specification-mini-language
     fn parse(text: &str) -> Result<(Option<Self>, &str), char> {
         let mut chars = text.chars();
         let kind = match chars.next() {
@@ -189,34 +179,6 @@ impl FormatType {
     }
 }
 
-/// The format specification component of a format field
-///
-/// For example the content would be parsed from `<20` in:
-/// ```python
-/// "hello {name:<20}".format(name="test")
-/// ```
-///
-/// Format specifications allow nested placeholders for dynamic formatting.
-/// For example, the following statements are equivalent:
-/// ```python
-/// "hello {name:{fmt}}".format(name="test", fmt="<20")
-/// "hello {name:{align}{width}}".format(name="test", align="<", width="20")
-/// "hello {name:<20{empty}>}".format(name="test", empty="")
-/// ```
-///
-/// Nested placeholders can include additional format specifiers.
-/// ```python
-/// "hello {name:{fmt:*>}}".format(name="test", fmt="<20")
-/// ```
-///
-/// However, placeholders can only be singly nested (preserving our sanity).
-/// A [`FormatSpecError::PlaceholderRecursionExceeded`] will be raised while parsing in this case.
-/// ```python
-/// "hello {name:{fmt:{not_allowed}}}".format(name="test", fmt="<20")  # Syntax error
-/// ```
-///
-/// When placeholders are present in a format specification, parsing will return a [`DynamicFormatSpec`]
-/// and avoid attempting to parse any of the clauses. Otherwise, a [`StaticFormatSpec`] will be used.
 #[derive(Debug, PartialEq)]
 pub enum FormatSpec {
     Static(StaticFormatSpec),
@@ -322,7 +284,6 @@ fn parse_precision(text: &str) -> Result<(Option<usize>, &str), FormatSpecError>
     })
 }
 
-/// Parses a placeholder format part within a format specification
 fn parse_nested_placeholder(text: &str) -> Result<Option<(FormatPart, &str)>, FormatSpecError> {
     match FormatString::parse_spec(text, AllowPlaceholderNesting::No) {
         Err(FormatParseError::MissingStartBracket) => Ok(None),
@@ -331,8 +292,6 @@ fn parse_nested_placeholder(text: &str) -> Result<Option<(FormatPart, &str)>, Fo
     }
 }
 
-/// Parse all placeholders in a format specification
-/// If no placeholders are present, an empty vector will be returned
 fn parse_nested_placeholders(mut text: &str) -> Result<Vec<FormatPart>, FormatSpecError> {
     let mut placeholders = vec![];
     while let Some(bracket) = text.find('{') {
@@ -711,11 +670,6 @@ impl<'a> FromTemplate<'a> for FormatString {
     }
 }
 
-/// Python only treats an all-digit field name or element index as an integer, so `"{+0}"` is the
-/// keyword `+0`, not index 0. `usize::from_str` accepts a leading `+`, hence the explicit check.
-///
-/// See the `arg_name` and `element_index` productions in the
-/// [format string syntax](https://docs.python.org/3/library/string.html#format-string-syntax).
 fn parse_index(text: &str) -> Option<usize> {
     if text.is_empty() || !text.bytes().all(|byte| byte.is_ascii_digit()) {
         return None;

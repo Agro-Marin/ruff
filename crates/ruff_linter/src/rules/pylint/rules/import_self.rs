@@ -7,22 +7,22 @@ use ruff_text_size::Ranged;
 use crate::codes::Category;
 use crate::{Violation, checkers::ast::Checker};
 
-/// ## What it does
-/// Checks for import statements that import the current module.
-///
-/// ## Why is this bad?
-/// Importing a module from itself is a circular dependency and results
-/// in an `ImportError` exception.
-///
-/// ## Example
-///
-/// ```python
-/// # file: this_file.py
-/// from this_file import foo
-///
-///
-/// def foo(): ...
-/// ```
+#[doc = r#"## What it does
+Checks for import statements that import the current module.
+
+## Why is this bad?
+Importing a module from itself is a circular dependency and results
+in an `ImportError` exception.
+
+## Example
+
+```python
+# file: this_file.py
+from this_file import foo
+
+
+def foo(): ...
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.265", category = Category::Suspicious)]
 pub(crate) struct ImportSelf {
@@ -37,7 +37,6 @@ impl Violation for ImportSelf {
     }
 }
 
-/// PLW0406
 pub(crate) fn import_self(checker: &Checker, alias: &Alias, module_path: Option<&[String]>) {
     let Some(module_path) = module_path else {
         return;
@@ -53,7 +52,6 @@ pub(crate) fn import_self(checker: &Checker, alias: &Alias, module_path: Option<
     }
 }
 
-/// PLW0406
 pub(crate) fn import_from_self(
     checker: &Checker,
     level: u32,

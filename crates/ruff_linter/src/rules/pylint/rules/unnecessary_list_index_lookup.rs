@@ -9,29 +9,29 @@ use crate::codes::Category;
 use crate::rules::pylint::helpers::SequenceIndexVisitor;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for index-based list accesses during `enumerate` iterations.
-///
-/// ## Why is this bad?
-/// When iterating over a list with `enumerate`, the current item is already
-/// available alongside its index. Using the index to look up the item is
-/// unnecessary.
-///
-/// ## Example
-/// ```python
-/// letters = ["a", "b", "c"]
-///
-/// for index, letter in enumerate(letters):
-///     print(letters[index])
-/// ```
-///
-/// Use instead:
-/// ```python
-/// letters = ["a", "b", "c"]
-///
-/// for index, letter in enumerate(letters):
-///     print(letter)
-/// ```
+#[doc = r#"## What it does
+Checks for index-based list accesses during `enumerate` iterations.
+
+## Why is this bad?
+When iterating over a list with `enumerate`, the current item is already
+available alongside its index. Using the index to look up the item is
+unnecessary.
+
+## Example
+```python
+letters = ["a", "b", "c"]
+
+for index, letter in enumerate(letters):
+    print(letters[index])
+```
+
+Use instead:
+```python
+letters = ["a", "b", "c"]
+
+for index, letter in enumerate(letters):
+    print(letter)
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.5.0", category = Category::Complexity)]
 pub(crate) struct UnnecessaryListIndexLookup;
@@ -47,7 +47,6 @@ impl AlwaysFixableViolation for UnnecessaryListIndexLookup {
     }
 }
 
-/// PLR1736
 pub(crate) fn unnecessary_list_index_lookup(checker: &Checker, stmt_for: &StmtFor) {
     let Some((sequence, index_name, value_name)) =
         enumerate_items(&stmt_for.iter, &stmt_for.target, checker.semantic())
@@ -71,7 +70,6 @@ pub(crate) fn unnecessary_list_index_lookup(checker: &Checker, stmt_for: &StmtFo
     }
 }
 
-/// PLR1736
 pub(crate) fn unnecessary_list_index_lookup_comprehension(checker: &Checker, expr: &Expr) {
     let (elt, generators) = match expr {
         Expr::Generator(ast::ExprGenerator {
@@ -167,7 +165,6 @@ fn enumerate_items<'a>(
     Some((sequence, index_name, value_name))
 }
 
-/// Return a no-op edit for the given name.
 fn noop(name: &ast::ExprName) -> Edit {
     Edit::range_replacement(name.id.to_string(), name.range())
 }

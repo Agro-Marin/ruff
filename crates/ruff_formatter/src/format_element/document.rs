@@ -14,22 +14,12 @@ use crate::{
 
 use super::tag::Tag;
 
-/// A formatted document.
 #[derive(Debug, Clone, Eq, PartialEq, Default)]
 pub struct Document {
     elements: Vec<FormatElement>,
 }
 
 impl Document {
-    /// Sets [`expand`](tag::Group::expand) to [`GroupMode::Propagated`] if the group contains any of:
-    /// - a group with [`expand`](tag::Group::expand) set to [`GroupMode::Propagated`] or [`GroupMode::Expand`].
-    /// - a non-soft [line break](FormatElement::Line) with mode [`LineMode::Hard`], [`LineMode::Empty`], or [`LineMode::Literal`].
-    /// - a [`FormatElement::ExpandParent`]
-    ///
-    /// [`BestFitting`] elements act as expand boundaries, meaning that the fact that a
-    /// [`BestFitting`]'s content expands is not propagated past the [`BestFitting`] element.
-    ///
-    /// [`BestFitting`]: FormatElement::BestFitting
     pub(crate) fn propagate_expand(&mut self) {
         #[derive(Debug)]
         enum Enclosing<'a> {
@@ -200,7 +190,6 @@ impl std::fmt::Debug for DisplayDocument<'_> {
 
 #[derive(Clone, Debug)]
 struct IrFormatContext<'a> {
-    /// The interned elements that have been printed to this point
     printed_interned_elements: HashMap<Interned, usize>,
 
     source_code: SourceCode<'a>,

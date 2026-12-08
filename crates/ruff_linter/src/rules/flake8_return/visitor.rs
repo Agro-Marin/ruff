@@ -8,33 +8,11 @@ use ruff_text_size::{Ranged, TextRange};
 
 #[derive(Default)]
 pub(super) struct Stack<'data> {
-    /// The `return` statements in the current function.
     pub(super) returns: Vec<&'data ast::StmtReturn>,
-    /// The `elif` or `else` statements in the current function.
     pub(super) elifs_elses: Vec<(&'data [Stmt], &'data ElifElseClause)>,
-    /// The non-local variables in the current function.
     pub(super) non_locals: FxHashSet<&'data str>,
-    /// The annotated variables in the current function.
-    ///
-    /// For example, consider:
-    /// ```python
-    /// x: int
-    ///
-    /// if True:
-    ///    x = foo()
-    ///    return x
-    /// ```
-    ///
-    /// In this case, the annotation on `x` is used to cast the return value
-    /// of `foo()` to an `int`. Removing the `x = foo()` statement would
-    /// change the return type of the function.
     pub(super) annotations: FxHashSet<&'data str>,
-    /// Whether the current function is a generator.
     pub(super) is_generator: bool,
-    /// The `assignment`-to-`return` statement pairs in the current function, each paired with the
-    /// ranges of any enclosing `finally` suites that run after the `return`.
-    /// TODO(charlie): Remove the extra [`Stmt`] here, which is necessary to support statement
-    /// removal for the `return` statement.
     pub(super) assignment_return: Vec<(
         &'data ast::StmtAssign,
         &'data ast::StmtReturn,
@@ -44,13 +22,9 @@ pub(super) struct Stack<'data> {
 }
 
 pub(super) struct ReturnVisitor<'semantic, 'data> {
-    /// The semantic model of the current file.
     semantic: &'semantic SemanticModel<'data>,
-    /// The current stack of nodes.
     pub(super) stack: Stack<'data>,
-    /// The preceding sibling of the current node.
     sibling: Option<&'data Stmt>,
-    /// The parent nodes of the current node.
     parents: Vec<&'data Stmt>,
 }
 
@@ -64,7 +38,6 @@ impl<'semantic, 'data> ReturnVisitor<'semantic, 'data> {
         }
     }
 
-    /// Return the enclosing `finally` suites that run after this `return`.
     fn enclosing_finally(&self, stmt_return: &ast::StmtReturn) -> Vec<TextRange> {
         self.parents
             .iter()
@@ -198,19 +171,19 @@ impl<'a> Visitor<'a> for ReturnVisitor<'_, 'a> {
     }
 }
 
-/// Returns `true` if the [`With`] statement is known to have a conditional body. In other words:
-/// if the [`With`] statement's body may or may not run.
-///
-/// For example, in the following, it's unsafe to inline the `return` into the `with`, since if
-/// `data.decode()` fails, the behavior of the program will differ. (As-is, the function will return
-/// the input `data`; if we inline the `return`, the function will return `None`.)
-///
-/// ```python
-/// def func(data):
-///     with suppress(JSONDecoderError):
-///         data = data.decode()
-///     return data
-/// ```
+#[doc = " Returns `true` if the [`With`] statement is known to have a conditional body. In other words:"]
+#[doc = " if the [`With`] statement's body may or may not run."]
+#[doc = ""]
+#[doc = " For example, in the following, it's unsafe to inline the `return` into the `with`, since if"]
+#[doc = " `data.decode()` fails, the behavior of the program will differ. (As-is, the function will return"]
+#[doc = " the input `data`; if we inline the `return`, the function will return `None`.)"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " def func(data):"]
+#[doc = "     with suppress(JSONDecoderError):"]
+#[doc = "         data = data.decode()"]
+#[doc = "     return data"]
+#[doc = " ```"]
 pub(crate) fn has_conditional_body(with: &ast::StmtWith, semantic: &SemanticModel) -> bool {
     with.items.iter().any(|item| {
         let ast::WithItem {

@@ -6,44 +6,44 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for methods that have no parameters.
-///
-/// Methods with decorators are ignored because decorators can change how a method
-/// is called.
-///
-/// ## Why is this bad?
-/// Calling a method through an instance passes the instance as an implicit
-/// positional argument. Some special methods, such as `__init_subclass__`, receive
-/// the class instead. A method without any parameters cannot accept this argument
-/// and raises a `TypeError` when called this way.
-///
-/// Add an instance or class parameter, conventionally named `self` or `cls`.
-/// If the function does not need either, use `@staticmethod` instead.
-///
-/// ## Example
-/// ```python
-/// class Example:
-///     def method():
-///         return 1
-/// ```
-///
-/// Use instead:
-/// ```python
-/// class Example:
-///     def method(self):
-///         return 1
-/// ```
-///
-/// ## Known problems
-/// An ordinary function defined in a class can be called directly through the
-/// class, without passing an instance: `Example.method()` works in the first
-/// example, while `Example().method()` raises a `TypeError`. This rule flags the
-/// definition regardless of how it is called. Use `@staticmethod`, or suppress
-/// the diagnostic if class-only access is intentional.
-///
-/// ## References
-/// - [Python documentation: Instance methods](https://docs.python.org/3/reference/datamodel.html#instance-methods)
+#[doc = r#"## What it does
+Checks for methods that have no parameters.
+
+Methods with decorators are ignored because decorators can change how a method
+is called.
+
+## Why is this bad?
+Calling a method through an instance passes the instance as an implicit
+positional argument. Some special methods, such as `__init_subclass__`, receive
+the class instead. A method without any parameters cannot accept this argument
+and raises a `TypeError` when called this way.
+
+Add an instance or class parameter, conventionally named `self` or `cls`.
+If the function does not need either, use `@staticmethod` instead.
+
+## Example
+```python
+class Example:
+    def method():
+        return 1
+```
+
+Use instead:
+```python
+class Example:
+    def method(self):
+        return 1
+```
+
+## Known problems
+An ordinary function defined in a class can be called directly through the
+class, without passing an instance: `Example.method()` works in the first
+example, while `Example().method()` raises a `TypeError`. This rule flags the
+definition regardless of how it is called. Use `@staticmethod`, or suppress
+the diagnostic if class-only access is intentional.
+
+## References
+- [Python documentation: Instance methods](https://docs.python.org/3/reference/datamodel.html#instance-methods)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.17.5", category = Category::Suspicious)]
 pub(crate) struct NoMethodArgument {
@@ -58,7 +58,6 @@ impl Violation for NoMethodArgument {
     }
 }
 
-/// PLE0211
 pub(crate) fn no_method_argument(checker: &Checker, scope: &Scope) {
     let Some(function) = scope.kind.as_function() else {
         return;

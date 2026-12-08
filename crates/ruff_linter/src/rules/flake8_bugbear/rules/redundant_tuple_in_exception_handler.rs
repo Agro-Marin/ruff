@@ -8,38 +8,38 @@ use crate::codes::Category;
 use crate::fix::edits::pad;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for single-element tuples in exception handlers (e.g.,
-/// `except (ValueError,):`).
-///
-/// Note: Single-element tuples consisting of a starred expression
-/// are allowed.
-///
-/// ## Why is this bad?
-/// A tuple with a single element can be more concisely and idiomatically
-/// expressed as a single value.
-///
-/// ## Example
-/// ```python
-/// try:
-///     ...
-/// except (ValueError,):
-///     ...
-/// ```
-///
-/// Use instead:
-/// ```python
-/// try:
-///     ...
-/// except ValueError:
-///     ...
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as safe, unless the exception handler contains comments.
-///
-/// ## References
-/// - [Python documentation: `except` clause](https://docs.python.org/3/reference/compound_stmts.html#except-clause)
+#[doc = r#"## What it does
+Checks for single-element tuples in exception handlers (e.g.,
+`except (ValueError,):`).
+
+Note: Single-element tuples consisting of a starred expression
+are allowed.
+
+## Why is this bad?
+A tuple with a single element can be more concisely and idiomatically
+expressed as a single value.
+
+## Example
+```python
+try:
+    ...
+except (ValueError,):
+    ...
+```
+
+Use instead:
+```python
+try:
+    ...
+except ValueError:
+    ...
+```
+
+## Fix safety
+This rule's fix is marked as safe, unless the exception handler contains comments.
+
+## References
+- [Python documentation: `except` clause](https://docs.python.org/3/reference/compound_stmts.html#except-clause)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.89", category = Category::Complexity)]
 pub(crate) struct RedundantTupleInExceptionHandler {
@@ -58,7 +58,6 @@ impl AlwaysFixableViolation for RedundantTupleInExceptionHandler {
     }
 }
 
-/// B013
 pub(crate) fn redundant_tuple_in_exception_handler(checker: &Checker, handlers: &[ExceptHandler]) {
     for handler in handlers {
         let ExceptHandler::ExceptHandler(ast::ExceptHandlerExceptHandler {

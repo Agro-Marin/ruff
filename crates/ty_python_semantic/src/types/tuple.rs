@@ -1,18 +1,3 @@
-//! Types describing fixed- and variable-length tuples.
-//!
-//! At runtime, a Python tuple is a fixed-length immutable list of values. There is no restriction
-//! on the types of the elements of a tuple value. In the type system, we want to model both
-//! "heterogeneous" tuples that have elements of a fixed sequence of specific types, and
-//! "homogeneous" tuples that have an unknown number of elements of the same single type. And in
-//! fact, we want to model tuples that are a combination of the two ("mixed" tuples), with a
-//! heterogeneous prefix and/or suffix, and a homogeneous portion of unknown length in between
-//! those.
-//!
-//! The description of which elements can appear in a `tuple` is called a [`TupleSpec`]. Other
-//! things besides `tuple` instances can be described by a tuple spec — for instance, the targets
-//! of an unpacking assignment. A `tuple` specialization can include `Never` as a fixed-length
-//! element because a user-defined tuple subclass can inhabit that type.
-
 use crate::types::typevar::TypeVarSet;
 use crate::{Program, ProgramEnvironment};
 use std::cmp::Ordering;
@@ -55,13 +40,10 @@ impl TupleLength {
         matches!(self, TupleLength::Variable(_, _))
     }
 
-    /// Returns the minimum and maximum length of this tuple. (The maximum length will be `None`
-    /// for a tuple with a variable-length portion.)
     fn size_hint(self) -> (usize, Option<usize>) {
         (self.minimum(), self.maximum())
     }
 
-    /// Returns the minimum length of this tuple.
     pub(crate) fn minimum(self) -> usize {
         match self {
             TupleLength::Fixed(len) => len,
@@ -69,7 +51,6 @@ impl TupleLength {
         }
     }
 
-    /// Returns the maximum length of this tuple, if any.
     pub(crate) fn maximum(self) -> Option<usize> {
         match self {
             TupleLength::Fixed(len) => Some(len),
@@ -77,8 +58,6 @@ impl TupleLength {
         }
     }
 
-    /// Given two [`TupleLength`]s, return the more precise instance,
-    /// if it makes sense to consider one more precise than the other.
     pub(crate) fn most_precise(self, other: Self) -> Option<Self> {
         match (self, other) {
             (TupleLength::Fixed(left), TupleLength::Fixed(right)) => {
@@ -239,7 +218,6 @@ impl<'db> TupleType<'db> {
         }
     }
 
-    /// Packs a `TypeVarTuple` into the tuple value used for generic specialization relations.
     pub(crate) fn unpacked_typevartuple(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -699,8 +677,6 @@ impl<'c, 'db> TypeRelationChecker<'_, 'c, 'db> {
         }
     }
 
-    /// Compare the fixed ends, pairing any overhanging elements with the provided variable types.
-    /// Use raw endpoints: a symbolic pack cannot be prenormalized as a homogeneous `object` segment.
     fn check_tuple_boundaries(
         &self,
         db: &'db dyn Db,
@@ -832,19 +808,11 @@ fn to_class_type_cycle_initial<'db>(
     })
 }
 
-/// A tuple spec describes the contents of a tuple type, which might be fixed- or variable-length.
 pub(crate) type TupleSpec<'db> = Tuple<Type<'db>, VariableSegment<'db>>;
 
-/// The variable-length portion of a [`TupleSpec`].
-///
-/// For example, `tuple[str, *tuple[int, ...], bytes]` has a homogeneous `int` segment, while
-/// `tuple[str, *Ts, bytes]` has a `TypeVarTuple` segment for `Ts`. The fixed `str` prefix and
-/// `bytes` suffix are stored separately by [`VariableLengthTuple`].
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub enum VariableSegment<'db> {
-    /// A segment whose elements all have the same type, such as `int` in `tuple[int, ...]`.
     Homogeneous(Type<'db>),
-    /// An unpacked type variable tuple, such as `Ts` in `tuple[*Ts]`.
     TypeVarTuple(BoundTypeVarInstance<'db>),
 }
 
@@ -856,7 +824,6 @@ impl<'db> VariableSegment<'db> {
         }
     }
 
-    /// Return the homogeneous element type if this segment has gradual arity, including aliases.
     fn gradual_element_type(
         self,
         db: &'db dyn Db,
@@ -883,10 +850,6 @@ impl<'db> VariableSegment<'db> {
         }
     }
 
-    /// Returns the type used for the builtin tuple class's single generic parameter.
-    ///
-    /// Preserve the `TypeVarTuple` here so that variance inference and generic-context traversal
-    /// can still observe it. Runtime element operations must use [`Self::element_type`] instead.
     pub(super) fn tuple_class_type(self) -> Type<'db> {
         match self {
             Self::Homogeneous(element) => element,
@@ -895,10 +858,6 @@ impl<'db> VariableSegment<'db> {
     }
 }
 
-/// A fixed-length tuple.
-///
-/// Our tuple representation can hold instances of any Rust type. For tuples containing Python
-/// types, use [`TupleSpec`], which defines some additional type-specific methods.
 #[derive(Clone, Debug, Eq, Hash, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub struct FixedLengthTuple<T>(Box<[T]>);
 
@@ -930,7 +889,6 @@ impl<T> FixedLengthTuple<T> {
         self.0.iter().copied()
     }
 
-    /// Returns the length of this tuple.
     pub(crate) fn len(&self) -> usize {
         self.0.len()
     }
@@ -1042,26 +1000,14 @@ impl<'db> PySlice<'db> for FixedLengthTuple<Type<'db>> {
     }
 }
 
-/// A variable-length tuple.
-///
-/// The tuple can contain a fixed-length heterogeneous prefix and/or suffix. The variable-length
-/// portion is described by `V`; for [`TupleSpec`], it is either homogeneous or an unpacked
-/// `TypeVarTuple`.
-///
-/// Our tuple representation can hold instances of any Rust type. For tuples containing Python
-/// types, use [`TupleSpec`], which defines some additional type-specific methods.
 #[derive(Clone, Debug, Eq, Hash, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub struct VariableLengthTuple<T, V = T> {
-    /// Fixed prefix elements followed by fixed suffix elements.
     fixed_elements: smallvec::SmallVec<[T; 0]>,
-    /// The number of elements in `fixed_elements` that belong to the prefix.
     prefix_len: usize,
-    /// The variable-length portion between the fixed prefix and suffix.
     variable_segment: V,
 }
 
 impl<T, V> VariableLengthTuple<T, V> {
-    /// Creates a new tuple spec consisting only of the given variable-length segment.
     const fn homogeneous(variable: V) -> Self {
         Self {
             fixed_elements: SmallVec::new_const(),
@@ -1207,15 +1153,11 @@ impl<T, V> VariableLengthTuple<T, V> {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum ForwardSliceStop {
-    /// The default stop at the end of the tuple.
     End,
-    /// A non-negative stop index, measured from the front of the tuple.
     Absolute(usize),
-    /// A negative stop index that is known to land in the suffix.
     Suffix(usize),
 }
 
-/// A fixed prefix or suffix slice in the result of slicing a variable-length tuple.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct FixedSlice {
     start: Option<i32>,
@@ -1223,7 +1165,6 @@ struct FixedSlice {
     step: NonZeroUsize,
 }
 
-/// A fixed-length slice in the result of slicing a variable-length tuple.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct FixedPositionSlice {
     origin: FixedPositionOrigin,
@@ -1232,25 +1173,19 @@ struct FixedPositionSlice {
     step: NonZeroUsize,
 }
 
-/// Whether a fixed-position slice is indexed from the front or the back of the tuple.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum FixedPositionOrigin {
     Front,
     Back,
 }
 
-/// How the source tuple's variable segment contributes to the slice.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum VariableSliceKind {
-    /// The variable segment does not contribute to the slice.
     Excluded,
-    /// The variable segment contributes its runtime element type to a homogeneous approximation.
     ElementType,
-    /// The complete variable segment is retained in its original order.
     Preserved,
 }
 
-/// The elements folded into the variable part of a sliced variable-length tuple.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct VariableSlice {
     kind: VariableSliceKind,
@@ -1258,29 +1193,18 @@ struct VariableSlice {
     suffix_stop: usize,
 }
 
-/// How to approximate a static slice into a variable-length tuple.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum VariableTupleSlicePlan {
-    /// The slice is always empty, e.g. `t[5:2]` or a forward slice from the suffix
-    /// to a non-negative stop in the prefix.
     Empty,
-    /// A fixed-length slice whose positions are all known from the front or the back.
-    /// Individual positions can still be unions when the variable part might be empty.
     Fixed(FixedPositionSlice),
-    /// A slice that can be represented as a single variable-length tuple.
     Mixed {
         fixed_prefix: Option<FixedSlice>,
         variable: VariableSlice,
         fixed_suffix: Option<FixedSlice>,
     },
-    /// Fallback for slices whose exact result would require a union of tuple shapes.
     Homogeneous,
 }
 
-/// The direction of a static slice into a variable-length tuple.
-///
-/// Backward slices are planned as forward slices over a reversed tuple, so that there is only one
-/// mixed-tuple slice planner.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum TupleSliceDirection {
     Forward,
@@ -1605,12 +1529,6 @@ impl<'db> VariableLengthTuple<Type<'db>, VariableSegment<'db>> {
         )
     }
 
-    /// Returns a sound static slice result for a mixed tuple.
-    ///
-    /// We preserve fixed-length results exactly, unioning each output position when it can come
-    /// from multiple tuple segments. For cases whose exact result would require a union of tuple
-    /// shapes, we fall back to a homogeneous tuple over all possible element types in the original
-    /// tuple.
     fn py_slice_type(
         &self,
         db: &'db dyn Db,
@@ -2028,25 +1946,6 @@ impl<'db> VariableLengthTuple<Type<'db>, VariableSegment<'db>> {
         )
     }
 
-    /// Returns the prefix of the prenormalization of this tuple.
-    ///
-    /// This is used in our subtyping and equivalence checks below to handle different tuple types
-    /// that represent the same set of runtime tuple values. For instance, the following two tuple
-    /// types both represent "a tuple of one or more `int`s":
-    ///
-    /// ```py
-    /// tuple[int, *tuple[int, ...]]
-    /// tuple[*tuple[int, ...], int]
-    /// ```
-    ///
-    /// Prenormalization rewrites both types into the former form. We arbitrarily prefer the
-    /// elements to appear in the prefix if they can, so we move elements from the beginning of the
-    /// suffix, which are equivalent to the variable-length portion, to the end of the prefix.
-    ///
-    /// Complicating matters is that we don't always want to compare with _this_ tuple's
-    /// variable-length portion. (When this tuple's variable-length portion is gradual —
-    /// `tuple[Any, ...]` — we compare with the assumption that the `Any` materializes to the other
-    /// tuple's variable-length portion.)
     fn prenormalized_prefix_elements<'a>(
         &'a self,
         db: &'db dyn Db,
@@ -2063,25 +1962,6 @@ impl<'db> VariableLengthTuple<Type<'db>, VariableSegment<'db>> {
             }))
     }
 
-    /// Returns the suffix of the prenormalization of this tuple.
-    ///
-    /// This is used in our subtyping and equivalence checks below to handle different tuple types
-    /// that represent the same set of runtime tuple values. For instance, the following two tuple
-    /// types both represent "a tuple of one or more `int`s":
-    ///
-    /// ```py
-    /// tuple[int, *tuple[int, ...]]
-    /// tuple[*tuple[int, ...], int]
-    /// ```
-    ///
-    /// Prenormalization rewrites both types into the former form. We arbitrarily prefer the
-    /// elements to appear in the prefix if they can, so we move elements from the beginning of the
-    /// suffix, which are equivalent to the variable-length portion, to the end of the prefix.
-    ///
-    /// Complicating matters is that we don't always want to compare with _this_ tuple's
-    /// variable-length portion. (When this tuple's variable-length portion is gradual —
-    /// `tuple[Any, ...]` — we compare with the assumption that the `Any` materializes to the other
-    /// tuple's variable-length portion.)
     fn prenormalized_suffix_elements<'a>(
         &'a self,
         db: &'db dyn Db,
@@ -2282,10 +2162,6 @@ impl<'db> PyIndex<'db> for &VariableLengthTuple<Type<'db>, VariableSegment<'db>>
     }
 }
 
-/// A tuple that might be fixed- or variable-length.
-///
-/// Our tuple representation can hold instances of any Rust type. For tuples containing Python
-/// types, use [`TupleSpec`], which defines some additional type-specific methods.
 #[derive(Clone, Debug, Eq, Hash, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub enum Tuple<T, V = T> {
     Fixed(FixedLengthTuple<T>),
@@ -2293,7 +2169,6 @@ pub enum Tuple<T, V = T> {
 }
 
 impl<T, V> Tuple<T, V> {
-    /// Maps the variable segment without changing the fixed elements or their positions.
     fn map_variable<W>(self, map: impl FnOnce(V) -> W) -> Tuple<T, W> {
         match self {
             Self::Fixed(fixed) => Tuple::Fixed(fixed),
@@ -2305,28 +2180,28 @@ impl<T, V> Tuple<T, V> {
         }
     }
 
-    /// Matches the source sequence `self` to the target shape specified by `length`.
-    ///
-    /// For `a, b = (1, "two")`, `length` is `TupleLength::Fixed(2)`, and each target gets one
-    /// element. For `first, *rest, last = [1, "two", 3, 4]`, `length` is
-    /// `TupleLength::Variable(1, 1)`: the returned prefix and suffix contain `1` and `4`, while
-    /// the variable segment keeps `"two"` and `3` separate. The caller uses those elements to
-    /// infer the new list for `rest`, retaining their source expressions when available.
-    ///
-    /// The source can itself have an unknown-length segment:
-    ///
-    /// ```python
-    /// def example(items: list[int]):
-    ///     first, second, *rest = (0, *items, "last")
-    /// ```
-    ///
-    /// `variable_elements` exposes the possible elements represented by that source segment.
-    /// For type inference in this example, it supplies `[int]`. `combine` produces one element
-    /// for a fixed target with multiple possible sources: `second` can receive an integer from
-    /// `items` or `"last"` when `items` is empty, so its type is `int | Literal["last"]`.
-    /// The returned variable segment still keeps the candidates for `rest` separate.
-    ///
-    /// A length error means the source's known length bounds cannot fit the targets.
+    #[doc = " Matches the source sequence `self` to the target shape specified by `length`."]
+    #[doc = ""]
+    #[doc = " For `a, b = (1, \"two\")`, `length` is `TupleLength::Fixed(2)`, and each target gets one"]
+    #[doc = " element. For `first, *rest, last = [1, \"two\", 3, 4]`, `length` is"]
+    #[doc = " `TupleLength::Variable(1, 1)`: the returned prefix and suffix contain `1` and `4`, while"]
+    #[doc = " the variable segment keeps `\"two\"` and `3` separate. The caller uses those elements to"]
+    #[doc = " infer the new list for `rest`, retaining their source expressions when available."]
+    #[doc = ""]
+    #[doc = " The source can itself have an unknown-length segment:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def example(items: list[int]):"]
+    #[doc = "     first, second, *rest = (0, *items, \"last\")"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " `variable_elements` exposes the possible elements represented by that source segment."]
+    #[doc = " For type inference in this example, it supplies `[int]`. `combine` produces one element"]
+    #[doc = " for a fixed target with multiple possible sources: `second` can receive an integer from"]
+    #[doc = " `items` or `\"last\"` when `items` is empty, so its type is `int | Literal[\"last\"]`."]
+    #[doc = " The returned variable segment still keeps the candidates for `rest` separate."]
+    #[doc = ""]
+    #[doc = " A length error means the source's known length bounds cannot fit the targets."]
     pub(crate) fn unpack(
         &self,
         length: TupleLength,
@@ -2409,7 +2284,6 @@ impl<T, V> Tuple<T, V> {
         }
     }
 
-    /// Returns the inner fixed-length tuple if this is a `Tuple::Fixed` variant.
     pub(crate) fn as_fixed_length(&self) -> Option<&FixedLengthTuple<T>> {
         match self {
             Tuple::Fixed(tuple) => Some(tuple),
@@ -2425,7 +2299,6 @@ impl<T, V> Tuple<T, V> {
         Self::Fixed(FixedLengthTuple::from_elements(elements))
     }
 
-    /// Returns an iterator of all of the fixed-length element types of this tuple.
     pub(crate) fn fixed_elements(&self) -> impl ExactSizeIterator<Item = &T> + '_ {
         match self {
             Tuple::Fixed(tuple) => Either::Left(tuple.all_elements().iter()),
@@ -2442,7 +2315,6 @@ impl<T, V> Tuple<T, V> {
         }
     }
 
-    /// Returns the length of this tuple.
     pub(crate) fn len(&self) -> TupleLength {
         match self {
             Tuple::Fixed(tuple) => TupleLength::Fixed(tuple.len()),
@@ -2514,10 +2386,6 @@ impl<'db> Tuple<Type<'db>, VariableSegment<'db>> {
         }
     }
 
-    /// Returns the type of a static slice into this tuple.
-    ///
-    /// Fixed-length tuples produce an exact heterogeneous tuple. Variable-length tuples preserve
-    /// exact shape where it is cheap to do so, and otherwise use a sound homogeneous approximation.
     pub(crate) fn py_slice_type(
         &self,
         db: &'db dyn Db,
@@ -2536,9 +2404,6 @@ impl<'db> Tuple<Type<'db>, VariableSegment<'db>> {
         }
     }
 
-    /// Resizes this tuple to a different length, if possible. If this tuple cannot satisfy the
-    /// desired minimum or maximum length, we return an error. If we return an `Ok` result, the
-    /// [`len`][Self::len] of the resulting tuple is guaranteed to be equal to `new_length`.
     pub(crate) fn resize(
         &self,
         db: &'db dyn Db,
@@ -2610,13 +2475,6 @@ impl<'db> Tuple<Type<'db>, VariableSegment<'db>> {
         }
     }
 
-    /// Calls a closure for each pair of elements that could potentially be compared at runtime
-    /// between `self` and `other`.
-    ///
-    /// For two fixed-length tuples, this yields pairs at matching positions.
-    /// For variable-length tuples, this yields all pairs of elements that could overlap at runtime,
-    /// including prefix/suffix elements matched by position, and variable elements that could
-    /// align with any position in the other tuple.
     pub(crate) fn try_for_each_element_pair<F, E>(
         &self,
         db: &'db dyn Db,
@@ -2743,7 +2601,6 @@ impl<'db> Tuple<Type<'db>, VariableSegment<'db>> {
         Ok(())
     }
 
-    /// Return the `TupleSpec` for the singleton `sys.version_info`
     pub(crate) fn version_info_spec(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -2811,7 +2668,6 @@ pub(crate) enum ResizeTupleError {
     TooManyValues,
 }
 
-/// A builder for a fixed or variable-length sequence.
 #[derive(Clone)]
 pub(crate) enum TupleBuilder<T, V = T> {
     Fixed(Vec<T>),
@@ -2836,36 +2692,36 @@ impl<T, V> TupleBuilder<T, V> {
         }
     }
 
-    /// Appends `other`, preserving the elements whose positions are known from either end.
-    ///
-    /// A literal expansion preserves every position:
-    ///
-    /// ```python
-    /// result = (1, *[2, 3])
-    /// ```
-    ///
-    /// An expansion of unknown length leaves the enclosing prefix and suffix fixed:
-    ///
-    /// ```python
-    /// def example(items: list[str]):
-    ///     return (1, *items, 2)
-    /// ```
-    ///
-    /// Here `1` and `2` remain fixed around the variable segment contributed by `items`.
-    ///
-    /// When both sequences have variable segments, they must share one in the result:
-    ///
-    /// ```python
-    /// def example(xs: list[int], ys: list[str]):
-    ///     return (1, *xs, 2, *(3, *ys, 4))
-    /// ```
-    ///
-    /// At the final expansion, the builder holds `(1, *xs, 2)` and `other` represents
-    /// `(3, *ys, 4)`. `merge` receives the left suffix `[2]`, the mutable left segment for
-    /// `xs`, the right segment for `ys`, and the right prefix `[3]`, in that order. It folds
-    /// the suffix, prefix, and right segment into the left segment. Only `1` and `4` remain
-    /// fixed in the result. The caller decides how to combine the segments' types or source
-    /// expressions; `merge` is not called unless both sequences have variable segments.
+    #[doc = " Appends `other`, preserving the elements whose positions are known from either end."]
+    #[doc = ""]
+    #[doc = " A literal expansion preserves every position:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " result = (1, *[2, 3])"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " An expansion of unknown length leaves the enclosing prefix and suffix fixed:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def example(items: list[str]):"]
+    #[doc = "     return (1, *items, 2)"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Here `1` and `2` remain fixed around the variable segment contributed by `items`."]
+    #[doc = ""]
+    #[doc = " When both sequences have variable segments, they must share one in the result:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def example(xs: list[int], ys: list[str]):"]
+    #[doc = "     return (1, *xs, 2, *(3, *ys, 4))"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " At the final expansion, the builder holds `(1, *xs, 2)` and `other` represents"]
+    #[doc = " `(3, *ys, 4)`. `merge` receives the left suffix `[2]`, the mutable left segment for"]
+    #[doc = " `xs`, the right segment for `ys`, and the right prefix `[3]`, in that order. It folds"]
+    #[doc = " the suffix, prefix, and right segment into the left segment. Only `1` and `4` remain"]
+    #[doc = " fixed in the result. The caller decides how to combine the segments' types or source"]
+    #[doc = " expressions; `merge` is not called unless both sequences have variable segments."]
     pub(crate) fn concat_with(
         mut self,
         other: &Tuple<T, V>,
@@ -2924,7 +2780,6 @@ impl<T, V> TupleBuilder<T, V> {
 }
 
 impl<'db> TupleSpecBuilder<'db> {
-    /// Concatenates an unpacked `TypeVarTuple` as the variable-length portion of this tuple.
     pub(crate) fn concat_variadic_typevar(
         self,
         db: &'db dyn Db,
@@ -2936,7 +2791,6 @@ impl<'db> TupleSpecBuilder<'db> {
         self.concat(db, env, &other)
     }
 
-    /// Concatenates another tuple to the end of this tuple, returning a new tuple.
     pub(crate) fn concat(
         self,
         db: &'db dyn Db,
@@ -2973,15 +2827,6 @@ impl<'db> TupleSpecBuilder<'db> {
         }
     }
 
-    /// Return a new tuple-spec builder that reflects the union of this tuple and another tuple.
-    ///
-    /// For example, if `self` is a tuple-spec builder for `tuple[Literal[42], str]` and `other` is a
-    /// tuple-spec for `tuple[Literal[56], str]`, the result will be a tuple-spec builder for
-    /// `tuple[Literal[42, 56], str]`.
-    ///
-    /// For other tuple shapes, combine all element types into a variable-length tuple while
-    /// preserving the smaller minimum length. For example, unioning `tuple[int]` with
-    /// `tuple[str, bytes]` produces `tuple[int | str | bytes, *tuple[int | str | bytes, ...]]`.
     pub(crate) fn union(
         mut self,
         db: &'db dyn Db,
@@ -3020,13 +2865,6 @@ impl<'db> TupleSpecBuilder<'db> {
         }
     }
 
-    /// Return a new tuple-spec builder that reflects the intersection of this tuple and another
-    /// tuple, or `None` if the intersection is impossible (e.g., two fixed-length tuples with
-    /// different lengths).
-    ///
-    /// For example, if `self` is a tuple-spec builder for `tuple[int, str]` and `other` is a
-    /// tuple-spec for `tuple[object, object]`, the result will be a tuple-spec builder for
-    /// `tuple[int, str]` (since `int & object` simplifies to `int`, and `str & object` to `str`).
     pub(crate) fn intersect(
         mut self,
         db: &'db dyn Db,

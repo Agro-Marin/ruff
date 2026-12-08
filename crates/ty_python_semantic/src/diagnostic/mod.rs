@@ -12,7 +12,6 @@ use std::fmt::Write;
 
 mod levenshtein;
 
-/// Suggest a name from `existing_names` that is similar to `wrong_name`.
 pub(crate) fn did_you_mean<'a, O, I>(options: O, typo: &str) -> Option<&'a str>
 where
     O: IntoIterator<IntoIter = I>,
@@ -21,7 +20,6 @@ where
     find_best_suggestion(options, typo, HideUnderscoredSuggestions::Yes)
 }
 
-/// Return an annotation for the source from which ty inferred the Python version, when one exists.
 pub fn inferred_python_version_source_annotation(
     db: &dyn Db,
     source: &PythonVersionSource,
@@ -43,10 +41,6 @@ pub fn inferred_python_version_source_annotation(
     }
 }
 
-/// Add a subdiagnostic to `diagnostic` that explains why a certain Python version was inferred.
-///
-/// ty can infer the Python version from various sources, such as command-line arguments,
-/// configuration files, or defaults.
 pub(crate) fn add_inferred_python_version_hint_to_diagnostic(
     db: &dyn Db,
     file: File,
@@ -142,9 +136,6 @@ pub(crate) fn add_inferred_python_version_hint_to_diagnostic(
     }
 }
 
-/// Format a list of elements as a human-readable enumeration.
-///
-/// Encloses every element in backticks (`1`, `2` and `3`).
 pub(crate) fn format_enumeration<I, IT, D>(elements: I) -> String
 where
     I: IntoIterator<IntoIter = IT>,
@@ -166,41 +157,25 @@ where
     buffer
 }
 
-/// An abstraction for mutating a diagnostic.
-///
-/// Callers likely should use `LintDiagnosticGuard` via
-/// `InferContext::report_lint` instead. This guard is only intended for use
-/// with non-lint diagnostics or non-type checking diagnostics. It is fundamentally lower level and easier to
-/// get things wrong by using it.
-///
-/// Unlike `LintDiagnosticGuard`, this API does not guarantee that the
-/// constructed `Diagnostic` not only has a primary annotation, but its
-/// associated file is equivalent to the file being type checked. As a result,
-/// if either is violated, then the `Drop` impl on `DiagnosticGuard` will
-/// panic.
 pub(super) struct DiagnosticGuard<'sink> {
-    /// The file of the primary span (to which file does this diagnostic belong).
     file: File,
 
-    /// The target where to emit the diagnostic to.
-    ///
-    /// We use a [`RefCell`] here over a `&mut TypeCheckDiagnostics` to ensure the fact that
-    /// `InferContext` (and other contexts with diagnostics) use a [`RefCell`] internally
-    /// remains abstracted away. Specifically, we want to ensure that calling `report_lint` on
-    /// `InferContext` twice doesn't result in a panic:
-    ///
-    /// ```ignore
-    /// let diag1 = context.report_lint(...);
-    ///
-    /// // would panic if using a `&mut TypeCheckDiagnostics`
-    /// // because of a second mutable borrow.
-    /// let diag2 = context.report_lint(...);
-    /// ```
+    #[doc = " The target where to emit the diagnostic to."]
+    #[doc = ""]
+    #[doc = " We use a [`RefCell`] here over a `&mut TypeCheckDiagnostics` to ensure the fact that"]
+    #[doc = " `InferContext` (and other contexts with diagnostics) use a [`RefCell`] internally"]
+    #[doc = " remains abstracted away. Specifically, we want to ensure that calling `report_lint` on"]
+    #[doc = " `InferContext` twice doesn't result in a panic:"]
+    #[doc = ""]
+    #[doc = " ```ignore"]
+    #[doc = " let diag1 = context.report_lint(...);"]
+    #[doc = ""]
+    #[doc = " // would panic if using a `&mut TypeCheckDiagnostics`"]
+    #[doc = " // because of a second mutable borrow."]
+    #[doc = " let diag2 = context.report_lint(...);"]
+    #[doc = " ```"]
     sink: &'sink RefCell<TypeCheckDiagnostics>,
 
-    /// The diagnostic that we want to report.
-    ///
-    /// This is always `Some` until the `Drop` impl.
     diag: Option<Diagnostic>,
 }
 
@@ -226,28 +201,12 @@ impl std::ops::Deref for DiagnosticGuard<'_> {
     }
 }
 
-/// Return a mutable borrow of the diagnostic in this guard.
-///
-/// Callers may mutate the diagnostic to add new sub-diagnostics
-/// or annotations.
-///
-/// The diagnostic is added to the typing context, if appropriate,
-/// when this guard is dropped.
 impl std::ops::DerefMut for DiagnosticGuard<'_> {
     fn deref_mut(&mut self) -> &mut Diagnostic {
         self.diag.as_mut().unwrap()
     }
 }
 
-/// Finishes use of this guard.
-///
-/// This will add the diagnostic to the typing context if appropriate.
-///
-/// # Panics
-///
-/// This panics when the underlying diagnostic lacks a primary
-/// annotation, or if it has one and its file doesn't match the file
-/// being type checked.
 impl Drop for DiagnosticGuard<'_> {
     fn drop(&mut self) {
         if std::thread::panicking() {

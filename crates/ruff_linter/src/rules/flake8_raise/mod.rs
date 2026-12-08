@@ -1,4 +1,3 @@
-//! Rules from [flake8-raise](https://pypi.org/project/flake8-raise/).
 pub(crate) mod rules;
 
 #[cfg(test)]

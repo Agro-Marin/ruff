@@ -9,35 +9,35 @@ use crate::fix::edits::pad;
 use crate::rules::flake8_async::helpers::MethodName;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for calls to trio functions that are not immediately awaited.
-///
-/// ## Why is this bad?
-/// Many of the functions exposed by trio are asynchronous, and must be awaited
-/// to take effect. Calling a trio function without an `await` can lead to
-/// `RuntimeWarning` diagnostics and unexpected behaviour.
-///
-/// ## Example
-/// ```python
-/// import trio
-///
-///
-/// async def double_sleep(x):
-///     trio.sleep(2 * x)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import trio
-///
-///
-/// async def double_sleep(x):
-///     await trio.sleep(2 * x)
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe, as adding an `await` to a function
-/// call changes its semantics and runtime behavior.
+#[doc = r#"## What it does
+Checks for calls to trio functions that are not immediately awaited.
+
+## Why is this bad?
+Many of the functions exposed by trio are asynchronous, and must be awaited
+to take effect. Calling a trio function without an `await` can lead to
+`RuntimeWarning` diagnostics and unexpected behaviour.
+
+## Example
+```python
+import trio
+
+
+async def double_sleep(x):
+    trio.sleep(2 * x)
+```
+
+Use instead:
+```python
+import trio
+
+
+async def double_sleep(x):
+    await trio.sleep(2 * x)
+```
+
+## Fix safety
+This rule's fix is marked as unsafe, as adding an `await` to a function
+call changes its semantics and runtime behavior."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.5.0", category = Category::Suspicious)]
 pub(crate) struct TrioSyncCall {
@@ -58,7 +58,6 @@ impl Violation for TrioSyncCall {
     }
 }
 
-/// ASYNC105
 pub(crate) fn sync_call(checker: &Checker, call: &ExprCall) {
     if !checker.semantic().seen_module(Modules::TRIO) {
         return;

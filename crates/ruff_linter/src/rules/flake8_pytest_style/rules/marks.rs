@@ -11,59 +11,59 @@ use crate::{AlwaysFixableViolation, Edit, Fix};
 
 use crate::rules::flake8_pytest_style::helpers::{Parentheses, get_mark_decorators};
 
-/// ## What it does
-/// Checks for argument-free `@pytest.mark.<marker>()` decorators with or
-/// without parentheses, depending on the [`lint.flake8-pytest-style.mark-parentheses`]
-/// setting.
-///
-/// The rule defaults to removing unnecessary parentheses,
-/// to match the documentation of the official pytest projects.
-///
-/// ## Why is this bad?
-/// If a `@pytest.mark.<marker>()` doesn't take any arguments, the parentheses are
-/// optional.
-///
-/// Either removing those unnecessary parentheses _or_ requiring them for all
-/// fixtures is fine, but it's best to be consistent.
-///
-/// ## Example
-///
-/// ```python
-/// import pytest
-///
-///
-/// @pytest.mark.foo()
-/// def test_something(): ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// import pytest
-///
-///
-/// @pytest.mark.foo
-/// def test_something(): ...
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe if there's comments in the
-/// `pytest.mark.<marker>` decorator.
-/// ```python
-/// import pytest
-///
-///
-/// @pytest.mark.foo(
-///     # comment
-/// )
-/// def test_something(): ...
-/// ```
-///
-/// ## Options
-/// - `lint.flake8-pytest-style.mark-parentheses`
-///
-/// ## References
-/// - [`pytest` documentation: Marks](https://docs.pytest.org/en/latest/reference/reference.html#marks)
+#[doc = r#"## What it does
+Checks for argument-free `@pytest.mark.<marker>()` decorators with or
+without parentheses, depending on the [`lint.flake8-pytest-style.mark-parentheses`]
+setting.
+
+The rule defaults to removing unnecessary parentheses,
+to match the documentation of the official pytest projects.
+
+## Why is this bad?
+If a `@pytest.mark.<marker>()` doesn't take any arguments, the parentheses are
+optional.
+
+Either removing those unnecessary parentheses _or_ requiring them for all
+fixtures is fine, but it's best to be consistent.
+
+## Example
+
+```python
+import pytest
+
+
+@pytest.mark.foo()
+def test_something(): ...
+```
+
+Use instead:
+
+```python
+import pytest
+
+
+@pytest.mark.foo
+def test_something(): ...
+```
+
+## Fix safety
+This rule's fix is marked as unsafe if there's comments in the
+`pytest.mark.<marker>` decorator.
+```python
+import pytest
+
+
+@pytest.mark.foo(
+    # comment
+)
+def test_something(): ...
+```
+
+## Options
+- `lint.flake8-pytest-style.mark-parentheses`
+
+## References
+- [`pytest` documentation: Marks](https://docs.pytest.org/en/latest/reference/reference.html#marks)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.208", category = Category::Pedantic)]
 pub(crate) struct PytestIncorrectMarkParenthesesStyle {
@@ -94,32 +94,32 @@ impl AlwaysFixableViolation for PytestIncorrectMarkParenthesesStyle {
     }
 }
 
-/// ## What it does
-/// Checks for `@pytest.mark.usefixtures()` decorators that aren't passed any
-/// arguments.
-///
-/// ## Why is this bad?
-/// A `@pytest.mark.usefixtures()` decorator that isn't passed any arguments is
-/// useless and should be removed.
-///
-/// ## Example
-///
-/// ```python
-/// import pytest
-///
-///
-/// @pytest.mark.usefixtures()
-/// def test_something(): ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// def test_something(): ...
-/// ```
-///
-/// ## References
-/// - [`pytest` documentation: `pytest.mark.usefixtures`](https://docs.pytest.org/en/latest/reference/reference.html#pytest-mark-usefixtures)
+#[doc = r#"## What it does
+Checks for `@pytest.mark.usefixtures()` decorators that aren't passed any
+arguments.
+
+## Why is this bad?
+A `@pytest.mark.usefixtures()` decorator that isn't passed any arguments is
+useless and should be removed.
+
+## Example
+
+```python
+import pytest
+
+
+@pytest.mark.usefixtures()
+def test_something(): ...
+```
+
+Use instead:
+
+```python
+def test_something(): ...
+```
+
+## References
+- [`pytest` documentation: `pytest.mark.usefixtures`](https://docs.pytest.org/en/latest/reference/reference.html#pytest-mark-usefixtures)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.208", category = Category::Correctness)]
 pub(crate) struct PytestUseFixturesWithoutParameters;
@@ -226,7 +226,6 @@ fn check_useless_usefixtures(checker: &Checker, decorator: &Decorator, marker: &
     diagnostic.set_fix(Fix::unsafe_edit(Edit::range_deletion(decorator.range())));
 }
 
-/// PT023, PT026
 pub(crate) fn marks(checker: &Checker, decorators: &[Decorator]) {
     let enforce_parentheses = checker.is_rule_enabled(Rule::PytestIncorrectMarkParenthesesStyle);
     let enforce_useless_usefixtures =

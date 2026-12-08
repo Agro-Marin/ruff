@@ -67,9 +67,6 @@ pub(crate) fn check_function_definition<'db>(
     check_legacy_typevar_ordering(context, last_definition, signature, file_expression_type);
 }
 
-/// Check that a nominal class's exposed methods respect its declared type-parameter variance.
-/// Constructors are excluded because their parameters establish the class specialization.
-/// Recursively checks type variables nested in containers, unions, and callables as well as bare uses.
 pub(super) fn check_class_method_typevar_variance<'db>(
     context: &InferContext<'db, '_>,
     class: StaticClassLiteral<'db>,
@@ -138,7 +135,6 @@ pub(super) fn check_class_method_typevar_variance<'db>(
     }
 }
 
-/// Whether a source method is exempt from declared-variance validation.
 fn exclude_from_variance<'db>(db: &'db dyn Db, function: FunctionType<'db>) -> bool {
     let last_definition = function.literal(db).last_definition;
     if function.has_known_decorator(db, FunctionDecorators::OVERLOAD)
@@ -247,7 +243,6 @@ fn check_method_typevar_variance<'db>(
     }
 }
 
-/// Check that a function using PEP 695 syntax does not also introduce legacy type variables.
 fn check_pep695_function_legacy_typevars<'db>(
     context: &InferContext<'db, '_>,
     last_definition: OverloadLiteral<'db>,
@@ -322,7 +317,6 @@ fn report_pep695_function_legacy_typevar<'db>(
     }
 }
 
-/// Check for invalid applications of the pre-PEP-570 positional-only parameter convention.
 fn check_legacy_positional_only_convention<'db>(
     context: &InferContext<'db, '_>,
     last_definition: OverloadLiteral<'db>,
@@ -376,11 +370,6 @@ fn check_legacy_positional_only_convention<'db>(
     }
 }
 
-/// Check whether any legacy `TypeVar` used in a function signature has a default
-/// that references an out-of-scope type variable.
-///
-/// This check mirrors the class-level check at `report_invalid_typevar_default_reference`,
-/// but for function/method generic contexts.
 fn check_legacy_typevar_defaults<'db>(
     context: &InferContext<'db, '_>,
     last_definition: OverloadLiteral<'db>,
@@ -501,11 +490,6 @@ fn find_typevar_annotation_range<'db>(
         .unwrap_or_else(|| node.name.range())
 }
 
-/// Check that legacy `TypeVar`s without defaults don't follow `TypeVar`s with defaults
-/// in a function's generic context.
-///
-/// This mirrors the class-level check using `report_invalid_type_param_order`, but for
-/// function/method generic contexts using the `invalid-type-variable-default` lint.
 fn check_legacy_typevar_ordering<'db>(
     context: &InferContext<'db, '_>,
     last_definition: OverloadLiteral<'db>,

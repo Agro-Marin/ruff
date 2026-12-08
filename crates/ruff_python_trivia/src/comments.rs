@@ -4,17 +4,12 @@ use crate::{PythonWhitespace, is_python_whitespace};
 
 #[derive(Copy, Clone, Eq, PartialEq, Debug)]
 pub enum SuppressionKind {
-    /// A `fmt: off` or `yapf: disable` comment
     Off,
-    /// A `fmt: on` or `yapf: enable` comment
     On,
-    /// A `fmt: skip` comment
     Skip,
 }
 
 impl SuppressionKind {
-    /// Attempts to identify the `kind` of a `comment`.
-    /// The comment string should be the full line with the comment on it.
     pub fn from_comment(comment: &str) -> Option<Self> {
         let trimmed = comment
             .strip_prefix('#')
@@ -47,45 +42,18 @@ impl SuppressionKind {
         None
     }
 
-    /// Returns true if this comment is a `fmt: off` or `yapf: disable` own line suppression comment.
     pub fn is_suppression_on(slice: &str, position: CommentLinePosition) -> bool {
         position.is_own_line() && matches!(Self::from_comment(slice), Some(Self::On))
     }
 
-    /// Returns true if this comment is a `fmt: on` or `yapf: enable` own line suppression comment.
     pub fn is_suppression_off(slice: &str, position: CommentLinePosition) -> bool {
         position.is_own_line() && matches!(Self::from_comment(slice), Some(Self::Off))
     }
 }
-/// The position of a comment in the source text.
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 pub enum CommentLinePosition {
-    /// A comment that is on the same line as the preceding token and is separated by at least one line break from the following token.
-    ///
-    /// # Examples
-    ///
-    /// ## End of line
-    ///
-    /// ```python
-    /// a; # comment
-    /// b;
-    /// ```
-    ///
-    /// `# comment` is an end of line comments because it is separated by at least one line break from the following token `b`.
-    /// Comments that not only end, but also start on a new line are [`OwnLine`](CommentLinePosition::OwnLine) comments.
     EndOfLine,
 
-    /// A Comment that is separated by at least one line break from the preceding token.
-    ///
-    /// # Examples
-    ///
-    /// ```python
-    /// a;
-    /// # comment
-    /// b;
-    /// ```
-    ///
-    /// `# comment` line comments because they are separated by one line break from the preceding token `a`.
     OwnLine,
 }
 
@@ -98,8 +66,6 @@ impl CommentLinePosition {
         matches!(self, Self::EndOfLine)
     }
 
-    /// Finds the line position of a comment given a range over a valid
-    /// comment.
     pub fn for_range(comment_range: TextRange, source_code: &str) -> Self {
         let before = &source_code[TextRange::up_to(comment_range.start())];
 

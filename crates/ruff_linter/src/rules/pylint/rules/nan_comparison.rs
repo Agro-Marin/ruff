@@ -9,30 +9,30 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::linter::float::as_nan_float_string_literal;
 
-/// ## What it does
-/// Checks for comparisons against NaN values.
-///
-/// ## Why is this bad?
-/// Comparing against a NaN value can lead to unexpected results. For example,
-/// `float("NaN") == float("NaN")` will return `False` and, in general,
-/// `x == float("NaN")` will always return `False`, even if `x` is `NaN`.
-///
-/// To determine whether a value is `NaN`, use `math.isnan` or `np.isnan`
-/// instead of comparing against `NaN` directly.
-///
-/// ## Example
-/// ```python
-/// if x == float("NaN"):
-///     pass
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import math
-///
-/// if math.isnan(x):
-///     pass
-/// ```
+#[doc = r#"## What it does
+Checks for comparisons against NaN values.
+
+## Why is this bad?
+Comparing against a NaN value can lead to unexpected results. For example,
+`float("NaN") == float("NaN")` will return `False` and, in general,
+`x == float("NaN")` will always return `False`, even if `x` is `NaN`.
+
+To determine whether a value is `NaN`, use `math.isnan` or `np.isnan`
+instead of comparing against `NaN` directly.
+
+## Example
+```python
+if x == float("NaN"):
+    pass
+```
+
+Use instead:
+```python
+import math
+
+if math.isnan(x):
+    pass
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.12.0", category = Category::Correctness)]
 pub(crate) struct NanComparison {
@@ -49,12 +49,10 @@ impl Violation for NanComparison {
     }
 }
 
-/// PLW0177
 pub(crate) fn nan_comparison(checker: &Checker, operands: &[Expr]) {
     nan_comparison_impl(checker, operands.iter());
 }
 
-/// PLW0177
 pub(crate) fn nan_comparison_match(checker: &Checker, cases: &[ast::MatchCase]) {
     nan_comparison_impl(
         checker,
@@ -86,9 +84,7 @@ fn nan_comparison_impl<'a>(checker: &Checker, comparators: impl Iterator<Item = 
 
 #[derive(Debug, PartialEq, Eq)]
 enum Nan {
-    /// `math.isnan`
     Math,
-    /// `np.isnan`
     NumPy,
 }
 
@@ -101,7 +97,6 @@ impl std::fmt::Display for Nan {
     }
 }
 
-/// Returns `true` if the expression is a call to `float("NaN")`.
 fn is_nan_float(expr: &Expr, semantic: &SemanticModel) -> bool {
     let Expr::Call(ast::ExprCall {
         func,

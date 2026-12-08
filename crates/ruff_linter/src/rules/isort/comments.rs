@@ -17,7 +17,6 @@ impl Ranged for Comment<'_> {
     }
 }
 
-/// Collect all comments in an import block.
 pub(crate) fn collect_comments<'a>(
     range: TextRange,
     locator: &'a Locator,

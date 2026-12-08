@@ -1,5 +1,3 @@
-//! Runs uv commands and coordinates project and script environments.
-
 use ruff_db::diagnostic::{Annotation, Diagnostic, Span};
 use ruff_db::system::System;
 use ruff_ranged_value::{RangedValue, ValueSource};
@@ -21,7 +19,6 @@ mod environments;
 mod metadata;
 mod service;
 
-/// Controls which uv integrations ty uses.
 #[derive(
     Clone,
     Copy,
@@ -35,21 +32,15 @@ mod service;
 )]
 #[serde(rename_all = "lowercase")]
 pub enum UseUv {
-    /// Disable all uv integration.
     #[default]
     Off,
 
-    /// Use uv to create environments for standalone scripts.
-    ///
-    /// This does not use uv for project discovery.
     Scripts,
 
-    /// Use uv for project discovery and standalone script environments.
     On,
 }
 
 impl UseUv {
-    /// Resolves the mode configured by the `TY_UV` environment variable.
     pub fn from_system(system: &dyn System) -> Option<Self> {
         match system.env_var(EnvVars::TY_UV).as_deref() {
             Ok("1" | "true") => Some(Self::On),
@@ -59,7 +50,6 @@ impl UseUv {
         }
     }
 
-    /// Whether uv should be used for workspace discovery.
     pub const fn workspace_discovery_enabled(self) -> bool {
         matches!(self, Self::On)
     }
@@ -71,7 +61,6 @@ impl Combine for UseUv {
     }
 }
 
-/// Explain why ty tried to run uv, using the setting's current source and range.
 pub(crate) fn add_uv_setting_info<T>(
     db: &dyn Db,
     diagnostic: &mut Diagnostic,
@@ -101,12 +90,6 @@ pub(crate) fn add_uv_setting_info<T>(
     }
 }
 
-/// Environment variables for uv integration tests.
-///
-/// Tests use this allowlist after clearing the inherited environment so host settings such as
-/// `UV_LOCKED` and `PYTHONPATH` cannot affect subprocesses, while retaining executable, Python,
-/// and cache discovery. A fixed resolution cutoff prevents tests from executing newly published
-/// packages, including build dependencies.
 #[allow(
     clippy::disallowed_methods,
     reason = "Test only code, intentionally inherit variables from the host's environment."

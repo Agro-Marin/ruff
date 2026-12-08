@@ -14,27 +14,25 @@ use crate::symbol::ScopedSymbolId;
 
 pub use node_key::ExpressionNodeKey;
 
-/// The scope and use IDs recorded for one AST node during indexing.
 #[derive(Clone, Copy, Default, Debug)]
 struct NodeIds {
     scope: Option<FileScopeId>,
     use_id: Option<ScopedUseId>,
-    /// Zero for non-expression uses, such as function names and splatted keywords.
     place_plus_one: u32,
 }
 
-/// A read of a lexical place in a particular scope.
-///
-/// ```python
-/// def f(x):
-///     before = x
-///     x = 1
-///     return x
-/// ```
-///
-/// Both reads of `x` share a `scope` (the body of `f`) and a `place` (the local variable `x`).
-/// Each read has its own `use_id`, which identifies the bindings that can reach it.
-/// The read in `before = x` sees the parameter binding, and the read in `return x` sees `x = 1`.
+#[doc = " A read of a lexical place in a particular scope."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " def f(x):"]
+#[doc = "     before = x"]
+#[doc = "     x = 1"]
+#[doc = "     return x"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Both reads of `x` share a `scope` (the body of `f`) and a `place` (the local variable `x`)."]
+#[doc = " Each read has its own `use_id`, which identifies the bindings that can reach it."]
+#[doc = " The read in `before = x` sees the parameter binding, and the read in `return x` sees `x = 1`."]
 #[derive(Clone, Copy, Debug)]
 pub struct PlaceUse {
     pub scope: FileScopeId,
@@ -42,8 +40,6 @@ pub struct PlaceUse {
     pub place: ScopedPlaceId,
 }
 
-/// Indexed by root AST node while the flow builder visits expressions in evaluation order.
-/// Inference parses quoted annotations separately and resolves their names from syntax.
 #[derive(Debug)]
 pub(super) struct AstIdsBuilder {
     root: Box<[NodeIds]>,
@@ -69,8 +65,6 @@ impl AstIdsBuilder {
         self.entry(expr.node_index().load()).scope = Some(scope);
     }
 
-    /// Records a use on a non-expression node, such as a function name or the `**kwargs`
-    /// keyword in a call. These nodes can have a use ID without an explicitly recorded scope.
     pub(super) fn record_other_use(
         &mut self,
         key: impl Into<ExpressionNodeKey>,
@@ -107,8 +101,6 @@ impl AstIdsBuilder {
         row.use_id.filter(|_| row.scope == Some(scope))
     }
 
-    /// Stores use IDs and their lexical places in node-index order.
-    /// The IDs themselves keep the order in which the flow builder visited uses in each scope.
     pub(super) fn finish(self) -> AstIds {
         let mut pages: Vec<UsePage> = Vec::new();
         let mut use_ids = Vec::new();
@@ -145,8 +137,6 @@ impl AstIdsBuilder {
     }
 }
 
-/// The set bits locate uses within 64 node indices of the first use on this page.
-/// Gaps between pages occupy no storage.
 #[derive(Debug, get_size2::GetSize)]
 struct UsePage {
     first_node: ast::NodeIndex,
@@ -172,7 +162,6 @@ struct ScopeRange {
 }
 
 impl ScopeRange {
-    /// Unmarked identifiers between two expressions inherit their scope if both agree.
     fn record(ranges: &mut Vec<Self>, node: ast::NodeIndex, scope: FileScopeId) {
         if let Some(last) = ranges.last_mut()
             && last.scope == scope
@@ -192,16 +181,11 @@ impl ScopeRange {
 pub(crate) struct AstIds {
     pages: Box<[UsePage]>,
     use_ids: PackedIds<ScopedUseId>,
-    /// Symbol or member ordinals in the same order as `use_ids`. The expression determines
-    /// which table to use. Keeping these in the AST index lets an edit change a read's place
-    /// without invalidating queries that only depend on reaching bindings.
     places_plus_one: PackedIds<u32>,
     scopes: Box<[ScopeRange]>,
 }
 
 impl AstIds {
-    /// Looks up a node in the packed use array. Each earlier set bit on the same page
-    /// accounts for one preceding entry in the array.
     fn use_index(&self, node: ast::NodeIndex) -> Option<usize> {
         let end = self.pages.partition_point(|page| page.first_node <= node);
         let page = self.pages[..end].last()?;
@@ -256,13 +240,11 @@ fn ast_ids<'db>(db: &'db dyn Db, file: ProgramFile<'db>) -> &'db AstIds {
     semantic_index(db, file).ast_ids()
 }
 
-/// Uniquely identifies a use of a name in a [`crate::FileScopeId`].
 #[newtype_index]
 #[derive(Ord, PartialOrd, get_size2::GetSize)]
 pub struct ScopedUseId;
 
 pub trait HasScopedUseId {
-    /// Returns the ID that uniquely identifies the use in its scope.
     fn scoped_use_id(&self, db: &dyn Db, file: ProgramFile<'_>) -> ScopedUseId;
 }
 
@@ -308,7 +290,6 @@ impl HasScopedUseId for ast::ExprRef<'_> {
     }
 }
 
-/// Node key that can only be constructed for expressions.
 pub(crate) mod node_key {
     use ruff_python_ast as ast;
 

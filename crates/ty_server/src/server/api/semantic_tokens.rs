@@ -7,8 +7,6 @@ use ty_project::{ProjectDatabase, SemanticDb as _};
 
 use crate::document::{PositionEncoding, ToRangeExt};
 
-/// Common logic for generating semantic tokens, either for full document or a specific range.
-/// If no range is provided, the entire file is processed.
 pub(crate) fn generate_semantic_tokens(
     db: &ProjectDatabase,
     file: ruff_db::files::File,

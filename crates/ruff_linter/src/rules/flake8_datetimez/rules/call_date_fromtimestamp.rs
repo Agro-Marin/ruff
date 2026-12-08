@@ -8,43 +8,43 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for usage of `datetime.date.fromtimestamp()`.
-///
-/// ## Why is this bad?
-/// Python date objects are naive, that is, not timezone-aware. While an aware
-/// object represents a specific moment in time, a naive object does not
-/// contain enough information to unambiguously locate itself relative to other
-/// datetime objects. Since this can lead to errors, it is recommended to
-/// always use timezone-aware objects.
-///
-/// `datetime.date.fromtimestamp(ts)` returns a naive date object.
-/// Instead, use `datetime.datetime.fromtimestamp(ts, tz=...).date()` to
-/// create a timezone-aware datetime object and retrieve its date component.
-///
-/// ## Example
-/// ```python
-/// import datetime
-///
-/// datetime.date.fromtimestamp(946684800)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import datetime
-///
-/// datetime.datetime.fromtimestamp(946684800, tz=datetime.timezone.utc).date()
-/// ```
-///
-/// Or, for Python 3.11 and later:
-/// ```python
-/// import datetime
-///
-/// datetime.datetime.fromtimestamp(946684800, tz=datetime.UTC).date()
-/// ```
-///
-/// ## References
-/// - [Python documentation: Aware and Naive Objects](https://docs.python.org/3/library/datetime.html#aware-and-naive-objects)
+#[doc = r#"## What it does
+Checks for usage of `datetime.date.fromtimestamp()`.
+
+## Why is this bad?
+Python date objects are naive, that is, not timezone-aware. While an aware
+object represents a specific moment in time, a naive object does not
+contain enough information to unambiguously locate itself relative to other
+datetime objects. Since this can lead to errors, it is recommended to
+always use timezone-aware objects.
+
+`datetime.date.fromtimestamp(ts)` returns a naive date object.
+Instead, use `datetime.datetime.fromtimestamp(ts, tz=...).date()` to
+create a timezone-aware datetime object and retrieve its date component.
+
+## Example
+```python
+import datetime
+
+datetime.date.fromtimestamp(946684800)
+```
+
+Use instead:
+```python
+import datetime
+
+datetime.datetime.fromtimestamp(946684800, tz=datetime.timezone.utc).date()
+```
+
+Or, for Python 3.11 and later:
+```python
+import datetime
+
+datetime.datetime.fromtimestamp(946684800, tz=datetime.UTC).date()
+```
+
+## References
+- [Python documentation: Aware and Naive Objects](https://docs.python.org/3/library/datetime.html#aware-and-naive-objects)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.188", category = Category::Pedantic)]
 pub(crate) struct CallDateFromtimestamp;
@@ -60,7 +60,6 @@ impl Violation for CallDateFromtimestamp {
     }
 }
 
-/// DTZ012
 pub(crate) fn call_date_fromtimestamp(
     checker: &Checker,
     location: TextRange,

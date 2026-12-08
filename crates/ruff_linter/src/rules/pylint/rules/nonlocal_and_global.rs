@@ -5,42 +5,42 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for variables which are both declared as both `nonlocal` and
-/// `global`.
-///
-/// ## Why is this bad?
-/// A `nonlocal` variable is a variable that is defined in the nearest
-/// enclosing scope, but not in the global scope, while a `global` variable is
-/// a variable that is defined in the global scope.
-///
-/// Declaring a variable as both `nonlocal` and `global` is contradictory and
-/// will raise a `SyntaxError`.
-///
-/// ## Example
-/// ```python
-/// counter = 0
-///
-///
-/// def increment():
-///     global counter
-///     nonlocal counter
-///     counter += 1
-/// ```
-///
-/// Use instead:
-/// ```python
-/// counter = 0
-///
-///
-/// def increment():
-///     global counter
-///     counter += 1
-/// ```
-///
-/// ## References
-/// - [Python documentation: The `global` statement](https://docs.python.org/3/reference/simple_stmts.html#the-global-statement)
-/// - [Python documentation: The `nonlocal` statement](https://docs.python.org/3/reference/simple_stmts.html#nonlocal)
+#[doc = r#"## What it does
+Checks for variables which are both declared as both `nonlocal` and
+`global`.
+
+## Why is this bad?
+A `nonlocal` variable is a variable that is defined in the nearest
+enclosing scope, but not in the global scope, while a `global` variable is
+a variable that is defined in the global scope.
+
+Declaring a variable as both `nonlocal` and `global` is contradictory and
+will raise a `SyntaxError`.
+
+## Example
+```python
+counter = 0
+
+
+def increment():
+    global counter
+    nonlocal counter
+    counter += 1
+```
+
+Use instead:
+```python
+counter = 0
+
+
+def increment():
+    global counter
+    counter += 1
+```
+
+## References
+- [Python documentation: The `global` statement](https://docs.python.org/3/reference/simple_stmts.html#the-global-statement)
+- [Python documentation: The `nonlocal` statement](https://docs.python.org/3/reference/simple_stmts.html#nonlocal)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.5.0", category = Category::Correctness)]
 pub(crate) struct NonlocalAndGlobal {
@@ -55,7 +55,6 @@ impl Violation for NonlocalAndGlobal {
     }
 }
 
-/// PLE0115
 pub(crate) fn nonlocal_and_global(checker: &Checker, nonlocal: &ast::StmtNonlocal) {
     for name in &nonlocal.names {
         if let Some(global) = checker.semantic().global(name) {

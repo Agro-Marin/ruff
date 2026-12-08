@@ -5,74 +5,74 @@ use ruff_macros::{ViolationMetadata, derive_message_formats};
 use ruff_python_ast::{Expr, ExprCall, ExprSubscript, PythonVersion};
 use ruff_text_size::Ranged;
 
-/// ## What it does
-/// Checks for uses of `foo.__dict__.get("__annotations__")` or
-/// `foo.__dict__["__annotations__"]` on Python 3.10+ and Python < 3.10 when
-/// [`lint.typing-extensions`] is enabled.
-///
-/// ## Why is this bad?
-/// Starting with Python 3.14, directly accessing `__annotations__` via
-/// `foo.__dict__.get("__annotations__")` or `foo.__dict__["__annotations__"]`
-/// will only return annotations if the class is defined under
-/// `from __future__ import annotations`.
-///
-/// Therefore, it is better to use dedicated library functions like
-/// `annotationlib.get_annotations` (Python 3.14+), `inspect.get_annotations`
-/// (Python 3.10+), or `typing_extensions.get_annotations` (for Python < 3.10 if
-/// [typing-extensions](https://pypi.org/project/typing-extensions/) is
-/// available).
-///
-/// The benefits of using these functions include:
-/// 1.  **Avoiding Undocumented Internals:** They provide a stable, public API,
-///     unlike direct `__dict__` access which relies on implementation details.
-/// 2.  **Forward-Compatibility:** They are designed to handle changes in
-///     Python's annotation system across versions, ensuring your code remains
-///     robust (e.g., correctly handling the Python 3.14 behavior mentioned
-///     above).
-///
-/// See [Python Annotations Best Practices](https://docs.python.org/3.14/howto/annotations.html)
-/// for alternatives.
-///
-/// ## Example
-///
-/// ```python
-/// foo.__dict__.get("__annotations__", {})
-/// # or
-/// foo.__dict__["__annotations__"]
-/// ```
-///
-/// On Python 3.14+, use instead:
-/// ```python
-/// import annotationlib
-///
-/// annotationlib.get_annotations(foo)
-/// ```
-///
-/// On Python 3.10+, use instead:
-/// ```python
-/// import inspect
-///
-/// inspect.get_annotations(foo)
-/// ```
-///
-/// On Python < 3.10 with [typing-extensions](https://pypi.org/project/typing-extensions/)
-/// installed, use instead:
-/// ```python
-/// import typing_extensions
-///
-/// typing_extensions.get_annotations(foo)
-/// ```
-///
-/// ## Fix safety
-///
-/// No autofix is currently provided for this rule.
-///
-/// ## Fix availability
-///
-/// No autofix is currently provided for this rule.
-///
-/// ## References
-/// - [Python Annotations Best Practices](https://docs.python.org/3.14/howto/annotations.html)
+#[doc = r#"## What it does
+Checks for uses of `foo.__dict__.get("__annotations__")` or
+`foo.__dict__["__annotations__"]` on Python 3.10+ and Python < 3.10 when
+[`lint.typing-extensions`] is enabled.
+
+## Why is this bad?
+Starting with Python 3.14, directly accessing `__annotations__` via
+`foo.__dict__.get("__annotations__")` or `foo.__dict__["__annotations__"]`
+will only return annotations if the class is defined under
+`from __future__ import annotations`.
+
+Therefore, it is better to use dedicated library functions like
+`annotationlib.get_annotations` (Python 3.14+), `inspect.get_annotations`
+(Python 3.10+), or `typing_extensions.get_annotations` (for Python < 3.10 if
+[typing-extensions](https://pypi.org/project/typing-extensions/) is
+available).
+
+The benefits of using these functions include:
+1.  **Avoiding Undocumented Internals:** They provide a stable, public API,
+    unlike direct `__dict__` access which relies on implementation details.
+2.  **Forward-Compatibility:** They are designed to handle changes in
+    Python's annotation system across versions, ensuring your code remains
+    robust (e.g., correctly handling the Python 3.14 behavior mentioned
+    above).
+
+See [Python Annotations Best Practices](https://docs.python.org/3.14/howto/annotations.html)
+for alternatives.
+
+## Example
+
+```python
+foo.__dict__.get("__annotations__", {})
+# or
+foo.__dict__["__annotations__"]
+```
+
+On Python 3.14+, use instead:
+```python
+import annotationlib
+
+annotationlib.get_annotations(foo)
+```
+
+On Python 3.10+, use instead:
+```python
+import inspect
+
+inspect.get_annotations(foo)
+```
+
+On Python < 3.10 with [typing-extensions](https://pypi.org/project/typing-extensions/)
+installed, use instead:
+```python
+import typing_extensions
+
+typing_extensions.get_annotations(foo)
+```
+
+## Fix safety
+
+No autofix is currently provided for this rule.
+
+## Fix availability
+
+No autofix is currently provided for this rule.
+
+## References
+- [Python Annotations Best Practices](https://docs.python.org/3.14/howto/annotations.html)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.0", category = Category::Suspicious)]
 pub(crate) struct AccessAnnotationsFromClassDict {
@@ -95,7 +95,6 @@ impl Violation for AccessAnnotationsFromClassDict {
     }
 }
 
-/// RUF063
 pub(crate) fn access_annotations_from_class_dict_with_get(checker: &Checker, call: &ExprCall) {
     let python_version = checker.target_version();
     let typing_extensions = checker.settings().typing_extensions;
@@ -136,7 +135,6 @@ pub(crate) fn access_annotations_from_class_dict_with_get(checker: &Checker, cal
     }
 }
 
-/// RUF063
 pub(crate) fn access_annotations_from_class_dict_by_key(
     checker: &Checker,
     subscript: &ExprSubscript,

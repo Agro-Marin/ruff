@@ -21,7 +21,6 @@ use crate::{Mode, ParseErrorType, UnsupportedSyntaxErrorKind};
 use super::Parenthesized;
 use super::expression::ExpressionContext;
 
-/// Tokens that represent compound statements.
 const COMPOUND_STMT_SET: TokenSet = TokenSet::new([
     TokenKind::Match,
     TokenKind::If,
@@ -35,7 +34,6 @@ const COMPOUND_STMT_SET: TokenSet = TokenSet::new([
     TokenKind::At,
 ]);
 
-/// Tokens that represent simple statements, but doesn't include expressions.
 const SIMPLE_STMT_SET: TokenSet = TokenSet::new([
     TokenKind::Pass,
     TokenKind::Return,
@@ -53,14 +51,10 @@ const SIMPLE_STMT_SET: TokenSet = TokenSet::new([
     TokenKind::IpyEscapeCommand,
 ]);
 
-/// Tokens that represent simple statements, including expressions.
 const SIMPLE_STMT_WITH_EXPR_SET: TokenSet = SIMPLE_STMT_SET.union(EXPR_SET);
 
-/// Tokens that represents all possible statements, including simple, compound,
-/// and expression statements.
 const STMTS_SET: TokenSet = SIMPLE_STMT_WITH_EXPR_SET.union(COMPOUND_STMT_SET);
 
-/// Tokens that represent operators that can be used in augmented assignments.
 const AUGMENTED_ASSIGN_SET: TokenSet = TokenSet::new([
     TokenKind::PlusEqual,
     TokenKind::MinusEqual,
@@ -78,24 +72,18 @@ const AUGMENTED_ASSIGN_SET: TokenSet = TokenSet::new([
 ]);
 
 impl<'src> Parser<'src> {
-    /// Returns `true` if the current token is the start of a compound statement.
     pub(super) fn at_compound_stmt(&self) -> bool {
         self.at_ts(COMPOUND_STMT_SET)
     }
 
-    /// Returns `true` if the current token is the start of a simple statement,
-    /// including expressions.
     fn at_simple_stmt(&self) -> bool {
         self.at_ts(SIMPLE_STMT_WITH_EXPR_SET) || self.at_soft_keyword()
     }
 
-    /// Returns `true` if the current token is the start of a simple, compound or expression
-    /// statement.
     pub(super) fn at_stmt(&self) -> bool {
         self.at_ts(STMTS_SET) || self.at_soft_keyword()
     }
 
-    /// Checks if the parser is currently positioned at the start of a type parameter.
     pub(super) fn at_type_param(&self) -> bool {
         let token = self.current_token_kind();
         matches!(
@@ -104,11 +92,6 @@ impl<'src> Parser<'src> {
         ) || token.is_keyword()
     }
 
-    /// Parses a compound or a single simple statement.
-    ///
-    /// See:
-    /// - <https://docs.python.org/3/reference/compound_stmts.html>
-    /// - <https://docs.python.org/3/reference/simple_stmts.html>
     pub(super) fn parse_statement(&mut self) -> Stmt {
         let start = self.node_start();
 
@@ -147,11 +130,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a single simple statement.
-    ///
-    /// This statement must be terminated by a newline or semicolon.
-    ///
-    /// Use [`Parser::parse_simple_statements`] to parse a sequence of simple statements.
     fn parse_single_simple_statement(&mut self) -> Stmt {
         let stmt = self.parse_simple_statement();
 
@@ -182,15 +160,6 @@ impl<'src> Parser<'src> {
         stmt
     }
 
-    /// Parses a sequence of simple statements.
-    ///
-    /// If there is more than one statement in this sequence, it is expected to be separated by a
-    /// semicolon. The sequence can optionally end with a semicolon, but regardless of whether
-    /// a semicolon is present or not, it is expected to end with a newline.
-    ///
-    /// Matches the `simple_stmts` rule in the [Python grammar].
-    ///
-    /// [Python grammar]: https://docs.python.org/3/reference/grammar.html
     fn parse_simple_statements(&mut self) -> Suite {
         let stmts_snapshot = self.stmt_scratch.snapshot();
         let mut progress = ParserProgress::default();
@@ -257,9 +226,6 @@ impl<'src> Parser<'src> {
         self.stmt_scratch.take_thin_vec(stmts_snapshot)
     }
 
-    /// Parses a simple statement.
-    ///
-    /// See: <https://docs.python.org/3/reference/simple_stmts.html>
     fn parse_simple_statement(&mut self) -> Stmt {
         match self.current_token_kind() {
             TokenKind::Return => Stmt::Return(self.parse_return_statement()),
@@ -382,13 +348,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a delete statement.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `del` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/simple_stmts.html#grammar-token-python-grammar-del_stmt>
     fn parse_delete_statement(&mut self) -> ast::StmtDelete {
         let start = self.node_start();
         self.bump(TokenKind::Del);
@@ -433,13 +392,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a `return` statement.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `return` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/simple_stmts.html#grammar-token-python-grammar-return_stmt>
     fn parse_return_statement(&mut self) -> ast::StmtReturn {
         let start = self.node_start();
         self.bump(TokenKind::Return);
@@ -482,14 +434,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Report [`UnsupportedSyntaxError`]s for each starred element in `expr` if it is an
-    /// unparenthesized tuple.
-    ///
-    /// This method can be used to check for tuple unpacking in `return`, `yield`, and `for`
-    /// statements, which are only allowed after [Python 3.8] and [Python 3.9], respectively.
-    ///
-    /// [Python 3.8]: https://github.com/python/cpython/issues/76298
-    /// [Python 3.9]: https://github.com/python/cpython/issues/90881
     pub(super) fn check_tuple_unpacking(&mut self, expr: &Expr, kind: UnsupportedSyntaxErrorKind) {
         if kind.is_supported(self.options.target_version) {
             return;
@@ -511,13 +455,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a `raise` statement.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `raise` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/simple_stmts.html#grammar-token-python-grammar-raise_stmt>
     fn parse_raise_statement(&mut self) -> ast::StmtRaise {
         let start = self.node_start();
         self.bump(TokenKind::Raise);
@@ -591,13 +528,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses an import statement.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at an `import` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/simple_stmts.html#the-import-statement>
     fn parse_import_statement(&mut self, start: TextSize, is_lazy: bool) -> ast::StmtImport {
         self.bump(TokenKind::Import);
 
@@ -634,13 +564,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a `from` import statement.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `from` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/simple_stmts.html#grammar-token-python-grammar-import_stmt>
     fn parse_from_import_statement(
         &mut self,
         start: TextSize,
@@ -761,11 +684,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses an `import` or `from` import name.
-    ///
-    /// See:
-    /// - <https://docs.python.org/3/reference/simple_stmts.html#the-import-statement>
-    /// - <https://docs.python.org/3/library/ast.html#ast.alias>
     fn parse_alias(&mut self, style: ImportStyle) -> ast::Alias {
         let start = self.node_start();
         if self.eat(TokenKind::Star) {
@@ -816,9 +734,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a dotted name.
-    ///
-    /// A dotted name is a sequence of identifiers separated by a single dot.
     fn parse_dotted_name(&mut self) -> ast::Identifier {
         let start = self.node_start();
 
@@ -855,13 +770,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a `pass` statement.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `pass` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/simple_stmts.html#grammar-token-python-grammar-pass_stmt>
     fn parse_pass_statement(&mut self) -> ast::StmtPass {
         let start = self.node_start();
         self.bump(TokenKind::Pass);
@@ -871,13 +779,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a `continue` statement.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `continue` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/simple_stmts.html#grammar-token-python-grammar-continue_stmt>
     fn parse_continue_statement(&mut self) -> ast::StmtContinue {
         let start = self.node_start();
         self.bump(TokenKind::Continue);
@@ -887,13 +788,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a `break` statement.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `break` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/simple_stmts.html#grammar-token-python-grammar-break_stmt>
     fn parse_break_statement(&mut self) -> ast::StmtBreak {
         let start = self.node_start();
         self.bump(TokenKind::Break);
@@ -903,13 +797,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses an `assert` statement.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at an `assert` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/simple_stmts.html#the-assert-statement>
     fn parse_assert_statement(&mut self) -> ast::StmtAssert {
         let start = self.node_start();
         self.bump(TokenKind::Assert);
@@ -953,13 +840,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a global statement.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `global` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/simple_stmts.html#grammar-token-python-grammar-global_stmt>
     fn parse_global_statement(&mut self) -> ast::StmtGlobal {
         let start = self.node_start();
         self.bump(TokenKind::Global);
@@ -992,13 +872,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a nonlocal statement.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `nonlocal` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/simple_stmts.html#grammar-token-python-grammar-nonlocal_stmt>
     fn parse_nonlocal_statement(&mut self) -> ast::StmtNonlocal {
         let start = self.node_start();
         self.bump(TokenKind::Nonlocal);
@@ -1038,13 +911,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a type alias statement.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `type` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/simple_stmts.html#the-type-statement>
     fn parse_type_alias_statement(&mut self) -> ast::StmtTypeAlias {
         let start = self.node_start();
         let type_range = self.current_token_range();
@@ -1091,11 +957,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses an IPython escape command at the statement level.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at an `IpyEscapeCommand` token.
     fn parse_ipython_escape_command_statement(&mut self) -> ast::StmtIpyEscapeCommand {
         let start = self.node_start();
 
@@ -1114,11 +975,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses an IPython help end escape command at the statement level.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `?` token.
     fn parse_ipython_help_end_escape_command_statement(
         &mut self,
         parsed_expr: &ParsedExpr,
@@ -1210,13 +1066,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parse an assignment statement.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at an `=` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/simple_stmts.html#assignment-statements>
     fn parse_assign_statement(&mut self, target: ParsedExpr, start: TextSize) -> ast::StmtAssign {
         self.bump(TokenKind::Equal);
 
@@ -1277,13 +1126,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses an annotated assignment statement.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `:` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/simple_stmts.html#annotated-assignment-statements>
     fn parse_annotated_assignment_statement(
         &mut self,
         mut target: ParsedExpr,
@@ -1357,13 +1199,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses an augmented assignment statement.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at an augmented assignment token.
-    ///
-    /// See: <https://docs.python.org/3/reference/simple_stmts.html#augmented-assignment-statements>
     fn parse_augmented_assignment_statement(
         &mut self,
         mut target: ParsedExpr,
@@ -1411,13 +1246,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses an `if` statement.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at an `if` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/compound_stmts.html#the-if-statement>
     fn parse_if_statement(&mut self) -> ast::StmtIf {
         let start = self.node_start();
         self.bump(TokenKind::If);
@@ -1470,11 +1298,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses an `elif` or `else` clause.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at an `elif` or `else` token.
     fn parse_elif_or_else_clause(&mut self, kind: ElifOrElse) -> ast::ElifElseClause {
         let start = self.node_start();
         self.bump(kind.as_token_kind());
@@ -1514,13 +1337,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a `try` statement.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `try` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/compound_stmts.html#the-try-statement>
     fn parse_try_statement(&mut self) -> ast::StmtTry {
         let try_start = self.node_start();
         self.bump(TokenKind::Try);
@@ -1669,11 +1485,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses an `except` clause of a `try` statement.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at an `except` token.
     fn parse_except_clause(&mut self) -> (ExceptHandler, ExceptClauseKind) {
         let start = self.node_start();
         self.bump(TokenKind::Except);
@@ -1821,16 +1632,6 @@ impl<'src> Parser<'src> {
         )
     }
 
-    /// Parses a `for` statement.
-    ///
-    /// The given `start` offset is the start of either the `for` token or the
-    /// `async` token if it's an async for statement.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `for` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/compound_stmts.html#the-for-statement>
     fn parse_for_statement(&mut self, start: TextSize) -> ast::StmtFor {
         self.bump(TokenKind::For);
 
@@ -1931,13 +1732,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a `while` statement.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `while` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/compound_stmts.html#the-while-statement>
     fn parse_while_statement(&mut self) -> ast::StmtWhile {
         let start = self.node_start();
         self.bump(TokenKind::While);
@@ -1979,18 +1773,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a function definition.
-    ///
-    /// The given `start` offset is the start of either of the following:
-    /// - `def` token
-    /// - `async` token if it's an asynchronous function definition with no decorators
-    /// - `@` token if the function definition has decorators
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `def` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/compound_stmts.html#function-definitions>
     fn parse_function_definition(
         &mut self,
         decorator_list: DecoratorList,
@@ -2109,16 +1891,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a class definition.
-    ///
-    /// The given `start` offset is the start of either the `def` token or the
-    /// `@` token if the class definition has decorators.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `class` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/compound_stmts.html#grammar-token-python-grammar-classdef>
     fn parse_class_definition(
         &mut self,
         decorator_list: DecoratorList,
@@ -2184,16 +1956,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a `with` statement
-    ///
-    /// The given `start` offset is the start of either the `with` token or the
-    /// `async` token if it's an async with statement.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `with` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/compound_stmts.html#the-with-statement>
     fn parse_with_statement(&mut self, start: TextSize) -> ast::StmtWith {
         self.bump(TokenKind::With);
 
@@ -2213,9 +1975,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a list of with items.
-    ///
-    /// See: <https://docs.python.org/3/reference/compound_stmts.html#the-with-statement>
     fn parse_with_items(&mut self) -> Vec<WithItem> {
         if !self.at_expr() {
             self.add_error(
@@ -2312,31 +2071,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Try parsing with-items coming after an ambiguous `(` token.
-    ///
-    /// To understand the ambiguity, consider the following example:
-    ///
-    /// ```python
-    /// with (item1, item2): ...       # Parenthesized with items
-    /// with (item1, item2) as f: ...  # Parenthesized expression
-    /// ```
-    ///
-    /// When the parser is at the `(` token after the `with` keyword, it doesn't know if `(` is
-    /// used to parenthesize the with items or if it's part of a parenthesized expression of the
-    /// first with item. The challenge here is that until the parser sees the matching `)` token,
-    /// it can't resolve the ambiguity.
-    ///
-    /// This method resolves the ambiguity using speculative parsing. It starts with an assumption
-    /// that it's a parenthesized with items. Then, once it finds the matching `)`, it checks if
-    /// the assumption still holds true. If the initial assumption was correct, this will return
-    /// the parsed with items. Otherwise, rewind the parser back to the starting `(` token,
-    /// returning [`None`].
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `(` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/compound_stmts.html#grammar-token-python-grammar-with_stmt_contents>
     fn try_parse_parenthesized_with_items(&mut self) -> (Option<Vec<WithItem>>, bool) {
         let checkpoint = self.checkpoint();
 
@@ -2417,9 +2151,6 @@ impl<'src> Parser<'src> {
         (with_items, has_trailing_comma)
     }
 
-    /// Parses a single `with` item.
-    ///
-    /// See: <https://docs.python.org/3/reference/compound_stmts.html#grammar-token-python-grammar-with_item>
     fn parse_with_item(&mut self, state: WithItemParsingState) -> ParsedWithItem {
         let start = self.node_start();
 
@@ -2447,11 +2178,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses the optional variables in a `with` item.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at an `as` token.
     fn parse_with_item_optional_vars(&mut self) -> ParsedExpr {
         self.bump(TokenKind::As);
 
@@ -2465,8 +2191,6 @@ impl<'src> Parser<'src> {
         target
     }
 
-    /// Consume `match` as a keyword and report an error if the compound statement follows
-    /// a semicolon. If `match` turns out to be an identifier, rewinding discards the error.
     fn bump_match_statement_keyword(&mut self) {
         // test_ok semicolon_before_match_identifier
         // first(); match = value
@@ -2490,32 +2214,32 @@ impl<'src> Parser<'src> {
         self.bump(TokenKind::Match);
     }
 
-    /// Try parsing a `match` statement.
-    ///
-    /// This uses speculative parsing to remove the ambiguity of whether the `match` token is used
-    /// as a keyword or an identifier. This ambiguity arises only in if the `match` token is
-    /// followed by certain tokens. For example, if `match` is followed by `[`, we can't know if
-    /// it's used in the context of a subscript expression or as a list expression:
-    ///
-    /// ```python
-    /// # Subscript expression; `match` is an identifier
-    /// match[x]
-    ///
-    /// # List expression; `match` is a keyword
-    /// match [x, y]:
-    ///     case [1, 2]:
-    ///         pass
-    /// ```
-    ///
-    /// This is done by parsing the subject expression considering `match` as a keyword token.
-    /// Then, based on certain heuristics we'll determine if our assumption is true. If so, we'll
-    /// continue parsing the entire match statement. Otherwise, return `None`.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `match` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/compound_stmts.html#the-match-statement>
+    #[doc = " Try parsing a `match` statement."]
+    #[doc = ""]
+    #[doc = " This uses speculative parsing to remove the ambiguity of whether the `match` token is used"]
+    #[doc = " as a keyword or an identifier. This ambiguity arises only in if the `match` token is"]
+    #[doc = " followed by certain tokens. For example, if `match` is followed by `[`, we can't know if"]
+    #[doc = " it's used in the context of a subscript expression or as a list expression:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " # Subscript expression; `match` is an identifier"]
+    #[doc = " match[x]"]
+    #[doc = ""]
+    #[doc = " # List expression; `match` is a keyword"]
+    #[doc = " match [x, y]:"]
+    #[doc = "     case [1, 2]:"]
+    #[doc = "         pass"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " This is done by parsing the subject expression considering `match` as a keyword token."]
+    #[doc = " Then, based on certain heuristics we'll determine if our assumption is true. If so, we'll"]
+    #[doc = " continue parsing the entire match statement. Otherwise, return `None`."]
+    #[doc = ""]
+    #[doc = " # Panics"]
+    #[doc = ""]
+    #[doc = " If the parser isn't positioned at a `match` token."]
+    #[doc = ""]
+    #[doc = " See: <https://docs.python.org/3/reference/compound_stmts.html#the-match-statement>"]
     fn try_parse_match_statement(&mut self) -> Option<ast::StmtMatch> {
         let checkpoint = self.checkpoint();
 
@@ -2570,13 +2294,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a match statement.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `match` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/compound_stmts.html#the-match-statement>
     fn parse_match_statement(&mut self) -> ast::StmtMatch {
         let start = self.node_start();
         self.bump_match_statement_keyword();
@@ -2610,7 +2327,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses the subject expression for a `match` statement.
     fn parse_match_subject_expression(&mut self) -> Expr {
         let start = self.node_start();
 
@@ -2653,10 +2369,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses the body of a `match` statement.
-    ///
-    /// This method expects that the parser is positioned at a `Newline` token. If not, it adds a
-    /// syntax error and continues parsing.
     fn parse_match_body(&mut self) -> Vec<ast::MatchCase> {
         // test_err match_stmt_no_newline_before_case
         // match foo: case _: ...
@@ -2681,7 +2393,6 @@ impl<'src> Parser<'src> {
         cases
     }
 
-    /// Parses a list of match case blocks.
     fn parse_match_case_blocks(&mut self) -> Vec<ast::MatchCase> {
         let mut cases = vec![];
 
@@ -2709,13 +2420,6 @@ impl<'src> Parser<'src> {
         cases
     }
 
-    /// Parses a single match case block.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `case` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/compound_stmts.html#grammar-token-python-grammar-case_block>
     fn parse_match_case(&mut self) -> ast::MatchCase {
         let start = self.node_start();
         self.bump(TokenKind::Case);
@@ -2779,15 +2483,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a statement that is valid after an `async` token.
-    ///
-    /// If the statement is not a valid `async` statement, an error will be reported
-    /// and it will be parsed as a statement.
-    ///
-    /// See:
-    /// - <https://docs.python.org/3/reference/compound_stmts.html#the-async-with-statement>
-    /// - <https://docs.python.org/3/reference/compound_stmts.html#the-async-for-statement>
-    /// - <https://docs.python.org/3/reference/compound_stmts.html#coroutine-function-definition>
     fn parse_async_statement(&mut self) -> Stmt {
         let async_start = self.node_start();
         self.bump(TokenKind::Async);
@@ -2832,9 +2527,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a decorator list followed by a class, function or async function definition.
-    ///
-    /// See: <https://docs.python.org/3/reference/compound_stmts.html#grammar-token-python-grammar-decorators>
     fn parse_decorators(&mut self) -> Stmt {
         let start = self.node_start();
 
@@ -3015,10 +2707,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses the body of the given [`Clause`].
-    ///
-    /// This could either be a single statement that's on the same line as the
-    /// clause header or an indented block.
     fn parse_body(&mut self, parent_clause: Clause) -> Suite {
 
         let newline_range = self.current_token_range();
@@ -3058,11 +2746,6 @@ impl<'src> Parser<'src> {
         Suite::new()
     }
 
-    /// Parses a block of statements.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at an `Indent` token.
     fn parse_block(&mut self) -> Suite {
         self.bump(TokenKind::Indent);
 
@@ -3081,16 +2764,6 @@ impl<'src> Parser<'src> {
         statements
     }
 
-    /// Parses a single parameter for the given function kind.
-    ///
-    /// Matches either the `param_no_default_star_annotation` or `param_no_default`
-    /// rule in the [Python grammar] depending on whether star annotation is allowed
-    /// or not.
-    ///
-    /// Use [`Parser::parse_parameter_with_default`] to allow parameter with default
-    /// values.
-    ///
-    /// [Python grammar]: https://docs.python.org/3/reference/grammar.html
     fn parse_parameter(
         &mut self,
         start: TextSize,
@@ -3180,14 +2853,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a parameter with an optional default expression.
-    ///
-    /// Matches the `param_maybe_default` rule in the [Python grammar].
-    ///
-    /// This method doesn't allow star annotation. Use [`Parser::parse_parameter`]
-    /// instead.
-    ///
-    /// [Python grammar]: https://docs.python.org/3/reference/grammar.html
     fn parse_parameter_with_default(
         &mut self,
         start: TextSize,
@@ -3230,9 +2895,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a parameter list for the given function kind.
-    ///
-    /// See: <https://docs.python.org/3/reference/compound_stmts.html#grammar-token-python-grammar-parameter_list>
     pub(super) fn parse_parameters(&mut self, function_kind: FunctionKind) -> ast::Parameters {
         let start = self.node_start();
 
@@ -3515,21 +3177,10 @@ impl<'src> Parser<'src> {
         parameters
     }
 
-    /// Try to parse a type parameter list. If the parser is not at the start of a
-    /// type parameter list, return `None`.
-    ///
-    /// See: <https://docs.python.org/3/reference/compound_stmts.html#type-parameter-lists>
     fn try_parse_type_params(&mut self) -> Option<ast::TypeParams> {
         self.at(TokenKind::Lsqb).then(|| self.parse_type_params())
     }
 
-    /// Parses a type parameter list.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `[` token.
-    ///
-    /// See: <https://docs.python.org/3/reference/compound_stmts.html#type-parameter-lists>
     fn parse_type_params(&mut self) -> ast::TypeParams {
         let start = self.node_start();
         self.bump(TokenKind::Lsqb);
@@ -3556,9 +3207,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a type parameter.
-    ///
-    /// See: <https://docs.python.org/3/reference/compound_stmts.html#grammar-token-python-grammar-type_param>
     fn parse_type_param(&mut self) -> ast::TypeParam {
         let start = self.node_start();
 
@@ -3735,12 +3383,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Validate that the given expression is a valid assignment target.
-    ///
-    /// If the expression is a list or tuple, then validate each element in the list.
-    /// If it's a starred expression, then validate the value of the starred expression.
-    ///
-    /// Report an error for each invalid assignment expression found.
     pub(super) fn validate_assignment_target(&mut self, expr: &Expr) {
         match expr {
             Expr::Starred(ast::ExprStarred { value, .. }) => self.validate_assignment_target(value),
@@ -3754,10 +3396,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Validate that the given expression is a valid annotated assignment target.
-    ///
-    /// Unlike [`Parser::validate_assignment_target`], starred, list and tuple
-    /// expressions aren't allowed here.
     fn validate_annotated_assignment_target(&mut self, expr: &Expr) {
         match expr {
             Expr::List(_) => self.add_error(
@@ -3777,11 +3415,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Validate that the given expression is a valid delete target.
-    ///
-    /// If the expression is a list or tuple, then validate each element in the list.
-    ///
-    /// See: <https://github.com/python/cpython/blob/d864b0094f9875c5613cbb0b7f7f3ca8f1c6b606/Parser/action_helpers.c#L1150-L1180>
     fn validate_delete_target(&mut self, expr: &Expr) {
         match expr {
             Expr::List(ast::ExprList { elts, .. }) | Expr::Tuple(ast::ExprTuple { elts, .. }) => {
@@ -3794,11 +3427,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Classify the `match` soft keyword token.
-    ///
-    /// # Panics
-    ///
-    /// If the parser isn't positioned at a `match` token.
     fn classify_match_token(&mut self) -> MatchTokenKind {
         assert_eq!(self.current_token_kind(), TokenKind::Match);
 
@@ -3911,30 +3539,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a sequence of clauses.
-    ///
-    /// The parser only continues for as long as it sees the token indicating the start of the
-    /// specific clause. Unlike [`Parser::parse_list`], this method does not perform error recovery
-    /// when the next token is not a list terminator or the start of a list element.
-    ///
-    /// The special method is necessary because Python uses indentation over explicit delimiters to
-    /// indicate the end of a clause.
-    ///
-    /// ```python
-    /// if True: ...
-    /// elif False: ...
-    /// elf x: ....
-    /// else: ...
-    /// ```
-    ///
-    /// It would be nice if the above example would recover and either skip over the `elf x: ...`
-    /// or parse it as a nested statement so that the parser recognises the `else` clause. But
-    /// Python makes this hard (without writing custom error recovery logic) because `elf x: `
-    /// could also be an annotated assignment that went wrong ;)
-    ///
-    /// For now, don't recover when parsing clause headers, but add the terminator tokens (e.g.
-    /// `Else`) to the recovery context so that expression recovery stops when it encounters an
-    /// `else` token.
     fn parse_clauses(&mut self, clause: Clause, mut parse_clause: impl FnMut(&mut Parser<'src>)) {
         let mut progress = ParserProgress::default();
 
@@ -3994,60 +3598,45 @@ impl Display for Clause {
     }
 }
 
-/// The classification of the `match` token.
-///
-/// The `match` token is a soft keyword which means, depending on the context, it can be used as a
-/// keyword or an identifier.
 #[derive(Debug, Clone, Copy)]
 enum MatchTokenKind {
-    /// The `match` token is used as a keyword.
-    ///
-    /// For example:
-    /// ```python
-    /// match foo:
-    ///     case _:
-    ///         pass
-    /// ```
+    #[doc = " The `match` token is used as a keyword."]
+    #[doc = ""]
+    #[doc = " For example:"]
+    #[doc = " ```python"]
+    #[doc = " match foo:"]
+    #[doc = "     case _:"]
+    #[doc = "         pass"]
+    #[doc = " ```"]
     Keyword,
 
-    /// The `match` token is used as an identifier.
-    ///
-    /// For example:
-    /// ```python
-    /// match.values()
-    /// match is None
-    /// ````
     Identifier,
 
-    /// The `match` token is used as either a keyword or an identifier.
-    ///
-    /// For example:
-    /// ```python
-    /// # Used as a keyword
-    /// match [x, y]:
-    ///     case [1, 2]:
-    ///         pass
-    ///
-    /// # Used as an identifier
-    /// match[x]
-    /// ```
+    #[doc = " The `match` token is used as either a keyword or an identifier."]
+    #[doc = ""]
+    #[doc = " For example:"]
+    #[doc = " ```python"]
+    #[doc = " # Used as a keyword"]
+    #[doc = " match [x, y]:"]
+    #[doc = "     case [1, 2]:"]
+    #[doc = "         pass"]
+    #[doc = ""]
+    #[doc = " # Used as an identifier"]
+    #[doc = " match[x]"]
+    #[doc = " ```"]
     KeywordOrIdentifier,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum WithItemParsingState {
-    /// Parsing the with items without any ambiguity.
     Regular,
 
-    /// Parsing the with items in a speculative mode.
     Speculative,
 }
 
 #[derive(Debug)]
 struct ParsedWithItem {
-    /// The contained with item.
     item: WithItem,
-    /// If the context expression of the item is parenthesized.
     is_parenthesized: bool,
 }
 
@@ -4077,14 +3666,9 @@ impl ElifOrElse {
     }
 }
 
-/// The kind of the except clause.
 #[derive(Debug, Copy, Clone)]
 enum ExceptClauseKind {
-    /// A normal except clause e.g., `except Exception as e: ...`.
     Normal,
-    /// An except clause with a star e.g., `except *: ...`.
-    ///
-    /// Contains the star's [`TextRange`] for error reporting.
     Star(TextRange),
 }
 
@@ -4102,8 +3686,6 @@ enum AllowStarAnnotation {
 
 #[derive(Debug, Copy, Clone)]
 enum ImportStyle {
-    /// E.g., `import foo, bar`
     Import,
-    /// E.g., `from foo import bar, baz`
     ImportFrom,
 }

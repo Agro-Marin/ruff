@@ -11,47 +11,47 @@ use crate::codes::Category;
 use crate::importer::ImportRequest;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for `math.log` calls with a redundant base.
-///
-/// ## Why is this bad?
-/// The default base of `math.log` is `e`, so specifying it explicitly is
-/// redundant.
-///
-/// Instead of passing 2 or 10 as the base, use `math.log2` or `math.log10`
-/// respectively, as these dedicated variants are typically more accurate
-/// than `math.log`.
-///
-/// ## Example
-/// ```python
-/// import math
-///
-/// math.log(4, math.e)
-/// math.log(4, 2)
-/// math.log(4, 10)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import math
-///
-/// math.log(4)
-/// math.log2(4)
-/// math.log10(4)
-/// ```
-///
-/// ## Fix safety
-/// This fix is marked unsafe when the argument is a starred expression, as this changes
-/// the call semantics and may raise runtime errors. It is also unsafe if comments are
-/// present within the call, as they will be removed. Additionally, `math.log(x, base)`
-/// and `math.log2(x)` / `math.log10(x)` may differ due to floating-point rounding, so
-/// the fix is also unsafe when making this transformation.
-///
-/// ## References
-/// - [Python documentation: `math.log`](https://docs.python.org/3/library/math.html#math.log)
-/// - [Python documentation: `math.log2`](https://docs.python.org/3/library/math.html#math.log2)
-/// - [Python documentation: `math.log10`](https://docs.python.org/3/library/math.html#math.log10)
-/// - [Python documentation: `math.e`](https://docs.python.org/3/library/math.html#math.e)
+#[doc = r#"## What it does
+Checks for `math.log` calls with a redundant base.
+
+## Why is this bad?
+The default base of `math.log` is `e`, so specifying it explicitly is
+redundant.
+
+Instead of passing 2 or 10 as the base, use `math.log2` or `math.log10`
+respectively, as these dedicated variants are typically more accurate
+than `math.log`.
+
+## Example
+```python
+import math
+
+math.log(4, math.e)
+math.log(4, 2)
+math.log(4, 10)
+```
+
+Use instead:
+```python
+import math
+
+math.log(4)
+math.log2(4)
+math.log10(4)
+```
+
+## Fix safety
+This fix is marked unsafe when the argument is a starred expression, as this changes
+the call semantics and may raise runtime errors. It is also unsafe if comments are
+present within the call, as they will be removed. Additionally, `math.log(x, base)`
+and `math.log2(x)` / `math.log10(x)` may differ due to floating-point rounding, so
+the fix is also unsafe when making this transformation.
+
+## References
+- [Python documentation: `math.log`](https://docs.python.org/3/library/math.html#math.log)
+- [Python documentation: `math.log2`](https://docs.python.org/3/library/math.html#math.log2)
+- [Python documentation: `math.log10`](https://docs.python.org/3/library/math.html#math.log10)
+- [Python documentation: `math.e`](https://docs.python.org/3/library/math.html#math.e)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.5.0", category = Category::Correctness)]
 pub(crate) struct RedundantLogBase {
@@ -76,7 +76,6 @@ impl Violation for RedundantLogBase {
     }
 }
 
-/// FURB163
 pub(crate) fn redundant_log_base(
     checker: &Checker,
     call: &ast::ExprCall,

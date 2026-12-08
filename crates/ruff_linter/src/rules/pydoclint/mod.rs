@@ -1,4 +1,3 @@
-//! Rules from [pydoclint](https://pypi.org/project/pydoclint/).
 pub(crate) mod rules;
 pub mod settings;
 

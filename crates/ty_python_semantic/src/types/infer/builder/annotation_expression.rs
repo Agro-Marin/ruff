@@ -18,11 +18,8 @@ enum PEP613Policy {
     Disallowed,
 }
 
-/// The semantic result of inferring an annotation and the type stored for its expression node.
 struct AnnotationExpressionInference<'db> {
-    /// The type and qualifiers that the annotation contributes to the declaration.
     annotation_ty: DeclaredType<'db>,
-    /// The type exposed for the annotation expression itself, including to IDE features.
     expression_ty: Type<'db>,
 }
 
@@ -42,9 +39,7 @@ impl<'db> AnnotationExpressionInference<'db> {
     }
 }
 
-/// Annotation expressions.
 impl<'db> TypeInferenceBuilder<'db, '_> {
-    /// Infer the type of an annotation expression with the given [`DeferredExpressionState`].
     pub(super) fn infer_annotation_expression(
         &mut self,
         annotation: &ast::Expr,
@@ -53,8 +48,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         self.infer_annotation_expression_inner(annotation, deferred_state, PEP613Policy::Disallowed)
     }
 
-    /// Infer the type of an annotation expression with the given [`DeferredExpressionState`],
-    /// allowing a PEP 613 `typing.TypeAlias` annotation.
     pub(super) fn infer_annotation_expression_allow_pep_613(
         &mut self,
         annotation: &ast::Expr,
@@ -91,9 +84,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         annotation_ty
     }
 
-    /// Implementation of [`infer_annotation_expression`].
-    ///
-    /// [`infer_annotation_expression`]: TypeInferenceBuilder::infer_annotation_expression
     fn infer_annotation_expression_impl(
         &mut self,
         annotation: &ast::Expr,
@@ -356,7 +346,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         annotation_ty
     }
 
-    /// Infer the type of a string annotation expression.
     fn infer_string_annotation_expression(
         &mut self,
         string: &ast::ExprStringLiteral,

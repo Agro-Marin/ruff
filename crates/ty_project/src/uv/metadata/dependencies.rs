@@ -242,7 +242,6 @@ impl UvMetadata {
     }
 }
 
-/// Why uv's dependency metadata cannot be used for the selected Python environment.
 #[derive(Debug, Clone, PartialEq, Eq, Error, get_size2::GetSize)]
 pub(crate) enum DependencyMetadataError {
     #[error("resolution node `{0}` is missing")]

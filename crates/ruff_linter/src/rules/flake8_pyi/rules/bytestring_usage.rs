@@ -7,27 +7,27 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for uses of `typing.ByteString` or `collections.abc.ByteString`.
-///
-/// ## Why is this bad?
-/// `ByteString` has been deprecated since Python 3.9 and will be removed in
-/// Python 3.17. The Python documentation recommends using either
-/// `collections.abc.Buffer` (or the `typing_extensions` backport
-/// on Python <3.12) or a union like `bytes | bytearray | memoryview` instead.
-///
-/// ## Example
-/// ```python
-/// from typing import ByteString
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from collections.abc import Buffer
-/// ```
-///
-/// ## References
-/// - [Python documentation: The `ByteString` type](https://docs.python.org/3/library/typing.html#typing.ByteString)
+#[doc = r#"## What it does
+Checks for uses of `typing.ByteString` or `collections.abc.ByteString`.
+
+## Why is this bad?
+`ByteString` has been deprecated since Python 3.9 and will be removed in
+Python 3.17. The Python documentation recommends using either
+`collections.abc.Buffer` (or the `typing_extensions` backport
+on Python <3.12) or a union like `bytes | bytearray | memoryview` instead.
+
+## Example
+```python
+from typing import ByteString
+```
+
+Use instead:
+```python
+from collections.abc import Buffer
+```
+
+## References
+- [Python documentation: The `ByteString` type](https://docs.python.org/3/library/typing.html#typing.ByteString)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.6.0", category = Category::Suspicious)]
 pub(crate) struct ByteStringUsage {
@@ -59,7 +59,6 @@ impl std::fmt::Display for ByteStringOrigin {
     }
 }
 
-/// PYI057
 pub(crate) fn bytestring_attribute(checker: &Checker, attribute: &Expr) {
     let semantic = checker.semantic();
     if !semantic
@@ -80,7 +79,6 @@ pub(crate) fn bytestring_attribute(checker: &Checker, attribute: &Expr) {
     diagnostic.add_primary_tag(ruff_db::diagnostic::DiagnosticTag::Deprecated);
 }
 
-/// PYI057
 pub(crate) fn bytestring_import(checker: &Checker, import_from: &ast::StmtImportFrom) {
     let ast::StmtImportFrom { names, module, .. } = import_from;
 

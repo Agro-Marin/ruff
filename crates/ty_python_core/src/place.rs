@@ -13,16 +13,16 @@ use smallvec::SmallVec;
 use std::hash::{Hash, Hasher};
 use std::iter::FusedIterator;
 
-/// Return the expressions whose existing bindings a match pattern can narrow.
-///
-/// In addition to the subject itself, matching an attribute or subscript can narrow its base.
-/// For example, this match can narrow both `value.kind` and `value`:
-///
-/// ```python
-/// match value.kind:
-///     case "ready":
-///         ...
-/// ```
+#[doc = " Return the expressions whose existing bindings a match pattern can narrow."]
+#[doc = ""]
+#[doc = " In addition to the subject itself, matching an attribute or subscript can narrow its base."]
+#[doc = " For example, this match can narrow both `value.kind` and `value`:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " match value.kind:"]
+#[doc = "     case \"ready\":"]
+#[doc = "         ..."]
+#[doc = " ```"]
 pub(crate) fn match_subject_place_expressions(subject: &ast::Expr) -> SmallVec<[&ast::Expr; 2]> {
     let mut expressions: SmallVec<[&ast::Expr; 2]> = SmallVec::new();
     expressions.push(subject);
@@ -34,32 +34,18 @@ pub(crate) fn match_subject_place_expressions(subject: &ast::Expr) -> SmallVec<[
     expressions
 }
 
-/// An expression that can be the target of a `Definition`.
 #[derive(Eq, PartialEq, Debug, get_size2::GetSize)]
 pub enum PlaceExpr {
-    /// A simple symbol, e.g. `x`.
     Symbol(Symbol),
 
-    /// A member expression, e.g. `x.y.z[0]`.
     Member(Member),
 }
 
 impl PlaceExpr {
-    /// Create a new `PlaceExpr` from a name.
-    ///
-    /// This always returns a `PlaceExpr::Symbol` with empty flags and `name`.
     pub fn from_expr_name(name: &ast::ExprName) -> Self {
         PlaceExpr::Symbol(Symbol::new(name.id.clone()))
     }
 
-    /// Tries to create a `PlaceExpr` from an expression.
-    ///
-    /// Returns `None` if the expression is not a valid place expression and `Some` otherwise.
-    ///
-    /// Valid expressions are:
-    /// * name: `x`
-    /// * attribute: `x.y`
-    /// * subscripts with integer or string literals: `x[0]`, `x['key']`
     pub fn try_from_expr<'e>(expr: impl Into<ast::ExprRef<'e>>) -> Option<Self> {
         let expr = expr.into();
 
@@ -78,9 +64,6 @@ impl PlaceExpr {
         MemberExprBuilder::visit_expr(expr).and_then(Self::try_from_member_expr)
     }
 
-    /// Tries to create a `PlaceExpr` from a member expression.
-    ///
-    /// Returns `None` if the expression is not a valid place expression and `Some` otherwise.
     pub(super) fn try_from_member_expr(builder: MemberExprBuilder) -> Option<Self> {
         let member_expression = MemberExpr::try_from_builder(builder)?;
         Some(Self::Member(Member::new(member_expression)))
@@ -96,9 +79,6 @@ impl std::fmt::Display for PlaceExpr {
     }
 }
 
-/// Reference to a place expression, which can be a symbol or a member expression.
-///
-/// Needed so that we can iterate over all places without cloning them.
 #[derive(Eq, PartialEq, Debug, Copy, Clone)]
 pub enum PlaceExprRef<'a> {
     Symbol(&'a Symbol),
@@ -106,7 +86,6 @@ pub enum PlaceExprRef<'a> {
 }
 
 impl<'a> PlaceExprRef<'a> {
-    /// Returns `Some` if the reference is a `Symbol`, otherwise `None`.
     pub const fn as_symbol(self) -> Option<&'a Symbol> {
         if let PlaceExprRef::Symbol(symbol) = self {
             Some(symbol)
@@ -115,7 +94,6 @@ impl<'a> PlaceExprRef<'a> {
         }
     }
 
-    /// Returns `true` if the reference is a `Symbol`, otherwise `false`.
     pub const fn is_symbol(self) -> bool {
         matches!(self, PlaceExprRef::Symbol(_))
     }
@@ -172,7 +150,6 @@ impl std::fmt::Display for PlaceExprRef<'_> {
     }
 }
 
-/// ID that uniquely identifies a place inside a [`Scope`](super::FileScopeId).
 #[derive(
     Debug, Copy, Clone, Eq, PartialEq, Ord, PartialOrd, Hash, get_size2::GetSize, salsa::SalsaValue,
 )]
@@ -211,9 +188,6 @@ impl Hash for PlaceTable {
 }
 
 impl PlaceTable {
-    /// Iterate over the "root" expressions of the place (e.g. `x.y.z`, `x.y`, `x` for `x.y.z[0]`).
-    ///
-    /// Note, this iterator may skip some parents if they are not defined in the current scope.
     pub fn parents<'a>(&'a self, place_expr: impl Into<PlaceExprRef<'a>>) -> ParentPlaceIter<'a> {
         match place_expr.into() {
             PlaceExprRef::Symbol(_) => ParentPlaceIter::for_symbol(),
@@ -223,18 +197,14 @@ impl PlaceTable {
         }
     }
 
-    /// Iterator over all symbols in this scope.
     pub fn symbols(&self) -> std::slice::Iter<'_, Symbol> {
         self.symbols.iter()
     }
 
-    /// Iterator over all members in this scope.
     pub fn members(&self) -> std::slice::Iter<'_, Member> {
         self.members.iter()
     }
 
-    /// Receiver attributes that this scope can define. A read of `self.value` alone
-    /// does not establish `value` as an implicit attribute.
     pub fn defined_instance_attribute_names(&self) -> impl Iterator<Item = &str> {
         self.members
             .iter()
@@ -242,7 +212,6 @@ impl PlaceTable {
             .filter_map(Member::as_instance_attribute)
     }
 
-    /// Receiver attributes declared in this scope, such as `self.value: int`.
     pub fn declared_instance_attributes(&self) -> impl Iterator<Item = (ScopedMemberId, &str)> {
         self.members.iter().enumerate().filter_map(|(id, member)| {
             if !member.is_declared() {
@@ -255,37 +224,24 @@ impl PlaceTable {
         })
     }
 
-    /// Looks up a symbol by its ID and returns a reference to it.
-    ///
-    /// ## Panics
-    /// If the symbol ID is not found in the table.
     #[track_caller]
     pub fn symbol(&self, id: ScopedSymbolId) -> &Symbol {
         self.symbols.symbol(id)
     }
 
-    /// Looks up a symbol by its name and returns a reference to it, if it exists.
-    ///
-    /// This should only be used in diagnostics and tests.
     pub fn symbol_by_name(&self, name: &str) -> Option<&Symbol> {
         self.symbols.symbol_id(name).map(|id| self.symbol(id))
     }
 
-    /// Looks up a member by its ID and returns a reference to it.
-    ///
-    /// ## Panics
-    /// If the member ID is not found in the table.
     #[track_caller]
     pub fn member(&self, id: ScopedMemberId) -> &Member {
         self.members.member(id)
     }
 
-    /// Returns the [`ScopedSymbolId`] of the place named `name`.
     pub fn symbol_id(&self, name: &str) -> Option<ScopedSymbolId> {
         self.symbols.symbol_id(name)
     }
 
-    /// Returns the [`ScopedPlaceId`] of the place expression.
     pub fn place_id<'e>(&self, place_expr: impl Into<PlaceExprRef<'e>>) -> Option<ScopedPlaceId> {
         let place_expr = place_expr.into();
 
@@ -297,10 +253,6 @@ impl PlaceTable {
         }
     }
 
-    /// Returns the place expression for the given place ID.
-    ///
-    /// ## Panics
-    /// If the place ID is not found in the table.
     #[track_caller]
     pub fn place(&self, place_id: impl Into<ScopedPlaceId>) -> PlaceExprRef<'_> {
         match place_id.into() {
@@ -324,7 +276,6 @@ pub struct PlaceTableBuilder {
 }
 
 impl PlaceTableBuilder {
-    /// Looks up a place ID by its expression.
     pub(crate) fn place_id(&self, expression: PlaceExprRef) -> Option<ScopedPlaceId> {
         match expression {
             PlaceExprRef::Symbol(symbol) => self.symbols.symbol_id(symbol.name()).map(Into::into),
@@ -607,10 +558,6 @@ impl Iterator for ParentPlaceIter<'_> {
 
 impl FusedIterator for ParentPlaceIter<'_> {}
 
-/// Builder for computing the conservative set of places that could possibly be narrowed.
-///
-/// This mirrors the structure of `NarrowingConstraintsBuilder` but only computes which places
-/// *could* be narrowed, without performing type inference to determine the actual constraints.
 pub(crate) struct PossiblyNarrowedPlacesBuilder<'db, 'a> {
     db: &'db dyn Db,
     places: &'a PlaceTableBuilder,
@@ -621,12 +568,10 @@ impl<'db, 'a> PossiblyNarrowedPlacesBuilder<'db, 'a> {
         Self { db, places }
     }
 
-    /// Compute possibly narrowed places for an expression predicate.
     pub(crate) fn expression(self, expr: &ast::Expr) -> PossiblyNarrowedPlaces {
         self.expression_node(expr)
     }
 
-    /// Compute possibly narrowed places for a pattern predicate.
     pub(crate) fn pattern(
         self,
         pattern: PatternPredicate<'db>,
@@ -664,7 +609,6 @@ impl<'db, 'a> PossiblyNarrowedPlacesBuilder<'db, 'a> {
         }
     }
 
-    /// Simple expressions that directly narrow a single place.
     fn simple_expr(&self, expr: &ast::Expr) -> PossiblyNarrowedPlaces {
         let mut places = PossiblyNarrowedPlaces::default();
         if let Some(place_expr) = PlaceExpr::try_from_expr(expr) {
@@ -675,8 +619,6 @@ impl<'db, 'a> PossiblyNarrowedPlacesBuilder<'db, 'a> {
         places
     }
 
-    /// Compare expressions can narrow places on either side of the comparison,
-    /// and can also narrow subscript bases (for `TypedDict` and tuple narrowing).
     fn expr_compare(&self, expr_compare: &ast::ExprCompare) -> PossiblyNarrowedPlaces {
         let mut places = PossiblyNarrowedPlaces::default();
 
@@ -709,8 +651,6 @@ impl<'db, 'a> PossiblyNarrowedPlacesBuilder<'db, 'a> {
         places
     }
 
-    /// Call expressions can narrow their first argument (isinstance, issubclass, hasattr, len)
-    /// or narrow based on TypeGuard/TypeIs return types.
     fn expr_call(&self, expr_call: &ast::ExprCall) -> PossiblyNarrowedPlaces {
         let mut places = PossiblyNarrowedPlaces::default();
 
@@ -744,7 +684,6 @@ impl<'db, 'a> PossiblyNarrowedPlacesBuilder<'db, 'a> {
         places
     }
 
-    /// Boolean operations combine places from all sub-expressions.
     fn expr_bool_op(&self, bool_op: &ast::ExprBoolOp) -> PossiblyNarrowedPlaces {
         let mut places = PossiblyNarrowedPlaces::default();
         for value in &bool_op.values {
@@ -760,7 +699,6 @@ impl<'db, 'a> PossiblyNarrowedPlacesBuilder<'db, 'a> {
         places
     }
 
-    /// Helper to add a potential narrowing target expression to the set.
     fn add_narrowing_target(&self, expr: &ast::Expr, places: &mut PossiblyNarrowedPlaces) {
         if let Some(place_expr) = PlaceExpr::try_from_expr(expr)
             && let Some(place) = self.places.place_id((&place_expr).into())
@@ -788,7 +726,6 @@ impl<'db, 'a> PossiblyNarrowedPlacesBuilder<'db, 'a> {
         }
     }
 
-    /// Pattern predicates narrow the match subject.
     fn pattern_kind(
         &self,
         subject: Expression<'db>,

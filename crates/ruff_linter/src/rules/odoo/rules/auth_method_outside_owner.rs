@@ -9,17 +9,17 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::odoo::helpers::{def_start, in_addon, is_test_path};
 
-/// ## What it does
-/// Checks for an `_auth_method_<scheme>` method, a new `auth=` scheme on
-/// `ir.http`, outside `base` and `integration`.
-///
-/// ## Why is this bad?
-/// An identity is a scheme on a receiver row, not a method on `ir.http`: the
-/// check belongs in the subject's `_is_inbound_request_authentic` (or a
-/// resolution's verifier) behind `auth="receiver"`, and a bearer link to a record
-/// is an `access.link` behind `auth="link"`. `base` owns `user`, `none`,
-/// `public`, `bearer` and `link`; `integration` owns `receiver`. An override of an
-/// owned scheme, such as website's `public`, keeps the scheme and is not reported.
+#[doc = r#"## What it does
+Checks for an `_auth_method_<scheme>` method, a new `auth=` scheme on
+`ir.http`, outside `base` and `integration`.
+
+## Why is this bad?
+An identity is a scheme on a receiver row, not a method on `ir.http`: the
+check belongs in the subject's `_is_inbound_request_authentic` (or a
+resolution's verifier) behind `auth="receiver"`, and a bearer link to a record
+is an `access.link` behind `auth="link"`. `base` owns `user`, `none`,
+`public`, `bearer` and `link`; `integration` owns `receiver`. An override of an
+owned scheme, such as website's `public`, keeps the scheme and is not reported."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Security)]
 pub(crate) struct AuthMethodOutsideOwner {
@@ -41,7 +41,6 @@ impl Violation for AuthMethodOutsideOwner {
 const OWNED_METHODS: &[&str] = &["user", "none", "public", "bearer", "link", "receiver"];
 const OWNER_MODULES: &[&str] = &["base", "integration", "test_auth_custom"];
 
-/// The module of a path: the directory after its first `addons` directory.
 fn module_of(path: &Path) -> Option<String> {
     let mut components = path.components();
     components
@@ -51,7 +50,6 @@ fn module_of(path: &Path) -> Option<String> {
         .map(|component| component.as_os_str().to_string_lossy().into_owned())
 }
 
-/// E8531
 pub(crate) fn auth_method_outside_owner(checker: &Checker, function: &ast::StmtFunctionDef) {
     let path = checker.path();
     if !in_addon(path) || is_test_path(path) {

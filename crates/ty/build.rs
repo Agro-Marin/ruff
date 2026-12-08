@@ -27,7 +27,6 @@ fn main() {
     println!("cargo::rustc-env=RUST_HOST_TARGET={target}");
 }
 
-/// Retrieve the version from the `dist-workspace.toml` file and set `TY_VERSION`.
 fn version_info(workspace_root: &Path) {
     let dist_file = workspace_root.join("dist-workspace.toml");
     if !dist_file.exists() {
@@ -52,7 +51,6 @@ fn version_info(workspace_root: &Path) {
     }
 }
 
-/// Retrieve commit information from the Git repository.
 fn commit_info(git_dir: &Path, workspace_root: &Path, is_ruff: bool) {
     if let Some(git_head_path) = git_head(git_dir) {
         println!("cargo:rerun-if-changed={}", git_head_path.display());
@@ -125,7 +123,6 @@ fn git_head(git_dir: &Path) -> Option<PathBuf> {
     Some(worktree_path.join("HEAD"))
 }
 
-/// Watch the loose or packed Git reference for the current branch.
 fn watch_git_ref(git_head_path: &Path, git_ref: &str) {
     let Some(worktree_git_dir) = git_head_path.parent() else {
         return;

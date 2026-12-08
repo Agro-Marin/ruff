@@ -9,8 +9,6 @@ use ruff_text_size::{Ranged, TextSize};
 use ty_python_core::ProgramFile;
 use ty_python_semantic::{FixtureNameSource, SemanticModel, fixture_exposures_for_definition};
 
-/// Find all references to a symbol at the given position.
-/// Search for references across all files in the project.
 pub fn find_references(
     db: &dyn Db,
     file: ProgramFile<'_>,
@@ -35,20 +33,6 @@ pub fn find_references(
     references(db, file, &goto_target, mode)
 }
 
-/// Returns a target for the explicit fixture name at `offset`.
-/// Quotes, prefixes, and token boundaries select the name's contents.
-///
-/// This makes it so that an offset within `"public_name"` in the decorator
-/// below will target the test parameter:
-///
-/// ```python
-/// import pytest
-///
-/// @pytest.fixture(name="public_name")
-/// def implementation(): ...
-///
-/// def test_use(public_name): ...
-/// ```
 fn explicit_fixture_name_at_offset<'db>(
     model: &SemanticModel<'db>,
     module: &ParsedModuleRef,

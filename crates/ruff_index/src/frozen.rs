@@ -3,7 +3,6 @@ use std::fmt::{Debug, Formatter};
 use std::marker::PhantomData;
 use std::ops::{Deref, DerefMut};
 
-/// A structurally immutable sequence of `T` indexed by `I`.
 #[derive(Clone, PartialEq, Eq, Hash, get_size2::GetSize)]
 pub struct FrozenIndexVec<I, T> {
     raw: Box<[T]>,

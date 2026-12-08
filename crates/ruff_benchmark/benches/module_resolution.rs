@@ -1,6 +1,3 @@
-//! Measures a batch of cold module queries on a fresh database as the number of extra search paths
-//! grows. Queries within the batch share lower-level resolver caches.
-
 use std::hint::black_box;
 
 use divan::{Bencher, bench};

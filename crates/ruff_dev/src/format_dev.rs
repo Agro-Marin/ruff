@@ -46,7 +46,6 @@ fn parse_cli(dirs: &[PathBuf]) -> anyhow::Result<(FormatArguments, ConfigArgumen
     Ok((cli, config_arguments))
 }
 
-/// Find the [`RootSettings`] to use for formatting.
 fn root_settings_for_formatting(
     cli: &FormatArguments,
     config_arguments: &ConfigArguments,
@@ -60,7 +59,6 @@ fn root_settings_for_formatting(
     Ok(root_settings)
 }
 
-/// Find files that ruff would check so we can format them. Adapted from `ruff`.
 fn ruff_check_paths<'a>(
     root_settings: &'a RootSettings,
     cli: &FormatArguments,
@@ -70,37 +68,11 @@ fn ruff_check_paths<'a>(
     Ok((paths, resolver))
 }
 
-/// Collects statistics over the formatted files to compute the Jaccard index or the similarity
-/// index.
-///
-/// If we define `B` as the black formatted input and `R` as the ruff formatted output, then
-/// * `B∩R`: Unchanged lines, neutral in the diff
-/// * `B\R`: Black only lines, minus in the diff
-/// * `R\B`: Ruff only lines, plus in the diff
-///
-/// The [Jaccard index](https://en.wikipedia.org/wiki/Jaccard_index) can be defined as
-/// ```text
-/// J(B, R) = |B∩R| / (|B\R| + |R\B| + |B∩R|)
-/// ```
-/// which you can read as number unchanged lines in the diff divided by all lines in the diff. If
-/// the input is not black formatted, this only becomes a measure for the changes made to the
-/// codebase during the initial formatting.
-///
-/// Another measure is the similarity index, the percentage of unchanged lines. We compute it as
-/// ```text
-/// Sim(B, R) = |B∩R| / (|B\R| + |B∩R|)
-/// ```
-/// which you can alternatively read as all lines in the input
 #[derive(Default, Debug, Copy, Clone)]
 pub(crate) struct Statistics {
-    /// The size of `A\B`, the number of lines only in the input, which we assume to be black
-    /// formatted
     black_input: u32,
-    /// The size of `B\A`, the number of lines only in the formatted output
     ruff_output: u32,
-    /// The number of matching identical lines
     intersection: u32,
-    /// Files that have differences
     files_with_differences: u32,
 }
 
@@ -132,7 +104,6 @@ impl Statistics {
         }
     }
 
-    /// We currently prefer the similarity index, but i'd like to keep this around
     #[expect(clippy::cast_precision_loss, unused)]
     pub(crate) fn jaccard_index(&self) -> f32 {
         self.intersection as f32 / (self.black_input + self.ruff_output + self.intersection) as f32
@@ -163,60 +134,60 @@ impl AddAssign<Statistics> for Statistics {
     }
 }
 
-/// Control the verbosity of the output
+#[doc = " Control the verbosity of the output"]
 #[derive(Copy, Clone, PartialEq, Eq, clap::ValueEnum, Default)]
 pub(crate) enum Format {
-    /// Filenames only
+    #[doc = " Filenames only"]
     Minimal,
-    /// Filenames and reduced diff
+    #[doc = " Filenames and reduced diff"]
     #[default]
     Default,
-    /// Full diff and invalid code
+    #[doc = " Full diff and invalid code"]
     Full,
 }
 
 #[expect(clippy::struct_excessive_bools)]
 #[derive(clap::Args)]
 pub(crate) struct Args {
-    /// Like `ruff check`'s files. See `--multi-project` if you want to format an ecosystem
-    /// checkout.
+    #[doc = " Like `ruff check`'s files. See `--multi-project` if you want to format an ecosystem"]
+    #[doc = " checkout."]
     pub(crate) files: Vec<PathBuf>,
-    /// Check stability
-    ///
-    /// We want to ensure that once formatted content stays the same when formatted again, which is
-    /// known as formatter stability or formatter idempotency, and that the formatter prints
-    /// syntactically valid code. As our test cases cover only a limited amount of code, this allows
-    /// checking entire repositories.
+    #[doc = " Check stability"]
+    #[doc = ""]
+    #[doc = " We want to ensure that once formatted content stays the same when formatted again, which is"]
+    #[doc = " known as formatter stability or formatter idempotency, and that the formatter prints"]
+    #[doc = " syntactically valid code. As our test cases cover only a limited amount of code, this allows"]
+    #[doc = " checking entire repositories."]
     #[arg(long)]
     pub(crate) stability_check: bool,
-    /// Format the files. Without this flag, the python files are not modified
+    #[doc = " Format the files. Without this flag, the python files are not modified"]
     #[arg(long)]
     pub(crate) write: bool,
 
     #[arg(long)]
     pub(crate) preview: bool,
 
-    /// Control the verbosity of the output
+    #[doc = " Control the verbosity of the output"]
     #[arg(long, default_value_t, value_enum)]
     pub(crate) format: Format,
-    /// Print only the first error and exit, `-x` is same as pytest
+    #[doc = " Print only the first error and exit, `-x` is same as pytest"]
     #[arg(long, short = 'x')]
     pub(crate) exit_first_error: bool,
-    /// Checks each project inside a directory, useful e.g. if you want to check all of the
-    /// ecosystem checkouts.
+    #[doc = " Checks each project inside a directory, useful e.g. if you want to check all of the"]
+    #[doc = " ecosystem checkouts."]
     #[arg(long)]
     pub(crate) multi_project: bool,
-    /// Write all errors to this file in addition to stdout. Only used in multi-project mode.
+    #[doc = " Write all errors to this file in addition to stdout. Only used in multi-project mode."]
     #[arg(long)]
     pub(crate) error_file: Option<PathBuf>,
-    /// Write all log messages (same as cli) to this file
+    #[doc = " Write all log messages (same as cli) to this file"]
     #[arg(long)]
     pub(crate) log_file: Option<PathBuf>,
-    /// Write a markdown table with the similarity indices to this file
+    #[doc = " Write a markdown table with the similarity indices to this file"]
     #[arg(long)]
     pub(crate) stats_file: Option<PathBuf>,
-    /// Assert that there are exactly this many input files with errors. This catches regressions
-    /// (or improvements) in the parser.
+    #[doc = " Assert that there are exactly this many input files with errors. This catches regressions"]
+    #[doc = " (or improvements) in the parser."]
     #[arg(long)]
     pub(crate) files_with_errors: Option<u32>,
     #[clap(flatten)]
@@ -308,7 +279,6 @@ fn setup_logging(log_level_args: &LogLevelArgs, log_file: Option<&Path>) -> io::
     Ok(())
 }
 
-/// Checks a directory of projects
 fn format_dev_multi_project(
     args: &Args,
     mut error_file: Option<BufWriter<File>>,
@@ -533,7 +503,6 @@ fn format_dev_project(
     })
 }
 
-/// Error handling in between walkdir and `format_dev_file`.
 fn format_dir_entry(
     resolved_file: Result<ResolvedFile, ignore::Error>,
     stability_check: bool,
@@ -581,8 +550,6 @@ fn format_dir_entry(
     Ok((result, path))
 }
 
-/// A compact diff that only shows a header and changes, but nothing unchanged. This makes viewing
-/// multiple errors easier.
 fn diff_show_only_changes(
     writer: &mut Formatter,
     formatted: &str,
@@ -624,7 +591,6 @@ impl CheckRepoResult {
         }
     }
 
-    /// Count the actual errors excluding invalid input files and io errors
     fn error_count(&self) -> usize {
         self.diagnostics
             .iter()
@@ -746,34 +712,25 @@ Formatted twice:
 
 #[derive(Debug)]
 enum CheckFileError {
-    /// First and second pass of the formatter are different
     Unstable {
         formatted: String,
         reformatted: String,
     },
-    /// The input file was already invalid (not a bug)
     SyntaxErrorInInput(ParseError),
-    /// The formatter introduced a syntax error
     SyntaxErrorInOutput {
         formatted: String,
         error: ParseError,
     },
-    /// The formatter failed (bug)
     FormatError(FormatError),
-    /// The printer failed (bug)
     PrintError(PrintError),
-    /// Failed to read the file, this sometimes happens e.g. with strange filenames (not a bug)
     IoError(io::Error),
-    /// From `catch_unwind`
     Panic { message: String },
 
-    /// Formatting a file took too long
     #[cfg(not(debug_assertions))]
     Slow(Duration),
 }
 
 impl CheckFileError {
-    /// Returns `false` if this is a formatter bug or `true` is if it is something outside of ruff
     fn is_success(&self) -> bool {
         match self {
             CheckFileError::SyntaxErrorInInput(_) | CheckFileError::IoError(_) => true,
@@ -890,8 +847,6 @@ impl Default for BlackOptions {
 }
 
 impl BlackOptions {
-    /// TODO(konstin): For the real version, fix printing of error chains and remove the path
-    /// argument
     fn from_toml(toml: &str, path: &Path) -> anyhow::Result<Self> {
         let pyproject_toml: PyprojectToml = toml::from_str(toml).map_err(|e| {
             format_err!(

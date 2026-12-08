@@ -10,35 +10,35 @@ use crate::{Edit, Fix, FixAvailability, Violation};
 
 use crate::rules::refurb::helpers::generate_method_call;
 
-/// ## What it does
-/// Checks for `del` statements that delete the entire slice of a list.
-///
-/// ## Why is this bad?
-/// It is faster and more succinct to remove all items via the `clear()`
-/// method.
-///
-/// ## Known problems
-/// This rule is prone to false negatives due to type inference limitations,
-/// as it will only detect lists that are instantiated as literals or annotated
-/// with a type annotation.
-///
-/// ## Example
-/// ```python
-/// nums = [1, 2, 3]
-///
-/// del nums[:]
-/// ```
-///
-/// Use instead:
-/// ```python
-/// nums = [1, 2, 3]
-///
-/// nums.clear()
-/// ```
-///
-/// ## References
-/// - [Python documentation: Mutable Sequence Types](https://docs.python.org/3/library/stdtypes.html#typesseq-mutable)
-/// - [Python documentation: `list.clear()`](https://docs.python.org/3/library/stdtypes.html#sequence.clear)
+#[doc = r#"## What it does
+Checks for `del` statements that delete the entire slice of a list.
+
+## Why is this bad?
+It is faster and more succinct to remove all items via the `clear()`
+method.
+
+## Known problems
+This rule is prone to false negatives due to type inference limitations,
+as it will only detect lists that are instantiated as literals or annotated
+with a type annotation.
+
+## Example
+```python
+nums = [1, 2, 3]
+
+del nums[:]
+```
+
+Use instead:
+```python
+nums = [1, 2, 3]
+
+nums.clear()
+```
+
+## References
+- [Python documentation: Mutable Sequence Types](https://docs.python.org/3/library/stdtypes.html#typesseq-mutable)
+- [Python documentation: `list.clear()`](https://docs.python.org/3/library/stdtypes.html#sequence.clear)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.0.287", category = Category::Complexity)]
 pub(crate) struct DeleteFullSlice;
@@ -56,7 +56,6 @@ impl Violation for DeleteFullSlice {
     }
 }
 
-/// FURB131
 pub(crate) fn delete_full_slice(checker: &Checker, delete: &ast::StmtDelete) {
     for target in &delete.targets {
         let Some(name) = match_full_slice(target, checker.semantic()) else {
@@ -76,7 +75,6 @@ pub(crate) fn delete_full_slice(checker: &Checker, delete: &ast::StmtDelete) {
     }
 }
 
-/// Match `del expr[:]` where `expr` is a list.
 fn match_full_slice<'a>(expr: &'a Expr, semantic: &SemanticModel) -> Option<&'a ast::ExprName> {
     let subscript = expr.as_subscript_expr()?;
 

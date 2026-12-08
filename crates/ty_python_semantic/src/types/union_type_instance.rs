@@ -8,9 +8,6 @@ use super::{
 };
 use crate::{Db, FxOrderSet, Program, ProgramEnvironment};
 
-/// The type of a single Python union object, which can be used as a value or as an annotation.
-/// For example, `bool | int` retains both classes as runtime operands and denotes `int` as an
-/// annotation.
 #[salsa::interned(debug, constructor=new_internal, heap_size=ruff_memory_usage::heap_size)]
 pub struct UnionTypeInstance<'db> {
     #[returns(ref)]
@@ -19,30 +16,18 @@ pub struct UnionTypeInstance<'db> {
 
 impl get_size2::GetSize for UnionTypeInstance<'_> {}
 
-/// How a runtime union represents the type it denotes.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 pub enum RuntimeUnion<'db> {
-    /// A union built with `|` that stores its operands and computes its denoted type on demand.
-    /// In `(A | B) | C`, the outer union can reuse `A | B` without first normalizing it.
     Pep604(Box<[UnionOperand<'db>]>),
-    /// A union with a known denoted type and, when available, its original runtime operands.
-    /// ty infers the arguments of `typing.Union[A, B]` and `typing.Optional[A]` as type expressions.
-    /// Specializing a union can change its denoted type while preserving the operands used by
-    /// `isinstance`.
     Evaluated {
         values: Option<Box<[Type<'db>]>>,
         ty: Type<'db>,
     },
 }
 
-/// An operand of a runtime `|` union.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 pub enum UnionOperand<'db> {
-    /// An existing union object used as an operand, such as `A | B` in `(A | B) | C`.
     Nested(UnionTypeInstance<'db>),
-    /// An individual operand with its value type and the result of interpreting it as a type
-    /// expression. For example, `T` in `Alias = T | int` retains its binding to `Alias` when
-    /// another union uses `Alias` as an operand.
     Leaf {
         value: Type<'db>,
         ty: Result<Type<'db>, Box<InvalidTypeExpressionError<'db>>>,
@@ -69,7 +54,6 @@ impl<'db> UnionOperand<'db> {
     }
 }
 
-/// Returns the runtime union operand for `value`, replacing `None` with the `NoneType` class.
 fn normalize_none_operand<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -82,10 +66,6 @@ fn normalize_none_operand<'db>(
     }
 }
 
-/// Returns whether ty treats two generic aliases as the same operand of a runtime union.
-///
-/// We approximate runtime equality with type equivalence, so `list[int | str]` matches
-/// `list[str | int]`.
 fn same_generic_operand<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -132,8 +112,6 @@ impl<'db> UnionTypeInstance<'db> {
         Self::new_internal(db, RuntimeUnion::Pep604(Box::new(operands))).into_type()
     }
 
-    /// Returns the type this union denotes, or the first error from interpreting an operand
-    /// as a type expression.
     pub(super) fn union_type(
         self,
         db: &'db dyn Db,
@@ -145,9 +123,6 @@ impl<'db> UnionTypeInstance<'db> {
         }
     }
 
-    /// Flattens a `|` union for value comparisons, retaining the first occurrence of each exact
-    /// operand. Operands with different type variable bindings remain distinct. Evaluated unions
-    /// keep their stored representation.
     #[salsa::tracked(returns(copy), heap_size=ruff_memory_usage::heap_size)]
     fn canonical_value(self, db: &'db dyn Db) -> Self {
         let RuntimeUnion::Pep604(operands) = self.kind(db) else {
@@ -157,8 +132,6 @@ impl<'db> UnionTypeInstance<'db> {
         Self::new_internal(db, RuntimeUnion::Pep604(unique.into_iter().collect()))
     }
 
-    /// Returns whether ty can treat the two unions as the same value in type relations.
-    /// The comparison accounts for the order of distinct operands and the types the unions denote.
     pub(super) fn same_value(
         self,
         db: &'db dyn Db,
@@ -195,7 +168,6 @@ impl<'db> UnionTypeInstance<'db> {
             && left.union_type(db, env) == right.union_type(db, env)
     }
 
-    /// Returns whether the operands prove that the unions must be distinct runtime objects.
     pub(super) fn is_disjoint_from(
         self,
         db: &'db dyn Db,
@@ -227,10 +199,6 @@ impl<'db> UnionTypeInstance<'db> {
         classes(other).is_some_and(|right| left != right)
     }
 
-    /// Yields the operands of a `|` union from left to right, flattening nested `|` unions.
-    /// An evaluated union stays a single operand because its stored type may have been specialized.
-    ///
-    /// Visiting each shared union once avoids exponential work when assignments reuse a prefix.
     fn leaves(
         db: &'db dyn Db,
         operands: &'db [UnionOperand<'db>],
@@ -292,7 +260,6 @@ impl<'db> UnionTypeInstance<'db> {
         }
     }
 
-    /// Returns the types of this union's immediate operand values, if they were recorded.
     fn value_operands(
         self,
         db: &'db dyn Db,
@@ -362,10 +329,6 @@ impl<'db> UnionTypeInstance<'db> {
         Self::new_internal(db, RuntimeUnion::Evaluated { values, ty: mapped })
     }
 
-    /// Yields the operand types used for runtime checks such as `isinstance`.
-    /// Recorded operands appear in first-occurrence order, counting equivalent specializations
-    /// of the same class once. For `typing.Union[…]`, only the denoted type is available, so we
-    /// recover class objects from its members where possible.
     pub(crate) fn value_expression_types(
         self,
         db: &'db dyn Db,

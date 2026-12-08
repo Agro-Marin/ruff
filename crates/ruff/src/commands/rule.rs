@@ -98,7 +98,6 @@ fn format_rule_text(rule: Rule) -> String {
     output
 }
 
-/// Explain a `Rule` to the user.
 pub(crate) fn rule(rule: Rule, format: HelpFormat) -> Result<()> {
     let mut stdout = BufWriter::new(io::stdout().lock());
     match format {
@@ -112,7 +111,6 @@ pub(crate) fn rule(rule: Rule, format: HelpFormat) -> Result<()> {
     Ok(())
 }
 
-/// Explain all rules to the user.
 pub(crate) fn rules(format: HelpFormat) -> Result<()> {
     let mut stdout = BufWriter::new(io::stdout().lock());
     match format {
@@ -134,11 +132,6 @@ pub(crate) fn rules(format: HelpFormat) -> Result<()> {
     Ok(())
 }
 
-/// The location of the rule's implementation in the Ruff source tree, relative to the repository
-/// root.
-///
-/// For most rules this will point to the `#[derive(ViolationMetadata)]` line above the rule's
-/// struct.
 #[derive(Serialize)]
 struct SourceLocation {
     file: &'static str,

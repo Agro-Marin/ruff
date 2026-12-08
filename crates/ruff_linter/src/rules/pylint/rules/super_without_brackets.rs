@@ -8,53 +8,53 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Detects attempts to use `super` without parentheses.
-///
-/// ## Why is this bad?
-/// The [`super()` callable](https://docs.python.org/3/library/functions.html#super)
-/// can be used inside method definitions to create a proxy object that
-/// delegates attribute access to a superclass of the current class. Attempting
-/// to access attributes on `super` itself, however, instead of the object
-/// returned by a call to `super()`, will raise `AttributeError`.
-///
-/// ## Example
-/// ```python
-/// class Animal:
-///     @staticmethod
-///     def speak():
-///         return "This animal says something."
-///
-///
-/// class Dog(Animal):
-///     @staticmethod
-///     def speak():
-///         original_speak = super.speak()  # ERROR: `super.speak()`
-///         return f"{original_speak} But as a dog, it barks!"
-/// ```
-///
-/// Use instead:
-/// ```python
-/// class Animal:
-///     @staticmethod
-///     def speak():
-///         return "This animal says something."
-///
-///
-/// class Dog(Animal):
-///     @staticmethod
-///     def speak():
-///         original_speak = super().speak()  # Correct: `super().speak()`
-///         return f"{original_speak} But as a dog, it barks!"
-/// ```
-///
-/// ## Options
-///
-/// This rule applies to regular, static, and class methods. You can customize how Ruff categorizes
-/// methods with the following options:
-///
-/// - `lint.pep8-naming.classmethod-decorators`
-/// - `lint.pep8-naming.staticmethod-decorators`
+#[doc = r#"## What it does
+Detects attempts to use `super` without parentheses.
+
+## Why is this bad?
+The [`super()` callable](https://docs.python.org/3/library/functions.html#super)
+can be used inside method definitions to create a proxy object that
+delegates attribute access to a superclass of the current class. Attempting
+to access attributes on `super` itself, however, instead of the object
+returned by a call to `super()`, will raise `AttributeError`.
+
+## Example
+```python
+class Animal:
+    @staticmethod
+    def speak():
+        return "This animal says something."
+
+
+class Dog(Animal):
+    @staticmethod
+    def speak():
+        original_speak = super.speak()  # ERROR: `super.speak()`
+        return f"{original_speak} But as a dog, it barks!"
+```
+
+Use instead:
+```python
+class Animal:
+    @staticmethod
+    def speak():
+        return "This animal says something."
+
+
+class Dog(Animal):
+    @staticmethod
+    def speak():
+        original_speak = super().speak()  # Correct: `super().speak()`
+        return f"{original_speak} But as a dog, it barks!"
+```
+
+## Options
+
+This rule applies to regular, static, and class methods. You can customize how Ruff categorizes
+methods with the following options:
+
+- `lint.pep8-naming.classmethod-decorators`
+- `lint.pep8-naming.staticmethod-decorators`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.5.0", category = Category::Correctness)]
 pub(crate) struct SuperWithoutBrackets;
@@ -70,7 +70,6 @@ impl AlwaysFixableViolation for SuperWithoutBrackets {
     }
 }
 
-/// PLW0245
 pub(crate) fn super_without_brackets(checker: &Checker, func: &Expr) {
     let Expr::Attribute(ast::ExprAttribute { value, .. }) = func else {
         return;

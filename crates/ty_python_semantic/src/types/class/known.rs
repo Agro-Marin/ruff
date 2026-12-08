@@ -23,12 +23,6 @@ use std::{
 use ty_module_resolver::{ImportingFile, KnownModule, file_to_module};
 use ty_python_core::{SemanticIndex, Truthiness, scope::NodeWithScopeKind};
 
-/// Non-exhaustive enumeration of known classes (e.g. `builtins.int`, `typing.Any`, ...) to allow
-/// for easier syntax when interacting with very common classes.
-///
-/// Feel free to expand this enum if you ever find yourself using the same class in multiple
-/// places.
-/// Note: good candidates are any classes in `[ty_module_resolver::module::KnownModule]`
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, get_size2::GetSize)]
 #[cfg_attr(test, derive(strum_macros::EnumIter))]
 pub enum KnownClass {
@@ -131,7 +125,6 @@ pub enum KnownClass {
     Template,
     Path,
     FunctoolsPartial,
-    /// The standard-library `unittest.case.TestCase` class.
     UnittestTestCase,
     ConstraintSet,
     ConstraintSetSolution,
@@ -155,10 +148,6 @@ pub enum KnownClass {
 }
 
 impl KnownClass {
-    /// Return whether this class is known to have `type` as its runtime metaclass.
-    ///
-    /// Built-in and extension types can inherit from collection ABCs only in their stubs. Those
-    /// bases must not give the runtime class an inferred protocol metaclass.
     pub(super) fn has_known_type_metaclass(self, python_version: PythonVersion) -> bool {
         match self {
             Self::Bool
@@ -292,11 +281,6 @@ impl KnownClass {
         matches!(self, Self::SpecialForm)
     }
 
-    /// Determine whether instances of this class are always truthy, always falsy,
-    /// or have an ambiguous truthiness.
-    ///
-    /// Returns `None` for `KnownClass::Tuple`, since the truthiness of a tuple
-    /// depends on its spec.
     pub(crate) const fn bool(self) -> Option<Truthiness> {
         match self {
             Self::EllipsisType
@@ -424,8 +408,6 @@ impl KnownClass {
         }
     }
 
-    /// Return `true` if this class is a subclass of `enum.Enum` *and* has enum members, i.e.
-    /// if it is an "actual" enum, not `enum.Enum` itself or a similar custom enum class.
     pub(crate) const fn is_enum_subclass_with_members(self) -> bool {
         match self {
             KnownClass::Bool
@@ -549,7 +531,6 @@ impl KnownClass {
         }
     }
 
-    /// Return `true` if this class is a (true) subclass of `typing.TypedDict`.
     pub(crate) const fn is_typed_dict_subclass(self) -> bool {
         match self {
             KnownClass::Bool
@@ -796,18 +777,6 @@ impl KnownClass {
         }
     }
 
-    /// Return `true` if this class is a protocol class.
-    ///
-    /// In an ideal world, perhaps we wouldn't hardcode this knowledge here;
-    /// instead, we'd just look at the bases for these classes, as we do for
-    /// all other classes. However, the special casing here helps us out in
-    /// two important ways:
-    ///
-    /// 1. It helps us avoid Salsa cycles when creating types such as "instance of `str`"
-    ///    and "instance of `sys._version_info`". These types are constructed very early
-    ///    on, but it causes problems if we attempt to infer the types of their bases
-    ///    too soon.
-    /// 2. It's probably more performant.
     pub(crate) const fn is_protocol(self) -> bool {
         match self {
             Self::Hashable
@@ -932,11 +901,6 @@ impl KnownClass {
         }
     }
 
-    /// Return `true` if this class is a typeshed fallback class which is used to provide attributes and
-    /// methods for another type (e.g. `NamedTupleFallback` for actual `NamedTuple`s). These fallback
-    /// classes need special treatment in some places. For example, implicit usages of `Self` should not
-    /// be eagerly replaced with the fallback class itself. Instead, `Self` should eventually be treated
-    /// as referring to the destination type (e.g. the actual `NamedTuple`).
     pub(crate) const fn is_fallback_class(self) -> bool {
         match self {
             KnownClass::Bool
@@ -1199,11 +1163,6 @@ impl KnownClass {
         })
     }
 
-    /// Look up a [`KnownClass`] in its canonical module and return a [`Type`] representing all
-    /// possible instances of the class. If this class is generic, this will use the default
-    /// specialization.
-    ///
-    /// If the class cannot be found, a debug-level log message will be emitted stating this.
     #[track_caller]
     pub fn to_instance<'db>(self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Type<'db> {
         debug_assert_ne!(
@@ -1237,8 +1196,6 @@ impl KnownClass {
         known_class_to_instance(db, KnownClassArgument::new(db, self, env.program(db)))
     }
 
-    /// Similar to [`KnownClass::to_instance`], but returns the Unknown-specialization where each type
-    /// parameter is specialized to `Unknown`.
     #[track_caller]
     pub(crate) fn to_instance_unknown<'db>(
         self,
@@ -1255,11 +1212,6 @@ impl KnownClass {
             .unwrap_or_else(Type::unknown)
     }
 
-    /// Look up a generic [`KnownClass`] in its canonical module and return a [`Type`] representing a
-    /// specialization of that class.
-    ///
-    /// If the class cannot be found, or if you provide a specialization with the wrong number of
-    /// types, a debug-level log message will be emitted stating this.
     pub(crate) fn to_specialized_class_type<'t, 'db, T>(
         self,
         db: &'db dyn Db,
@@ -1312,11 +1264,6 @@ impl KnownClass {
         ))
     }
 
-    /// Look up a [`KnownClass`] in its canonical module and return a [`Type`] representing all
-    /// possible instances of the generic class with a specialization.
-    ///
-    /// If the class cannot be found, or if you provide a specialization with the wrong number of
-    /// types, a debug-level log message will be emitted stating this.
     #[track_caller]
     pub(crate) fn to_specialized_instance<'t, 'db, T>(
         self,
@@ -1338,9 +1285,6 @@ impl KnownClass {
             .unwrap_or_else(Type::unknown)
     }
 
-    /// Look up a [`KnownClass`] in its canonical module.
-    ///
-    /// Lookup errors are logged when the cached query executes.
     fn lookup_class_literal<'db>(
         self,
         db: &'db dyn Db,
@@ -1401,10 +1345,6 @@ impl KnownClass {
         known_class_to_class_literal(db, KnownClassArgument::new(db, self, env.program(db)))
     }
 
-    /// Look up a [`KnownClass`] in its canonical module and return a [`Type`] representing that
-    /// class literal.
-    ///
-    /// If the class cannot be found, a debug-level log message will be emitted stating this.
     pub(crate) fn try_to_class_literal<'db>(
         self,
         db: &'db dyn Db,
@@ -1422,10 +1362,6 @@ impl KnownClass {
         }
     }
 
-    /// Look up a [`KnownClass`] in its canonical module and return a [`Type`] representing that
-    /// class literal.
-    ///
-    /// If the class cannot be found, a debug-level log message will be emitted stating this.
     pub(crate) fn to_class_literal<'db>(
         self,
         db: &'db dyn Db,
@@ -1436,10 +1372,6 @@ impl KnownClass {
             .unwrap_or_else(Type::unknown)
     }
 
-    /// Look up a [`KnownClass`] in its canonical module and return a [`Type`] representing that class
-    /// and all possible subclasses of the class.
-    ///
-    /// If the class cannot be found, a debug-level log message will be emitted stating this.
     pub fn to_subclass_of<'db>(self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Type<'db> {
         self.to_class_literal(db, env)
             .to_class_type(db)
@@ -1458,8 +1390,6 @@ impl KnownClass {
             .unwrap_or_else(SubclassOfType::subclass_of_unknown)
     }
 
-    /// Return `true` if this symbol can be resolved to a class definition `class` in its canonical
-    /// module, *and* `class` is a subclass of `other`.
     pub(crate) fn is_subclass_of<'db>(
         self,
         db: &'db dyn Db,
@@ -1480,7 +1410,6 @@ impl KnownClass {
         ConstraintSet::from_bool(constraints, self.is_subclass_of(db, env, other))
     }
 
-    /// Return the module in which we should look up the definition for this class
     fn canonical_module(self, python_version: PythonVersion) -> KnownModule {
         match self {
             Self::Bool
@@ -1625,9 +1554,6 @@ impl KnownClass {
         }
     }
 
-    /// Is this class a singleton class?
-    ///
-    /// A singleton class is a class where it is known that only one instance can ever exist at runtime.
     pub(crate) const fn is_singleton(self) -> bool {
         match self {
             Self::NoneType
@@ -1879,7 +1805,6 @@ impl KnownClass {
             .find(|&candidate| candidate.check_module(python_version, module))
     }
 
-    /// Return `true` if the module of `self` matches `module`
     fn check_module(self, python_version: PythonVersion, module: KnownModule) -> bool {
         match self {
             Self::Bool
@@ -2014,8 +1939,6 @@ impl KnownClass {
         }
     }
 
-    /// Evaluate a call to this known class, emit any diagnostics that are necessary
-    /// as a result of the call, and return the type that results from the call.
     pub(crate) fn check_call<'db>(
         self,
         context: &InferContext<'db, '_>,
@@ -2156,18 +2079,13 @@ struct KnownClassArgument {
     program: Program<'db>,
 }
 
-/// Enumeration of ways in which looking up a [`KnownClass`] in its canonical module could fail.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) enum KnownClassLookupError<'db> {
-    /// There is no symbol by that name in the expected module.
     ClassNotFound { third_party: bool },
-    /// There is a symbol by that name in the expected module, but it's not a class.
     SymbolNotAClass {
         found_type: Type<'db>,
         third_party: bool,
     },
-    /// There is a symbol by that name in the expected module, and it's a class definition, but it's
-    /// possibly unbound.
     ClassPossiblyUnbound {
         class_literal: StaticClassLiteral<'db>,
         third_party: bool,

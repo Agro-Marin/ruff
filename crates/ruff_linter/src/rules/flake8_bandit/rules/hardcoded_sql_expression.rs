@@ -26,25 +26,25 @@ static SQL_REGEX: LazyLock<Regex> = LazyLock::new(|| {
     .unwrap()
 });
 
-/// ## What it does
-/// Checks for strings that resemble SQL statements involved in some form
-/// string building operation.
-///
-/// ## Why is this bad?
-/// SQL injection is a common attack vector for web applications. Directly
-/// interpolating user input into SQL statements should always be avoided.
-/// Instead, favor parameterized queries, in which the SQL statement is
-/// provided separately from its parameters, as supported by `psycopg3`
-/// and other database drivers and ORMs.
-///
-/// ## Example
-/// ```python
-/// query = "DELETE FROM foo WHERE id = '%s'" % identifier
-/// ```
-///
-/// ## References
-/// - [B608: Test for SQL injection](https://bandit.readthedocs.io/en/latest/plugins/b608_hardcoded_sql_expressions.html)
-/// - [psycopg3: Server-side binding](https://www.psycopg.org/psycopg3/docs/basic/from_pg2.html#server-side-binding)
+#[doc = r#"## What it does
+Checks for strings that resemble SQL statements involved in some form
+string building operation.
+
+## Why is this bad?
+SQL injection is a common attack vector for web applications. Directly
+interpolating user input into SQL statements should always be avoided.
+Instead, favor parameterized queries, in which the SQL statement is
+provided separately from its parameters, as supported by `psycopg3`
+and other database drivers and ORMs.
+
+## Example
+```python
+query = "DELETE FROM foo WHERE id = '%s'" % identifier
+```
+
+## References
+- [B608: Test for SQL injection](https://bandit.readthedocs.io/en/latest/plugins/b608_hardcoded_sql_expressions.html)
+- [psycopg3: Server-side binding](https://www.psycopg.org/psycopg3/docs/basic/from_pg2.html#server-side-binding)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.245", category = Category::Security)]
 pub(crate) struct HardcodedSQLExpression;
@@ -56,7 +56,6 @@ impl Violation for HardcodedSQLExpression {
     }
 }
 
-/// S608
 pub(crate) fn hardcoded_sql_expression(checker: &Checker, expr: &Expr) {
     let content = match expr {
         Expr::BinOp(ast::ExprBinOp {
@@ -115,16 +114,6 @@ pub(crate) fn hardcoded_sql_expression(checker: &Checker, expr: &Expr) {
     }
 }
 
-/// Concatenates the contents of an f-string, without the prefix and quotes,
-/// and escapes any special characters.
-///
-/// ## Example
-///
-/// ```python
-/// "foo" f"bar {x}" "baz"
-/// ```
-///
-/// becomes `foobar {x}baz`.
 fn concatenated_f_string(expr: &ast::ExprFString, locator: &Locator) -> String {
     expr.value
         .iter()
@@ -132,8 +121,6 @@ fn concatenated_f_string(expr: &ast::ExprFString, locator: &Locator) -> String {
         .collect()
 }
 
-/// Returns `Some(true)` if an expression appears to be an explicit string concatenation,
-/// `Some(false)` if it's _not_ an explicit concatenation, and `None` if it's ambiguous.
 fn is_explicit_concatenation(expr: &Expr) -> Option<bool> {
     match expr {
         Expr::BinOp(ast::ExprBinOp { left, right, .. }) => {

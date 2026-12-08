@@ -6,10 +6,6 @@ use ruff_python_stdlib::sys::is_known_standard_library;
 
 use crate::checkers::ast::Checker;
 
-/// Returns `true` if the given qualified name is a known type.
-///
-/// A known type is either a builtin type, any object from the standard library,
-/// or a type from the `typing_extensions` module.
 fn is_known_type(qualified_name: &QualifiedName, version: ast::PythonVersion) -> bool {
     match qualified_name.segments() {
         ["" | "typing_extensions", ..] => true,
@@ -18,8 +14,6 @@ fn is_known_type(qualified_name: &QualifiedName, version: ast::PythonVersion) ->
     }
 }
 
-/// Returns an iterator over the expressions in a slice. If the slice is not a
-/// tuple, the iterator will only yield the slice.
 fn resolve_slice_value(slice: &Expr) -> impl Iterator<Item = &Expr> {
     match slice {
         Expr::Tuple(tuple) => Left(tuple.iter()),
@@ -29,43 +23,28 @@ fn resolve_slice_value(slice: &Expr) -> impl Iterator<Item = &Expr> {
 
 #[derive(Debug)]
 enum TypingTarget<'a> {
-    /// Literal `None` type.
     None,
 
-    /// A `typing.Any` type.
     Any,
 
-    /// Literal `object` type.
     Object,
 
-    /// Forward reference to a type e.g., `"List[str]"`.
     ForwardReference(&'a Expr),
 
-    /// A `typing.Union` type e.g., `Union[int, str]`.
     Union(Option<&'a Expr>),
 
-    /// A PEP 604 union type e.g., `int | str`.
     PEP604Union(&'a Expr, &'a Expr),
 
-    /// A `typing.Literal` type e.g., `Literal[1, 2, 3]`.
     Literal(Option<&'a Expr>),
 
-    /// A `typing.Optional` type e.g., `Optional[int]`.
     Optional(Option<&'a Expr>),
 
-    /// A `typing.Annotated` type e.g., `Annotated[int, ...]`.
     Annotated(Option<&'a Expr>),
 
-    /// The `typing.Hashable` type.
     Hashable,
 
-    /// Special type used to represent an unknown type (and not a typing target)
-    /// which could be a type alias.
     Unknown,
 
-    /// Special type used to represent a known type (and not a typing target).
-    /// A known type is either a builtin type, any object from the standard
-    /// library, or a type from the `typing_extensions` module.
     Known,
 }
 
@@ -152,7 +131,6 @@ impl<'a> TypingTarget<'a> {
         }
     }
 
-    /// Check if the [`TypingTarget`] explicitly allows `None`.
     fn contains_none(&self, checker: &Checker, version: ast::PythonVersion) -> bool {
         match self {
             TypingTarget::None
@@ -194,7 +172,6 @@ impl<'a> TypingTarget<'a> {
         }
     }
 
-    /// Check if the [`TypingTarget`] explicitly allows `Any`.
     fn contains_any(&self, checker: &Checker, version: ast::PythonVersion) -> bool {
         match self {
             TypingTarget::Any => true,
@@ -228,13 +205,6 @@ impl<'a> TypingTarget<'a> {
     }
 }
 
-/// Check if the given annotation [`Expr`] explicitly allows `None`.
-///
-/// This function will return `None` if the annotation explicitly allows `None`
-/// otherwise it will return the annotation itself. If it's a `Annotated` type,
-/// then the inner type will be checked.
-///
-/// This function assumes that the annotation is a valid typing annotation expression.
 pub(crate) fn type_hint_explicitly_allows_none<'a>(
     annotation: &'a Expr,
     checker: &'a Checker,
@@ -254,9 +224,6 @@ pub(crate) fn type_hint_explicitly_allows_none<'a>(
     }
 }
 
-/// Check if the given annotation [`Expr`] resolves to `Any`.
-///
-/// This function assumes that the annotation is a valid typing annotation expression.
 pub(crate) fn type_hint_resolves_to_any(
     annotation: &Expr,
     checker: &Checker,

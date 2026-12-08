@@ -11,62 +11,62 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for `datetime.fromisoformat()` calls
-/// where the only argument is an inline replacement
-/// of `Z` with a zero offset timezone.
-///
-/// ## Why is this bad?
-/// On Python 3.11 and later, `datetime.fromisoformat()` can handle most [ISO 8601][iso-8601]
-/// formats including ones affixed with `Z`, so such an operation is unnecessary.
-///
-/// More information on unsupported formats
-/// can be found in [the official documentation][fromisoformat].
-///
-/// ## Example
-///
-/// ```python
-/// from datetime import datetime
-///
-///
-/// date = "2025-01-01T00:00:00Z"
-///
-/// datetime.fromisoformat(date.replace("Z", "+00:00"))
-/// datetime.fromisoformat(date[:-1] + "-00")
-/// datetime.fromisoformat(date.strip("Z", "-0000"))
-/// datetime.fromisoformat(date.rstrip("Z", "-00:00"))
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// from datetime import datetime
-///
-///
-/// date = "2025-01-01T00:00:00Z"
-///
-/// datetime.fromisoformat(date)
-/// ```
-///
-/// ## Fix safety
-/// The fix is always marked as unsafe,
-/// as it might change the program's behaviour.
-///
-/// For example, working code might become non-working:
-///
-/// ```python
-/// d = "Z2025-01-01T00:00:00Z"  # Note the leading `Z`
-///
-/// datetime.fromisoformat(d.strip("Z") + "+00:00")  # Fine
-/// datetime.fromisoformat(d)  # Runtime error
-/// ```
-///
-/// ## References
-/// * [What’s New In Python 3.11 &sect; `datetime`](https://docs.python.org/3/whatsnew/3.11.html#datetime)
-/// * [`fromisoformat`](https://docs.python.org/3/library/datetime.html#datetime.date.fromisoformat)
-///
-/// [iso-8601]: https://www.iso.org/obp/ui/#iso:std:iso:8601
-/// [fromisoformat]: https://docs.python.org/3/library/datetime.html#datetime.date.fromisoformat
+#[doc = r#"## What it does
+Checks for `datetime.fromisoformat()` calls
+where the only argument is an inline replacement
+of `Z` with a zero offset timezone.
+
+## Why is this bad?
+On Python 3.11 and later, `datetime.fromisoformat()` can handle most [ISO 8601][iso-8601]
+formats including ones affixed with `Z`, so such an operation is unnecessary.
+
+More information on unsupported formats
+can be found in [the official documentation][fromisoformat].
+
+## Example
+
+```python
+from datetime import datetime
+
+
+date = "2025-01-01T00:00:00Z"
+
+datetime.fromisoformat(date.replace("Z", "+00:00"))
+datetime.fromisoformat(date[:-1] + "-00")
+datetime.fromisoformat(date.strip("Z", "-0000"))
+datetime.fromisoformat(date.rstrip("Z", "-00:00"))
+```
+
+Use instead:
+
+```python
+from datetime import datetime
+
+
+date = "2025-01-01T00:00:00Z"
+
+datetime.fromisoformat(date)
+```
+
+## Fix safety
+The fix is always marked as unsafe,
+as it might change the program's behaviour.
+
+For example, working code might become non-working:
+
+```python
+d = "Z2025-01-01T00:00:00Z"  # Note the leading `Z`
+
+datetime.fromisoformat(d.strip("Z") + "+00:00")  # Fine
+datetime.fromisoformat(d)  # Runtime error
+```
+
+## References
+* [What’s New In Python 3.11 &sect; `datetime`](https://docs.python.org/3/whatsnew/3.11.html#datetime)
+* [`fromisoformat`](https://docs.python.org/3/library/datetime.html#datetime.date.fromisoformat)
+
+[iso-8601]: https://www.iso.org/obp/ui/#iso:std:iso:8601
+[fromisoformat]: https://docs.python.org/3/library/datetime.html#datetime.date.fromisoformat"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.12.0", category = Category::Complexity)]
 pub(crate) struct FromisoformatReplaceZ;
@@ -82,7 +82,6 @@ impl AlwaysFixableViolation for FromisoformatReplaceZ {
     }
 }
 
-/// FURB162
 pub(crate) fn fromisoformat_replace_z(checker: &Checker, call: &ExprCall) {
     if checker.target_version() < PythonVersion::PY311 {
         return;
@@ -130,13 +129,9 @@ fn func_is_fromisoformat(func: &Expr, semantic: &SemanticModel) -> bool {
     semantic.matches_qualified_name(func, &["datetime", "datetime", "fromisoformat"])
 }
 
-/// A `datetime.replace` call that replaces the timezone with a zero offset.
 struct ReplaceTimeZone<'a> {
-    /// The date expression
     date: &'a Expr,
-    /// The `date` expression's parent.
     parent: &'a Expr,
-    /// The zero offset string literal
     zero_offset: &'a ExprStringLiteral,
 }
 
@@ -149,7 +144,6 @@ impl<'a> ReplaceTimeZone<'a> {
         }
     }
 
-    /// Returns `Some` if the call expression is a call to `str.replace` and matches `date.replace("Z", "+00:00")`
     fn from_call(call: &'a ExprCall) -> Option<Self> {
         let arguments = &call.arguments;
 
@@ -178,8 +172,6 @@ impl<'a> ReplaceTimeZone<'a> {
         })
     }
 
-    /// Returns `Some` for binary expressions matching `date[:-1] + "-00"` or
-    /// `date.strip("Z") + "+00"`
     fn from_bin_op(bin_op: &'a ExprBinOp) -> Option<Self> {
         let ExprBinOp {
             left, op, right, ..
@@ -203,9 +195,6 @@ impl<'a> ReplaceTimeZone<'a> {
     }
 }
 
-/// Returns `Some` if `call` is a call to `date.strip("Z")`.
-///
-/// It returns the value of the `date` argument and its parent.
 fn strip_z_date(call: &ExprCall) -> Option<(&Expr, &Expr)> {
     let ExprCall {
         func, arguments, ..
@@ -234,7 +223,6 @@ fn strip_z_date(call: &ExprCall) -> Option<(&Expr, &Expr)> {
     Some((value, func))
 }
 
-/// Returns `Some` if this is a subscript with the form `date[:-1] + "-00"`.
 fn slice_minus_1_date(subscript: &ExprSubscript) -> Option<&Expr> {
     let ExprSubscript { value, slice, .. } = subscript;
     let slice = slice.as_slice_expr()?;

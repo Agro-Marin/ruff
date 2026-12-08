@@ -6,9 +6,9 @@ mod priv_in_pub {
     pub trait Sealed {}
 }
 
-/// Primitives with a textual length that can be passed to [`TextSize::of`].
+#[doc = " Primitives with a textual length that can be passed to [`TextSize::of`]."]
 pub trait TextLen: Copy + Sealed {
-    /// The textual length of this primitive.
+    #[doc = " The textual length of this primitive."]
     fn text_len(self) -> TextSize;
 }
 
@@ -37,17 +37,17 @@ impl TextLen for char {
     }
 }
 
-/// A ranged item in the source text.
+#[doc = " A ranged item in the source text."]
 pub trait Ranged {
-    /// The range of this item in the source text.
+    #[doc = " The range of this item in the source text."]
     fn range(&self) -> TextRange;
 
-    /// The start offset of this item in the source text.
+    #[doc = " The start offset of this item in the source text."]
     fn start(&self) -> TextSize {
         self.range().start()
     }
 
-    /// The end offset of this item in the source text.
+    #[doc = " The end offset of this item in the source text."]
     fn end(&self) -> TextSize {
         self.range().end()
     }
@@ -77,16 +77,16 @@ where
     }
 }
 
-/// A slice of the source text.
+#[doc = " A slice of the source text."]
 pub trait TextSlice: Sealed {
-    /// Returns the slice of the text within the given `range`.
-    ///
-    /// ## Note
-    ///
-    /// This is the same as `&self[range]` if `self` is a `str` and `range` a `TextRange`.
-    ///
-    /// ## Panics
-    /// If the range is out of bounds.
+    #[doc = " Returns the slice of the text within the given `range`."]
+    #[doc = ""]
+    #[doc = " ## Note"]
+    #[doc = ""]
+    #[doc = " This is the same as `&self[range]` if `self` is a `str` and `range` a `TextRange`."]
+    #[doc = ""]
+    #[doc = " ## Panics"]
+    #[doc = " If the range is out of bounds."]
     fn slice(&self, range: impl Ranged) -> &str;
 }
 

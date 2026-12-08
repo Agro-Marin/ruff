@@ -13,7 +13,6 @@ use crate::path::SearchPath;
 use crate::resolve;
 use crate::{Db, ModuleResolveMode, ResolverEnvironment};
 
-/// Representation of a Python module.
 #[derive(Clone, Copy, Eq, Hash, PartialEq, salsa::Supertype, salsa::SalsaValue)]
 pub enum Module<'db> {
     File(FileModule<'db>),
@@ -53,7 +52,6 @@ impl<'db> Module<'db> {
         Self::Namespace(NamespacePackage::new(db, resolver_environment, name))
     }
 
-    /// The resolver environment used to resolve this module.
     pub(crate) fn resolver_environment(self, db: &'db dyn Database) -> ResolverEnvironment<'db> {
         match self {
             Module::File(module) => module.resolver_environment(db),
@@ -61,7 +59,6 @@ impl<'db> Module<'db> {
         }
     }
 
-    /// The absolute name of the module (e.g. `foo.bar`)
     pub fn name(self, db: &'db dyn Database) -> &'db ModuleName {
         match self {
             Module::File(module) => module.name(db),
@@ -69,9 +66,6 @@ impl<'db> Module<'db> {
         }
     }
 
-    /// The file to the source code that defines this module
-    ///
-    /// This is `None` for namespace packages.
     pub fn file(self, db: &'db dyn Database) -> Option<File> {
         match self {
             Module::File(module) => Some(module.file(db)),
@@ -79,12 +73,10 @@ impl<'db> Module<'db> {
         }
     }
 
-    /// The Python version used to resolve this module.
     pub fn python_version(self, db: &'db dyn Database) -> PythonVersion {
         self.resolver_environment(db).python_version(db)
     }
 
-    /// Is this a module that we special-case somehow? If so, which one?
     pub fn known(self, db: &'db dyn Database) -> Option<KnownModule> {
         match self {
             Module::File(module) => module.known(db),
@@ -92,15 +84,10 @@ impl<'db> Module<'db> {
         }
     }
 
-    /// Does this module represent the given known module?
     pub fn is_known(self, db: &'db dyn Database, known_module: KnownModule) -> bool {
         self.known(db) == Some(known_module)
     }
 
-    /// The search path from which the module was resolved.
-    ///
-    /// It is guaranteed that if `None` is returned, then this is a namespace
-    /// package. Otherwise, this is a regular package or file module.
     pub fn search_path(self, db: &'db dyn Database) -> Option<&'db SearchPath> {
         match self {
             Module::File(module) => Some(module.search_path(db)),
@@ -108,10 +95,6 @@ impl<'db> Module<'db> {
         }
     }
 
-    /// Returns whether this module resolves to a bundled typing-only stub.
-    ///
-    /// A project or installed module with the same name may still exist on a
-    /// lower-priority search path and be available at runtime.
     pub fn is_bundled_typing_stub(self, db: &'db dyn Database) -> bool {
         self.search_path(db)
             .is_some_and(SearchPath::is_standard_library)
@@ -121,7 +104,6 @@ impl<'db> Module<'db> {
             )
     }
 
-    /// Returns whether this module is a known typing helper with no runtime implementation.
     pub fn is_known_stub_only(self, db: &'db dyn Database) -> bool {
         self.search_path(db)
             .is_some_and(SearchPath::is_standard_library)
@@ -131,7 +113,6 @@ impl<'db> Module<'db> {
             )
     }
 
-    /// Determine whether this module is a single-file module or a package
     pub fn kind(self, db: &'db dyn Database) -> ModuleKind {
         match self {
             Module::File(module) => module.kind(db),
@@ -139,11 +120,6 @@ impl<'db> Module<'db> {
         }
     }
 
-    /// Returns the package's local directories in search order for the requested resolution mode.
-    ///
-    /// Returns `None` for a single-file module, a vendored module (whose package directories are
-    /// not available on the local file system), or when configured search paths select a different
-    /// module in this mode.
     pub fn package_directories(
         self,
         db: &'db dyn Db,
@@ -152,12 +128,6 @@ impl<'db> Module<'db> {
         resolve::package_directories(db, self, mode)
     }
 
-    /// Returns resolved immediate submodules, including portions of namespace packages.
-    ///
-    /// Names are discovered only in directories whose path below their search root contains no
-    /// directory symlinks. Directory aliases can be returned as submodules, but their contents are
-    /// not enumerated through those paths. Other directories may still supply their descendants.
-    /// Search roots, module files, and package initializers may themselves be symlinks.
     pub fn all_submodules(self, db: &'db dyn Db) -> &'db [Module<'db>] {
         &resolve::list_submodules(db, self).modules
     }
@@ -178,7 +148,6 @@ impl std::fmt::Debug for Module<'_> {
     }
 }
 
-/// A module that resolves to a file (`lib.py` or `package/__init__.py`).
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 pub struct FileModule<'db> {
     #[returns(ref)]
@@ -195,10 +164,6 @@ pub struct FileModule<'db> {
     pub(super) known: Option<KnownModule>,
 }
 
-/// A namespace package.
-///
-/// Namespace packages are special because there are
-/// multiple possible paths and they have no corresponding code file.
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 pub struct NamespacePackage<'db> {
     #[returns(copy)]
@@ -209,10 +174,8 @@ pub struct NamespacePackage<'db> {
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, get_size2::GetSize)]
 pub enum ModuleKind {
-    /// A single-file module (e.g. `foo.py` or `foo.pyi`)
     Module,
 
-    /// A python package (`foo/__init__.py` or `foo/__init__.pyi`)
     Package,
 }
 
@@ -225,7 +188,6 @@ impl ModuleKind {
     }
 }
 
-/// Enumeration of modules in which types with dedicated semantic behavior are located.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, strum_macros::EnumString, get_size2::GetSize)]
 #[cfg_attr(test, derive(strum_macros::EnumIter))]
 #[strum(serialize_all = "snake_case")]
@@ -265,7 +227,6 @@ pub enum KnownModule {
     TyExtensionsPydantic,
     #[strum(serialize = "importlib")]
     ImportLib,
-    /// The standard-library `unittest.case` module.
     #[strum(serialize = "unittest.case")]
     UnittestCase,
     #[strum(serialize = "unittest.mock")]
@@ -374,7 +335,6 @@ impl KnownModule {
         is_expected_search_path.then_some(known_module)
     }
 
-    /// Return `true` if this module is provided by a supported third-party package.
     pub const fn is_third_party(self) -> bool {
         match self {
             Self::DjangoDbModelsBase

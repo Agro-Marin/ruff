@@ -12,53 +12,40 @@ use crate::db::Db;
 use crate::resolve::file_to_module;
 use crate::{ResolverEnvironment, ResolverFile};
 
-/// A module name, e.g. `foo.bar`.
-///
-/// Always normalized to the absolute form (never a relative module name, i.e., never `.foo`).
 #[derive(Clone, Debug, Eq, PartialEq, Hash, PartialOrd, Ord, get_size2::GetSize)]
 pub struct ModuleName(compact_str::CompactString);
 
 impl ModuleName {
-    /// Creates a new module name for `name`. Returns `Some` if `name` is a valid, absolute
-    /// module name and `None` otherwise.
-    ///
-    /// The module name is invalid if:
-    ///
-    /// * The name is empty
-    /// * The name is relative
-    /// * The name ends with a `.`
-    /// * The name contains a sequence of multiple dots
-    /// * A component of a name (the part between two dots) isn't a valid python identifier.
     #[inline]
     #[must_use]
     pub fn new(name: &str) -> Option<Self> {
         Self::is_valid_name(name).then(|| Self(CompactString::from(name)))
     }
 
-    /// Creates a new module name for `name` where `name` is a static string.
-    /// Returns `Some` if `name` is a valid, absolute module name and `None` otherwise.
-    ///
-    /// The module name is invalid if:
-    ///
-    /// * The name is empty
-    /// * The name is relative
-    /// * The name ends with a `.`
-    /// * The name contains a sequence of multiple dots
-    /// * A component of a name (the part between two dots) isn't a valid python identifier.
-    ///
-    /// ## Examples
-    ///
-    /// ```
-    /// use ty_module_resolver::ModuleName;
-    ///
-    /// assert_eq!(ModuleName::new_static("foo.bar").as_deref(), Some("foo.bar"));
-    /// assert_eq!(ModuleName::new_static(""), None);
-    /// assert_eq!(ModuleName::new_static("..foo"), None);
-    /// assert_eq!(ModuleName::new_static(".foo"), None);
-    /// assert_eq!(ModuleName::new_static("foo."), None);
-    /// assert_eq!(ModuleName::new_static("foo..bar"), None);
-    /// assert_eq!(ModuleName::new_static("2000"), None);
-    /// ```
+    #[doc = " Creates a new module name for `name` where `name` is a static string."]
+    #[doc = " Returns `Some` if `name` is a valid, absolute module name and `None` otherwise."]
+    #[doc = ""]
+    #[doc = " The module name is invalid if:"]
+    #[doc = ""]
+    #[doc = " * The name is empty"]
+    #[doc = " * The name is relative"]
+    #[doc = " * The name ends with a `.`"]
+    #[doc = " * The name contains a sequence of multiple dots"]
+    #[doc = " * A component of a name (the part between two dots) isn't a valid python identifier."]
+    #[doc = ""]
+    #[doc = " ## Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ty_module_resolver::ModuleName;"]
+    #[doc = ""]
+    #[doc = " assert_eq!(ModuleName::new_static(\"foo.bar\").as_deref(), Some(\"foo.bar\"));"]
+    #[doc = " assert_eq!(ModuleName::new_static(\"\"), None);"]
+    #[doc = " assert_eq!(ModuleName::new_static(\"..foo\"), None);"]
+    #[doc = " assert_eq!(ModuleName::new_static(\".foo\"), None);"]
+    #[doc = " assert_eq!(ModuleName::new_static(\"foo.\"), None);"]
+    #[doc = " assert_eq!(ModuleName::new_static(\"foo..bar\"), None);"]
+    #[doc = " assert_eq!(ModuleName::new_static(\"2000\"), None);"]
+    #[doc = " ```"]
     #[inline]
     #[must_use]
     pub fn new_static(name: &'static str) -> Option<Self> {
@@ -70,28 +57,28 @@ impl ModuleName {
         !name.is_empty() && name.split('.').all(is_identifier)
     }
 
-    /// An iterator over the components of the module name:
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use ty_module_resolver::ModuleName;
-    ///
-    /// assert_eq!(ModuleName::new_static("foo.bar.baz").unwrap().components().collect::<Vec<_>>(), vec!["foo", "bar", "baz"]);
-    /// ```
+    #[doc = " An iterator over the components of the module name:"]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ty_module_resolver::ModuleName;"]
+    #[doc = ""]
+    #[doc = " assert_eq!(ModuleName::new_static(\"foo.bar.baz\").unwrap().components().collect::<Vec<_>>(), vec![\"foo\", \"bar\", \"baz\"]);"]
+    #[doc = " ```"]
     pub fn components(&self) -> impl DoubleEndedIterator<Item = &str> {
         self.0.split('.')
     }
 
-    /// Returns the first component in this module name.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use ty_module_resolver::ModuleName;
-    ///
-    /// assert_eq!(ModuleName::new_static("foo.bar.baz").unwrap().first_component(), "foo");
-    /// ```
+    #[doc = " Returns the first component in this module name."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ty_module_resolver::ModuleName;"]
+    #[doc = ""]
+    #[doc = " assert_eq!(ModuleName::new_static(\"foo.bar.baz\").unwrap().first_component(), \"foo\");"]
+    #[doc = " ```"]
     #[must_use]
     pub fn first_component(&self) -> &str {
         self.components()
@@ -99,15 +86,15 @@ impl ModuleName {
             .expect("at least one module component")
     }
 
-    /// Returns the last component in this module name.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use ty_module_resolver::ModuleName;
-    ///
-    /// assert_eq!(ModuleName::new_static("foo.bar.baz").unwrap().last_component(), "baz");
-    /// ```
+    #[doc = " Returns the last component in this module name."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ty_module_resolver::ModuleName;"]
+    #[doc = ""]
+    #[doc = " assert_eq!(ModuleName::new_static(\"foo.bar.baz\").unwrap().last_component(), \"baz\");"]
+    #[doc = " ```"]
     #[must_use]
     pub fn last_component(&self) -> &str {
         self.components()
@@ -115,37 +102,37 @@ impl ModuleName {
             .expect("at least one module component")
     }
 
-    /// The name of this module's immediate parent, if it has a parent.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use ty_module_resolver::ModuleName;
-    ///
-    /// assert_eq!(ModuleName::new_static("foo.bar").unwrap().parent(), Some(ModuleName::new_static("foo").unwrap()));
-    /// assert_eq!(ModuleName::new_static("foo.bar.baz").unwrap().parent(), Some(ModuleName::new_static("foo.bar").unwrap()));
-    /// assert_eq!(ModuleName::new_static("root").unwrap().parent(), None);
-    /// ```
+    #[doc = " The name of this module's immediate parent, if it has a parent."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ty_module_resolver::ModuleName;"]
+    #[doc = ""]
+    #[doc = " assert_eq!(ModuleName::new_static(\"foo.bar\").unwrap().parent(), Some(ModuleName::new_static(\"foo\").unwrap()));"]
+    #[doc = " assert_eq!(ModuleName::new_static(\"foo.bar.baz\").unwrap().parent(), Some(ModuleName::new_static(\"foo.bar\").unwrap()));"]
+    #[doc = " assert_eq!(ModuleName::new_static(\"root\").unwrap().parent(), None);"]
+    #[doc = " ```"]
     #[must_use]
     pub fn parent(&self) -> Option<ModuleName> {
         let (parent, _) = self.0.rsplit_once('.')?;
         Some(Self(parent.to_compact_string()))
     }
 
-    /// Returns `true` if the name starts with `other`.
-    ///
-    /// This is equivalent to checking if `self` is a sub-module of `other`.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use ty_module_resolver::ModuleName;
-    ///
-    /// assert!(ModuleName::new_static("foo.bar").unwrap().starts_with(&ModuleName::new_static("foo").unwrap()));
-    ///
-    /// assert!(!ModuleName::new_static("foo.bar").unwrap().starts_with(&ModuleName::new_static("bar").unwrap()));
-    /// assert!(!ModuleName::new_static("foo_bar").unwrap().starts_with(&ModuleName::new_static("foo").unwrap()));
-    /// ```
+    #[doc = " Returns `true` if the name starts with `other`."]
+    #[doc = ""]
+    #[doc = " This is equivalent to checking if `self` is a sub-module of `other`."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ty_module_resolver::ModuleName;"]
+    #[doc = ""]
+    #[doc = " assert!(ModuleName::new_static(\"foo.bar\").unwrap().starts_with(&ModuleName::new_static(\"foo\").unwrap()));"]
+    #[doc = ""]
+    #[doc = " assert!(!ModuleName::new_static(\"foo.bar\").unwrap().starts_with(&ModuleName::new_static(\"bar\").unwrap()));"]
+    #[doc = " assert!(!ModuleName::new_static(\"foo_bar\").unwrap().starts_with(&ModuleName::new_static(\"foo\").unwrap()));"]
+    #[doc = " ```"]
     #[must_use]
     pub fn starts_with(&self, other: &ModuleName) -> bool {
         let mut self_components = self.components();
@@ -160,49 +147,49 @@ impl ModuleName {
         true
     }
 
-    /// Given a parent module name of this module name, return the relative
-    /// portion of this module name.
-    ///
-    /// For example, a parent module name of `importlib` with this module name
-    /// as `importlib.resources`, this returns `resources`.
-    ///
-    /// If `parent` isn't a parent name of this module name, then this returns
-    /// `None`.
-    ///
-    /// # Examples
-    ///
-    /// This example shows some cases where `parent` is an actual parent of the
-    /// module name:
-    ///
-    /// ```
-    /// use ty_module_resolver::ModuleName;
-    ///
-    /// let this = ModuleName::new_static("importlib.resources").unwrap();
-    /// let parent = ModuleName::new_static("importlib").unwrap();
-    /// assert_eq!(this.relative_to(&parent), ModuleName::new_static("resources"));
-    ///
-    /// let this = ModuleName::new_static("foo.bar.baz.quux").unwrap();
-    /// let parent = ModuleName::new_static("foo.bar").unwrap();
-    /// assert_eq!(this.relative_to(&parent), ModuleName::new_static("baz.quux"));
-    /// ```
-    ///
-    /// This shows some cases where it isn't a parent:
-    ///
-    /// ```
-    /// use ty_module_resolver::ModuleName;
-    ///
-    /// let this = ModuleName::new_static("importliblib.resources").unwrap();
-    /// let parent = ModuleName::new_static("importlib").unwrap();
-    /// assert_eq!(this.relative_to(&parent), None);
-    ///
-    /// let this = ModuleName::new_static("foo.bar.baz.quux").unwrap();
-    /// let parent = ModuleName::new_static("foo.barbaz").unwrap();
-    /// assert_eq!(this.relative_to(&parent), None);
-    ///
-    /// let this = ModuleName::new_static("importlibbbbb.resources").unwrap();
-    /// let parent = ModuleName::new_static("importlib").unwrap();
-    /// assert_eq!(this.relative_to(&parent), None);
-    /// ```
+    #[doc = " Given a parent module name of this module name, return the relative"]
+    #[doc = " portion of this module name."]
+    #[doc = ""]
+    #[doc = " For example, a parent module name of `importlib` with this module name"]
+    #[doc = " as `importlib.resources`, this returns `resources`."]
+    #[doc = ""]
+    #[doc = " If `parent` isn't a parent name of this module name, then this returns"]
+    #[doc = " `None`."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " This example shows some cases where `parent` is an actual parent of the"]
+    #[doc = " module name:"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ty_module_resolver::ModuleName;"]
+    #[doc = ""]
+    #[doc = " let this = ModuleName::new_static(\"importlib.resources\").unwrap();"]
+    #[doc = " let parent = ModuleName::new_static(\"importlib\").unwrap();"]
+    #[doc = " assert_eq!(this.relative_to(&parent), ModuleName::new_static(\"resources\"));"]
+    #[doc = ""]
+    #[doc = " let this = ModuleName::new_static(\"foo.bar.baz.quux\").unwrap();"]
+    #[doc = " let parent = ModuleName::new_static(\"foo.bar\").unwrap();"]
+    #[doc = " assert_eq!(this.relative_to(&parent), ModuleName::new_static(\"baz.quux\"));"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " This shows some cases where it isn't a parent:"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ty_module_resolver::ModuleName;"]
+    #[doc = ""]
+    #[doc = " let this = ModuleName::new_static(\"importliblib.resources\").unwrap();"]
+    #[doc = " let parent = ModuleName::new_static(\"importlib\").unwrap();"]
+    #[doc = " assert_eq!(this.relative_to(&parent), None);"]
+    #[doc = ""]
+    #[doc = " let this = ModuleName::new_static(\"foo.bar.baz.quux\").unwrap();"]
+    #[doc = " let parent = ModuleName::new_static(\"foo.barbaz\").unwrap();"]
+    #[doc = " assert_eq!(this.relative_to(&parent), None);"]
+    #[doc = ""]
+    #[doc = " let this = ModuleName::new_static(\"importlibbbbb.resources\").unwrap();"]
+    #[doc = " let parent = ModuleName::new_static(\"importlib\").unwrap();"]
+    #[doc = " assert_eq!(this.relative_to(&parent), None);"]
+    #[doc = " ```"]
     #[must_use]
     pub fn relative_to(&self, parent: &ModuleName) -> Option<ModuleName> {
         let relative_name = self.0.strip_prefix(&*parent.0)?.strip_prefix('.')?;
@@ -217,21 +204,21 @@ impl ModuleName {
         &self.0
     }
 
-    /// Construct a [`ModuleName`] from a sequence of parts.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use ty_module_resolver::ModuleName;
-    ///
-    /// assert_eq!(&*ModuleName::from_components(["a"]).unwrap(), "a");
-    /// assert_eq!(&*ModuleName::from_components(["a", "b"]).unwrap(), "a.b");
-    /// assert_eq!(&*ModuleName::from_components(["a", "b", "c"]).unwrap(), "a.b.c");
-    ///
-    /// assert_eq!(ModuleName::from_components(["a-b"]), None);
-    /// assert_eq!(ModuleName::from_components(["a", "a-b"]), None);
-    /// assert_eq!(ModuleName::from_components(["a", "b", "a-b-c"]), None);
-    /// ```
+    #[doc = " Construct a [`ModuleName`] from a sequence of parts."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ty_module_resolver::ModuleName;"]
+    #[doc = ""]
+    #[doc = " assert_eq!(&*ModuleName::from_components([\"a\"]).unwrap(), \"a\");"]
+    #[doc = " assert_eq!(&*ModuleName::from_components([\"a\", \"b\"]).unwrap(), \"a.b\");"]
+    #[doc = " assert_eq!(&*ModuleName::from_components([\"a\", \"b\", \"c\"]).unwrap(), \"a.b.c\");"]
+    #[doc = ""]
+    #[doc = " assert_eq!(ModuleName::from_components([\"a-b\"]), None);"]
+    #[doc = " assert_eq!(ModuleName::from_components([\"a\", \"a-b\"]), None);"]
+    #[doc = " assert_eq!(ModuleName::from_components([\"a\", \"b\", \"a-b-c\"]), None);"]
+    #[doc = " ```"]
     #[must_use]
     pub fn from_components<'a>(components: impl IntoIterator<Item = &'a str>) -> Option<Self> {
         let mut components = components.into_iter();
@@ -250,7 +237,6 @@ impl ModuleName {
         Some(Self(name))
     }
 
-    /// Returns a new module name with the components of `other` appended to `self`.
     #[must_use]
     pub fn join(&self, other: &ModuleName) -> Self {
         let mut name = self.clone();
@@ -258,50 +244,44 @@ impl ModuleName {
         name
     }
 
-    /// Extend `self` with the components of `other`
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use ty_module_resolver::ModuleName;
-    ///
-    /// let mut module_name = ModuleName::new_static("foo").unwrap();
-    /// module_name.extend(&ModuleName::new_static("bar").unwrap());
-    /// assert_eq!(&module_name, "foo.bar");
-    /// module_name.extend(&ModuleName::new_static("baz.eggs.ham").unwrap());
-    /// assert_eq!(&module_name, "foo.bar.baz.eggs.ham");
-    /// ```
+    #[doc = " Extend `self` with the components of `other`"]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ty_module_resolver::ModuleName;"]
+    #[doc = ""]
+    #[doc = " let mut module_name = ModuleName::new_static(\"foo\").unwrap();"]
+    #[doc = " module_name.extend(&ModuleName::new_static(\"bar\").unwrap());"]
+    #[doc = " assert_eq!(&module_name, \"foo.bar\");"]
+    #[doc = " module_name.extend(&ModuleName::new_static(\"baz.eggs.ham\").unwrap());"]
+    #[doc = " assert_eq!(&module_name, \"foo.bar.baz.eggs.ham\");"]
+    #[doc = " ```"]
     pub fn extend(&mut self, other: &ModuleName) {
         self.0.push('.');
         self.0.push_str(other);
     }
 
-    /// Returns an iterator of this module name and all of its parent modules.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use ty_module_resolver::ModuleName;
-    ///
-    /// assert_eq!(
-    ///     ModuleName::new_static("foo.bar.baz").unwrap().ancestors().collect::<Vec<_>>(),
-    ///     vec![
-    ///         ModuleName::new_static("foo.bar.baz").unwrap(),
-    ///         ModuleName::new_static("foo.bar").unwrap(),
-    ///         ModuleName::new_static("foo").unwrap(),
-    ///     ],
-    /// );
-    /// ```
+    #[doc = " Returns an iterator of this module name and all of its parent modules."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ty_module_resolver::ModuleName;"]
+    #[doc = ""]
+    #[doc = " assert_eq!("]
+    #[doc = "     ModuleName::new_static(\"foo.bar.baz\").unwrap().ancestors().collect::<Vec<_>>(),"]
+    #[doc = "     vec!["]
+    #[doc = "         ModuleName::new_static(\"foo.bar.baz\").unwrap(),"]
+    #[doc = "         ModuleName::new_static(\"foo.bar\").unwrap(),"]
+    #[doc = "         ModuleName::new_static(\"foo\").unwrap(),"]
+    #[doc = "     ],"]
+    #[doc = " );"]
+    #[doc = " ```"]
     pub fn ancestors(&self) -> impl Iterator<Item = Self> {
         std::iter::successors(Some(self.clone()), Self::parent)
     }
 
-    /// Extracts a module name from the AST of a `from <module> import ...`
-    /// statement.
-    ///
-    /// `importing_file` must be the file that contains the import statement.
-    ///
-    /// This handles relative import statements.
     pub fn from_import_statement<'db>(
         db: &'db dyn Db,
         importing_file: ImportingFile<'db>,
@@ -318,7 +298,6 @@ impl ModuleName {
         Self::from_identifier_parts(db, importing_file, module.as_deref(), *level)
     }
 
-    /// Computes the absolute module name from the LHS components of `from LHS import RHS`
     pub fn from_identifier_parts<'db>(
         db: &'db dyn Db,
         importing_file: ImportingFile<'db>,
@@ -334,9 +313,6 @@ impl ModuleName {
         }
     }
 
-    /// Computes the absolute module name for the package this file belongs to.
-    ///
-    /// i.e. this resolves `.`
     pub fn package_for_file<'db>(
         db: &'db dyn Db,
         importing_file: ImportingFile<'db>,
@@ -344,55 +320,55 @@ impl ModuleName {
         Self::from_identifier_parts(db, importing_file, None, 1)
     }
 
-    /// Returns `true` if the module name given appears to be a test module.
-    ///
-    /// This routine is meant to codify a Python ecosystem convention. That is,
-    /// a module is considered a test module if any of the following are true:
-    ///
-    /// * Any non-root component is `test` or `tests`
-    ///   (e.g., `numpy.tests.test_core`).
-    /// * The final component is `conftest` (pytest configuration).
-    ///
-    /// Note that top-level "testing" modules like `pandas.testing` are
-    /// intentionally not filtered, as they provide utilities meant for external
-    /// use.
-    ///
-    /// # Usage
-    ///
-    /// Callers should be mindful when using this routine to filter items
-    /// presented to end users. For example, auto-import uses this to filter
-    /// completions offered, but only for completions outside of the end
-    /// user's first party code. That is, end users still expect to see
-    /// suggestions from their own test modules, but not for test modules in
-    /// their dependencies.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use ty_module_resolver::ModuleName;
-    ///
-    /// // Some positive examples.
-    /// let module_name = ModuleName::new_static("numpy.tests").unwrap();
-    /// assert!(module_name.is_test_module());
-    /// let module_name = ModuleName::new_static("requests.test").unwrap();
-    /// assert!(module_name.is_test_module());
-    /// let module_name = ModuleName::new_static("conftest").unwrap();
-    /// assert!(module_name.is_test_module());
-    /// let module_name = ModuleName::new_static("foo.bar.conftest").unwrap();
-    /// assert!(module_name.is_test_module());
-    ///
-    /// // Some negative examples.
-    /// let module_name = ModuleName::new_static("foo.testing").unwrap();
-    /// assert!(!module_name.is_test_module());
-    /// let module_name = ModuleName::new_static("tests").unwrap();
-    /// assert!(!module_name.is_test_module());
-    /// let module_name = ModuleName::new_static("test").unwrap();
-    /// assert!(!module_name.is_test_module());
-    /// let module_name = ModuleName::new_static("pytest").unwrap();
-    /// assert!(!module_name.is_test_module());
-    /// let module_name = ModuleName::new_static("unittest").unwrap();
-    /// assert!(!module_name.is_test_module());
-    /// ```
+    #[doc = " Returns `true` if the module name given appears to be a test module."]
+    #[doc = ""]
+    #[doc = " This routine is meant to codify a Python ecosystem convention. That is,"]
+    #[doc = " a module is considered a test module if any of the following are true:"]
+    #[doc = ""]
+    #[doc = " * Any non-root component is `test` or `tests`"]
+    #[doc = "   (e.g., `numpy.tests.test_core`)."]
+    #[doc = " * The final component is `conftest` (pytest configuration)."]
+    #[doc = ""]
+    #[doc = " Note that top-level \"testing\" modules like `pandas.testing` are"]
+    #[doc = " intentionally not filtered, as they provide utilities meant for external"]
+    #[doc = " use."]
+    #[doc = ""]
+    #[doc = " # Usage"]
+    #[doc = ""]
+    #[doc = " Callers should be mindful when using this routine to filter items"]
+    #[doc = " presented to end users. For example, auto-import uses this to filter"]
+    #[doc = " completions offered, but only for completions outside of the end"]
+    #[doc = " user's first party code. That is, end users still expect to see"]
+    #[doc = " suggestions from their own test modules, but not for test modules in"]
+    #[doc = " their dependencies."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ty_module_resolver::ModuleName;"]
+    #[doc = ""]
+    #[doc = " // Some positive examples."]
+    #[doc = " let module_name = ModuleName::new_static(\"numpy.tests\").unwrap();"]
+    #[doc = " assert!(module_name.is_test_module());"]
+    #[doc = " let module_name = ModuleName::new_static(\"requests.test\").unwrap();"]
+    #[doc = " assert!(module_name.is_test_module());"]
+    #[doc = " let module_name = ModuleName::new_static(\"conftest\").unwrap();"]
+    #[doc = " assert!(module_name.is_test_module());"]
+    #[doc = " let module_name = ModuleName::new_static(\"foo.bar.conftest\").unwrap();"]
+    #[doc = " assert!(module_name.is_test_module());"]
+    #[doc = ""]
+    #[doc = " // Some negative examples."]
+    #[doc = " let module_name = ModuleName::new_static(\"foo.testing\").unwrap();"]
+    #[doc = " assert!(!module_name.is_test_module());"]
+    #[doc = " let module_name = ModuleName::new_static(\"tests\").unwrap();"]
+    #[doc = " assert!(!module_name.is_test_module());"]
+    #[doc = " let module_name = ModuleName::new_static(\"test\").unwrap();"]
+    #[doc = " assert!(!module_name.is_test_module());"]
+    #[doc = " let module_name = ModuleName::new_static(\"pytest\").unwrap();"]
+    #[doc = " assert!(!module_name.is_test_module());"]
+    #[doc = " let module_name = ModuleName::new_static(\"unittest\").unwrap();"]
+    #[doc = " assert!(!module_name.is_test_module());"]
+    #[doc = " ```"]
     pub fn is_test_module(&self) -> bool {
         if self.last_component() == "conftest" {
             return true;
@@ -402,33 +378,33 @@ impl ModuleName {
             .any(|c| c == "test" || c == "tests")
     }
 
-    /// Returns `true` if the module name is considered private.
-    ///
-    /// This routine is meant to codify a Python ecosystem convention. That is,
-    /// a module is considered private if itself or any of its parent modules
-    /// starts with a `_`.
-    ///
-    /// # Usage
-    ///
-    /// Callers should be mindful when using this routine to filter items
-    /// presented to end users. For example, auto-import uses this to filter
-    /// completions offered, but only for completions outside of the end user's
-    /// first party code. That is, end users still expect to see suggestions
-    /// from their private modules, but not for private modules in their
-    /// dependencies.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use ty_module_resolver::ModuleName;
-    ///
-    /// let module_name = ModuleName::new_static("_foo").unwrap();
-    /// assert!(module_name.is_private());
-    /// let module_name = ModuleName::new_static("foo._bar").unwrap();
-    /// assert!(module_name.is_private());
-    /// let module_name = ModuleName::new_static("foo._bar.quux").unwrap();
-    /// assert!(module_name.is_private());
-    /// ```
+    #[doc = " Returns `true` if the module name is considered private."]
+    #[doc = ""]
+    #[doc = " This routine is meant to codify a Python ecosystem convention. That is,"]
+    #[doc = " a module is considered private if itself or any of its parent modules"]
+    #[doc = " starts with a `_`."]
+    #[doc = ""]
+    #[doc = " # Usage"]
+    #[doc = ""]
+    #[doc = " Callers should be mindful when using this routine to filter items"]
+    #[doc = " presented to end users. For example, auto-import uses this to filter"]
+    #[doc = " completions offered, but only for completions outside of the end user's"]
+    #[doc = " first party code. That is, end users still expect to see suggestions"]
+    #[doc = " from their private modules, but not for private modules in their"]
+    #[doc = " dependencies."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ty_module_resolver::ModuleName;"]
+    #[doc = ""]
+    #[doc = " let module_name = ModuleName::new_static(\"_foo\").unwrap();"]
+    #[doc = " assert!(module_name.is_private());"]
+    #[doc = " let module_name = ModuleName::new_static(\"foo._bar\").unwrap();"]
+    #[doc = " assert!(module_name.is_private());"]
+    #[doc = " let module_name = ModuleName::new_static(\"foo._bar.quux\").unwrap();"]
+    #[doc = " assert!(module_name.is_private());"]
+    #[doc = " ```"]
     pub fn is_private(&self) -> bool {
         self.components().any(|c| c.starts_with('_'))
     }
@@ -461,34 +437,32 @@ impl std::fmt::Display for ModuleName {
     }
 }
 
-/// The file from which an import is resolved.
-///
-/// Most absolute imports only need the resolver environment. Creating a [`ResolverFile`] for each
-/// such import would unnecessarily intern the file and environment together, even though that
-/// combined identity is never used:
-///
-/// ```text
-/// resolve_module(ImportingFile::File(shared.py, environment), "dependency")
-///     -> resolve using environment; no ResolverFile needed
-/// ```
-///
-/// Relative imports, on the other hand, need the importing file's module identity and therefore
-/// require a [`ResolverFile`]:
-///
-/// ```text
-/// from .dependency import value
-///     -> importing_file.resolver_file(db)
-///     -> ResolverFile(shared.py, environment)
-/// ```
-///
-/// [`ImportingFile::File`] defers interning until such a code path actually calls
-/// [`ImportingFile::resolver_file`]. Callers that already have an interned resolver file can pass
-/// [`ImportingFile::ResolverFile`] to reuse it directly.
+#[doc = " The file from which an import is resolved."]
+#[doc = ""]
+#[doc = " Most absolute imports only need the resolver environment. Creating a [`ResolverFile`] for each"]
+#[doc = " such import would unnecessarily intern the file and environment together, even though that"]
+#[doc = " combined identity is never used:"]
+#[doc = ""]
+#[doc = " ```text"]
+#[doc = " resolve_module(ImportingFile::File(shared.py, environment), \"dependency\")"]
+#[doc = "     -> resolve using environment; no ResolverFile needed"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Relative imports, on the other hand, need the importing file's module identity and therefore"]
+#[doc = " require a [`ResolverFile`]:"]
+#[doc = ""]
+#[doc = " ```text"]
+#[doc = " from .dependency import value"]
+#[doc = "     -> importing_file.resolver_file(db)"]
+#[doc = "     -> ResolverFile(shared.py, environment)"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " [`ImportingFile::File`] defers interning until such a code path actually calls"]
+#[doc = " [`ImportingFile::resolver_file`]. Callers that already have an interned resolver file can pass"]
+#[doc = " [`ImportingFile::ResolverFile`] to reuse it directly."]
 #[derive(Clone, Copy)]
 pub enum ImportingFile<'db> {
-    /// An already-interned resolver key that can be reused without materialization.
     ResolverFile(ResolverFile<'db>),
-    /// An importing file and resolver environment whose combined key is materialized lazily.
     File(File, ResolverEnvironment<'db>),
 }
 
@@ -511,7 +485,6 @@ impl<'db> ImportingFile<'db> {
         self.resolver_environment(db).python_version(db)
     }
 
-    /// Returns the existing resolver key or materializes one when required.
     pub fn resolver_file(self, db: &'db dyn Db) -> ResolverFile<'db> {
         match self {
             Self::ResolverFile(file) => file,
@@ -522,16 +495,6 @@ impl<'db> ImportingFile<'db> {
     }
 }
 
-/// Given a `from .foo import bar` relative import, resolve the relative module
-/// we're importing `bar` from into an absolute [`ModuleName`]
-/// using the name of the module we're currently analyzing.
-///
-/// - `level` is the number of dots at the beginning of the relative module name:
-///   - `from .foo.bar import baz` => `level == 1`
-///   - `from ...foo.bar import baz` => `level == 3`
-/// - `tail` is the relative module name stripped of all leading dots:
-///   - `from .foo import bar` => `tail == "foo"`
-///   - `from ..foo.bar import baz` => `tail == "foo.bar"`
 fn relative_module_name<'db>(
     db: &'db dyn Db,
     importing_file: ResolverFile<'db>,
@@ -560,19 +523,11 @@ fn relative_module_name<'db>(
     Ok(module_name)
 }
 
-/// Various ways in which resolving a [`ModuleName`]
-/// from an [`ast::StmtImport`] or [`ast::StmtImportFrom`] node might fail
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum ModuleNameResolutionError {
-    /// The import statement has invalid syntax
     InvalidSyntax,
 
-    /// We couldn't resolve the file we're currently analyzing back to a module
-    /// (Only necessary for relative import statements)
     UnknownCurrentModule,
 
-    /// The relative import statement seems to take us outside of the module search path
-    /// (e.g. our current module is `foo.bar`, and the relative import statement in `foo.bar`
-    /// is `from ....baz import spam`)
     TooManyDots,
 }

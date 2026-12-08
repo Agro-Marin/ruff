@@ -1,5 +1,3 @@
-//! Access to the Ruff linting API for the LSP
-
 use std::fmt::Write;
 use std::path::Path;
 
@@ -35,42 +33,25 @@ use ruff_python_index::Indexer;
 use ruff_source_file::LineIndex;
 use ruff_text_size::{Ranged, TextRange};
 
-/// This is serialized on the diagnostic `data` field.
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub(crate) struct AssociatedDiagnosticData {
-    /// The message describing what the fix does, if it exists, or the diagnostic name otherwise.
     title: String,
-    /// Edits to fix the diagnostic. If this is empty, a fix
-    /// does not exist.
     edits: Vec<lsp_types::TextEdit>,
-    /// The identifier displayed for the diagnostic.
     code: String,
-    /// Possible edit to add a suppression comment which will disable this diagnostic.
     noqa_edit: Option<lsp_types::TextEdit>,
-    /// Whether this fix corresponds to a preferred action that can be used by auto fix commands.
     is_preferred: Option<bool>,
 }
 
-/// Describes a fix for `fixed_diagnostic` that may have quick fix
-/// edits available, `noqa` comment edits, or both.
 #[derive(Clone, Debug)]
 pub(crate) struct DiagnosticFix {
-    /// The original diagnostic to be fixed
     pub(crate) fixed_diagnostic: lsp_types::Diagnostic,
-    /// The message describing what the fix does.
     pub(crate) title: String,
-    /// The identifier displayed for the diagnostic.
     pub(crate) code: String,
-    /// Edits to fix the diagnostic. If this is empty, a fix
-    /// does not exist.
     pub(crate) edits: Vec<lsp_types::TextEdit>,
-    /// Possible edit to add a suppression comment which will disable this diagnostic.
     pub(crate) noqa_edit: Option<lsp_types::TextEdit>,
-    /// Whether this fix corresponds to a preferred action that can be used by auto fix commands.
     pub(crate) is_preferred: Option<bool>,
 }
 
-/// A series of diagnostics across a single text document or an arbitrary number of notebook cells.
 pub(crate) type DiagnosticsMap = FxHashMap<lsp_types::Uri, Vec<lsp_types::Diagnostic>>;
 
 pub(crate) fn check(
@@ -279,7 +260,6 @@ fn check_toml<'a>(
     }
 }
 
-/// Converts LSP diagnostics to a list of `DiagnosticFix`es by deserializing associated data on each diagnostic.
 pub(crate) fn fixes_for_diagnostics(
     diagnostics: Vec<lsp_types::Diagnostic>,
 ) -> crate::Result<Vec<DiagnosticFix>> {
@@ -357,8 +337,6 @@ struct LspDiagnosticContext<'a> {
     settings: &'a Settings,
 }
 
-/// Generates an LSP diagnostic with an associated cell index for the diagnostic to go in.
-/// If the source kind is a text document, the cell index will always be `0`.
 fn to_lsp_diagnostic(
     diagnostic: &Diagnostic,
     noqa_edit: Option<Edit>,

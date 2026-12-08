@@ -8,7 +8,6 @@ use ruff_text_size::Ranged;
 use crate::comments::node_key::NodeRefEqualityKey;
 use crate::comments::{CommentsMap, SourceComment};
 
-/// Prints a debug representation of [`SourceComment`] that includes the comment's text
 pub(crate) struct DebugComment<'a> {
     comment: &'a SourceComment,
     source_code: SourceCode<'a>,
@@ -36,7 +35,6 @@ impl Debug for DebugComment<'_> {
     }
 }
 
-/// Pretty-printed debug representation of [`Comments`](super::Comments).
 pub(crate) struct DebugComments<'a> {
     comments: &'a CommentsMap<'a>,
     source_code: SourceCode<'a>,
@@ -77,7 +75,6 @@ impl Debug for DebugComments<'_> {
     }
 }
 
-/// Prints the source code up to the first new line character. Truncates the text if it exceeds 40 characters.
 struct NodeKindWithSource<'a> {
     key: NodeRefEqualityKey<'a>,
     source: SourceCode<'a>,

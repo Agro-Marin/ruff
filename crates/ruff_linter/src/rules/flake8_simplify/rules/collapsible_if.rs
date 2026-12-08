@@ -23,46 +23,46 @@ use crate::fix::edits::fits;
 use crate::preview::is_collapsible_if_fix_safe_enabled;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for nested `if` statements that can be collapsed into a single `if`
-/// statement.
-///
-/// ## Why is this bad?
-/// Nesting `if` statements leads to deeper indentation and makes code harder to
-/// read. Instead, combine the conditions into a single `if` statement with an
-/// `and` operator.
-///
-/// ## Example
-/// ```python
-/// if foo:
-///     if bar:
-///         ...
-/// ```
-///
-/// Use instead:
-/// ```python
-/// if foo and bar:
-///     ...
-/// ```
-/// ## Preview and Fix Safety
-/// When [preview] is enabled, the fix for this rule is considered
-/// as safe. When [preview] is not enabled, the fix is always
-/// considered unsafe.
-///
-/// [preview]: https://docs.astral.sh/ruff/preview/
-///
-/// ## Options
-///
-/// The rule will consult these two settings when deciding if a fix can be provided:
-///
-/// - `lint.pycodestyle.max-line-length`
-/// - `indent-width`
-///
-/// Lines that would exceed the configured line length will not be fixed automatically.
-///
-/// ## References
-/// - [Python documentation: The `if` statement](https://docs.python.org/3/reference/compound_stmts.html#the-if-statement)
-/// - [Python documentation: Boolean operations](https://docs.python.org/3/reference/expressions.html#boolean-operations)
+#[doc = r#"## What it does
+Checks for nested `if` statements that can be collapsed into a single `if`
+statement.
+
+## Why is this bad?
+Nesting `if` statements leads to deeper indentation and makes code harder to
+read. Instead, combine the conditions into a single `if` statement with an
+`and` operator.
+
+## Example
+```python
+if foo:
+    if bar:
+        ...
+```
+
+Use instead:
+```python
+if foo and bar:
+    ...
+```
+## Preview and Fix Safety
+When [preview] is enabled, the fix for this rule is considered
+as safe. When [preview] is not enabled, the fix is always
+considered unsafe.
+
+[preview]: https://docs.astral.sh/ruff/preview/
+
+## Options
+
+The rule will consult these two settings when deciding if a fix can be provided:
+
+- `lint.pycodestyle.max-line-length`
+- `indent-width`
+
+Lines that would exceed the configured line length will not be fixed automatically.
+
+## References
+- [Python documentation: The `if` statement](https://docs.python.org/3/reference/compound_stmts.html#the-if-statement)
+- [Python documentation: Boolean operations](https://docs.python.org/3/reference/expressions.html#boolean-operations)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.211", category = Category::Complexity)]
 pub(crate) struct CollapsibleIf;
@@ -80,7 +80,6 @@ impl Violation for CollapsibleIf {
     }
 }
 
-/// SIM102
 pub(crate) fn nested_if_statements(
     checker: &Checker,
     stmt_if: &ast::StmtIf,
@@ -195,7 +194,6 @@ impl<'a> From<&NestedIf<'a>> for AnyNodeRef<'a> {
     }
 }
 
-/// Returns the body, the range of the `if` or `elif` and whether the range is for an `if` or `elif`
 fn nested_if_body(stmt_if: &ast::StmtIf) -> Option<NestedIf<'_>> {
     let ast::StmtIf {
         test,
@@ -228,16 +226,16 @@ fn nested_if_body(stmt_if: &ast::StmtIf) -> Option<NestedIf<'_>> {
     Some(nested_if)
 }
 
-/// Find the last nested if statement and return the test expression and the
-/// last statement.
-///
-/// ```python
-/// if xxx:
-///     if yyy:
-///      # ^^^ returns this expression
-///         z = 1
-///         ...
-/// ```
+#[doc = " Find the last nested if statement and return the test expression and the"]
+#[doc = " last statement."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " if xxx:"]
+#[doc = "     if yyy:"]
+#[doc = "      # ^^^ returns this expression"]
+#[doc = "         z = 1"]
+#[doc = "         ..."]
+#[doc = " ```"]
 fn find_last_nested_if(body: &[Stmt]) -> Option<&Expr> {
     let [
         Stmt::If(ast::StmtIf {
@@ -256,7 +254,6 @@ fn find_last_nested_if(body: &[Stmt]) -> Option<&Expr> {
     find_last_nested_if(inner_body).or(Some(test))
 }
 
-/// Returns `true` if an expression is an `if __name__ == "__main__":` check.
 fn is_main_check(expr: &Expr) -> bool {
     if let Expr::Compare(ast::ExprCompare { operands, .. }) = expr
         && let [
@@ -294,7 +291,6 @@ fn parenthesize_and_operand(expr: libcst_native::Expression) -> libcst_native::E
     }
 }
 
-/// Convert `if a: if b:` to `if a and b:`.
 fn collapse_nested_if(locator: &Locator, stylist: &Stylist, nested_if: NestedIf) -> Result<Edit> {
     let Some(outer_indent) = whitespace::indentation(locator.contents(), &nested_if) else {
         bail!("Unable to fix multiline statement");

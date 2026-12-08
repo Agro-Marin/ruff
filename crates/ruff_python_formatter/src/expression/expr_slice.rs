@@ -12,8 +12,6 @@ use crate::prelude::*;
 pub struct FormatExprSlice;
 
 impl FormatNodeRule<ExprSlice> for FormatExprSlice {
-    /// This implementation deviates from black in that comments are attached to the section of the
-    /// slice they originate in
     fn fmt_fields(&self, item: &ExprSlice, f: &mut PyFormatter) -> FormatResult<()> {
         let ExprSlice {
             lower,
@@ -106,10 +104,6 @@ impl FormatNodeRule<ExprSlice> for FormatExprSlice {
     }
 }
 
-/// We're in a slice, so we know there's a first colon, but with have to look into the source
-/// to find out whether there is a second one, too, e.g. `[1:2]` and `[1:10:2]`.
-///
-/// Returns the first and optionally the second colon.
 fn find_colons(
     contents: &str,
     range: TextRange,
@@ -146,8 +140,6 @@ fn find_colons(
     Ok((first_colon, second_colon))
 }
 
-/// Determines whether this expression needs a space around the colon
-/// <https://black.readthedocs.io/en/stable/the_black_code_style/current_style.html#slices>
 fn is_simple_expr(expr: &Expr) -> bool {
     if let Some(ExprUnaryOp {
         op: UnaryOp::UAdd | UnaryOp::USub | UnaryOp::Invert,
@@ -168,17 +160,17 @@ pub(crate) enum ExprSliceCommentSection {
     Step,
 }
 
-/// Assigns a comment to lower/upper/step in `[lower:upper:step]`.
-///
-/// ```python
-/// "sliceable"[
-///     # lower comment
-///     :
-///     # upper comment
-///     :
-///     # step comment
-/// ]
-/// ```
+#[doc = " Assigns a comment to lower/upper/step in `[lower:upper:step]`."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " \"sliceable\"["]
+#[doc = "     # lower comment"]
+#[doc = "     :"]
+#[doc = "     # upper comment"]
+#[doc = "     :"]
+#[doc = "     # step comment"]
+#[doc = " ]"]
+#[doc = " ```"]
 pub(crate) fn assign_comment_in_slice(
     comment: TextRange,
     contents: &str,
@@ -211,7 +203,6 @@ pub(crate) fn assign_comment_in_slice(
     }
 }
 
-/// Manual spacing for the leading comments of upper and step
 fn leading_comments_spacing(
     f: &mut PyFormatter,
     leading_comments: &[SourceComment],

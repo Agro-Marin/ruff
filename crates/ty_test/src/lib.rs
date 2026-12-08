@@ -35,12 +35,8 @@ mod config;
 mod db;
 mod external_dependencies;
 
-/// If set to a value other than "0", runs tests that include external dependencies.
 const MDTEST_EXTERNAL: &str = "MDTEST_EXTERNAL";
 
-/// Run `path` as a markdown test suite with given `title`.
-///
-/// Panic on test failure, and print failure details.
 pub fn run(
     absolute_fixture_path: &Utf8Path,
     relative_fixture_path: &Utf8Path,
@@ -461,24 +457,12 @@ fn run_test(
     }
 }
 
-/// Reports an inconsistency between "list modules" and "resolve module."
-///
-/// Values of this type are only constructed when `from_list` and
-/// `from_resolve` are not equivalent.
 struct ModuleInconsistency<'db> {
     db: &'db db::Db,
-    /// The module returned from `list_module`.
     from_list: Module<'db>,
-    /// The module returned, if any, from `resolve_module`.
     from_resolve: Option<Module<'db>>,
 }
 
-/// Tests that "list modules" is consistent with "resolve module."
-///
-/// This only checks that everything returned by `list_module` is the
-/// identical module we get back from `resolve_module`. It does not
-/// check that all possible outputs of `resolve_module` are captured by
-/// `list_module`.
 fn run_module_resolution_consistency_test(db: &db::Db) -> Result<(), Vec<ModuleInconsistency<'_>>> {
     let mut errs = vec![];
     let environment = db.program().resolver_environment(db);

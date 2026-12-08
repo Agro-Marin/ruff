@@ -1,5 +1,3 @@
-//! [`PathAssignments`] and friends
-
 use std::cmp::Ordering;
 use std::collections::VecDeque;
 use std::fmt::Debug;
@@ -24,85 +22,34 @@ use crate::types::constraints::{
 };
 use crate::{Db, FxIndexMap, FxIndexSet, ProgramEnvironment};
 
-/// The position of an assignment in insertion order.
 #[newtype_index]
 struct AssignmentIndex;
 
-/// The collection of constraints that we know to be true or false at a certain point when
-/// traversing a BDD.
-///
-/// An important part of this traversal is that not all of those constraints come directly from the
-/// BDD, since constraints are not independent. In particular, there can be "implications", which
-/// record e.g. when two constraints both being true imply another:
-/// `A ≤ list[B] ∧ B ≤ int → A ≤ list[int]`. If we see `A ≤ list[B]` and `B ≤ int` in a BDD path,
-/// we can _assume_ that `A ≤ list[int]` also holds, even if it doesn't actually appear in the BDD.
-///
-/// Unfortunately, there are certain implications that are technically true, but not helpful;
-/// for instance, because they cause us to endlessly expand a constraint by substituting a bound
-/// into itself.
-///
-/// We use a "fuel" mechanism to prevent these kinds of situations, without having to play
-/// whack-a-mole to implement detection patterns for all of the pathological patterns. Each
-/// derived constraint costs at least one unit of fuel. Nested typevars increase that cost according
-/// to their depth, as does any constructor depth introduced relative to the antecedents. Measuring
-/// structural growth instead of absolute depth ensures that propagating an existing complex
-/// concrete bound remains cheap, while repeatedly wrapping that bound continues to consume path
-/// fuel after no nested typevars remain.
-///
-/// We track this fuel in two ways: First, there is a global limit on the total amount of work we
-/// are willing to do for a particular BDD path traversal. Second, there is a more focused
-/// "per-path" limit, which records how far removed a derived constraint is from a constraint that
-/// actually appears in the BDD. If either of those limits are exceeded, we ignore the derived
-/// constraint that we are currently considering.
 #[derive(Debug)]
 pub(crate) struct PathAssignments {
-    /// All of the rules that we know for inferring derived constraints on the current path.
     sequents: Vec<Sequent<AtomicConstraintId, u16>>,
-    /// The sequents that can fire when a particular assignment is added to the path.
     sequent_antecedents: FxHashMap<Assignment<AtomicConstraintId>, Vec<usize>>,
-    /// Each assignment's source constraint and greatest remaining per-path fuel.
     pub(super) assignments: FxIndexMap<Assignment<AtomicConstraintId>, (AtomicConstraintId, u16)>,
-    /// Constraints that have been _replaced_ with other constraints on this path, because a
-    /// sequent substituted an exact type for some typevar.
     substituted_constraints: FxIndexSet<AtomicConstraintId>,
-    /// Substitutions awaiting admission of their replacement assignment.
     pending_substitutions: Vec<(AtomicConstraintId, AtomicConstraintId)>,
-    /// Positions in `assignments`, cleared when their branch is left. Fuel stays in the map so
-    /// replenishment and rollback do not need to update these indices.
     positive_assignment_indices: IndexVec<AtomicConstraintId, Option<AssignmentIndex>>,
     negative_assignment_indices: IndexVec<AtomicConstraintId, Option<AssignmentIndex>>,
-    /// Previous fuel values, keyed by assignment index, for rolling back replenishments when
-    /// leaving a BDD branch. Keeping the maximum in `assignments` makes fuel lookups constant-time.
     fuel_undo: Vec<(usize, u16)>,
-    /// The amount of global fuel that remains across all assignments and paths.
     remaining_overall_fuel: u16,
-    /// Constraints that we have discovered, mapped to whether we have processed them yet. (This
-    /// ensures a stable order for all of the derived constraints that we create, while still
-    /// letting us create them lazily.)
     discovered: FxIndexMap<AtomicConstraintId, bool>,
-    /// Constraint pairs that we have already checked and added to `sequents`.
     elaborated_pairs: FxHashSet<(AtomicConstraintId, AtomicConstraintId)>,
 
-    /// Consequents grouped by the discovery call that introduced their sequents.
     single_replay_consequents: FxHashMap<AtomicConstraintId, Vec<AtomicConstraintId>>,
     pair_replay_consequents:
         FxHashMap<(AtomicConstraintId, AtomicConstraintId), Vec<AtomicConstraintId>>,
 
-    /// Type variables that only involve concrete constraints and so do not participate in sequent
-    /// discovery.
     independent_typevars: FxHashSet<TypeVarId>,
 
-    /// Derived assignments that have been queued up to be added to the current path.
     assignment_queue: VecDeque<(Assignment<AtomicConstraintId>, AssignmentFuel)>,
 
-    /// The next chunk of derived assignments that have been queued up to add to the current path.
-    /// If we derive the same assignment multiple times, we keep the derivation that lets us make
-    /// the most additional progress (more remaining fuel for this derivation chain, less overall
-    /// fuel consumed).
     new_assignments: FxIndexMap<Assignment<AtomicConstraintId>, AssignmentFuel>,
 }
 
-/// Branch-local state restored after visiting an edge.
 pub(super) struct PathSnapshot {
     assignments: usize,
     substituted_constraints: usize,
@@ -110,14 +57,8 @@ pub(super) struct PathSnapshot {
     remaining_overall_fuel: u16,
 }
 
-/// The total amount of fuel that we are willing to spend for this path traversal. This was
-/// chosen empirically, to balance performance with accurate ecosystem diagnostics.
 const OVERALL_FUEL_BUDGET: u16 = 256;
 
-/// Whether two constraints with disjoint, complete supports can still derive sequents.
-///
-/// A concrete lower/upper, lower/equality, or upper/equality pair can relate its type variables
-/// through a shared concrete pivot. Every other pair requires a shared type variable.
 fn can_interact_without_shared_typevars(
     left: AtomicConstraint<'_>,
     right: AtomicConstraint<'_>,
@@ -142,18 +83,11 @@ fn can_interact_without_shared_typevars(
     }
 }
 
-/// The maximum number of "trips through the sequent map" that we are willing to take for a
-/// derived constraint. This records how far removed we are from a constraint that comes
-/// directly from the BDD.
 const PATH_FUEL_BUDGET: u16 = 8;
 
-/// The fuel cost of deriving a particular assignment during BDD path walking.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct AssignmentFuel {
-    /// The amount of fuel consumed when deriving the assignment, or None if this assignment came
-    /// directly from the BDD
     consumed: Option<u16>,
-    /// The amount of fuel remaining on the derivation path after deriving this assignment
     remaining: u16,
 }
 
@@ -215,13 +149,6 @@ impl Default for PathAssignments {
 }
 
 impl PathAssignments {
-    /// Orders projected facts by replaying the rules already discovered during this walk.
-    ///
-    /// Projection emits derived facts in TDD branch order. Retaining that order can prevent
-    /// recursive relations from converging when an equivalent diagram is rebuilt in a different
-    /// arena. Start with the original source order and visit each rule's consequences in order,
-    /// including intermediate facts that are themselves projected away. This only replays cached
-    /// rules; it does not derive more facts or change the walk's assignments and fuel.
     pub(super) fn projection_source_order(
         &self,
         storage: &mut ConstraintSetStorage<'_>,
@@ -417,8 +344,6 @@ impl PathAssignments {
         }
     }
 
-    /// Add an assignment and propagate its consequences. On conflict, the caller
-    /// must discard the path or roll back the edge before adding another assignment.
     pub(super) fn assume<'db>(
         &mut self,
         db: &'db dyn Db,
@@ -472,28 +397,6 @@ impl PathAssignments {
         self.remaining_overall_fuel = snapshot.remaining_overall_fuel;
     }
 
-    /// Walks one of the outgoing edges of an internal BDD node. `assignment` describes the
-    /// constraint that the BDD node checks, and whether we are following the `if_true` or
-    /// `if_false` edge.
-    ///
-    /// This new assignment might cause this path to become impossible — for instance, if we were
-    /// already assuming (from an earlier edge in the path) a constraint that is disjoint with this
-    /// one. We might also be able to infer _other_ assignments that do not appear in the BDD
-    /// directly, but which are implied from a combination of constraints that we _have_ seen.
-    ///
-    /// To handle all of this, you provide a callback. If the path has become impossible, we will
-    /// return `None` _without invoking the callback_. If the path does not contain any
-    /// contradictions, we will invoke the callback and return its result (wrapped in `Some`).
-    ///
-    /// Your callback will also be provided a slice of all of the constraints that we were able to
-    /// infer from `assignment` combined with the information we already knew. (For borrow-check
-    /// reasons, we provide this as a [`Range`]; use that range to index into `self.assignments` to
-    /// get the list of all of the assignments that we learned from this edge.)
-    ///
-    /// You will presumably end up making a recursive call of some kind to keep progressing through
-    /// the BDD. You should make this call from inside of your callback, so that as you get further
-    /// down into the BDD structure, we remember all of the information that we have learned from
-    /// the path we're on.
     pub(super) fn walk_edge<'db, R>(
         &mut self,
         db: &'db dyn Db,
@@ -595,7 +498,6 @@ impl PathAssignments {
             || self.assignment_holds(constraint.when_unconstrained())
     }
 
-    /// Returns the greatest remaining fuel for any derivation of `assignment` on this path.
     fn max_remaining_fuel_for(&self, assignment: Assignment<AtomicConstraintId>) -> Option<u16> {
         self.assignment_index(assignment)
             .map(|index| self.assignments[index].1)
@@ -747,11 +649,6 @@ impl PathAssignments {
         start..end
     }
 
-    /// Update our sequent map to ensure that it holds all of the sequents that involve the given
-    /// constraint. We do not calculate the new sequents directly. Instead, we call
-    /// [`SequentMap::for_constraint`] and [`for_constraint_pair`][SequentMap::for_constraint_pair]
-    /// to calculate _and cache_ the constraints, so that if we walk another constraint set
-    /// containing this constraint, we reuse the work to calculate its sequents.
     fn discover_constraint<'db>(
         &mut self,
         db: &'db dyn Db,
@@ -874,9 +771,6 @@ impl PathAssignments {
         Ok(())
     }
 
-    /// Adds a new assignment, along with any derived information that we can infer from the new
-    /// assignment combined with the assignments we've already seen. If any of this causes the path
-    /// to become invalid, due to a contradiction, returns a [`PathAssignmentConflict`] error.
     fn add_assignment<'db>(
         &mut self,
         db: &'db dyn Db,

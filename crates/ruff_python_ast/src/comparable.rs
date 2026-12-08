@@ -1,19 +1,3 @@
-//! Structural equality and hashing for borrowed Python AST nodes.
-//!
-//! Two [`ComparableExpr`]s are considered equal if the underlying AST nodes have the
-//! same shape, ignoring trivia (e.g., parentheses, comments, and whitespace), the
-//! location in the source code, and other contextual information (e.g., whether they
-//! represent reads or writes, which is typically encoded in the Python AST).
-//!
-//! For example, in `[(a, b) for a, b in c]`, the `(a, b)` and `a, b` expressions are
-//! considered equal, despite the former being parenthesized, and despite the former
-//! being a write ([`ast::ExprContext::Store`]) and the latter being a read
-//! ([`ast::ExprContext::Load`]).
-//!
-//! Similarly, `"a" "b"` and `"ab"` would be considered equal, despite the former being
-//! an implicit concatenation of string literals, as these expressions are considered to
-//! have the same shape in that they evaluate to the same value.
-
 use crate as ast;
 use crate::{Expr, Number};
 use std::borrow::Cow;
@@ -21,22 +5,6 @@ use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::marker::PhantomData;
 
-/// Use `compare_enum!(Wrapper(AstEnum) { ... })` to compare borrowed AST nodes
-/// by their structural fields. Listing the fields once keeps the wrapper's
-/// `PartialEq`, `Hash`, and `Debug` implementations in sync. Equality checks
-/// the variants before reading either node's fields.
-///
-/// List every variant of `AstEnum`. For example, `ComparableStmt` uses both
-/// forms of entry.
-///
-/// - `Return => stmt_return_fields` delegates to a function taking
-///   `&ast::StmtReturn` and returning `Option<ComparableExpr<'_>>`. Only the
-///   return value participates in comparison.
-/// - `Pass(ast::StmtPass { range: _, node_index: _ })` compares just the
-///   variant. Any two `pass` statements are structurally equal.
-///
-/// Destructure the node exhaustively in the helper or the inline pattern so
-/// that adding an AST field forces a decision about whether to compare it.
 macro_rules! compare_enum {
     ($key:ident($ast:ident) {
         $($variant:ident $(($ignored:pat))? $(=> $fields:ident)?,)*
@@ -148,7 +116,6 @@ impl<'a> From<&'a ast::PatternKeyword> for ComparablePatternKeyword<'a> {
     }
 }
 
-/// A borrowed structural comparison key for a match pattern.
 #[derive(Clone, Copy)]
 pub struct ComparablePattern<'a>(&'a ast::Pattern);
 
@@ -371,7 +338,6 @@ impl Hash for ComparableNumber<'_> {
     }
 }
 
-/// Borrows a sequence and converts each element as it is visited.
 struct ComparableSlice<'a, T, C> {
     items: &'a [T],
     comparable: PhantomData<fn() -> C>,
@@ -616,7 +582,6 @@ impl<'a> From<&'a ast::ExceptHandler> for ComparableExceptHandler<'a> {
     }
 }
 
-/// Compares normalized elements. The enclosing expression distinguishes f-strings from t-strings.
 #[derive(Clone, Copy)]
 enum ComparableInterpolatedString<'a> {
     FString(&'a ast::FStringValue),
@@ -624,25 +589,6 @@ enum ComparableInterpolatedString<'a> {
 }
 
 impl<'a> ComparableInterpolatedString<'a> {
-    /// Coalesce adjacent literals so that part boundaries do not affect comparison.
-    /// For example, `f"{foo!r} one" " and two " f" and three {bar!s}"` decomposes into
-    ///
-    /// - An f-string part with the interpolation `{foo!r}` and the literal `" one"`.
-    /// - A plain string literal part containing `" and two "`.
-    /// - An f-string part with the literal `" and three "` and the interpolation `{bar!s}`.
-    ///
-    /// All three pieces of literal text form one comparable element between the
-    /// two interpolations. Equality compares these elements in order, and hashing
-    /// visits the same sequence.
-    ///
-    /// [CPython's `string.templatelib.Template`] has one more string than interpolation.
-    /// Interleaving the two sequences, starting with a string, recovers the reading
-    /// order. For example, `t"{foo}bar"` has string slots `("", "bar")`, while
-    /// `t"bar{foo}"` has `("bar", "")`. Here the interpolations already delimit
-    /// the slots, so we can omit empty t-string text. For f-strings, an explicit
-    /// empty literal part still participates in comparison, as in `f"{foo}" ""`.
-    ///
-    /// [CPython's `string.templatelib.Template`]: https://github.com/python/cpython/blob/c91ad5da9d92eac4718e4da8d53689c3cc24535e/Python/codegen.c#L4052-L4103
     fn normalized_elements(self) -> impl Iterator<Item = ComparableStringElement<'a>> {
         let mut raw = self.raw_elements().peekable();
         std::iter::from_fn(move || {
@@ -666,8 +612,6 @@ impl<'a> ComparableInterpolatedString<'a> {
         })
     }
 
-    /// Flatten the parts in source order. Each element borrows from the AST,
-    /// and adjacent literal pieces are still separate at this point.
     fn raw_elements(self) -> impl Iterator<Item = ComparableStringElement<'a>> {
         enum Parts<'a> {
             FString(ast::FStringParts<'a>),
@@ -791,10 +735,6 @@ impl Hash for ComparableStringElement<'_> {
     }
 }
 
-/// The full debug text, including leading and trailing whitespace, appears in
-/// the runtime value. If `x` is 1, `f"{x =}"` produces `"x =1"` and `f"{x=}"`
-/// produces `"x=1"`. Python normalizes CR and CRLF to LF at compile time, so
-/// these newline spellings produce identical text.
 fn comparable_debug_text(text: &ast::DebugText) -> Cow<'_, str> {
     normalize_newlines(text.as_str())
 }
@@ -861,7 +801,6 @@ impl<'a> From<&'a ast::ElifElseClause> for ComparableElifElseClause<'a> {
     }
 }
 
-/// A structural key for literal expressions that compares each string or bytes part separately.
 #[derive(Clone, Copy)]
 pub struct ComparableLiteral<'a>(ast::LiteralExpressionRef<'a>);
 
@@ -943,7 +882,6 @@ impl<'a> From<&'a ast::DictItem> for ComparableDictItem<'a> {
     }
 }
 
-/// A borrowed expression key that ignores source locations and expression context.
 #[derive(Clone, Copy)]
 pub struct ComparableExpr<'a>(ast::ExprRef<'a>);
 
@@ -1577,7 +1515,6 @@ fn param_spec_fields(node: &ast::TypeParamParamSpec) -> VariadicTypeParamFields<
     }
 }
 
-/// A borrowed structural comparison key for a statement.
 #[derive(Clone, Copy)]
 pub struct ComparableStmt<'a>(&'a ast::Stmt);
 
@@ -2079,16 +2016,6 @@ fn mod_expression_fields(node: &ast::ModExpression) -> ComparableExpr<'_> {
     body.into()
 }
 
-/// Wrapper around [`Expr`] that implements [`Hash`] and [`PartialEq`] according to Python
-/// semantics:
-///
-/// > Values that compare equal (such as 1, 1.0, and True) can be used interchangeably to index the
-/// > same dictionary entry.
-///
-/// For example, considers `True`, `1`, and `1.0` to be equal, as they hash to the same value
-/// in Python, along with `False`, `0`, and `0.0`.
-///
-/// See: <https://docs.python.org/3/library/stdtypes.html#mapping-types-dict>
 #[derive(Debug, PartialEq, Eq, Hash)]
 pub struct HashableExpr<'a>(HashableExprKind<'a>);
 
@@ -2186,8 +2113,6 @@ const U64_EXCLUSIVE_UPPER_BOUND: f64 = 18_446_744_073_709_551_616.0;
 
 impl<'a> From<&'a Expr> for HashableExpr<'a> {
     fn from(expr: &'a Expr) -> Self {
-        /// Returns a version of the given expression that can be hashed and compared according to
-        /// Python  semantics.
         fn as_hashable(expr: &Expr) -> HashableExprKind<'_> {
             if let Some(constant) = as_hashable_constant(expr) {
                 return constant;
@@ -2202,7 +2127,6 @@ impl<'a> From<&'a Expr> for HashableExpr<'a> {
             }
         }
 
-        /// Returns a hashable representation if the expression's value is statically known.
         fn as_hashable_constant(expr: &Expr) -> Option<HashableExprKind<'_>> {
             if let Some(number) = as_number(expr) {
                 return Some(HashableExprKind::Number(number));

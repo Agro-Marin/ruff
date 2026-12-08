@@ -6,10 +6,6 @@ use crate::string::{StringNormalizer, StringQuotes};
 use ruff_formatter::write;
 use ruff_python_ast::{StringFlags, TString};
 
-/// Formats a t-string which is part of a larger t-string expression.
-///
-/// For example, this would be used to format the t-string part in `"foo" t"bar {x}"`
-/// or the standalone t-string in `t"foo {x} bar"`.
 #[derive(Default)]
 pub struct FormatTString;
 

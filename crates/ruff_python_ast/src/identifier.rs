@@ -1,14 +1,14 @@
-//! Extract [`TextRange`] information from AST nodes.
-//!
-//! For example, given:
-//! ```python
-//! try:
-//!     ...
-//! except Exception as e:
-//!     ...
-//! ```
-//!
-//! This module can be used to identify the [`TextRange`] of the `except` token.
+#![doc = " Extract [`TextRange`] information from AST nodes."]
+#![doc = ""]
+#![doc = " For example, given:"]
+#![doc = " ```python"]
+#![doc = " try:"]
+#![doc = "     ..."]
+#![doc = " except Exception as e:"]
+#![doc = "     ..."]
+#![doc = " ```"]
+#![doc = ""]
+#![doc = " This module can be used to identify the [`TextRange`] of the `except` token."]
 
 use crate::{self as ast, Alias, ExceptHandler, Parameter, ParameterWithDefault, Stmt};
 use ruff_text_size::{Ranged, TextLen, TextRange, TextSize};
@@ -16,44 +16,43 @@ use ruff_text_size::{Ranged, TextLen, TextRange, TextSize};
 use ruff_python_trivia::{Cursor, is_python_whitespace};
 
 pub trait Identifier {
-    /// Return the [`TextRange`] of the identifier in the given AST node.
     fn identifier(&self) -> TextRange;
 }
 
 impl Identifier for ast::StmtFunctionDef {
-    /// Return the [`TextRange`] of the identifier in the given function definition.
-    ///
-    /// For example, return the range of `f` in:
-    /// ```python
-    /// def f():
-    ///     ...
-    /// ```
+    #[doc = " Return the [`TextRange`] of the identifier in the given function definition."]
+    #[doc = ""]
+    #[doc = " For example, return the range of `f` in:"]
+    #[doc = " ```python"]
+    #[doc = " def f():"]
+    #[doc = "     ..."]
+    #[doc = " ```"]
     fn identifier(&self) -> TextRange {
         self.name.range()
     }
 }
 
 impl Identifier for ast::StmtClassDef {
-    /// Return the [`TextRange`] of the identifier in the given class definition.
-    ///
-    /// For example, return the range of `C` in:
-    /// ```python
-    /// class C():
-    ///     ...
-    /// ```
+    #[doc = " Return the [`TextRange`] of the identifier in the given class definition."]
+    #[doc = ""]
+    #[doc = " For example, return the range of `C` in:"]
+    #[doc = " ```python"]
+    #[doc = " class C():"]
+    #[doc = "     ..."]
+    #[doc = " ```"]
     fn identifier(&self) -> TextRange {
         self.name.range()
     }
 }
 
 impl Identifier for Stmt {
-    /// Return the [`TextRange`] of the identifier in the given statement.
-    ///
-    /// For example, return the range of `f` in:
-    /// ```python
-    /// def f():
-    ///     ...
-    /// ```
+    #[doc = " Return the [`TextRange`] of the identifier in the given statement."]
+    #[doc = ""]
+    #[doc = " For example, return the range of `f` in:"]
+    #[doc = " ```python"]
+    #[doc = " def f():"]
+    #[doc = "     ..."]
+    #[doc = " ```"]
     fn identifier(&self) -> TextRange {
         match self {
             Stmt::ClassDef(class) => class.identifier(),
@@ -64,38 +63,32 @@ impl Identifier for Stmt {
 }
 
 impl Identifier for Parameter {
-    /// Return the [`TextRange`] for the identifier defining an [`Parameter`].
-    ///
-    /// For example, return the range of `x` in:
-    /// ```python
-    /// def f(x: int):
-    ///     ...
-    /// ```
+    #[doc = " Return the [`TextRange`] for the identifier defining an [`Parameter`]."]
+    #[doc = ""]
+    #[doc = " For example, return the range of `x` in:"]
+    #[doc = " ```python"]
+    #[doc = " def f(x: int):"]
+    #[doc = "     ..."]
+    #[doc = " ```"]
     fn identifier(&self) -> TextRange {
         self.name.range()
     }
 }
 
 impl Identifier for ParameterWithDefault {
-    /// Return the [`TextRange`] for the identifier defining an [`ParameterWithDefault`].
-    ///
-    /// For example, return the range of `x` in:
-    /// ```python
-    /// def f(x: int = 0):
-    ///     ...
-    /// ```
+    #[doc = " Return the [`TextRange`] for the identifier defining an [`ParameterWithDefault`]."]
+    #[doc = ""]
+    #[doc = " For example, return the range of `x` in:"]
+    #[doc = " ```python"]
+    #[doc = " def f(x: int = 0):"]
+    #[doc = "     ..."]
+    #[doc = " ```"]
     fn identifier(&self) -> TextRange {
         self.parameter.identifier()
     }
 }
 
 impl Identifier for Alias {
-    /// Return the [`TextRange`] for the identifier defining an [`Alias`].
-    ///
-    /// For example, return the range of `x` in:
-    /// ```python
-    /// from foo import bar as x
-    /// ```
     fn identifier(&self) -> TextRange {
         self.asname
             .as_ref()
@@ -103,14 +96,12 @@ impl Identifier for Alias {
     }
 }
 
-/// Return the [`TextRange`] of the `except` token in an [`ExceptHandler`].
 pub fn except(handler: &ExceptHandler, source: &str) -> TextRange {
     IdentifierTokenizer::new(source, handler.range())
         .next()
         .expect("Failed to find `except` token in `ExceptHandler`")
 }
 
-/// Return the [`TextRange`] of the `else` token in a `For` or `While` statement.
 pub fn else_(stmt: &Stmt, source: &str) -> Option<TextRange> {
     let (Stmt::For(ast::StmtFor { body, orelse, .. })
     | Stmt::While(ast::StmtWhile { body, orelse, .. })) = stmt
@@ -129,31 +120,14 @@ pub fn else_(stmt: &Stmt, source: &str) -> Option<TextRange> {
     .next()
 }
 
-/// Return `true` if the given character starts a valid Python identifier.
-///
-/// Python identifiers must start with an alphabetic character or an underscore.
 fn is_python_identifier_start(c: char) -> bool {
     c.is_alphabetic() || c == '_'
 }
 
-/// Return `true` if the given character is a valid Python identifier continuation character.
-///
-/// Python identifiers can contain alphanumeric characters and underscores, but cannot start with a
-/// number.
 fn is_python_identifier_continue(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
 }
 
-/// Simple zero allocation tokenizer for Python identifiers.
-///
-/// The tokenizer must operate over a range that can only contain identifiers, keywords, and
-/// comments (along with whitespace and continuation characters). It does not support other tokens,
-/// like operators, literals, or delimiters. It also does not differentiate between keywords and
-/// identifiers, treating every valid token as an "identifier".
-///
-/// This is useful for cases like, e.g., identifying the alias name in an aliased import (`bar` in
-/// `import foo as bar`), where we're guaranteed to only have identifiers and keywords in the
-/// relevant range.
 pub(crate) struct IdentifierTokenizer<'a> {
     cursor: Cursor<'a>,
     offset: TextSize,

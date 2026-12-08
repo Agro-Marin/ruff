@@ -4,10 +4,6 @@ use std::fmt::Debug;
 
 use ruff_python_trivia::tab_offset_u32;
 
-/// The column index of an indentation.
-///
-/// A space increments the column by one. A tab adds up to 2 (if tab size is 2) indices, but just one
-/// if the column isn't even.
 #[derive(Debug, Copy, Clone, Eq, PartialEq, Ord, PartialOrd, Default)]
 pub(super) struct Column(u32);
 
@@ -17,7 +13,6 @@ impl Column {
     }
 }
 
-/// The number of characters in an indentation. Each character accounts for 1.
 #[derive(Debug, Copy, Clone, Eq, PartialEq, Ord, PartialOrd, Default)]
 pub(super) struct Character(u32);
 
@@ -27,7 +22,6 @@ impl Character {
     }
 }
 
-/// The [Indentation](https://docs.python.org/3/reference/lexical_analysis.html#indentation) of a logical line.
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Default)]
 pub(super) struct Indentation {
     column: Column,
@@ -80,8 +74,6 @@ impl Indentation {
 #[derive(Debug, Copy, Clone, PartialEq)]
 pub(super) struct UnexpectedIndentation;
 
-/// The indentations stack is used to keep track of the current indentation level
-/// [See Indentation](docs.python.org/3/reference/lexical_analysis.html#indentation).
 #[derive(Debug, Clone, Default)]
 pub(super) struct Indentations {
     stack: Vec<Indentation>,
@@ -94,9 +86,6 @@ impl Indentations {
         self.stack.push(indent);
     }
 
-    /// Dedent one level to eventually reach `new_indentation`.
-    ///
-    /// Returns `Err` if the `new_indentation` is greater than the new current indentation level.
     pub(super) fn dedent_one(
         &mut self,
         new_indentation: Indentation,

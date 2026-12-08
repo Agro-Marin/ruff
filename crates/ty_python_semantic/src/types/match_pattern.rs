@@ -27,7 +27,6 @@ use crate::types::{
     infer_same_file_expression_type,
 };
 
-/// Identifies a pattern by its address and subject type without hashing the pattern subtree.
 #[derive(Clone, Copy)]
 pub(super) struct PatternCacheKey<'pattern, 'db> {
     pub(super) pattern: &'pattern PatternPredicateKind<'db>,
@@ -86,7 +85,6 @@ pub(crate) fn mapping_pattern_type<'db>(
         .top_materialization(db, env)
 }
 
-/// Return the class expression type for coverage analysis.
 pub(crate) fn class_pattern_coverage_target<'db>(
     db: &'db dyn Db,
     pattern: &ClassPatternPredicateKind<'db>,
@@ -103,11 +101,6 @@ pub(crate) fn class_pattern_coverage_target<'db>(
     }
 }
 
-/// Return whether every runtime value represented by a `TypedDict` satisfies `class`.
-///
-/// `TypedDict` is not a nominal subtype of `dict` in the static type system, but every runtime
-/// value is a dictionary. A `TypedDict` therefore matches class patterns such as `dict()`,
-/// `Mapping()`, and `MutableMapping()`.
 pub(crate) fn typed_dict_matches_class_pattern<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -126,7 +119,6 @@ pub(crate) fn typed_dict_matches_class_pattern<'db>(
     )
 }
 
-/// Return whether every value in `ty` belongs to a `TypedDict` domain accepted by `predicate`.
 fn typed_dict_pattern_domain_satisfies<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -158,7 +150,6 @@ fn typed_dict_pattern_domain_satisfies<'db>(
     }
 }
 
-/// Return whether every value in `ty` is represented by a `TypedDict` schema at runtime.
 pub(super) fn is_typed_dict_runtime_domain(
     db: &dyn Db,
     env: &ProgramEnvironment<'_>,
@@ -220,19 +211,19 @@ fn sequence_pattern_getitem_method<'db>(
     )
 }
 
-/// Build the structural type used for a fixed-length sequence pattern.
-///
-/// For a pattern like:
-///
-/// ```python
-/// match value:
-///     case [int(), str()]:
-///         ...
-/// ```
-///
-/// this returns the sequence-pattern runtime type plus a synthesized protocol
-/// whose `__len__` and indexed `__getitem__` methods encode the fixed length
-/// and element types.
+#[doc = " Build the structural type used for a fixed-length sequence pattern."]
+#[doc = ""]
+#[doc = " For a pattern like:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " match value:"]
+#[doc = "     case [int(), str()]:"]
+#[doc = "         ..."]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " this returns the sequence-pattern runtime type plus a synthesized protocol"]
+#[doc = " whose `__len__` and indexed `__getitem__` methods encode the fixed length"]
+#[doc = " and element types."]
 pub(crate) fn exact_sequence_pattern_type<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -271,10 +262,6 @@ pub(crate) fn exact_sequence_pattern_type<'db>(
         .build()
 }
 
-/// Build the structural type used for a sequence pattern containing `*rest`.
-///
-/// Fixed prefix elements use non-negative indices and fixed suffix elements use
-/// negative indices. Other integer indices retain the sequence's element type.
 pub(crate) fn starred_sequence_pattern_type<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -301,20 +288,20 @@ pub(crate) fn starred_sequence_pattern_type<'db>(
         .build()
 }
 
-/// Return whether every value in `subject_ty` is statically guaranteed to match this class pattern.
-///
-/// Attribute subpatterns are checked recursively against their statically known member types. The
-/// subject's class can provide members that are absent from the class named in the pattern.
-///
-/// ```python
-/// class Base: ...
-///
-/// class Child(Base):
-///     x: int
-///
-/// # Exhaustive for a `Child` subject because `Child.x` is definitely bound.
-/// case Base(x=_): ...
-/// ```
+#[doc = " Return whether every value in `subject_ty` is statically guaranteed to match this class pattern."]
+#[doc = ""]
+#[doc = " Attribute subpatterns are checked recursively against their statically known member types. The"]
+#[doc = " subject's class can provide members that are absent from the class named in the pattern."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " class Base: ..."]
+#[doc = ""]
+#[doc = " class Child(Base):"]
+#[doc = "     x: int"]
+#[doc = ""]
+#[doc = " # Exhaustive for a `Child` subject because `Child.x` is definitely bound."]
+#[doc = " case Base(x=_): ..."]
+#[doc = " ```"]
 fn class_pattern_is_exhaustive<'pattern, 'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -363,41 +350,22 @@ fn class_pattern_is_exhaustive<'pattern, 'db>(
         })
 }
 
-/// The static lookup result for a pattern class's `__match_args__` member.
-///
-/// `PossiblyUndefined` is distinct from `Undefined` because a conditional definition can take
-/// precedence over match-self behavior at runtime, so that behavior cannot be assumed.
 enum ClassMatchArgs<'db> {
-    /// The class and its metaclass hierarchy do not define `__match_args__`.
     Undefined,
-    /// `__match_args__` is definitely bound.
     Defined {
-        /// The semantic member type used to validate positional subpatterns.
         member_type: Type<'db>,
-        /// The type used to resolve positional attribute names.
         positional_source_type: Type<'db>,
     },
-    /// `__match_args__` is defined along some control-flow paths but not others.
     PossiblyUndefined,
 }
 
-/// The value supplied to one positional subpattern in a class pattern.
 #[derive(Clone)]
 pub(crate) enum ClassPatternPositionalSource {
-    /// The complete subject, as used by Python's special built-in class patterns.
     MatchSelf,
-    /// The named attribute extracted from the subject according to `__match_args__`.
     Attribute(Name),
-    /// No value source can be determined statically, so the subpattern is not exhaustive.
     Unknown,
 }
 
-/// Resolve `__match_args__` through the pattern class, including its metaclass.
-///
-/// The semantic member type is used for validation. When mapping positional subpatterns to
-/// attributes, inferred assignments retain their literal binding type while an explicit annotation
-/// remains authoritative. `PossiblyUndefined` is distinct from `Undefined` because only a truly
-/// absent `__match_args__` enables match-self behavior.
 fn class_match_args_type<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -429,11 +397,6 @@ fn class_match_args_type<'db>(
     }
 }
 
-/// Return whether `class` inherits Python's special match-self class-pattern behavior.
-///
-/// Callers must first establish that `__match_args__` is statically absent. A definite definition
-/// overrides match-self behavior, while a conditional definition makes it runtime-dependent;
-/// neither case should consult this flag.
 fn class_has_match_self_flag(db: &dyn Db, class: ClassLiteral<'_>) -> bool {
     class
         .iter_mro(db)
@@ -458,15 +421,11 @@ fn class_has_match_self_flag(db: &dyn Db, class: ClassLiteral<'_>) -> bool {
         })
 }
 
-/// The statically known result of validating positional subpatterns for a class pattern.
 pub(crate) enum ClassPatternPositionalResult<'db> {
-    /// The maximum number of positional subpatterns accepted by the class.
     Limit(usize),
-    /// A statically known non-tuple value used for `__match_args__`.
     InvalidType(Type<'db>),
 }
 
-/// Validate positional subpatterns against a statically known `__match_args__` type.
 pub(crate) fn class_pattern_positional_result<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -502,26 +461,26 @@ pub(crate) fn class_pattern_positional_result<'db>(
     }
 }
 
-/// Resolve the value supplied to each positional subpattern, preserving source order and length.
-///
-/// A fixed tuple of string literals in `__match_args__` maps positions to subject attributes.
-/// Python's special built-in classes map only the first position to the complete subject. Missing,
-/// extra, widened, or conditionally defined positions resolve to
-/// [`ClassPatternPositionalSource::Unknown`].
-///
-/// ```python
-/// class Point:
-///     __match_args__ = ("x",)
-///     x: int
-///
-/// match point:
-///     case Point(_):  # The positional subpattern receives `point.x`.
-///         pass
-///
-/// match number:
-///     case int(_):  # The positional subpattern receives `number` itself.
-///         pass
-/// ```
+#[doc = " Resolve the value supplied to each positional subpattern, preserving source order and length."]
+#[doc = ""]
+#[doc = " A fixed tuple of string literals in `__match_args__` maps positions to subject attributes."]
+#[doc = " Python's special built-in classes map only the first position to the complete subject. Missing,"]
+#[doc = " extra, widened, or conditionally defined positions resolve to"]
+#[doc = " [`ClassPatternPositionalSource::Unknown`]."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " class Point:"]
+#[doc = "     __match_args__ = (\"x\",)"]
+#[doc = "     x: int"]
+#[doc = ""]
+#[doc = " match point:"]
+#[doc = "     case Point(_):  # The positional subpattern receives `point.x`."]
+#[doc = "         pass"]
+#[doc = ""]
+#[doc = " match number:"]
+#[doc = "     case int(_):  # The positional subpattern receives `number` itself."]
+#[doc = "         pass"]
+#[doc = " ```"]
 pub(crate) fn class_pattern_positional_sources(
     db: &dyn Db,
     env: &ProgramEnvironment<'_>,
@@ -563,7 +522,6 @@ pub(crate) fn class_pattern_positional_sources(
         .collect()
 }
 
-/// Return whether `name` is definitely bound and `pattern` consumes its entire static member type.
 fn member_pattern_is_exhaustive<'pattern, 'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -579,7 +537,6 @@ fn member_pattern_is_exhaustive<'pattern, 'db>(
         })
 }
 
-/// Return whether `pattern` is statically guaranteed to match every value in `subject_ty`.
 fn pattern_is_exhaustive_for_subject<'pattern, 'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -594,11 +551,6 @@ fn pattern_is_exhaustive_for_subject<'pattern, 'db>(
     )
 }
 
-/// Return whether every value in `subject_ty` is guaranteed to match a mapping pattern.
-///
-/// A nonempty mapping pattern is exhaustive for a `TypedDict` only when every key names a required
-/// field and every nested pattern exhausts that field's declared type. Other mapping types do not
-/// guarantee that a particular key is present.
 fn mapping_pattern_is_exhaustive<'pattern, 'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -626,10 +578,6 @@ fn mapping_pattern_is_exhaustive<'pattern, 'db>(
     })
 }
 
-/// Return whether an exact tuple subject is fully consumed by a sequence pattern.
-///
-/// Each aligned element is checked with the subject-aware matcher so nested class patterns use the
-/// tuple element's actual static type.
 fn sequence_pattern_is_exhaustive_for_subject<'pattern, 'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -675,35 +623,35 @@ fn sequence_pattern_is_exhaustive_for_subject<'pattern, 'db>(
         })
 }
 
-/// Return the values that are statically guaranteed to match `kind`, using `subject_ty` when the
-/// answer depends on the subject.
-///
-/// This is an under-approximation used for negative narrowing and ordered alternatives: callers
-/// may subtract the result from `subject_ty`. A subject-independent pattern can return a type wider
-/// than `subject_ty`; for example, `case Base()` returns `Base` even for a `Child` subject. Class
-/// patterns need the current subject type when member extraction depends on the subject's statically
-/// known members.
-/// A subject-independent pattern can return its context-free definite-match type directly. A
-/// mapping pattern can use required `TypedDict` fields to establish that every subject value
-/// contains its keys.
-/// This treats access to a definitely bound descriptor as successful even though the descriptor
-/// could raise at runtime. The same rule is propagated through nested sequence, `or`, and `as`
-/// patterns.
-///
-/// When a pattern exhausts a gradual subject, the definite-match type is the subject's top
-/// materialization. Negative narrowing can then eliminate every materialization of the subject,
-/// including when exhaustiveness depends on a nested pattern.
-///
-/// ```python
-/// class Base:
-///     x: int
-///
-/// class Child(Base):
-///     pass
-///
-/// # For a `tuple[Child]` subject, this checks `x` on `Child`, not only on `Base`.
-/// case [Base(x=_)]: ...
-/// ```
+#[doc = " Return the values that are statically guaranteed to match `kind`, using `subject_ty` when the"]
+#[doc = " answer depends on the subject."]
+#[doc = ""]
+#[doc = " This is an under-approximation used for negative narrowing and ordered alternatives: callers"]
+#[doc = " may subtract the result from `subject_ty`. A subject-independent pattern can return a type wider"]
+#[doc = " than `subject_ty`; for example, `case Base()` returns `Base` even for a `Child` subject. Class"]
+#[doc = " patterns need the current subject type when member extraction depends on the subject's statically"]
+#[doc = " known members."]
+#[doc = " A subject-independent pattern can return its context-free definite-match type directly. A"]
+#[doc = " mapping pattern can use required `TypedDict` fields to establish that every subject value"]
+#[doc = " contains its keys."]
+#[doc = " This treats access to a definitely bound descriptor as successful even though the descriptor"]
+#[doc = " could raise at runtime. The same rule is propagated through nested sequence, `or`, and `as`"]
+#[doc = " patterns."]
+#[doc = ""]
+#[doc = " When a pattern exhausts a gradual subject, the definite-match type is the subject's top"]
+#[doc = " materialization. Negative narrowing can then eliminate every materialization of the subject,"]
+#[doc = " including when exhaustiveness depends on a nested pattern."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " class Base:"]
+#[doc = "     x: int"]
+#[doc = ""]
+#[doc = " class Child(Base):"]
+#[doc = "     pass"]
+#[doc = ""]
+#[doc = " # For a `tuple[Child]` subject, this checks `x` on `Child`, not only on `Base`."]
+#[doc = " case [Base(x=_)]: ..."]
+#[doc = " ```"]
 pub(crate) fn definite_match_pattern_type_for_subject<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -719,26 +667,26 @@ pub(crate) fn definite_match_pattern_type_for_subject<'db>(
     )
 }
 
-/// Reuse definite-match types when different union arms reach the same nested pattern and type.
-///
-/// ```python
-/// from __future__ import annotations
-/// from typing import TypeAlias, TypedDict
-///
-/// class A(TypedDict):
-///     child: Node
-/// class B(TypedDict):
-///     child: Node
-/// Node: TypeAlias = A | B | None
-///
-/// def visit(node: Node) -> None:
-///     match node:
-///         case {"child": {"child": _}}: ...
-/// ```
-///
-/// Both `A` and `B` pass `Node` to the nested mapping pattern. Its definite-match type can be
-/// reused when deciding which values can reach a later case. The cache is local to one analysis,
-/// where the database and program environment remain the same.
+#[doc = " Reuse definite-match types when different union arms reach the same nested pattern and type."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " from __future__ import annotations"]
+#[doc = " from typing import TypeAlias, TypedDict"]
+#[doc = ""]
+#[doc = " class A(TypedDict):"]
+#[doc = "     child: Node"]
+#[doc = " class B(TypedDict):"]
+#[doc = "     child: Node"]
+#[doc = " Node: TypeAlias = A | B | None"]
+#[doc = ""]
+#[doc = " def visit(node: Node) -> None:"]
+#[doc = "     match node:"]
+#[doc = "         case {\"child\": {\"child\": _}}: ..."]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Both `A` and `B` pass `Node` to the nested mapping pattern. Its definite-match type can be"]
+#[doc = " reused when deciding which values can reach a later case. The cache is local to one analysis,"]
+#[doc = " where the database and program environment remain the same."]
 fn definite_match_pattern_type_for_subject_cached<'pattern, 'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -885,21 +833,21 @@ fn definite_match_pattern_type_for_subject_impl<'pattern, 'db>(
         .build()
 }
 
-/// Return the part of `subject_ty` that can reach a later alternative after `kind` fails.
-///
-/// Value patterns use Python equality. Reusing the equality constraint here both accounts for
-/// cross-type equal values and avoids checking every member of a large literal union separately:
-///
-/// ```python
-/// from typing import Literal
-///
-/// def f(value: Literal[True, 1, 2]) -> None:
-///     match value:
-///         case 1:
-///             pass
-///         case other:
-///             reveal_type(other)  # Literal[2]
-/// ```
+#[doc = " Return the part of `subject_ty` that can reach a later alternative after `kind` fails."]
+#[doc = ""]
+#[doc = " Value patterns use Python equality. Reusing the equality constraint here both accounts for"]
+#[doc = " cross-type equal values and avoids checking every member of a large literal union separately:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " from typing import Literal"]
+#[doc = ""]
+#[doc = " def f(value: Literal[True, 1, 2]) -> None:"]
+#[doc = "     match value:"]
+#[doc = "         case 1:"]
+#[doc = "             pass"]
+#[doc = "         case other:"]
+#[doc = "             reveal_type(other)  # Literal[2]"]
+#[doc = " ```"]
 fn pattern_fallthrough_type<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -944,7 +892,6 @@ fn pattern_fallthrough_type<'db>(
     IntersectionType::from_positive_and_negative(db, env, subject_ty, definitely_matched)
 }
 
-/// Return the exact set of values matched within the subject's enum by an OR of member patterns.
 pub(crate) fn same_enum_or_pattern_type<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -985,25 +932,25 @@ pub(crate) fn same_enum_or_pattern_type<'db>(
     )))
 }
 
-/// Return the fallthrough type for a binding that can reach a later match case.
-///
-/// Failure of a sequence pattern establishes length and indexed-element facts at the instant of
-/// matching, but those facts can become stale for mutable or stateful sequences. Exact tuples are
-/// immutable, so they retain normal sequence-pattern fallthrough narrowing.
-///
-/// In the example below, `subject_ty` is `tuple[int | str, int | str]`, `kind` represents the
-/// `[int(), str()]` sequence pattern, and the returned fallthrough type is
-/// `tuple[str, int | str] | tuple[int | str, int]`.
-///
-/// ```python
-/// def f(value: tuple[int | str, int | str]) -> None:
-///     match value:
-///         case [int(), str()]:
-///             pass
-///         case _:
-///             # tuple[str, int | str] | tuple[int | str, int]
-///             reveal_type(value)
-/// ```
+#[doc = " Return the fallthrough type for a binding that can reach a later match case."]
+#[doc = ""]
+#[doc = " Failure of a sequence pattern establishes length and indexed-element facts at the instant of"]
+#[doc = " matching, but those facts can become stale for mutable or stateful sequences. Exact tuples are"]
+#[doc = " immutable, so they retain normal sequence-pattern fallthrough narrowing."]
+#[doc = ""]
+#[doc = " In the example below, `subject_ty` is `tuple[int | str, int | str]`, `kind` represents the"]
+#[doc = " `[int(), str()]` sequence pattern, and the returned fallthrough type is"]
+#[doc = " `tuple[str, int | str] | tuple[int | str, int]`."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " def f(value: tuple[int | str, int | str]) -> None:"]
+#[doc = "     match value:"]
+#[doc = "         case [int(), str()]:"]
+#[doc = "             pass"]
+#[doc = "         case _:"]
+#[doc = "             # tuple[str, int | str] | tuple[int | str, int]"]
+#[doc = "             reveal_type(value)"]
+#[doc = " ```"]
 pub(crate) fn pattern_binding_fallthrough_type<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1016,10 +963,6 @@ pub(crate) fn pattern_binding_fallthrough_type<'db>(
     )
 }
 
-/// Compute binding fallthrough while charging every nested exact-tuple expansion to `budget`.
-///
-/// An error means that the caller must discard the partially expanded type and recompute the
-/// complete pattern conservatively.
 fn try_pattern_binding_fallthrough_type<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1050,10 +993,6 @@ fn try_pattern_binding_fallthrough_type<'db>(
     }
 }
 
-/// Compute binding fallthrough without expanding exact tuples.
-///
-/// This preserves the recursive handling of `Or` and `As` patterns while providing the fallback
-/// used when the precise traversal exceeds its expansion budget.
 fn conservative_pattern_binding_fallthrough_type<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1078,10 +1017,6 @@ fn conservative_pattern_binding_fallthrough_type<'db>(
     }
 }
 
-/// Apply sequence-pattern binding fallthrough, expanding immutable exact tuples within `budget`.
-///
-/// The budget is shared by unions, intersections, and nested patterns so that their cumulative
-/// expansion cannot exceed the configured limits.
 fn try_sequence_pattern_binding_fallthrough_type<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1160,7 +1095,6 @@ fn try_sequence_pattern_binding_fallthrough_type<'db>(
 const MAX_EXACT_TUPLE_PATTERN_ALTERNATIVES: usize = 64;
 const MAX_EXACT_TUPLE_PATTERN_ELEMENTS: usize = 4_096;
 
-/// Limits the cumulative alternatives and element slots created by one pattern traversal.
 #[derive(Default)]
 struct ExactTuplePatternExpansionBudget {
     alternatives: usize,
@@ -1181,11 +1115,6 @@ impl ExactTuplePatternExpansionBudget {
     }
 }
 
-/// Return the part of an exact fixed-length tuple that can remain after a sequence pattern fails.
-///
-/// A pattern fails if any aligned element pattern fails. Represent that as a union with one tuple
-/// alternative per element. Large expansions and gradual tuples keep the synthesized-protocol
-/// representation used by the general fallthrough path.
 fn exact_tuple_sequence_pattern_fallthrough_type<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1236,8 +1165,6 @@ fn exact_tuple_sequence_pattern_fallthrough_type<'db>(
     Ok(Some(UnionType::from_elements(db, env, alternatives)))
 }
 
-/// Return whether every possible value of `ty` belongs to the same enum as `right`, including
-/// bounded type variables nested inside unions or intersections.
 fn is_same_enum_pattern_domain<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1265,11 +1192,6 @@ fn is_same_enum_pattern_domain<'db>(
     }
 }
 
-/// Return the definite-match type when it does not depend on the current subject type.
-///
-/// `None` means that callers must use subject-aware analysis instead of falling back to the
-/// context-free approximation. In particular, attribute class patterns can depend on members of
-/// the static subject type.
 fn subject_independent_definite_match_pattern_type<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1320,9 +1242,6 @@ fn subject_independent_definite_match_pattern_type<'db>(
     }
 }
 
-/// Return the values that are guaranteed to match `kind`.
-///
-/// Reachability and negative narrowing can only subtract this under-approximation.
 pub(crate) fn definite_match_pattern_type<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1377,7 +1296,6 @@ pub(crate) fn definite_match_pattern_type<'db>(
     }
 }
 
-/// Return the values that are guaranteed to match a sequence pattern.
 fn definite_sequence_pattern_type<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,

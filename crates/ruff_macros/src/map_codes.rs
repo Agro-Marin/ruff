@@ -13,26 +13,17 @@ use crate::{
     rule_code_prefix::{get_prefix_ident, intersection_all},
 };
 
-/// A rule entry in the big match statement such a
-/// `(Pycodestyle, "E112") => rules::pycodestyle::rules::logical_lines::NoIndentedBlock,`
 #[derive(Clone)]
 struct Rule {
-    /// The actual name of the rule, e.g., `NoIndentedBlock`.
     name: Ident,
-    /// The linter and code associated with the rule, if any.
     code: Option<LinterCode>,
-    /// The path to the struct implementing the rule, e.g.
-    /// `rules::pycodestyle::rules::logical_lines::NoIndentedBlock`
     path: Path,
-    /// The rule attributes, e.g. for feature gates
     attrs: Vec<Attribute>,
 }
 
 #[derive(Clone)]
 struct LinterCode {
-    /// The linter associated with the rule, e.g., `Pycodestyle`.
     linter: Ident,
-    /// The code associated with the rule, e.g., `"E112"`.
     code: LitStr,
 }
 
@@ -216,7 +207,6 @@ pub(crate) fn map_codes(func: &ItemFn) -> syn::Result<TokenStream> {
     Ok(output)
 }
 
-/// Group the rules by their common prefixes.
 fn rules_by_prefix(
     rules: &BTreeMap<String, &Rule>,
 ) -> BTreeMap<String, Vec<(Path, Vec<Attribute>)>> {
@@ -241,11 +231,6 @@ fn rules_by_prefix(
     rules_by_prefix
 }
 
-/// Map from rule to codes that can be used to select it.
-/// This abstraction exists to support a one-to-many mapping, whereby a single rule could map
-/// to multiple codes (e.g., if it existed in multiple linters, like Pylint and Flake8, under
-/// different codes). We haven't actually activated this functionality yet, but some work was
-/// done to support it, so the logic exists here.
 fn generate_rule_to_code(rules: &[Rule]) -> TokenStream {
     let mut rule_to_codes: HashMap<&Path, Vec<&Rule>> = HashMap::new();
     let mut linter_code_for_rule_match_arms = quote!();
@@ -352,7 +337,6 @@ See also https://github.com/astral-sh/ruff/issues/2186.
     rule_to_code
 }
 
-/// Implement `impl IntoIterator for &Linter` and `RuleCodePrefix::iter()`
 fn generate_iter_impl(
     linter_to_rules: &BTreeMap<Ident, BTreeMap<String, &Rule>>,
     linter_idents: &[&Ident],
@@ -378,13 +362,13 @@ fn generate_iter_impl(
 
     quote! {
         impl Linter {
-            /// Rules not in the preview.
+            #[doc = " Rules not in the preview."]
             pub(crate) fn rules(self: &Linter) -> ::std::iter::Copied<::std::slice::Iter<'static, Rule>> {
                 match self {
                     #linter_rules_match_arms
                 }
             }
-            /// All rules, including those in the preview.
+            #[doc = " All rules, including those in the preview."]
             pub fn all_rules(self: &Linter) -> ::std::vec::IntoIter<Rule> {
                 match self {
                     #linter_all_rules_match_arms
@@ -405,7 +389,6 @@ fn generate_iter_impl(
     }
 }
 
-/// Generate the `Rule` enum
 fn register_rules<'a>(input: impl Iterator<Item = &'a Rule>) -> TokenStream {
     let mut rule_variants = quote!();
     let mut rule_message_formats_match_arms = quote!();
@@ -467,18 +450,18 @@ fn register_rules<'a>(input: impl Iterator<Item = &'a Rule>) -> TokenStream {
         pub enum Rule { #rule_variants }
 
         impl Rule {
-            /// Returns the format strings used to report violations of this rule.
+            #[doc = " Returns the format strings used to report violations of this rule."]
             pub fn message_formats(&self) -> &'static [&'static str] {
                 match self { #rule_message_formats_match_arms }
             }
 
-            /// Returns the documentation for this rule.
+            #[doc = " Returns the documentation for this rule."]
             pub fn explanation(&self) -> &'static str {
                 use crate::ViolationMetadata;
                 match self { #rule_explanation_match_arms }
             }
 
-            /// Returns the fix status of this rule.
+            #[doc = " Returns the fix status of this rule."]
             pub const fn fixable(&self) -> crate::FixAvailability {
                 match self { #rule_fixable_match_arms }
             }
@@ -499,7 +482,7 @@ fn register_rules<'a>(input: impl Iterator<Item = &'a Rule>) -> TokenStream {
                 match self { #rule_line_match_arms }
             }
 
-            /// Try to parse a kebab-case rule name into a `Rule`.
+            #[doc = " Try to parse a kebab-case rule name into a `Rule`."]
             pub fn from_name(name: &str) -> Result<Self, FromNameError> {
                 match name {
                     #rule_parse_match_arms
@@ -511,7 +494,6 @@ fn register_rules<'a>(input: impl Iterator<Item = &'a Rule>) -> TokenStream {
 }
 
 impl Parse for Rule {
-    /// Parses a match arm such as `(Pycodestyle, "E112") => rules::pycodestyle::rules::logical_lines::NoIndentedBlock,`
     fn parse(input: syn::parse::ParseStream) -> syn::Result<Self> {
         let attrs = Attribute::parse_outer(input)?;
         let pat_tuple;

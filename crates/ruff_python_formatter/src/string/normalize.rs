@@ -33,14 +33,6 @@ impl<'a, 'src> StringNormalizer<'a, 'src> {
         self
     }
 
-    /// Determines the preferred quote style for `string`.
-    /// The formatter should use the preferred quote style unless
-    /// it can't because the string contains the preferred quotes OR
-    /// it leads to more escaping.
-    ///
-    /// Note: If you add more cases here where we return `QuoteStyle::Preserve`, make sure to also
-    /// add them to
-    /// [`FormatImplicitConcatenatedStringFlat::new`](crate::string::implicit::FormatImplicitConcatenatedStringFlat::new).
     pub(super) fn preferred_quote_style(&self, string: StringLikePart) -> QuoteStyle {
         let preferred_quote_style = self
             .preferred_quote_style
@@ -121,7 +113,6 @@ impl<'a, 'src> StringNormalizer<'a, 'src> {
         }
     }
 
-    /// Computes the strings preferred quotes.
     pub(crate) fn choose_quotes(&self, string: StringLikePart) -> QuoteSelection {
         let raw_content = &self.context.source()[string.content_range()];
         let first_quote_or_normalized_char_offset = raw_content
@@ -161,7 +152,6 @@ impl<'a, 'src> StringNormalizer<'a, 'src> {
         }
     }
 
-    /// Computes the strings preferred quotes and normalizes its content.
     pub(crate) fn normalize(&self, string: StringLikePart) -> NormalizedString<'src> {
         let raw_content = &self.context.source()[string.content_range()];
         let quote_selection = self.choose_quotes(string);
@@ -191,7 +181,6 @@ impl<'a, 'src> StringNormalizer<'a, 'src> {
 pub(crate) struct QuoteSelection {
     flags: AnyStringFlags,
 
-    /// Offset to the first quote character or character that needs special handling in [`normalize_string`].
     first_quote_or_normalized_char_offset: Option<usize>,
 }
 
@@ -205,12 +194,9 @@ impl QuoteSelection {
 pub(crate) struct QuoteMetadata {
     kind: QuoteMetadataKind,
 
-    /// The quote style in the source.
     source_style: Quote,
 }
 
-/// Tracks information about the used quotes in a string which is used
-/// to choose the quotes for a part.
 impl QuoteMetadata {
     pub(crate) fn from_part(
         part: StringLikePart,
@@ -288,13 +274,6 @@ impl QuoteMetadata {
         }
     }
 
-    /// Merges the quotes metadata of different literals.
-    ///
-    /// ## Raw and triple quoted strings
-    /// Merging raw and triple quoted strings is only correct if all literals are from the same part.
-    /// E.g. it's okay to merge triple and raw strings from a single `FString` part's literals
-    /// but it isn't safe to merge raw and triple quoted strings from different parts of an implicit
-    /// concatenated string. Where safe means, it may lead to incorrect results.
     pub(super) fn merge(self, other: &QuoteMetadata) -> Option<QuoteMetadata> {
         let kind = match (self.kind, other.kind) {
             (
@@ -342,14 +321,6 @@ impl QuoteMetadata {
         })
     }
 
-    /// For f-strings and t-strings, only consider the quotes inside string-literals but ignore
-    /// quotes inside expressions (except inside the format spec). This allows both the outer and the nested literals
-    /// to make the optimal local-choice to reduce the total number of quotes necessary.
-    /// This doesn't require any pre 312 special handling because an expression
-    /// can never contain the outer quote character, not even escaped:
-    /// ```python
-    /// f"{'escaping a quote like this \" is a syntax error pre 312'}"
-    /// ```
     fn merge_interpolated_string_elements(
         self,
         elements: &InterpolatedStringElements,
@@ -391,23 +362,10 @@ impl QuoteMetadata {
 
 #[derive(Copy, Clone, Debug)]
 enum QuoteMetadataKind {
-    /// A raw string.
-    ///
-    /// For raw strings it's only possible to change the quotes if the preferred quote style
-    /// isn't used inside the string.
     Raw { contains_preferred: bool },
 
-    /// Regular (non raw) triple quoted string.
-    ///
-    /// For triple quoted strings it's only possible to change the quotes if no
-    /// triple of the preferred quotes is used inside the string.
     Triple { contains_preferred: bool },
 
-    /// A single quoted string that uses either double or single quotes.
-    ///
-    /// For regular strings it's desired to pick the quote style that requires the least escaping.
-    /// E.g. pick single quotes for `'A "dog"'` because using single quotes would require escaping
-    /// the two `"`.
     Regular {
         single_quotes: u32,
         double_quotes: u32,
@@ -415,9 +373,6 @@ enum QuoteMetadataKind {
 }
 
 impl QuoteMetadataKind {
-    /// For triple quoted strings, the preferred quote style can't be used if the string contains
-    /// a tripled of the quote character (e.g., if double quotes are preferred, double quotes will be
-    /// used unless the string contains `"""`).
     fn triple_quoted(content: &str, preferred_quote: Quote) -> Self {
         let mut uses_triple_quotes = false;
         let mut chars = content.chars().peekable();
@@ -465,8 +420,6 @@ impl QuoteMetadataKind {
         }
     }
 
-    /// For single quoted strings, the preferred quote style is used, unless the alternative quote style
-    /// would require fewer escapes.
     fn regular(text: &str) -> Self {
         let mut single_quotes = 0u32;
         let mut double_quotes = 0u32;
@@ -491,8 +444,6 @@ impl QuoteMetadataKind {
         }
     }
 
-    /// Computes if a raw string uses the preferred quote. If it does, then it's not possible
-    /// to change the quote style because it would require escaping which isn't possible in raw strings.
     fn raw(text: &str, preferred: Quote, triple_quotes: TripleQuotes) -> Self {
         let mut chars = text.chars().peekable();
         let preferred_quote_char = preferred.as_char();
@@ -533,13 +484,10 @@ impl QuoteMetadataKind {
 
 #[derive(Debug)]
 pub(crate) struct NormalizedString<'a> {
-    /// Holds data about the quotes and prefix of the string
     flags: AnyStringFlags,
 
-    /// The range of the string's content in the source (minus prefix and quotes).
     content_range: TextRange,
 
-    /// The normalized text
     text: Cow<'a, str>,
 }
 
@@ -693,10 +641,8 @@ impl FusedIterator for CharIndicesWithOffset<'_> {}
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 enum UnicodeEscape {
-    /// A hex escape sequence of either 2 (`\x`), 4 (`\u`) or 8 (`\U`) hex characters.
     Hex(usize),
 
-    /// An escaped unicode name (`\N{name}`)
     CharacterName,
 }
 
@@ -711,10 +657,6 @@ impl UnicodeEscape {
         })
     }
 
-    /// Normalises `\u..`, `\U..`, `\x..` and `\N{..}` escape sequences to:
-    ///
-    /// * `\u`, `\U'` and `\x`: To use lower case for the characters `a-f`.
-    /// * `\N`: To use uppercase letters
     fn normalize(self, input: &str) -> Option<Cow<'_, str>> {
         let mut normalised = String::new();
 
@@ -802,15 +744,6 @@ impl UnicodeEscape {
     }
 }
 
-/// Returns `true` if `string` is an f-string part that contains a debug expression that uses quotes
-/// and the format target is pre Python 312
-/// We can't join f-strings where:
-///
-/// ```python
-/// f"{10 + len('bar')=}"
-/// f'{10 + len("bar")=}'
-/// f""""{10 + len('''bar''')=}"""
-/// ```
 pub(super) fn is_fstring_with_quoted_debug_expression(
     fstring: &FString,
     context: &PyFormatContext,
@@ -825,17 +758,6 @@ pub(super) fn is_fstring_with_quoted_debug_expression(
     })
 }
 
-/// Tests if the `fstring` contains any triple quoted string, byte, or f-string literal that
-/// contains a quote character opposite to its own quote character.
-///
-/// ```python
-/// f'{"""other " """}'
-/// ```
-///
-/// We can't flip the quote of the outer f-string because it would result in invalid syntax:
-/// ```python
-/// f"{'''other " '''}'
-/// ```
 pub(super) fn is_fstring_with_triple_quoted_literal_expression_containing_quotes(
     fstring: &FString,
     context: &PyFormatContext,
@@ -913,15 +835,6 @@ pub(super) fn is_fstring_with_triple_quoted_literal_expression_containing_quotes
     visitor.found
 }
 
-/// Returns `true` if `string` has any f/t-string interpolation element (direct or nested) with a debug expression and a format spec
-/// that contains the opposite quote. It's important to preserve the quote style for those f/t-strings
-/// because changing the quote style would result in invalid syntax.
-///
-/// ```python
-/// t'{1=: "abcd \'\'}'
-/// t'{x=:a{y:"abcd"}}'
-/// t'{x=:a{y:{z:"abcd"}}}'
-/// ```
 pub(super) fn is_interpolated_string_with_quoted_format_spec_and_debug(
     elements: &InterpolatedStringElements,
     flags: AnyStringFlags,

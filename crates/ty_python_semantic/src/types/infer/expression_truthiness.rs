@@ -1,40 +1,38 @@
-//! Truthiness of already-inferred expressions, including paths that cannot produce a value.
-
 use ruff_python_ast as ast;
 use ty_python_core::{Truthiness, expression::ExpressionContext};
 
 use crate::{Db, ProgramEnvironment, types::Type};
 
-/// Determine whether an expression can finish evaluating and which boolean outcomes it can produce.
-///
-/// Value context preserves the inferred result type, including objects whose truthiness can change
-/// between tests. Condition context follows short-circuit paths without re-testing their results.
-/// For example, `items and False` is always false as a condition, but its value can be `items`:
-///
-/// ```python
-/// items = []
-/// if items and False:
-///     print("unreachable")
-///
-/// saved = items and False  # Produces the empty list itself.
-/// items.append(1)
-/// if saved:
-///     print("reachable")  # Tests the same list again, now that it is nonempty.
-/// ```
-///
-/// An expression can also fail to produce any value. Short-circuiting can bypass such an expression:
-///
-/// ```python
-/// from typing import Never
-///
-/// def check(flag: bool, value: Never):
-///     if flag or bool(value):
-///         print("reachable when flag is true")
-///     else:
-///         print("unreachable")  # Evaluating value cannot produce a result.
-/// ```
-///
-/// The callbacks read existing inference results; this analyzer does not infer or cache types.
+#[doc = " Determine whether an expression can finish evaluating and which boolean outcomes it can produce."]
+#[doc = ""]
+#[doc = " Value context preserves the inferred result type, including objects whose truthiness can change"]
+#[doc = " between tests. Condition context follows short-circuit paths without re-testing their results."]
+#[doc = " For example, `items and False` is always false as a condition, but its value can be `items`:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " items = []"]
+#[doc = " if items and False:"]
+#[doc = "     print(\"unreachable\")"]
+#[doc = ""]
+#[doc = " saved = items and False  # Produces the empty list itself."]
+#[doc = " items.append(1)"]
+#[doc = " if saved:"]
+#[doc = "     print(\"reachable\")  # Tests the same list again, now that it is nonempty."]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " An expression can also fail to produce any value. Short-circuiting can bypass such an expression:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " from typing import Never"]
+#[doc = ""]
+#[doc = " def check(flag: bool, value: Never):"]
+#[doc = "     if flag or bool(value):"]
+#[doc = "         print(\"reachable when flag is true\")"]
+#[doc = "     else:"]
+#[doc = "         print(\"unreachable\")  # Evaluating value cannot produce a result."]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " The callbacks read existing inference results; this analyzer does not infer or cache types."]
 pub(crate) struct TruthinessAnalyzer<'a, 'db, T, C> {
     db: &'db dyn Db,
     env: &'a ProgramEnvironment<'db>,
@@ -47,7 +45,6 @@ where
     T: Fn(&ast::Expr) -> Type<'db>,
     C: Fn(&ast::Expr) -> Option<Truthiness>,
 {
-    /// Read value types and comparison-chain outcomes from the same inference region.
     pub(crate) fn new(
         db: &'db dyn Db,
         env: &'a ProgramEnvironment<'db>,
@@ -62,7 +59,6 @@ where
         }
     }
 
-    /// Return `Uninhabited` when evaluation cannot produce either boolean outcome.
     pub(crate) fn truthiness(
         &self,
         expression: &ast::Expr,
@@ -74,16 +70,11 @@ where
             })
     }
 
-    /// Check completion without testing the result object's truthiness.
     fn can_complete(&self, expression: &ast::Expr) -> bool {
         self.evaluate(expression, ExpressionContext::Value)
             .is_some()
     }
 
-    /// Return `None` when the expression cannot finish evaluating, even if its inferred type is
-    /// inhabited, as in `bool(never)`. This lets required operands propagate non-completion with `?`.
-    /// A `Value` outcome has not tested the resulting object's truthiness; a `Condition` outcome
-    /// records that test and can be `Uninhabited` if the test itself cannot complete.
     fn evaluate(
         &self,
         expression: &ast::Expr,
@@ -201,7 +192,6 @@ where
     }
 }
 
-/// Keep value truthiness lazy: checking whether an argument can complete does not call `__bool__`.
 enum EvaluationOutcome<'db> {
     Value(Type<'db>),
     Condition(Truthiness),

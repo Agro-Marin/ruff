@@ -503,19 +503,19 @@ fn apply_class_decorator<'db>(
     }
 }
 
-/// Return true if a decorator result still binds the name to the original class.
-///
-/// For example, an identity decorator keeps the public name bound to the same class:
-/// ```python
-/// def identity[T](cls: type[T]) -> type[T]:
-///     return cls
-///
-/// @identity
-/// class C: ...
-/// ```
-///
-/// This also accepts metaclass-shaped results such as `type[C]`, because those still describe the
-/// original class object even if the decorator call produced a `SubclassOf` type internally.
+#[doc = " Return true if a decorator result still binds the name to the original class."]
+#[doc = ""]
+#[doc = " For example, an identity decorator keeps the public name bound to the same class:"]
+#[doc = " ```python"]
+#[doc = " def identity[T](cls: type[T]) -> type[T]:"]
+#[doc = "     return cls"]
+#[doc = ""]
+#[doc = " @identity"]
+#[doc = " class C: ..."]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " This also accepts metaclass-shaped results such as `type[C]`, because those still describe the"]
+#[doc = " original class object even if the decorator call produced a `SubclassOf` type internally."]
 fn class_decorator_preserves_class_binding<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -550,8 +550,6 @@ fn class_decorator_preserves_class_binding<'db>(
     }
 }
 
-/// Return true if a type still contains the original class object, even if it also carries extra
-/// intersection members.
 fn type_retains_original_class<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -574,11 +572,6 @@ fn type_retains_original_class<'db>(
     }
 }
 
-/// Return true if a class-decorator result should leave the current binding unchanged.
-///
-/// This also handles `type[Unknown]` results from generic decorator factories whose type
-/// variables are specialized before the returned decorator receives the class. Explicit `Any`
-/// results do not trigger this fallback.
 fn is_unknown_decorator_result<'db>(db: &'db dyn Db, result_ty: Type<'db>) -> bool {
     match result_ty.resolve_type_alias(db) {
         Type::SubclassOf(subclass_of) => subclass_of
@@ -589,11 +582,6 @@ fn is_unknown_decorator_result<'db>(db: &'db dyn Db, result_ty: Type<'db>) -> bo
     }
 }
 
-/// Merge a class-preserving decorator result into the public binding.
-///
-/// If earlier decorators already exposed extra members through an intersection, keep those
-/// members instead of collapsing back to the undecorated class when a later decorator simply
-/// returns the original class object again.
 fn merge_class_preserving_decorator_result<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,

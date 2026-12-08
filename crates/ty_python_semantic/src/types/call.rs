@@ -16,11 +16,9 @@ pub(super) use bind::{
     Binding, Bindings, CallDiagnosticOverride, CallableBinding, MatchedArgument,
 };
 
-/// The return type and deprecations retained from operator resolution.
 #[derive(Clone, Debug, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) struct OperatorResult<'db> {
     pub(crate) return_type: Type<'db>,
-    /// Deprecated implementations or overloads selected for the operation.
     pub(crate) deprecated_functions: Box<[OverloadLiteral<'db>]>,
 }
 
@@ -40,11 +38,6 @@ impl<'db> OperatorResult<'db> {
     }
 }
 
-/// Whether the right operand's reflected method has priority based on the possible runtime
-/// classes of both operands.
-///
-/// `Possibly` requires preserving both dispatch results because the static types admit runtime
-/// pairs for which either method has priority.
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 enum ReflectedMethodPriority {
     Never,
@@ -52,10 +45,6 @@ enum ReflectedMethodPriority {
     Definitely,
 }
 
-/// Returns whether every inhabitant of `ty` has the same nominal runtime class.
-///
-/// This is intentionally conservative: a false negative only widens a binary operation's result,
-/// while a false positive could discard a valid normal-method result.
 fn has_exact_runtime_class<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -69,10 +58,6 @@ fn has_exact_runtime_class<'db>(
     }
 }
 
-/// Returns the nominal runtime class used to dispatch binary operators.
-///
-/// Instances dispatch through their nominal class, while class objects dispatch through their
-/// metaclass.
 fn operator_dispatch_class<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -84,20 +69,6 @@ fn operator_dispatch_class<'db>(
     }
 }
 
-/// Classifies reflected-method priority from the operands' static types.
-///
-/// For example, an integer literal has exact runtime class `int`, so an `IntFlag` operand is
-/// definitely a strict subclass. By contrast, an inhabitant of `Base` may itself have runtime
-/// class `Child`, making reflected priority for `Base + Child` only possible.
-///
-/// ```python
-/// class Base: ...
-/// class Child(Base): ...
-///
-/// left: Base
-/// right: Child
-/// left + right
-/// ```
 fn reflected_method_priority<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -145,11 +116,6 @@ fn reflected_method_priority<'db>(
 }
 
 impl<'db> Type<'db> {
-    /// Return the result of dispatching a rich comparison method between two operands.
-    ///
-    /// A strict subclass on the right takes precedence over the normal method on the left.
-    /// The caller remains responsible for operator-specific fallbacks such as identity-based
-    /// equality when neither comparison method is available.
     pub(super) fn try_call_rich_comparison_dunder(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -209,9 +175,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Memoize the return type and deprecations from binary dunder resolution, without retaining
-    /// the full call bindings or repeating overload selection at each expression.
-    /// Returns `None` if resolution fails; callers remain responsible for call-site diagnostics.
     pub(crate) fn try_call_bin_op_result(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -350,10 +313,6 @@ impl<'db> Type<'db> {
     }
 }
 
-/// Wraps a [`Bindings`] for an unsuccessful call with information about why the call was
-/// unsuccessful.
-///
-/// The bindings are boxed so that we do not pass around large `Err` variants on the stack.
 #[derive(Debug)]
 pub(crate) struct CallError<'db>(pub(crate) CallErrorKind, pub(crate) Box<Bindings<'db>>);
 
@@ -362,8 +321,6 @@ impl<'db> CallError<'db> {
         self.1.return_type(db, env)
     }
 
-    /// Returns `Some(property)` if the call error was caused by an attempt to read a property
-    /// that has no getter, and `None` otherwise.
     pub(crate) fn as_attempt_to_get_property_with_no_getter(
         &self,
     ) -> Option<PropertyInstanceType<'db>> {
@@ -380,8 +337,6 @@ impl<'db> CallError<'db> {
             })
     }
 
-    /// Returns `Some(property)` if the call error was caused by an attempt to set a property
-    /// that has no setter, and `None` otherwise.
     pub(crate) fn as_attempt_to_set_property_with_no_setter(
         &self,
     ) -> Option<PropertyInstanceType<'db>> {
@@ -398,8 +353,6 @@ impl<'db> CallError<'db> {
             })
     }
 
-    /// Returns `Some(property)` if the call error was caused by an attempt to delete a property
-    /// that has no deleter, and `None` otherwise.
     pub(crate) fn as_attempt_to_delete_property_with_no_deleter(
         &self,
     ) -> Option<PropertyInstanceType<'db>> {
@@ -427,47 +380,29 @@ impl<'db> CallError<'db> {
     }
 }
 
-/// The reason why calling a type failed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) enum CallErrorKind {
-    /// The type is not callable. For a union type, _none_ of the union elements are callable.
     NotCallable,
 
-    /// The type is not callable with the given arguments.
-    ///
-    /// `BindingError` takes precedence over `PossiblyNotCallable`: for a union type, there might
-    /// be some union elements that are not callable at all, but the call arguments are not
-    /// compatible with at least one of the callable elements.
     BindingError,
 
-    /// Not all of the elements of a union type are callable, but the call arguments are compatible
-    /// with all of the callable elements.
     PossiblyNotCallable,
 }
 
 #[derive(Debug)]
 pub(super) enum CallDunderError<'db> {
-    /// The dunder attribute exists but it can't be called with the given arguments.
-    ///
-    /// This includes non-callable dunder attributes that are possibly unbound.
     CallError(CallErrorKind, Box<Bindings<'db>>, Provenance<'db>),
 
-    /// The type has the specified dunder method and it is callable
-    /// with the specified arguments without any binding errors
-    /// but it is possibly unbound.
     PossiblyUnbound {
         bindings: Box<Bindings<'db>>,
 
         unbound_on: Option<Box<[Type<'db>]>>,
     },
 
-    /// The dunder method with the specified name is missing.
     MethodNotAvailable,
 }
 
 impl<'db> CallDunderError<'db> {
-    /// A method can be deprecated even when it is missing on some union members or its
-    /// signature rejects the implicit call.
     pub(super) fn deprecated_functions(
         &self,
         db: &'db dyn Db,
@@ -522,9 +457,6 @@ impl<'db> CallDunderError<'db> {
 
 #[derive(Debug)]
 pub(crate) enum CallBinOpError {
-    /// The dunder attribute exists but it can't be called with the given arguments.
-    ///
-    /// This includes non-callable dunder attributes that are possibly unbound.
     CallError,
 
     NotSupported,

@@ -15,18 +15,18 @@ use crate::codes::Category;
 use crate::rules::odoo::helpers::callee_name;
 use crate::rules::odoo::strings::string_constants;
 
-/// ## What it does
-/// Checks for `IN %s` or `INTERVAL %s` in a statement passed to `execute`.
-///
-/// ## Why is this bad?
-/// A bound parameter cannot stand where PostgreSQL parses syntax: psycopg binds
-/// server-side, so `IN %s` and `INTERVAL %s` in a raw `cr.execute` reach the
-/// server as `IN $1` and never parse. Build the statement with `SQL()` (its
-/// tuple branch expands, `SQL.literal` inlines) or pass a value the driver
-/// adapts, such as a `timedelta` for an interval.
-///
-/// A statement held in a variable is read through what its scope assigns to it.
-/// A statement that `SQL()` builds is not reported.
+#[doc = r#"## What it does
+Checks for `IN %s` or `INTERVAL %s` in a statement passed to `execute`.
+
+## Why is this bad?
+A bound parameter cannot stand where PostgreSQL parses syntax: psycopg binds
+server-side, so `IN %s` and `INTERVAL %s` in a raw `cr.execute` reach the
+server as `IN $1` and never parse. Build the statement with `SQL()` (its
+tuple branch expands, `SQL.literal` inlines) or pass a value the driver
+adapts, such as a `timedelta` for an interval.
+
+A statement held in a variable is read through what its scope assigns to it.
+A statement that `SQL()` builds is not reported."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Correctness)]
 pub(crate) struct SqlBoundPlaceholder {
@@ -66,7 +66,6 @@ static SHAPES: LazyLock<[(Regex, &'static str); 2]> = LazyLock::new(|| {
     ]
 });
 
-/// What a scope binds a name to, nested functions and classes left out.
 struct Assignments<'a, 'n> {
     name: &'n str,
     values: Vec<&'a Expr>,
@@ -116,7 +115,6 @@ impl<'a> Visitor<'a> for BuilderCall {
     }
 }
 
-/// Every `execute` call, with the body of the function (or module) it runs in.
 struct Executions<'a> {
     scope: &'a [Stmt],
     found: Vec<(&'a ast::ExprCall, &'a [Stmt])>,
@@ -143,7 +141,6 @@ impl<'a> Visitor<'a> for Executions<'a> {
     }
 }
 
-/// E8534
 pub(crate) fn sql_bound_placeholder(checker: &Checker, suite: &Suite) {
     let mut executions = Executions {
         scope: suite,

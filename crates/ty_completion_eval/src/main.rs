@@ -1,7 +1,3 @@
-//! A simple command line tool for running a completion evaluation.
-//!
-//! See `crates/ty_completion_eval/README.md` for examples and more docs.
-
 use std::io::Write;
 use std::process::ExitCode;
 use std::sync::LazyLock;
@@ -32,26 +28,26 @@ struct Cli {
 
 #[derive(Debug, clap::Subcommand)]
 enum Command {
-    /// Run an evaluation on all tasks.
+    #[doc = " Run an evaluation on all tasks."]
     All(AllCommand),
-    /// Show the completions for a single task.
-    ///
-    /// This is useful for debugging one single completion task. For
-    /// example, let's say you make a change to a ranking heuristic and
-    /// everything looks good except for a few tasks where the rank for
-    /// the expected answer regressed. Just use this command to run a
-    /// specific task and you'll get the actual completions for that
-    /// task printed to stdout.
-    ///
-    /// If the expected answer is found in the completion list, then
-    /// it is marked with an `*` along with its rank.
+    #[doc = " Show the completions for a single task."]
+    #[doc = ""]
+    #[doc = " This is useful for debugging one single completion task. For"]
+    #[doc = " example, let's say you make a change to a ranking heuristic and"]
+    #[doc = " everything looks good except for a few tasks where the rank for"]
+    #[doc = " the expected answer regressed. Just use this command to run a"]
+    #[doc = " specific task and you'll get the actual completions for that"]
+    #[doc = " task printed to stdout."]
+    #[doc = ""]
+    #[doc = " If the expected answer is found in the completion list, then"]
+    #[doc = " it is marked with an `*` along with its rank."]
     ShowOne(ShowOneCommand),
 }
 
 #[derive(Debug, clap::Parser)]
 struct AllCommand {
-    /// The mean reciprocal rank threshold that the evaluation must
-    /// meet or exceed in order for the evaluation to pass.
+    #[doc = " The mean reciprocal rank threshold that the evaluation must"]
+    #[doc = " meet or exceed in order for the evaluation to pass."]
     #[arg(
         long,
         help = "The mean reciprocal rank threshold.",
@@ -59,17 +55,17 @@ struct AllCommand {
         default_value_t = 0.001
     )]
     threshold: f64,
-    /// If given, a CSV file of the results for each individual task
-    /// is written to the path given.
+    #[doc = " If given, a CSV file of the results for each individual task"]
+    #[doc = " is written to the path given."]
     #[arg(
         long,
         help = "When provided, write individual task results in CSV format.",
         value_name = "FILE"
     )]
     tasks: Option<String>,
-    /// Whether to keep the temporary evaluation directory around
-    /// after finishing or not. Keeping it around is useful for
-    /// debugging when something has gone wrong.
+    #[doc = " Whether to keep the temporary evaluation directory around"]
+    #[doc = " after finishing or not. Keeping it around is useful for"]
+    #[doc = " debugging when something has gone wrong."]
     #[arg(
         long,
         help = "Whether to keep the temporary evaluation directory around or not."
@@ -79,28 +75,28 @@ struct AllCommand {
 
 #[derive(Debug, clap::Parser)]
 struct ShowOneCommand {
-    /// The name of one or more completion tasks to run in isolation.
-    ///
-    /// The name corresponds to the name of a directory in
-    /// `./crates/ty_completion_eval/truth/`.
+    #[doc = " The name of one or more completion tasks to run in isolation."]
+    #[doc = ""]
+    #[doc = " The name corresponds to the name of a directory in"]
+    #[doc = " `./crates/ty_completion_eval/truth/`."]
     #[arg(help = "The task name to run.", value_name = "TASK_NAME")]
     task_name: String,
-    /// The name of the file, relative to the root of the
-    /// Python project, that contains one or more completion
-    /// tasks to run in isolation.
+    #[doc = " The name of the file, relative to the root of the"]
+    #[doc = " Python project, that contains one or more completion"]
+    #[doc = " tasks to run in isolation."]
     #[arg(long, help = "The file name to run.", value_name = "FILE_NAME")]
     file_name: Option<String>,
-    /// The index of the cursor directive within `file_name`
-    /// to select.
+    #[doc = " The index of the cursor directive within `file_name`"]
+    #[doc = " to select."]
     #[arg(
         long,
         help = "The index of the cursor directive to run.",
         value_name = "INDEX"
     )]
     index: Option<usize>,
-    /// Whether to keep the temporary evaluation directory around
-    /// after finishing or not. Keeping it around is useful for
-    /// debugging when something has gone wrong.
+    #[doc = " Whether to keep the temporary evaluation directory around"]
+    #[doc = " after finishing or not. Keeping it around is useful for"]
+    #[doc = " debugging when something has gone wrong."]
     #[arg(
         long,
         help = "Whether to keep the temporary evaluation directory around or not."
@@ -244,11 +240,6 @@ fn main() -> anyhow::Result<ExitCode> {
     }
 }
 
-/// A single completion task.
-///
-/// The task is oriented in such a way that we have a single "cursor"
-/// position in a Python project. This allows us to ask for completions
-/// at that position.
 struct Task {
     db: ProjectDatabase,
     dir: SystemPathBuf,
@@ -258,10 +249,6 @@ struct Task {
 }
 
 impl Task {
-    /// Create a new task for the Python project at `project_path`.
-    ///
-    /// `truth` should correspond to the completion configuration and the
-    /// expected answer for completions at the given `cursor` position.
     fn new(
         project_path: &SystemPath,
         truth: &CompletionTruth,
@@ -290,17 +277,6 @@ impl Task {
         })
     }
 
-    /// Returns the rank of the expected answer in the completions
-    /// given.
-    ///
-    /// The rank is the position (one indexed) at which the expected
-    /// answer appears in the slice given, or `None` if the answer
-    /// isn't found at all. A position of zero is maximally correct. A
-    /// missing position is maximally wrong. Anything in the middle is
-    /// a grey area with a lower rank being better.
-    ///
-    /// Because the rank is one indexed, if this returns a rank, then
-    /// it is guaranteed to be non-zero.
     fn rank(&self, completions: &[Completion<'_>]) -> anyhow::Result<Option<u32>> {
         completions
             .iter()
@@ -309,7 +285,6 @@ impl Task {
             .transpose()
     }
 
-    /// Return completions for this task.
     fn completions(&self) -> anyhow::Result<Vec<Completion<'_>>> {
         let file = system_path_to_file(&self.db, &self.cursor.path)
             .with_context(|| format!("failed to get database file for `{}`", self.cursor.path))?;
@@ -329,9 +304,6 @@ impl Task {
         Ok(completions)
     }
 
-    /// Returns the file name, relative to this project's root
-    /// directory, that contains the cursor directive that we
-    /// are evaluating.
     fn cursor_name(&self) -> &str {
         self.cursor
             .path
@@ -353,7 +325,6 @@ impl std::fmt::Debug for Task {
     }
 }
 
-/// Truth data for a single completion evaluation test.
 #[derive(Debug, Default, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
 struct CompletionTruth {
@@ -361,7 +332,6 @@ struct CompletionTruth {
     settings: CompletionSettings,
 }
 
-/// Settings to forward to our completion routine.
 #[derive(Debug, Default, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
 struct CompletionSettings {
@@ -378,15 +348,10 @@ impl From<&CompletionSettings> for ty_ide::CompletionSettings {
     }
 }
 
-/// The "source" of a task, as found in ty's git repository.
 #[derive(Debug)]
 struct TaskSource {
-    /// The directory containing this task.
     dir: SystemPathBuf,
-    /// The name of this task (the basename of `dir`).
     name: String,
-    /// The "truth" data for this task along with any
-    /// settings. This is pulled from `{dir}/completion.toml`.
     truth: CompletionTruth,
 }
 
@@ -436,13 +401,6 @@ impl TaskSource {
         })
     }
 
-    /// Convert this "source" task (from the Ruff repository) into
-    /// one or more evaluation tasks within a single Python project.
-    /// Exactly one task is created for each cursor directive found in
-    /// this source task.
-    ///
-    /// This includes running `uv sync` to set up a full virtual
-    /// environment.
     fn to_tasks(&self, parent_dst_dir: &SystemPath) -> anyhow::Result<Vec<Task>> {
         let dir = parent_dst_dir.join(&self.name);
         let cursors = copy_project(&self.dir, &dir)?;
@@ -467,29 +425,14 @@ impl TaskSource {
     }
 }
 
-/// A single cursor directive within a single Python project.
-///
-/// Each cursor directive looks like:
-/// `<CURSOR [expected-module.]expected-symbol>`.
-///
-/// That is, each cursor directive corresponds to a single completion
-/// request, and each request is a single evaluation task.
 #[derive(Clone, Debug)]
 struct Cursor {
-    /// The path to the file containing this directive.
     path: SystemPathBuf,
-    /// The index (starting at 0) of this cursor directive
-    /// within `path`.
     index: usize,
-    /// The byte offset at which this cursor was located
-    /// within `path`.
     offset: usize,
-    /// The expected symbol (and optionally module) for this
-    /// completion request.
     answer: CompletionAnswer,
 }
 
-/// The answer for a single completion request.
 #[derive(Clone, Debug, Default, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
 struct CompletionAnswer {
@@ -498,7 +441,6 @@ struct CompletionAnswer {
 }
 
 impl CompletionAnswer {
-    /// Returns true when this answer matches the completion given.
     fn matches(&self, completion: &Completion) -> bool {
         if let Some(ref qualified) = completion.qualified {
             if qualified.as_str() == self.qualified() {
@@ -517,19 +459,6 @@ impl CompletionAnswer {
     }
 }
 
-/// Copy the Python project from `src_dir` to `dst_dir`.
-///
-/// This also looks for occurrences of cursor directives among the
-/// project files and returns them. The original cursor directives are
-/// deleted.
-///
-/// Hidden files or directories are skipped.
-///
-/// # Errors
-///
-/// Any underlying I/O errors are bubbled up. Also, if no cursor
-/// directives are found, then an error is returned. This guarantees
-/// that the `Vec<Cursor>` is always non-empty.
 fn copy_project(src_dir: &SystemPath, dst_dir: &SystemPath) -> anyhow::Result<Vec<Cursor>> {
     std::fs::create_dir_all(dst_dir).with_context(|| dst_dir.to_string())?;
 
@@ -568,19 +497,6 @@ fn copy_project(src_dir: &SystemPath, dst_dir: &SystemPath) -> anyhow::Result<Ve
     Ok(cursors)
 }
 
-/// Copies `src` to `dst` while looking for cursor directives.
-///
-/// Each cursor directive looks like:
-/// `<CURSOR [expected-module.]expected-symbol>`.
-///
-/// When occurrences of cursor directives are found, then they are
-/// replaced with the empty string. The position of each occurrence is
-/// recorded, which points to the correct place in a document where all
-/// cursor directives are omitted.
-///
-/// # Errors
-///
-/// When an underlying I/O error occurs.
 fn copy_file(src: &SystemPath, dst: &SystemPath) -> anyhow::Result<Vec<Cursor>> {
     static RE: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"<CURSOR:\s*(?<module>(?:[\S--.]+\.)*)(?<symbol>[\S--.]+)>").unwrap()

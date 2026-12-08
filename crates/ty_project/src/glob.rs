@@ -14,9 +14,6 @@ mod exclude;
 mod include;
 mod portable;
 
-/// Path filtering based on an exclude and include glob pattern set.
-///
-/// Exclude patterns take precedence over includes.
 #[derive(Clone, Debug, Eq, PartialEq, get_size2::GetSize)]
 pub struct IncludeExcludeFilter {
     include: IncludeFilter,
@@ -28,13 +25,6 @@ impl IncludeExcludeFilter {
         Self { include, exclude }
     }
 
-    /// Returns whether this directory is included in this filter.
-    ///
-    /// Note, this function never returns [`IncludeResult::Included`] for a path that is not included or excluded.
-    /// However, it may return [`IncludeResult::Included`] for directories that are not excluded, but where
-    /// it requires traversal to decide if any of its subdirectories or files are included. This, for example,
-    /// is the case when using wildcard include-patterns like `**/test`. Prefix wildcards require to traverse `src`
-    /// because it can't be known ahead of time whether it contains a `test` directory or file.
     pub(crate) fn is_directory_maybe_included(
         &self,
         path: &SystemPath,
@@ -111,31 +101,17 @@ impl std::fmt::Display for IncludeExcludeFilter {
 
 #[derive(Copy, Clone, Eq, PartialEq, Debug)]
 pub(crate) enum GlobFilterCheckMode {
-    /// The paths are checked top-to-bottom and inclusion is determined
-    /// for each path during the traversal.
     TopDown,
 
-    /// An adhoc test if a single file or directory is included.
-    ///
-    /// This is more expensive than a [`Self::TopDown`] check
-    /// because it may require testing every ancestor path in addition to the
-    /// path itself to ensure no ancestor path matches an exclude rule.
     Adhoc,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum IncludeResult {
-    /// The path matches or at least is a prefix of an include pattern.
-    ///
-    /// For directories: This isn't a guarantee that any file in this directory gets included
-    /// but we need to traverse it to make this decision.
     Included { literal_match: Option<bool> },
 
-    /// The path matches an exclude pattern.
     Excluded,
 
-    /// The path matches neither an include nor an exclude pattern and, therefore,
-    /// isn't included.
     NotIncluded,
 }
 
@@ -144,7 +120,6 @@ impl IncludeResult {
         matches!(self, Self::Included { .. })
     }
 
-    /// Returns `true` if an included file should be indexed.
     pub(crate) fn should_index_file(self, system: &dyn System, path: &SystemPath) -> bool {
         let Self::Included { literal_match } = self else {
             return false;

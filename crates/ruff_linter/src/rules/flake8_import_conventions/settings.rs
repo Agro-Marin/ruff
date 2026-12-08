@@ -1,5 +1,3 @@
-//! Settings for import conventions.
-
 use std::fmt::{Display, Formatter};
 
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -53,7 +51,6 @@ impl Display for BannedAliases {
 }
 
 impl BannedAliases {
-    /// Returns an iterator over the banned aliases.
     pub(crate) fn iter(&self) -> impl Iterator<Item = &str> {
         self.0.iter().map(String::as_str)
     }

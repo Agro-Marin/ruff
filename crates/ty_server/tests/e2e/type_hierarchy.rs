@@ -35,7 +35,6 @@ class Derived(Base):
     Ok(())
 }
 
-/// Tests that we can query for multiple subtypes.
 #[test]
 fn simple_subtypes() -> anyhow::Result<()> {
     let content = r#"class Base:
@@ -68,9 +67,6 @@ class Child2(Base):
     Ok(())
 }
 
-/// This tests that we can start at a class and then issue
-/// repeated supertype requests until we reach the top of
-/// the class hierarchy (`object`).
 #[test]
 fn chained_hierarchy() -> anyhow::Result<()> {
     let content = r#"class Grandparent:
@@ -111,17 +107,6 @@ class Child(Parent):
     Ok(())
 }
 
-/// Tests that the type hierarchy works for types defined in vendored
-/// (typeshed) files, where the document URI provided by the client
-/// points to a cached system path that must be mapped back to a
-/// vendored path.
-///
-/// This is a regression test that the initial type hierarchy
-/// implementation failed. In particular, the system path to a
-/// vendored file provided by the client wasn't being mapped back to
-/// a `VendoredPath`, and this in turn ultimately resulted in two
-/// different interned `File` values for the same typeshed file. This
-/// led to downstream issues related to type equality.
 #[test]
 fn vendored_supertypes() -> anyhow::Result<()> {
     let content = "from enum import StrEnum";
@@ -147,7 +132,6 @@ fn vendored_supertypes() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Sends a `textDocument/prepareTypeHierarchy` request.
 fn prepare(
     server: &mut crate::TestServer,
     path: impl AsRef<ruff_db::system::SystemPath>,
@@ -164,7 +148,6 @@ fn prepare(
     })
 }
 
-/// Sends a `typeHierarchy/supertypes` request.
 fn supertypes(
     server: &mut crate::TestServer,
     item: lsp_types::TypeHierarchyItem,
@@ -176,7 +159,6 @@ fn supertypes(
     })
 }
 
-/// Sends a `typeHierarchy/subtypes` request.
 fn subtypes(
     server: &mut crate::TestServer,
     item: lsp_types::TypeHierarchyItem,

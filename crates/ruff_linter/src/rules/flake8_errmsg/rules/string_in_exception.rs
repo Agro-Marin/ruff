@@ -13,47 +13,47 @@ use crate::fix::edits::fresh_binding_name;
 use crate::registry::Rule;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for the use of string literals in exception constructors.
-///
-/// ## Why is this bad?
-/// Python includes the `raise` in the default traceback (and formatters
-/// like Rich and IPython do too).
-///
-/// By using a string literal, the error message will be duplicated in the
-/// traceback, which can make the traceback less readable.
-///
-/// ## Example
-/// Given:
-/// ```python
-/// raise RuntimeError("'Some value' is incorrect")
-/// ```
-///
-/// Python will produce a traceback like:
-/// ```console
-/// Traceback (most recent call last):
-///   File "tmp.py", line 2, in <module>
-///     raise RuntimeError("'Some value' is incorrect")
-/// RuntimeError: 'Some value' is incorrect
-/// ```
-///
-/// Instead, assign the string to a variable:
-/// ```python
-/// msg = "'Some value' is incorrect"
-/// raise RuntimeError(msg)
-/// ```
-///
-/// Which will produce a traceback like:
-/// ```console
-/// Traceback (most recent call last):
-///   File "tmp.py", line 3, in <module>
-///     raise RuntimeError(msg)
-/// RuntimeError: 'Some value' is incorrect
-/// ```
-///
-/// ## Options
-///
-/// - `lint.flake8-errmsg.max-string-length`
+#[doc = r#"## What it does
+Checks for the use of string literals in exception constructors.
+
+## Why is this bad?
+Python includes the `raise` in the default traceback (and formatters
+like Rich and IPython do too).
+
+By using a string literal, the error message will be duplicated in the
+traceback, which can make the traceback less readable.
+
+## Example
+Given:
+```python
+raise RuntimeError("'Some value' is incorrect")
+```
+
+Python will produce a traceback like:
+```console
+Traceback (most recent call last):
+  File "tmp.py", line 2, in <module>
+    raise RuntimeError("'Some value' is incorrect")
+RuntimeError: 'Some value' is incorrect
+```
+
+Instead, assign the string to a variable:
+```python
+msg = "'Some value' is incorrect"
+raise RuntimeError(msg)
+```
+
+Which will produce a traceback like:
+```console
+Traceback (most recent call last):
+  File "tmp.py", line 3, in <module>
+    raise RuntimeError(msg)
+RuntimeError: 'Some value' is incorrect
+```
+
+## Options
+
+- `lint.flake8-errmsg.max-string-length`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.183", category = Category::Pedantic)]
 pub(crate) struct RawStringInException;
@@ -71,45 +71,45 @@ impl Violation for RawStringInException {
     }
 }
 
-/// ## What it does
-/// Checks for the use of f-strings in exception constructors.
-///
-/// ## Why is this bad?
-/// Python includes the `raise` in the default traceback (and formatters
-/// like Rich and IPython do too).
-///
-/// By using an f-string, the error message will be duplicated in the
-/// traceback, which can make the traceback less readable.
-///
-/// ## Example
-/// Given:
-/// ```python
-/// sub = "Some value"
-/// raise RuntimeError(f"{sub!r} is incorrect")
-/// ```
-///
-/// Python will produce a traceback like:
-/// ```console
-/// Traceback (most recent call last):
-///   File "tmp.py", line 2, in <module>
-///     raise RuntimeError(f"{sub!r} is incorrect")
-/// RuntimeError: 'Some value' is incorrect
-/// ```
-///
-/// Instead, assign the string to a variable:
-/// ```python
-/// sub = "Some value"
-/// msg = f"{sub!r} is incorrect"
-/// raise RuntimeError(msg)
-/// ```
-///
-/// Which will produce a traceback like:
-/// ```console
-/// Traceback (most recent call last):
-///   File "tmp.py", line 3, in <module>
-///     raise RuntimeError(msg)
-/// RuntimeError: 'Some value' is incorrect
-/// ```
+#[doc = r#"## What it does
+Checks for the use of f-strings in exception constructors.
+
+## Why is this bad?
+Python includes the `raise` in the default traceback (and formatters
+like Rich and IPython do too).
+
+By using an f-string, the error message will be duplicated in the
+traceback, which can make the traceback less readable.
+
+## Example
+Given:
+```python
+sub = "Some value"
+raise RuntimeError(f"{sub!r} is incorrect")
+```
+
+Python will produce a traceback like:
+```console
+Traceback (most recent call last):
+  File "tmp.py", line 2, in <module>
+    raise RuntimeError(f"{sub!r} is incorrect")
+RuntimeError: 'Some value' is incorrect
+```
+
+Instead, assign the string to a variable:
+```python
+sub = "Some value"
+msg = f"{sub!r} is incorrect"
+raise RuntimeError(msg)
+```
+
+Which will produce a traceback like:
+```console
+Traceback (most recent call last):
+  File "tmp.py", line 3, in <module>
+    raise RuntimeError(msg)
+RuntimeError: 'Some value' is incorrect
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.183", category = Category::Pedantic)]
 pub(crate) struct FStringInException;
@@ -127,46 +127,46 @@ impl Violation for FStringInException {
     }
 }
 
-/// ## What it does
-/// Checks for the use of `.format` calls on string literals in exception
-/// constructors.
-///
-/// ## Why is this bad?
-/// Python includes the `raise` in the default traceback (and formatters
-/// like Rich and IPython do too).
-///
-/// By using a `.format` call, the error message will be duplicated in the
-/// traceback, which can make the traceback less readable.
-///
-/// ## Example
-/// Given:
-/// ```python
-/// sub = "Some value"
-/// raise RuntimeError("'{}' is incorrect".format(sub))
-/// ```
-///
-/// Python will produce a traceback like:
-/// ```console
-/// Traceback (most recent call last):
-///   File "tmp.py", line 2, in <module>
-///     raise RuntimeError("'{}' is incorrect".format(sub))
-/// RuntimeError: 'Some value' is incorrect
-/// ```
-///
-/// Instead, assign the string to a variable:
-/// ```python
-/// sub = "Some value"
-/// msg = "'{}' is incorrect".format(sub)
-/// raise RuntimeError(msg)
-/// ```
-///
-/// Which will produce a traceback like:
-/// ```console
-/// Traceback (most recent call last):
-///   File "tmp.py", line 3, in <module>
-///     raise RuntimeError(msg)
-/// RuntimeError: 'Some value' is incorrect
-/// ```
+#[doc = r#"## What it does
+Checks for the use of `.format` calls on string literals in exception
+constructors.
+
+## Why is this bad?
+Python includes the `raise` in the default traceback (and formatters
+like Rich and IPython do too).
+
+By using a `.format` call, the error message will be duplicated in the
+traceback, which can make the traceback less readable.
+
+## Example
+Given:
+```python
+sub = "Some value"
+raise RuntimeError("'{}' is incorrect".format(sub))
+```
+
+Python will produce a traceback like:
+```console
+Traceback (most recent call last):
+  File "tmp.py", line 2, in <module>
+    raise RuntimeError("'{}' is incorrect".format(sub))
+RuntimeError: 'Some value' is incorrect
+```
+
+Instead, assign the string to a variable:
+```python
+sub = "Some value"
+msg = "'{}' is incorrect".format(sub)
+raise RuntimeError(msg)
+```
+
+Which will produce a traceback like:
+```console
+Traceback (most recent call last):
+  File "tmp.py", line 3, in <module>
+    raise RuntimeError(msg)
+RuntimeError: 'Some value' is incorrect
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.183", category = Category::Pedantic)]
 pub(crate) struct DotFormatInException;
@@ -184,7 +184,6 @@ impl Violation for DotFormatInException {
     }
 }
 
-/// EM101, EM102, EM103
 pub(crate) fn string_in_exception(checker: &Checker, stmt: &Stmt, exc: &Expr) {
     let Expr::Call(ast::ExprCall {
         func,
@@ -271,16 +270,6 @@ pub(crate) fn string_in_exception(checker: &Checker, stmt: &Stmt, exc: &Expr) {
     }
 }
 
-/// Generate the [`Fix`] for EM001, EM002, and EM003 violations.
-///
-/// This assumes that the violation is fixable and that the patch should
-/// be generated. The exception argument should be either a string literal,
-/// an f-string, or a `.format` string.
-///
-/// The fix includes two edits:
-/// 1. Insert the exception argument into a variable assignment before the
-///    `raise` statement. The variable name is `msg`.
-/// 2. Replace the exception argument with the variable name.
 fn generate_fix(
     stmt: &Stmt,
     exc_arg: &Expr,

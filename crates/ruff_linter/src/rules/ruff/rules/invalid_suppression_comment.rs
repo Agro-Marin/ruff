@@ -4,27 +4,27 @@ use crate::AlwaysFixableViolation;
 use crate::codes::Category;
 use crate::suppression::{InvalidSuppressionKind, ParseErrorKind};
 
-/// ## What it does
-/// Checks for invalid suppression comments
-///
-/// ## Why is this bad?
-/// Invalid suppression comments are ignored by Ruff, and should either
-/// be fixed or removed to avoid confusion.
-///
-/// ## Example
-/// ```python
-/// # ruff: disable  # missing codes
-/// ```
-///
-/// Use instead:
-/// ```python
-/// # ruff: disable[E501]
-/// ```
-///
-/// Or delete the invalid suppression comment.
-///
-/// ## References
-/// - [Ruff error suppression](https://docs.astral.sh/ruff/linter/#error-suppression)
+#[doc = r#"## What it does
+Checks for invalid suppression comments
+
+## Why is this bad?
+Invalid suppression comments are ignored by Ruff, and should either
+be fixed or removed to avoid confusion.
+
+## Example
+```python
+# ruff: disable  # missing codes
+```
+
+Use instead:
+```python
+# ruff: disable[E501]
+```
+
+Or delete the invalid suppression comment.
+
+## References
+- [Ruff error suppression](https://docs.astral.sh/ruff/linter/#error-suppression)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.15.0", category = Category::Suspicious)]
 pub(crate) struct InvalidSuppressionComment {

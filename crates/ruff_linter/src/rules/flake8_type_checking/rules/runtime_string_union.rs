@@ -12,59 +12,59 @@ use crate::rules::flake8_type_checking::helpers::{
 };
 use crate::{Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for the presence of string literals in `X | Y`-style union types.
-///
-/// ## Why is this bad?
-/// [PEP 604] introduced a new syntax for union type annotations based on the
-/// `|` operator.
-///
-/// While Python's type annotations can typically be wrapped in strings to
-/// avoid runtime evaluation, the use of a string member within an `X | Y`-style
-/// union type will cause a runtime error.
-///
-/// Instead, remove the quotes, wrap the _entire_ union in quotes, or use
-/// `from __future__ import annotations` to disable runtime evaluation of
-/// annotations entirely.
-///
-/// ## Example
-/// ```python
-/// var: "Foo" | None
-///
-///
-/// class Foo: ...
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from __future__ import annotations
-///
-/// var: Foo | None
-///
-///
-/// class Foo: ...
-/// ```
-///
-/// Or, extend the quotes to include the entire union:
-/// ```python
-/// var: "Foo | None"
-///
-///
-/// class Foo: ...
-/// ```
-///
-/// ## Preview
-/// In preview mode this rule has a fix available.
-///
-/// ## Fix safety
-/// This fix is safe as long as the fix doesn't remove a comment, which can happen
-/// when the union spans multiple lines.
-///
-/// ## References
-/// - [PEP 563 - Postponed Evaluation of Annotations](https://peps.python.org/pep-0563/)
-/// - [PEP 604 – Allow writing union types as `X | Y`](https://peps.python.org/pep-0604/)
-///
-/// [PEP 604]: https://peps.python.org/pep-0604/
+#[doc = r#"## What it does
+Checks for the presence of string literals in `X | Y`-style union types.
+
+## Why is this bad?
+[PEP 604] introduced a new syntax for union type annotations based on the
+`|` operator.
+
+While Python's type annotations can typically be wrapped in strings to
+avoid runtime evaluation, the use of a string member within an `X | Y`-style
+union type will cause a runtime error.
+
+Instead, remove the quotes, wrap the _entire_ union in quotes, or use
+`from __future__ import annotations` to disable runtime evaluation of
+annotations entirely.
+
+## Example
+```python
+var: "Foo" | None
+
+
+class Foo: ...
+```
+
+Use instead:
+```python
+from __future__ import annotations
+
+var: Foo | None
+
+
+class Foo: ...
+```
+
+Or, extend the quotes to include the entire union:
+```python
+var: "Foo | None"
+
+
+class Foo: ...
+```
+
+## Preview
+In preview mode this rule has a fix available.
+
+## Fix safety
+This fix is safe as long as the fix doesn't remove a comment, which can happen
+when the union spans multiple lines.
+
+## References
+- [PEP 563 - Postponed Evaluation of Annotations](https://peps.python.org/pep-0563/)
+- [PEP 604 – Allow writing union types as `X | Y`](https://peps.python.org/pep-0604/)
+
+[PEP 604]: https://peps.python.org/pep-0604/"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.8.0", category = Category::Correctness)]
 pub(crate) struct RuntimeStringUnion {
@@ -87,7 +87,6 @@ impl Violation for RuntimeStringUnion {
     }
 }
 
-/// TC010
 pub(crate) fn runtime_string_union(
     checker: &Checker,
     expr: &Expr,
@@ -143,8 +142,6 @@ pub(crate) fn runtime_string_union(
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Strategy {
-    /// The quotes should be removed.
     RemoveQuotes,
-    /// The quotes should be extended to cover the entire union.
     ExtendQuotes,
 }

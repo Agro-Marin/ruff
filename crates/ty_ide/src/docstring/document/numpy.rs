@@ -1,28 +1,28 @@
-//! Parsing for NumPy-style docstring sections.
-//!
-//! The [numpydoc style guide](https://numpydoc.readthedocs.io/en/latest/format.html)
-//! organizes documentation into sections whose headings are underlined with hyphens. Item-oriented
-//! sections conventionally use a `name : type` line followed by an indented description. This
-//! parser recognizes `Parameters`, `Other Parameters`, `Attributes`, `Returns`, `Yields`, and
-//! `Raises`.
-//!
-//! Example:
-//!
-//! ```text
-//! Compute the mean of a sequence.
-//!
-//! Parameters
-//! ----------
-//! values : sequence of float
-//!     Values to average.
-//! axis : int, optional
-//!     Axis along which to compute the mean.
-//!
-//! Returns
-//! -------
-//! float
-//!     The arithmetic mean.
-//! ```
+#![doc = " Parsing for NumPy-style docstring sections."]
+#![doc = ""]
+#![doc = " The [numpydoc style guide](https://numpydoc.readthedocs.io/en/latest/format.html)"]
+#![doc = " organizes documentation into sections whose headings are underlined with hyphens. Item-oriented"]
+#![doc = " sections conventionally use a `name : type` line followed by an indented description. This"]
+#![doc = " parser recognizes `Parameters`, `Other Parameters`, `Attributes`, `Returns`, `Yields`, and"]
+#![doc = " `Raises`."]
+#![doc = ""]
+#![doc = " Example:"]
+#![doc = ""]
+#![doc = " ```text"]
+#![doc = " Compute the mean of a sequence."]
+#![doc = ""]
+#![doc = " Parameters"]
+#![doc = " ----------"]
+#![doc = " values : sequence of float"]
+#![doc = "     Values to average."]
+#![doc = " axis : int, optional"]
+#![doc = "     Axis along which to compute the mean."]
+#![doc = ""]
+#![doc = " Returns"]
+#![doc = " -------"]
+#![doc = " float"]
+#![doc = "     The arithmetic mean."]
+#![doc = " ```"]
 
 use ruff_text_size::{TextRange, TextSize};
 
@@ -34,10 +34,6 @@ use super::syntax::{
 use super::{DescriptionBuilder, HeaderKind, SectionKind};
 use crate::FxIndexMap;
 
-/// Returns parameter documentation from recognized NumPy-style parameter sections.
-///
-/// `normalized_source` must have already undergone PEP-257 trimming and universal newline
-/// normalization.
 pub(super) fn parameter_documentation(normalized_source: &str) -> FxIndexMap<String, String> {
     let mut parameters = Parameters::default();
 
@@ -106,23 +102,16 @@ fn parameter_lookup_names(display_name: &str) -> Option<Vec<String>> {
     (!lookup_names.is_empty()).then_some(lookup_names)
 }
 
-/// Returns recognized NumPy-style sections in source order.
-///
-/// `source` must have already undergone PEP-257 trimming and universal newline normalization
-/// (typically via `docstring::documentation_trim`).
 pub(in crate::docstring) fn sections(source: &str) -> Vec<Section> {
     Parser::new(parsed_lines(source)).parse()
 }
 
-/// A recognized NumPy-style docstring section.
 pub(in crate::docstring) type Section = super::Section<Option<String>>;
 
 type SectionBody = super::SectionBody<Option<String>>;
 
-/// One parsed fragment in a NumPy section body.
 pub(in crate::docstring) type BodyFragment = super::BodyFragment<Option<String>>;
 
-/// A named or anonymous item in a NumPy section.
 type Item = super::Item<Option<String>>;
 
 struct Parser<'a> {
@@ -241,7 +230,6 @@ impl<'a> SectionBuilder<'a> {
         }
     }
 
-    /// Returns `false` when `line` belongs outside this section.
     fn push_line(
         &mut self,
         line: ParsedLine<'a>,
@@ -383,21 +371,6 @@ fn is_underline(line: &str) -> bool {
     line.len() >= 3 && line.chars().all(|char| char == '-')
 }
 
-/// Recognizes standalone percent- and dollar-style substitutions.
-///
-/// Percent substitutions may use any nonempty name without parentheses:
-///
-/// ```python
-/// "%(name)s"
-/// "%(Class:kwdoc)s"
-/// ```
-///
-/// Dollar substitutions require a dotted Python identifier:
-///
-/// ```python
-/// "$name"
-/// "${package.name}"
-/// ```
 fn is_static_substitution(line: ParsedLine<'_>, section_indent: TextSize) -> bool {
     let text = line.text.trim();
     let is_percent_marker = text
@@ -411,7 +384,6 @@ fn is_static_substitution(line: ParsedLine<'_>, section_indent: TextSize) -> boo
     line.indent >= section_indent && (is_percent_marker || is_dollar_marker)
 }
 
-/// Accepts description-backed items, plus single-token types without one.
 fn is_anonymous_return_item(line: &str, has_description: bool) -> bool {
     !line.is_empty()
         && !line.ends_with(['.', ':'])
@@ -419,9 +391,7 @@ fn is_anonymous_return_item(line: &str, has_description: bool) -> bool {
 }
 
 enum BodyBuilder<'a> {
-    /// A recognized section whose body consists of named items and their descriptions.
     ItemList(ItemListBuilder<'a>),
-    /// An underlined section that participates in boundary detection but is not parsed.
     Opaque,
 }
 
@@ -685,19 +655,13 @@ impl<'a> ItemBuilder<'a> {
     }
 }
 
-/// A parsed NumPy-style `name : type` separator.
 struct TypeSeparator<'a> {
-    /// The documented item name.
     name: &'a str,
-    /// The documented item type.
     ty: &'a str,
-    /// Whether whitespace before the colon identifies conventional NumPy item syntax.
     has_whitespace_before_colon: bool,
-    /// Whether the separator omits whitespace on both sides.
     has_structural_ambiguity: bool,
 }
 
-/// Parses a NumPy-style `name : type` separator.
 fn parse_type_separator(line: &str) -> Option<TypeSeparator<'_>> {
     let (name, ty) = split_once_at_top_level_colon(line)?;
     let has_whitespace_before_colon = name.ends_with(char::is_whitespace);
@@ -720,7 +684,6 @@ fn has_indented_description(line: &ParsedLine<'_>, following_lines: &[ParsedLine
         .is_some_and(|next| next.indent > line.indent)
 }
 
-/// Returns whether `name` is a valid NumPy-style item name or comma-separated name list.
 fn is_item_name(name: &str) -> bool {
     let mut has_lookup_name = false;
 

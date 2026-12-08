@@ -1,5 +1,3 @@
-//! Implicit instance and class attributes inferred from method assignments.
-
 use std::{convert::Infallible, ops::ControlFlow, sync::Arc};
 
 use super::{MethodDecorator, static_literal::StaticClassLiteral};
@@ -29,16 +27,16 @@ use ty_python_core::{
 
 #[salsa::tracked]
 impl<'db> StaticClassLiteral<'db> {
-    /// Separate assignments that establish an attribute from assignments that must first read it.
-    ///
-    /// ```python
-    /// class Counter:
-    ///     def increment(self):
-    ///         self.value += 1
-    /// ```
-    ///
-    /// Here, `value` remains undefined until MRO lookup finds an independent class or instance
-    /// attribute. The same rule applies to `cls.value` in a classmethod.
+    #[doc = " Separate assignments that establish an attribute from assignments that must first read it."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " class Counter:"]
+    #[doc = "     def increment(self):"]
+    #[doc = "         self.value += 1"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Here, `value` remains undefined until MRO lookup finds an independent class or instance"]
+    #[doc = " attribute. The same rule applies to `cls.value` in a classmethod."]
     pub(super) fn implicit_attribute_bindings(
         self,
         db: &'db dyn Db,
@@ -56,7 +54,6 @@ impl<'db> StaticClassLiteral<'db> {
             )
     }
 
-    /// Names assigned to a method's receiver, in sorted order.
     pub(in crate::types) fn implicit_attribute_definition_names(
         self,
         db: &'db dyn Db,
@@ -64,7 +61,6 @@ impl<'db> StaticClassLiteral<'db> {
         &self.member_sources(db).implicit_names
     }
 
-    /// The class-body table and receiver assignments used by lookups on this class.
     #[salsa::tracked(returns(ref), heap_size=ruff_memory_usage::heap_size)]
     pub(super) fn member_sources(self, db: &'db dyn Db) -> ClassMemberSources<'db> {
         let scope = self.body_scope(db);
@@ -109,8 +105,6 @@ impl<'db> StaticClassLiteral<'db> {
         }
     }
 
-    /// An ordinary reachable assignment establishes the attribute even when its value's type
-    /// is unknown. Callers that only need presence can stop before inferring that value.
     fn implicit_attribute_impl<B>(
         db: &'db dyn Db,
         attribute: ImplicitAttributeName<'db>,
@@ -305,20 +299,12 @@ impl<'db> StaticClassLiteral<'db> {
     }
 }
 
-/// Attributes assigned by instance methods or classmethods on a single class.
-///
-/// Ordinary assignments such as `self.value = 1` or `cls.value = 1` establish an attribute
-/// directly. Augmented assignments first require an existing instance or class attribute to supply
-/// the value they read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 pub(super) struct ImplicitAttribute<'db> {
-    /// The attribute established by assignments that do not depend on an existing value.
     pub(super) member: Member<'db>,
-    /// Augmented assignments that require an existing instance or class attribute.
     pub(super) augmented_bindings: Option<AugmentedBindings<'db>>,
 }
 
-/// Augmented assignments deferred until MRO lookup finds the attribute they read.
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 pub(super) struct AugmentedBindings<'db> {
     #[returns(deref)]
@@ -341,7 +327,6 @@ struct ImplicitAttributeName<'db> {
 
 impl get_size2::GetSize for ImplicitAttributeName<'_> {}
 
-/// Infer the value written by an attribute definition, including unpacked and iteration targets.
 fn implicit_attribute_binding_type<'db>(
     db: &'db dyn Db,
     definition: Definition<'db>,
@@ -434,7 +419,6 @@ pub(super) fn implicit_attribute_names<'db>(
     collect_implicit_attribute_names(db, class_body_scope, false)
 }
 
-/// Syntax-derived sources for an explicit class member or an implicit receiver attribute.
 #[derive(Debug, Eq, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub(super) struct ClassMemberSources<'db> {
     pub(super) scope: ScopeId<'db>,
@@ -463,7 +447,6 @@ impl<'db> ClassMemberSources<'db> {
         ))
     }
 
-    /// Does a method establish instance storage for an attribute already typed by the class?
     pub(super) fn has_implicit_instance_attribute(&self, db: &'db dyn Db, name: &str) -> bool {
         self.implicit_attribute_name(db, name, MethodDecorator::None, false)
             .is_some_and(|attribute| {
@@ -471,10 +454,6 @@ impl<'db> ClassMemberSources<'db> {
             })
     }
 
-    /// Tries to find declarations/bindings of an attribute named `name` that are only
-    /// "implicitly" defined (`self.x = …`, `cls.x = …`) in a method of this class.
-    /// The `target_method_decorator` parameter is used to skip methods that do not have the
-    /// expected decorator.
     pub(super) fn implicit_attribute(
         &self,
         db: &'db dyn Db,
@@ -487,7 +466,6 @@ impl<'db> ClassMemberSources<'db> {
             })
     }
 
-    /// Writes outside the initializer cannot establish the type of a class-body `Final`.
     pub(super) fn final_initializer(&self, db: &'db dyn Db, name: &str) -> Member<'db> {
         self.implicit_attribute_name(db, name, MethodDecorator::None, true)
             .map_or_else(Member::unbound, |attribute| {

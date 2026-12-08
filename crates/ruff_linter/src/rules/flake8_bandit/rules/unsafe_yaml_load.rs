@@ -8,35 +8,35 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::preview::is_baseloader_safe_in_yaml_load_enabled;
 
-/// ## What it does
-/// Checks for uses of the `yaml.load` function.
-///
-/// ## Why is this bad?
-/// Running the `yaml.load` function over untrusted YAML files is insecure, as
-/// `yaml.load` allows for the creation of arbitrary Python objects, which can
-/// then be used to execute arbitrary code.
-///
-/// Instead, consider using `yaml.safe_load`, which allows for the creation of
-/// simple Python objects like integers and lists, but prohibits the creation of
-/// more complex objects like functions and classes.
-///
-/// ## Example
-/// ```python
-/// import yaml
-///
-/// yaml.load(untrusted_yaml)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import yaml
-///
-/// yaml.safe_load(untrusted_yaml)
-/// ```
-///
-/// ## References
-/// - [PyYAML documentation: Loading YAML](https://pyyaml.org/wiki/PyYAMLDocumentation)
-/// - [Common Weakness Enumeration: CWE-20](https://cwe.mitre.org/data/definitions/20.html)
+#[doc = r#"## What it does
+Checks for uses of the `yaml.load` function.
+
+## Why is this bad?
+Running the `yaml.load` function over untrusted YAML files is insecure, as
+`yaml.load` allows for the creation of arbitrary Python objects, which can
+then be used to execute arbitrary code.
+
+Instead, consider using `yaml.safe_load`, which allows for the creation of
+simple Python objects like integers and lists, but prohibits the creation of
+more complex objects like functions and classes.
+
+## Example
+```python
+import yaml
+
+yaml.load(untrusted_yaml)
+```
+
+Use instead:
+```python
+import yaml
+
+yaml.safe_load(untrusted_yaml)
+```
+
+## References
+- [PyYAML documentation: Loading YAML](https://pyyaml.org/wiki/PyYAMLDocumentation)
+- [Common Weakness Enumeration: CWE-20](https://cwe.mitre.org/data/definitions/20.html)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.212", category = Category::Security)]
 pub(crate) struct UnsafeYAMLLoad {
@@ -62,7 +62,6 @@ impl Violation for UnsafeYAMLLoad {
     }
 }
 
-/// S506
 pub(crate) fn unsafe_yaml_load(
     checker: &Checker,
     call: &ast::ExprCall,

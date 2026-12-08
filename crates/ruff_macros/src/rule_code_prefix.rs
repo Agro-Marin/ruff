@@ -96,7 +96,6 @@ fn attributes_for_prefix(
     }
 }
 
-/// Collect all the items from an iterable of slices that are present in all slices.
 pub(crate) fn intersection_all<'a, T: PartialEq>(
     mut slices: impl Iterator<Item = &'a [T]>,
 ) -> Vec<&'a T> {
@@ -114,7 +113,6 @@ pub(crate) fn intersection_all<'a, T: PartialEq>(
     }
 }
 
-/// Returns an identifier for the given prefix.
 pub(crate) fn get_prefix_ident(prefix: &str) -> Ident {
     let prefix = if prefix.as_bytes()[0].is_ascii_digit() {
         format!("_{prefix}")

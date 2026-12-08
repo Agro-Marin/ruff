@@ -13,49 +13,49 @@ use crate::codes::Category;
 use crate::fix::edits::fits;
 use crate::{FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for the unnecessary nesting of multiple consecutive context
-/// managers.
-///
-/// ## Why is this bad?
-/// In Python 3, a single `with` block can include multiple context
-/// managers.
-///
-/// Combining multiple context managers into a single `with` statement
-/// will minimize the indentation depth of the code, making it more
-/// readable.
-///
-/// The following context managers are exempt when used as standalone
-/// statements:
-///
-///  - `anyio`.{`CancelScope`, `fail_after`, `move_on_after`}
-///  - `asyncio`.{`timeout`, `timeout_at`}
-///  - `trio`.{`fail_after`, `fail_at`, `move_on_after`, `move_on_at`}
-///
-/// ## Example
-/// ```python
-/// with A() as a:
-///     with B() as b:
-///         pass
-/// ```
-///
-/// Use instead:
-/// ```python
-/// with A() as a, B() as b:
-///     pass
-/// ```
-///
-/// ## Options
-///
-/// The rule will consult these two settings when deciding if a fix can be provided:
-///
-/// - `lint.pycodestyle.max-line-length`
-/// - `indent-width`
-///
-/// Lines that would exceed the configured line length will not be fixed automatically.
-///
-/// ## References
-/// - [Python documentation: The `with` statement](https://docs.python.org/3/reference/compound_stmts.html#the-with-statement)
+#[doc = r#"## What it does
+Checks for the unnecessary nesting of multiple consecutive context
+managers.
+
+## Why is this bad?
+In Python 3, a single `with` block can include multiple context
+managers.
+
+Combining multiple context managers into a single `with` statement
+will minimize the indentation depth of the code, making it more
+readable.
+
+The following context managers are exempt when used as standalone
+statements:
+
+ - `anyio`.{`CancelScope`, `fail_after`, `move_on_after`}
+ - `asyncio`.{`timeout`, `timeout_at`}
+ - `trio`.{`fail_after`, `fail_at`, `move_on_after`, `move_on_at`}
+
+## Example
+```python
+with A() as a:
+    with B() as b:
+        pass
+```
+
+Use instead:
+```python
+with A() as a, B() as b:
+    pass
+```
+
+## Options
+
+The rule will consult these two settings when deciding if a fix can be provided:
+
+- `lint.pycodestyle.max-line-length`
+- `indent-width`
+
+Lines that would exceed the configured line length will not be fixed automatically.
+
+## References
+- [Python documentation: The `with` statement](https://docs.python.org/3/reference/compound_stmts.html#the-with-statement)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.211", category = Category::Complexity)]
 pub(crate) struct MultipleWithStatements;
@@ -75,15 +75,15 @@ impl Violation for MultipleWithStatements {
     }
 }
 
-/// Check if `with_items` contains a single item which should not necessarily be
-/// grouped with other items.
-///
-/// For example:
-/// ```python
-/// async with asyncio.timeout(1):
-///     with resource1(), resource2():
-///         ...
-/// ```
+#[doc = " Check if `with_items` contains a single item which should not necessarily be"]
+#[doc = " grouped with other items."]
+#[doc = ""]
+#[doc = " For example:"]
+#[doc = " ```python"]
+#[doc = " async with asyncio.timeout(1):"]
+#[doc = "     with resource1(), resource2():"]
+#[doc = "         ..."]
+#[doc = " ```"]
 fn explicit_with_items(checker: &Checker, with_items: &[WithItem]) -> bool {
     let [with_item] = with_items else {
         return false;
@@ -107,9 +107,6 @@ fn explicit_with_items(checker: &Checker, with_items: &[WithItem]) -> bool {
         })
 }
 
-/// Returns the nested `with` when it is the sole body statement and can be
-/// merged with `outer` (same async/sync, neither side an exempt standalone
-/// manager).
 fn mergeable_child<'a>(checker: &Checker, outer: &'a ast::StmtWith) -> Option<&'a ast::StmtWith> {
     let [Stmt::With(inner)] = outer.body.as_slice() else {
         return None;
@@ -121,7 +118,6 @@ fn mergeable_child<'a>(checker: &Checker, outer: &'a ast::StmtWith) -> Option<&'
     .then_some(inner)
 }
 
-/// SIM117
 pub(crate) fn multiple_with_statements(
     checker: &Checker,
     with_stmt: &ast::StmtWith,

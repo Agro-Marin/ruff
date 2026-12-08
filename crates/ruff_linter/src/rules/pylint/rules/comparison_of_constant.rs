@@ -7,26 +7,26 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for comparisons between constants.
-///
-/// ## Why is this bad?
-/// Comparing two constants will always resolve to the same value, so the
-/// comparison is redundant. Instead, the expression should be replaced
-/// with the result of the comparison.
-///
-/// ## Example
-/// ```python
-/// foo = 1 == 1
-/// ```
-///
-/// Use instead:
-/// ```python
-/// foo = True
-/// ```
-///
-/// ## References
-/// - [Python documentation: Comparisons](https://docs.python.org/3/reference/expressions.html#comparisons)
+#[doc = r#"## What it does
+Checks for comparisons between constants.
+
+## Why is this bad?
+Comparing two constants will always resolve to the same value, so the
+comparison is redundant. Instead, the expression should be replaced
+with the result of the comparison.
+
+## Example
+```python
+foo = 1 == 1
+```
+
+Use instead:
+```python
+foo = True
+```
+
+## References
+- [Python documentation: Comparisons](https://docs.python.org/3/reference/expressions.html#comparisons)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.221", category = Category::Complexity)]
 pub(crate) struct ComparisonOfConstant {
@@ -50,7 +50,6 @@ impl Violation for ComparisonOfConstant {
     }
 }
 
-/// PLR0133
 pub(crate) fn comparison_of_constant(checker: &Checker, compare: &ExprCompare) {
     for (left, op, right) in compare.iter() {
         if left.is_literal_expr() && right.is_literal_expr() {

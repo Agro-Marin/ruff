@@ -7,31 +7,31 @@ use crate::codes::Category;
 use crate::rules::pycodestyle::rules::logical_lines::{DefinitionState, LogicalLine};
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for missing whitespace around the equals sign in an unannotated
-/// function keyword parameter.
-///
-/// ## Why is this bad?
-/// According to [PEP 8], there should be no spaces around the equals sign in a
-/// keyword parameter, if it is unannotated:
-///
-/// > Don’t use spaces around the = sign when used to indicate a keyword
-/// > argument, or when used to indicate a default value for an unannotated
-/// > function parameter.
-///
-/// ## Example
-/// ```python
-/// def add(a = 0) -> int:
-///     return a + 1
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def add(a=0) -> int:
-///     return a + 1
-/// ```
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#whitespace-in-expressions-and-statements
+#[doc = r#"## What it does
+Checks for missing whitespace around the equals sign in an unannotated
+function keyword parameter.
+
+## Why is this bad?
+According to [PEP 8], there should be no spaces around the equals sign in a
+keyword parameter, if it is unannotated:
+
+> Don’t use spaces around the = sign when used to indicate a keyword
+> argument, or when used to indicate a default value for an unannotated
+> function parameter.
+
+## Example
+```python
+def add(a = 0) -> int:
+    return a + 1
+```
+
+Use instead:
+```python
+def add(a=0) -> int:
+    return a + 1
+```
+
+[PEP 8]: https://peps.python.org/pep-0008/#whitespace-in-expressions-and-statements"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.0.269", category = Category::Formatting)]
 pub(crate) struct UnexpectedSpacesAroundKeywordParameterEquals;
@@ -47,31 +47,31 @@ impl AlwaysFixableViolation for UnexpectedSpacesAroundKeywordParameterEquals {
     }
 }
 
-/// ## What it does
-/// Checks for missing whitespace around the equals sign in an annotated
-/// function keyword parameter.
-///
-/// ## Why is this bad?
-/// According to [PEP 8], the spaces around the equals sign in a keyword
-/// parameter should only be omitted when the parameter is unannotated:
-///
-/// > Don’t use spaces around the = sign when used to indicate a keyword
-/// > argument, or when used to indicate a default value for an unannotated
-/// > function parameter.
-///
-/// ## Example
-/// ```python
-/// def add(a: int=0) -> int:
-///     return a + 1
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def add(a: int = 0) -> int:
-///     return a + 1
-/// ```
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#whitespace-in-expressions-and-statements
+#[doc = r#"## What it does
+Checks for missing whitespace around the equals sign in an annotated
+function keyword parameter.
+
+## Why is this bad?
+According to [PEP 8], the spaces around the equals sign in a keyword
+parameter should only be omitted when the parameter is unannotated:
+
+> Don’t use spaces around the = sign when used to indicate a keyword
+> argument, or when used to indicate a default value for an unannotated
+> function parameter.
+
+## Example
+```python
+def add(a: int=0) -> int:
+    return a + 1
+```
+
+Use instead:
+```python
+def add(a: int = 0) -> int:
+    return a + 1
+```
+
+[PEP 8]: https://peps.python.org/pep-0008/#whitespace-in-expressions-and-statements"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.0.269", category = Category::Formatting)]
 pub(crate) struct MissingWhitespaceAroundParameterEquals;
@@ -87,7 +87,6 @@ impl AlwaysFixableViolation for MissingWhitespaceAroundParameterEquals {
     }
 }
 
-/// E251, E252
 pub(crate) fn whitespace_around_named_parameter_equals(line: &LogicalLine, context: &LintContext) {
     let mut parens = 0u32;
     let mut fstrings = 0u32;

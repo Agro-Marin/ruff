@@ -1,5 +1,3 @@
-//! Dynamic LSP file-watcher registrations for projects and their scripts.
-
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use indexmap::IndexMap;
@@ -25,29 +23,18 @@ use super::{
 
 const MAX_RECONCILIATION_PASSES: u8 = 10;
 
-/// Manages the client's watched-file registration for all projects.
-///
-/// The watched paths are all registered with a single register request. A replacement is registered
-/// before the previous registration is removed, so existing paths remain watched.
 #[derive(Default)]
 pub(super) struct LspFileWatcher {
-    /// ID of the last registration accepted by the client, retained during replacement.
     registered_id: Option<String>,
 
-    /// Absolute paths currently watched.
-    /// Empty when the client doesn't support relative file watchers.
     registered_paths: Vec<SystemPathBuf>,
 
-    /// Id of the next registration request.
     next_registration_id: u64,
 
-    /// Registration ID and path state awaiting the client's response.
     pending_registration: Option<PendingRegistration>,
 
-    /// Cache key to short-circuit `reconcile` if the watched paths are unchanged.
     cache_key: Option<u64>,
 
-    /// Registrations in the current reconciliation cycle, capped if refreshes keep changing paths.
     reconciliation_passes: u8,
 
     registration_mode: RegistrationMode,
@@ -57,9 +44,7 @@ pub(super) struct LspFileWatcher {
 enum RegistrationMode {
     #[default]
     Relative,
-    /// A single workspace-wide watch covers the session, even if search paths change.
     Workspace,
-    /// The client rejected the workspace-wide watch. Keep any earlier registration active.
     Failed,
 }
 
@@ -83,7 +68,6 @@ impl LspFileWatcher {
         })
     }
 
-    /// Updates project watch paths, starting a new reconciliation cycle when idle.
     pub(super) fn update<'db>(
         &mut self,
         projects: impl ExactSizeIterator<Item = &'db ProjectDatabase> + Clone,
@@ -95,8 +79,6 @@ impl LspFileWatcher {
         self.reconcile(projects)
     }
 
-    /// Computes which paths need to be watched and returns an updated registration
-    /// if there are any changes to the watched paths.
     fn reconcile<'db>(
         &mut self,
         projects: impl ExactSizeIterator<Item = &'db ProjectDatabase> + Clone,
@@ -387,9 +369,6 @@ fn relative_watcher(path: &SystemPath, pattern: &str) -> FileSystemWatcher {
     }
 }
 
-/// Escapes glob operators in a file name using single-character classes.
-/// LSP defines the operators but not an escape syntax, so we assume clients
-/// interpret these classes like VS Code does.
 fn escape_glob_file_name(name: &str) -> String {
     let mut escaped = String::with_capacity(name.len());
     for character in name.chars() {

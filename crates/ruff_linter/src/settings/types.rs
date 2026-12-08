@@ -122,10 +122,6 @@ impl Display for PreviewMode {
     }
 }
 
-/// Toggle for unsafe fixes.
-/// `Hint` will not apply unsafe fixes but a message will be shown when they are available.
-/// `Disabled` will not apply unsafe fixes or show a message.
-/// `Enabled` will apply unsafe fixes.
 #[derive(Debug, Copy, Clone, CacheKey, Default, PartialEq, Eq, is_macro::Is)]
 pub enum UnsafeFixes {
     #[default]
@@ -167,17 +163,12 @@ impl UnsafeFixes {
     }
 }
 
-/// Represents a path to be passed to [`Glob::new`].
 #[derive(Debug, Clone, CacheKey, PartialEq, PartialOrd, Eq, Ord)]
 pub struct GlobPath {
     path: PathBuf,
 }
 
 impl GlobPath {
-    /// Constructs a [`GlobPath`] by escaping any glob metacharacters in `root` and normalizing
-    /// `path` to the escaped `root`.
-    ///
-    /// See [`fs::normalize_path_to`] for details of the normalization.
     pub fn normalize(path: impl AsRef<Path>, root: impl AsRef<Path>) -> Self {
         let root = root.as_ref().to_string_lossy();
         let escaped = globset::escape(&root);
@@ -311,32 +302,22 @@ impl CacheKey for FilePatternSet {
     }
 }
 
-/// A glob pattern and associated data for matching file paths.
 #[derive(Debug, Clone)]
 pub struct PerFile<T> {
     pattern: Arc<PerFilePattern>,
-    /// The per-file data associated with these glob patterns.
     data: T,
 }
 
-/// A pattern shared by configurations that inherit the same per-file setting.
 #[derive(Debug)]
 struct PerFilePattern {
-    /// The glob pattern used to construct the [`PerFile`].
     basename: String,
-    /// The same pattern as `basename` but normalized to the project root directory.
     absolute: GlobPath,
-    /// Whether the glob pattern should be negated (e.g. `!*.ipynb`)
     negated: bool,
     absolute_matcher: OnceLock<Result<GlobMatcher, globset::Error>>,
     basename_matcher: OnceLock<Result<GlobMatcher, globset::Error>>,
 }
 
 impl<T> PerFile<T> {
-    /// Construct a new [`PerFile`] from the given glob `pattern` and containing `data`.
-    ///
-    /// If provided, `project_root` is used to construct a second glob pattern normalized to the
-    /// project root directory. See [`fs::normalize_path_to`] for more details.
     fn new(mut pattern: String, project_root: Option<&Path>, data: T) -> Self {
         let negated = pattern.starts_with('!');
         if negated {
@@ -358,9 +339,6 @@ impl<T> PerFile<T> {
     }
 }
 
-/// Per-file ignored linting rules.
-///
-/// See [`PerFile`] for details of the representation.
 #[derive(Debug, Clone)]
 pub struct PerFileIgnore(PerFile<Vec<UnresolvedRuleSelector>>);
 
@@ -493,23 +471,19 @@ impl From<ExtensionPair> for (String, Language) {
 pub struct ExtensionMapping(FxHashMap<String, Language>);
 
 impl ExtensionMapping {
-    /// Return the file extensions in the mapping.
     pub fn extensions(&self) -> impl Iterator<Item = &String> {
         self.0.keys()
     }
 
-    /// Return the [`Language`] for the given file.
     fn get(&self, path: &Path) -> Option<Language> {
         let ext = path.extension()?.to_str()?;
         self.0.get(ext).copied()
     }
 
-    /// Return the [`Language`] for a given file extension.
     fn get_extension(&self, ext: &str) -> Option<Language> {
         self.0.get(ext).copied()
     }
 
-    /// Return a mapped [`SourceType`] for a given path.
     pub fn get_source_type(&self, path: &Path) -> SourceType {
         match self.get(path) {
             None => SourceType::from(path),
@@ -517,7 +491,6 @@ impl ExtensionMapping {
         }
     }
 
-    /// Return a mapped [`SourceType`] for a given file extension.
     pub fn get_source_type_by_extension(&self, ext: &str) -> SourceType {
         match self.get_extension(ext) {
             None => SourceType::from_extension(ext),
@@ -563,11 +536,6 @@ pub enum OutputFormat {
 }
 
 impl OutputFormat {
-    /// Returns `true` if this format is intended for users to read directly, in contrast to
-    /// machine-readable or structured formats.
-    ///
-    /// This can be used to check whether information beyond the diagnostics, such as a header or
-    /// `Found N diagnostics` footer, should be included.
     pub const fn is_human_readable(&self) -> bool {
         matches!(
             self,
@@ -633,7 +601,6 @@ impl schemars::JsonSchema for RequiredVersion {
 }
 
 impl RequiredVersion {
-    /// Return `true` if the given version is required.
     pub fn contains(&self, version: &pep440_rs::Version) -> bool {
         self.0.contains(version)
     }
@@ -645,20 +612,6 @@ impl Display for RequiredVersion {
     }
 }
 
-/// Pattern to match an identifier.
-///
-/// # Notes
-///
-/// [`glob::Pattern`] matches a little differently than we ideally want to.
-/// Specifically it uses `**` to match an arbitrary number of subdirectories,
-/// luckily this not relevant since identifiers don't contains slashes.
-///
-/// For reference pep8-naming uses
-/// [`fnmatch`](https://docs.python.org/3/library/fnmatch.html) for
-/// pattern matching.
-///
-/// Literal patterns without glob metacharacters fall back on string
-/// comparison to avoid the overhead of constructing a [`glob::Pattern`].
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, CacheKey)]
 pub enum IdentifierPattern {
     Literal(String),
@@ -703,7 +656,6 @@ impl FromStr for IdentifierPattern {
     }
 }
 
-/// Like [`PerFile`] but with string globs compiled to [`GlobMatcher`]s for more efficient usage.
 #[derive(Debug, Clone)]
 pub struct CompiledPerFile<T> {
     absolute_matcher: GlobMatcher,
@@ -758,7 +710,6 @@ where
     }
 }
 
-/// A sequence of [`CompiledPerFile<T>`].
 #[derive(Debug, Clone, Default)]
 pub struct CompiledPerFileList<T> {
     inner: Vec<CompiledPerFile<T>>,
@@ -774,9 +725,6 @@ where
 }
 
 impl<T> CompiledPerFileList<T> {
-    /// Given a list of [`PerFile`] patterns, create a compiled set of globs.
-    ///
-    /// Returns an error if either of the glob patterns cannot be parsed.
     fn resolve(per_file_items: impl IntoIterator<Item = PerFile<T>>) -> Result<Self> {
         let inner: Result<Vec<_>> = per_file_items
             .into_iter()
@@ -814,9 +762,6 @@ impl<T> CompiledPerFileList<T> {
 }
 
 impl<T: std::fmt::Debug> CompiledPerFileList<T> {
-    /// Return an iterator over the entries in `self` that match the input `path`.
-    ///
-    /// `debug_label` is used for [`debug!`] messages explaining why certain patterns were matched.
     pub(crate) fn iter_matches<'a, 'p>(
         &'a self,
         path: &'p Path,
@@ -894,9 +839,6 @@ where
 pub struct CompiledPerFileIgnoreList(CompiledPerFileList<RuleSet>);
 
 impl CompiledPerFileIgnoreList {
-    /// Given a list of [`PerFileIgnore`] patterns, create a compiled set of globs.
-    ///
-    /// Returns an error if either of the glob patterns cannot be parsed.
     pub fn resolve(per_file_ignores: Vec<PerFileIgnore>, preview: PreviewMode) -> Result<Self> {
         let mut resolution_error = None;
         let list = CompiledPerFileList::resolve(per_file_ignores.into_iter().map(|ignore| {
@@ -945,9 +887,6 @@ impl Display for CompiledPerFileIgnoreList {
     }
 }
 
-/// Contains the target Python version for a given glob pattern.
-///
-/// See [`PerFile`] for details of the representation.
 #[derive(Debug, Clone)]
 pub struct PerFileTargetVersion(PerFile<ast::PythonVersion>);
 
@@ -961,9 +900,6 @@ impl PerFileTargetVersion {
 pub struct CompiledPerFileTargetVersionList(CompiledPerFileList<ast::PythonVersion>);
 
 impl CompiledPerFileTargetVersionList {
-    /// Given a list of [`PerFileTargetVersion`] patterns, create a compiled set of globs.
-    ///
-    /// Returns an error if either of the glob patterns cannot be parsed.
     pub fn resolve(per_file_versions: Vec<PerFileTargetVersion>) -> Result<Self> {
         Ok(Self(CompiledPerFileList::resolve(
             per_file_versions.into_iter().map(|version| version.0),

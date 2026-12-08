@@ -17,11 +17,6 @@ use ruff_text_size::{Ranged, TextLen, TextRange, TextSize};
 use rustc_stable_hash::{FromStableHash, SipHasher128Hash, StableSipHasher128};
 use serde::Deserialize;
 
-/// Parse the Markdown `source` as a test suite with given `title`.
-///
-/// `validate_config` is invoked once for every literally-declared `toml` config block
-/// (after deserialization, before it replaces the section's inherited config) so callers
-/// can enforce invariants that mdtest itself shouldn't know about.
 pub fn parse<'s, C>(
     title: &'s str,
     source: &'s str,
@@ -34,15 +29,10 @@ where
     parser.parse()
 }
 
-/// A parsed markdown file containing tests.
-///
-/// Borrows from the source string and filepath it was created from.
 #[derive(Debug)]
 pub struct MarkdownTestSuite<'s, C> {
-    /// Header sections.
     sections: IndexVec<SectionId, Section<'s, C>>,
 
-    /// Test files embedded within the Markdown file.
     files: IndexVec<EmbeddedFileId, EmbeddedFile<'s>>,
 }
 
@@ -73,11 +63,6 @@ impl LowerHex for Hash128 {
     }
 }
 
-/// A single test inside a [`MarkdownTestSuite`].
-///
-/// A test is a single header section (or the implicit root section, if there are no Markdown
-/// headers in the file), containing one or more embedded Python files as fenced code blocks, and
-/// containing no nested header subsections.
 #[derive(Debug)]
 pub struct MarkdownTest<'m, 's, C> {
     suite: &'m MarkdownTestSuite<'s, C>,
@@ -169,7 +154,6 @@ impl<'m, 's, C> MarkdownTest<'m, 's, C> {
     }
 }
 
-/// Iterator yielding all [`MarkdownTest`]s in a [`MarkdownTestSuite`].
 #[derive(Debug)]
 pub struct MarkdownTestIterator<'m, 's, C> {
     suite: &'m MarkdownTestSuite<'s, C>,
@@ -201,15 +185,6 @@ impl<'m, 's, C> Iterator for MarkdownTestIterator<'m, 's, C> {
 #[newtype_index]
 struct SectionId;
 
-/// A single header section of a [`MarkdownTestSuite`], or the implicit root "section".
-///
-/// A header section is the part of a Markdown file beginning with a `#`-prefixed header line, and
-/// extending until the next header line at the same or higher outline level (that is, with the
-/// same number or fewer `#` characters).
-///
-/// A header section may either contain one or more embedded Python files (making it a
-/// [`MarkdownTest`]), or it may contain nested sections (headers with more `#` characters), but
-/// not both.
 #[derive(Debug)]
 pub struct Section<'s, C> {
     title: &'s str,
@@ -222,10 +197,6 @@ pub struct Section<'s, C> {
 #[newtype_index]
 struct EmbeddedFileId;
 
-/// Holds information about the start and the end of a code block in a Markdown file.
-///
-/// The start is the offset of the first triple-backtick in the code block, and the end is the
-/// offset immediately after the closing triple-backtick.
 #[derive(Debug, Copy, Clone)]
 pub struct BacktickOffsets(TextRange);
 
@@ -237,10 +208,8 @@ impl Ranged for BacktickOffsets {
 
 #[derive(Debug, Clone)]
 pub(crate) struct InlineSnapshotBlock<'s> {
-    /// The expected snapshot content.
     pub(crate) expected: &'s str,
 
-    /// The range of the inline snapshot block, including both fences.
     pub(crate) range: BacktickOffsets,
 }
 
@@ -250,39 +219,6 @@ impl Ranged for InlineSnapshotBlock<'_> {
     }
 }
 
-/// Holds information about the position and length of all code blocks that are part of
-/// a single embedded file in a Markdown file. This is used to reconstruct absolute line
-/// numbers (in the Markdown file) from relative line numbers (in the embedded file).
-///
-/// If we have a Markdown section with multiple code blocks like this:
-///
-///    01   # Test
-///    02
-///    03   Part 1:
-///    04
-///    05   ```py
-///    06   a = 1    # Relative line number: 1
-///    07   b = 2    # Relative line number: 2
-///    08   ```
-///    09
-///    10   Part 2:
-///    11
-///    12   ```py
-///    13   c = 3    # Relative line number: 3
-///    14   ```
-///
-/// We want to reconstruct the absolute line number (left) from relative
-/// line numbers. The information we have is the start line and the line
-/// count of each code block:
-///
-///    - Block 1: (start =  5, count = 2)
-///    - Block 2: (start = 12, count = 1)
-///
-/// For example, if we see a relative line number of 3, we see that it is
-/// larger than the line count of the first block, so we subtract the line
-/// count of the first block, and then add the new relative line number (1)
-/// to the absolute start line of the second block (12), resulting in an
-/// absolute line number of 13.
 pub(crate) struct EmbeddedFileSourceMap {
     start_line_and_line_count: Vec<(usize, usize)>,
 }
@@ -305,14 +241,6 @@ impl EmbeddedFileSourceMap {
         }
     }
 
-    /// Returns the absolute line number in the markdown file for a given line number
-    /// relative to the concatenated code blocks.
-    ///
-    /// Returns an `Err` if the relative line number is out of bounds where
-    /// the returned value is the absolute line number of the last code block.
-    ///
-    /// # Panics
-    ///  If called when the markdown file has no code blocks.
     pub(crate) fn to_absolute_line_number(
         &self,
         relative_line_number: OneIndexed,
@@ -369,25 +297,12 @@ impl EmbeddedFilePath<'_> {
     }
 }
 
-/// A single file embedded in a [`Section`] as a fenced code block.
-///
-/// Currently must be a Python file (`py` language), a type stub (`pyi`), a Jupyter notebook
-/// (`ipynb`), an explicitly named TOML file, or a [typeshed `VERSIONS`] file.
-///
-/// Unnamed TOML blocks configure the test and are not stored as `EmbeddedFile`s. In the future we
-/// plan to support `pth` files as well.
-///
-/// A checkable embedded file makes its containing [`Section`] into a [`MarkdownTest`] and is
-/// searched for inline-comment assertions to match against diagnostics.
-///
-/// [typeshed `VERSIONS`]: https://github.com/python/typeshed/blob/c546278aae47de0b2b664973da4edb613400f6ce/stdlib/VERSIONS#L1-L18
 #[derive(Debug)]
 pub struct EmbeddedFile<'s> {
     section: SectionId,
     path: EmbeddedFilePath<'s>,
     pub lang: &'s str,
     pub code: Cow<'s, str>,
-    /// The checkable code blocks
     pub code_blocks: Vec<CodeBlock<'s>>,
 }
 
@@ -413,7 +328,6 @@ impl EmbeddedFile<'_> {
         self.path.as_str()
     }
 
-    /// Returns the full path using unix file-path convention.
     pub fn full_path(&self, project_root: &SystemPath) -> SystemPathBuf {
         let relative_path = self.relative_path();
         if relative_path.starts_with('/') {
@@ -430,11 +344,8 @@ impl EmbeddedFile<'_> {
 
 #[derive(Debug, Clone)]
 pub struct CodeBlock<'s> {
-    /// The offsets of the code block's code fences in the markdown source.
     backticks: BacktickOffsets,
-    /// The offset in the concatenated file source at which this code block starts.
     embedded_start_offset: TextSize,
-    /// The code block's associated inline snapshot block (capture the expected rendered diagnostics output).
     inline_snapshot_block: Option<InlineSnapshotBlock<'s>>,
 }
 
@@ -482,15 +393,11 @@ impl SectionStack {
     }
 }
 
-/// Parse the source of a Markdown file into a [`MarkdownTestSuite`].
 struct Parser<'s, C, F> {
-    /// [`Section`]s of the final [`MarkdownTestSuite`].
     sections: IndexVec<SectionId, Section<'s, C>>,
 
-    /// [`EmbeddedFile`]s of the final [`MarkdownTestSuite`].
     files: IndexVec<EmbeddedFileId, EmbeddedFile<'s>>,
 
-    /// The unparsed remainder of the Markdown source.
     cursor: Cursor<'s>,
 
     preceding_blank_lines: usize,
@@ -499,16 +406,12 @@ struct Parser<'s, C, F> {
 
     source: &'s str,
 
-    /// Stack of ancestor sections.
     stack: SectionStack,
 
-    /// Names of embedded files in current active section.
     current_section_files: IndexMap<EmbeddedFilePath<'s>, EmbeddedFileId, FxBuildHasher>,
 
-    /// Whether or not the current section has a config block.
     current_section_has_config: bool,
 
-    /// Callback to validate config blocks
     validate_config: F,
 }
 
@@ -1054,9 +957,7 @@ fn line_number(char_index: TextSize, source: &str) -> u32 {
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 enum MdtestDirective {
-    /// A directive to enable snapshotting diagnostics.
     SnapshotDiagnostics,
-    /// A directive to skip pull types.
     PullTypesSkip,
 
     ExpectPanic,
@@ -1072,7 +973,6 @@ impl std::fmt::Display for MdtestDirective {
     }
 }
 
-/// The directives applied to a Markdown test section.
 #[derive(Default, Debug, Clone, PartialEq, Eq)]
 pub(crate) struct MdtestDirectives {
     directives: FxHashMap<MdtestDirective, Option<String>>,
@@ -1106,18 +1006,6 @@ mod tests {
 
     use crate::parser::EmbeddedFilePath;
 
-    /// A minimal copy of `ty_test::config::MarkdownTestConfig` for testing the
-    /// parser.
-    ///
-    /// Supports the following options:
-    ///
-    /// ```toml
-    /// [project]
-    /// dependencies = ["package==1.2.3"]
-    ///
-    /// [environment]
-    /// typeshed = "path/to/typeshed"
-    /// ```
     #[derive(Clone, Debug, Default, Deserialize)]
     #[serde(rename_all = "kebab-case", deny_unknown_fields)]
     #[expect(

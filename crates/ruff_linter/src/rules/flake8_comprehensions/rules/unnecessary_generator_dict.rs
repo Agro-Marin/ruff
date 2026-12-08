@@ -10,28 +10,28 @@ use crate::rules::flake8_comprehensions::fixes;
 
 use crate::rules::flake8_comprehensions::helpers;
 
-/// ## What it does
-/// Checks for unnecessary generators that can be rewritten as dict
-/// comprehensions.
-///
-/// ## Why is this bad?
-/// It is unnecessary to use `dict()` around a generator expression, since
-/// there are equivalent comprehensions for these types. Using a
-/// comprehension is clearer and more idiomatic.
-///
-/// ## Example
-/// ```python
-/// dict((x, f(x)) for x in foo)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// {x: f(x) for x in foo}
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe, as it may occasionally drop comments
-/// when rewriting the call. In most cases, though, comments will be preserved.
+#[doc = r#"## What it does
+Checks for unnecessary generators that can be rewritten as dict
+comprehensions.
+
+## Why is this bad?
+It is unnecessary to use `dict()` around a generator expression, since
+there are equivalent comprehensions for these types. Using a
+comprehension is clearer and more idiomatic.
+
+## Example
+```python
+dict((x, f(x)) for x in foo)
+```
+
+Use instead:
+```python
+{x: f(x) for x in foo}
+```
+
+## Fix safety
+This rule's fix is marked as unsafe, as it may occasionally drop comments
+when rewriting the call. In most cases, though, comments will be preserved."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.61", category = Category::Complexity)]
 pub(crate) struct UnnecessaryGeneratorDict;
@@ -47,7 +47,6 @@ impl AlwaysFixableViolation for UnnecessaryGeneratorDict {
     }
 }
 
-/// C402 (`dict((x, y) for x, y in iterable)`)
 pub(crate) fn unnecessary_generator_dict(
     checker: &Checker,
     expr: &Expr,

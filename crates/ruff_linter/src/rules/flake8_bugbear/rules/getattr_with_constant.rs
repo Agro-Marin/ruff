@@ -10,47 +10,47 @@ use crate::codes::Category;
 use crate::fix::edits::pad;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for uses of `getattr` that take a constant attribute value as an
-/// argument (e.g., `getattr(obj, "foo")`).
-///
-/// ## Why is this bad?
-/// `getattr` is used to access attributes dynamically. If the attribute is
-/// defined as a constant, it is no safer than a typical property access. When
-/// possible, prefer property access over `getattr` calls, as the former is
-/// more concise and idiomatic.
-///
-///
-/// ## Example
-/// ```python
-/// getattr(obj, "foo")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// obj.foo
-/// ```
-///
-/// ## Fix safety
-/// The fix is marked as unsafe for attribute names that are not in NFKC (Normalization Form KC)
-/// normalization. Python normalizes identifiers using NFKC when using attribute access syntax
-/// (e.g., `obj.attr`), but does not normalize string arguments passed to `getattr`. Rewriting
-/// `getattr(obj, "ſ")` to `obj.ſ` would be interpreted as `obj.s` at runtime, changing behavior.
-///
-/// Additionally, the fix is marked as unsafe if the expression contains comments,
-/// as the replacement may remove comments attached to the original `getattr` call.
-///
-/// For example, the long s character `"ſ"` normalizes to `"s"` under NFKC, so:
-/// ```python
-/// # This accesses an attribute with the exact name "ſ" (if it exists)
-/// value = getattr(obj, "ſ")
-///
-/// # But this would normalize to "s" and access a different attribute
-/// obj.ſ  # This is interpreted as obj.s, not obj.ſ
-/// ```
-///
-/// ## References
-/// - [Python documentation: `getattr`](https://docs.python.org/3/library/functions.html#getattr)
+#[doc = r#"## What it does
+Checks for uses of `getattr` that take a constant attribute value as an
+argument (e.g., `getattr(obj, "foo")`).
+
+## Why is this bad?
+`getattr` is used to access attributes dynamically. If the attribute is
+defined as a constant, it is no safer than a typical property access. When
+possible, prefer property access over `getattr` calls, as the former is
+more concise and idiomatic.
+
+
+## Example
+```python
+getattr(obj, "foo")
+```
+
+Use instead:
+```python
+obj.foo
+```
+
+## Fix safety
+The fix is marked as unsafe for attribute names that are not in NFKC (Normalization Form KC)
+normalization. Python normalizes identifiers using NFKC when using attribute access syntax
+(e.g., `obj.attr`), but does not normalize string arguments passed to `getattr`. Rewriting
+`getattr(obj, "ſ")` to `obj.ſ` would be interpreted as `obj.s` at runtime, changing behavior.
+
+Additionally, the fix is marked as unsafe if the expression contains comments,
+as the replacement may remove comments attached to the original `getattr` call.
+
+For example, the long s character `"ſ"` normalizes to `"s"` under NFKC, so:
+```python
+# This accesses an attribute with the exact name "ſ" (if it exists)
+value = getattr(obj, "ſ")
+
+# But this would normalize to "s" and access a different attribute
+obj.ſ  # This is interpreted as obj.s, not obj.ſ
+```
+
+## References
+- [Python documentation: `getattr`](https://docs.python.org/3/library/functions.html#getattr)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.110", category = Category::Complexity)]
 pub(crate) struct GetAttrWithConstant;
@@ -68,7 +68,6 @@ impl AlwaysFixableViolation for GetAttrWithConstant {
     }
 }
 
-/// B009
 pub(crate) fn getattr_with_constant(checker: &Checker, expr: &Expr, func: &Expr, args: &[Expr]) {
     let [obj, arg] = args else {
         return;

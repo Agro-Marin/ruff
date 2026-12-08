@@ -1,49 +1,49 @@
-//! Convert between characters and their standard names.
-//!
-//! This crate provides two functions for mapping from a `char` to the
-//! name given by the Unicode standard (17.0). The tables are heavily
-//! compressed, but still large (500KB), and still offer efficient
-//! `O(1)` look-ups in both directions (more precisely, `O(length of
-//! name)`).
-//!
-//! ```rust
-//!     println!("☃ is called {:?}", unicode_names2::name('☃')); // SNOWMAN
-//!     println!("{:?} is happy", unicode_names2::character("white smiling face")); // ☺
-//!     // (NB. case insensitivity)
-//! ```
-//!
-//! [**Source**](https://github.com/ProgVal/unicode_names2).
-//!
-//! # Macros
-//!
-//! The associated `unicode_names2_macros` crate provides two macros
-//! for converting at compile-time, giving named literals similar to
-//! Python's `"\N{...}"`.
-//!
-//! - `named_char!(name)` takes a single string `name` and creates a
-//!   `char` literal.
-//! - `named!(string)` takes a string and replaces any `\\N{name}`
-//!   sequences with the character with that name. NB. String escape
-//!   sequences cannot be customised, so the extra backslash (or a raw
-//!   string) is required, unless you use a raw string.
-//!
-//! ```rust,ignore
-//! #![feature(proc_macro_hygiene)]
-//!
-//! #[macro_use]
-//! extern crate unicode_names2_macros;
-//!
-//! fn main() {
-//!     let x: char = named_char!("snowman");
-//!     assert_eq!(x, '☃');
-//!
-//!     let y: &str = named!("foo bar \\N{BLACK STAR} baz qux");
-//!     assert_eq!(y, "foo bar ★ baz qux");
-//!
-//!     let y: &str = named!(r"foo bar \N{BLACK STAR} baz qux");
-//!     assert_eq!(y, "foo bar ★ baz qux");
-//! }
-//! ```
+#![doc = " Convert between characters and their standard names."]
+#![doc = ""]
+#![doc = " This crate provides two functions for mapping from a `char` to the"]
+#![doc = " name given by the Unicode standard (17.0). The tables are heavily"]
+#![doc = " compressed, but still large (500KB), and still offer efficient"]
+#![doc = " `O(1)` look-ups in both directions (more precisely, `O(length of"]
+#![doc = " name)`)."]
+#![doc = ""]
+#![doc = " ```rust"]
+#![doc = "     println!(\"☃ is called {:?}\", unicode_names2::name('☃')); // SNOWMAN"]
+#![doc = "     println!(\"{:?} is happy\", unicode_names2::character(\"white smiling face\")); // ☺"]
+#![doc = "     // (NB. case insensitivity)"]
+#![doc = " ```"]
+#![doc = ""]
+#![doc = " [**Source**](https://github.com/ProgVal/unicode_names2)."]
+#![doc = ""]
+#![doc = " # Macros"]
+#![doc = ""]
+#![doc = " The associated `unicode_names2_macros` crate provides two macros"]
+#![doc = " for converting at compile-time, giving named literals similar to"]
+#![doc = " Python's `\"\\N{...}\"`."]
+#![doc = ""]
+#![doc = " - `named_char!(name)` takes a single string `name` and creates a"]
+#![doc = "   `char` literal."]
+#![doc = " - `named!(string)` takes a string and replaces any `\\\\N{name}`"]
+#![doc = "   sequences with the character with that name. NB. String escape"]
+#![doc = "   sequences cannot be customised, so the extra backslash (or a raw"]
+#![doc = "   string) is required, unless you use a raw string."]
+#![doc = ""]
+#![doc = " ```rust,ignore"]
+#![doc = " #![feature(proc_macro_hygiene)]"]
+#![doc = ""]
+#![doc = " #[macro_use]"]
+#![doc = " extern crate unicode_names2_macros;"]
+#![doc = ""]
+#![doc = " fn main() {"]
+#![doc = "     let x: char = named_char!(\"snowman\");"]
+#![doc = "     assert_eq!(x, '☃');"]
+#![doc = ""]
+#![doc = "     let y: &str = named!(\"foo bar \\\\N{BLACK STAR} baz qux\");"]
+#![doc = "     assert_eq!(y, \"foo bar ★ baz qux\");"]
+#![doc = ""]
+#![doc = "     let y: &str = named!(r\"foo bar \\N{BLACK STAR} baz qux\");"]
+#![doc = "     assert_eq!(y, \"foo bar ★ baz qux\");"]
+#![doc = " }"]
+#![doc = " ```"]
 
 #![cfg_attr(test, feature(test))]
 #![deny(missing_docs, unsafe_code)]
@@ -61,8 +61,8 @@ mod generated_phf {
 }
 mod jamo;
 
-/// A map of unicode aliases to their corresponding values.
-/// Generated in generator
+#[doc = " A map of unicode aliases to their corresponding values."]
+#[doc = " Generated in generator"]
 static ALIASES: phf::Map<&'static [u8], char> =
     include!(concat!(env!("OUT_DIR"), "/generated_alias.rs"));
 
@@ -77,11 +77,11 @@ fn is_cjk_unified_ideograph(ch: char) -> bool {
         .any(|&(lo, hi)| lo <= ch && ch <= hi)
 }
 
-/// An iterator over the components of a code point's name, it also
-/// implements `Show`.
-///
-/// The size hint is exact for the number of pieces, but iterates
-/// (although iteration is cheap and all names are short).
+#[doc = " An iterator over the components of a code point's name, it also"]
+#[doc = " implements `Show`."]
+#[doc = ""]
+#[doc = " The size hint is exact for the number of pieces, but iterates"]
+#[doc = " (although iteration is cheap and all names are short)."]
 #[derive(Clone)]
 pub struct Name {
     data: Name_,
@@ -120,10 +120,10 @@ impl Clone for Hangul {
 
 #[allow(clippy::len_without_is_empty)]
 impl Name {
-    /// The number of bytes in the name.
-    ///
-    /// All names are plain ASCII, so this is also the number of
-    /// Unicode codepoints and the number of graphemes.
+    #[doc = " The number of bytes in the name."]
+    #[doc = ""]
+    #[doc = " All names are plain ASCII, so this is also the number of"]
+    #[doc = " Unicode codepoints and the number of graphemes."]
     pub fn len(&self) -> usize {
         let counted = self.clone();
         counted.fold(0, |a, s| a + s.len())
@@ -183,28 +183,28 @@ impl fmt::Display for Name {
     }
 }
 
-/// Find the name of `c`, or `None` if `c` has no name.
-///
-/// The return value is an iterator that yields `&str` components of
-/// the name successively (including spaces and hyphens). It
-/// implements `Show`, and thus can be used naturally to build
-/// `String`s, or be printed, etc.
-///
-/// # Example
-///
-/// ```rust
-/// assert_eq!(unicode_names2::name('a').map(|n| n.to_string()),
-///            Some("LATIN SMALL LETTER A".to_string()));
-/// assert_eq!(unicode_names2::name('\u{2605}').map(|n| n.to_string()),
-///            Some("BLACK STAR".to_string()));
-/// assert_eq!(unicode_names2::name('☃').map(|n| n.to_string()),
-///            Some("SNOWMAN".to_string()));
-///
-/// // control code
-/// assert!(unicode_names2::name('\x00').is_none());
-/// // unassigned
-/// assert!(unicode_names2::name('\u{10FFFF}').is_none());
-/// ```
+#[doc = " Find the name of `c`, or `None` if `c` has no name."]
+#[doc = ""]
+#[doc = " The return value is an iterator that yields `&str` components of"]
+#[doc = " the name successively (including spaces and hyphens). It"]
+#[doc = " implements `Show`, and thus can be used naturally to build"]
+#[doc = " `String`s, or be printed, etc."]
+#[doc = ""]
+#[doc = " # Example"]
+#[doc = ""]
+#[doc = " ```rust"]
+#[doc = " assert_eq!(unicode_names2::name('a').map(|n| n.to_string()),"]
+#[doc = "            Some(\"LATIN SMALL LETTER A\".to_string()));"]
+#[doc = " assert_eq!(unicode_names2::name('\\u{2605}').map(|n| n.to_string()),"]
+#[doc = "            Some(\"BLACK STAR\".to_string()));"]
+#[doc = " assert_eq!(unicode_names2::name('☃').map(|n| n.to_string()),"]
+#[doc = "            Some(\"SNOWMAN\".to_string()));"]
+#[doc = ""]
+#[doc = " // control code"]
+#[doc = " assert!(unicode_names2::name('\\x00').is_none());"]
+#[doc = " // unassigned"]
+#[doc = " assert!(unicode_names2::name('\\u{10FFFF}').is_none());"]
+#[doc = " ```"]
 pub fn name(c: char) -> Option<Name> {
     let cc = c as usize;
     let offset =
@@ -269,28 +269,28 @@ fn split(hash: u64) -> (u32, u32, u32) {
     )
 }
 
-/// Get alias value from alias name, returns `None` if the alias is not found.
+#[doc = " Get alias value from alias name, returns `None` if the alias is not found."]
 fn character_by_alias(name: &[u8]) -> Option<char> {
     ALIASES.get(name).copied()
 }
 
-/// Find the character called `name`, or `None` if no such character
-/// exists.
-///
-/// This searches case-insensitively.
-///
-/// # Example
-///
-/// ```rust
-/// assert_eq!(unicode_names2::character("LATIN SMALL LETTER A"), Some('a'));
-/// assert_eq!(unicode_names2::character("latin SMALL letter A"), Some('a'));
-/// assert_eq!(unicode_names2::character("latin small letter a"), Some('a'));
-/// assert_eq!(unicode_names2::character("BLACK STAR"), Some('★'));
-/// assert_eq!(unicode_names2::character("SNOWMAN"), Some('☃'));
-/// assert_eq!(unicode_names2::character("BACKSPACE"), Some('\x08'));
-///
-/// assert_eq!(unicode_names2::character("nonsense"), None);
-/// ```
+#[doc = " Find the character called `name`, or `None` if no such character"]
+#[doc = " exists."]
+#[doc = ""]
+#[doc = " This searches case-insensitively."]
+#[doc = ""]
+#[doc = " # Example"]
+#[doc = ""]
+#[doc = " ```rust"]
+#[doc = " assert_eq!(unicode_names2::character(\"LATIN SMALL LETTER A\"), Some('a'));"]
+#[doc = " assert_eq!(unicode_names2::character(\"latin SMALL letter A\"), Some('a'));"]
+#[doc = " assert_eq!(unicode_names2::character(\"latin small letter a\"), Some('a'));"]
+#[doc = " assert_eq!(unicode_names2::character(\"BLACK STAR\"), Some('★'));"]
+#[doc = " assert_eq!(unicode_names2::character(\"SNOWMAN\"), Some('☃'));"]
+#[doc = " assert_eq!(unicode_names2::character(\"BACKSPACE\"), Some('\\x08'));"]
+#[doc = ""]
+#[doc = " assert_eq!(unicode_names2::character(\"nonsense\"), None);"]
+#[doc = " ```"]
 pub fn character(search_name: &str) -> Option<char> {
     let mut buf = [0; MAX_NAME_LENGTH + 1];
     for (place, byte) in buf.iter_mut().zip(search_name.bytes()) {

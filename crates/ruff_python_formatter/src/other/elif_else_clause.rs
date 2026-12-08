@@ -4,9 +4,6 @@ use crate::prelude::*;
 use crate::statement::stmt_if::format_elif_else_clause;
 use crate::statement::suite::SuiteKind;
 
-/// Note that this implementation misses the leading newlines before the leading comments because
-/// it does not have access to the last node of the previous branch. The `StmtIf` therefore doesn't
-/// call this but `format_elif_else_clause` directly.
 #[derive(Default)]
 pub struct FormatElifElseClause;
 

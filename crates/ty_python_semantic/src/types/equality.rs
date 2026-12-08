@@ -1,9 +1,3 @@
-//! Equality and inequality reasoning for type narrowing and reachability.
-//!
-//! This module evaluates comparisons with statically known Python semantics, producing branch
-//! constraints and definite truthiness while remaining conservative around custom comparison
-//! methods.
-
 use std::collections::hash_map::Entry;
 use std::ops::ControlFlow;
 
@@ -27,53 +21,37 @@ mod enums;
 pub(super) use self::enums::enum_has_distinct_member_equality;
 use self::enums::evaluate_enum_comparison;
 
-/// The result of evaluating a runtime comparison between two types.
-///
-/// Definite truthiness is represented separately from a constraint for the operand currently being
-/// narrowed. A comparison can therefore be ambiguous at runtime while still constraining that
-/// operand in either branch.
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 enum ComparisonResult<'db> {
-    /// The comparison always evaluates to true.
-    ///
-    /// For equality comparisons, this does not necessarily indicate anything about whether the
-    /// two types are the same type, or even whether they have any subtyping or assignability
-    /// relationship. For example, an object of type `Literal[1]` will always compare equal to an
-    /// object of type `Literal[Foo.X]` in the following example, despite the fact that
-    /// `Literal[1]` is disjoint from `Literal[Foo.X]`:
-    ///
-    /// ```python
-    /// from enum import IntEnum
-    ///
-    /// class Foo(IntEnum):
-    ///     X = 1
-    /// ```
+    #[doc = " The comparison always evaluates to true."]
+    #[doc = ""]
+    #[doc = " For equality comparisons, this does not necessarily indicate anything about whether the"]
+    #[doc = " two types are the same type, or even whether they have any subtyping or assignability"]
+    #[doc = " relationship. For example, an object of type `Literal[1]` will always compare equal to an"]
+    #[doc = " object of type `Literal[Foo.X]` in the following example, despite the fact that"]
+    #[doc = " `Literal[1]` is disjoint from `Literal[Foo.X]`:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " from enum import IntEnum"]
+    #[doc = ""]
+    #[doc = " class Foo(IntEnum):"]
+    #[doc = "     X = 1"]
+    #[doc = " ```"]
     AlwaysTrue,
 
-    /// The comparison always evaluates to false.
-    ///
-    /// Similar to [`Self::AlwaysTrue`], this only describes the runtime comparison result; it does not
-    /// necessarily indicate whether the two types are disjoint.
     AlwaysFalse,
 
-    /// The comparison allows the operand being constrained to be narrowed to the wrapped type.
-    ///
-    /// For example, if an object of type `LiteralString` compares equal to an object of type
-    /// `Literal["foo"]`, the equality branch narrows the `LiteralString` operand to `Literal["foo"]`.
     CanNarrow(Type<'db>),
 
-    /// The comparison may evaluate to true or false, depending on runtime values.
     Ambiguous,
 }
 
-/// The branch of a comparison for which a narrowing constraint is being computed.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 enum ComparisonBranch {
     Positive,
     Negative,
 }
 
-/// The role of a literal operand in the comparison being evaluated.
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 enum LiteralOperand {
     Target,
@@ -99,7 +77,6 @@ impl<'db> ComparisonResult<'db> {
         }
     }
 
-    /// Convert this result into a constraint for a branch with the given truthiness.
     fn constraint(self, branch: ComparisonBranch) -> Option<Type<'db>> {
         match self {
             ComparisonResult::AlwaysTrue => {
@@ -113,12 +90,6 @@ impl<'db> ComparisonResult<'db> {
         }
     }
 
-    /// Preserve definite truthiness while discarding a conditional narrowing result.
-    ///
-    /// This is necessary when a comparison is evaluated through a runtime-equivalent type whose
-    /// static identity must be preserved. For example, a `NewType` instance has the comparison
-    /// behavior of its concrete base type, but a constraint derived for that base type cannot be
-    /// applied to the distinct `NewType`.
     fn discard_narrowing(self) -> Self {
         match self {
             ComparisonResult::CanNarrow(_) => ComparisonResult::Ambiguous,
@@ -127,10 +98,6 @@ impl<'db> ComparisonResult<'db> {
     }
 }
 
-/// Return a constraint for `left` in a branch where `left == right` has the given truthiness.
-///
-/// Returns `None` when the comparison behavior of either operand is not precise enough to safely
-/// constrain `left`.
 pub(super) fn evaluate_type_equality<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -150,7 +117,6 @@ pub(super) fn evaluate_type_equality<'db>(
     )
 }
 
-/// Return a constraint excluding every value known to compare equal to `ty`.
 pub(super) fn equality_exclusion_constraint<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -165,26 +131,26 @@ pub(super) fn equality_exclusion_constraint<'db>(
     })
 }
 
-/// Return a constraint for `left` in a branch where `left != right` has the given truthiness.
-///
-/// Returns `None` when the comparison behavior of either operand is not precise enough to safely
-/// constrain `left`.
-///
-/// For example, comparing a literal union against one of its members constrains both branches:
-///
-/// ```python
-/// from typing import Literal
-///
-/// def f(x: Literal[1, 2]):
-///     if x != 1:
-///         reveal_type(x)  # Literal[2]
-///     else:
-///         reveal_type(x)  # Literal[1]
-///
-/// def g(x: Literal[1]):
-///     if x != 1:
-///         reveal_type(x)  # Never
-/// ```
+#[doc = " Return a constraint for `left` in a branch where `left != right` has the given truthiness."]
+#[doc = ""]
+#[doc = " Returns `None` when the comparison behavior of either operand is not precise enough to safely"]
+#[doc = " constrain `left`."]
+#[doc = ""]
+#[doc = " For example, comparing a literal union against one of its members constrains both branches:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " from typing import Literal"]
+#[doc = ""]
+#[doc = " def f(x: Literal[1, 2]):"]
+#[doc = "     if x != 1:"]
+#[doc = "         reveal_type(x)  # Literal[2]"]
+#[doc = "     else:"]
+#[doc = "         reveal_type(x)  # Literal[1]"]
+#[doc = ""]
+#[doc = " def g(x: Literal[1]):"]
+#[doc = "     if x != 1:"]
+#[doc = "         reveal_type(x)  # Never"]
+#[doc = " ```"]
 pub(super) fn evaluate_type_inequality<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -204,7 +170,6 @@ pub(super) fn evaluate_type_inequality<'db>(
     )
 }
 
-/// Return a constraint for `left` in the selected branch of an equality or inequality comparison.
 fn evaluate_type_comparison<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -257,9 +222,6 @@ fn evaluate_type_comparison<'db>(
         })
 }
 
-/// Return the truthiness of `left == right` when it is known for every represented runtime value.
-///
-/// A result that only permits narrowing remains ambiguous because it can still evaluate either way.
 pub(crate) fn equality_truthiness<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -277,9 +239,6 @@ pub(crate) fn equality_truthiness<'db>(
     )
 }
 
-/// Return the truthiness of `left != right` when it is known for every represented runtime value.
-///
-/// A result that only permits narrowing remains ambiguous because it can still evaluate either way.
 pub(super) fn inequality_truthiness<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -297,9 +256,6 @@ pub(super) fn inequality_truthiness<'db>(
     )
 }
 
-/// Evaluates container elements using identity or equality.
-///
-/// Reuses comparison results across elements, including repeated pairs in nested containers.
 pub(super) struct ContainerElementEqualityEvaluator<'db> {
     evaluator: ComparisonEvaluator<'db>,
 }
@@ -369,30 +325,30 @@ fn comparison_truthiness<'db>(
     }
 }
 
-/// Selects how recursive comparison results are combined.
-///
-/// The goal is only an optimization; both modes use the same comparison semantics and agree on
-/// which results are definite. [`Constraint`](Self::Constraint) preserves branch-specific narrowing
-/// for the left operand. [`Truthiness`](Self::Truthiness) can discard those constraints because its
-/// caller only needs to know whether every expanded alternative agrees, and can stop as soon as the
-/// comparison cannot be definite.
-///
-/// For example, truthiness evaluation proves that this comparison is always false by checking the
-/// finite alternatives on both sides, without constructing a narrowing constraint:
-///
-/// ```python
-/// from enum import Enum
-/// from typing import Literal
-///
-/// class Choice(Enum):
-///     A = 1
-///     B = 2
-///     C = 3
-///     D = 4
-///
-/// def compare(left: Literal[Choice.A, Choice.B], right: Literal[Choice.C, Choice.D]):
-///     reveal_type(left == right)  # Literal[False]
-/// ```
+#[doc = " Selects how recursive comparison results are combined."]
+#[doc = ""]
+#[doc = " The goal is only an optimization; both modes use the same comparison semantics and agree on"]
+#[doc = " which results are definite. [`Constraint`](Self::Constraint) preserves branch-specific narrowing"]
+#[doc = " for the left operand. [`Truthiness`](Self::Truthiness) can discard those constraints because its"]
+#[doc = " caller only needs to know whether every expanded alternative agrees, and can stop as soon as the"]
+#[doc = " comparison cannot be definite."]
+#[doc = ""]
+#[doc = " For example, truthiness evaluation proves that this comparison is always false by checking the"]
+#[doc = " finite alternatives on both sides, without constructing a narrowing constraint:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " from enum import Enum"]
+#[doc = " from typing import Literal"]
+#[doc = ""]
+#[doc = " class Choice(Enum):"]
+#[doc = "     A = 1"]
+#[doc = "     B = 2"]
+#[doc = "     C = 3"]
+#[doc = "     D = 4"]
+#[doc = ""]
+#[doc = " def compare(left: Literal[Choice.A, Choice.B], right: Literal[Choice.C, Choice.D]):"]
+#[doc = "     reveal_type(left == right)  # Literal[False]"]
+#[doc = " ```"]
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 enum ComparisonGoal {
     Constraint,
@@ -416,9 +372,6 @@ impl ComparisonSoundnessPolicy {
     }
 }
 
-/// Identifies a comparison evaluation.
-///
-/// Operand order and branch are significant because the left operand is the narrowing target.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 struct ComparisonKey<'db> {
     left: Type<'db>,
@@ -433,25 +386,16 @@ struct PendingComparison<'db> {
     generation: usize,
 }
 
-/// Memoizes completed comparisons and tracks active comparisons for cycle detection.
 #[derive(Default)]
 struct ComparisonCache<'db> {
-    /// An entry with no result is still being evaluated.
     entries: FxHashMap<ComparisonKey<'db>, Option<ComparisonResult<'db>>>,
-    /// Number of `Some` entries. The cache limit applies only to completed results.
     completed: usize,
-    /// Changes when an active evaluation encounters a cycle or the cache is cleared.
     generation: usize,
 }
 
 impl<'db> ComparisonCache<'db> {
-    /// Large unions can visit a Cartesian product of distinct pairs with little reuse.
     const MAX_CACHED_COMPARISONS: usize = 1024;
 
-    /// Return a cached result or register the comparison as active.
-    ///
-    /// If the comparison is already active, return `Ambiguous`. This fallback can depend on
-    /// which comparisons are active, so it makes every active comparison ineligible for caching.
     fn begin(
         &mut self,
         key: ComparisonKey<'db>,
@@ -474,11 +418,6 @@ impl<'db> ComparisonCache<'db> {
         }
     }
 
-    /// Finish a comparison, caching its result if the generation is unchanged.
-    ///
-    /// When adding a result would exceed the cache limit, discard the completed entries and
-    /// keep the active ones for cycle detection. Comparisons in progress may have used the
-    /// discarded entries, so advance the generation to keep their results out of the cache.
     fn finish(&mut self, pending: PendingComparison<'db>, result: ComparisonResult<'db>) {
         let PendingComparison { key, generation } = pending;
         if self.generation == generation {
@@ -548,26 +487,26 @@ impl<'db> ComparisonEvaluator<'db> {
         )
     }
 
-    /// Evaluate a comparison recursively, treating `left` as the operand being constrained.
-    ///
-    /// For example, proving that every constraint of `EQUAL_VALUES` compares equal recursively
-    /// evaluates the constrained type variable against itself:
-    ///
-    /// ```python
-    /// from typing import Any, Literal, TypeVar
-    ///
-    /// EQUAL_VALUES = TypeVar("EQUAL_VALUES", Literal[0], Literal[False])
-    ///
-    /// def f(x: Any, y: EQUAL_VALUES):
-    ///     if x != y:
-    ///         reveal_type(x)  # Any & ~EQUAL_VALUES
-    /// ```
-    ///
-    /// In [`ComparisonGoal::Constraint`] mode, `branch` selects the branch whose constraint is
-    /// accumulated when either operand expands into multiple alternatives. In
-    /// [`ComparisonGoal::Truthiness`] mode, expansion instead requires every alternative to agree
-    /// on the comparison result. Re-entering an active comparison conservatively returns an
-    /// ambiguous result instead of recursing indefinitely.
+    #[doc = " Evaluate a comparison recursively, treating `left` as the operand being constrained."]
+    #[doc = ""]
+    #[doc = " For example, proving that every constraint of `EQUAL_VALUES` compares equal recursively"]
+    #[doc = " evaluates the constrained type variable against itself:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " from typing import Any, Literal, TypeVar"]
+    #[doc = ""]
+    #[doc = " EQUAL_VALUES = TypeVar(\"EQUAL_VALUES\", Literal[0], Literal[False])"]
+    #[doc = ""]
+    #[doc = " def f(x: Any, y: EQUAL_VALUES):"]
+    #[doc = "     if x != y:"]
+    #[doc = "         reveal_type(x)  # Any & ~EQUAL_VALUES"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " In [`ComparisonGoal::Constraint`] mode, `branch` selects the branch whose constraint is"]
+    #[doc = " accumulated when either operand expands into multiple alternatives. In"]
+    #[doc = " [`ComparisonGoal::Truthiness`] mode, expansion instead requires every alternative to agree"]
+    #[doc = " on the comparison result. Re-entering an active comparison conservatively returns an"]
+    #[doc = " ambiguous result instead of recursing indefinitely."]
     fn evaluate(
         &mut self,
         left: Type<'db>,
@@ -595,12 +534,6 @@ impl<'db> ComparisonEvaluator<'db> {
     }
 }
 
-/// Evaluate one comparison after resolving aliases and checking for recursion.
-///
-/// Handle enums and dynamic values such as `Any` before checking individual enum members.
-/// Otherwise, checking each member separately can incorrectly narrow `Any`.
-///
-/// Recursive comparisons must use [`ComparisonEvaluator::evaluate`] so cycles are detected.
 fn evaluate_comparison_once<'db>(
     evaluator: &mut ComparisonEvaluator<'db>,
     left: Type<'db>,
@@ -638,10 +571,6 @@ fn evaluate_comparison_once<'db>(
         .unwrap_or_else(|| evaluate_structural_comparison(evaluator, left, right, branch, operator))
 }
 
-/// Handle dynamic values such as `Any` before checking individual enum members.
-///
-/// A one-member enum can exclude that member from `Any`. An enum with several members must not
-/// exclude all of its members one at a time.
 fn evaluate_dynamic_comparison<'db>(
     evaluator: &mut ComparisonEvaluator<'db>,
     left: Type<'db>,
@@ -676,9 +605,6 @@ fn evaluate_dynamic_comparison<'db>(
     }
 }
 
-/// Compare finite sets of values after handling enums and dynamic values.
-///
-/// Start with the side being narrowed so its restrictions are not applied to the other side.
 fn evaluate_finite_comparison<'db>(
     evaluator: &mut ComparisonEvaluator<'db>,
     left: Type<'db>,
@@ -697,7 +623,6 @@ fn evaluate_finite_comparison<'db>(
         })
 }
 
-/// Compare values not handled by the enum, dynamic, or finite-value stages.
 fn evaluate_structural_comparison<'db>(
     evaluator: &mut ComparisonEvaluator<'db>,
     left: Type<'db>,
@@ -933,10 +858,6 @@ fn evaluate_structural_comparison<'db>(
     }
 }
 
-/// Return whether every value represented by `ty` is known to compare equal to every other value.
-///
-/// Comparison evaluation is reused so this stays aligned with all modeled equality semantics.
-/// Cyclic self-comparisons recover as ambiguous, so only a definite acyclic proof returns true.
 fn all_values_compare_equal<'db>(
     evaluator: &mut ComparisonEvaluator<'db>,
     ty: Type<'db>,
@@ -946,10 +867,6 @@ fn all_values_compare_equal<'db>(
         == operator.result_from_equality(true)
 }
 
-/// Return whether `ty` is handled by [`builtin_literal_constraint`].
-///
-/// This includes `int`, `bool`, `str`, and `bytes` literals, along with `bool` itself because its
-/// only possible values are `Literal[True]` and `Literal[False]`.
 fn is_builtin_literal_type(db: &dyn Db, ty: Type) -> bool {
     match ty.resolve_type_alias(db) {
         Type::LiteralValue(literal) => matches!(
@@ -964,26 +881,26 @@ fn is_builtin_literal_type(db: &dyn Db, ty: Type) -> bool {
     }
 }
 
-/// Return a constraint for comparison with an `int`, `bool`, `str`, or `bytes` literal.
-///
-/// For example:
-///
-/// ```py
-/// x = "B"
-/// if random():
-///     x = "C"
-/// if x != "C":
-///     while random():
-///         reveal_type(x)  # Literal["B", "D"]
-///         x = "D"
-/// ```
-///
-/// At first, `x != "C"` narrows `x` from `"B" | "C"` to `"B"`. The loop later adds `"D"`. If we
-/// record the result as just `"B"`, the type of `x` can never grow to include `"D"`. Recording it as
-/// "anything except `"C"`" (`~Literal["C"]`) rules out `"C"` but still allows the loop to add `"D"`.
-///
-/// The constraint also follows Python's equality between booleans and integers: `x != 0` excludes
-/// both `Literal[0]` and `Literal[False]`, while `x != 1` excludes `Literal[1]` and `Literal[True]`.
+#[doc = " Return a constraint for comparison with an `int`, `bool`, `str`, or `bytes` literal."]
+#[doc = ""]
+#[doc = " For example:"]
+#[doc = ""]
+#[doc = " ```py"]
+#[doc = " x = \"B\""]
+#[doc = " if random():"]
+#[doc = "     x = \"C\""]
+#[doc = " if x != \"C\":"]
+#[doc = "     while random():"]
+#[doc = "         reveal_type(x)  # Literal[\"B\", \"D\"]"]
+#[doc = "         x = \"D\""]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " At first, `x != \"C\"` narrows `x` from `\"B\" | \"C\"` to `\"B\"`. The loop later adds `\"D\"`. If we"]
+#[doc = " record the result as just `\"B\"`, the type of `x` can never grow to include `\"D\"`. Recording it as"]
+#[doc = " \"anything except `\"C\"`\" (`~Literal[\"C\"]`) rules out `\"C\"` but still allows the loop to add `\"D\"`."]
+#[doc = ""]
+#[doc = " The constraint also follows Python's equality between booleans and integers: `x != 0` excludes"]
+#[doc = " both `Literal[0]` and `Literal[False]`, while `x != 1` excludes `Literal[1]` and `Literal[True]`."]
 fn builtin_literal_constraint<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1022,7 +939,6 @@ fn builtin_literal_constraint<'db>(
     .then_some(equal_to_right)
 }
 
-/// Return the builtin literal values that compare equal to `literal_type`.
 fn builtin_literals_equal_to<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1048,7 +964,6 @@ fn builtin_literals_equal_to<'db>(
     Some(builder.build())
 }
 
-/// Add finite enum members in `ty` that are known to compare equal to `right`.
 fn add_equal_enum_literals<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1080,26 +995,26 @@ fn add_equal_enum_literals<'db>(
     builder
 }
 
-/// Return a constraint when every possible value of `left` is a member of the same enum as `right`.
-///
-/// For example:
-///
-/// ```python
-/// from enum import Enum
-///
-/// class Answer(Enum):
-///     NO = 0
-///     YES = 1
-///
-/// def f(answer: Answer):
-///     if answer != Answer.NO:
-///         reveal_type(answer)  # Literal[Answer.YES]
-///     else:
-///         reveal_type(answer)  # Literal[Answer.NO]
-/// ```
-///
-/// This shortcut is disabled if the enum defines or inherits custom `__eq__` or `__ne__` methods,
-/// because those methods can change whether two members compare equal.
+#[doc = " Return a constraint when every possible value of `left` is a member of the same enum as `right`."]
+#[doc = ""]
+#[doc = " For example:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " from enum import Enum"]
+#[doc = ""]
+#[doc = " class Answer(Enum):"]
+#[doc = "     NO = 0"]
+#[doc = "     YES = 1"]
+#[doc = ""]
+#[doc = " def f(answer: Answer):"]
+#[doc = "     if answer != Answer.NO:"]
+#[doc = "         reveal_type(answer)  # Literal[Answer.YES]"]
+#[doc = "     else:"]
+#[doc = "         reveal_type(answer)  # Literal[Answer.NO]"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " This shortcut is disabled if the enum defines or inherits custom `__eq__` or `__ne__` methods,"]
+#[doc = " because those methods can change whether two members compare equal."]
 fn enum_literal_constraint<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1135,7 +1050,6 @@ fn enum_literal_constraint<'db>(
     Some(equal_to_right.negate_if(db, env, !condition_expects_equality))
 }
 
-/// Return whether every possible value of `ty` belongs to the same enum as `right`.
 pub(super) fn is_same_enum_domain<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1194,7 +1108,6 @@ pub(super) fn is_same_enum_domain<'db>(
     visit(db, env, ty, right, &EnumDomainVisitor::default())
 }
 
-/// Evaluate each alternative of the union being constrained and combine their branch results.
 fn evaluate_union_left<'db>(
     evaluator: &mut ComparisonEvaluator<'db>,
     elements: &[Type<'db>],
@@ -1217,10 +1130,6 @@ fn evaluate_union_left<'db>(
     })
 }
 
-/// Combine comparison results for the alternatives of the union being constrained.
-///
-/// Alternatives that cannot satisfy the selected branch are removed. Dynamic alternatives retain
-/// negative constraints for removed arms so that the result still describes the branch predicate.
 fn evaluate_target_union<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1299,7 +1208,6 @@ fn evaluate_target_union<'db>(
     ComparisonResult::CanNarrow(builder.build())
 }
 
-/// Evaluate the target against each alternative of a union on the non-target side.
 fn evaluate_union_right<'db>(
     evaluator: &mut ComparisonEvaluator<'db>,
     left: Type<'db>,
@@ -1328,10 +1236,6 @@ fn evaluate_union_right<'db>(
     )
 }
 
-/// Combine results when the caller only needs definite truthiness.
-///
-/// Any ambiguous or narrowing result, or any disagreement between definite results, makes the
-/// aggregate ambiguous. In each case, later alternatives cannot make it definite again.
 fn combine_definite_truthiness<'db>(
     results: impl IntoIterator<Item = ComparisonResult<'db>>,
 ) -> ComparisonResult<'db> {
@@ -1356,10 +1260,6 @@ fn combine_definite_truthiness<'db>(
     definite.map_or(ComparisonResult::Ambiguous, ComparisonResult::from_bool)
 }
 
-/// Combine comparison results produced by alternatives of the non-target operand.
-///
-/// The target remains possible when any alternative can satisfy the selected branch; definite
-/// truthiness is reported only when every alternative agrees.
 fn evaluate_against_results<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1411,7 +1311,6 @@ fn evaluate_against_results<'db>(
     }
 }
 
-/// Combine compatible comparison results from the positive elements of an intersection target.
 fn evaluate_intersection_left<'db>(
     evaluator: &mut ComparisonEvaluator<'db>,
     original: Type<'db>,
@@ -1468,10 +1367,6 @@ fn evaluate_intersection_left<'db>(
     }
 }
 
-/// Expand a type into its finite runtime alternatives when its comparison semantics are known.
-///
-/// Enum classes with custom comparison methods are deliberately not expanded because their members
-/// may compare equal to values outside the enum domain.
 fn finite_alternatives<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1533,10 +1428,6 @@ fn finite_alternatives<'db>(
     }
 }
 
-/// Return a constraint for literal pairs whose equality cannot be decided statically.
-///
-/// A concrete string or string-valued enum member can constrain a `LiteralString` operand.
-/// In the reverse direction, the unknown string value places no constraint on the concrete operand.
 fn narrow_literal_comparison<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1555,7 +1446,6 @@ fn narrow_literal_comparison<'db>(
     }
 }
 
-/// Narrow `LiteralString` against a string-valued enum member with inherited `str` semantics.
 fn narrow_literal_string_against_enum<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1585,7 +1475,6 @@ fn narrow_literal_string_against_enum<'db>(
     ComparisonResult::CanNarrow(narrowed)
 }
 
-/// Return the builtin comparison semantics assumed by unsafe equality narrowing.
 fn unsafe_narrowable_builtin_semantics(db: &dyn Db, ty: Type) -> Option<KnownComparisonSemantics> {
     let Type::NominalInstance(instance) = ty.resolve_type_alias(db) else {
         return None;
@@ -1602,10 +1491,6 @@ fn unsafe_narrowable_builtin_semantics(db: &dyn Db, ty: Type) -> Option<KnownCom
     }
 }
 
-/// Compare a literal with a non-literal type using their known runtime comparison semantics.
-///
-/// A literal on the non-target side can constrain the target only when the types overlap; matching
-/// comparison implementations alone do not establish that the literal inhabits the target type.
 fn compare_literal_to_other<'db>(
     evaluator: &ComparisonEvaluator<'db>,
     literal_type: Type<'db>,
@@ -1680,13 +1565,6 @@ fn compare_literal_to_other<'db>(
     }
 }
 
-/// Compare types that inherit different builtin comparison implementations.
-///
-/// A base-class annotation can contain instances of a known subclass with a different
-/// implementation. For example, `Sequence[object]` can contain tuples, so its inherited
-/// `object.__eq__` cannot rule out equality with `tuple[()]`. Only consider known inheritance
-/// here: hypothetical multiple-inheritance subclasses should not prevent the default equality
-/// semantics from narrowing unrelated classes.
 fn compare_different_semantics<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1720,10 +1598,6 @@ fn compare_different_semantics<'db>(
     }
 }
 
-/// Compare nominal instances when their inherited comparison implementations are known.
-///
-/// The result is definite only when the implementations cannot compare equal, or when both types
-/// denote the same singleton, or when their fixed tuple elements have a definite comparison.
 fn compare_nominal_instances<'db>(
     evaluator: &mut ComparisonEvaluator<'db>,
     left_instance: super::NominalInstanceType<'db>,
@@ -1824,7 +1698,6 @@ impl ComparisonOperator {
         }
     }
 
-    /// Return whether the selected branch requires the operands to compare equal.
     const fn condition_expects_equality(self, branch: ComparisonBranch) -> bool {
         matches!(
             (self, branch),
@@ -1841,12 +1714,6 @@ impl ComparisonOperator {
     }
 }
 
-/// A known builtin implementation that determines the runtime behavior of a comparison.
-///
-/// Runtime values with different known semantics cannot compare equal. The implementation inferred
-/// for a static type may differ from that of a known subclass; see
-/// [`compare_different_semantics`]. Types with custom or otherwise unknown comparison methods are not
-/// assigned a value of this enum.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, get_size2::GetSize)]
 enum KnownComparisonSemantics {
     Object,
@@ -1858,9 +1725,6 @@ enum KnownComparisonSemantics {
 }
 
 impl KnownComparisonSemantics {
-    /// Determine the builtin comparison implementation inherited by `ty`.
-    ///
-    /// Returns `None` when dunder lookup finds custom or conflicting comparison behavior.
     fn of_type<'db>(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -1876,8 +1740,6 @@ impl KnownComparisonSemantics {
         )
     }
 
-    /// Determine comparison semantics, optionally assuming that subclasses do not override the
-    /// inherited comparison method.
     fn of_type_with_policy<'db>(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -1953,7 +1815,6 @@ impl KnownComparisonSemantics {
         }
     }
 
-    /// Return the builtin comparison implementation used by a literal value.
     fn of_literal<'db>(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -1972,9 +1833,6 @@ impl KnownComparisonSemantics {
         }
     }
 
-    /// Return the builtin comparison implementation inherited by an instance.
-    ///
-    /// Returns `None` when lookup finds custom comparison behavior.
     fn of_instance<'db>(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -1991,7 +1849,6 @@ impl KnownComparisonSemantics {
     }
 }
 
-/// Classify the implementation once per class so every enum member can reuse it.
 #[salsa::tracked(returns(copy), cycle_initial=|_, _, _, _, _| None, heap_size=ruff_memory_usage::heap_size)]
 fn class_comparison_semantics<'db>(
     db: &'db dyn Db,
@@ -2044,7 +1901,6 @@ fn class_comparison_semantics<'db>(
     None
 }
 
-/// Return whether equality on `ty` is reflexive and therefore rules out shared identity when false.
 fn has_reflexive_equality_semantics<'db>(
     evaluator: &ComparisonEvaluator<'db>,
     ty: Type<'db>,
@@ -2060,7 +1916,6 @@ fn has_reflexive_equality_semantics<'db>(
         .is_some()
 }
 
-/// Return whether `ty` is a singleton whose comparison uses object identity semantics.
 fn has_known_identity_comparison_semantics<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -2077,7 +1932,6 @@ fn has_known_identity_comparison_semantics<'db>(
     }
 }
 
-/// Return whether two looked-up members originate from the same implementation.
 fn same_member_implementation(
     db: &dyn Db,
     left: PlaceAndQualifiers<'_>,
@@ -2099,7 +1953,6 @@ fn same_member_implementation(
     }
 }
 
-/// Look up a comparison method in the class's MRO, excluding `object`'s identity fallback.
 fn lookup_dunder<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -2109,11 +1962,6 @@ fn lookup_dunder<'db>(
     ty.find_name_in_mro_with_policy(db, env, name, MemberLookupPolicy::MRO_NO_OBJECT_FALLBACK)
 }
 
-/// Return the comparison result for two literals when their runtime values determine it.
-///
-/// This accounts for integer/boolean equality, enum aliases or enum values, and reflexive custom
-/// enum comparison methods with a definite return type. `None` means comparison behavior is
-/// insufficiently known to produce a definitive result.
 fn known_literal_equality<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -2231,9 +2079,6 @@ fn known_literal_equality<'db>(
     }
 }
 
-/// Return the statically known runtime value of an enum member.
-///
-/// Custom enum construction can replace the declared value, so members of such enums return `None`.
 fn enum_literal_value<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -2245,7 +2090,6 @@ fn enum_literal_value<'db>(
     metadata.concrete_value_type(db, env, name)
 }
 
-/// Return whether two enum literals resolve to the same member, including aliases.
 fn same_enum_member<'db>(
     db: &'db dyn Db,
     left: EnumLiteralType<'db>,

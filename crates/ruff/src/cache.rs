@@ -23,16 +23,12 @@ use ruff_macros::CacheKey;
 use ruff_workspace::Settings;
 use ruff_workspace::resolver::Resolver;
 
-/// [`Path`] that is relative to the package root in [`PackageCache`].
 pub(crate) type RelativePath = Path;
-/// [`PathBuf`] that is relative to the package root in [`PackageCache`].
 pub(crate) type RelativePathBuf = PathBuf;
 
 #[derive(CacheKey)]
 pub(crate) struct FileCacheKey {
-    /// Timestamp when the file was last modified before the (cached) check.
     file_last_modified: FileTime,
-    /// Permissions of the file before the (cached) check.
     file_permissions_mode: u32,
 }
 
@@ -55,41 +51,16 @@ impl FileCacheKey {
     }
 }
 
-/// Cache.
-///
-/// `Cache` holds everything required to display the diagnostics for a single
-/// package. The on-disk representation is represented in [`PackageCache`] (and
-/// related) types.
-///
-/// This type manages the cache file, reading it from disk and writing it back
-/// to disk (if required).
 #[derive(Debug)]
 pub(crate) struct Cache {
-    /// Location of the cache.
     path: PathBuf,
-    /// Package cache read from disk.
     package: PackageCache,
-    /// Changes made compared to the (current) `package`.
-    ///
-    /// Files that are linted, but are not in `package.files` or are in
-    /// `package.files` but are outdated. This gets merged with `package.files`
-    /// when the cache is written back to disk in [`Cache::store`].
     changes: Mutex<Vec<Change>>,
-    /// The "current" timestamp used as cache for the updates of
-    /// [`FileCache::last_seen`]
     #[expect(clippy::struct_field_names)]
     last_seen_cache: u64,
 }
 
 impl Cache {
-    /// Open or create a new cache.
-    ///
-    /// `package_root` is the path to root of the package that is contained
-    /// within this cache and must be canonicalized (to avoid considering `./`
-    /// and `../project` being different).
-    ///
-    /// Finally `settings` is used to ensure we don't open a cache for different
-    /// settings. It also defines the directory where to store the cache.
     fn open(package_root: PathBuf, settings: &Settings) -> Self {
         debug_assert!(package_root.is_absolute(), "package root not canonicalized");
 
@@ -129,7 +100,6 @@ impl Cache {
         Cache::new(path, package)
     }
 
-    /// Create an empty `Cache`.
     fn empty(path: PathBuf, package_root: PathBuf) -> Self {
         let package = PackageCache {
             package_root,
@@ -149,7 +119,6 @@ impl Cache {
         }
     }
 
-    /// Applies the pending changes and persists the cache to disk, if it has been changed.
     fn persist(mut self) -> Result<()> {
         if !self.save() {
             return Ok(());
@@ -184,10 +153,8 @@ impl Cache {
         Ok(())
     }
 
-    /// Applies the pending changes without storing the cache to disk.
     #[expect(clippy::cast_possible_truncation)]
     fn save(&mut self) -> bool {
-        /// Maximum duration for which we keep a file in cache that hasn't been seen.
         const MAX_LAST_SEEN: Duration = Duration::from_hours(720);
 
         let changes = std::mem::take(self.changes.get_mut().unwrap());
@@ -228,19 +195,10 @@ impl Cache {
         true
     }
 
-    /// Returns the relative path based on `path` and the package root.
-    ///
-    /// Returns `None` if `path` is not within the package.
     pub(crate) fn relative_path<'a>(&self, path: &'a Path) -> Option<&'a RelativePath> {
         path.strip_prefix(&self.package.package_root).ok()
     }
 
-    /// Get the cached results for a single file at relative `path`. This
-    /// uses `key` to determine if the results are still accurate.
-    /// (i.e. if the file hasn't been modified since the cached run).
-    ///
-    /// This returns `None` if `key` differs from the cached key or if the
-    /// cache doesn't contain results for the file.
     pub(crate) fn get(&self, path: &RelativePath, key: &FileCacheKey) -> Option<&FileCache> {
         let file = self.package.files.get(path)?;
 
@@ -261,7 +219,6 @@ impl Cache {
             .is_some_and(|entry| entry.data.formatted)
     }
 
-    /// Add or update a file cache at `path` relative to the package root.
     fn update(&self, path: RelativePathBuf, key: &FileCacheKey, data: ChangeData) {
         let mut hasher = CacheKeyHasher::new();
         key.cache_key(&mut hasher);
@@ -282,10 +239,6 @@ impl Cache {
     }
 }
 
-/// Return a [`NamedTempFile`] in the specified directory.
-///
-/// Sets the permissions of the temporary file to `0o666`, to match the non-temporary file
-/// default. ([`NamedTempFile`] defaults to `0o600`.)
 #[cfg(unix)]
 fn tempfile_in(path: &Path) -> io::Result<NamedTempFile> {
     use std::os::unix::fs::PermissionsExt;
@@ -295,35 +248,22 @@ fn tempfile_in(path: &Path) -> io::Result<NamedTempFile> {
         .tempfile_in(path)
 }
 
-/// Return a [`NamedTempFile`] in the specified directory.
 #[cfg(not(unix))]
 fn tempfile_in(path: &Path) -> io::Result<NamedTempFile> {
     tempfile::Builder::new().tempfile_in(path)
 }
 
-/// On disk representation of a cache of a package.
 #[derive(rkyv::Archive, Debug, rkyv::Deserialize, rkyv::Serialize)]
 struct PackageCache {
-    /// Path to the root of the package.
-    ///
-    /// Usually this is a directory, but it can also be a single file in case of
-    /// single file "packages", e.g. scripts.
     #[rkyv(with = rkyv::with::AsString)]
     package_root: PathBuf,
-    /// Mapping of source file path to it's cached data.
     #[rkyv(with = rkyv::with::MapKV<rkyv::with::AsString, rkyv::with::Identity>)]
     files: FxHashMap<RelativePathBuf, FileCache>,
 }
 
-/// On disk representation of the cache per source file.
 #[derive(rkyv::Deserialize, rkyv::Serialize, Debug, rkyv::Archive)]
 pub(crate) struct FileCache {
-    /// Key that determines if the cached item is still valid.
     key: u64,
-    /// Timestamp when we last linted this file.
-    ///
-    /// Represented as the number of milliseconds since Unix epoch. This will
-    /// break in 1970 + ~584 years (~2554).
     #[rkyv(with = rkyv::with::AtomicLoad<rkyv::with::Relaxed>)]
     last_seen: AtomicU64,
 
@@ -331,7 +271,6 @@ pub(crate) struct FileCache {
 }
 
 impl FileCache {
-    /// Return whether or not the file in the cache was linted and found to have no diagnostics.
     pub(crate) fn linted(&self) -> bool {
         self.data.linted
     }
@@ -343,8 +282,6 @@ struct FileCacheData {
     formatted: bool,
 }
 
-/// Returns a hash key based on the `package_root`, `settings` and the crate
-/// version.
 fn cache_key(package_root: &Path, settings: &Settings) -> u64 {
     let mut hasher = CacheKeyHasher::new();
     package_root.cache_key(&mut hasher);
@@ -353,7 +290,6 @@ fn cache_key(package_root: &Path, settings: &Settings) -> u64 {
     hasher.finish()
 }
 
-/// Initialize the cache at the specified `Path`.
 fn init(path: &Path) -> Result<()> {
     fs::create_dir_all(path.join(VERSION))?;
 

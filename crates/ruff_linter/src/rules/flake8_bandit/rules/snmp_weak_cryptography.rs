@@ -7,29 +7,29 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for uses of the SNMPv3 protocol without encryption.
-///
-/// ## Why is this bad?
-/// Unencrypted SNMPv3 communication can be intercepted and read by
-/// unauthorized parties. Instead, enable encryption when using SNMPv3.
-///
-/// ## Example
-/// ```python
-/// from pysnmp.hlapi import UsmUserData
-///
-/// UsmUserData("user")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from pysnmp.hlapi import UsmUserData
-///
-/// UsmUserData("user", "authkey", "privkey")
-/// ```
-///
-/// ## References
-/// - [Common Weakness Enumeration: CWE-319](https://cwe.mitre.org/data/definitions/319.html)
+#[doc = r#"## What it does
+Checks for uses of the SNMPv3 protocol without encryption.
+
+## Why is this bad?
+Unencrypted SNMPv3 communication can be intercepted and read by
+unauthorized parties. Instead, enable encryption when using SNMPv3.
+
+## Example
+```python
+from pysnmp.hlapi import UsmUserData
+
+UsmUserData("user")
+```
+
+Use instead:
+```python
+from pysnmp.hlapi import UsmUserData
+
+UsmUserData("user", "authkey", "privkey")
+```
+
+## References
+- [Common Weakness Enumeration: CWE-319](https://cwe.mitre.org/data/definitions/319.html)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.218", category = Category::Security)]
 pub(crate) struct SnmpWeakCryptography;
@@ -42,7 +42,6 @@ impl Violation for SnmpWeakCryptography {
     }
 }
 
-/// S509
 pub(crate) fn snmp_weak_cryptography(
     checker: &Checker,
     call: &ast::ExprCall,

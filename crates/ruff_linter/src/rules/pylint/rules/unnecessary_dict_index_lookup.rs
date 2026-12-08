@@ -8,29 +8,29 @@ use crate::codes::Category;
 use crate::rules::pylint::helpers::SequenceIndexVisitor;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for key-based dict accesses during `.items()` iterations.
-///
-/// ## Why is this bad?
-/// When iterating over a dict via `.items()`, the current value is already
-/// available alongside its key. Using the key to look up the value is
-/// unnecessary.
-///
-/// ## Example
-/// ```python
-/// FRUITS = {"apple": 1, "orange": 10, "berry": 22}
-///
-/// for fruit_name, fruit_count in FRUITS.items():
-///     print(FRUITS[fruit_name])
-/// ```
-///
-/// Use instead:
-/// ```python
-/// FRUITS = {"apple": 1, "orange": 10, "berry": 22}
-///
-/// for fruit_name, fruit_count in FRUITS.items():
-///     print(fruit_count)
-/// ```
+#[doc = r#"## What it does
+Checks for key-based dict accesses during `.items()` iterations.
+
+## Why is this bad?
+When iterating over a dict via `.items()`, the current value is already
+available alongside its key. Using the key to look up the value is
+unnecessary.
+
+## Example
+```python
+FRUITS = {"apple": 1, "orange": 10, "berry": 22}
+
+for fruit_name, fruit_count in FRUITS.items():
+    print(FRUITS[fruit_name])
+```
+
+Use instead:
+```python
+FRUITS = {"apple": 1, "orange": 10, "berry": 22}
+
+for fruit_name, fruit_count in FRUITS.items():
+    print(fruit_count)
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.12.0", category = Category::Complexity)]
 pub(crate) struct UnnecessaryDictIndexLookup;
@@ -46,7 +46,6 @@ impl AlwaysFixableViolation for UnnecessaryDictIndexLookup {
     }
 }
 
-/// PLR1733
 pub(crate) fn unnecessary_dict_index_lookup(checker: &Checker, stmt_for: &StmtFor) {
     let Some((dict_name, index_name, value_name)) = dict_items(&stmt_for.iter, &stmt_for.target)
     else {
@@ -68,7 +67,6 @@ pub(crate) fn unnecessary_dict_index_lookup(checker: &Checker, stmt_for: &StmtFo
     }
 }
 
-/// PLR1733
 pub(crate) fn unnecessary_dict_index_lookup_comprehension(checker: &Checker, expr: &Expr) {
     let (elt, generators) = match expr {
         Expr::Generator(ast::ExprGenerator {
@@ -155,7 +153,6 @@ fn dict_items<'a>(
     Some((dict_name, index_name, value_name))
 }
 
-/// Return a no-op edit for the given name.
 fn noop(name: &ast::ExprName) -> Edit {
     Edit::range_replacement(name.id.to_string(), name.range())
 }

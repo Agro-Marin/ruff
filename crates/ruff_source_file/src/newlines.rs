@@ -4,7 +4,6 @@ use std::ops::Deref;
 use memchr::{memchr2, memrchr2};
 use ruff_text_size::{TextLen, TextRange, TextSize};
 
-/// Extension trait for [`str`] that provides a [`UniversalNewlineIterator`].
 pub trait UniversalNewlines {
     fn universal_newlines(&self) -> UniversalNewlineIterator<'_>;
 }
@@ -15,23 +14,23 @@ impl UniversalNewlines for str {
     }
 }
 
-/// Like [`str::lines`], but accommodates LF, CRLF, and CR line endings,
-/// the latter of which are not supported by [`str::lines`].
-///
-/// ## Examples
-///
-/// ```rust
-/// # use ruff_text_size::TextSize;
-/// # use ruff_source_file::{Line, UniversalNewlineIterator};
-/// let mut lines = UniversalNewlineIterator::from("foo\nbar\n\r\nbaz\rbop");
-///
-/// assert_eq!(lines.next_back(), Some(Line::new("bop", TextSize::from(14))));
-/// assert_eq!(lines.next(), Some(Line::new("foo\n", TextSize::from(0))));
-/// assert_eq!(lines.next_back(), Some(Line::new("baz\r", TextSize::from(10))));
-/// assert_eq!(lines.next(), Some(Line::new("bar\n", TextSize::from(4))));
-/// assert_eq!(lines.next_back(), Some(Line::new("\r\n", TextSize::from(8))));
-/// assert_eq!(lines.next(), None);
-/// ```
+#[doc = " Like [`str::lines`], but accommodates LF, CRLF, and CR line endings,"]
+#[doc = " the latter of which are not supported by [`str::lines`]."]
+#[doc = ""]
+#[doc = " ## Examples"]
+#[doc = ""]
+#[doc = " ```rust"]
+#[doc = " # use ruff_text_size::TextSize;"]
+#[doc = " # use ruff_source_file::{Line, UniversalNewlineIterator};"]
+#[doc = " let mut lines = UniversalNewlineIterator::from(\"foo\\nbar\\n\\r\\nbaz\\rbop\");"]
+#[doc = ""]
+#[doc = " assert_eq!(lines.next_back(), Some(Line::new(\"bop\", TextSize::from(14))));"]
+#[doc = " assert_eq!(lines.next(), Some(Line::new(\"foo\\n\", TextSize::from(0))));"]
+#[doc = " assert_eq!(lines.next_back(), Some(Line::new(\"baz\\r\", TextSize::from(10))));"]
+#[doc = " assert_eq!(lines.next(), Some(Line::new(\"bar\\n\", TextSize::from(4))));"]
+#[doc = " assert_eq!(lines.next_back(), Some(Line::new(\"\\r\\n\", TextSize::from(8))));"]
+#[doc = " assert_eq!(lines.next(), None);"]
+#[doc = " ```"]
 #[derive(Clone)]
 pub struct UniversalNewlineIterator<'a> {
     text: &'a str,
@@ -53,7 +52,6 @@ impl<'a> UniversalNewlineIterator<'a> {
     }
 }
 
-/// Finds the next newline character. Returns its position and the [`LineEnding`].
 #[inline]
 pub fn find_newline(text: &str) -> Option<(usize, LineEnding)> {
     let bytes = text.as_bytes();
@@ -145,7 +143,6 @@ impl DoubleEndedIterator for UniversalNewlineIterator<'_> {
 
 impl FusedIterator for UniversalNewlineIterator<'_> {}
 
-/// Like [`UniversalNewlineIterator`], but includes a trailing newline as an empty line.
 pub struct NewlineWithTrailingNewline<'a> {
     trailing: Option<Line<'a>>,
     underlying: UniversalNewlineIterator<'a>,
@@ -203,31 +200,26 @@ impl<'a> Line<'a> {
         self.offset
     }
 
-    /// Returns the byte offset where the line ends, including its terminating new line character.
     #[inline]
     pub fn full_end(&self) -> TextSize {
         self.offset + self.full_text_len()
     }
 
-    /// Returns the byte offset where the line ends, excluding its new line character
     #[inline]
     pub fn end(&self) -> TextSize {
         self.offset + self.as_str().text_len()
     }
 
-    /// Returns the range of the line, including its terminating new line character.
     #[inline]
     pub fn full_range(&self) -> TextRange {
         TextRange::at(self.offset, self.text.text_len())
     }
 
-    /// Returns the range of the line, excluding its terminating new line character
     #[inline]
     pub fn range(&self) -> TextRange {
         TextRange::new(self.start(), self.end())
     }
 
-    /// Returns the line's new line character, if any.
     #[inline]
     pub fn line_ending(&self) -> Option<LineEnding> {
         let mut bytes = self.text.bytes().rev();
@@ -244,7 +236,6 @@ impl<'a> Line<'a> {
         }
     }
 
-    /// Returns the text of the line, excluding the terminating new line character.
     #[inline]
     pub fn as_str(&self) -> &'a str {
         let newline_len = self
@@ -253,7 +244,6 @@ impl<'a> Line<'a> {
         &self.text[..self.text.len() - newline_len]
     }
 
-    /// Returns the line's text, including the terminating new line character.
     #[inline]
     pub fn as_full_str(&self) -> &'a str {
         self.text
@@ -285,8 +275,6 @@ impl PartialEq<Line<'_>> for &str {
     }
 }
 
-/// The line ending style used in Python source code.
-/// See <https://docs.python.org/3/reference/lexical_analysis.html#physical-lines>
 #[derive(Debug, PartialEq, Eq, Copy, Clone)]
 pub enum LineEnding {
     Lf,

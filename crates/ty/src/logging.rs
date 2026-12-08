@@ -1,5 +1,3 @@
-//! Sets up logging for ty
-
 use anyhow::Context;
 use colored::Colorize;
 use ruff_command_line::TerminalColor;
@@ -14,7 +12,7 @@ use tracing_subscriber::fmt::{FmtContext, FormatEvent, FormatFields, MakeWriter}
 use tracing_subscriber::registry::LookupSpan;
 use ty_static::EnvVars;
 
-/// Logging flags to `#[command(flatten)]` into your CLI
+#[doc = " Logging flags to `#[command(flatten)]` into your CLI"]
 #[derive(clap::Args, Debug, Clone, Default)]
 #[command(about = None, long_about = None)]
 pub(crate) struct Verbosity {
@@ -40,9 +38,6 @@ pub(crate) struct Verbosity {
 }
 
 impl Verbosity {
-    /// Returns the verbosity level based on the number of `-v` and `-q` flags.
-    ///
-    /// Returns `None` if the user did not specify any verbosity flags.
     pub(crate) fn level(&self) -> VerbosityLevel {
         match self.quiet {
             0 => {}
@@ -61,26 +56,17 @@ impl Verbosity {
 
 #[derive(Debug, Copy, Clone, Eq, PartialEq, Ord, PartialOrd, Default)]
 pub(crate) enum VerbosityLevel {
-    /// Silent output. Does not show any logging output or summary information.
     Silent,
 
-    /// Quiet output.  Only shows Ruff and ty events up to the [`ERROR`](tracing::Level::ERROR).
-    /// Silences output except for summary information.
     Quiet,
 
-    /// Default output level. Only shows Ruff and ty events up to the [`WARN`](tracing::Level::WARN).
     #[default]
     Default,
 
-    /// Enables verbose output. Emits Ruff and ty events up to the [`INFO`](tracing::Level::INFO).
-    /// Corresponds to `-v`.
     Verbose,
 
-    /// Enables a more verbose tracing format and emits Ruff and ty events up to [`DEBUG`](tracing::Level::DEBUG).
-    /// Corresponds to `-vv`
     ExtraVerbose,
 
-    /// Enables all tracing events and uses a tree-like output format. Corresponds to `-vvv`.
     Trace,
 }
 
@@ -208,7 +194,6 @@ struct TyFormat {
     show_spans: bool,
 }
 
-/// See <https://docs.rs/tracing-subscriber/0.3.18/src/tracing_subscriber/fmt/format/mod.rs.html#1026-1156>
 impl<S, N> FormatEvent<S, N> for TyFormat
 where
     S: Subscriber + for<'a> LookupSpan<'a>,
@@ -286,10 +271,6 @@ where
     }
 }
 
-/// A local version of [`tracing-indicatif`'s `IndicatifWriter`] that writes tracing events above
-/// active progress bars without enabling extra `indicatif` and `tracing-subscriber` features.
-///
-/// [`tracing-indicatif`'s `IndicatifWriter`]: https://docs.rs/tracing-indicatif/latest/tracing_indicatif/writer/struct.IndicatifWriter.html
 pub(crate) struct IndicatifWriter(indicatif::MultiProgress);
 
 impl IndicatifWriter {

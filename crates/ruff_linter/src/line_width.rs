@@ -11,18 +11,16 @@ use ruff_cache::{CacheKey, CacheKeyHasher};
 use ruff_macros::CacheKey;
 use ruff_python_trivia::{find_trailing_pragma_offset, tab_offset};
 
-/// The length of a line of text that is considered too long.
-///
-/// The allowed range of values is 1..=65535
+#[doc = " The length of a line of text that is considered too long."]
+#[doc = ""]
+#[doc = " The allowed range of values is 1..=65535"]
 #[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize)]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct LineLength(NonZeroU16);
 
 impl LineLength {
-    /// Maximum allowed value for a valid [`LineLength`]
     const MAX: u16 = u16::MAX;
 
-    /// Return the numeric value for this [`LineLength`]
     pub fn value(&self) -> u16 {
         self.0.get()
     }
@@ -65,11 +63,8 @@ impl CacheKey for LineLength {
     }
 }
 
-/// Error type returned when parsing a [`LineLength`] from a string fails
 pub enum ParseLineWidthError {
-    /// The string could not be parsed as a valid [u16]
     ParseError(ParseIntError),
-    /// The [u16] value of the string is not a valid [`LineLength`]
     TryFromIntError(LineLengthFromIntError),
 }
 
@@ -100,7 +95,6 @@ impl FromStr for LineLength {
     }
 }
 
-/// Error type returned when converting a u16 to a [`LineLength`] fails
 #[derive(Clone, Copy, Debug)]
 pub struct LineLengthFromIntError(pub u16);
 
@@ -137,18 +131,10 @@ impl From<LineLength> for NonZeroU16 {
     }
 }
 
-/// A measure of the width of a line of text.
-///
-/// This is used to determine if a line is too long.
-/// It should be compared to a [`LineLength`].
 #[derive(Clone, Copy, Debug)]
 pub struct LineWidthBuilder {
-    /// The width of the line.
     width: usize,
-    /// The column of the line.
-    /// This is used to calculate the width of tabs.
     column: usize,
-    /// The tab size to use when calculating the width of tabs.
     tab_size: IndentWidth,
 }
 
@@ -183,7 +169,6 @@ impl LineWidthBuilder {
         self.width
     }
 
-    /// Creates a new `LineWidth` with the given tab size.
     pub(crate) fn new(tab_size: IndentWidth) -> Self {
         LineWidthBuilder {
             width: 0,
@@ -214,23 +199,16 @@ impl LineWidthBuilder {
         self
     }
 
-    /// Adds the given text to the line width.
     #[must_use]
     pub(crate) fn add_str(self, text: &str) -> Self {
         self.update(text.chars())
     }
 
-    /// Adds the given character to the line width.
     #[must_use]
     pub(crate) fn add_char(self, c: char) -> Self {
         self.update(std::iter::once(c))
     }
 
-    /// Adds the given width to the line width.
-    /// Also adds the given width to the column.
-    /// It is generally better to use [`LineWidthBuilder::add_str`] or [`LineWidthBuilder::add_char`].
-    /// The width and column should be the same for the corresponding text.
-    /// Currently, this is only used to add spaces.
     #[must_use]
     pub(crate) fn add_width(mut self, width: usize) -> Self {
         self.width += width;
@@ -238,21 +216,21 @@ impl LineWidthBuilder {
         self
     }
 
-    /// Adds the width of a trailing comment, including the standard two-space separator that
-    /// precedes it. Pragma suffixes are excluded per [`find_trailing_pragma_offset`], while
-    /// any preceding non-pragma comment text still contributes to the width.
-    ///
-    /// Pragma comments are excluded so that adding one to a line never affects whether the line
-    /// is considered to fit, consistent with how `line-too-long` (E501) measures lines. For
-    /// example, counting a `# noqa` comment towards an import's width could cause isort to wrap
-    /// an import that otherwise fits on one line, moving the pragma to a position where it no
-    /// longer applies to the import statement:
-    ///
-    /// ```python
-    /// from module import (
-    ///     member,  # noqa: PLC0415
-    /// )
-    /// ```
+    #[doc = " Adds the width of a trailing comment, including the standard two-space separator that"]
+    #[doc = " precedes it. Pragma suffixes are excluded per [`find_trailing_pragma_offset`], while"]
+    #[doc = " any preceding non-pragma comment text still contributes to the width."]
+    #[doc = ""]
+    #[doc = " Pragma comments are excluded so that adding one to a line never affects whether the line"]
+    #[doc = " is considered to fit, consistent with how `line-too-long` (E501) measures lines. For"]
+    #[doc = " example, counting a `# noqa` comment towards an import's width could cause isort to wrap"]
+    #[doc = " an import that otherwise fits on one line, moving the pragma to a position where it no"]
+    #[doc = " longer applies to the import statement:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " from module import ("]
+    #[doc = "     member,  # noqa: PLC0415"]
+    #[doc = " )"]
+    #[doc = " ```"]
     #[must_use]
     pub(crate) fn add_comment(self, comment: &str) -> Self {
         let counted = match find_trailing_pragma_offset(comment) {
@@ -279,7 +257,7 @@ impl PartialOrd<LineLength> for LineWidthBuilder {
     }
 }
 
-/// The size of a tab.
+#[doc = " The size of a tab."]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, CacheKey)]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct IndentWidth(NonZeroU8);

@@ -1,4 +1,4 @@
-//! Settings for the `flake8-copyright` plugin.
+#![doc = " Settings for the `flake8-copyright` plugin."]
 
 use std::fmt::{Display, Formatter};
 use std::sync::LazyLock;

@@ -9,33 +9,33 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for type checks that do not raise `TypeError`.
-///
-/// ## Why is this bad?
-/// The Python documentation states that `TypeError` should be raised upon
-/// encountering an inappropriate type.
-///
-/// ## Example
-/// ```python
-/// def foo(n: int):
-///     if isinstance(n, int):
-///         pass
-///     else:
-///         raise ValueError("n must be an integer")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def foo(n: int):
-///     if isinstance(n, int):
-///         pass
-///     else:
-///         raise TypeError("n must be an integer")
-/// ```
-///
-/// ## References
-/// - [Python documentation: `TypeError`](https://docs.python.org/3/library/exceptions.html#TypeError)
+#[doc = r#"## What it does
+Checks for type checks that do not raise `TypeError`.
+
+## Why is this bad?
+The Python documentation states that `TypeError` should be raised upon
+encountering an inappropriate type.
+
+## Example
+```python
+def foo(n: int):
+    if isinstance(n, int):
+        pass
+    else:
+        raise ValueError("n must be an integer")
+```
+
+Use instead:
+```python
+def foo(n: int):
+    if isinstance(n, int):
+        pass
+    else:
+        raise TypeError("n must be an integer")
+```
+
+## References
+- [Python documentation: `TypeError`](https://docs.python.org/3/library/exceptions.html#TypeError)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.230", category = Category::Style)]
 pub(crate) struct TypeCheckWithoutTypeError;
@@ -67,21 +67,18 @@ impl<'a> StatementVisitor<'a> for ControlFlowVisitor<'a> {
     }
 }
 
-/// Returns `true` if a [`Stmt`] contains a `return`, `break`, or `continue`.
 fn has_control_flow(stmt: &Stmt) -> bool {
     let mut visitor = ControlFlowVisitor::default();
     visitor.visit_stmt(stmt);
     !visitor.returns.is_empty() || !visitor.breaks.is_empty() || !visitor.continues.is_empty()
 }
 
-/// Returns `true` if an [`Expr`] is a call to check types.
 fn check_type_check_call(semantic: &SemanticModel, call: &Expr) -> bool {
     semantic
         .resolve_builtin_symbol(call)
         .is_some_and(|builtin| matches!(builtin, "isinstance" | "issubclass" | "callable"))
 }
 
-/// Returns `true` if an [`Expr`] is a test to check types (e.g. via isinstance)
 fn check_type_check_test(semantic: &SemanticModel, test: &Expr) -> bool {
     match test {
         Expr::BoolOp(ast::ExprBoolOp { values, .. }) => values
@@ -99,7 +96,6 @@ fn check_raise(checker: &Checker, exc: &Expr, item: &Stmt) {
     }
 }
 
-/// Search the body of an if-condition for raises.
 fn check_body(checker: &Checker, body: &[Stmt]) {
     for item in body {
         if has_control_flow(item) {
@@ -111,9 +107,6 @@ fn check_body(checker: &Checker, body: &[Stmt]) {
     }
 }
 
-/// Returns `true` if the given expression is a builtin exception.
-///
-/// This function only matches to a subset of the builtin exceptions, and omits `TypeError`.
 fn is_builtin_exception(expr: &Expr, semantic: &SemanticModel) -> bool {
     semantic
         .resolve_qualified_name(map_callable(expr))
@@ -142,7 +135,6 @@ fn is_builtin_exception(expr: &Expr, semantic: &SemanticModel) -> bool {
         })
 }
 
-/// TRY004
 pub(crate) fn type_check_without_type_error(
     checker: &Checker,
     stmt_if: &StmtIf,

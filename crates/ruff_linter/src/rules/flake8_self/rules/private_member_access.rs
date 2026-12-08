@@ -15,49 +15,49 @@ use crate::rules::pylint::helpers::{
     is_dunder_operator_method, is_underscore_prefixed_public_member,
 };
 
-/// ## What it does
-/// Checks for accesses on "private" class members.
-///
-/// ## Why is this bad?
-/// In Python, the convention is such that class members that are prefixed
-/// with a single underscore, or prefixed but not suffixed with a double
-/// underscore, are considered private and intended for internal use.
-///
-/// Using such "private" members is considered a misuse of the class, as
-/// there are no guarantees that the member will be present in future
-/// versions, that it will have the same type, or that it will have the same
-/// behavior. Instead, use the class's public interface.
-///
-/// This rule ignores accesses on dunder methods (e.g., `__init__`) and sunder
-/// methods (e.g., `_missing_`).
-///
-/// ## Example
-/// ```python
-/// class Class:
-///     def __init__(self):
-///         self._private_member = "..."
-///
-///
-/// var = Class()
-/// print(var._private_member)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// class Class:
-///     def __init__(self):
-///         self.public_member = "..."
-///
-///
-/// var = Class()
-/// print(var.public_member)
-/// ```
-///
-/// ## Options
-/// - `lint.flake8-self.ignore-names`
-///
-/// ## References
-/// - [_What is the meaning of single or double underscores before an object name?_](https://stackoverflow.com/questions/1301346/what-is-the-meaning-of-single-and-double-underscore-before-an-object-name)
+#[doc = r#"## What it does
+Checks for accesses on "private" class members.
+
+## Why is this bad?
+In Python, the convention is such that class members that are prefixed
+with a single underscore, or prefixed but not suffixed with a double
+underscore, are considered private and intended for internal use.
+
+Using such "private" members is considered a misuse of the class, as
+there are no guarantees that the member will be present in future
+versions, that it will have the same type, or that it will have the same
+behavior. Instead, use the class's public interface.
+
+This rule ignores accesses on dunder methods (e.g., `__init__`) and sunder
+methods (e.g., `_missing_`).
+
+## Example
+```python
+class Class:
+    def __init__(self):
+        self._private_member = "..."
+
+
+var = Class()
+print(var._private_member)
+```
+
+Use instead:
+```python
+class Class:
+    def __init__(self):
+        self.public_member = "..."
+
+
+var = Class()
+print(var.public_member)
+```
+
+## Options
+- `lint.flake8-self.ignore-names`
+
+## References
+- [_What is the meaning of single or double underscores before an object name?_](https://stackoverflow.com/questions/1301346/what-is-the-meaning-of-single-and-double-underscore-before-an-object-name)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.240", category = Category::Pedantic)]
 pub(crate) struct PrivateMemberAccess {
@@ -72,7 +72,6 @@ impl Violation for PrivateMemberAccess {
     }
 }
 
-/// SLF001
 pub(crate) fn private_member_access(checker: &Checker, expr: &Expr) {
     let Expr::Attribute(ast::ExprAttribute { value, attr, .. }) = expr else {
         return;
@@ -157,31 +156,31 @@ pub(crate) fn private_member_access(checker: &Checker, expr: &Expr) {
     );
 }
 
-/// Check for the following cases:
-///
-/// * Parameter annotation:
-///
-///     ```python
-///     class C[T]:
-///         def f(self, other: C): ...
-///         def f(self, other: C[...]): ...
-///         def f(self, other: Annotated[C, ...]): ...
-///     ```
-///
-/// * `super().__new__`/`object.__new__`/`cls` call:
-///
-///     ```python
-///     class C:
-///         def __new__(cls): ...
-///             instance = super().__new__(cls)
-///             instance = object.__new__(cls)
-///         @classmethod
-///         def m(cls):
-///             instance = cls()
-///     ```
-///
-/// This function is intentionally naive and does not handle more complex cases.
-/// It is expected to be expanded overtime, possibly when type-aware APIs are available.
+#[doc = " Check for the following cases:"]
+#[doc = ""]
+#[doc = " * Parameter annotation:"]
+#[doc = ""]
+#[doc = "     ```python"]
+#[doc = "     class C[T]:"]
+#[doc = "         def f(self, other: C): ..."]
+#[doc = "         def f(self, other: C[...]): ..."]
+#[doc = "         def f(self, other: Annotated[C, ...]): ..."]
+#[doc = "     ```"]
+#[doc = ""]
+#[doc = " * `super().__new__`/`object.__new__`/`cls` call:"]
+#[doc = ""]
+#[doc = "     ```python"]
+#[doc = "     class C:"]
+#[doc = "         def __new__(cls): ..."]
+#[doc = "             instance = super().__new__(cls)"]
+#[doc = "             instance = object.__new__(cls)"]
+#[doc = "         @classmethod"]
+#[doc = "         def m(cls):"]
+#[doc = "             instance = cls()"]
+#[doc = "     ```"]
+#[doc = ""]
+#[doc = " This function is intentionally naive and does not handle more complex cases."]
+#[doc = " It is expected to be expanded overtime, possibly when type-aware APIs are available."]
 fn is_same_class_instance(
     name: &ast::ExprName,
     semantic: &SemanticModel,
@@ -205,8 +204,6 @@ fn is_same_class_instance(
     typing::check_type::<SameClassInstanceChecker>(binding, semantic)
 }
 
-/// Return `true` if `name` resolves to the first parameter of a syntactic
-/// method receiver, including class methods and `__new__`.
 fn is_method_receiver(
     name: &ast::ExprName,
     semantic: &SemanticModel,
@@ -262,7 +259,6 @@ fn is_method_receiver(
 struct SameClassInstanceChecker;
 
 impl SameClassInstanceChecker {
-    /// Whether `name` resolves to a class which the semantic model is traversing.
     fn is_current_class_name(name: &ast::ExprName, semantic: &SemanticModel) -> bool {
         semantic.current_scopes().any(|scope| {
             let ScopeKind::Class(class) = scope.kind else {
@@ -275,7 +271,6 @@ impl SameClassInstanceChecker {
 }
 
 impl TypeChecker for SameClassInstanceChecker {
-    /// `C`, `C[T]`, `Annotated[C, ...]`, `Annotated[C[T], ...]`, `Self`, `Annotated[Self, ...]`
     fn match_annotation(annotation: &Expr, semantic: &SemanticModel) -> bool {
         let inner = unwrap_annotated(annotation, semantic);
 
@@ -290,7 +285,6 @@ impl TypeChecker for SameClassInstanceChecker {
         Self::is_current_class_name(class_name, semantic)
     }
 
-    /// `cls()`, `C()`, `C[T]()`, `super().__new__()`, `object.__new__()`, `self`
     fn match_initializer(initializer: &Expr, semantic: &SemanticModel) -> bool {
         if let Expr::Name(name) = initializer
             && name.id == "self"
@@ -333,7 +327,6 @@ impl TypeChecker for SameClassInstanceChecker {
     }
 }
 
-/// Unwrap `Annotated[X, ...]` and `C[T]` to the innermost type expression.
 fn unwrap_annotated<'a>(expr: &'a Expr, semantic: &'a SemanticModel) -> &'a Expr {
     match expr {
         Expr::Subscript(ast::ExprSubscript { value, slice, .. }) => {

@@ -3,17 +3,12 @@ use std::collections::BTreeMap;
 use ruff_python_ast::token::{Token, TokenKind};
 use ruff_text_size::{Ranged, TextRange, TextSize};
 
-/// Stores the ranges of all interpolated strings in a file sorted by [`TextRange::start`].
-/// There can be multiple overlapping ranges for nested interpolated strings.
-///
-/// Note that the ranges for all unterminated interpolated strings are not stored.
 #[derive(Debug)]
 pub struct InterpolatedStringRanges {
     raw: BTreeMap<TextSize, TextRange>,
 }
 
 impl InterpolatedStringRanges {
-    /// Returns `true` if the given range intersects with any f-string range.
     pub fn intersects(&self, target: TextRange) -> bool {
         self.raw
             .values()
@@ -21,7 +16,6 @@ impl InterpolatedStringRanges {
             .any(|range| target.intersect(*range).is_some())
     }
 
-    /// Return the [`TextRange`] of the innermost f-string at the given offset.
     pub fn innermost(&self, offset: TextSize) -> Option<TextRange> {
         self.raw
             .range(..=offset)
@@ -30,7 +24,6 @@ impl InterpolatedStringRanges {
             .map(|(_, range)| *range)
     }
 
-    /// Return the [`TextRange`] of the outermost f-string at the given offset.
     pub fn outermost(&self, offset: TextSize) -> Option<TextRange> {
         self.raw
             .range(..=offset)
@@ -41,17 +34,11 @@ impl InterpolatedStringRanges {
             .map(|(_, range)| *range)
     }
 
-    /// Returns an iterator over all interpolated string [`TextRange`] sorted by their
-    /// start location.
-    ///
-    /// For nested interpolated strings, the outermost interpolated string is yielded first, moving
-    /// inwards with each iteration.
     #[inline]
     pub fn values(&self) -> impl Iterator<Item = &TextRange> + '_ {
         self.raw.values()
     }
 
-    /// Returns the number of interpolated string ranges stored.
     #[inline]
     pub fn len(&self) -> usize {
         self.raw.len()

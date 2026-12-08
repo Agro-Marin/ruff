@@ -1,5 +1,3 @@
-//! Generate a Markdown-compatible listing of configuration options for `pyproject.toml`.
-
 use std::borrow::Cow;
 use std::{fmt::Write, path::PathBuf};
 
@@ -16,7 +14,7 @@ use crate::{
 
 #[derive(clap::Args)]
 pub(crate) struct Args {
-    /// Write the generated table to stdout (rather than to `crates/ty/docs/configuration.md`).
+    #[doc = " Write the generated table to stdout (rather than to `crates/ty/docs/configuration.md`)."]
     #[arg(long, default_value_t, value_enum)]
     pub(crate) mode: Mode,
 }
@@ -190,9 +188,6 @@ fn format_tab(tab_name: &str, header: &str, content: &str) -> String {
         textwrap::indent(content, "    ")
     )
 }
-/// Format the TOML header for the example usage for a given option.
-///
-/// For example: `[tool.ty.rules]`.
 fn format_snippet<'a>(
     scope: Option<&str>,
     example: &'a str,

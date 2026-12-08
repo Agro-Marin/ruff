@@ -8,40 +8,40 @@ use crate::codes::Category;
 use crate::importer::ImportRequest;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for direct instantiation of `logging.Logger`, as opposed to using
-/// `logging.getLogger()`.
-///
-/// ## Why is this bad?
-/// The [Logger Objects] documentation states that:
-///
-/// > Note that Loggers should NEVER be instantiated directly, but always
-/// > through the module-level function `logging.getLogger(name)`.
-///
-/// If a logger is directly instantiated, it won't be added to the logger
-/// tree, and will bypass all configuration. Messages logged to it will
-/// only be sent to the "handler of last resort", skipping any filtering
-/// or formatting.
-///
-/// ## Example
-/// ```python
-/// import logging
-///
-/// logger = logging.Logger(__name__)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import logging
-///
-/// logger = logging.getLogger(__name__)
-/// ```
-///
-/// ## Fix safety
-/// This fix is always unsafe, as changing from `Logger` to `getLogger`
-/// changes program behavior by will adding the logger to the logging tree.
-///
-/// [Logger Objects]: https://docs.python.org/3/library/logging.html#logger-objects
+#[doc = r#"## What it does
+Checks for direct instantiation of `logging.Logger`, as opposed to using
+`logging.getLogger()`.
+
+## Why is this bad?
+The [Logger Objects] documentation states that:
+
+> Note that Loggers should NEVER be instantiated directly, but always
+> through the module-level function `logging.getLogger(name)`.
+
+If a logger is directly instantiated, it won't be added to the logger
+tree, and will bypass all configuration. Messages logged to it will
+only be sent to the "handler of last resort", skipping any filtering
+or formatting.
+
+## Example
+```python
+import logging
+
+logger = logging.Logger(__name__)
+```
+
+Use instead:
+```python
+import logging
+
+logger = logging.getLogger(__name__)
+```
+
+## Fix safety
+This fix is always unsafe, as changing from `Logger` to `getLogger`
+changes program behavior by will adding the logger to the logging tree.
+
+[Logger Objects]: https://docs.python.org/3/library/logging.html#logger-objects"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.2.0", category = Category::Correctness)]
 pub(crate) struct DirectLoggerInstantiation;
@@ -59,7 +59,6 @@ impl Violation for DirectLoggerInstantiation {
     }
 }
 
-/// LOG001
 pub(crate) fn direct_logger_instantiation(checker: &Checker, call: &ast::ExprCall) {
     if !checker.semantic().seen_module(Modules::LOGGING) {
         return;

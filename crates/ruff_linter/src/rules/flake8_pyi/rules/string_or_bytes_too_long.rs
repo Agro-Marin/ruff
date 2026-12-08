@@ -8,34 +8,34 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for the use of string and bytes literals longer than 50 characters
-/// in stub (`.pyi`) files.
-///
-/// ## Why is this bad?
-/// If a function or variable has a default value where the string or bytes
-/// representation is greater than 50 characters long, it is likely to be an
-/// implementation detail or a constant that varies depending on the system
-/// you're running on.
-///
-/// Although IDEs may find them useful, default values are ignored by type
-/// checkers, the primary consumers of stub files. Replace very long constants
-/// with ellipses (`...`) to simplify the stub.
-///
-/// The rule does not apply to long entries in `__all__`, which are assumed to
-/// be outside the stub author's control.
-///
-/// ## Example
-///
-/// ```pyi
-/// def foo(arg: str = "51 character stringgggggggggggggggggggggggggggggggg") -> None: ...
-/// ```
-///
-/// Use instead:
-///
-/// ```pyi
-/// def foo(arg: str = ...) -> None: ...
-/// ```
+#[doc = r#"## What it does
+Checks for the use of string and bytes literals longer than 50 characters
+in stub (`.pyi`) files.
+
+## Why is this bad?
+If a function or variable has a default value where the string or bytes
+representation is greater than 50 characters long, it is likely to be an
+implementation detail or a constant that varies depending on the system
+you're running on.
+
+Although IDEs may find them useful, default values are ignored by type
+checkers, the primary consumers of stub files. Replace very long constants
+with ellipses (`...`) to simplify the stub.
+
+The rule does not apply to long entries in `__all__`, which are assumed to
+be outside the stub author's control.
+
+## Example
+
+```pyi
+def foo(arg: str = "51 character stringgggggggggggggggggggggggggggggggg") -> None: ...
+```
+
+Use instead:
+
+```pyi
+def foo(arg: str = ...) -> None: ...
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.271", category = Category::Pedantic)]
 pub(crate) struct StringOrBytesTooLong;
@@ -51,7 +51,6 @@ impl AlwaysFixableViolation for StringOrBytesTooLong {
     }
 }
 
-/// PYI053
 pub(crate) fn string_or_bytes_too_long(checker: &Checker, string: StringLike) {
     let semantic = checker.semantic();
 
@@ -92,8 +91,6 @@ pub(crate) fn string_or_bytes_too_long(checker: &Checker, string: StringLike) {
     )));
 }
 
-/// Count the number of visible characters in an f-string. This accounts for
-/// implicitly concatenated f-strings as well.
 fn count_f_string_chars(f_string: &ast::ExprFString) -> usize {
     f_string
         .value

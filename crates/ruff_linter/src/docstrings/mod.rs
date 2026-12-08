@@ -15,9 +15,7 @@ pub(crate) mod styles;
 #[derive(Debug)]
 pub(crate) struct Docstring<'a> {
     pub(crate) definition: &'a Definition<'a>,
-    /// The literal AST node representing the docstring.
     pub(crate) expr: &'a ast::StringLiteral,
-    /// The source file the docstring was defined in.
     pub(crate) source: &'a str,
 }
 
@@ -26,22 +24,18 @@ impl<'a> Docstring<'a> {
         self.expr.flags
     }
 
-    /// The contents of the docstring, including the opening and closing quotes.
     pub(crate) fn contents(&self) -> &'a str {
         &self.source[self.range()]
     }
 
-    /// The contents of the docstring, excluding the opening and closing quotes.
     pub(crate) fn body(&self) -> DocstringBody<'_> {
         DocstringBody { docstring: self }
     }
 
-    /// Compute the start position of the docstring's opening line
     pub(crate) fn line_start(&self) -> TextSize {
         self.source.line_start(self.start())
     }
 
-    /// Return the slice of source code that represents the indentation of the docstring's opening quotes.
     pub(crate) fn compute_indentation(&self) -> &'a str {
         &self.source[TextRange::new(self.line_start(), self.start())]
     }
@@ -62,7 +56,6 @@ impl<'a> Docstring<'a> {
         self.flags().is_triple_quoted()
     }
 
-    /// The docstring's prefixes as they exist in the original source code.
     pub(crate) fn prefix_str(&self) -> &'a str {
         &self.source[TextRange::new(
             self.start(),
@@ -70,12 +63,10 @@ impl<'a> Docstring<'a> {
         )]
     }
 
-    /// The docstring's "opener" (the string's prefix, if any, and its opening quotes).
     pub(crate) fn opener(&self) -> &'a str {
         &self.source[TextRange::new(self.start(), self.start() + self.flags().opener_len())]
     }
 
-    /// The docstring's closing quotes.
     pub(crate) fn closer(&self) -> &'a str {
         &self.source[TextRange::new(self.end() - self.flags().closer_len(), self.end())]
     }

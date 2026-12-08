@@ -55,8 +55,6 @@ fn snapshot_input_file_for_test(root: &str, test_name: &str) -> String {
     )
 }
 
-/// Asserts that the parser generates no syntax errors for a valid program.
-/// Snapshots the AST.
 fn test_valid_syntax(input_path: &Utf8Path, source: &str, root: &str) {
     let test_name = input_path.strip_prefix(root).unwrap_or(input_path).as_str();
     let snapshot_input_file = snapshot_input_file_for_test(root, test_name);
@@ -153,8 +151,6 @@ fn test_valid_syntax(input_path: &Utf8Path, source: &str, root: &str) {
     });
 }
 
-/// Assert that the parser generates at least one syntax error for the given input file.
-/// Snapshots the AST and the error messages.
 fn test_invalid_syntax(input_path: &Utf8Path, source: &str, root: &str) {
     let test_name = input_path.strip_prefix(root).unwrap_or(input_path).as_str();
     let snapshot_input_file = snapshot_input_file_for_test(root, test_name);
@@ -252,7 +248,6 @@ fn test_invalid_syntax(input_path: &Utf8Path, source: &str, root: &str) {
     });
 }
 
-/// Copy of [`ParseOptions`] for deriving [`Deserialize`] with serde as a dev-dependency.
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
 struct JsonParseOptions {
@@ -262,7 +257,6 @@ struct JsonParseOptions {
     target_version: PythonVersion,
 }
 
-/// Copy of [`Mode`] for deserialization.
 #[derive(Default, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
 enum JsonMode {
@@ -285,13 +279,6 @@ impl From<JsonParseOptions> for ParseOptions {
     }
 }
 
-/// Extract [`ParseOptions`] from an initial pragma line, if present.
-///
-/// For example,
-///
-/// ```python
-/// # parse_options: { "target-version": "3.10" }
-/// def f(): ...
 fn extract_options(source: &str) -> Option<ParseOptions> {
     let header = source.lines().next()?;
     let (_label, options) = header.split_once("# parse_options: ")?;
@@ -389,9 +376,6 @@ impl std::fmt::Display for CodeFrame<'_> {
     }
 }
 
-/// Verifies that:
-/// * the ranges are strictly increasing when loop the tokens in insertion order
-/// * all ranges are within the length of the source code
 fn validate_tokens(tokens: &[Token], source_length: TextSize) {
     let mut previous: Option<&Token> = None;
 
@@ -417,10 +401,6 @@ Tokens: {tokens:#?}
     }
 }
 
-/// Verifies that:
-/// * the range of the parent node fully encloses all its child nodes
-/// * the ranges are strictly increasing when traversing the nodes in pre-order.
-/// * all ranges are within the length of the source code.
 fn validate_ast(parsed: &Parsed<Mod>, source_len: TextSize) {
     walk_module(
         &mut ValidateAstVisitor::new(parsed.tokens(), source_len),
@@ -448,8 +428,6 @@ impl<'a> ValidateAstVisitor<'a> {
 }
 
 impl ValidateAstVisitor<'_> {
-    /// Check that the node's start doesn't fall within a token.
-    /// Called in `enter_node` before visiting children.
     fn assert_start_boundary(&mut self, node: AnyNodeRef<'_>) {
         self.tokens
             .peeking_take_while(|t| t.end() <= node.start())
@@ -470,9 +448,6 @@ Root: {root:#?}",
         }
     }
 
-    /// Check that the node's end doesn't fall within a token.
-    /// Called in `leave_node` after visiting children, so all tokens
-    /// within the node have been consumed.
     fn assert_end_boundary(&mut self, node: AnyNodeRef<'_>) {
         self.tokens
             .peeking_take_while(|t| t.end() <= node.end())

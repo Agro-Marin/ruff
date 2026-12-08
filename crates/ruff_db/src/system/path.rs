@@ -4,9 +4,6 @@ use std::fmt::Formatter;
 use std::ops::Deref;
 use std::path::{Path, PathBuf, StripPrefixError};
 
-/// A slice of a path on [`System`](super::System) (akin to [`str`]).
-///
-/// The path is guaranteed to be valid UTF-8.
 #[repr(transparent)]
 #[derive(Eq, PartialOrd, Ord)]
 pub struct SystemPath(Utf8Path);
@@ -32,306 +29,286 @@ impl SystemPath {
         unsafe { &*(path as *const Utf8Path as *const SystemPath) }
     }
 
-    /// Takes any path, and when possible, converts Windows UNC paths to regular paths.
-    /// If the path can't be converted, it's returned unmodified.
-    ///
-    /// On non-Windows this is no-op.
-    ///
-    /// `\\?\C:\Windows` will be converted to `C:\Windows`,
-    /// but `\\?\C:\COM` will be left as-is (due to a reserved filename).
-    ///
-    /// Use this to pass arbitrary paths to programs that may not be UNC-aware.
-    ///
-    /// It's generally safe to pass UNC paths to legacy programs, because
-    /// these paths contain a reserved prefix, so will gracefully fail
-    /// if used with legacy APIs that don't support UNC.
-    ///
-    /// This function does not perform any I/O.
-    ///
-    /// Currently paths with unpaired surrogates aren't converted even if they
-    /// could be, due to limitations of Rust's `OsStr` API.
-    ///
-    /// To check if a path remained as UNC, use `path.as_os_str().as_encoded_bytes().starts_with(b"\\\\")`.
     #[inline]
     pub fn simplified(&self) -> &SystemPath {
         // SAFETY: simplified only trims the path, that means the returned path must be a valid UTF-8 path.
         SystemPath::from_std_path(dunce::simplified(self.as_std_path())).unwrap()
     }
 
-    /// Returns `true` if the `SystemPath` is absolute, i.e., if it is independent of
-    /// the current directory.
-    ///
-    /// * On Unix, a path is absolute if it starts with the root, so
-    ///   `is_absolute` and [`has_root`] are equivalent.
-    ///
-    /// * On Windows, a path is absolute if it has a prefix and starts with the
-    ///   root: `c:\windows` is absolute, while `c:temp` and `\temp` are not.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use ruff_db::system::SystemPath;
-    ///
-    /// assert!(!SystemPath::new("foo.txt").is_absolute());
-    /// ```
-    ///
-    /// [`has_root`]: Utf8Path::has_root
+    #[doc = " Returns `true` if the `SystemPath` is absolute, i.e., if it is independent of"]
+    #[doc = " the current directory."]
+    #[doc = ""]
+    #[doc = " * On Unix, a path is absolute if it starts with the root, so"]
+    #[doc = "   `is_absolute` and [`has_root`] are equivalent."]
+    #[doc = ""]
+    #[doc = " * On Windows, a path is absolute if it has a prefix and starts with the"]
+    #[doc = "   root: `c:\\windows` is absolute, while `c:temp` and `\\temp` are not."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ruff_db::system::SystemPath;"]
+    #[doc = ""]
+    #[doc = " assert!(!SystemPath::new(\"foo.txt\").is_absolute());"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " [`has_root`]: Utf8Path::has_root"]
     #[inline]
     #[must_use]
     pub fn is_absolute(&self) -> bool {
         self.0.is_absolute()
     }
 
-    /// Extracts the file extension, if possible.
-    ///
-    /// The extension is:
-    ///
-    /// * [`None`], if there is no file name;
-    /// * [`None`], if there is no embedded `.`;
-    /// * [`None`], if the file name begins with `.` and has no other `.`s within;
-    /// * Otherwise, the portion of the file name after the final `.`
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use ruff_db::system::SystemPath;
-    ///
-    /// assert_eq!("rs", SystemPath::new("foo.rs").extension().unwrap());
-    /// assert_eq!("gz", SystemPath::new("foo.tar.gz").extension().unwrap());
-    /// ```
-    ///
-    /// See [`Path::extension`] for more details.
+    #[doc = " Extracts the file extension, if possible."]
+    #[doc = ""]
+    #[doc = " The extension is:"]
+    #[doc = ""]
+    #[doc = " * [`None`], if there is no file name;"]
+    #[doc = " * [`None`], if there is no embedded `.`;"]
+    #[doc = " * [`None`], if the file name begins with `.` and has no other `.`s within;"]
+    #[doc = " * Otherwise, the portion of the file name after the final `.`"]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ruff_db::system::SystemPath;"]
+    #[doc = ""]
+    #[doc = " assert_eq!(\"rs\", SystemPath::new(\"foo.rs\").extension().unwrap());"]
+    #[doc = " assert_eq!(\"gz\", SystemPath::new(\"foo.tar.gz\").extension().unwrap());"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " See [`Path::extension`] for more details."]
     #[inline]
     #[must_use]
     pub fn extension(&self) -> Option<&str> {
         self.0.extension()
     }
 
-    /// Determines whether `base` is a prefix of `self`.
-    ///
-    /// Only considers whole path components to match.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use ruff_db::system::SystemPath;
-    ///
-    /// let path = SystemPath::new("/etc/passwd");
-    ///
-    /// assert!(path.starts_with("/etc"));
-    /// assert!(path.starts_with("/etc/"));
-    /// assert!(path.starts_with("/etc/passwd"));
-    /// assert!(path.starts_with("/etc/passwd/")); // extra slash is okay
-    /// assert!(path.starts_with("/etc/passwd///")); // multiple extra slashes are okay
-    ///
-    /// assert!(!path.starts_with("/e"));
-    /// assert!(!path.starts_with("/etc/passwd.txt"));
-    ///
-    /// assert!(!SystemPath::new("/etc/foo.rs").starts_with("/etc/foo"));
-    /// ```
+    #[doc = " Determines whether `base` is a prefix of `self`."]
+    #[doc = ""]
+    #[doc = " Only considers whole path components to match."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ruff_db::system::SystemPath;"]
+    #[doc = ""]
+    #[doc = " let path = SystemPath::new(\"/etc/passwd\");"]
+    #[doc = ""]
+    #[doc = " assert!(path.starts_with(\"/etc\"));"]
+    #[doc = " assert!(path.starts_with(\"/etc/\"));"]
+    #[doc = " assert!(path.starts_with(\"/etc/passwd\"));"]
+    #[doc = " assert!(path.starts_with(\"/etc/passwd/\")); // extra slash is okay"]
+    #[doc = " assert!(path.starts_with(\"/etc/passwd///\")); // multiple extra slashes are okay"]
+    #[doc = ""]
+    #[doc = " assert!(!path.starts_with(\"/e\"));"]
+    #[doc = " assert!(!path.starts_with(\"/etc/passwd.txt\"));"]
+    #[doc = ""]
+    #[doc = " assert!(!SystemPath::new(\"/etc/foo.rs\").starts_with(\"/etc/foo\"));"]
+    #[doc = " ```"]
     #[inline]
     #[must_use]
     pub fn starts_with(&self, base: impl AsRef<SystemPath>) -> bool {
         self.0.starts_with(base.as_ref())
     }
 
-    /// Determines whether `child` is a suffix of `self`.
-    ///
-    /// Only considers whole path components to match.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use ruff_db::system::SystemPath;
-    ///
-    /// let path = SystemPath::new("/etc/resolv.conf");
-    ///
-    /// assert!(path.ends_with("resolv.conf"));
-    /// assert!(path.ends_with("etc/resolv.conf"));
-    /// assert!(path.ends_with("/etc/resolv.conf"));
-    ///
-    /// assert!(!path.ends_with("/resolv.conf"));
-    /// assert!(!path.ends_with("conf")); // use .extension() instead
-    /// ```
+    #[doc = " Determines whether `child` is a suffix of `self`."]
+    #[doc = ""]
+    #[doc = " Only considers whole path components to match."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ruff_db::system::SystemPath;"]
+    #[doc = ""]
+    #[doc = " let path = SystemPath::new(\"/etc/resolv.conf\");"]
+    #[doc = ""]
+    #[doc = " assert!(path.ends_with(\"resolv.conf\"));"]
+    #[doc = " assert!(path.ends_with(\"etc/resolv.conf\"));"]
+    #[doc = " assert!(path.ends_with(\"/etc/resolv.conf\"));"]
+    #[doc = ""]
+    #[doc = " assert!(!path.ends_with(\"/resolv.conf\"));"]
+    #[doc = " assert!(!path.ends_with(\"conf\")); // use .extension() instead"]
+    #[doc = " ```"]
     #[inline]
     #[must_use]
     pub fn ends_with(&self, child: impl AsRef<SystemPath>) -> bool {
         self.0.ends_with(child.as_ref())
     }
 
-    /// Returns the `FileSystemPath` without its final component, if there is one.
-    ///
-    /// Returns [`None`] if the path terminates in a root or prefix.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use ruff_db::system::SystemPath;
-    ///
-    /// let path = SystemPath::new("/foo/bar");
-    /// let parent = path.parent().unwrap();
-    /// assert_eq!(parent, SystemPath::new("/foo"));
-    ///
-    /// let grand_parent = parent.parent().unwrap();
-    /// assert_eq!(grand_parent, SystemPath::new("/"));
-    /// assert_eq!(grand_parent.parent(), None);
-    /// ```
+    #[doc = " Returns the `FileSystemPath` without its final component, if there is one."]
+    #[doc = ""]
+    #[doc = " Returns [`None`] if the path terminates in a root or prefix."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ruff_db::system::SystemPath;"]
+    #[doc = ""]
+    #[doc = " let path = SystemPath::new(\"/foo/bar\");"]
+    #[doc = " let parent = path.parent().unwrap();"]
+    #[doc = " assert_eq!(parent, SystemPath::new(\"/foo\"));"]
+    #[doc = ""]
+    #[doc = " let grand_parent = parent.parent().unwrap();"]
+    #[doc = " assert_eq!(grand_parent, SystemPath::new(\"/\"));"]
+    #[doc = " assert_eq!(grand_parent.parent(), None);"]
+    #[doc = " ```"]
     #[inline]
     #[must_use]
     pub fn parent(&self) -> Option<&SystemPath> {
         self.0.parent().map(SystemPath::new)
     }
 
-    /// Produces an iterator over `SystemPath` and its ancestors.
-    ///
-    /// The iterator will yield the `SystemPath` that is returned if the [`parent`] method is used zero
-    /// or more times. That means, the iterator will yield `&self`, `&self.parent().unwrap()`,
-    /// `&self.parent().unwrap().parent().unwrap()` and so on. If the [`parent`] method returns
-    /// [`None`], the iterator will do likewise. The iterator will always yield at least one value,
-    /// namely `&self`.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use ruff_db::system::SystemPath;
-    ///
-    /// let mut ancestors = SystemPath::new("/foo/bar").ancestors();
-    /// assert_eq!(ancestors.next(), Some(SystemPath::new("/foo/bar")));
-    /// assert_eq!(ancestors.next(), Some(SystemPath::new("/foo")));
-    /// assert_eq!(ancestors.next(), Some(SystemPath::new("/")));
-    /// assert_eq!(ancestors.next(), None);
-    ///
-    /// let mut ancestors = SystemPath::new("../foo/bar").ancestors();
-    /// assert_eq!(ancestors.next(), Some(SystemPath::new("../foo/bar")));
-    /// assert_eq!(ancestors.next(), Some(SystemPath::new("../foo")));
-    /// assert_eq!(ancestors.next(), Some(SystemPath::new("..")));
-    /// assert_eq!(ancestors.next(), Some(SystemPath::new("")));
-    /// assert_eq!(ancestors.next(), None);
-    /// ```
-    ///
-    /// [`parent`]: SystemPath::parent
+    #[doc = " Produces an iterator over `SystemPath` and its ancestors."]
+    #[doc = ""]
+    #[doc = " The iterator will yield the `SystemPath` that is returned if the [`parent`] method is used zero"]
+    #[doc = " or more times. That means, the iterator will yield `&self`, `&self.parent().unwrap()`,"]
+    #[doc = " `&self.parent().unwrap().parent().unwrap()` and so on. If the [`parent`] method returns"]
+    #[doc = " [`None`], the iterator will do likewise. The iterator will always yield at least one value,"]
+    #[doc = " namely `&self`."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ruff_db::system::SystemPath;"]
+    #[doc = ""]
+    #[doc = " let mut ancestors = SystemPath::new(\"/foo/bar\").ancestors();"]
+    #[doc = " assert_eq!(ancestors.next(), Some(SystemPath::new(\"/foo/bar\")));"]
+    #[doc = " assert_eq!(ancestors.next(), Some(SystemPath::new(\"/foo\")));"]
+    #[doc = " assert_eq!(ancestors.next(), Some(SystemPath::new(\"/\")));"]
+    #[doc = " assert_eq!(ancestors.next(), None);"]
+    #[doc = ""]
+    #[doc = " let mut ancestors = SystemPath::new(\"../foo/bar\").ancestors();"]
+    #[doc = " assert_eq!(ancestors.next(), Some(SystemPath::new(\"../foo/bar\")));"]
+    #[doc = " assert_eq!(ancestors.next(), Some(SystemPath::new(\"../foo\")));"]
+    #[doc = " assert_eq!(ancestors.next(), Some(SystemPath::new(\"..\")));"]
+    #[doc = " assert_eq!(ancestors.next(), Some(SystemPath::new(\"\")));"]
+    #[doc = " assert_eq!(ancestors.next(), None);"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " [`parent`]: SystemPath::parent"]
     #[inline]
     pub fn ancestors(&self) -> impl Iterator<Item = &SystemPath> {
         self.0.ancestors().map(SystemPath::new)
     }
 
-    /// Produces an iterator over the [`camino::Utf8Component`]s of the path.
-    ///
-    /// When parsing the path, there is a small amount of normalization:
-    ///
-    /// * Repeated separators are ignored, so `a/b` and `a//b` both have
-    ///   `a` and `b` as components.
-    ///
-    /// * Occurrences of `.` are normalized away, except if they are at the
-    ///   beginning of the path. For example, `a/./b`, `a/b/`, `a/b/.` and
-    ///   `a/b` all have `a` and `b` as components, but `./a/b` starts with
-    ///   an additional [`CurDir`] component.
-    ///
-    /// * A trailing slash is normalized away, `/a/b` and `/a/b/` are equivalent.
-    ///
-    /// Note that no other normalization takes place; in particular, `a/c`
-    /// and `a/b/../c` are distinct, to account for the possibility that `b`
-    /// is a symbolic link (so its parent isn't `a`).
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use camino::{Utf8Component};
-    /// use ruff_db::system::SystemPath;
-    ///
-    /// let mut components = SystemPath::new("/tmp/foo.txt").components();
-    ///
-    /// assert_eq!(components.next(), Some(Utf8Component::RootDir));
-    /// assert_eq!(components.next(), Some(Utf8Component::Normal("tmp")));
-    /// assert_eq!(components.next(), Some(Utf8Component::Normal("foo.txt")));
-    /// assert_eq!(components.next(), None)
-    /// ```
-    ///
-    /// [`CurDir`]: camino::Utf8Component::CurDir
+    #[doc = " Produces an iterator over the [`camino::Utf8Component`]s of the path."]
+    #[doc = ""]
+    #[doc = " When parsing the path, there is a small amount of normalization:"]
+    #[doc = ""]
+    #[doc = " * Repeated separators are ignored, so `a/b` and `a//b` both have"]
+    #[doc = "   `a` and `b` as components."]
+    #[doc = ""]
+    #[doc = " * Occurrences of `.` are normalized away, except if they are at the"]
+    #[doc = "   beginning of the path. For example, `a/./b`, `a/b/`, `a/b/.` and"]
+    #[doc = "   `a/b` all have `a` and `b` as components, but `./a/b` starts with"]
+    #[doc = "   an additional [`CurDir`] component."]
+    #[doc = ""]
+    #[doc = " * A trailing slash is normalized away, `/a/b` and `/a/b/` are equivalent."]
+    #[doc = ""]
+    #[doc = " Note that no other normalization takes place; in particular, `a/c`"]
+    #[doc = " and `a/b/../c` are distinct, to account for the possibility that `b`"]
+    #[doc = " is a symbolic link (so its parent isn't `a`)."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use camino::{Utf8Component};"]
+    #[doc = " use ruff_db::system::SystemPath;"]
+    #[doc = ""]
+    #[doc = " let mut components = SystemPath::new(\"/tmp/foo.txt\").components();"]
+    #[doc = ""]
+    #[doc = " assert_eq!(components.next(), Some(Utf8Component::RootDir));"]
+    #[doc = " assert_eq!(components.next(), Some(Utf8Component::Normal(\"tmp\")));"]
+    #[doc = " assert_eq!(components.next(), Some(Utf8Component::Normal(\"foo.txt\")));"]
+    #[doc = " assert_eq!(components.next(), None)"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " [`CurDir`]: camino::Utf8Component::CurDir"]
     #[inline]
     pub fn components(&self) -> camino::Utf8Components<'_> {
         self.0.components()
     }
 
-    /// Returns the final component of the `FileSystemPath`, if there is one.
-    ///
-    /// If the path is a normal file, this is the file name. If it's the path of a directory, this
-    /// is the directory name.
-    ///
-    /// Returns [`None`] if the path terminates in `..`.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use camino::Utf8Path;
-    /// use ruff_db::system::SystemPath;
-    ///
-    /// assert_eq!(Some("bin"), SystemPath::new("/usr/bin/").file_name());
-    /// assert_eq!(Some("foo.txt"), SystemPath::new("tmp/foo.txt").file_name());
-    /// assert_eq!(Some("foo.txt"), SystemPath::new("foo.txt/.").file_name());
-    /// assert_eq!(Some("foo.txt"), SystemPath::new("foo.txt/.//").file_name());
-    /// assert_eq!(None, SystemPath::new("foo.txt/..").file_name());
-    /// assert_eq!(None, SystemPath::new("/").file_name());
-    /// ```
+    #[doc = " Returns the final component of the `FileSystemPath`, if there is one."]
+    #[doc = ""]
+    #[doc = " If the path is a normal file, this is the file name. If it's the path of a directory, this"]
+    #[doc = " is the directory name."]
+    #[doc = ""]
+    #[doc = " Returns [`None`] if the path terminates in `..`."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use camino::Utf8Path;"]
+    #[doc = " use ruff_db::system::SystemPath;"]
+    #[doc = ""]
+    #[doc = " assert_eq!(Some(\"bin\"), SystemPath::new(\"/usr/bin/\").file_name());"]
+    #[doc = " assert_eq!(Some(\"foo.txt\"), SystemPath::new(\"tmp/foo.txt\").file_name());"]
+    #[doc = " assert_eq!(Some(\"foo.txt\"), SystemPath::new(\"foo.txt/.\").file_name());"]
+    #[doc = " assert_eq!(Some(\"foo.txt\"), SystemPath::new(\"foo.txt/.//\").file_name());"]
+    #[doc = " assert_eq!(None, SystemPath::new(\"foo.txt/..\").file_name());"]
+    #[doc = " assert_eq!(None, SystemPath::new(\"/\").file_name());"]
+    #[doc = " ```"]
     #[inline]
     #[must_use]
     pub fn file_name(&self) -> Option<&str> {
         self.0.file_name()
     }
 
-    /// Extracts the stem (non-extension) portion of [`self.file_name`].
-    ///
-    /// [`self.file_name`]: SystemPath::file_name
-    ///
-    /// The stem is:
-    ///
-    /// * [`None`], if there is no file name;
-    /// * The entire file name if there is no embedded `.`;
-    /// * The entire file name if the file name begins with `.` and has no other `.`s within;
-    /// * Otherwise, the portion of the file name before the final `.`
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use ruff_db::system::SystemPath;
-    ///
-    /// assert_eq!("foo", SystemPath::new("foo.rs").file_stem().unwrap());
-    /// assert_eq!("foo.tar", SystemPath::new("foo.tar.gz").file_stem().unwrap());
-    /// ```
+    #[doc = " Extracts the stem (non-extension) portion of [`self.file_name`]."]
+    #[doc = ""]
+    #[doc = " [`self.file_name`]: SystemPath::file_name"]
+    #[doc = ""]
+    #[doc = " The stem is:"]
+    #[doc = ""]
+    #[doc = " * [`None`], if there is no file name;"]
+    #[doc = " * The entire file name if there is no embedded `.`;"]
+    #[doc = " * The entire file name if the file name begins with `.` and has no other `.`s within;"]
+    #[doc = " * Otherwise, the portion of the file name before the final `.`"]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ruff_db::system::SystemPath;"]
+    #[doc = ""]
+    #[doc = " assert_eq!(\"foo\", SystemPath::new(\"foo.rs\").file_stem().unwrap());"]
+    #[doc = " assert_eq!(\"foo.tar\", SystemPath::new(\"foo.tar.gz\").file_stem().unwrap());"]
+    #[doc = " ```"]
     #[inline]
     #[must_use]
     pub fn file_stem(&self) -> Option<&str> {
         self.0.file_stem()
     }
 
-    /// Returns a path that, when joined onto `base`, yields `self`.
-    ///
-    /// # Errors
-    ///
-    /// If `base` is not a prefix of `self` (i.e., [`starts_with`]
-    /// returns `false`), returns [`Err`].
-    ///
-    /// [`starts_with`]: SystemPath::starts_with
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use ruff_db::system::{SystemPath, SystemPathBuf};
-    ///
-    /// let path = SystemPath::new("/test/haha/foo.txt");
-    ///
-    /// assert_eq!(path.strip_prefix("/"), Ok(SystemPath::new("test/haha/foo.txt")));
-    /// assert_eq!(path.strip_prefix("/test"), Ok(SystemPath::new("haha/foo.txt")));
-    /// assert_eq!(path.strip_prefix("/test/"), Ok(SystemPath::new("haha/foo.txt")));
-    /// assert_eq!(path.strip_prefix("/test/haha/foo.txt"), Ok(SystemPath::new("")));
-    /// assert_eq!(path.strip_prefix("/test/haha/foo.txt/"), Ok(SystemPath::new("")));
-    ///
-    /// assert!(path.strip_prefix("test").is_err());
-    /// assert!(path.strip_prefix("/haha").is_err());
-    ///
-    /// let prefix = SystemPathBuf::from("/test/");
-    /// assert_eq!(path.strip_prefix(prefix), Ok(SystemPath::new("haha/foo.txt")));
-    /// ```
+    #[doc = " Returns a path that, when joined onto `base`, yields `self`."]
+    #[doc = ""]
+    #[doc = " # Errors"]
+    #[doc = ""]
+    #[doc = " If `base` is not a prefix of `self` (i.e., [`starts_with`]"]
+    #[doc = " returns `false`), returns [`Err`]."]
+    #[doc = ""]
+    #[doc = " [`starts_with`]: SystemPath::starts_with"]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ruff_db::system::{SystemPath, SystemPathBuf};"]
+    #[doc = ""]
+    #[doc = " let path = SystemPath::new(\"/test/haha/foo.txt\");"]
+    #[doc = ""]
+    #[doc = " assert_eq!(path.strip_prefix(\"/\"), Ok(SystemPath::new(\"test/haha/foo.txt\")));"]
+    #[doc = " assert_eq!(path.strip_prefix(\"/test\"), Ok(SystemPath::new(\"haha/foo.txt\")));"]
+    #[doc = " assert_eq!(path.strip_prefix(\"/test/\"), Ok(SystemPath::new(\"haha/foo.txt\")));"]
+    #[doc = " assert_eq!(path.strip_prefix(\"/test/haha/foo.txt\"), Ok(SystemPath::new(\"\")));"]
+    #[doc = " assert_eq!(path.strip_prefix(\"/test/haha/foo.txt/\"), Ok(SystemPath::new(\"\")));"]
+    #[doc = ""]
+    #[doc = " assert!(path.strip_prefix(\"test\").is_err());"]
+    #[doc = " assert!(path.strip_prefix(\"/haha\").is_err());"]
+    #[doc = ""]
+    #[doc = " let prefix = SystemPathBuf::from(\"/test/\");"]
+    #[doc = " assert_eq!(path.strip_prefix(prefix), Ok(SystemPath::new(\"haha/foo.txt\")));"]
+    #[doc = " ```"]
     #[inline]
     pub fn strip_prefix(
         &self,
@@ -340,63 +317,59 @@ impl SystemPath {
         self.0.strip_prefix(base.as_ref()).map(SystemPath::new)
     }
 
-    /// Creates an owned [`SystemPathBuf`] with `path` adjoined to `self`.
-    ///
-    /// See [`std::path::PathBuf::push`] for more details on what it means to adjoin a path.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use ruff_db::system::{SystemPath, SystemPathBuf};
-    ///
-    /// assert_eq!(SystemPath::new("/etc").join("passwd"), SystemPathBuf::from("/etc/passwd"));
-    /// ```
+    #[doc = " Creates an owned [`SystemPathBuf`] with `path` adjoined to `self`."]
+    #[doc = ""]
+    #[doc = " See [`std::path::PathBuf::push`] for more details on what it means to adjoin a path."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ruff_db::system::{SystemPath, SystemPathBuf};"]
+    #[doc = ""]
+    #[doc = " assert_eq!(SystemPath::new(\"/etc\").join(\"passwd\"), SystemPathBuf::from(\"/etc/passwd\"));"]
+    #[doc = " ```"]
     #[inline]
     #[must_use]
     pub fn join(&self, path: impl AsRef<SystemPath>) -> SystemPathBuf {
         SystemPathBuf::from_utf8_path_buf(self.0.join(&path.as_ref().0))
     }
 
-    /// Creates an owned [`SystemPathBuf`] like `self` but with the given extension.
-    ///
-    /// See [`std::path::PathBuf::set_extension`] for more details.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use ruff_db::system::{SystemPath, SystemPathBuf};
-    ///
-    /// let path = SystemPath::new("foo.rs");
-    /// assert_eq!(path.with_extension("txt"), SystemPathBuf::from("foo.txt"));
-    ///
-    /// let path = SystemPath::new("foo.tar.gz");
-    /// assert_eq!(path.with_extension(""), SystemPathBuf::from("foo.tar"));
-    /// assert_eq!(path.with_extension("xz"), SystemPathBuf::from("foo.tar.xz"));
-    /// assert_eq!(path.with_extension("").with_extension("txt"), SystemPathBuf::from("foo.txt"));
-    /// ```
+    #[doc = " Creates an owned [`SystemPathBuf`] like `self` but with the given extension."]
+    #[doc = ""]
+    #[doc = " See [`std::path::PathBuf::set_extension`] for more details."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ruff_db::system::{SystemPath, SystemPathBuf};"]
+    #[doc = ""]
+    #[doc = " let path = SystemPath::new(\"foo.rs\");"]
+    #[doc = " assert_eq!(path.with_extension(\"txt\"), SystemPathBuf::from(\"foo.txt\"));"]
+    #[doc = ""]
+    #[doc = " let path = SystemPath::new(\"foo.tar.gz\");"]
+    #[doc = " assert_eq!(path.with_extension(\"\"), SystemPathBuf::from(\"foo.tar\"));"]
+    #[doc = " assert_eq!(path.with_extension(\"xz\"), SystemPathBuf::from(\"foo.tar.xz\"));"]
+    #[doc = " assert_eq!(path.with_extension(\"\").with_extension(\"txt\"), SystemPathBuf::from(\"foo.txt\"));"]
+    #[doc = " ```"]
     #[inline]
     pub fn with_extension(&self, extension: &str) -> SystemPathBuf {
         SystemPathBuf::from_utf8_path_buf(self.0.with_extension(extension))
     }
 
-    /// Converts the path to an owned [`SystemPathBuf`].
     pub fn to_path_buf(&self) -> SystemPathBuf {
         SystemPathBuf(self.0.to_path_buf())
     }
 
-    /// Returns the path as a string slice.
     #[inline]
     pub fn as_str(&self) -> &str {
         self.0.as_str()
     }
 
-    /// Returns the std path for the file.
     #[inline]
     pub fn as_std_path(&self) -> &Path {
         self.0.as_std_path()
     }
 
-    /// Returns the [`Utf8Path`] for the file.
     #[inline]
     pub fn as_utf8_path(&self) -> &Utf8Path {
         &self.0
@@ -406,57 +379,57 @@ impl SystemPath {
         Some(SystemPath::new(Utf8Path::from_path(path)?))
     }
 
-    /// Makes a path absolute and normalizes it without accessing the file system.
-    ///
-    /// Adapted from [cargo](https://github.com/rust-lang/cargo/blob/fede83ccf973457de319ba6fa0e36ead454d2e20/src/cargo/util/paths.rs#L61)
-    ///
-    /// # Examples
-    ///
-    /// ## Posix paths
-    ///
-    /// ```
-    /// # #[cfg(unix)]
-    /// # fn main() {
-    ///   use ruff_db::system::{SystemPath, SystemPathBuf};
-    ///
-    ///   // Relative to absolute
-    ///   let absolute = SystemPath::absolute("foo/./bar", "/tmp");
-    ///   assert_eq!(absolute, SystemPathBuf::from("/tmp/foo/bar"));
-    ///
-    ///   // Path's going past the root are normalized to the root
-    ///   let absolute = SystemPath::absolute("../../../", "/tmp");
-    ///   assert_eq!(absolute, SystemPathBuf::from("/"));
-    ///
-    ///   // Absolute to absolute
-    ///   let absolute = SystemPath::absolute("/foo//test/.././bar.rs", "/tmp");
-    ///   assert_eq!(absolute, SystemPathBuf::from("/foo/bar.rs"));
-    /// # }
-    /// # #[cfg(not(unix))]
-    /// # fn main() {}
-    /// ```
-    ///
-    /// ## Windows paths
-    ///
-    /// ```
-    /// # #[cfg(windows)]
-    /// # fn main() {
-    ///   use ruff_db::system::{SystemPath, SystemPathBuf};
-    ///
-    ///   // Relative to absolute
-    ///   let absolute = SystemPath::absolute(r"foo\.\bar", r"C:\tmp");
-    ///   assert_eq!(absolute, SystemPathBuf::from(r"C:\tmp\foo\bar"));
-    ///
-    ///   // Path's going past the root are normalized to the root
-    ///   let absolute = SystemPath::absolute(r"..\..\..\", r"C:\tmp");
-    ///   assert_eq!(absolute, SystemPathBuf::from(r"C:\"));
-    ///
-    ///   // Absolute to absolute
-    ///   let absolute = SystemPath::absolute(r"C:\foo//test\..\./bar.rs", r"C:\tmp");
-    ///   assert_eq!(absolute, SystemPathBuf::from(r"C:\foo\bar.rs"));
-    /// # }
-    /// # #[cfg(not(windows))]
-    /// # fn main() {}
-    /// ```
+    #[doc = " Makes a path absolute and normalizes it without accessing the file system."]
+    #[doc = ""]
+    #[doc = " Adapted from [cargo](https://github.com/rust-lang/cargo/blob/fede83ccf973457de319ba6fa0e36ead454d2e20/src/cargo/util/paths.rs#L61)"]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ## Posix paths"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " # #[cfg(unix)]"]
+    #[doc = " # fn main() {"]
+    #[doc = "   use ruff_db::system::{SystemPath, SystemPathBuf};"]
+    #[doc = ""]
+    #[doc = "   // Relative to absolute"]
+    #[doc = "   let absolute = SystemPath::absolute(\"foo/./bar\", \"/tmp\");"]
+    #[doc = "   assert_eq!(absolute, SystemPathBuf::from(\"/tmp/foo/bar\"));"]
+    #[doc = ""]
+    #[doc = "   // Path's going past the root are normalized to the root"]
+    #[doc = "   let absolute = SystemPath::absolute(\"../../../\", \"/tmp\");"]
+    #[doc = "   assert_eq!(absolute, SystemPathBuf::from(\"/\"));"]
+    #[doc = ""]
+    #[doc = "   // Absolute to absolute"]
+    #[doc = "   let absolute = SystemPath::absolute(\"/foo//test/.././bar.rs\", \"/tmp\");"]
+    #[doc = "   assert_eq!(absolute, SystemPathBuf::from(\"/foo/bar.rs\"));"]
+    #[doc = " # }"]
+    #[doc = " # #[cfg(not(unix))]"]
+    #[doc = " # fn main() {}"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " ## Windows paths"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " # #[cfg(windows)]"]
+    #[doc = " # fn main() {"]
+    #[doc = "   use ruff_db::system::{SystemPath, SystemPathBuf};"]
+    #[doc = ""]
+    #[doc = "   // Relative to absolute"]
+    #[doc = "   let absolute = SystemPath::absolute(r\"foo\\.\\bar\", r\"C:\\tmp\");"]
+    #[doc = "   assert_eq!(absolute, SystemPathBuf::from(r\"C:\\tmp\\foo\\bar\"));"]
+    #[doc = ""]
+    #[doc = "   // Path's going past the root are normalized to the root"]
+    #[doc = "   let absolute = SystemPath::absolute(r\"..\\..\\..\\\", r\"C:\\tmp\");"]
+    #[doc = "   assert_eq!(absolute, SystemPathBuf::from(r\"C:\\\"));"]
+    #[doc = ""]
+    #[doc = "   // Absolute to absolute"]
+    #[doc = "   let absolute = SystemPath::absolute(r\"C:\\foo//test\\..\\./bar.rs\", r\"C:\\tmp\");"]
+    #[doc = "   assert_eq!(absolute, SystemPathBuf::from(r\"C:\\foo\\bar.rs\"));"]
+    #[doc = " # }"]
+    #[doc = " # #[cfg(not(windows))]"]
+    #[doc = " # fn main() {}"]
+    #[doc = " ```"]
     pub fn absolute(path: impl AsRef<SystemPath>, cwd: impl AsRef<SystemPath>) -> SystemPathBuf {
         fn absolute(path: &SystemPath, cwd: &SystemPath) -> SystemPathBuf {
             let path = &path.0;
@@ -503,9 +476,9 @@ impl ToOwned for SystemPath {
     }
 }
 
-/// An owned, mutable path on [`System`](`super::System`) (akin to [`String`]).
-///
-/// The path is guaranteed to be valid UTF-8.
+#[doc = " An owned, mutable path on [`System`](`super::System`) (akin to [`String`])."]
+#[doc = ""]
+#[doc = " The path is guaranteed to be valid UTF-8."]
 #[repr(transparent)]
 #[derive(Eq, PartialEq, Clone, Hash, PartialOrd, Ord)]
 #[cfg_attr(
@@ -537,45 +510,43 @@ impl SystemPathBuf {
         Utf8PathBuf::from_path_buf(path).map(Self)
     }
 
-    /// Try to convert from `path` directly, falling back to the lossy string representation on
-    /// error.
     pub fn from_path_buf_lossy(path: std::path::PathBuf) -> Self {
         Self::from_path_buf(path)
             .unwrap_or_else(|path| Self::from(path.to_string_lossy().to_string()))
     }
 
-    /// Extends `self` with `path`.
-    ///
-    /// If `path` is absolute, it replaces the current path.
-    ///
-    /// On Windows:
-    ///
-    /// * if `path` has a root but no prefix (e.g., `\windows`), it
-    ///   replaces everything except for the prefix (if any) of `self`.
-    /// * if `path` has a prefix but no root, it replaces `self`.
-    ///
-    /// # Examples
-    ///
-    /// Pushing a relative path extends the existing path:
-    ///
-    /// ```
-    /// use ruff_db::system::SystemPathBuf;
-    ///
-    /// let mut path = SystemPathBuf::from("/tmp");
-    /// path.push("file.bk");
-    /// assert_eq!(path, SystemPathBuf::from("/tmp/file.bk"));
-    /// ```
-    ///
-    /// Pushing an absolute path replaces the existing path:
-    ///
-    /// ```
-    ///
-    /// use ruff_db::system::SystemPathBuf;
-    ///
-    /// let mut path = SystemPathBuf::from("/tmp");
-    /// path.push("/etc");
-    /// assert_eq!(path, SystemPathBuf::from("/etc"));
-    /// ```
+    #[doc = " Extends `self` with `path`."]
+    #[doc = ""]
+    #[doc = " If `path` is absolute, it replaces the current path."]
+    #[doc = ""]
+    #[doc = " On Windows:"]
+    #[doc = ""]
+    #[doc = " * if `path` has a root but no prefix (e.g., `\\windows`), it"]
+    #[doc = "   replaces everything except for the prefix (if any) of `self`."]
+    #[doc = " * if `path` has a prefix but no root, it replaces `self`."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " Pushing a relative path extends the existing path:"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ruff_db::system::SystemPathBuf;"]
+    #[doc = ""]
+    #[doc = " let mut path = SystemPathBuf::from(\"/tmp\");"]
+    #[doc = " path.push(\"file.bk\");"]
+    #[doc = " assert_eq!(path, SystemPathBuf::from(\"/tmp/file.bk\"));"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Pushing an absolute path replaces the existing path:"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " use ruff_db::system::SystemPathBuf;"]
+    #[doc = ""]
+    #[doc = " let mut path = SystemPathBuf::from(\"/tmp\");"]
+    #[doc = " path.push(\"/etc\");"]
+    #[doc = " assert_eq!(path, SystemPathBuf::from(\"/etc\"));"]
+    #[doc = " ```"]
     pub fn push(&mut self, path: impl AsRef<SystemPath>) {
         self.0.push(&path.as_ref().0);
     }
@@ -774,7 +745,6 @@ impl ruff_cache::CacheKey for SystemPathBuf {
     }
 }
 
-/// A slice of a virtual path on [`System`](super::System) (akin to [`str`]).
 #[repr(transparent)]
 #[derive(Eq, PartialEq, Hash, PartialOrd, Ord)]
 pub struct SystemVirtualPath(str);
@@ -785,36 +755,33 @@ impl SystemVirtualPath {
         unsafe { &*(path as *const str as *const SystemVirtualPath) }
     }
 
-    /// Converts the path to an owned [`SystemVirtualPathBuf`].
     pub fn to_path_buf(&self) -> SystemVirtualPathBuf {
         SystemVirtualPathBuf(self.0.to_string())
     }
 
-    /// Extracts the file extension, if possible.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use ruff_db::system::SystemVirtualPath;
-    ///
-    /// assert_eq!(None, SystemVirtualPath::new("untitled:Untitled-1").extension());
-    /// assert_eq!("ipynb", SystemVirtualPath::new("untitled:Untitled-1.ipynb").extension().unwrap());
-    /// assert_eq!("ipynb", SystemVirtualPath::new("vscode-notebook-cell:Untitled-1.ipynb").extension().unwrap());
-    /// ```
-    ///
-    /// See [`Path::extension`] for more details.
+    #[doc = " Extracts the file extension, if possible."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ruff_db::system::SystemVirtualPath;"]
+    #[doc = ""]
+    #[doc = " assert_eq!(None, SystemVirtualPath::new(\"untitled:Untitled-1\").extension());"]
+    #[doc = " assert_eq!(\"ipynb\", SystemVirtualPath::new(\"untitled:Untitled-1.ipynb\").extension().unwrap());"]
+    #[doc = " assert_eq!(\"ipynb\", SystemVirtualPath::new(\"vscode-notebook-cell:Untitled-1.ipynb\").extension().unwrap());"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " See [`Path::extension`] for more details."]
     pub fn extension(&self) -> Option<&str> {
         Path::new(&self.0).extension().and_then(|ext| ext.to_str())
     }
 
-    /// Returns the path as a string slice.
     #[inline]
     pub fn as_str(&self) -> &str {
         &self.0
     }
 }
 
-/// An owned, virtual path on [`System`](`super::System`) (akin to [`String`]).
 #[derive(Eq, PartialEq, Clone, Hash, PartialOrd, Ord, get_size2::GetSize)]
 pub struct SystemVirtualPathBuf(String);
 
@@ -937,15 +904,15 @@ impl Borrow<SystemVirtualPath> for SystemVirtualPathBuf {
     }
 }
 
-/// Deduplicates identical paths and removes nested paths.
-///
-/// # Examples
-/// ```rust
-/// use ruff_db::system::{SystemPath, deduplicate_nested_paths};///
-///
-/// let paths = vec![SystemPath::new("/a/b/c"), SystemPath::new("/a/b"), SystemPath::new("/a/beta"), SystemPath::new("/a/b/c")];
-/// assert_eq!(deduplicate_nested_paths(paths).collect::<Vec<_>>(), &[SystemPath::new("/a/b"), SystemPath::new("/a/beta")]);
-/// ```
+#[doc = " Deduplicates identical paths and removes nested paths."]
+#[doc = ""]
+#[doc = " # Examples"]
+#[doc = " ```rust"]
+#[doc = " use ruff_db::system::{SystemPath, deduplicate_nested_paths};///"]
+#[doc = ""]
+#[doc = " let paths = vec![SystemPath::new(\"/a/b/c\"), SystemPath::new(\"/a/b\"), SystemPath::new(\"/a/beta\"), SystemPath::new(\"/a/b/c\")];"]
+#[doc = " assert_eq!(deduplicate_nested_paths(paths).collect::<Vec<_>>(), &[SystemPath::new(\"/a/b\"), SystemPath::new(\"/a/beta\")]);"]
+#[doc = " ```"]
 pub fn deduplicate_nested_paths<P, I>(paths: I) -> DeduplicatedNestedPathsIter<P>
 where
     I: IntoIterator<Item = P>,

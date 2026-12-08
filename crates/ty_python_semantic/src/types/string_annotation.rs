@@ -47,7 +47,6 @@ declare_lint! {
     }
 }
 
-/// Parses the given expression as a string annotation.
 pub(crate) fn parse_string_annotation(
     context: &InferContext,
     inference_flags: InferenceFlags,

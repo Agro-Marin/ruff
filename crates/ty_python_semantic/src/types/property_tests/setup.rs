@@ -3,7 +3,6 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 static CACHED_DB: OnceLock<Arc<Mutex<TestDb>>> = OnceLock::new();
 
-/// The path to the module containing definitions for property testing.
 pub(crate) const PROPERTY_TEST_MODULE_PATH: &str = "/src/type_candidates.py";
 
 pub(crate) fn get_cached_db() -> TestDb {

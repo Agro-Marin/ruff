@@ -9,30 +9,30 @@ use crate::{AlwaysFixableViolation, Fix};
 
 use crate::rules::flake8_comprehensions::helpers;
 
-/// ## What it does
-/// Checks for unnecessary list or tuple literals.
-///
-/// ## Why is this bad?
-/// It's unnecessary to use a list or tuple literal within a call to `dict()`.
-/// It can be rewritten as a dict literal (`{}`).
-///
-/// ## Example
-/// ```python
-/// dict([(1, 2), (3, 4)])
-/// dict(((1, 2), (3, 4)))
-/// dict([])
-/// ```
-///
-/// Use instead:
-/// ```python
-/// {1: 2, 3: 4}
-/// {1: 2, 3: 4}
-/// {}
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe, as it may occasionally drop comments
-/// when rewriting the call. In most cases, though, comments will be preserved.
+#[doc = r#"## What it does
+Checks for unnecessary list or tuple literals.
+
+## Why is this bad?
+It's unnecessary to use a list or tuple literal within a call to `dict()`.
+It can be rewritten as a dict literal (`{}`).
+
+## Example
+```python
+dict([(1, 2), (3, 4)])
+dict(((1, 2), (3, 4)))
+dict([])
+```
+
+Use instead:
+```python
+{1: 2, 3: 4}
+{1: 2, 3: 4}
+{}
+```
+
+## Fix safety
+This rule's fix is marked as unsafe, as it may occasionally drop comments
+when rewriting the call. In most cases, though, comments will be preserved."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.61", category = Category::Complexity)]
 pub(crate) struct UnnecessaryLiteralDict {
@@ -51,7 +51,6 @@ impl AlwaysFixableViolation for UnnecessaryLiteralDict {
     }
 }
 
-/// C406 (`dict([(1, 2)])`)
 pub(crate) fn unnecessary_literal_dict(
     checker: &Checker,
     expr: &Expr,

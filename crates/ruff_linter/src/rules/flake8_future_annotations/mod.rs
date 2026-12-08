@@ -1,4 +1,3 @@
-//! Rules from [flake8-future-annotations](https://pypi.org/project/flake8-future-annotations/).
 pub(crate) mod rules;
 
 #[cfg(test)]

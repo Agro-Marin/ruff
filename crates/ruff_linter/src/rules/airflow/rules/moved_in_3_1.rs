@@ -10,27 +10,27 @@ use ruff_python_ast::{Expr, ExprAttribute, ExprName};
 use ruff_python_semantic::Modules;
 use ruff_text_size::TextRange;
 
-/// ## What it does
-/// Checks for uses of deprecated or moved Airflow functions and values in Airflow 3.1.
-///
-/// ## Why is this bad?
-/// Airflow 3.1 deprecated or moved various functions, members, and other values.
-///
-/// ## Example
-/// ```python
-/// from airflow.utils.timezone import convert_to_utc
-/// from datetime import datetime
-///
-/// convert_to_utc(datetime.now())
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from airflow.sdk.timezone import convert_to_utc
-/// from datetime import datetime
-///
-/// convert_to_utc(datetime.now())
-/// ```
+#[doc = r#"## What it does
+Checks for uses of deprecated or moved Airflow functions and values in Airflow 3.1.
+
+## Why is this bad?
+Airflow 3.1 deprecated or moved various functions, members, and other values.
+
+## Example
+```python
+from airflow.utils.timezone import convert_to_utc
+from datetime import datetime
+
+convert_to_utc(datetime.now())
+```
+
+Use instead:
+```python
+from airflow.sdk.timezone import convert_to_utc
+from datetime import datetime
+
+convert_to_utc(datetime.now())
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.15.1", category = Category::Pedantic)]
 pub(crate) struct Airflow31Moved {
@@ -78,7 +78,6 @@ impl Violation for Airflow31Moved {
     }
 }
 
-/// AIR321
 pub(crate) fn airflow_3_1_moved_expr(checker: &Checker, expr: &Expr) {
     if !checker.semantic().seen_module(Modules::AIRFLOW) {
         return;
@@ -92,21 +91,6 @@ pub(crate) fn airflow_3_1_moved_expr(checker: &Checker, expr: &Expr) {
     }
 }
 
-/// Check whether a removed Airflow name is used.
-///
-/// For example:
-///
-/// ```python
-/// from airflow.operators import timezone
-/// from airflow.utils.timezone import convert_to_utc
-/// from datetime import datetime
-///
-/// # Accessing via attribute
-/// timezone.convert_to_utc(datetime.now())
-///
-/// # Or, directly
-/// convert_to_utc(datetime.now())
-/// ```
 fn check_name(checker: &Checker, expr: &Expr, range: TextRange) {
     let semantic = checker.semantic();
 

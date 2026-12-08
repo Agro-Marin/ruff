@@ -10,46 +10,46 @@ use crate::codes::Category;
 use crate::fix::edits::pad;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for uses of `dict.items()` that discard either the key or the value
-/// when iterating over the dictionary.
-///
-/// ## Why is this bad?
-/// If you only need the keys or values of a dictionary, you should use
-/// `dict.keys()` or `dict.values()` respectively, instead of `dict.items()`.
-/// These specialized methods are more efficient than `dict.items()`, as they
-/// avoid allocating tuples for every item in the dictionary. They also
-/// communicate the intent of the code more clearly.
-///
-/// Note that, as with all `perflint` rules, this is only intended as a
-/// micro-optimization, and will have a negligible impact on performance in
-/// most cases.
-///
-/// ## Example
-/// ```python
-/// obj = {"a": 1, "b": 2}
-/// for key, _value in obj.items():
-///     print(key)
-///
-/// for _key, value in obj.items():
-///     print(value)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// obj = {"a": 1, "b": 2}
-/// for key in obj.keys():
-///     print(key)
-///
-/// for value in obj.values():
-///     print(value)
-/// ```
-///
-/// ## Fix safety
-/// The fix does not perform any type analysis and, as such, may suggest an
-/// incorrect fix if the object in question does not duck-type as a mapping
-/// (e.g., if it is missing a `.keys()` or `.values()` method, or if those
-/// methods behave differently than they do on standard mapping types).
+#[doc = r#"## What it does
+Checks for uses of `dict.items()` that discard either the key or the value
+when iterating over the dictionary.
+
+## Why is this bad?
+If you only need the keys or values of a dictionary, you should use
+`dict.keys()` or `dict.values()` respectively, instead of `dict.items()`.
+These specialized methods are more efficient than `dict.items()`, as they
+avoid allocating tuples for every item in the dictionary. They also
+communicate the intent of the code more clearly.
+
+Note that, as with all `perflint` rules, this is only intended as a
+micro-optimization, and will have a negligible impact on performance in
+most cases.
+
+## Example
+```python
+obj = {"a": 1, "b": 2}
+for key, _value in obj.items():
+    print(key)
+
+for _key, value in obj.items():
+    print(value)
+```
+
+Use instead:
+```python
+obj = {"a": 1, "b": 2}
+for key in obj.keys():
+    print(key)
+
+for value in obj.values():
+    print(value)
+```
+
+## Fix safety
+The fix does not perform any type analysis and, as such, may suggest an
+incorrect fix if the object in question does not duck-type as a mapping
+(e.g., if it is missing a `.keys()` or `.values()` method, or if those
+methods behave differently than they do on standard mapping types)."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.273", category = Category::Complexity)]
 pub(crate) struct IncorrectDictIterator {
@@ -69,12 +69,10 @@ impl AlwaysFixableViolation for IncorrectDictIterator {
     }
 }
 
-/// PERF102 for `for` loops.
 pub(crate) fn incorrect_dict_iterator(checker: &Checker, stmt_for: &ast::StmtFor) {
     check_dict_items_usage(checker, stmt_for.target.as_ref(), stmt_for.iter.as_ref());
 }
 
-/// PERF102 for comprehensions and generators.
 pub(crate) fn incorrect_dict_iterator_comprehension(
     checker: &Checker,
     comprehension: &ast::Comprehension,

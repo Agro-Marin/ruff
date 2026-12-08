@@ -30,8 +30,6 @@ where
     })
 }
 
-/// Returns the memory usage of the provided object, using a global tracker to avoid
-/// double-counting shared objects.
 pub fn heap_size<T: GetSize>(value: &T) -> usize {
     with_tracker(|tracker| {
         if let Some(tracker) = tracker {

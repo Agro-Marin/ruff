@@ -1,34 +1,25 @@
-//! Cross-language glob syntax from
-//! [PEP 639](https://packaging.python.org/en/latest/specifications/glob-patterns/).
-//!
-//! The glob syntax matches the `uv` variant of uv's `uv-globfilter` crate.
-//! We intentionally use the same syntax to give users a consistent experience
-//! across our tools.
-//!
-//! [Source](https://github.com/astral-sh/uv/blob/main/crates/uv-globfilter/src/portable_glob.rs)
-
 use ruff_db::system::SystemPath;
 use std::error::Error as _;
 use std::ops::Deref;
 use std::{fmt::Write, path::MAIN_SEPARATOR};
 use thiserror::Error;
 
-/// Pattern that only uses cross-language glob syntax based on [PEP 639](https://packaging.python.org/en/latest/specifications/glob-patterns/):
-///
-/// - Alphanumeric characters, underscores (`_`), hyphens (`-`) and dots (`.`) are matched verbatim.
-/// - The special glob characters are:
-///   - `*`: Matches any number of characters except path separators
-///   - `?`: Matches a single character except the path separator
-///   - `**`: Matches any number of characters including path separators
-///   - `[]`, containing only the verbatim matched characters: Matches a single of the characters contained. Within
-///     `[...]`, the hyphen indicates a locale-agnostic range (e.g. `a-z`, order based on Unicode code points). Hyphens at
-///     the start or end are matched literally.
-///   - `\`: It escapes the following character to be matched verbatim (extension to PEP 639).
-/// - The path separator is the forward slash character (`/`). Patterns are relative to the given directory, a leading slash
-///   character for absolute paths is not supported.
-/// - Parent directory indicators (`..`) are not allowed.
-///
-/// These rules mean that matching the backslash (`\`) is forbidden, which avoid collisions with the windows path separator.
+#[doc = " Pattern that only uses cross-language glob syntax based on [PEP 639](https://packaging.python.org/en/latest/specifications/glob-patterns/):"]
+#[doc = ""]
+#[doc = " - Alphanumeric characters, underscores (`_`), hyphens (`-`) and dots (`.`) are matched verbatim."]
+#[doc = " - The special glob characters are:"]
+#[doc = "   - `*`: Matches any number of characters except path separators"]
+#[doc = "   - `?`: Matches a single character except the path separator"]
+#[doc = "   - `**`: Matches any number of characters including path separators"]
+#[doc = "   - `[]`, containing only the verbatim matched characters: Matches a single of the characters contained. Within"]
+#[doc = "     `[...]`, the hyphen indicates a locale-agnostic range (e.g. `a-z`, order based on Unicode code points). Hyphens at"]
+#[doc = "     the start or end are matched literally."]
+#[doc = "   - `\\`: It escapes the following character to be matched verbatim (extension to PEP 639)."]
+#[doc = " - The path separator is the forward slash character (`/`). Patterns are relative to the given directory, a leading slash"]
+#[doc = "   character for absolute paths is not supported."]
+#[doc = " - Parent directory indicators (`..`) are not allowed."]
+#[doc = ""]
+#[doc = " These rules mean that matching the backslash (`\\`) is forbidden, which avoid collisions with the windows path separator."]
 #[derive(Clone, Debug, Eq, PartialEq, Hash)]
 pub(crate) struct PortableGlobPattern<'a> {
     pattern: &'a str,
@@ -36,7 +27,6 @@ pub(crate) struct PortableGlobPattern<'a> {
 }
 
 impl<'a> PortableGlobPattern<'a> {
-    /// Parses a portable glob pattern. Returns an error if the pattern isn't valid.
     pub(crate) fn parse(glob: &'a str, kind: PortableGlobKind) -> Result<Self, PortableGlobError> {
         let mut chars = glob.chars().enumerate().peekable();
 
@@ -116,12 +106,6 @@ impl<'a> PortableGlobPattern<'a> {
         })
     }
 
-    /// Anchors pattern at `cwd`.
-    ///
-    /// `is_exclude` indicates whether this is a pattern in an exclude filter.
-    ///
-    /// This method similar to [`SystemPath::absolute`] but for a glob pattern.
-    /// The main difference is that this method always uses `/` as path separator.
     pub(crate) fn into_absolute(self, cwd: impl AsRef<SystemPath>) -> AbsolutePortableGlobPattern {
         let mut pattern = self.pattern;
         let mut negated = false;
@@ -204,9 +188,6 @@ impl Deref for PortableGlobPattern<'_> {
     }
 }
 
-/// A portable glob pattern that uses absolute paths.
-///
-/// E.g., `./src/**` becomes `/root/src/**` when anchored to `/root`.
 #[derive(Debug, Eq, PartialEq, Hash)]
 pub(crate) struct AbsolutePortableGlobPattern {
     absolute: String,
@@ -214,12 +195,10 @@ pub(crate) struct AbsolutePortableGlobPattern {
 }
 
 impl AbsolutePortableGlobPattern {
-    /// Returns the absolute path of this glob pattern.
     pub(crate) fn absolute(&self) -> &str {
         &self.absolute
     }
 
-    /// Returns the relative path of this glob pattern.
     pub(crate) fn relative(&self) -> &str {
         &self.relative
     }
@@ -227,16 +206,13 @@ impl AbsolutePortableGlobPattern {
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
 pub(crate) enum PortableGlobKind {
-    /// An include pattern. Doesn't allow negated patterns.
     Include,
 
-    /// An exclude pattern. Allows for negated patterns.
     Exclude,
 }
 
 #[derive(Debug, Error)]
 pub(crate) enum PortableGlobError {
-    /// Shows the failing glob in the error message.
     #[error("{desc}", desc=.0.description())]
     GlobError(#[from] globset::Error),
 

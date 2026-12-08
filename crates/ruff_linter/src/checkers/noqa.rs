@@ -1,5 +1,3 @@
-//! `NoQA` enforcement and validation.
-
 use std::path::Path;
 
 use itertools::Itertools;
@@ -24,7 +22,6 @@ use crate::{Edit, Fix, Locator};
 
 use super::ast::LintContext;
 
-/// RUF100
 #[expect(clippy::too_many_arguments)]
 pub(crate) fn check_noqa(
     context: &mut LintContext,
@@ -288,9 +285,6 @@ pub(crate) fn check_noqa(
     ignored_diagnostics
 }
 
-/// `test_lint`'s rationale check reads every comment, whether or not ruff parses a
-/// directive in it, and reports after the suppressions were applied, so no
-/// `noqa` (a blanket one included) silences it.
 fn noqa_rationale(context: &LintContext, comment_ranges: &CommentRanges, locator: &Locator) {
     if context.is_rule_enabled(Rule::NoqaRationale) {
         odoo::rules::noqa_rationale(context, comment_ranges, locator);

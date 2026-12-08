@@ -1,11 +1,9 @@
-//! Heavily inspired by rustc data structures
 use ruff_index::Idx;
 use ruff_text_size::Ranged;
 use std::fmt::{self, Display};
 
 use crate::cfg::graph::{BlockId, BlockKind, Condition, ControlFlowGraph};
 
-/// Returns control flow graph in Mermaid syntax.
 pub fn draw_cfg(graph: ControlFlowGraph, source: &str) -> String {
     CFGWithSource::new(graph, source).draw_graph()
 }

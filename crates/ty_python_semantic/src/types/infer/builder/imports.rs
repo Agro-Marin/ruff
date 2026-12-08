@@ -24,22 +24,6 @@ use crate::{
 use ty_python_core::definition::Definition;
 
 impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
-    /// Binds an imported value without declaring its type, while preserving inherited `Final`
-    /// metadata.
-    ///
-    /// An import does not itself constrain later assignments. Retaining the source type and
-    /// qualifier for imported `Final` values lets the dedicated use-def queries preserve them
-    /// through re-exports and reject later reassignment:
-    ///
-    /// ```python
-    /// # values.py
-    /// from typing import Final
-    /// VALUE: Final[int] = 1
-    ///
-    /// # consumer.py
-    /// from values import VALUE
-    /// VALUE = 2  # invalid-assignment
-    /// ```
     fn add_imported_binding(
         &mut self,
         alias: &'ast ast::Alias,
@@ -376,13 +360,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         }
     }
 
-    /// Resolve and return the module referred to by the `from` clause of an
-    /// [`ast::StmtImportFrom`] node. For `from package import child`, this returns
-    /// `package`, not `child`. Relative imports are resolved to an absolute module name.
-    ///
-    /// Return `None` if the module name is invalid or the module cannot be resolved.
-    /// Emit an import-not-found diagnostic for resolution failures; syntax errors are
-    /// reported elsewhere.
     fn check_import_from_module_is_resolvable(
         &mut self,
         import_from: &ast::StmtImportFrom,
@@ -615,19 +592,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         }
     }
 
-    /// Infer the implicit local definition `x = <module 'whatever.thispackage.x'>` that
-    /// `from .x.y import z` or `from whatever.thispackage.x.y` can introduce in `__init__.py(i)`.
-    ///
-    /// For the definition `z`, see [`TypeInferenceBuilder::infer_import_from_definition`].
-    ///
-    /// The runtime semantic of this kind of statement is to introduce a variable in the global
-    /// scope of this module *the first time it's imported in the entire program*. This
-    /// implementation just blindly introduces a local variable wherever the `from..import` is
-    /// (if the imports actually resolve).
-    ///
-    /// That gap between the semantics and implementation are currently the responsibility of the
-    /// code that actually creates these kinds of Definitions (so blindly introducing a local
-    /// is all we need to be doing here).
     pub(super) fn infer_import_from_submodule_definition(
         &mut self,
         import_from: &'ast ast::StmtImportFrom,

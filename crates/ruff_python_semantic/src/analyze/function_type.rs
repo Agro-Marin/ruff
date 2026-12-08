@@ -11,12 +11,9 @@ pub enum FunctionType {
     Method,
     ClassMethod,
     StaticMethod,
-    /// `__new__` is an implicit static method but
-    /// is treated similarly to class methods for several lint rules
     NewMethod,
 }
 
-/// Classify a function based on its scope, name, and decorators.
 pub fn classify(
     name: &str,
     decorator_list: &[Decorator],
@@ -47,10 +44,6 @@ pub fn classify(
     }
 }
 
-/// Return `true` if this function is subject to the Liskov Substitution Principle.
-///
-/// Type checkers will check nearly all methods for compliance with the Liskov Substitution
-/// Principle, but some methods are exempt.
 pub fn is_subject_to_liskov_substitution_principle(
     function_name: &str,
     decorator_list: &[Decorator],
@@ -76,8 +69,6 @@ pub fn is_subject_to_liskov_substitution_principle(
     }
 }
 
-/// Return `true` if a [`Decorator`] is indicative of a static method.
-/// Note: Implicit static methods like `__new__` are not considered.
 fn is_static_method(
     decorator: &Decorator,
     semantic: &SemanticModel,
@@ -114,8 +105,6 @@ fn is_static_method(
     false
 }
 
-/// Return `true` if a [`Decorator`] is indicative of a class method.
-/// Note: Implicit class methods like `__init_subclass__` and `__class_getitem__` are not considered.
 pub fn is_class_method(
     decorator: &Decorator,
     semantic: &SemanticModel,
@@ -152,10 +141,6 @@ pub fn is_class_method(
     false
 }
 
-/// Returns `true` if a function has an empty body, and is therefore a stub.
-///
-/// A function body is considered to be empty if it contains only `pass` statements, `...` literals,
-/// `NotImplementedError` raises, or string literal statements (docstrings).
 pub fn is_stub(function_def: &StmtFunctionDef, semantic: &SemanticModel) -> bool {
     function_def.body.iter().all(|stmt| match stmt {
         Stmt::Pass(_) => true,

@@ -8,10 +8,8 @@ use crate::{
     document::{DocumentVersion, NotebookDocument},
 };
 
-/// Stores and tracks all open documents in a session, along with their associated settings.
 #[derive(Debug)]
 pub(crate) struct Index {
-    /// Maps all document file paths to the associated document controller
     documents: FxHashMap<DocumentKey, Document>,
 }
 
@@ -31,11 +29,6 @@ impl Index {
         })
     }
 
-    /// Iterates over open documents that correspond to file-level documents.
-    ///
-    /// The index only stores documents that the client has opened. This filter keeps normal text
-    /// documents and whole notebook documents, but excludes notebook cell text documents (because
-    /// the file-level representation for a cell is its containing notebook).
     pub(super) fn file_documents(&self) -> impl Iterator<Item = &Document> + '_ {
         self.documents.values().filter(|document| match document {
             Document::Text(text_document) => text_document.notebook().is_none(),
@@ -43,9 +36,6 @@ impl Index {
         })
     }
 
-    /// Returns a handle to the open document specified by its URI.
-    ///
-    /// Returns an error if the document is not open in the index.
     pub(crate) fn open_document_handle(
         &self,
         uri: &lsp_types::Uri,
@@ -170,9 +160,6 @@ impl Index {
         Ok(())
     }
 
-    /// Create a document reference corresponding to the given document key.
-    ///
-    /// Returns an error if the document is not found or if the path cannot be converted to a URI.
     pub(crate) fn document(&self, key: &DocumentKey) -> Result<&Document, DocumentError> {
         let Some(document) = self.documents.get(key) else {
             return Err(DocumentError::NotFound(key.clone()));
@@ -223,7 +210,6 @@ impl Index {
     }
 }
 
-/// A mutable handler to an underlying document.
 #[derive(Debug)]
 pub(crate) enum Document {
     Text(Arc<TextDocument>),

@@ -12,32 +12,12 @@ use tracing::warn;
 
 use crate::glob::portable::AbsolutePortableGlobPattern;
 
-/// Chosen at a whim -Konsti
 const DFA_SIZE_LIMIT: usize = 1_000_000;
 
-/// Path filter based on a set of include globs.
-///
-/// The patterns are similar to gitignore, but reversed:
-///
-/// * `/src`: matches a file or directory with its content named `src`
-/// * `/src/`: matches a directory with its content named `src`
-/// * `/src/**` or `/src/*`: matches the content of `src`, but not a file named `src`
-///
-/// Negated patterns are not supported.
-///
-/// Internally, the globs are converted to a regex and then to a DFA, which unlike the globs and the
-/// regex allows to check for prefix matches.
-///
-/// ## Equality
-/// Equality is based on the original absolute globs.
-///
-/// Because of that, two filters that include the exact same files but were
-/// constructed from different patterns (or even just order) compare unequal.
 #[derive(Clone, get_size2::GetSize)]
 pub(crate) struct IncludeFilter {
     #[get_size(ignore)]
     glob_set: GlobSet,
-    /// The original absolute globs, before adding patterns for descendants.
     original_patterns: Box<[Box<str>]>,
     #[get_size(size_fn = bit_box_size)]
     literal_pattern_indices: BitBox,
@@ -57,7 +37,6 @@ fn dfa_memory_usage(dfa: &Option<dfa::dense::DFA<Vec<u32>>>) -> usize {
 }
 
 impl IncludeFilter {
-    /// Whether the file matches any of the globs.
     pub(crate) fn match_file(&self, path: impl AsRef<SystemPath>) -> MatchFile {
         let path = path.as_ref();
 
@@ -88,10 +67,6 @@ impl IncludeFilter {
         }
     }
 
-    /// Check whether a directory or any of its children can be matched by any of the globs.
-    ///
-    /// This never returns `false` if any child matches, but it may return `true` even if we
-    /// don't end up including any child.
     pub(crate) fn match_directory(&self, path: impl AsRef<SystemPath>) -> bool {
         self.match_directory_impl(path.as_ref())
     }
@@ -154,11 +129,8 @@ impl Eq for IncludeFilter {}
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(crate) enum MatchFile {
     No,
-    /// The file path matches the glob literally exactly. This is only the case for globs
-    /// that don't use any wildcards.
     Literal,
 
-    /// The file path matches the glob pattern.
     Pattern,
 }
 
@@ -170,7 +142,6 @@ pub(crate) struct IncludeFilterBuilder {
     set_len: usize,
     original_patterns: Vec<Box<str>>,
     regexes: Vec<String>,
-    /// Indices of literal patterns (contain no meta characters).
     literal_pattern_indices: BitVec,
 }
 
@@ -185,7 +156,6 @@ impl IncludeFilterBuilder {
         }
     }
 
-    /// Adds an include pattern to the filter.
     pub(crate) fn add(
         &mut self,
         input: &AbsolutePortableGlobPattern,
@@ -250,9 +220,6 @@ impl IncludeFilterBuilder {
         self.regexes.push(regex);
     }
 
-    /// The filter matches if any of the globs matches.
-    ///
-    /// See <https://github.com/BurntSushi/ripgrep/discussions/2927> for the error returned.
     pub(crate) fn build(self) -> Result<IncludeFilter, globset::Error> {
         let glob_set = self.set.build()?;
 
@@ -430,7 +397,6 @@ mod tests {
         assert_eq!(filter.match_file("/root/dir1/file"), MatchFile::No);
     }
 
-    /// Check that we skip directories that can never match.
     #[test]
     fn prefilter() {
         let filter = create_filter(["/a/b/test-*/d", "/a/b/c/e", "/b/c"]);

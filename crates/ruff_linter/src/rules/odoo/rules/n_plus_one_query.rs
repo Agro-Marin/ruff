@@ -10,22 +10,22 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::odoo::helpers::{is_test_path, is_upper};
 
-/// ## What it does
-/// Checks for an ORM read issued once per iteration of a loop or comprehension.
-///
-/// ## Why is this bad?
-/// Each iteration costs a round trip to the database; the query hoisted before
-/// the loop and indexed in memory costs one.
-///
-/// Only six read methods are seen (`search`, `search_count`, `search_fetch`,
-/// `search_read`, `name_search`, `_read_group`): a write per iteration, or a query
-/// reached through a helper, is not.
-///
-/// ## Example
-/// ```python
-/// for partner in partners:
-///     orders = self.env["sale.order"].search([("partner_id", "=", partner.id)])
-/// ```
+#[doc = r#"## What it does
+Checks for an ORM read issued once per iteration of a loop or comprehension.
+
+## Why is this bad?
+Each iteration costs a round trip to the database; the query hoisted before
+the loop and indexed in memory costs one.
+
+Only six read methods are seen (`search`, `search_count`, `search_fetch`,
+`search_read`, `name_search`, `_read_group`): a write per iteration, or a query
+reached through a helper, is not.
+
+## Example
+```python
+for partner in partners:
+    orders = self.env["sale.order"].search([("partner_id", "=", partner.id)])
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Performance)]
 pub(crate) struct NPlusOneQuery {
@@ -69,7 +69,6 @@ const RECORDSET_METHODS: &[&str] = &[
     "concat",
 ];
 
-/// Python's `name[0].isupper() and not name.isupper()`.
 fn is_class_like(name: &str) -> bool {
     name.chars().next().is_some_and(char::is_uppercase) && !is_upper(name)
 }
@@ -103,7 +102,6 @@ fn looks_like_orm_receiver(expr: &Expr) -> bool {
     }
 }
 
-/// `env["model"]` on a local environment, as a hook or a script holds it.
 fn is_env_model(expr: &Expr) -> bool {
     match expr {
         Expr::Subscript(subscript) => {
@@ -120,8 +118,6 @@ fn is_env_model(expr: &Expr) -> bool {
     }
 }
 
-/// A loop over a recordset runs its body once per record; a loop over a list, a
-/// dict or a range is the caller's own business.
 fn iterates_records(expr: &Expr) -> bool {
     if let Expr::Call(call) = expr
         && let Expr::Attribute(attribute) = &*call.func
@@ -132,7 +128,6 @@ fn iterates_records(expr: &Expr) -> bool {
     looks_like_orm_receiver(expr) || is_env_model(expr)
 }
 
-/// The query method a call invokes, and where its name starts.
 fn query_call(call: &ast::ExprCall, over_records: bool) -> Option<(&str, TextSize)> {
     let Expr::Attribute(attribute) = &*call.func else {
         return None;
@@ -155,8 +150,6 @@ fn address<T>(node: &T) -> usize {
     std::ptr::from_ref(node) as usize
 }
 
-/// What runs per iteration: collects the query calls under a loop body, marks
-/// the loops it meets as nested, and stops at function, class and lambda bodies.
 struct Collector<'s> {
     nested: &'s mut FxHashSet<usize>,
     found: &'s mut Vec<(TextRange, TextSize, String)>,
@@ -194,8 +187,6 @@ impl<'a> Visitor<'a> for Collector<'_> {
     }
 }
 
-/// Visits every node, and treats each loop or record comprehension that no
-/// enclosing loop already covered.
 #[derive(Default)]
 struct Walker {
     nested: FxHashSet<usize>,
@@ -270,7 +261,6 @@ impl<'a> Visitor<'a> for Walker {
     }
 }
 
-/// E8507
 pub(crate) fn n_plus_one_query(checker: &Checker, suite: &Suite) {
     if is_test_path(checker.path()) {
         return;

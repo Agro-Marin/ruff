@@ -11,31 +11,31 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for three or more consecutive if-statements with direct returns
-///
-/// ## Why is this bad?
-/// These can be simplified by using a dictionary
-///
-/// ## Example
-/// ```python
-/// def find_phrase(x):
-///     if x == 1:
-///         return "Hello"
-///     elif x == 2:
-///         return "Goodbye"
-///     elif x == 3:
-///         return "Good morning"
-///     else:
-///         return "Goodnight"
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def find_phrase(x):
-///     phrases = {1: "Hello", 2: "Goodbye", 3: "Good morning"}
-///     return phrases.get(x, "Goodnight")
-/// ```
+#[doc = r#"## What it does
+Checks for three or more consecutive if-statements with direct returns
+
+## Why is this bad?
+These can be simplified by using a dictionary
+
+## Example
+```python
+def find_phrase(x):
+    if x == 1:
+        return "Hello"
+    elif x == 2:
+        return "Goodbye"
+    elif x == 3:
+        return "Good morning"
+    else:
+        return "Goodnight"
+```
+
+Use instead:
+```python
+def find_phrase(x):
+    phrases = {1: "Hello", 2: "Goodbye", 3: "Good morning"}
+    return phrases.get(x, "Goodnight")
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.250", category = Category::Pedantic)]
 pub(crate) struct IfElseBlockInsteadOfDictLookup;
@@ -46,7 +46,6 @@ impl Violation for IfElseBlockInsteadOfDictLookup {
         "Use a dictionary instead of consecutive `if` statements".to_string()
     }
 }
-/// SIM116
 pub(crate) fn if_else_block_instead_of_dict_lookup(checker: &Checker, stmt_if: &ast::StmtIf) {
     let ast::StmtIf {
         body,

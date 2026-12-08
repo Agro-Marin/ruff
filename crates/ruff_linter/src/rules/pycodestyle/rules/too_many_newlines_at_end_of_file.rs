@@ -8,26 +8,26 @@ use ruff_text_size::{Ranged, TextRange, TextSize};
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix, checkers::ast::LintContext};
 
-/// ## What it does
-/// Checks for files with multiple trailing blank lines.
-///
-/// In the case of notebooks, this check is applied to
-/// each cell separately.
-///
-/// ## Why is this bad?
-/// Trailing blank lines in a file are superfluous.
-///
-/// However, the last line of the file should end with a newline.
-///
-/// ## Example
-/// ```python
-/// spam(1)\n\n\n
-/// ```
-///
-/// Use instead:
-/// ```python
-/// spam(1)\n
-/// ```
+#[doc = r#"## What it does
+Checks for files with multiple trailing blank lines.
+
+In the case of notebooks, this check is applied to
+each cell separately.
+
+## Why is this bad?
+Trailing blank lines in a file are superfluous.
+
+However, the last line of the file should end with a newline.
+
+## Example
+```python
+spam(1)\n\n\n
+```
+
+Use instead:
+```python
+spam(1)\n
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.3.3", category = Category::Formatting)]
 pub(crate) struct TooManyNewlinesAtEndOfFile {
@@ -56,7 +56,6 @@ impl AlwaysFixableViolation for TooManyNewlinesAtEndOfFile {
     }
 }
 
-/// W391
 pub(crate) fn too_many_newlines_at_end_of_file(
     context: &LintContext,
     tokens: &Tokens,
@@ -70,7 +69,6 @@ pub(crate) fn too_many_newlines_at_end_of_file(
     }
 }
 
-/// Collects trailing newline diagnostics for each cell
 fn notebook_newline_diagnostics(
     tokens: &Tokens,
     cell_offsets: &CellOffsets,
@@ -97,7 +95,6 @@ fn notebook_newline_diagnostics(
     }
 }
 
-/// Possible diagnostic, with fix, for too many newlines in cell or source file
 fn newline_diagnostic<'a>(
     tokens_iter: &mut Peekable<impl Iterator<Item = &'a Token>>,
     in_notebook: bool,

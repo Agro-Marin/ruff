@@ -23,11 +23,6 @@ use self::traits::{NotificationHandler, RequestHandler};
 
 use super::{Result, schedule::BackgroundSchedule};
 
-/// Defines the `document_uri` method for implementers of [`Request`], given the request parameter
-/// type.
-///
-/// This would only work if the parameter type has a `text_document` field with a `uri` field
-/// that is of type [`lsp_types::Uri`].
 macro_rules! define_document_uri {
     ($params:ident: &$p:ty) => {
         fn document_uri($params: &$p) -> std::borrow::Cow<'_, lsp_types::Uri> {
@@ -38,12 +33,6 @@ macro_rules! define_document_uri {
 
 use define_document_uri;
 
-/// Processes a request from the client to the server.
-///
-/// The LSP specification requires that each request has exactly one response. Therefore,
-/// it's crucial that all paths in this method call [`Client::respond`] exactly once.
-/// The only exception to this is requests that were cancelled by the client. In this case,
-/// the response was already sent by the [`notification::CancelNotificationHandler`].
 pub(super) fn request(req: server::Request) -> Task {
     let id = req.id.clone();
 
@@ -283,10 +272,6 @@ where
     }))
 }
 
-/// Tries to cast a serialized request from the server into
-/// a parameter type for a specific request handler.
-/// It is *highly* recommended to not override this function in your
-/// implementation.
 fn cast_request<Req>(
     request: server::Request,
 ) -> Result<(
@@ -314,7 +299,6 @@ where
         .with_failure_code(server::ErrorCode::InternalError)
 }
 
-/// Sends back a response to the server, but only if the request wasn't cancelled.
 fn respond<Req>(
     id: &RequestId,
     result: Result<<<Req as RequestHandler>::RequestType as Request>::Result>,
@@ -331,16 +315,12 @@ fn respond<Req>(
     }
 }
 
-/// Sends back an error response to the server using a [`Client`] without showing a warning
-/// to the user.
 fn respond_silent_error(id: RequestId, client: &Client, error: lsp_server::ResponseError) {
     if let Err(err) = client.respond_err(id, error) {
         tracing::error!("Failed to send response: {err}");
     }
 }
 
-/// Tries to cast a serialized request from the server into
-/// a parameter type for a specific request handler.
 fn cast_notification<N>(
     notification: server::Notification,
 ) -> Result<(
@@ -375,7 +355,6 @@ pub(crate) struct Error {
     pub(crate) error: anyhow::Error,
 }
 
-/// A trait to convert result types into the server result type, [`super::Result`].
 trait LSPResult<T> {
     fn with_failure_code(self, code: server::ErrorCode) -> super::Result<T>;
 }

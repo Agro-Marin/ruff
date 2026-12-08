@@ -35,18 +35,11 @@ use crate::types::{
     walk_property_instance_type, walk_typeguard_type, walk_typeis_type,
 };
 
-/// A visitor trait that recurses into nested types.
-///
-/// The trait does not guard against infinite recursion out of the box,
-/// but it makes it easy for implementors of the trait to do so.
-/// See [`any_over_type`] for an example of how to do this.
 pub(crate) trait TypeVisitor<'db> {
     fn program_environment(&self) -> &ProgramEnvironment<'db>;
 
-    /// Should the visitor trigger inference of and visit lazily-inferred type attributes?
     fn should_visit_lazy_type_attributes(&self) -> bool;
 
-    /// Notify the visitor that lazily-inferred type attributes were not visited.
     fn notify_skipped_lazy_type_attributes(&self) {}
 
     fn visit_type(&self, db: &'db dyn Db, ty: Type<'db>);
@@ -141,8 +134,6 @@ pub(crate) trait TypeVisitor<'db> {
         walk_known_instance_type(db, known_instance, self);
     }
 
-    /// Visit an alias used as a value, such as `Box[T]` in `values = [Box[T]]`.
-    /// Its specialization arguments are available without evaluating its lazy `__value__`.
     fn visit_type_alias_object(&self, db: &'db dyn Db, alias: TypeAliasType<'db>) {
         if self.should_visit_lazy_type_attributes() {
             self.visit_type_alias_type(db, alias);
@@ -175,7 +166,6 @@ pub(crate) trait TypeVisitor<'db> {
     }
 }
 
-/// Enumeration of types that may contain other types, such as unions, intersections, and generics.
 #[derive(Debug, Clone, Copy, Hash, PartialEq, Eq, salsa::SalsaValue)]
 pub(super) enum NonAtomicType<'db> {
     Union(UnionType<'db>),
@@ -386,7 +376,6 @@ impl<'db> TypeCollector<'db> {
 
 type CollectedTypes<'db> = SmallSet<Type<'db>, 8>;
 
-/// A set optimized for values that usually contain only a few distinct elements.
 #[derive(Debug)]
 enum SmallSet<T, const INLINE_CAPACITY: usize> {
     Inline(SmallVec<[T; INLINE_CAPACITY]>),
@@ -441,14 +430,10 @@ impl<T, const INLINE_CAPACITY: usize> SmallSet<T, INLINE_CAPACITY> {
     }
 }
 
-/// Whether a type contains a dynamic type matching the requested filter.
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub(super) enum DynamicContent {
-    /// The type was fully inspected and contains no matching dynamic type.
     Absent,
-    /// The type contains a matching dynamic type.
     Present,
-    /// Lazy type information or recursive specialization prevented a complete inspection.
     Indeterminate,
 }
 
@@ -462,11 +447,9 @@ impl DynamicContent {
 pub(super) enum DynamicContentMode {
     All,
     NonAny,
-    /// Inspect type requirements affected by materialization.
     Materialization,
 }
 
-/// Determine whether `ty` contains any dynamic type.
 pub(super) fn dynamic_content<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -475,22 +458,22 @@ pub(super) fn dynamic_content<'db>(
     dynamic_content_impl(db, env, ty, DynamicContentMode::All)
 }
 
-/// Determine whether `ty` contains a dynamic type other than `Any`.
-///
-/// Class-based protocol interfaces can be recursively specialized. An exact recursive cycle adds
-/// no new information, but revisiting the same protocol definition under a different
-/// specialization may expose different members and is therefore indeterminate.
-///
-/// ```python
-/// class Exact[T](Protocol):
-///     next: Exact[T]
-///
-/// class Growing[T](Protocol):
-///     next: Growing[list[T]]
-/// ```
-///
-/// Walking `Exact[int]` can skip its exact back-edge. Walking `Growing[int]` is indeterminate
-/// because each recursive edge creates a new specialization.
+#[doc = " Determine whether `ty` contains a dynamic type other than `Any`."]
+#[doc = ""]
+#[doc = " Class-based protocol interfaces can be recursively specialized. An exact recursive cycle adds"]
+#[doc = " no new information, but revisiting the same protocol definition under a different"]
+#[doc = " specialization may expose different members and is therefore indeterminate."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " class Exact[T](Protocol):"]
+#[doc = "     next: Exact[T]"]
+#[doc = ""]
+#[doc = " class Growing[T](Protocol):"]
+#[doc = "     next: Growing[list[T]]"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Walking `Exact[int]` can skip its exact back-edge. Walking `Growing[int]` is indeterminate"]
+#[doc = " because each recursive edge creates a new specialization."]
 pub(super) fn non_any_dynamic_content<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -667,12 +650,6 @@ pub(super) fn dynamic_content_impl<'db>(
     visitor.content.get()
 }
 
-/// Whether a type may depend on variables from a generic context, including in lazy attributes.
-///
-/// Recursive definitions can keep changing their specialization without introducing any of the
-/// variables we are looking for. After visiting a definition's body, inspect the arguments of a
-/// recursive reference instead of expanding the body again. This can overestimate dependencies
-/// carried in unused recursive arguments, but a recursion cutoff alone is not a dependency.
 pub(super) fn may_contain_typevar_from<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -837,11 +814,6 @@ pub(super) fn may_contain_typevar_from<'db>(
     visitor.found.get()
 }
 
-/// Whether inspecting `ty` can encounter recursive types with changing specializations.
-///
-/// Exact recursive types are safe to inspect once. For protocol methods, conservatively treat
-/// a new specialization of an active protocol definition as potentially growing: their signatures
-/// are not included in the specialization-flow analysis used by [`TypeIdentity`].
 pub(super) fn contains_growing_type<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -942,7 +914,6 @@ pub(super) fn contains_growing_type<'db>(
 enum TypeSearchMode {
     SkipLazyAttributes,
     IncludeLazyAttributes,
-    /// Visit alias arguments without evaluating alias bodies or other lazy attributes.
     IncludeAliasArguments,
 }
 
@@ -956,7 +927,6 @@ impl TypeSearchMode {
     }
 }
 
-/// Shared implementation for type searches.
 fn any_over_type_impl<'db, F, T>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1035,14 +1005,6 @@ where
     visitor.found_matching_type.get()
 }
 
-/// Return `true` if `ty`, or any of the types contained in `ty`, match the closure passed in.
-///
-/// The function guards against infinite recursion
-/// by keeping track of the non-atomic types it has already seen.
-///
-/// The `should_visit_lazy_type_attributes` parameter controls whether deferred type attributes
-/// (value of a type alias, attributes of a class-based protocol, bounds/constraints of a typevar)
-/// are visited or not.
 pub(super) fn any_over_type<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1058,10 +1020,6 @@ pub(super) fn any_over_type<'db>(
     any_over_type_impl(db, env, ty, mode, query)
 }
 
-/// Searches through the arguments of [`Type::TypeAlias`] without evaluating alias bodies or other
-/// lazy attributes.
-/// This also visits arguments that the alias's value does not use.
-/// Shared arguments use the same recursion guard, so their descendants are not visited repeatedly.
 pub(super) fn any_over_type_including_alias_arguments<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1071,11 +1029,6 @@ pub(super) fn any_over_type_including_alias_arguments<'db>(
     any_over_type_impl(db, env, ty, TypeSearchMode::IncludeAliasArguments, query)
 }
 
-/// Searches through type aliases without forcing other lazily inferred type attributes.
-///
-/// Revisiting a recursive alias counts as a match because its specialization can grow on each
-/// visit. Distinct specializations of a nonrecursive alias remain separate, so nested uses such as
-/// `Identity[Identity[int]]` are still considered finite.
 pub(super) fn any_over_type_expanding_aliases<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1118,19 +1071,6 @@ pub(super) fn any_over_type_expanding_aliases<'db>(
     search(db, env, ty, &query, &ActiveRecursionDetector::default())
 }
 
-/// Recurse into a type and calls the passed-in closure on every nested type
-/// encountered, returning the first non-`None` value returned by the closure.
-///
-/// For example, if `ty` is `list[tuple[int, T]]` where `T` is a type variable
-/// and the closure passed in is `|t| matches!(t, Type::TypeVar(_))`, then this
-/// function will return `Some(T)`.
-///
-/// The function guards against infinite recursion
-/// by keeping track of the non-atomic types it has already seen.
-///
-/// The `should_visit_lazy_type_attributes` parameter controls whether deferred type attributes
-/// (value of a type alias, attributes of a class-based protocol, bounds/constraints of a typevar)
-/// are visited or not.
 pub(super) fn find_over_type<'db, T>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,

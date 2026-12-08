@@ -1,5 +1,3 @@
-//! Settings for the `pydocstyle` plugin.
-
 use std::collections::BTreeSet;
 use std::fmt;
 use std::iter::FusedIterator;
@@ -16,11 +14,11 @@ use crate::registry::Rule;
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub enum Convention {
-    /// Use Google-style docstrings.
+    #[doc = " Use Google-style docstrings."]
     Google,
-    /// Use NumPy-style docstrings.
+    #[doc = " Use NumPy-style docstrings."]
     Numpy,
-    /// Use PEP257-style docstrings.
+    #[doc = " Use PEP257-style docstrings."]
     Pep257,
 }
 

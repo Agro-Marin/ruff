@@ -5,33 +5,24 @@ use ruff_db::diagnostic::Diagnostic;
 use ruff_db::files::File;
 use ty_python_core::{Db as PythonCoreDb, ProgramFile};
 
-/// Database giving access to semantic information about a Python program.
 #[salsa::db]
 pub trait Db: PythonCoreDb {
     fn check_file(&self, file: File) -> Vec<Diagnostic>;
 
-    /// Returns the program file for `file`.
     fn program_file(&self, file: File) -> ProgramFile<'_>;
 
-    /// Returns the Python version and its configuration source for `file`.
     fn python_version_with_source(&self, file: File) -> &PythonVersionWithSource;
 
-    /// Resolves the rule selection for a given file.
     fn rule_selection(&self, file: File) -> &RuleSelection;
 
     fn lint_registry(&self) -> &LintRegistry;
 
     fn analysis_settings(&self, file: File) -> &AnalysisSettings;
 
-    /// Returns the package manager's dependency information for this file.
     fn dependency_metadata(&self, file: File) -> Option<&DependencyMetadata>;
 
-    /// Whether ty is running with logging verbosity INFO or higher (`-v` or more).
     fn verbose(&self) -> bool;
 
-    /// Returns `true` if `file` is open in the editor.
-    ///
-    /// Expected types for string-literal completions are only collected for open files.
     fn is_open_file(&self, file: File) -> bool;
 
     fn dyn_clone(&self) -> Box<dyn Db>;
@@ -108,24 +99,16 @@ pub(crate) mod tests {
             ProgramEnvironment::from_program(self.program())
         }
 
-        /// Marks `file` as open in the editor.
-        ///
-        /// This is untracked state: open a file before running any queries.
         pub(crate) fn open_file(&mut self, file: File) {
             self.open_files.insert(file);
         }
 
-        /// Takes the salsa events.
         pub(crate) fn take_salsa_events(&mut self) -> Vec<salsa::Event> {
             let mut events = self.events.lock().unwrap();
 
             std::mem::take(&mut *events)
         }
 
-        /// Clears the salsa events.
-        ///
-        /// ## Panics
-        /// If there are any pending salsa snapshots.
         pub(crate) fn clear_salsa_events(&mut self) {
             self.take_salsa_events();
         }
@@ -224,15 +207,10 @@ pub(crate) mod tests {
     impl salsa::Database for TestDb {}
 
     pub(crate) struct TestDbBuilder<'a> {
-        /// Target Python version
         python_version: PythonVersion,
-        /// Target Python platform
         python_platform: PythonPlatform,
-        /// Roots containing first-party modules.
         src_roots: Vec<SystemPathBuf>,
-        /// Path and content pairs for files that should be present
         files: Vec<(&'a str, &'a str)>,
-        /// Whether module resolution should include packages from the synthetic virtual environment.
         third_party_packages: bool,
         rule_selection: Option<RuleSelection>,
     }
@@ -278,10 +256,6 @@ pub(crate) mod tests {
             self
         }
 
-        /// Makes packages installed in the synthetic virtual environment available for imports.
-        ///
-        /// Files under `/.venv/lib/python3.13/site-packages` are treated as third-party modules,
-        /// mirroring the import roots discovered from a project's configured Python environment.
         pub(crate) fn with_third_party_packages(mut self) -> Self {
             self.third_party_packages = true;
             self

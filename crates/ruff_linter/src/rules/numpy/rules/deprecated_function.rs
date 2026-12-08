@@ -8,29 +8,29 @@ use crate::codes::Category;
 use crate::importer::ImportRequest;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for uses of deprecated NumPy functions.
-///
-/// ## Why is this bad?
-/// When NumPy functions are deprecated, they are usually replaced with
-/// newer, more efficient versions, or with functions that are more
-/// consistent with the rest of the NumPy API.
-///
-/// Prefer newer APIs over deprecated ones.
-///
-/// ## Example
-/// ```python
-/// import numpy as np
-///
-/// np.alltrue([True, False])
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import numpy as np
-///
-/// np.all([True, False])
-/// ```
+#[doc = r#"## What it does
+Checks for uses of deprecated NumPy functions.
+
+## Why is this bad?
+When NumPy functions are deprecated, they are usually replaced with
+newer, more efficient versions, or with functions that are more
+consistent with the rest of the NumPy API.
+
+Prefer newer APIs over deprecated ones.
+
+## Example
+```python
+import numpy as np
+
+np.alltrue([True, False])
+```
+
+Use instead:
+```python
+import numpy as np
+
+np.all([True, False])
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.276", category = Category::Suspicious)]
 pub(crate) struct NumpyDeprecatedFunction {
@@ -56,7 +56,6 @@ impl Violation for NumpyDeprecatedFunction {
     }
 }
 
-/// NPY003
 pub(crate) fn deprecated_function(checker: &Checker, expr: &Expr) {
     if !checker.semantic().seen_module(Modules::NUMPY) {
         return;

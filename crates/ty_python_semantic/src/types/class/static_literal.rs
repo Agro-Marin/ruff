@@ -65,7 +65,6 @@ use ty_python_core::{
     semantic_index, use_def_map,
 };
 
-/// Class-header facts used to decide whether the class can synthesize members.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, salsa::SalsaValue, get_size2::GetSize)]
 pub struct StaticClassHeader<'db> {
     pub(crate) known: Option<KnownClass>,
@@ -74,14 +73,8 @@ pub struct StaticClassHeader<'db> {
     pub(crate) has_explicit_metaclass: bool,
 }
 
-/// Representation of a class definition statement in the AST: either a non-generic class, or a
-/// generic class that has not been specialized.
-///
-/// This does not in itself represent a type, but can be transformed into a [`ClassType`] that
-/// does. (For generic classes, this requires specializing its generic context.)
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 pub struct StaticClassLiteral<'db> {
-    /// Name of the class at definition
     #[returns(ref)]
     pub(crate) name: Name,
 
@@ -91,7 +84,6 @@ pub struct StaticClassLiteral<'db> {
     #[returns(copy)]
     pub(crate) header: StaticClassHeader<'db>,
 
-    /// If this class is deprecated, this holds the deprecation message.
     #[returns(copy)]
     pub(crate) deprecated: Option<DeprecatedInstance<'db>>,
 
@@ -101,41 +93,25 @@ pub struct StaticClassLiteral<'db> {
     #[returns(copy)]
     pub(crate) dataclass_transformer_params: Option<DataclassTransformerParams<'db>>,
 
-    /// Whether this class is decorated with `@functools.total_ordering`
     #[returns(copy)]
     pub(crate) total_ordering: bool,
 
-    /// Whether this class has any decorators.
     #[returns(copy)]
     pub(crate) has_decorators: bool,
 
-    /// Whether this class has PEP 695 type parameters.
     #[returns(copy)]
     pub(crate) has_type_params: bool,
 }
 
 impl get_size2::GetSize for StaticClassLiteral<'_> {}
 
-/// The result of [`StaticClassLiteral::inherited_frozen_dataclass_dispatch`].
-///
-/// See that method for details on how generated frozen-dataclass methods handle fields and
-/// non-fields on subclass instances.
 #[derive(Clone, Copy)]
 pub(crate) enum FrozenDataclassDispatch<'db> {
-    /// A reachable frozen dataclass rejects assignment to or deletion of one of its fields.
     FrozenField,
-    /// Every reachable frozen method delegates, with lookup resuming after this base.
     Delegate(StaticClassLiteral<'db>),
 }
 
 impl<'db> FrozenDataclassDispatch<'db> {
-    /// Returns the receiver for the next step of assignment or deletion validation.
-    ///
-    /// Validation stays on `object_ty` for a frozen field because the generated method rejects the
-    /// mutation. For a non-field, the generated method calls `super(frozen_base, object_ty)`, so
-    /// lookup must resume after the last frozen base. For example, assigning `Child().y` for
-    /// `class Child(Frozen, Later)` uses `super(Frozen, child)` when `y` is not a field of `Frozen`;
-    /// this preserves a later `__setattr__` or a descriptor for `y`.
     pub(crate) fn receiver(
         self,
         db: &'db dyn Db,
@@ -155,7 +131,6 @@ impl<'db> FrozenDataclassDispatch<'db> {
     }
 }
 
-/// A method synthesized for a frozen dataclass.
 #[derive(Clone, Copy)]
 enum FrozenDataclassMethod {
     SetAttr,
@@ -163,7 +138,6 @@ enum FrozenDataclassMethod {
 }
 
 impl FrozenDataclassMethod {
-    /// Returns the frozen-dataclass method for `name`, if it is `__setattr__` or `__delattr__`.
     fn from_name(name: &str) -> Option<Self> {
         match name {
             "__setattr__" => Some(Self::SetAttr),
@@ -172,7 +146,6 @@ impl FrozenDataclassMethod {
         }
     }
 
-    /// Returns the corresponding Python special-method name.
     const fn name(self) -> &'static str {
         match self {
             Self::SetAttr => "__setattr__",
@@ -181,27 +154,23 @@ impl FrozenDataclassMethod {
     }
 }
 
-/// Fields protected by reachable frozen-dataclass methods.
 struct InheritedFrozenDataclassFields<'db> {
     names: Box<[Name]>,
-    /// The final frozen dataclass whose generated method participates in dispatch.
-    ///
-    /// For a non-field, mutation validation resumes after this class in the MRO.
     last_frozen_base: StaticClassLiteral<'db>,
 }
 
-/// Annotated fields and class-variable declarations collected from one class body.
-///
-/// Class variables are not constructor parameters, but they can mask inherited dataclass fields:
-///
-/// ```python
-/// @dataclass
-/// class Child(Base):
-///     value: ClassVar[int]
-///     required: int
-/// ```
-///
-/// Here, `required` is a constructor field and `value` masks an inherited `Base.value` field.
+#[doc = " Annotated fields and class-variable declarations collected from one class body."]
+#[doc = ""]
+#[doc = " Class variables are not constructor parameters, but they can mask inherited dataclass fields:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " @dataclass"]
+#[doc = " class Child(Base):"]
+#[doc = "     value: ClassVar[int]"]
+#[doc = "     required: int"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Here, `required` is a constructor field and `value` masks an inherited `Base.value` field."]
 #[derive(Debug, Default, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 struct OwnClassFields<'db> {
     fields: FxIndexMap<Name, Field<'db>>,
@@ -226,7 +195,6 @@ impl<'db> StaticClassLiteral<'db> {
         self.header(db).has_explicit_metaclass
     }
 
-    /// Return `true` if this class represents `known_class`
     pub(crate) fn is_known(self, db: &'db dyn Db, known_class: KnownClass) -> bool {
         self.known(db) == Some(known_class)
     }
@@ -235,11 +203,6 @@ impl<'db> StaticClassLiteral<'db> {
         self.is_known(db, KnownClass::Tuple)
     }
 
-    /// Returns `true` if this class inherits from a functional namedtuple
-    /// (`DynamicNamedTupleLiteral`) that has unknown fields.
-    ///
-    /// When the base namedtuple's fields were determined dynamically (e.g., from a variable),
-    /// we can't synthesize precise method signatures and should fall back to `NamedTupleFallback`.
     fn namedtuple_base_has_unknown_fields(self, db: &'db dyn Db) -> bool {
         self.explicit_bases(db).iter().any(|base| match base {
             Type::ClassLiteral(ClassLiteral::DynamicNamedTuple(namedtuple)) => {
@@ -249,18 +212,11 @@ impl<'db> StaticClassLiteral<'db> {
         })
     }
 
-    /// Returns `true` if this class is a dataclass-like class.
-    ///
-    /// This covers `@dataclass`-decorated classes, as well as classes created via
-    /// `dataclass_transform` (function-based, metaclass-based, and base-class-based).
-    /// This specifically excludes Pydantic models, even though their metaclass also uses
-    /// `dataclass_transform`.
     pub(crate) fn is_dataclass_like(self, db: &'db dyn Db) -> bool {
         CodeGeneratorKind::from_class(db, ClassLiteral::Static(self))
             .is_some_and(CodeGeneratorKind::is_dataclass_like)
     }
 
-    /// Returns `true` if this class is decorated with `@dataclass(order=True)`.
     pub(crate) fn is_ordered_dataclass(self, db: &'db dyn Db) -> bool {
         self.find_dataclass_decorator_position(db).is_some()
             && self
@@ -268,7 +224,6 @@ impl<'db> StaticClassLiteral<'db> {
                 .is_some_and(|params| params.flags(db).contains(DataclassFlags::ORDER))
     }
 
-    /// Returns a new [`StaticClassLiteral`] with the given dataclass params, preserving all other fields.
     pub(crate) fn with_dataclass_params(
         self,
         db: &'db dyn Db,
@@ -291,9 +246,6 @@ impl<'db> StaticClassLiteral<'db> {
         )
     }
 
-    /// Returns `true` if this class defines any ordering method (`__lt__`, `__le__`, `__gt__`,
-    /// `__ge__`) in its own body (not inherited). Used by `@total_ordering` to determine if
-    /// synthesis is valid.
     #[salsa::tracked(returns(copy))]
     pub(crate) fn has_own_ordering_method(self, db: &'db dyn Db) -> bool {
         let body_scope = self.body_scope(db);
@@ -310,8 +262,6 @@ impl<'db> StaticClassLiteral<'db> {
             .all(|method| !class_member(db, body_scope, method).is_undefined())
     }
 
-    /// Returns `true` if any class in this class's MRO (excluding `object`) defines an ordering
-    /// method (`__lt__`, `__le__`, `__gt__`, `__ge__`). Used by `@total_ordering` validation.
     pub(crate) fn has_ordering_method_in_mro(
         self,
         db: &'db dyn Db,
@@ -321,12 +271,6 @@ impl<'db> StaticClassLiteral<'db> {
             .is_some()
     }
 
-    /// Returns the type of the ordering method used by `@total_ordering`, if any.
-    ///
-    /// Following `functools.total_ordering` precedence, we prefer `__lt__` > `__le__` > `__gt__` >
-    /// `__ge__`, regardless of whether the method is defined locally or inherited.
-    ///
-    /// Direct scope lookups avoid recursively synthesizing the same ordering method.
     fn total_ordering_root_method(
         self,
         db: &'db dyn Db,
@@ -387,17 +331,10 @@ impl<'db> StaticClassLiteral<'db> {
         self.inherited_legacy_generic_context(db)
     }
 
-    /// Returns `true` if the class has a PEP 695 type parameter list, including an empty list
-    /// recovered from invalid syntax such as `class C[]: ...`.
     pub(crate) fn has_pep_695_type_params(self, db: &'db dyn Db) -> bool {
         self.has_type_params(db)
     }
 
-    /// Returns the generic context declared by the class's PEP 695 type parameter list.
-    ///
-    /// Returns `None` if there is no parameter list or it has no type variables, such as an empty
-    /// list recovered from invalid syntax. Use [`Self::has_pep_695_type_params`] to check whether
-    /// the list is present regardless of its contents.
     pub(crate) fn pep695_generic_context(self, db: &'db dyn Db) -> Option<GenericContext<'db>> {
         if !self.has_pep_695_type_params(db) {
             return None;
@@ -423,8 +360,6 @@ impl<'db> StaticClassLiteral<'db> {
         })
     }
 
-    /// Returns `true` if the class has a subscripted `Generic` or `Protocol` base, including an
-    /// empty subscription such as `Generic[()]`.
     pub(crate) fn has_explicit_legacy_generic_base(self, db: &'db dyn Db) -> bool {
         self.explicit_bases(db).iter().any(|base| {
             matches!(
@@ -437,11 +372,6 @@ impl<'db> StaticClassLiteral<'db> {
         })
     }
 
-    /// Returns the generic context from the first subscripted `Generic` or `Protocol` base.
-    ///
-    /// Returns `None` if no such base exists or the first such base introduces no type variables,
-    /// as with `Generic[()]`. Use [`Self::has_explicit_legacy_generic_base`] to check whether such
-    /// a base is present regardless of its contents.
     pub(crate) fn legacy_generic_context(self, db: &'db dyn Db) -> Option<GenericContext<'db>> {
         for base in self.explicit_bases(db) {
             if let Type::KnownInstance(
@@ -455,10 +385,6 @@ impl<'db> StaticClassLiteral<'db> {
         None
     }
 
-    /// Returns the generic context that the class inherits from its base classes.
-    ///
-    /// Returns `None` if no base class contributes type variables bound to this class. This
-    /// includes classes with no explicit bases or only fully specialized bases such as `Base[int]`.
     pub(crate) fn inherited_legacy_generic_context(
         self,
         db: &'db dyn Db,
@@ -489,8 +415,6 @@ impl<'db> StaticClassLiteral<'db> {
         inherited_legacy_generic_context_inner(db, self)
     }
 
-    /// Iterate through the decorators on this class, returning the span of the first one
-    /// that matches the given predicate.
     fn find_decorator_span(
         self,
         db: &'db dyn Db,
@@ -514,8 +438,6 @@ impl<'db> StaticClassLiteral<'db> {
             .map(|decorator| Span::from(file).with_range(decorator.range))
     }
 
-    /// Iterate through the decorators on this class, returning the span of the first one
-    /// that matches the given [`KnownFunction`].
     pub(crate) fn find_known_decorator_span(
         self,
         db: &'db dyn Db,
@@ -527,9 +449,6 @@ impl<'db> StaticClassLiteral<'db> {
         })
     }
 
-    /// Returns all of the typevars that are referenced in this class's base class list.
-    /// (This is used to ensure that classes do not reference typevars from enclosing
-    /// generic contexts.)
     pub(crate) fn typevars_referenced_in_bases(
         self,
         db: &'db dyn Db,
@@ -580,7 +499,6 @@ impl<'db> StaticClassLiteral<'db> {
         visitor.typevars.into_inner()
     }
 
-    /// Returns the generic context that should be inherited by any constructor methods of this class.
     fn inherited_generic_context(self, db: &'db dyn Db) -> Option<GenericContext<'db>> {
         self.generic_context(db)
     }
@@ -597,11 +515,6 @@ impl<'db> StaticClassLiteral<'db> {
         self.body_scope(db).program_file(db)
     }
 
-    /// Return the original [`ast::StmtClassDef`] node associated with this class
-    ///
-    /// ## Note
-    /// Only call this function from queries in the same file or your
-    /// query depends on the AST of another file (bad!).
     fn node<'ast>(self, db: &'db dyn Db, module: &'ast ParsedModuleRef) -> &'ast ast::StmtClassDef {
         self.body_scope(db).node(db).expect_class().node(module)
     }
@@ -651,44 +564,24 @@ impl<'db> StaticClassLiteral<'db> {
         })
     }
 
-    /// Returns the default specialization of this class. For non-generic classes, the class is
-    /// returned unchanged. For a non-specialized generic class, we return a generic alias that
-    /// applies the default specialization to the class's typevars.
     pub(crate) fn default_specialization(self, db: &'db dyn Db) -> ClassType<'db> {
         self.apply_specialization(db, |generic_context| {
             generic_context.default_specialization(db, self.known(db))
         })
     }
 
-    /// Returns the unknown specialization of this class. For non-generic classes, the class is
-    /// returned unchanged. For a non-specialized generic class, we return a generic alias that
-    /// maps each of the class's typevars to `Unknown`.
     pub(crate) fn unknown_specialization(self, db: &'db dyn Db) -> ClassType<'db> {
         self.apply_specialization(db, |generic_context| {
             generic_context.unknown_specialization(db, self.known(db))
         })
     }
 
-    /// Returns a specialization of this class where each typevar is mapped to itself.
     pub(crate) fn identity_specialization(self, db: &'db dyn Db) -> ClassType<'db> {
         self.apply_specialization(db, |generic_context| {
             generic_context.identity_specialization(db)
         })
     }
 
-    /// Return an iterator over the inferred types of this class's *explicit* bases.
-    ///
-    /// Note that any class (except for `object`) that has no explicit
-    /// bases will implicitly inherit from `object` at runtime. Nonetheless,
-    /// this method does *not* include `object` in the bases it iterates over.
-    ///
-    /// ## Why is this a salsa query?
-    ///
-    /// This is a salsa query to short-circuit the invalidation
-    /// when the class's AST node changes.
-    ///
-    /// Were this not a salsa query, then the calling query
-    /// would depend on the class's AST and rerun for every change in that file.
     pub(crate) fn explicit_bases(self, db: &'db dyn Db) -> &'db [Type<'db>] {
         #[salsa::tracked(returns(deref), cycle_initial=explicit_bases_cycle_initial, cycle_fn=explicit_bases_cycle_fn, heap_size=ruff_memory_usage::heap_size)]
         fn explicit_bases_inner<'db>(
@@ -719,7 +612,6 @@ impl<'db> StaticClassLiteral<'db> {
         explicit_bases_inner(db, self)
     }
 
-    /// Return `Some()` if this class is known to be a [`DisjointBase`], or `None` if it is not.
     pub(super) fn as_disjoint_base(self, db: &'db dyn Db) -> Option<DisjointBase<'db>> {
         if self
             .known_function_decorators(db)
@@ -737,7 +629,6 @@ impl<'db> StaticClassLiteral<'db> {
         }
     }
 
-    /// Base types for class metadata lookup, where the tuple's field types are irrelevant.
     fn class_metadata_base_types(
         self,
         db: &'db dyn Db,
@@ -752,7 +643,6 @@ impl<'db> StaticClassLiteral<'db> {
         })
     }
 
-    /// Iterate over the explicit bases that contribute to metaclass selection.
     fn metaclass_bases(
         self,
         db: &'db dyn Db,
@@ -765,13 +655,6 @@ impl<'db> StaticClassLiteral<'db> {
             .filter(|base| matches!(base, ClassBase::Class(_) | ClassBase::Protocol))
     }
 
-    /// Determine if this class is a protocol.
-    ///
-    /// This method relies on the accuracy of the [`KnownClass::is_protocol`] method,
-    /// which hardcodes knowledge about certain special-cased classes. See the docs on
-    /// that method for why we do this rather than relying on generalised logic for all
-    /// classes, including the special-cased ones that are included in the [`KnownClass`]
-    /// enum.
     pub(crate) fn is_protocol(self, db: &'db dyn Db) -> bool {
         self.known(db)
             .map(KnownClass::is_protocol)
@@ -786,7 +669,6 @@ impl<'db> StaticClassLiteral<'db> {
             })
     }
 
-    /// Return the types of the decorators on this class
     fn decorators(self, db: &'db dyn Db) -> &'db [Type<'db>] {
         if !self.has_decorators(db) {
             return &[];
@@ -829,8 +711,6 @@ impl<'db> StaticClassLiteral<'db> {
             .filter_map(|decorator| decorator.known(db))
     }
 
-    /// Iterate through the decorators on this class, returning the index of the first one
-    /// that is either `@dataclass` or `@dataclass(...)`.
     pub(crate) fn find_dataclass_decorator_position(self, db: &'db dyn Db) -> Option<usize> {
         let program_file = self.program_file(db);
         let python_file = program_file.python_file(db);
@@ -851,22 +731,12 @@ impl<'db> StaticClassLiteral<'db> {
         })
     }
 
-    /// Is this class final?
     pub(crate) fn is_final(self, db: &'db dyn Db) -> bool {
         self.known_function_decorators(db)
             .contains(&KnownFunction::Final)
             || enum_metadata(db, ClassLiteral::Static(self)).is_some()
     }
 
-    /// Return this class's ancestors in [method resolution order] ("MRO"), excluding the class itself.
-    /// If the MRO is unresolvable, return an error indicating why the class's MRO
-    /// cannot be accurately determined. The error returned contains a fallback MRO
-    /// that will be used instead for the purposes of type inference.
-    ///
-    /// The MRO is the tuple of classes that can be retrieved as the `__mro__`
-    /// attribute on a class at runtime.
-    ///
-    /// [method resolution order]: https://docs.python.org/3/glossary.html#term-method-resolution-order
     pub(in crate::types) fn try_mro_ancestors(
         self,
         db: &'db dyn Db,
@@ -882,7 +752,6 @@ impl<'db> StaticClassLiteral<'db> {
         .map_err(Box::as_ref)
     }
 
-    /// Resolve ancestors in MRO order without specializing a synthetic tuple base with its fields.
     fn try_class_metadata_ancestors(
         self,
         db: &'db dyn Db,
@@ -913,7 +782,6 @@ impl<'db> StaticClassLiteral<'db> {
             .map_err(Box::as_ref)
     }
 
-    /// Return the dataclass transform an ordinary class inherits from its bases.
     pub(super) fn dataclass_transformer_from_bases(
         self,
         db: &'db dyn Db,
@@ -953,14 +821,6 @@ impl<'db> StaticClassLiteral<'db> {
         Mro::ancestors_of_static_class(db, self, None, self.explicit_bases(db)).map_err(Box::new)
     }
 
-    /// Iterate over the [method resolution order] ("MRO") of the class.
-    ///
-    /// If the MRO could not be accurately resolved, this method falls back to iterating
-    /// over an MRO that has the class directly inheriting from `Unknown`. Use
-    /// [`StaticClassLiteral::try_mro_ancestors`] if you need to distinguish between the success and failure
-    /// cases rather than simply iterating over the inferred resolution order for the class.
-    ///
-    /// [method resolution order]: https://docs.python.org/3/glossary.html#term-method-resolution-order
     pub(crate) fn iter_mro(
         self,
         db: &'db dyn Db,
@@ -969,7 +829,6 @@ impl<'db> StaticClassLiteral<'db> {
         MroIterator::new(db, ClassLiteral::Static(self), specialization)
     }
 
-    /// Return `true` if `other` is present in this class's MRO.
     pub(super) fn is_subclass_of(
         self,
         db: &'db dyn Db,
@@ -980,19 +839,19 @@ impl<'db> StaticClassLiteral<'db> {
             .contains(&ClassBase::Class(other))
     }
 
-    /// Return whether this class defines its own non-default `__getattribute__`.
-    ///
-    /// An explicit metaclass can install the method even when the class body does not define it:
-    ///
-    /// ```python
-    /// def interceptor(self, name): ...
-    ///
-    /// class Meta(type):
-    ///     def __init__(cls, *args):
-    ///         cls.__getattribute__ = interceptor
-    ///
-    /// class Example(metaclass=Meta): ...
-    /// ```
+    #[doc = " Return whether this class defines its own non-default `__getattribute__`."]
+    #[doc = ""]
+    #[doc = " An explicit metaclass can install the method even when the class body does not define it:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def interceptor(self, name): ..."]
+    #[doc = ""]
+    #[doc = " class Meta(type):"]
+    #[doc = "     def __init__(cls, *args):"]
+    #[doc = "         cls.__getattribute__ = interceptor"]
+    #[doc = ""]
+    #[doc = " class Example(metaclass=Meta): ..."]
+    #[doc = " ```"]
     fn has_own_custom_getattribute(self, db: &'db dyn Db) -> bool {
         if matches!(self.known(db), Some(KnownClass::Object | KnownClass::Type)) {
             return false;
@@ -1024,7 +883,6 @@ impl<'db> StaticClassLiteral<'db> {
         })
     }
 
-    /// Return the properties shared by all instances of this class.
     pub(super) fn instance_flags(self, db: &'db dyn Db) -> ClassInstanceFlags {
         #[salsa::tracked(
             returns(copy),
@@ -1078,15 +936,12 @@ impl<'db> StaticClassLiteral<'db> {
         flags
     }
 
-    /// Return the module defining the `TypedDict` base of this class.
     #[salsa::tracked(returns(copy), cycle_initial=|_, _, _| None, heap_size=ruff_memory_usage::heap_size)]
     pub(crate) fn typed_dict_module(self, db: &'db dyn Db) -> Option<TypingModule> {
         self.iter_mro(db, None)
             .find_map(ClassBase::typed_dict_module)
     }
 
-    /// Return `true` if this class constitutes a typed dict specification (inherits from
-    /// `typing.TypedDict` or `typing_extensions.TypedDict`, either directly or indirectly).
     pub fn is_typed_dict(self, db: &'db dyn Db) -> bool {
         if let Some(known) = self.known(db) {
             return known.is_typed_dict_subclass();
@@ -1098,9 +953,6 @@ impl<'db> StaticClassLiteral<'db> {
                 .contains(ClassInstanceFlags::TYPED_DICT)
     }
 
-    /// Return `true` if this class is, or inherits from, a `NamedTuple` (inherits from
-    /// `typing.NamedTuple`, either directly or indirectly, including functional forms like
-    /// `NamedTuple("X", ...)`).
     pub(crate) fn has_named_tuple_class_in_mro(self, db: &'db dyn Db) -> bool {
         self.iter_mro(db, None)
             .filter_map(ClassBase::into_class)
@@ -1115,7 +967,6 @@ impl<'db> StaticClassLiteral<'db> {
             })
     }
 
-    /// Compute `TypedDict` parameters dynamically based on MRO detection and AST parsing.
     fn typed_dict_params(self, db: &'db dyn Db) -> Option<TypedDictParams> {
         if !self.is_typed_dict(db) {
             return None;
@@ -1126,8 +977,6 @@ impl<'db> StaticClassLiteral<'db> {
         Some(typed_dict_params_from_class_def(class_stmt))
     }
 
-    /// Returns dataclass params for this class, sourced from both dataclass params and dataclass
-    /// transform params
     fn merged_dataclass_params(
         self,
         db: &'db dyn Db,
@@ -1170,11 +1019,6 @@ impl<'db> StaticClassLiteral<'db> {
         (dataclass_params, transformer_params)
     }
 
-    /// Returns the effective frozen status of this class if it's a dataclass-like class.
-    ///
-    /// Returns `Some(true)` for a frozen dataclass-like class, `Some(false)` for a non-frozen one,
-    /// and `None` if the class is not a dataclass-like class, or if the dataclass is neither frozen
-    /// nor non-frozen.
     pub(crate) fn is_frozen_dataclass(self, db: &'db dyn Db) -> Option<bool> {
         if self.is_neutral_dataclass(db) {
             return None;
@@ -1189,8 +1033,6 @@ impl<'db> StaticClassLiteral<'db> {
         }
     }
 
-    /// Whether dataclass-transform inheritance permits both frozen and non-frozen children.
-    /// Unlike an ordinary non-dataclass, this class explicitly imposes neither frozen status.
     pub(crate) fn is_neutral_dataclass(self, db: &'db dyn Db) -> bool {
         self.dataclass_transformer_params(db).is_some()
             || self
@@ -1198,8 +1040,6 @@ impl<'db> StaticClassLiteral<'db> {
                 .is_ok_and(|(_, info)| info.is_some_and(|i| i.from_explicit_metaclass))
     }
 
-    /// Checks if the given dataclass parameter flag is set for this class.
-    /// This checks both the `dataclass_params` and `transformer_params`.
     pub(crate) fn has_dataclass_param(
         self,
         db: &'db dyn Db,
@@ -1211,11 +1051,6 @@ impl<'db> StaticClassLiteral<'db> {
             || transformer_params.is_some_and(|params| params.flags(db).contains(param))
     }
 
-    /// Returns the nearest `@dataclass_transform` parameters for this class or its MRO.
-    ///
-    /// This is used for metaclass-based transforms because `__dataclass_transform__` is inherited,
-    /// so a metaclass subclass should preserve the transform metadata of its decorated base class
-    /// unless it provides its own.
     fn inherited_dataclass_transformer_params(
         self,
         db: &'db dyn Db,
@@ -1232,11 +1067,6 @@ impl<'db> StaticClassLiteral<'db> {
         })
     }
 
-    /// Return the explicit `metaclass` of this class, if one is defined.
-    ///
-    /// ## Note
-    /// Only call this function from queries in the same file or your
-    /// query depends on the AST of another file (bad!).
     fn explicit_metaclass(self, db: &'db dyn Db, module: &ParsedModuleRef) -> Option<Type<'db>> {
         let class_stmt = self.node(db, module);
         let metaclass_node = &class_stmt
@@ -1254,7 +1084,6 @@ impl<'db> StaticClassLiteral<'db> {
         ))
     }
 
-    /// Return the metaclass of this class, or `type[Unknown]` if the metaclass cannot be inferred.
     pub(crate) fn metaclass(self, db: &'db dyn Db) -> Type<'db> {
         let env = ProgramEnvironment::from_scope(self.body_scope(db));
         self.inferred_metaclass(db).to_type(db, &env)
@@ -1272,7 +1101,6 @@ impl<'db> StaticClassLiteral<'db> {
             })
     }
 
-    /// Return the selected metaclass or protocol fallback, or an error if it cannot be inferred.
     pub(in crate::types) fn try_metaclass(
         self,
         db: &'db dyn Db,
@@ -1447,11 +1275,6 @@ impl<'db> StaticClassLiteral<'db> {
         try_metaclass_inner(db, self)
     }
 
-    /// Returns the class member of this class named `name`.
-    ///
-    /// The member resolves to a member on the class itself or any of its proper superclasses.
-    ///
-    /// TODO: Should this be made private...?
     pub(super) fn class_member(
         self,
         db: &'db dyn Db,
@@ -1559,12 +1382,6 @@ impl<'db> StaticClassLiteral<'db> {
         member
     }
 
-    /// Returns the inferred type of the class member named `name`. Only bound members
-    /// or those marked as `ClassVars` are considered.
-    ///
-    /// Returns [`Place::Undefined`] if `name` cannot be found in this class's scope
-    /// directly. Use [`StaticClassLiteral::class_member`] if you require a method that will
-    /// traverse through the MRO until it finds the member.
     pub(super) fn own_class_member(
         self,
         db: &'db dyn Db,
@@ -1729,8 +1546,6 @@ impl<'db> StaticClassLiteral<'db> {
         member
     }
 
-    /// A missing `__hash__` defaults to `None` on paths where the class body binds `__eq__`.
-    /// Named tuples install their methods after class creation.
     fn implicit_hash(
         self,
         db: &'db dyn Db,
@@ -1755,8 +1570,6 @@ impl<'db> StaticClassLiteral<'db> {
         ))
     }
 
-    /// Returns a definitely synthesized class member, such as a dataclass's `__init__`,
-    /// a named tuple's `__new__`, or the implicit `__hash__ = None`.
     pub(crate) fn own_synthesized_member(
         self,
         db: &'db dyn Db,
@@ -2253,13 +2066,6 @@ impl<'db> StaticClassLiteral<'db> {
         }
     }
 
-    /// Synthesize a `__setattr__` or `__delattr__` view for an ordinary subclass of a frozen
-    /// dataclass.
-    ///
-    /// CPython's generated frozen-dataclass `__setattr__` and `__delattr__` reject all assignments
-    /// and deletions on exact instances of the frozen dataclass, but on subclass instances they
-    /// only reject assignments and deletions of that dataclass's fields before delegating to the
-    /// next method in the MRO.
     fn own_frozen_dataclass_subclass_method(
         self,
         db: &'db dyn Db,
@@ -2313,16 +2119,6 @@ impl<'db> StaticClassLiteral<'db> {
         )))
     }
 
-    /// Determines how an inherited generated frozen-dataclass `method` handles `name`.
-    ///
-    /// CPython's generated `__setattr__` and `__delattr__` reject every mutation when called on an
-    /// instance of the exact frozen class. On an ordinary subclass instance, they reject only
-    /// dataclass fields and delegate other names with `super(frozen_class, instance)`.
-    ///
-    /// If multiple frozen dataclasses are reachable before an explicit implementation of
-    /// `method`, a non-field delegates past each generated method.
-    /// [`FrozenDataclassDispatch::Delegate`] stores the last frozen base so the caller can perform
-    /// the equivalent lookup once, after all of them.
     pub(crate) fn inherited_frozen_dataclass_dispatch(
         self,
         db: &'db dyn Db,
@@ -2354,7 +2150,6 @@ impl<'db> StaticClassLiteral<'db> {
         }
     }
 
-    /// Returns the inherited fields whose generated `__setattr__` or `__delattr__` still applies.
     fn inherited_non_slotted_frozen_dataclass_fields(
         self,
         db: &'db dyn Db,
@@ -2417,11 +2212,6 @@ impl<'db> StaticClassLiteral<'db> {
         })
     }
 
-    /// Member lookup for classes that inherit from `typing.TypedDict`.
-    ///
-    /// This is implemented as a separate method because the item definitions on a `TypedDict`-based
-    /// class are *not* accessible as class members. Instead, this mostly defers to `TypedDictFallback`,
-    /// unless `name` corresponds to one of the specialized synthetic members like `__getitem__`.
     pub(crate) fn typed_dict_member(
         self,
         db: &'db dyn Db,
@@ -2441,9 +2231,6 @@ impl<'db> StaticClassLiteral<'db> {
         }
     }
 
-    /// Returns a list of all annotated attributes defined in this class, or any of its superclasses.
-    ///
-    /// See [`StaticClassLiteral::own_fields`] for more details.
     pub(crate) fn fields(
         self,
         db: &'db dyn Db,
@@ -2607,26 +2394,26 @@ impl<'db> StaticClassLiteral<'db> {
         }
     }
 
-    /// Returns a map of all annotated attributes defined in the body of this class.
-    /// This extends the `__annotations__` attribute at runtime by also including default values
-    /// and computed field properties.
-    ///
-    /// For a class body like
-    /// ```py
-    /// @dataclass(kw_only=True)
-    /// class C:
-    ///     x: int
-    ///     y: str = "hello"
-    ///     z: float = field(kw_only=False, default=1.0)
-    /// ```
-    /// we return a map `{"x": Field, "y": Field, "z": Field}` in class-body declaration order,
-    /// where each `Field` contains the annotated type, default value (if any), and field
-    /// properties.
-    ///
-    /// **Important**: The returned `Field` objects represent our full understanding of the fields,
-    /// including properties inherited from class-level dataclass parameters (like `kw_only=True`)
-    /// and dataclass-transform parameters (like `kw_only_default=True`). They do not represent
-    /// only what is explicitly specified in each field definition.
+    #[doc = " Returns a map of all annotated attributes defined in the body of this class."]
+    #[doc = " This extends the `__annotations__` attribute at runtime by also including default values"]
+    #[doc = " and computed field properties."]
+    #[doc = ""]
+    #[doc = " For a class body like"]
+    #[doc = " ```py"]
+    #[doc = " @dataclass(kw_only=True)"]
+    #[doc = " class C:"]
+    #[doc = "     x: int"]
+    #[doc = "     y: str = \"hello\""]
+    #[doc = "     z: float = field(kw_only=False, default=1.0)"]
+    #[doc = " ```"]
+    #[doc = " we return a map `{\"x\": Field, \"y\": Field, \"z\": Field}` in class-body declaration order,"]
+    #[doc = " where each `Field` contains the annotated type, default value (if any), and field"]
+    #[doc = " properties."]
+    #[doc = ""]
+    #[doc = " **Important**: The returned `Field` objects represent our full understanding of the fields,"]
+    #[doc = " including properties inherited from class-level dataclass parameters (like `kw_only=True`)"]
+    #[doc = " and dataclass-transform parameters (like `kw_only_default=True`). They do not represent"]
+    #[doc = " only what is explicitly specified in each field definition."]
     pub(crate) fn own_fields(
         self,
         db: &'db dyn Db,
@@ -2647,9 +2434,6 @@ impl<'db> StaticClassLiteral<'db> {
         self.own_fields_inner(db, specialization, field_policy)
     }
 
-    /// Collects ordered constructor fields and `ClassVar` masks in one pass over a class body.
-    ///
-    /// Keeping both together avoids reinterpreting declarations while merging inherited fields.
     #[salsa::tracked(
         returns(ref),
         cycle_initial=|_, _, _, _, _| OwnClassFields::default(),
@@ -2851,20 +2635,20 @@ impl<'db> StaticClassLiteral<'db> {
         }
     }
 
-    /// Return the type qualifiers attached to each reachable annotated assignment in source order.
-    ///
-    /// This uses the declaration history rather than [`StaticClassLiteral::own_fields`], because a
-    /// later method or nested class can replace the symbol's binding while leaving its entry in
-    /// `__annotations__`:
-    ///
-    /// ```python
-    /// class Example(NamedTuple):
-    ///     value: Final[int]
-    ///     def value(self) -> int: ...
-    /// ```
-    ///
-    /// Each qualifier remains paired with its own definition so diagnostics can point to the
-    /// annotation that introduced it, including when declarations occur in different branches.
+    #[doc = " Return the type qualifiers attached to each reachable annotated assignment in source order."]
+    #[doc = ""]
+    #[doc = " This uses the declaration history rather than [`StaticClassLiteral::own_fields`], because a"]
+    #[doc = " later method or nested class can replace the symbol's binding while leaving its entry in"]
+    #[doc = " `__annotations__`:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " class Example(NamedTuple):"]
+    #[doc = "     value: Final[int]"]
+    #[doc = "     def value(self) -> int: ..."]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Each qualifier remains paired with its own definition so diagnostics can point to the"]
+    #[doc = " annotation that introduced it, including when declarations occur in different branches."]
     pub(crate) fn own_annotated_qualifiers(
         self,
         db: &'db dyn Db,
@@ -2914,9 +2698,6 @@ impl<'db> StaticClassLiteral<'db> {
             .collect()
     }
 
-    /// Look up an instance attribute (available in `__dict__`) of the given name.
-    ///
-    /// See [`Type::instance_member`] for more details.
     pub(super) fn instance_member(
         self,
         db: &'db dyn Db,
@@ -2951,8 +2732,6 @@ impl<'db> StaticClassLiteral<'db> {
         }
     }
 
-    /// A helper function for `instance_member` that looks up the `name` attribute only on
-    /// this class, not on its superclasses.
     pub(super) fn own_instance_member(
         self,
         db: &'db dyn Db,
@@ -3110,13 +2889,6 @@ impl<'db> StaticClassLiteral<'db> {
         }
     }
 
-    /// Returns `true` if `name` is a non-init-only field directly declared on this
-    /// dataclass (i.e., a field that corresponds to an instance attribute).
-    ///
-    /// This is used to decide whether a bare class-body annotation like `x: int`
-    /// should be treated as defining an instance attribute: dataclass fields are
-    /// implicitly assigned in `__init__`, so they behave as instance attributes
-    /// even though no explicit binding exists in the class body.
     pub(crate) fn is_own_dataclass_instance_field(self, db: &'db dyn Db, name: &str) -> bool {
         let Some(field_policy) = CodeGeneratorKind::from_static_class(db, self) else {
             return false;
@@ -3138,8 +2910,6 @@ impl<'db> StaticClassLiteral<'db> {
         )
     }
 
-    /// Returns the converter's input type (i.e., the type of its first positional parameter) for a
-    /// dataclass field, if the field has a converter function specified.
     pub(super) fn converter_input_type_for_field(
         self,
         db: &'db dyn Db,
@@ -3164,10 +2934,6 @@ impl<'db> StaticClassLiteral<'db> {
         Type::instance(db, &env, ClassType::NonGeneric(self.into()))
     }
 
-    /// Return this class' involvement in an inheritance cycle, if any.
-    ///
-    /// A class definition like this will fail at runtime,
-    /// but we must be resilient to it or we could panic.
     pub(crate) fn inheritance_cycle(self, db: &'db dyn Db) -> Option<InheritanceCycle> {
         if !self.has_explicit_bases(db) {
             return None;
@@ -3178,9 +2944,6 @@ impl<'db> StaticClassLiteral<'db> {
             db: &'db dyn Db,
             class: StaticClassLiteral<'db>,
         ) -> Option<InheritanceCycle> {
-            /// Return `true` if the class is cyclically defined.
-            ///
-            /// Also, populates `visited_classes` with all base classes of `class`.
             fn is_cyclically_defined_recursive<'db>(
                 db: &'db dyn Db,
                 class: StaticClassLiteral<'db>,
@@ -3233,20 +2996,17 @@ impl<'db> StaticClassLiteral<'db> {
         inheritance_cycle_inner(db, self)
     }
 
-    /// Returns a [`Span`] with the range of the class's header.
-    ///
-    /// See [`Self::header_range`] for more details.
     pub(crate) fn header_span(self, db: &'db dyn Db) -> Span {
         Span::from(self.file(db)).with_range(self.header_range(db))
     }
 
-    /// Returns the range of the class's "header": the class name
-    /// and any arguments passed to the `class` statement. E.g.
-    ///
-    /// ```ignore
-    /// class Foo(Bar, metaclass=Baz): ...
-    ///       ^^^^^^^^^^^^^^^^^^^^^^^
-    /// ```
+    #[doc = " Returns the range of the class's \"header\": the class name"]
+    #[doc = " and any arguments passed to the `class` statement. E.g."]
+    #[doc = ""]
+    #[doc = " ```ignore"]
+    #[doc = " class Foo(Bar, metaclass=Baz): ..."]
+    #[doc = "       ^^^^^^^^^^^^^^^^^^^^^^^"]
+    #[doc = " ```"]
     pub(crate) fn header_range(self, db: &'db dyn Db) -> TextRange {
         let class_scope = self.body_scope(db);
         let module = parsed_module(db, class_scope.python_file(db)).load(db);
@@ -3262,7 +3022,6 @@ impl<'db> StaticClassLiteral<'db> {
         )
     }
 
-    /// Returns the range of the class's name
     pub(crate) fn focus_range(self, db: &'db dyn Db) -> TextRange {
         let class_scope = self.body_scope(db);
         let module = parsed_module(db, class_scope.python_file(db)).load(db);
@@ -3271,7 +3030,6 @@ impl<'db> StaticClassLiteral<'db> {
     }
 }
 
-/// A single semantic class-base entry after expanding starred tuple bases.
 #[derive(Clone, Copy)]
 pub(crate) struct ExpandedClassBaseEntry<'a, 'db> {
     source_node: &'a ast::Expr,
@@ -3279,18 +3037,15 @@ pub(crate) struct ExpandedClassBaseEntry<'a, 'db> {
 }
 
 impl<'a, 'db> ExpandedClassBaseEntry<'a, 'db> {
-    /// Returns the source expression for this base entry.
     pub(crate) const fn source_node(self) -> &'a ast::Expr {
         self.source_node
     }
 
-    /// Returns the semantic type of this base entry.
     pub(crate) const fn ty(self) -> Type<'db> {
         self.ty
     }
 }
 
-/// Expands a class's bases into the semantic entries used by [`StaticClassLiteral::explicit_bases`].
 pub(crate) fn expanded_class_base_entries<'a, 'db>(
     db: &'db dyn Db,
     known_class: Option<KnownClass>,
@@ -3350,8 +3105,6 @@ pub(crate) fn expanded_class_base_entries<'a, 'db>(
     }
 }
 
-/// If `base_node` is a starred class base whose value is inferred as a fixed-length tuple,
-/// returns the unpacked tuple in source order.
 fn expanded_fixed_length_starred_class_base_tuple<'db>(
     db: &'db dyn Db,
     class_definition: Definition<'db>,
@@ -3382,9 +3135,6 @@ impl<'db> VarianceInferable<'db> for StaticClassLiteral<'db> {
 
 #[salsa::tracked]
 impl<'db> StaticClassLiteral<'db> {
-    /// Build a definition-site equation before substituting type arguments. Supported protocols
-    /// use their structural interface; `TypedDict` classes use their fields. Other classes retain the
-    /// ordinary attribute and base-class variance rules.
     #[salsa::tracked(returns(copy), cycle_initial=|_, _, _, _| VarianceTerm::BIVARIANT, heap_size=ruff_memory_usage::heap_size)]
     pub(in crate::types) fn variance_equation(
         self,
@@ -3546,11 +3296,7 @@ impl<'db> StaticClassLiteral<'db> {
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, get_size2::GetSize)]
 pub(crate) enum InheritanceCycle {
-    /// The class is cyclically defined and is a participant in the cycle.
-    /// i.e., it inherits either directly or indirectly from itself.
     Participant,
-    /// The class inherits from a class that is a `Participant` in an inheritance cycle,
-    /// but is not itself a participant.
     Inherited,
 }
 

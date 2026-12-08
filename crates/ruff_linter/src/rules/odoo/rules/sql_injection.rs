@@ -16,24 +16,24 @@ use crate::codes::Category;
 use crate::rules::odoo::helpers::is_test_path;
 use crate::rules::odoo::strings::{JoinedValue, joined_values};
 
-/// ## What it does
-/// Checks for a query passed to `cr.execute`, `executemany`, `SQL()` or
-/// `get_rows_autocommit` that is built by interpolating a value that is not
-/// known to be constant, and for a function whose result builds such a query.
-///
-/// ## Why is this bad?
-/// A value formatted into the statement is parsed as SQL: whoever controls it
-/// controls the query. `SQL()` passes it as a parameter instead.
-///
-/// A value is constant when it is a literal, a name every binding of which is
-/// constant (or that a guard asserts on), a `%d` substitution, an identifier
-/// attribute such as `_table` or `field.name`, or the result of a function of
-/// the module whose every return is constant for the arguments it is given.
-/// `self._helper()` is looked up among the methods of the enclosing class, and
-/// `helper()` as Python resolves the name: a parameter or assignment in a
-/// scope hides the functions outside it. Either is found wherever it is
-/// defined, before or after the call that builds the query, which is where it
-/// is reported.
+#[doc = r#"## What it does
+Checks for a query passed to `cr.execute`, `executemany`, `SQL()` or
+`get_rows_autocommit` that is built by interpolating a value that is not
+known to be constant, and for a function whose result builds such a query.
+
+## Why is this bad?
+A value formatted into the statement is parsed as SQL: whoever controls it
+controls the query. `SQL()` passes it as a parameter instead.
+
+A value is constant when it is a literal, a name every binding of which is
+constant (or that a guard asserts on), a `%d` substitution, an identifier
+attribute such as `_table` or `field.name`, or the result of a function of
+the module whose every return is constant for the arguments it is given.
+`self._helper()` is looked up among the methods of the enclosing class, and
+`helper()` as Python resolves the name: a parameter or assignment in a
+scope hides the functions outside it. Either is found wherever it is
+defined, before or after the call that builds the query, which is where it
+is reported."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Security)]
 pub(crate) struct SqlInjection;
@@ -53,7 +53,6 @@ const CURSOR_SUFFIXES: &[&str] = &[".cr", "._cr", "_cr"];
 const CURSOR_NAMES: &[&str] = &["cr", "_cr", "cursor"];
 const SQL_BUILDERS: &[&str] = &["odoo.tools", "tools"];
 const ATTRIBUTE_WHITELIST: &[&str] = &["_table", "id", "get_lang.code"];
-/// A field's name and lang are identifiers; a record's are whatever a user typed.
 const FIELD_ATTRIBUTES: &[&str] = &["name", "lang"];
 const FIELD_RECEIVERS: &[&str] = &["field.", "fields.", "self._fields"];
 const FUNCTION_WHITELIST: &[&str] = &[
@@ -75,8 +74,6 @@ fn address<T>(node: &T) -> usize {
     std::ptr::from_ref(node) as usize
 }
 
-/// The scope a name is looked up in: a function, or the module. A class body
-/// and a lambda are not scopes here.
 #[derive(Clone, Copy)]
 enum Scope<'a> {
     Module,
@@ -92,15 +89,12 @@ impl Scope<'_> {
     }
 }
 
-/// Where a node sits: its scope, and the innermost class around it.
 #[derive(Clone, Copy)]
 struct Place<'a> {
     scope: Scope<'a>,
     class: Option<&'a str>,
 }
 
-/// The place of every expression and every function of the module, every
-/// function under the key a call finds it by, and every call in walk order.
 struct Places<'a> {
     current: Place<'a>,
     in_class_body: bool,
@@ -110,8 +104,6 @@ struct Places<'a> {
     calls: Vec<&'a ast::ExprCall>,
 }
 
-/// Where a function is reached from: the class whose methods it is among, or
-/// the scope whose body defines it.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum Owner<'a> {
     Class(&'a str),
@@ -157,7 +149,6 @@ impl<'a> Visitor<'a> for Places<'a> {
     }
 }
 
-/// What binds a name in a scope.
 #[derive(Clone, Copy)]
 enum Binding<'a> {
     Parameter,
@@ -179,9 +170,6 @@ fn bound_names<'a>(target: &'a Expr, names: &mut Vec<&'a str>) {
     }
 }
 
-/// The bindings of one scope, nested functions, lambdas and classes left out,
-/// recorded after their children (post-order); reversed, that is the order
-/// `test_lint`'s stack-based walk meets them in.
 #[derive(Default)]
 struct Bindings<'a> {
     found: Vec<(&'a str, Binding<'a>)>,
@@ -262,8 +250,6 @@ impl<'a> Visitor<'a> for Bindings<'a> {
     }
 }
 
-/// The `return` statements of a function, nested scopes left out, in the order
-/// `test_lint`'s stack-based walk meets them: the last one first.
 fn return_values(function: &ast::StmtFunctionDef) -> Vec<&Expr> {
     #[derive(Default)]
     struct Returns<'a> {
@@ -288,8 +274,6 @@ fn return_values(function: &ast::StmtFunctionDef) -> Vec<&Expr> {
     returns.found
 }
 
-/// The names tested by a guard anywhere in a scope: an `assert`, or an `if`
-/// whose body raises.
 #[derive(Default)]
 struct Guarded<'a> {
     names: FxHashSet<&'a str>,
@@ -327,8 +311,6 @@ impl<'a> Visitor<'a> for NameCollector<'a> {
     }
 }
 
-/// A function's owner and name: `self.name()` finds a method under its
-/// class, a bare `name()` a function under a scope it can see.
 type FunctionKey<'a> = (Owner<'a>, &'a str);
 
 struct SqlInjectionCheck<'a> {
@@ -648,8 +630,6 @@ impl<'a> SqlInjectionCheck<'a> {
             .all(|function| self.is_const_def(function, position, const_args))
     }
 
-    /// The functions a bare `name()` called in `scope` reaches: those defined
-    /// in the nearest scope that binds the name, if a `def` binds it there.
     fn visible_functions(
         &mut self,
         scope: Scope<'a>,
@@ -707,9 +687,6 @@ impl<'a> SqlInjectionCheck<'a> {
         true
     }
 
-    /// A name bound once, by a plain assignment, is that assignment's value.
-    /// Bound more than once (`q = "..."; q += tbl`) it is left to
-    /// `is_constexpr`, which weighs every binding.
     fn resolve(&mut self, node: &'a Expr) -> &'a Expr {
         let Expr::Name(name) = node else {
             return node;
@@ -815,8 +792,6 @@ impl<'a> SqlInjectionCheck<'a> {
     }
 }
 
-/// `a.b.c` for the receiver of `a.b.c.execute`, as far as it is a chain of
-/// names.
 fn cursor_name(func: &ast::ExprAttribute) -> String {
     let mut parts = Vec::new();
     let mut current = &*func.value;
@@ -885,8 +860,6 @@ fn looks_like_psycopg(expr: &Expr) -> bool {
     }
 }
 
-/// The position of a name among the elements of the first tuple target that
-/// binds it directly.
 fn tuple_position(targets: &[Expr], name: &str) -> Option<usize> {
     targets.iter().find_map(|target| match target {
         Expr::Tuple(tuple) => tuple
@@ -897,7 +870,6 @@ fn tuple_position(targets: &[Expr], name: &str) -> Option<usize> {
     })
 }
 
-/// E8501
 pub(crate) fn sql_injection(checker: &Checker, suite: &Suite) {
     if is_test_path(checker.path()) {
         return;

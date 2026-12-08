@@ -206,7 +206,6 @@ fn run_test(
     }
 }
 
-/// Replace Ruff-style `SourceFile`s in `diagnostics` with Salsa-backed `File`s for use in `mdtest`.
 fn normalize_diagnostics(file: File, diagnostics: &mut [Diagnostic]) {
     for diagnostic in diagnostics {
         for annotation in diagnostic.annotations_mut() {

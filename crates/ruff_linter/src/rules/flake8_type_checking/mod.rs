@@ -1,4 +1,3 @@
-//! Rules from [flake8-type-checking](https://pypi.org/project/flake8-type-checking/).
 pub(crate) mod helpers;
 mod imports;
 pub(crate) mod rules;

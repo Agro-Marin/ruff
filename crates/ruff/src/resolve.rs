@@ -14,8 +14,6 @@ use ruff_python_ast as ast;
 
 use crate::args::ConfigArguments;
 
-/// Resolve the relevant settings strategy and defaults for the current
-/// invocation.
 pub fn resolve(
     config_arguments: &ConfigArguments,
     stdin_filename: Option<&Path>,

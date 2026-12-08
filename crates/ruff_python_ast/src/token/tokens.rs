@@ -5,7 +5,6 @@ use ruff_python_trivia::{CommentRanges, ParenthesizedExpressions, TriviaRanges};
 use ruff_text_size::{Ranged as _, TextRange, TextSize};
 use rustc_hash::FxHashSet;
 
-/// Tokens represents a vector of lexed [`Token`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct Tokens {
@@ -17,16 +16,10 @@ impl Tokens {
         Tokens { raw: tokens }
     }
 
-    /// Returns an iterator over all the tokens that provides context.
     pub fn iter_with_context(&self) -> TokenIterWithContext<'_> {
         TokenIterWithContext::new(&self.raw)
     }
 
-    /// Performs a binary search to find the index of the **first** token that starts at the given `offset`.
-    ///
-    /// Unlike `binary_search_by_key`, this method ensures that if multiple tokens start at the same offset,
-    /// it returns the index of the first one. Multiple tokens can start at the same offset in cases where
-    /// zero-length tokens are involved (like `Dedent` or `Newline` at the end of the file).
     fn binary_search_by_start(&self, offset: TextSize) -> Result<usize, usize> {
         let partition_point = self.partition_point(|token| token.start() < offset);
 
@@ -39,56 +32,12 @@ impl Tokens {
         }
     }
 
-    /// Returns a slice of [`Token`] that are within the given `range`.
-    ///
-    /// The start and end offset of the given range should be either:
-    /// 1. Token boundary
-    /// 2. Gap between the tokens
-    ///
-    /// For example, considering the following tokens and their corresponding range:
-    ///
-    /// | Token               | Range     |
-    /// |---------------------|-----------|
-    /// | `Def`               | `0..3`    |
-    /// | `Identifier`        | `4..7`    |
-    /// | `Lpar`              | `7..8`    |
-    /// | `Rpar`              | `8..9`    |
-    /// | `Colon`             | `9..10`   |
-    /// | `Newline`           | `10..11`  |
-    /// | `Comment`           | `15..24`  |
-    /// | `NonLogicalNewline` | `24..25`  |
-    /// | `Indent`            | `25..29`  |
-    /// | `Pass`              | `29..33`  |
-    ///
-    /// Here, for (1) a token boundary is considered either the start or end offset of any of the
-    /// above tokens. For (2), the gap would be any offset between the `Newline` and `Comment`
-    /// token which are 12, 13, and 14.
-    ///
-    /// Examples:
-    /// 1) `4..10` would give `Identifier`, `Lpar`, `Rpar`, `Colon`
-    /// 2) `11..25` would give `Comment`, `NonLogicalNewline`
-    /// 3) `12..25` would give same as (2) and offset 12 is in the "gap"
-    /// 4) `9..12` would give `Colon`, `Newline` and offset 12 is in the "gap"
-    /// 5) `18..27` would panic because both the start and end offset is within a token
-    ///
-    /// ## Note
-    ///
-    /// The returned slice can contain the [`TokenKind::Unknown`] token if there was a lexical
-    /// error encountered within the given range.
-    ///
-    /// # Panics
-    ///
-    /// If either the start or end offset of the given range is within a token range.
     pub fn in_range(&self, range: TextRange) -> &[Token] {
         let tokens_after_start = self.after(range.start());
 
         Self::before_impl(tokens_after_start, range.end())
     }
 
-    /// Searches the token(s) at `offset`.
-    ///
-    /// Returns [`TokenAt::Between`] if `offset` points directly inbetween two tokens
-    /// (the left token ends at `offset` and the right token starts at `offset`).
     pub fn at_offset(&self, offset: TextSize) -> TokenAt {
         match self.binary_search_by_start(offset) {
             Ok(index) => {
@@ -114,16 +63,6 @@ impl Tokens {
         }
     }
 
-    /// Returns a slice of tokens before the given [`TextSize`] offset.
-    ///
-    /// If the given offset is between two tokens, the returned slice will end just before the
-    /// following token. In other words, if the offset is between the end of previous token and
-    /// start of next token, the returned slice will end just before the next token.
-    ///
-    /// # Panics
-    ///
-    /// If the given offset is inside a token range at any point
-    /// other than the start of the range.
     pub fn before(&self, offset: TextSize) -> &[Token] {
         Self::before_impl(&self.raw, offset)
     }
@@ -141,16 +80,6 @@ impl Tokens {
         before
     }
 
-    /// Returns a slice of tokens after the given [`TextSize`] offset.
-    ///
-    /// If the given offset is between two tokens, the returned slice will start from the following
-    /// token. In other words, if the offset is between the end of previous token and start of next
-    /// token, the returned slice will start from the next token.
-    ///
-    /// # Panics
-    ///
-    /// If the given offset is inside a token range at any point
-    /// other than the start of the range.
     pub fn after(&self, offset: TextSize) -> &[Token] {
         let partition_point = self.partition_point(|token| token.end() <= offset);
         let after = &self[partition_point..];
@@ -165,20 +94,6 @@ impl Tokens {
         after
     }
 
-    /// Returns a pair of token slices from both before and after the given [`TextSize`] offset.
-    ///
-    /// If the given offset is between two tokens, the "before" slice will end just before the
-    /// following token. In other words, if the offset is between the end of previous token and
-    /// start of next token, the "before" slice will end just before the next token. The "after"
-    /// slice will contain the rest of the tokens.
-    ///
-    /// Note that the contents of the "after" slice may differ from the results of calling `after()`
-    /// directly, particularly when the given offset occurs on zero-width tokens like `Dedent`.
-    ///
-    /// # Panics
-    ///
-    /// If the given offset is inside a token range at any point
-    /// other than the start of the range.
     pub fn split_at(&self, offset: TextSize) -> (&[Token], &[Token]) {
         let partition_point = self.partition_point(|token| token.start() < offset);
         let (before, after) = &self.raw.split_at(partition_point);
@@ -192,10 +107,6 @@ impl Tokens {
         (before, after)
     }
 
-    /// Return the range of the token at the given offset.
-    ///
-    /// Returns an empty range at the given offset if there's no token at the offset,
-    /// or if the offset is between two tokens.
     pub fn token_range(&self, offset: TextSize) -> TextRange {
         match self.at_offset(offset) {
             TokenAt::Single(token) => token.range(),
@@ -230,17 +141,12 @@ impl Deref for Tokens {
     }
 }
 
-/// A token that encloses a given offset or ends exactly at it.
 #[derive(Debug, Clone)]
 pub enum TokenAt {
-    /// There's no token at the given offset
     None,
 
-    /// There's a single token at the given offset.
     Single(Token),
 
-    /// The offset falls exactly between two tokens. E.g. `CURSOR` in `call<CURSOR>(arguments)` is
-    /// positioned exactly between the `call` and `(` tokens.
     Between(Token, Token),
 }
 
@@ -323,10 +229,6 @@ impl From<&Tokens> for TriviaRanges {
     }
 }
 
-/// An iterator over the [`Token`]s with context.
-///
-/// Use [`Tokens::iter_with_context`] to iterate over all tokens, or [`Self::new`] to iterate over a
-/// token slice.
 #[derive(Debug, Clone)]
 pub struct TokenIterWithContext<'a> {
     inner: std::slice::Iter<'a, Token>,
@@ -334,7 +236,6 @@ pub struct TokenIterWithContext<'a> {
 }
 
 impl<'a> TokenIterWithContext<'a> {
-    /// Creates an iterator with a nesting level of zero at the start of the token slice.
     pub fn new(tokens: &'a [Token]) -> TokenIterWithContext<'a> {
         TokenIterWithContext {
             inner: tokens.iter(),
@@ -342,17 +243,14 @@ impl<'a> TokenIterWithContext<'a> {
         }
     }
 
-    /// Return the nesting level the iterator is currently in.
     pub const fn nesting(&self) -> u32 {
         self.nesting
     }
 
-    /// Returns `true` if the iterator is within a parenthesized context.
     pub const fn in_parenthesized_context(&self) -> bool {
         self.nesting > 0
     }
 
-    /// Returns the next [`Token`] in the iterator without consuming it.
     pub fn peek(&self) -> Option<&'a Token> {
         self.clone().next()
     }
@@ -391,9 +289,6 @@ mod tests {
 
     use super::*;
 
-    /// Test case containing a "gap" between two tokens.
-    ///
-    /// Code: <https://play.ruff.rs/a3658340-6df8-42c5-be80-178744bf1193>
     const TEST_CASE_WITH_GAP: [(TokenKind, Range<u32>); 10] = [
         (TokenKind::Def, 0..3),
         (TokenKind::Identifier, 4..7),
@@ -407,7 +302,6 @@ mod tests {
         (TokenKind::Pass, 29..33),
     ];
 
-    /// Helper function to create [`Tokens`] from an iterator of (kind, range).
     fn new_tokens(tokens: impl Iterator<Item = (TokenKind, Range<u32>)>) -> Tokens {
         Tokens::new(
             tokens

@@ -7,7 +7,6 @@ use ruff_python_semantic::analyze::function_type::is_subject_to_liskov_substitut
 use crate::checkers::ast::Checker;
 use crate::settings::LinterSettings;
 
-/// Returns `true` if a function call is allowed to use a boolean trap.
 fn is_allowed_func_call(name: &str) -> bool {
     matches!(
         name,
@@ -50,12 +49,10 @@ fn is_allowed_func_call(name: &str) -> bool {
     )
 }
 
-/// Returns `true` if a call is semantically allowed to use a boolean trap.
 fn is_semantically_allowed_func_call(call: &ast::ExprCall, semantic: &SemanticModel) -> bool {
     semantic.matches_qualified_name(&call.func, &["multiprocessing", "Value"])
 }
 
-/// Returns `true` if a call is allowed by the user to use a boolean trap.
 fn is_user_allowed_func_call(
     call: &ast::ExprCall,
     semantic: &SemanticModel,
@@ -73,11 +70,6 @@ fn is_user_allowed_func_call(
         })
 }
 
-/// Returns `true` if a function defines a binary operator.
-///
-/// This only includes operators, i.e., functions that are usually not called directly.
-///
-/// See: <https://docs.python.org/3/library/operator.html>
 fn is_operator_method(name: &str) -> bool {
     match name {
         "__contains__" => true,
@@ -101,14 +93,10 @@ fn is_operator_method(name: &str) -> bool {
     }
 }
 
-/// Returns `true` if a function definition is allowed to use a boolean trap.
 pub(super) fn is_allowed_func_def(name: &str) -> bool {
     matches!(name, "__post_init__") || is_operator_method(name)
 }
 
-/// Returns `true` if an argument is allowed to use a boolean trap. To return
-/// `true`, the function name must be explicitly allowed, and the argument must
-/// be either the first or second argument in the call.
 pub(super) fn allow_boolean_trap(call: &ast::ExprCall, checker: &Checker) -> bool {
     let func_name = match call.func.as_ref() {
         Expr::Attribute(ast::ExprAttribute { attr, .. }) => attr.as_str(),

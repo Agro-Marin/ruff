@@ -8,47 +8,47 @@ use crate::codes::Category;
 use crate::checkers::ast::Checker;
 use crate::rules::pylint::helpers::num_statements;
 
-/// ## What it does
-/// Checks for functions or methods with too many statements.
-///
-/// By default, this rule allows up to 50 statements, as configured by the
-/// [`lint.pylint.max-statements`] option.
-///
-/// ## Why is this bad?
-/// Functions or methods with many statements are harder to understand
-/// and maintain.
-///
-/// Instead, consider refactoring the function or method into smaller
-/// functions or methods, or identifying generalizable patterns and
-/// replacing them with generic logic or abstractions.
-///
-/// ## Example
-/// ```python
-/// def is_even(number: int) -> bool:
-///     if number == 0:
-///         return True
-///     elif number == 1:
-///         return False
-///     elif number == 2:
-///         return True
-///     elif number == 3:
-///         return False
-///     elif number == 4:
-///         return True
-///     elif number == 5:
-///         return False
-///     else:
-///         ...
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def is_even(number: int) -> bool:
-///     return number % 2 == 0
-/// ```
-///
-/// ## Options
-/// - `lint.pylint.max-statements`
+#[doc = r#"## What it does
+Checks for functions or methods with too many statements.
+
+By default, this rule allows up to 50 statements, as configured by the
+[`lint.pylint.max-statements`] option.
+
+## Why is this bad?
+Functions or methods with many statements are harder to understand
+and maintain.
+
+Instead, consider refactoring the function or method into smaller
+functions or methods, or identifying generalizable patterns and
+replacing them with generic logic or abstractions.
+
+## Example
+```python
+def is_even(number: int) -> bool:
+    if number == 0:
+        return True
+    elif number == 1:
+        return False
+    elif number == 2:
+        return True
+    elif number == 3:
+        return False
+    elif number == 4:
+        return True
+    elif number == 5:
+        return False
+    else:
+        ...
+```
+
+Use instead:
+```python
+def is_even(number: int) -> bool:
+    return number % 2 == 0
+```
+
+## Options
+- `lint.pylint.max-statements`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.240", category = Category::Pedantic)]
 pub(crate) struct TooManyStatements {
@@ -67,7 +67,6 @@ impl Violation for TooManyStatements {
     }
 }
 
-/// PLR0915
 pub(crate) fn too_many_statements(
     checker: &Checker,
     stmt: &Stmt,

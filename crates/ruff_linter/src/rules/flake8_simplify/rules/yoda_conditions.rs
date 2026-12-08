@@ -18,36 +18,36 @@ use crate::fix::edits::pad;
 use crate::fix::snippet::SourceCodeSnippet;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for conditions that position a constant on the left-hand side of the
-/// comparison operator, rather than the right-hand side.
-///
-/// ## Why is this bad?
-/// These conditions (sometimes referred to as "Yoda conditions") are less
-/// readable than conditions that place the variable on the left-hand side of
-/// the comparison operator.
-///
-/// In some languages, Yoda conditions are used to prevent accidental
-/// assignment in conditions (i.e., accidental uses of the `=` operator,
-/// instead of the `==` operator). However, Python does not allow assignments
-/// in conditions unless using the `:=` operator, so Yoda conditions provide
-/// no benefit in this regard.
-///
-/// ## Example
-/// ```python
-/// if "Foo" == foo:
-///     ...
-/// ```
-///
-/// Use instead:
-/// ```python
-/// if foo == "Foo":
-///     ...
-/// ```
-///
-/// ## References
-/// - [Python documentation: Comparisons](https://docs.python.org/3/reference/expressions.html#comparisons)
-/// - [Python documentation: Assignment statements](https://docs.python.org/3/reference/simple_stmts.html#assignment-statements)
+#[doc = r#"## What it does
+Checks for conditions that position a constant on the left-hand side of the
+comparison operator, rather than the right-hand side.
+
+## Why is this bad?
+These conditions (sometimes referred to as "Yoda conditions") are less
+readable than conditions that place the variable on the left-hand side of
+the comparison operator.
+
+In some languages, Yoda conditions are used to prevent accidental
+assignment in conditions (i.e., accidental uses of the `=` operator,
+instead of the `==` operator). However, Python does not allow assignments
+in conditions unless using the `:=` operator, so Yoda conditions provide
+no benefit in this regard.
+
+## Example
+```python
+if "Foo" == foo:
+    ...
+```
+
+Use instead:
+```python
+if foo == "Foo":
+    ...
+```
+
+## References
+- [Python documentation: Comparisons](https://docs.python.org/3/reference/expressions.html#comparisons)
+- [Python documentation: Assignment statements](https://docs.python.org/3/reference/simple_stmts.html#assignment-statements)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.207", category = Category::Pedantic)]
 pub(crate) struct YodaConditions {
@@ -71,21 +71,16 @@ impl Violation for YodaConditions {
     }
 }
 
-/// Comparisons left-hand side must not be more [`ConstantLikelihood`] than the right-hand side.
 #[derive(PartialEq, Eq, PartialOrd, Ord, Debug)]
 enum ConstantLikelihood {
-    /// The expression is unlikely to be a constant (e.g., `foo` or `foo(bar)`).
     Unlikely = 0,
 
-    /// The expression is likely to be a constant (e.g., `FOO`).
     Probably = 1,
 
-    /// The expression is definitely a constant (e.g., `42` or `"foo"`).
     Definitely = 2,
 }
 
 impl From<&Expr> for ConstantLikelihood {
-    /// Determine the [`ConstantLikelihood`] of an expression.
     fn from(expr: &Expr) -> Self {
         match expr {
             _ if expr.is_literal_expr() => ConstantLikelihood::Definitely,
@@ -126,7 +121,6 @@ impl From<&Expr> for ConstantLikelihood {
 }
 
 impl ConstantLikelihood {
-    /// Determine the [`ConstantLikelihood`] of an identifier.
     fn from_identifier(identifier: &str) -> Self {
         if str::is_cased_uppercase(identifier) {
             ConstantLikelihood::Probably
@@ -136,7 +130,6 @@ impl ConstantLikelihood {
     }
 }
 
-/// Generate a fix to reverse a comparison.
 fn reverse_comparison(range: TextRange, locator: &Locator, stylist: &Stylist) -> Result<String> {
     let source_code = locator.slice(range);
 
@@ -200,7 +193,6 @@ fn reverse_comparison(range: TextRange, locator: &Locator, stylist: &Stylist) ->
     })
 }
 
-/// SIM300
 pub(crate) fn yoda_conditions(checker: &Checker, compare: &ast::ExprCompare) {
     let Some((left, op, right)) = compare.as_single() else {
         return;

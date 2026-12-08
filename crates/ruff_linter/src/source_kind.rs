@@ -18,11 +18,8 @@ use crate::text_helpers::ShowNonprinting;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum SourceKind {
-    /// The source contains Python source code, and whether it's a stub.
     Python { code: String, is_stub: bool },
-    /// The source contains a Jupyter notebook.
     IpyNotebook(Box<Notebook>),
-    /// The source contains Markdown text.
     Markdown(String),
 }
 
@@ -101,7 +98,6 @@ impl SourceKind {
         }
     }
 
-    /// Returns the Python source code for this source kind.
     pub fn source_code(&self) -> &str {
         match self {
             SourceKind::Python { code, .. } | SourceKind::Markdown(code) => code,
@@ -109,7 +105,6 @@ impl SourceKind {
         }
     }
 
-    /// Read the [`SourceKind`] from the given path. Returns `None` if the source is a TOML file.
     pub fn from_path(path: &Path, source_type: SourceType) -> Result<Option<Self>, SourceError> {
         match source_type {
             SourceType::Python(PySourceType::Ipynb) => {
@@ -133,8 +128,6 @@ impl SourceKind {
         }
     }
 
-    /// Read the [`SourceKind`] from the given source code. Returns `None` if the source is
-    /// a TOML file.
     pub fn from_source_code(
         source_code: String,
         source_type: SourceType,
@@ -155,9 +148,6 @@ impl SourceKind {
         }
     }
 
-    /// Write the transformed source file to the given writer.
-    ///
-    /// For Jupyter notebooks, this will write out the notebook as JSON.
     pub fn write(&self, writer: &mut dyn Write) -> Result<(), SourceError> {
         match self {
             SourceKind::Python { code, .. } | SourceKind::Markdown(code) => {
@@ -171,9 +161,6 @@ impl SourceKind {
         }
     }
 
-    /// Returns a diff between the original and modified source code.
-    ///
-    /// Returns `None` if `self` and `other` are not of the same kind.
     pub fn diff<'a>(
         &'a self,
         other: &'a Self,

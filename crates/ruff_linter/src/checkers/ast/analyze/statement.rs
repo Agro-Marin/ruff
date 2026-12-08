@@ -15,7 +15,6 @@ use crate::rules::{
 };
 use ruff_python_ast::PythonVersion;
 
-/// Run lint rules over a [`Stmt`] syntax node.
 pub(crate) fn statement(stmt: &Stmt, checker: &mut Checker) {
     match stmt {
         Stmt::Global(ast::StmtGlobal {

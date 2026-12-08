@@ -8,32 +8,32 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for uses of policies disabling SSH verification in Paramiko.
-///
-/// ## Why is this bad?
-/// By default, Paramiko checks the identity of the remote host when establishing
-/// an SSH connection. Disabling the verification might lead to the client
-/// connecting to a malicious host, without the client knowing.
-///
-/// ## Example
-/// ```python
-/// from paramiko import client
-///
-/// ssh_client = client.SSHClient()
-/// ssh_client.set_missing_host_key_policy(client.AutoAddPolicy)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from paramiko import client
-///
-/// ssh_client = client.SSHClient()
-/// ssh_client.set_missing_host_key_policy(client.RejectPolicy)
-/// ```
-///
-/// ## References
-/// - [Paramiko documentation: set_missing_host_key_policy](https://docs.paramiko.org/en/latest/api/client.html#paramiko.client.SSHClient.set_missing_host_key_policy)
+#[doc = r#"## What it does
+Checks for uses of policies disabling SSH verification in Paramiko.
+
+## Why is this bad?
+By default, Paramiko checks the identity of the remote host when establishing
+an SSH connection. Disabling the verification might lead to the client
+connecting to a malicious host, without the client knowing.
+
+## Example
+```python
+from paramiko import client
+
+ssh_client = client.SSHClient()
+ssh_client.set_missing_host_key_policy(client.AutoAddPolicy)
+```
+
+Use instead:
+```python
+from paramiko import client
+
+ssh_client = client.SSHClient()
+ssh_client.set_missing_host_key_policy(client.RejectPolicy)
+```
+
+## References
+- [Paramiko documentation: set_missing_host_key_policy](https://docs.paramiko.org/en/latest/api/client.html#paramiko.client.SSHClient.set_missing_host_key_policy)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.2.0", category = Category::Security)]
 pub(crate) struct SSHNoHostKeyVerification;
@@ -45,7 +45,6 @@ impl Violation for SSHNoHostKeyVerification {
     }
 }
 
-/// S507
 pub(crate) fn ssh_no_host_key_verification(checker: &Checker, call: &ExprCall) {
     let Expr::Attribute(ExprAttribute { attr, value, .. }) = call.func.as_ref() else {
         return;

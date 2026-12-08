@@ -8,7 +8,6 @@ use crate::rules::{
     pyflakes, pylint, pyupgrade, ruff,
 };
 
-/// Run lint rules over all deferred scopes in the [`SemanticModel`].
 pub(crate) fn deferred_scopes(checker: &Checker) {
     if !checker.any_rule_enabled(&[
         Rule::AsyncioDanglingTask,

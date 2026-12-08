@@ -7,26 +7,26 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for calls to `ssl.wrap_socket()` without an `ssl_version`.
-///
-/// ## Why is this bad?
-/// This method is known to provide a default value that maximizes
-/// compatibility, but permits use of insecure protocols.
-///
-/// ## Example
-/// ```python
-/// import ssl
-///
-/// ssl.wrap_socket()
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import ssl
-///
-/// ssl.wrap_socket(ssl_version=ssl.PROTOCOL_TLSv1_2)
-/// ```
+#[doc = r#"## What it does
+Checks for calls to `ssl.wrap_socket()` without an `ssl_version`.
+
+## Why is this bad?
+This method is known to provide a default value that maximizes
+compatibility, but permits use of insecure protocols.
+
+## Example
+```python
+import ssl
+
+ssl.wrap_socket()
+```
+
+Use instead:
+```python
+import ssl
+
+ssl.wrap_socket(ssl_version=ssl.PROTOCOL_TLSv1_2)
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.2.0", category = Category::Security)]
 pub(crate) struct SslWithNoVersion;
@@ -38,7 +38,6 @@ impl Violation for SslWithNoVersion {
     }
 }
 
-/// S504
 pub(crate) fn ssl_with_no_version(
     checker: &Checker,
     call: &ExprCall,

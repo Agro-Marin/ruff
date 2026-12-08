@@ -2,11 +2,8 @@ use ruff_python_ast::name::QualifiedName;
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub(super) enum AsyncModule {
-    /// `anyio`
     AnyIo,
-    /// `asyncio`
     AsyncIo,
-    /// `trio`
     Trio,
 }
 
@@ -69,7 +66,6 @@ pub(super) enum MethodName {
 }
 
 impl MethodName {
-    /// Returns `true` if the method is async, `false` if it is sync.
     pub(super) fn is_async(self) -> bool {
         matches!(
             self,
@@ -99,7 +95,6 @@ impl MethodName {
         )
     }
 
-    /// Returns `true` if the method a timeout context manager.
     pub(super) fn is_timeout_context(self) -> bool {
         matches!(
             self,

@@ -1,5 +1,3 @@
-//! Analysis of a module's `__all__` before semantic indexing.
-
 use ruff_db::parsed::parsed_module;
 use ruff_python_ast::{
     self as ast,
@@ -12,7 +10,6 @@ use ruff_python_ast::{
 
 use crate::{Db, ProgramFile};
 
-/// Returns the elements of a list or tuple directly assigned to `__all__`.
 fn literal_dunder_all_assignment(stmt: &ast::Stmt) -> Option<&[ast::Expr]> {
     let (target, value) = match stmt {
         ast::Stmt::Assign(ast::StmtAssign { targets, value, .. }) => {
@@ -38,10 +35,6 @@ fn literal_dunder_all_assignment(stmt: &ast::Stmt) -> Option<&[ast::Expr]> {
     }
 }
 
-/// Returns a literal `__all__` without resolving imports or indexing the file.
-///
-/// This avoids expanding every name from a module that defines a small `__all__` after importing
-/// a large namespace. Other uses of `__all__` fall back to collecting all potentially exported names.
 #[salsa::tracked(returns(as_deref), heap_size=ruff_memory_usage::heap_size)]
 pub fn static_dunder_all(db: &dyn Db, file: ProgramFile<'_>) -> Option<Box<[Name]>> {
     let module = parsed_module(db, file.python_file(db)).load(db);
@@ -79,7 +72,6 @@ pub fn static_dunder_all(db: &dyn Db, file: ProgramFile<'_>) -> Option<Box<[Name
     Some(names.into_boxed_slice())
 }
 
-/// Finds operations that cannot be evaluated by `static_dunder_all`.
 struct UnknownDunderAllUse {
     initialized: bool,
     found: bool,

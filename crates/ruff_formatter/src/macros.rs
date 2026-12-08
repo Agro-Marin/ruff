@@ -1,31 +1,31 @@
-/// Constructs the parameters for other formatting macros.
-///
-/// This macro functions by taking a list of objects implementing [`crate::Format`]. It will canonicalize the
-/// arguments into a single type.
-///
-/// This macro produces a value of type [`crate::Arguments`]. This value can be passed to
-/// the macros within [crate]. All other formatting macros ([`format!`](crate::format!),
-/// [`write!`](crate::write!)) are proxied through this one. This macro avoids heap allocations.
-///
-/// You can use the [`Arguments`] value that `format_args!` returns in  `Format` contexts
-/// as seen below.
-///
-/// ```rust
-/// use ruff_formatter::{SimpleFormatContext, format, format_args};
-/// use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// let formatted = format!(SimpleFormatContext::default(), [
-///     format_args!(token("Hello World"))
-/// ])?;
-///
-/// assert_eq!("Hello World", formatted.print()?.as_code());
-/// # Ok(())
-/// # }
-/// ```
-///
-/// [`Format`]: crate::Format
-/// [`Arguments`]: crate::Arguments
+#[doc = " Constructs the parameters for other formatting macros."]
+#[doc = ""]
+#[doc = " This macro functions by taking a list of objects implementing [`crate::Format`]. It will canonicalize the"]
+#[doc = " arguments into a single type."]
+#[doc = ""]
+#[doc = " This macro produces a value of type [`crate::Arguments`]. This value can be passed to"]
+#[doc = " the macros within [crate]. All other formatting macros ([`format!`](crate::format!),"]
+#[doc = " [`write!`](crate::write!)) are proxied through this one. This macro avoids heap allocations."]
+#[doc = ""]
+#[doc = " You can use the [`Arguments`] value that `format_args!` returns in  `Format` contexts"]
+#[doc = " as seen below."]
+#[doc = ""]
+#[doc = " ```rust"]
+#[doc = " use ruff_formatter::{SimpleFormatContext, format, format_args};"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let formatted = format!(SimpleFormatContext::default(), ["]
+#[doc = "     format_args!(token(\"Hello World\"))"]
+#[doc = " ])?;"]
+#[doc = ""]
+#[doc = " assert_eq!(\"Hello World\", formatted.print()?.as_code());"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " [`Format`]: crate::Format"]
+#[doc = " [`Arguments`]: crate::Arguments"]
 #[macro_export]
 macro_rules! format_args {
     ($($value:expr),+ $(,)?) => {
@@ -37,35 +37,35 @@ macro_rules! format_args {
     }
 }
 
-/// Writes formatted data into a buffer.
-///
-/// This macro accepts a 'buffer' and a list of format arguments. Each argument will be formatted
-/// and the result will be passed to the buffer. The writer may be any value with a `write_fmt` method;
-/// generally this comes from an implementation of the [`crate::Buffer`] trait.
-///
-/// # Examples
-///
-/// ```rust
-/// use ruff_formatter::prelude::*;
-/// use ruff_formatter::{Buffer, FormatState, SimpleFormatContext, VecBuffer, write};
-///
-/// # fn main() -> FormatResult<()> {
-/// let mut state = FormatState::new(SimpleFormatContext::default());
-/// let mut buffer = VecBuffer::new(&mut state);
-/// write!(&mut buffer, [token("Hello"), space()])?;
-/// write!(&mut buffer, [token("World")])?;
-///
-/// assert_eq!(
-///     buffer.into_vec(),
-///     vec![
-///         FormatElement::Token { text: "Hello" },
-///         FormatElement::Space,
-///         FormatElement::Token { text: "World" },
-///     ]
-///  );
-/// #  Ok(())
-/// # }
-/// ```
+#[doc = " Writes formatted data into a buffer."]
+#[doc = ""]
+#[doc = " This macro accepts a 'buffer' and a list of format arguments. Each argument will be formatted"]
+#[doc = " and the result will be passed to the buffer. The writer may be any value with a `write_fmt` method;"]
+#[doc = " generally this comes from an implementation of the [`crate::Buffer`] trait."]
+#[doc = ""]
+#[doc = " # Examples"]
+#[doc = ""]
+#[doc = " ```rust"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = " use ruff_formatter::{Buffer, FormatState, SimpleFormatContext, VecBuffer, write};"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let mut state = FormatState::new(SimpleFormatContext::default());"]
+#[doc = " let mut buffer = VecBuffer::new(&mut state);"]
+#[doc = " write!(&mut buffer, [token(\"Hello\"), space()])?;"]
+#[doc = " write!(&mut buffer, [token(\"World\")])?;"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     buffer.into_vec(),"]
+#[doc = "     vec!["]
+#[doc = "         FormatElement::Token { text: \"Hello\" },"]
+#[doc = "         FormatElement::Space,"]
+#[doc = "         FormatElement::Token { text: \"World\" },"]
+#[doc = "     ]"]
+#[doc = "  );"]
+#[doc = " #  Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
 #[macro_export]
 macro_rules! write {
     ($dst:expr, [$($arg:expr),+ $(,)?]) => {{
@@ -74,29 +74,29 @@ macro_rules! write {
     }}
 }
 
-/// Writes formatted data into the given buffer and prints all written elements for a quick and dirty debugging.
-///
-/// An example:
-///
-/// ```rust
-/// use ruff_formatter::prelude::*;
-/// use ruff_formatter::{FormatState, VecBuffer};
-///
-/// # fn main() -> FormatResult<()> {
-/// let mut state = FormatState::new(SimpleFormatContext::default());
-/// let mut buffer = VecBuffer::new(&mut state);
-///
-/// dbg_write!(buffer, [token("Hello")])?;
-/// // ^-- prints: [src/main.rs:7][0] = StaticToken("Hello")
-///
-/// assert_eq!(buffer.into_vec(), vec![FormatElement::Token { text: "Hello" }]);
-/// # Ok(())
-/// # }
-/// ```
-///
-/// Note that the macro is intended as debugging tool and therefore you should avoid having
-/// uses of it in version control for long periods (other than in tests and similar). Format output
-/// from production code is better done with `[write!]`
+#[doc = " Writes formatted data into the given buffer and prints all written elements for a quick and dirty debugging."]
+#[doc = ""]
+#[doc = " An example:"]
+#[doc = ""]
+#[doc = " ```rust"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = " use ruff_formatter::{FormatState, VecBuffer};"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let mut state = FormatState::new(SimpleFormatContext::default());"]
+#[doc = " let mut buffer = VecBuffer::new(&mut state);"]
+#[doc = ""]
+#[doc = " dbg_write!(buffer, [token(\"Hello\")])?;"]
+#[doc = " // ^-- prints: [src/main.rs:7][0] = StaticToken(\"Hello\")"]
+#[doc = ""]
+#[doc = " assert_eq!(buffer.into_vec(), vec![FormatElement::Token { text: \"Hello\" }]);"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Note that the macro is intended as debugging tool and therefore you should avoid having"]
+#[doc = " uses of it in version control for long periods (other than in tests and similar). Format output"]
+#[doc = " from production code is better done with `[write!]`"]
 #[macro_export]
 macro_rules! dbg_write {
     ($dst:expr, [$($arg:expr),+ $(,)?]) => {{
@@ -114,29 +114,29 @@ macro_rules! dbg_write {
     }}
 }
 
-/// Creates the Format IR for a value.
-///
-/// The first argument `format!` receives is the [`crate::FormatContext`] that specify how elements must be formatted.
-/// Additional parameters passed get formatted by using their [`crate::Format`] implementation.
-///
-///
-/// ## Examples
-///
-/// ```
-/// use ruff_formatter::prelude::*;
-/// use ruff_formatter::format;
-///
-/// let formatted = format!(SimpleFormatContext::default(), [token("("), token("a"), token(")")]).unwrap();
-///
-/// assert_eq!(
-///     formatted.into_document(),
-///     Document::from(vec![
-///         FormatElement::Token { text: "(" },
-///         FormatElement::Token { text: "a" },
-///         FormatElement::Token { text: ")" },
-///     ])
-/// );
-/// ```
+#[doc = " Creates the Format IR for a value."]
+#[doc = ""]
+#[doc = " The first argument `format!` receives is the [`crate::FormatContext`] that specify how elements must be formatted."]
+#[doc = " Additional parameters passed get formatted by using their [`crate::Format`] implementation."]
+#[doc = ""]
+#[doc = ""]
+#[doc = " ## Examples"]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = " use ruff_formatter::format;"]
+#[doc = ""]
+#[doc = " let formatted = format!(SimpleFormatContext::default(), [token(\"(\"), token(\"a\"), token(\")\")]).unwrap();"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     formatted.into_document(),"]
+#[doc = "     Document::from(vec!["]
+#[doc = "         FormatElement::Token { text: \"(\" },"]
+#[doc = "         FormatElement::Token { text: \"a\" },"]
+#[doc = "         FormatElement::Token { text: \")\" },"]
+#[doc = "     ])"]
+#[doc = " );"]
+#[doc = " ```"]
 #[macro_export]
 macro_rules! format {
     ($context:expr, [$($arg:expr),+ $(,)?]) => {{
@@ -144,188 +144,188 @@ macro_rules! format {
     }}
 }
 
-/// Provides multiple different alternatives and the printer picks the first one that fits.
-/// Use this as last resort because it requires that the printer must try all variants in the worst case.
-/// The passed variants must be in the following order:
-/// - First: The variant that takes up most space horizontally
-/// - Last: The variant that takes up the least space horizontally by splitting the content over multiple lines.
-///
-/// ## Examples
-///
-/// ```
-/// use ruff_formatter::{Formatted, LineWidth, format, format_args, SimpleFormatOptions};
-/// use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// let formatted = format!(
-///     SimpleFormatContext::default(),
-///     [
-///         token("aVeryLongIdentifier"),
-///         best_fitting!(
-///             // Everything fits on a single line
-///             format_args!(
-///                 token("("),
-///                 group(&format_args![
-///                     token("["),
-///                         soft_block_indent(&format_args![
-///                         token("1,"),
-///                         soft_line_break_or_space(),
-///                         token("2,"),
-///                         soft_line_break_or_space(),
-///                         token("3"),
-///                     ]),
-///                     token("]")
-///                 ]),
-///                 token(")")
-///             ),
-///
-///             // Breaks after `[`, but prints all elements on a single line
-///             format_args!(
-///                 token("("),
-///                 token("["),
-///                 block_indent(&token("1, 2, 3")),
-///                 token("]"),
-///                 token(")"),
-///             ),
-///
-///             // Breaks after `[` and prints each element on a single line
-///             format_args!(
-///                 token("("),
-///                 block_indent(&format_args![
-///                     token("["),
-///                     block_indent(&format_args![
-///                         token("1,"),
-///                         hard_line_break(),
-///                         token("2,"),
-///                         hard_line_break(),
-///                         token("3"),
-///                     ]),
-///                     token("]"),
-///                 ]),
-///                 token(")")
-///             )
-///         )
-///     ]
-/// )?;
-///
-/// let document = formatted.into_document();
-///
-/// // Takes the first variant if everything fits on a single line
-/// assert_eq!(
-///     "aVeryLongIdentifier([1, 2, 3])",
-///     Formatted::new(document.clone(), SimpleFormatContext::default())
-///         .print()?
-///         .as_code()
-/// );
-///
-/// // It takes the second if the first variant doesn't fit on a single line. The second variant
-/// // has some additional line breaks to make sure inner groups don't break
-/// assert_eq!(
-///     "aVeryLongIdentifier([\n\t1, 2, 3\n])",
-///     Formatted::new(document.clone(), SimpleFormatContext::new(SimpleFormatOptions { line_width: 21.try_into().unwrap(), ..SimpleFormatOptions::default() }))
-///         .print()?
-///         .as_code()
-/// );
-///
-/// // Prints the last option as last resort
-/// assert_eq!(
-///     "aVeryLongIdentifier(\n\t[\n\t\t1,\n\t\t2,\n\t\t3\n\t]\n)",
-///     Formatted::new(document.clone(), SimpleFormatContext::new(SimpleFormatOptions { line_width: 20.try_into().unwrap(), ..SimpleFormatOptions::default() }))
-///         .print()?
-///         .as_code()
-/// );
-/// # Ok(())
-/// # }
-/// ```
-///
-/// ### Enclosing group with `should_expand: true`
-///
-/// ```
-/// use ruff_formatter::{Formatted, LineWidth, format, format_args, SimpleFormatOptions};
-/// use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// let formatted = format!(
-///     SimpleFormatContext::default(),
-///     [
-///         best_fitting!(
-///             // Prints the method call on the line but breaks the array.
-///             format_args!(
-///                 token("expect(a).toMatch("),
-///                 group(&format_args![
-///                     token("["),
-///                     soft_block_indent(&format_args![
-///                         token("1,"),
-///                         soft_line_break_or_space(),
-///                         token("2,"),
-///                         soft_line_break_or_space(),
-///                         token("3"),
-///                     ]),
-///                     token("]")
-///                 ]).should_expand(true),
-///                 token(")")
-///             ),
-///
-///             // Breaks after `(`
-///            format_args!(
-///                 token("expect(a).toMatch("),
-///                 group(&soft_block_indent(
-///                     &group(&format_args![
-///                         token("["),
-///                         soft_block_indent(&format_args![
-///                             token("1,"),
-///                             soft_line_break_or_space(),
-///                             token("2,"),
-///                             soft_line_break_or_space(),
-///                             token("3"),
-///                         ]),
-///                         token("]")
-///                     ]).should_expand(true),
-///                 )).should_expand(true),
-///                 token(")")
-///             ),
-///         )
-///     ]
-/// )?;
-///
-/// let document = formatted.into_document();
-///
-/// assert_eq!(
-///     "expect(a).toMatch([\n\t1,\n\t2,\n\t3\n])",
-///     Formatted::new(document.clone(), SimpleFormatContext::default())
-///         .print()?
-///         .as_code()
-/// );
-///
-/// # Ok(())
-/// # }
-/// ```
-///
-/// The first variant fits because all its content up to the first line break fit on the line without exceeding
-/// the configured print width.
-///
-/// ## Complexity
-/// Be mindful of using this IR element as it has a considerable performance penalty:
-/// - There are multiple representation for the same content. This results in increased memory usage
-///   and traversal time in the printer.
-/// - The worst case complexity is that the printer tires each variant. This can result in quadratic
-///   complexity if used in nested structures.
-///
-/// ## Behavior
-/// This IR is similar to Prettier's `conditionalGroup`. The printer measures each variant, except the [`MostExpanded`], in [`Flat`] mode
-/// to find the first variant that fits and prints this variant in [`Flat`] mode. If no variant fits, then
-/// the printer falls back to printing the [`MostExpanded`] variant in [`Expanded`] mode.
-///
-/// The definition of *fits* differs to groups in that the printer only tests if it is possible to print
-/// the content up to the first non-soft line break without exceeding the configured print width.
-/// This definition differs from groups as that non-soft line breaks make group expand.
-///
-/// [`crate::BestFitting`] acts as a "break" boundary, meaning that it is considered to fit
-///
-///
-/// [`Flat`]: crate::format_element::PrintMode::Flat
-/// [`Expanded`]: crate::format_element::PrintMode::Expanded
-/// [`MostExpanded`]: crate::format_element::BestFittingVariants::most_expanded
+#[doc = " Provides multiple different alternatives and the printer picks the first one that fits."]
+#[doc = " Use this as last resort because it requires that the printer must try all variants in the worst case."]
+#[doc = " The passed variants must be in the following order:"]
+#[doc = " - First: The variant that takes up most space horizontally"]
+#[doc = " - Last: The variant that takes up the least space horizontally by splitting the content over multiple lines."]
+#[doc = ""]
+#[doc = " ## Examples"]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::{Formatted, LineWidth, format, format_args, SimpleFormatOptions};"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let formatted = format!("]
+#[doc = "     SimpleFormatContext::default(),"]
+#[doc = "     ["]
+#[doc = "         token(\"aVeryLongIdentifier\"),"]
+#[doc = "         best_fitting!("]
+#[doc = "             // Everything fits on a single line"]
+#[doc = "             format_args!("]
+#[doc = "                 token(\"(\"),"]
+#[doc = "                 group(&format_args!["]
+#[doc = "                     token(\"[\"),"]
+#[doc = "                         soft_block_indent(&format_args!["]
+#[doc = "                         token(\"1,\"),"]
+#[doc = "                         soft_line_break_or_space(),"]
+#[doc = "                         token(\"2,\"),"]
+#[doc = "                         soft_line_break_or_space(),"]
+#[doc = "                         token(\"3\"),"]
+#[doc = "                     ]),"]
+#[doc = "                     token(\"]\")"]
+#[doc = "                 ]),"]
+#[doc = "                 token(\")\")"]
+#[doc = "             ),"]
+#[doc = ""]
+#[doc = "             // Breaks after `[`, but prints all elements on a single line"]
+#[doc = "             format_args!("]
+#[doc = "                 token(\"(\"),"]
+#[doc = "                 token(\"[\"),"]
+#[doc = "                 block_indent(&token(\"1, 2, 3\")),"]
+#[doc = "                 token(\"]\"),"]
+#[doc = "                 token(\")\"),"]
+#[doc = "             ),"]
+#[doc = ""]
+#[doc = "             // Breaks after `[` and prints each element on a single line"]
+#[doc = "             format_args!("]
+#[doc = "                 token(\"(\"),"]
+#[doc = "                 block_indent(&format_args!["]
+#[doc = "                     token(\"[\"),"]
+#[doc = "                     block_indent(&format_args!["]
+#[doc = "                         token(\"1,\"),"]
+#[doc = "                         hard_line_break(),"]
+#[doc = "                         token(\"2,\"),"]
+#[doc = "                         hard_line_break(),"]
+#[doc = "                         token(\"3\"),"]
+#[doc = "                     ]),"]
+#[doc = "                     token(\"]\"),"]
+#[doc = "                 ]),"]
+#[doc = "                 token(\")\")"]
+#[doc = "             )"]
+#[doc = "         )"]
+#[doc = "     ]"]
+#[doc = " )?;"]
+#[doc = ""]
+#[doc = " let document = formatted.into_document();"]
+#[doc = ""]
+#[doc = " // Takes the first variant if everything fits on a single line"]
+#[doc = " assert_eq!("]
+#[doc = "     \"aVeryLongIdentifier([1, 2, 3])\","]
+#[doc = "     Formatted::new(document.clone(), SimpleFormatContext::default())"]
+#[doc = "         .print()?"]
+#[doc = "         .as_code()"]
+#[doc = " );"]
+#[doc = ""]
+#[doc = " // It takes the second if the first variant doesn't fit on a single line. The second variant"]
+#[doc = " // has some additional line breaks to make sure inner groups don't break"]
+#[doc = " assert_eq!("]
+#[doc = "     \"aVeryLongIdentifier([\\n\\t1, 2, 3\\n])\","]
+#[doc = "     Formatted::new(document.clone(), SimpleFormatContext::new(SimpleFormatOptions { line_width: 21.try_into().unwrap(), ..SimpleFormatOptions::default() }))"]
+#[doc = "         .print()?"]
+#[doc = "         .as_code()"]
+#[doc = " );"]
+#[doc = ""]
+#[doc = " // Prints the last option as last resort"]
+#[doc = " assert_eq!("]
+#[doc = "     \"aVeryLongIdentifier(\\n\\t[\\n\\t\\t1,\\n\\t\\t2,\\n\\t\\t3\\n\\t]\\n)\","]
+#[doc = "     Formatted::new(document.clone(), SimpleFormatContext::new(SimpleFormatOptions { line_width: 20.try_into().unwrap(), ..SimpleFormatOptions::default() }))"]
+#[doc = "         .print()?"]
+#[doc = "         .as_code()"]
+#[doc = " );"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " ### Enclosing group with `should_expand: true`"]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::{Formatted, LineWidth, format, format_args, SimpleFormatOptions};"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let formatted = format!("]
+#[doc = "     SimpleFormatContext::default(),"]
+#[doc = "     ["]
+#[doc = "         best_fitting!("]
+#[doc = "             // Prints the method call on the line but breaks the array."]
+#[doc = "             format_args!("]
+#[doc = "                 token(\"expect(a).toMatch(\"),"]
+#[doc = "                 group(&format_args!["]
+#[doc = "                     token(\"[\"),"]
+#[doc = "                     soft_block_indent(&format_args!["]
+#[doc = "                         token(\"1,\"),"]
+#[doc = "                         soft_line_break_or_space(),"]
+#[doc = "                         token(\"2,\"),"]
+#[doc = "                         soft_line_break_or_space(),"]
+#[doc = "                         token(\"3\"),"]
+#[doc = "                     ]),"]
+#[doc = "                     token(\"]\")"]
+#[doc = "                 ]).should_expand(true),"]
+#[doc = "                 token(\")\")"]
+#[doc = "             ),"]
+#[doc = ""]
+#[doc = "             // Breaks after `(`"]
+#[doc = "            format_args!("]
+#[doc = "                 token(\"expect(a).toMatch(\"),"]
+#[doc = "                 group(&soft_block_indent("]
+#[doc = "                     &group(&format_args!["]
+#[doc = "                         token(\"[\"),"]
+#[doc = "                         soft_block_indent(&format_args!["]
+#[doc = "                             token(\"1,\"),"]
+#[doc = "                             soft_line_break_or_space(),"]
+#[doc = "                             token(\"2,\"),"]
+#[doc = "                             soft_line_break_or_space(),"]
+#[doc = "                             token(\"3\"),"]
+#[doc = "                         ]),"]
+#[doc = "                         token(\"]\")"]
+#[doc = "                     ]).should_expand(true),"]
+#[doc = "                 )).should_expand(true),"]
+#[doc = "                 token(\")\")"]
+#[doc = "             ),"]
+#[doc = "         )"]
+#[doc = "     ]"]
+#[doc = " )?;"]
+#[doc = ""]
+#[doc = " let document = formatted.into_document();"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     \"expect(a).toMatch([\\n\\t1,\\n\\t2,\\n\\t3\\n])\","]
+#[doc = "     Formatted::new(document.clone(), SimpleFormatContext::default())"]
+#[doc = "         .print()?"]
+#[doc = "         .as_code()"]
+#[doc = " );"]
+#[doc = ""]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " The first variant fits because all its content up to the first line break fit on the line without exceeding"]
+#[doc = " the configured print width."]
+#[doc = ""]
+#[doc = " ## Complexity"]
+#[doc = " Be mindful of using this IR element as it has a considerable performance penalty:"]
+#[doc = " - There are multiple representation for the same content. This results in increased memory usage"]
+#[doc = "   and traversal time in the printer."]
+#[doc = " - The worst case complexity is that the printer tires each variant. This can result in quadratic"]
+#[doc = "   complexity if used in nested structures."]
+#[doc = ""]
+#[doc = " ## Behavior"]
+#[doc = " This IR is similar to Prettier's `conditionalGroup`. The printer measures each variant, except the [`MostExpanded`], in [`Flat`] mode"]
+#[doc = " to find the first variant that fits and prints this variant in [`Flat`] mode. If no variant fits, then"]
+#[doc = " the printer falls back to printing the [`MostExpanded`] variant in [`Expanded`] mode."]
+#[doc = ""]
+#[doc = " The definition of *fits* differs to groups in that the printer only tests if it is possible to print"]
+#[doc = " the content up to the first non-soft line break without exceeding the configured print width."]
+#[doc = " This definition differs from groups as that non-soft line breaks make group expand."]
+#[doc = ""]
+#[doc = " [`crate::BestFitting`] acts as a \"break\" boundary, meaning that it is considered to fit"]
+#[doc = ""]
+#[doc = ""]
+#[doc = " [`Flat`]: crate::format_element::PrintMode::Flat"]
+#[doc = " [`Expanded`]: crate::format_element::PrintMode::Expanded"]
+#[doc = " [`MostExpanded`]: crate::format_element::BestFittingVariants::most_expanded"]
 #[macro_export]
 macro_rules! best_fitting {
     ($least_expanded:expr, $($tail:expr),+ $(,)?) => {

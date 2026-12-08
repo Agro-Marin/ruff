@@ -8,7 +8,6 @@ use crate::rules::{
     flake8_type_checking, pyflakes, pylint, pyupgrade, refurb, ruff,
 };
 
-/// Run lint rules over the [`Binding`]s.
 pub(crate) fn bindings(checker: &Checker) {
     if !checker.any_rule_enabled(&[
         Rule::AssignmentInAssert,

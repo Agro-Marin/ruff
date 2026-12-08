@@ -14,12 +14,6 @@ use crate::types::infer::builder::{DeferredExpressionState, TypeInferenceBuilder
 use crate::types::mro::{DynamicMroError, DynamicMroErrorKind};
 use crate::types::{ClassBase, KnownClass, Type, extract_fixed_length_iterable_element_types};
 
-/// Whether a dynamic class is being created via `type()` or `types.new_class()`.
-///
-/// This is used to adjust validation rules and diagnostic messages for dynamic class
-/// creation. For example, `types.new_class()` properly handles metaclasses and
-/// `__mro_entries__`, so enum-specific restrictions only apply to `type()`, while
-/// `Generic` and `TypedDict` bases are rejected for both entry points.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum DynamicClassKind {
     TypeCall,
@@ -36,7 +30,6 @@ impl DynamicClassKind {
 }
 
 impl<'db> TypeInferenceBuilder<'db, '_> {
-    /// Identify a dangling dynamic-class call without retaining an absolute source position.
     pub(super) fn dynamic_class_scope_offset(
         &self,
         call: &ast::ExprCall,
@@ -74,11 +67,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         }
     }
 
-    /// Extract base classes from the bases argument of a `type()` or `types.new_class()` call.
-    ///
-    /// Emits a diagnostic if `bases_type` is not a valid bases iterable for the given kind.
-    ///
-    /// Returns `None` if the bases cannot be extracted.
     pub(super) fn extract_explicit_bases(
         &mut self,
         bases_node: &ast::Expr,
@@ -113,13 +101,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         })
     }
 
-    /// Validate base classes from the second argument of a `type()` or `types.new_class()` call.
-    ///
-    /// This validates bases that are valid `ClassBase` variants but aren't allowed
-    /// for dynamic classes. Invalid bases that can't be converted to `ClassBase` at all
-    /// are handled by `DynamicMroErrorKind::InvalidBases`.
-    ///
-    /// Returns disjoint bases found (for instance-layout-conflict checking).
     pub(super) fn validate_dynamic_type_bases(
         &mut self,
         bases_node: &ast::Expr,
@@ -250,9 +231,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
     }
 }
 
-/// Report MRO errors for a dynamic class.
-///
-/// Returns `true` if the MRO is valid, `false` if there were errors.
 pub(super) fn report_dynamic_mro_errors<'db>(
     context: &InferContext<'db, '_>,
     dynamic_class: DynamicClassLiteral<'db>,
@@ -281,10 +259,6 @@ pub(super) fn report_dynamic_mro_errors<'db>(
     false
 }
 
-/// Report conflicting specializations of the same generic base in a dynamic class's MRO.
-///
-/// For example, `type("C", (A, B), {})` is invalid if `A` inherits `G[int]`
-/// while `B` inherits `G[str]`, just as an equivalent `class C(A, B): ...` is.
 pub(super) fn report_inconsistent_dynamic_generic_bases<'db>(
     context: &InferContext<'db, '_>,
     dynamic_class: DynamicClassLiteral<'db>,
@@ -306,18 +280,6 @@ pub(super) fn report_inconsistent_dynamic_generic_bases<'db>(
     );
 }
 
-/// Report diagnostics for a dynamic MRO error. Shared by both
-/// `report_dynamic_mro_errors` (for `type()` / `new_class()`) and the
-/// functional enum path.
-///
-/// `bases_expr` is the AST node for the bases argument (e.g. the tuple in
-/// `type("Foo", (A, B), {})`). When `Some`, `InvalidBases` diagnostics point
-/// at specific elements in the tuple. When `None` (enums), `InvalidBases`
-/// is skipped since enum bases are always valid.
-///
-/// `bases_display` is an optional pre-formatted string of the bases list
-/// (e.g. `"<class 'X'>, <class 'Y'>"`). When provided, the `UnresolvableMro`
-/// message includes `with bases [...]`.
 pub(super) fn report_mro_error_kind<'db>(
     context: &InferContext<'db, '_>,
     error: &DynamicMroError<'db>,

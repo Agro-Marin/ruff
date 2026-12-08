@@ -17,7 +17,6 @@ use crate::types::{Type, TypeQualifiers};
 use ty_python_core::definition::Definition;
 use ty_python_core::scope::ScopeId;
 
-/// Functional enum member specification captured from the call site.
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 pub struct EnumSpec<'db> {
     #[returns(deref)]
@@ -50,11 +49,6 @@ impl<'db> EnumSpec<'db> {
 
 impl get_size2::GetSize for EnumSpec<'_> {}
 
-/// Anchor for identifying a functional enum class literal.
-///
-/// This mirrors the dynamic `TypedDict` / `NamedTuple` pattern:
-/// - assigned calls use the `Definition` as stable identity;
-/// - dangling calls use a relative offset within the enclosing scope.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 pub enum DynamicEnumAnchor<'db> {
     Definition {
@@ -94,7 +88,6 @@ impl<'db> DynamicEnumAnchor<'db> {
     }
 }
 
-/// A class created via the functional enum syntax, e.g. `Enum("Color", "RED GREEN BLUE")`.
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 pub struct DynamicEnumLiteral<'db> {
     #[returns(ref)]
@@ -228,12 +221,6 @@ impl<'db> DynamicEnumLiteral<'db> {
         }
     }
 
-    /// Look up an own class member (not inherited) by name.
-    ///
-    /// For known members, returns the `EnumLiteralType` if `name` matches.
-    /// For unknown members, returns `Member::unbound()` — the unknown-member
-    /// fallback is handled in `class_member` as a last resort after checking
-    /// the full MRO (matching the `NamedTuple` pattern).
     pub(super) fn own_class_member(self, db: &'db dyn Db, name: &str) -> Member<'db> {
         let spec = self.spec(db);
         if spec.has_known_members(db)
@@ -250,19 +237,6 @@ impl<'db> DynamicEnumLiteral<'db> {
         Member::unbound()
     }
 
-    /// Look up a class member by name, checking own members, mixin, and base class.
-    ///
-    /// If members are unknown and nothing was found in the MRO, returns `Unknown`
-    /// as a last resort to avoid false `missing-attribute` errors.
-    ///
-    /// `policy` is forwarded to the mixin and enum-base lookups so that those lookups resolve the
-    /// same way they would on an equivalent class-syntax enum. For example, a caller asking for
-    /// `__eq__` with `MRO_NO_OBJECT_FALLBACK` must not be given `object.__eq__`: that would
-    /// describe the enum as defining its own equality and hide its real comparison semantics.
-    ///
-    /// The unknown-member fallback at the end does not consult `policy`. It exists to avoid false
-    /// `missing-attribute` errors when the member names are not statically known, which is a
-    /// property of the enum rather than of the lookup being performed.
     pub(crate) fn class_member(
         self,
         db: &'db dyn Db,
@@ -290,10 +264,6 @@ impl<'db> DynamicEnumLiteral<'db> {
         self.with_unknown_member_fallback(db, result)
     }
 
-    /// Look up an instance member by name, checking mixin and base class.
-    ///
-    /// If members are unknown and nothing was found, returns `Unknown`
-    /// as a last resort.
     pub(crate) fn instance_member(
         self,
         db: &'db dyn Db,
@@ -314,8 +284,6 @@ impl<'db> DynamicEnumLiteral<'db> {
         self.with_unknown_member_fallback(db, result)
     }
 
-    /// Functional enums don't define own instance attributes — `.name`, `.value`
-    /// etc. come from the `Enum` base class, not from the dynamic enum itself.
     #[expect(clippy::unused_self)]
     pub(super) fn own_instance_member(self, _db: &'db dyn Db, _name: &str) -> Member<'db> {
         Member::unbound()

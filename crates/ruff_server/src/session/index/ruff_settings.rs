@@ -40,7 +40,6 @@ impl Deref for RuffSettings {
 }
 
 pub(super) struct RuffSettingsIndex {
-    /// Index from folder to the resolved ruff settings.
     index: BTreeMap<PathBuf, Arc<RuffSettings>>,
     fallback: Arc<RuffSettings>,
 }
@@ -52,15 +51,6 @@ impl std::fmt::Display for RuffSettings {
 }
 
 impl RuffSettings {
-    /// Constructs [`RuffSettings`] by attempting to resolve settings from a user-provided
-    /// configuration file, such as `pyproject.toml` or `ruff.toml`, within the
-    /// user's workspace.
-    ///
-    /// In the absence of a valid configuration file, it gracefully falls back to
-    /// editor-only settings.
-    ///
-    /// If there is an error in the editor-only settings, it finally falls back to the default
-    /// settings.
     pub(crate) fn fallback(editor_settings: &EditorSettings, root: &Path) -> RuffSettings {
         find_user_settings_toml()
             .and_then(|user_settings| {
@@ -92,14 +82,10 @@ impl RuffSettings {
             })
     }
 
-    /// Constructs [`RuffSettings`] by merging the editor-defined settings with the
-    /// default configuration.
     fn editor_only(editor_settings: &EditorSettings, root: &Path) -> RuffSettings {
         Self::with_editor_settings(editor_settings, root, Configuration::default())
     }
 
-    /// Merges the `configuration` with the editor-defined settings, falling back to the
-    /// unmodified configuration if the editor settings are invalid.
     fn with_editor_settings(
         editor_settings: &EditorSettings,
         root: &Path,
@@ -121,16 +107,6 @@ impl RuffSettings {
 }
 
 impl RuffSettingsIndex {
-    /// Create the settings index for the given workspace root.
-    ///
-    /// This will create the index in the following order:
-    /// 1. Resolve any settings from above the workspace root
-    /// 2. Resolve any settings from the workspace root itself
-    /// 3. Resolve any settings from within the workspace directory tree
-    ///
-    /// If this is the default workspace i.e., the client did not specify any workspace and so the
-    /// server will be running in a single file mode, then only (1) and (2) will be resolved,
-    /// skipping (3).
     pub(super) fn new(
         client: &Client,
         root: &Path,
@@ -343,7 +319,6 @@ impl RuffSettingsIndex {
         self.fallback.clone()
     }
 
-    /// Returns an iterator over the paths to the configuration files in the index.
     pub(crate) fn config_file_paths(&self) -> impl Iterator<Item = &Path> {
         self.index.values().filter_map(|settings| settings.path())
     }
@@ -462,7 +437,6 @@ mod tests {
 
     use super::*;
 
-    /// This test ensures that the inline configuration is correctly applied to the configuration.
     #[test]
     fn inline_settings() {
         let editor_settings = EditorSettings {
@@ -479,8 +453,6 @@ mod tests {
         assert_eq!(config.line_length.unwrap().value(), 120);
     }
 
-    /// This test ensures that between the inline configuration and specific settings, the specific
-    /// settings is prioritized.
     #[test]
     fn inline_and_specific_settings_resolution_order() {
         let editor_settings = EditorSettings {

@@ -1,5 +1,3 @@
-//! Tests for the shared importer using the IDE's cursor fixtures.
-
 #[cfg(test)]
 mod tests {
     use insta::assert_snapshot;
@@ -621,24 +619,6 @@ collections = 1
         ");
     }
 
-    /// Tests a failure scenario where both the module
-    /// name and the member name are in scope and defined
-    /// as something other than a module. In this case,
-    /// it's very difficult to auto-insert an import in a
-    /// way that is correct.
-    ///
-    /// At time of writing (2025-09-15), we just insert a
-    /// qualified import anyway, even though this will result
-    /// in what is likely incorrect code. This seems better
-    /// than some alternatives:
-    ///
-    /// 1. Silently do nothing.
-    /// 2. Silently omit the symbol from completions.
-    /// 3. Come up with an alias for the symbol.
-    ///
-    /// I think it would perhaps be ideal if we could somehow
-    /// prompt the user for what they want to do. But I think
-    /// this is okay for now. ---AG
     #[test]
     fn import_results_in_conflict() {
         let test = cursor_test(

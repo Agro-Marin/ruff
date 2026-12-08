@@ -4,18 +4,6 @@ use ruff_python_ast::{self as ast, Arguments, Expr, Keyword};
 
 use crate::model::SemanticModel;
 
-/// Return `true` if the given `Expr` is a potential logging call. Matches
-/// `logging.error`, `logger.error`, `self.logger.error`, etc., but not
-/// arbitrary `foo.error` calls.
-///
-/// It also matches direct `logging.error` calls when the `logging` module
-/// is aliased. Example:
-/// ```python
-/// import logging as bar
-///
-/// # This is detected to be a logger candidate.
-/// bar.error()
-/// ```
 pub fn is_logger_candidate(
     func: &Expr,
     semantic: &SemanticModel,
@@ -71,8 +59,6 @@ pub fn is_logger_candidate(
     false
 }
 
-/// If the keywords to a logging call contain `exc_info=True` or `exc_info=sys.exc_info()`,
-/// return the `Keyword` for `exc_info`.
 pub fn exc_info<'a>(arguments: &'a Arguments, semantic: &SemanticModel) -> Option<&'a Keyword> {
     let exc_info = arguments.find_keyword("exc_info")?;
 

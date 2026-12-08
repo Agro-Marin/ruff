@@ -1,5 +1,3 @@
-//! Generates the rules table for ty
-
 use std::borrow::Cow;
 use std::fmt::Write as _;
 use std::fs;
@@ -20,7 +18,7 @@ use crate::generate_all::{Mode, REGENERATE_ALL_COMMAND, generated_file_diff};
 
 #[derive(clap::Args)]
 pub(crate) struct Args {
-    /// Write the generated table to stdout (rather than to `ty.schema.json`).
+    #[doc = " Write the generated table to stdout (rather than to `ty.schema.json`)."]
     #[arg(long, default_value_t, value_enum)]
     pub(crate) mode: Mode,
 }

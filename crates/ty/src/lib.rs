@@ -257,20 +257,14 @@ fn run_check(args: CheckCommand) -> anyhow::Result<ExitStatus> {
 
 #[derive(Copy, Clone)]
 pub enum ExitStatus {
-    /// The command completed successfully.
     Success = 0,
 
-    /// Checking was successful but there were errors, or executable discovery found no match.
     Failure = 1,
 
-    /// The command failed due to an invocation error (e.g. the current directory no longer exists, incorrect CLI arguments, ...)
     Error = 2,
 
-    /// Internal ty error (panic, or any other error that isn't due to the user using the
-    /// program incorrectly or transient environment errors).
     InternalError = 101,
 
-    /// Checking was interrupted by Ctrl+C.
     Interrupted = 130,
 }
 
@@ -289,27 +283,18 @@ impl Termination for ExitStatus {
 struct MainLoop {
     mode: MainLoopMode,
 
-    /// Sender that can be used to send messages to the main loop.
     sender: crossbeam_channel::Sender<MainLoopMessage>,
 
-    /// Receiver for the messages sent **to** the main loop.
     receiver: crossbeam_channel::Receiver<MainLoopMessage>,
 
-    /// The file system watcher, if running in watch mode.
     watcher: Option<ProjectWatcher>,
 
-    /// Progress for the current synchronization batch, cleared before checking starts.
     sync_progress: Option<SyncProgress>,
 
-    /// Shared with tracing so warnings can be printed above active progress bars.
     progress: indicatif::MultiProgress,
 
-    /// Interface for displaying information to the user.
     printer: Printer,
 
-    /// Cancellation token that gets set by Ctrl+C.
-    /// Used for long-running operations on the main thread. Operations on background threads
-    /// use Salsa's cancellation mechanism.
     cancellation_token: CancellationToken,
 }
 
@@ -582,8 +567,6 @@ impl MainLoop {
         Ok(ExitStatus::Success)
     }
 
-    /// Every CLI check needs the file index. Build it in the background so the main loop
-    /// can handle Ctrl-C while walking the check paths.
     fn spawn_indexing_task(&self, db: &ProjectDatabase) {
         let db = db.clone();
         let sender = self.sender.clone();
@@ -765,11 +748,9 @@ fn exit_status_from_diagnostics(
     }
 }
 
-/// A progress reporter for `ty check`.
 struct IndicatifReporter {
     collector: CollectReporter,
 
-    /// Show a spinner during indexing and a file count once the number of files to check is known.
     bar: indicatif::ProgressBar,
     multi_progress: indicatif::MultiProgress,
 }
@@ -832,11 +813,9 @@ impl Drop for IndicatifReporter {
     }
 }
 
-/// Shows the script count and individual uv status lines for one synchronization batch.
 struct SyncProgress {
     bars: indicatif::MultiProgress,
 
-    /// Hidden until the first script synchronization is requested.
     script_bar: indicatif::ProgressBar,
 }
 
@@ -896,10 +875,6 @@ impl Drop for SyncProgress {
 struct UvSyncProgressBar {
     bars: indicatif::MultiProgress,
     bar: indicatif::ProgressBar,
-    /// The shared script synchronization bar, advanced when this request completes.
-    ///
-    /// This reporter handles both script synchronization (`Some`) and project metadata
-    /// refreshes (`None`), which do not contribute to the script count.
     completion_bar: Option<indicatif::ProgressBar>,
 }
 
@@ -942,13 +917,11 @@ impl MainLoopCancellationToken {
     }
 }
 
-/// Message sent from the orchestrator to the main loop.
 #[derive(Debug)]
 enum MainLoopMessage {
     ProjectIndexed,
     CheckWorkspace,
     CheckCompleted {
-        /// The diagnostics that were found during the check.
         result: Vec<Diagnostic>,
         revision: u64,
     },
@@ -972,8 +945,6 @@ fn current_directory() -> Result<SystemPathBuf> {
     })
 }
 
-/// Initializes the global Rayon thread pool. A positive `TY_MAX_PARALLELISM` takes
-/// precedence over `RAYON_NUM_THREADS` for both file discovery and type checking.
 fn setup_rayon() {
     if let Ok(value) = std::env::var(EnvVars::TY_MAX_PARALLELISM)
         && let Ok(limit) = value.parse()

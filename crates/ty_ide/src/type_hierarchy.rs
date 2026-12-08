@@ -11,24 +11,15 @@ use ty_python_semantic::TypeHierarchyClass;
 use ty_python_semantic::types::Type;
 use ty_python_semantic::{ProgramEnvironment, SemanticModel};
 
-/// Represents a type hierarchy item returned by the LSP type hierarchy requests.
 #[derive(Debug, Clone)]
 pub struct TypeHierarchyItem {
-    /// The name of the type (e.g., `MyClass`).
     pub name: Name,
-    /// The fully-qualified name or detail string (e.g., `mymodule.MyClass`).
     pub detail: Option<String>,
-    /// The file containing the type definition.
     pub file: File,
-    /// The range covering the full class definition.
     pub full_range: TextRange,
-    /// The range of the class name (for selection/focus).
     pub selection_range: TextRange,
 }
 
-/// Prepare the type hierarchy at a given position.
-///
-/// Returns `None` if the position is not on a class definition or class reference.
 pub fn prepare_type_hierarchy(
     db: &dyn Db,
     file: ProgramFile<'_>,
@@ -44,7 +35,6 @@ pub fn prepare_type_hierarchy(
     Some(type_hierarchy_class_to_item(db, hierarchy_class))
 }
 
-/// Get the supertypes (base classes) of a type hierarchy item.
 pub fn type_hierarchy_supertypes(
     db: &dyn Db,
     file: ProgramFile<'_>,
@@ -60,9 +50,6 @@ pub fn type_hierarchy_supertypes(
         .collect()
 }
 
-/// Get the subtypes (derived classes) of a type hierarchy item.
-///
-/// This scans all available modules and can be expensive in large projects.
 pub fn type_hierarchy_subtypes(
     db: &dyn Db,
     file: ProgramFile<'_>,
@@ -85,10 +72,6 @@ pub fn type_hierarchy_subtypes(
         .collect()
 }
 
-/// Returns the type of the symbol under the cursor at `offset` in `file`.
-///
-/// If a symbol could not be found at the given offset or its type could
-/// not be inferred, `None` is returned.
 fn resolve_type_at<'db>(
     db: &'db dyn Db,
     file: ProgramFile<'db>,
@@ -302,18 +285,6 @@ mod tests {
         insta::assert_snapshot!(snapshot(&test.db, &subtypes), @"/main.py:76:84 ChildOld :: main");
     }
 
-    /// This is a regression test for a case where we would emit
-    /// duplicate `MyEventType` subtypes of `str` because of the
-    /// conditional definition based on Python version. Moreover, since
-    /// our test's default Python version is newer than 3.11 and since
-    /// we're asking for the *direct* subtypes of `str`, it follows
-    /// that we shouldn't see `MyEventType` at all. That's because in
-    /// the 3.11+ case, it inherit from `StrEnum` and not from `str`
-    /// directly.
-    ///
-    /// So this test actually covers two different bugs: one for
-    /// duplicates and another for not properly evaluating reachability
-    /// constraints.
     #[test]
     fn subtypes_str_conditional_no_duplicates() {
         let test = cursor_test(
@@ -347,9 +318,6 @@ mod tests {
         ");
     }
 
-    /// Like `subtypes_str_conditional_no_duplicates`, but we make
-    /// both branches inherit directly from `str`. We should get back
-    /// `MyEventTypeA` and not `MyEventTypeB`.
     #[test]
     fn subtypes_str_conditional_one_direct_subtype() {
         let test = cursor_test(
@@ -380,9 +348,6 @@ mod tests {
         ");
     }
 
-    /// Dynamic classes created via `type()` can be prepared for the
-    /// type hierarchy. The selection range highlights the variable
-    /// name, not the `type()` call.
     #[test]
     fn dynamic_class_prepare_and_supertypes_variable_definition() {
         let test = cursor_test(
@@ -401,9 +366,6 @@ mod tests {
         insta::assert_snapshot!(snapshot(&test.db, &supertypes), @"/main.py:7:11 Base :: main");
     }
 
-    /// Like `dynamic_class_prepare_and_supertypes_variable_definition`, but
-    /// uses an inline `type` call and demonstrates the limitation in the
-    /// current implementation (as of 2026-02-25).
     #[test]
     fn dynamic_class_prepare_and_supertypes_inline() {
         let test = cursor_test(
@@ -439,8 +401,6 @@ mod tests {
         );
     }
 
-    /// Dynamic classes created via `type()` are not found as subtypes
-    /// because they don't create class scopes.
     #[test]
     fn dynamic_class_subtypes_of_class_definition() {
         let test = cursor_test(
@@ -469,8 +429,6 @@ mod tests {
         insta::assert_snapshot!(snapshot(&test.db, &subtypes), @"/main.py:49:54 Child :: main");
     }
 
-    /// Like `dynamic_class_prepare_and_supertypes_variable_definition`,
-    /// but for named tuples.
     #[test]
     fn namedtuple_prepare_and_supertypes_variable_definition() {
         let test = cursor_test(
@@ -491,8 +449,6 @@ mod tests {
         );
     }
 
-    /// Like `dynamic_class_prepare_and_supertypes_inline`, but
-    /// for named tuples.
     #[test]
     fn namedtuple_prepare_and_supertypes_inline() {
         let test = cursor_test(
@@ -535,10 +491,6 @@ mod tests {
         insta::assert_snapshot!(snapshot(&test.db, &subtypes), @"/main.py:85:90 Child :: main");
     }
 
-    /// Named tuples created via `namedtuple()` are not found as subtypes
-    /// because they don't create class scopes. Typeshed classes that
-    /// inherit from `tuple` (which are defined as regular class
-    /// statements) are still found.
     #[test]
     fn namedtuple_subtypes_of_tuple() {
         let test = cursor_test(
@@ -556,11 +508,6 @@ mod tests {
         assert!(names.contains(&"struct_time"));
     }
 
-    /// Re-exports via assignment are not found as subtypes because
-    /// we only look at class scopes.
-    ///
-    /// We could look for these, but when AG tried it, it made perf in
-    /// some cases quite slow and produced a lot of false positives.
     #[test]
     fn subtypes_reexport_first_party() {
         let test = CursorTest::builder()
@@ -595,9 +542,6 @@ Public = _Internal
         insta::assert_snapshot!(snapshot(&test.db, &subtypes), @"/_impl.py:30:39 _Internal :: _impl");
     }
 
-    /// This is like `subtypes_reexport_first_party`, but results in
-    /// not discovering any subtypes because the re-export isn't
-    /// discovered. And the original class definition is private.
     #[test]
     fn subtypes_reexport_third_party() {
         let test = CursorTest::builder()
@@ -619,9 +563,6 @@ Public = _Internal
         assert!(test.subtypes().is_empty());
     }
 
-    /// This tests that we filter out some subtypes in a way that's consistent
-    /// with what we do for auto-import. Specifically, subtypes from
-    /// non-first-party tests or private modules.
     #[test]
     fn third_party_filtering() {
         let test = CursorTest::builder()
@@ -654,8 +595,6 @@ Public = _Internal
         ");
     }
 
-    /// This tests that we don't currently respect `__all__` when returning
-    /// subtypes.
     #[test]
     fn subtypes_all_not_respected() {
         let test = CursorTest::builder()

@@ -11,36 +11,36 @@ use crate::codes::Category;
 use crate::rules::flake8_pyi::rules::TypingModule;
 use crate::{AlwaysFixableViolation, Edit, Fix, Violation};
 
-/// ## What it does
-/// Checks for typed function arguments in stubs with complex default values.
-///
-/// ## Why is this bad?
-/// Stub (`.pyi`) files exist as "data files" for static analysis tools, and
-/// are not evaluated at runtime. While simple default values may be useful for
-/// some tools that consume stubs, such as IDEs, they are ignored by type
-/// checkers.
-///
-/// Instead of including and reproducing a complex value, use `...` to indicate
-/// that the assignment has a default value, but that the value is "complex" or
-/// varies according to the current platform or Python version. For the
-/// purposes of this rule, any default value counts as "complex" unless it is
-/// a literal `int`, `float`, `complex`, `bytes`, `str`, `bool`, `None`, `...`,
-/// or a simple container literal.
-///
-/// ## Example
-///
-/// ```pyi
-/// def foo(arg: list[int] = list(range(10_000))) -> None: ...
-/// ```
-///
-/// Use instead:
-///
-/// ```pyi
-/// def foo(arg: list[int] = ...) -> None: ...
-/// ```
-///
-/// ## References
-/// - [`flake8-pyi`](https://github.com/PyCQA/flake8-pyi/blob/main/ERRORCODES.md)
+#[doc = r#"## What it does
+Checks for typed function arguments in stubs with complex default values.
+
+## Why is this bad?
+Stub (`.pyi`) files exist as "data files" for static analysis tools, and
+are not evaluated at runtime. While simple default values may be useful for
+some tools that consume stubs, such as IDEs, they are ignored by type
+checkers.
+
+Instead of including and reproducing a complex value, use `...` to indicate
+that the assignment has a default value, but that the value is "complex" or
+varies according to the current platform or Python version. For the
+purposes of this rule, any default value counts as "complex" unless it is
+a literal `int`, `float`, `complex`, `bytes`, `str`, `bool`, `None`, `...`,
+or a simple container literal.
+
+## Example
+
+```pyi
+def foo(arg: list[int] = list(range(10_000))) -> None: ...
+```
+
+Use instead:
+
+```pyi
+def foo(arg: list[int] = ...) -> None: ...
+```
+
+## References
+- [`flake8-pyi`](https://github.com/PyCQA/flake8-pyi/blob/main/ERRORCODES.md)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.253", category = Category::Pedantic)]
 pub(crate) struct TypedArgumentDefaultInStub;
@@ -56,38 +56,38 @@ impl AlwaysFixableViolation for TypedArgumentDefaultInStub {
     }
 }
 
-/// ## What it does
-/// Checks for untyped function arguments in stubs with default values that
-/// are not "simple" /// (i.e., `int`, `float`, `complex`, `bytes`, `str`,
-/// `bool`, `None`, `...`, or simple container literals).
-///
-/// ## Why is this bad?
-/// Stub (`.pyi`) files exist to define type hints, and are not evaluated at
-/// runtime. As such, function arguments in stub files should not have default
-/// values, as they are ignored by type checkers.
-///
-/// However, the use of default values may be useful for IDEs and other
-/// consumers of stub files, and so "simple" values may be worth including and
-/// are permitted by this rule.
-///
-/// Instead of including and reproducing a complex value, use `...` to indicate
-/// that the assignment has a default value, but that the value is non-simple
-/// or varies according to the current platform or Python version.
-///
-/// ## Example
-///
-/// ```pyi
-/// def foo(arg=bar()) -> None: ...
-/// ```
-///
-/// Use instead:
-///
-/// ```pyi
-/// def foo(arg=...) -> None: ...
-/// ```
-///
-/// ## References
-/// - [`flake8-pyi`](https://github.com/PyCQA/flake8-pyi/blob/main/ERRORCODES.md)
+#[doc = r#"## What it does
+Checks for untyped function arguments in stubs with default values that
+are not "simple" /// (i.e., `int`, `float`, `complex`, `bytes`, `str`,
+`bool`, `None`, `...`, or simple container literals).
+
+## Why is this bad?
+Stub (`.pyi`) files exist to define type hints, and are not evaluated at
+runtime. As such, function arguments in stub files should not have default
+values, as they are ignored by type checkers.
+
+However, the use of default values may be useful for IDEs and other
+consumers of stub files, and so "simple" values may be worth including and
+are permitted by this rule.
+
+Instead of including and reproducing a complex value, use `...` to indicate
+that the assignment has a default value, but that the value is non-simple
+or varies according to the current platform or Python version.
+
+## Example
+
+```pyi
+def foo(arg=bar()) -> None: ...
+```
+
+Use instead:
+
+```pyi
+def foo(arg=...) -> None: ...
+```
+
+## References
+- [`flake8-pyi`](https://github.com/PyCQA/flake8-pyi/blob/main/ERRORCODES.md)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.253", category = Category::Pedantic)]
 pub(crate) struct ArgumentDefaultInStub;
@@ -103,36 +103,36 @@ impl AlwaysFixableViolation for ArgumentDefaultInStub {
     }
 }
 
-/// ## What it does
-/// Checks for assignments in stubs with default values that are not "simple"
-/// (i.e., `int`, `float`, `complex`, `bytes`, `str`, `bool`, `None`, `...`, or
-/// simple container literals).
-///
-/// ## Why is this bad?
-/// Stub (`.pyi`) files exist to define type hints, and are not evaluated at
-/// runtime. As such, assignments in stub files should not include values,
-/// as they are ignored by type checkers.
-///
-/// However, the use of such values may be useful for IDEs and other consumers
-/// of stub files, and so "simple" values may be worth including and are
-/// permitted by this rule.
-///
-/// Instead of including and reproducing a complex value, use `...` to indicate
-/// that the assignment has a default value, but that the value is non-simple
-/// or varies according to the current platform or Python version.
-///
-/// ## Example
-/// ```pyi
-/// foo: str = bar()
-/// ```
-///
-/// Use instead:
-/// ```pyi
-/// foo: str = ...
-/// ```
-///
-/// ## References
-/// - [`flake8-pyi`](https://github.com/PyCQA/flake8-pyi/blob/main/ERRORCODES.md)
+#[doc = r#"## What it does
+Checks for assignments in stubs with default values that are not "simple"
+(i.e., `int`, `float`, `complex`, `bytes`, `str`, `bool`, `None`, `...`, or
+simple container literals).
+
+## Why is this bad?
+Stub (`.pyi`) files exist to define type hints, and are not evaluated at
+runtime. As such, assignments in stub files should not include values,
+as they are ignored by type checkers.
+
+However, the use of such values may be useful for IDEs and other consumers
+of stub files, and so "simple" values may be worth including and are
+permitted by this rule.
+
+Instead of including and reproducing a complex value, use `...` to indicate
+that the assignment has a default value, but that the value is non-simple
+or varies according to the current platform or Python version.
+
+## Example
+```pyi
+foo: str = bar()
+```
+
+Use instead:
+```pyi
+foo: str = ...
+```
+
+## References
+- [`flake8-pyi`](https://github.com/PyCQA/flake8-pyi/blob/main/ERRORCODES.md)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.260", category = Category::Style)]
 pub(crate) struct AssignmentDefaultInStub;
@@ -148,12 +148,12 @@ impl AlwaysFixableViolation for AssignmentDefaultInStub {
     }
 }
 
-/// ## What it does
-/// Checks for unannotated assignments in stub (`.pyi`) files.
-///
-/// ## Why is this bad?
-/// Stub files exist to provide type hints, and are never executed. As such,
-/// all assignments in stub files should be annotated with a type.
+#[doc = r#"## What it does
+Checks for unannotated assignments in stub (`.pyi`) files.
+
+## Why is this bad?
+Stub files exist to provide type hints, and are never executed. As such,
+all assignments in stub files should be annotated with a type."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.269", category = Category::Suspicious)]
 pub(crate) struct UnannotatedAssignmentInStub {
@@ -168,24 +168,24 @@ impl Violation for UnannotatedAssignmentInStub {
     }
 }
 
-/// ## What it does
-/// Checks that `__all__`, `__match_args__`, and `__slots__` variables are
-/// assigned to values when defined in stub files.
-///
-/// ## Why is this bad?
-/// Special variables like `__all__` have the same semantics in stub files
-/// as they do in Python modules, and so should be consistent with their
-/// runtime counterparts.
-///
-/// ## Example
-/// ```pyi
-/// __all__: list[str]
-/// ```
-///
-/// Use instead:
-/// ```pyi
-/// __all__: list[str] = ["foo", "bar"]
-/// ```
+#[doc = r#"## What it does
+Checks that `__all__`, `__match_args__`, and `__slots__` variables are
+assigned to values when defined in stub files.
+
+## Why is this bad?
+Special variables like `__all__` have the same semantics in stub files
+as they do in Python modules, and so should be consistent with their
+runtime counterparts.
+
+## Example
+```pyi
+__all__: list[str]
+```
+
+Use instead:
+```pyi
+__all__: list[str] = ["foo", "bar"]
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.271", category = Category::Correctness)]
 pub(crate) struct UnassignedSpecialVariableInStub {
@@ -202,39 +202,39 @@ impl Violation for UnassignedSpecialVariableInStub {
     }
 }
 
-/// ## What it does
-/// Checks for type alias definitions that are not annotated with
-/// `typing.TypeAlias`.
-///
-/// ## Why is this bad?
-/// In Python, a type alias is defined by assigning a type to a variable (e.g.,
-/// `Vector = list[float]`).
-///
-/// It's best to annotate type aliases with the `typing.TypeAlias` type to
-/// make it clear that the statement is a type alias declaration, as opposed
-/// to a normal variable assignment.
-///
-/// ## Example
-/// ```pyi
-/// Vector = list[float]
-/// ```
-///
-/// Use instead:
-/// ```pyi
-/// from typing import TypeAlias
-///
-/// Vector: TypeAlias = list[float]
-/// ```
-///
-/// ## Availability
-///
-/// Because this rule relies on the third-party `typing_extensions` module for Python versions
-/// before 3.10, its diagnostic will not be emitted, and no fix will be offered, if
-/// `typing_extensions` imports have been disabled by the [`lint.typing-extensions`] linter option.
-///
-/// ## Options
-///
-/// - `lint.typing-extensions`
+#[doc = r#"## What it does
+Checks for type alias definitions that are not annotated with
+`typing.TypeAlias`.
+
+## Why is this bad?
+In Python, a type alias is defined by assigning a type to a variable (e.g.,
+`Vector = list[float]`).
+
+It's best to annotate type aliases with the `typing.TypeAlias` type to
+make it clear that the statement is a type alias declaration, as opposed
+to a normal variable assignment.
+
+## Example
+```pyi
+Vector = list[float]
+```
+
+Use instead:
+```pyi
+from typing import TypeAlias
+
+Vector: TypeAlias = list[float]
+```
+
+## Availability
+
+Because this rule relies on the third-party `typing_extensions` module for Python versions
+before 3.10, its diagnostic will not be emitted, and no fix will be offered, if
+`typing_extensions` imports have been disabled by the [`lint.typing-extensions`] linter option.
+
+## Options
+
+- `lint.typing-extensions`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.279", category = Category::Style)]
 pub(crate) struct TypeAliasWithoutAnnotation {
@@ -394,9 +394,7 @@ fn is_valid_default_value_with_annotation(
     false
 }
 
-/// Returns `true` if an [`Expr`] appears to be a valid PEP 604 union. (e.g. `int | None`)
 fn is_valid_pep_604_union(annotation: &Expr) -> bool {
-    /// Returns `true` if an [`Expr`] appears to be a valid PEP 604 union member.
     fn is_valid_pep_604_union_member(value: &Expr) -> bool {
         match value {
             Expr::BinOp(ast::ExprBinOp {
@@ -425,7 +423,6 @@ fn is_valid_pep_604_union(annotation: &Expr) -> bool {
     is_valid_pep_604_union_member(left) && is_valid_pep_604_union_member(right)
 }
 
-/// Returns `true` if an [`Expr`] appears to be a valid default value without an annotation.
 fn is_valid_default_value_without_annotation(default: &Expr) -> bool {
     matches!(
         default,
@@ -438,10 +435,6 @@ fn is_valid_default_value_without_annotation(default: &Expr) -> bool {
     ) || is_valid_pep_604_union(default)
 }
 
-/// Returns `true` if an [`Expr`] appears to be `TypeVar`, `TypeVarTuple`, `NewType`, or `ParamSpec`
-/// call.
-///
-/// See also [`ruff_python_semantic::analyze::typing::TypeVarLikeChecker::is_type_var_like_call`].
 fn is_type_var_like_call(expr: &Expr, semantic: &SemanticModel) -> bool {
     let Expr::Call(ast::ExprCall { func, .. }) = expr else {
         return false;
@@ -459,8 +452,6 @@ fn is_type_var_like_call(expr: &Expr, semantic: &SemanticModel) -> bool {
         })
 }
 
-/// Returns `true` if this is a "special" assignment which must have a value (e.g., an assignment to
-/// `__all__`).
 fn is_special_assignment(target: &Expr, semantic: &SemanticModel) -> bool {
     if let Expr::Name(ast::ExprName { id, .. }) = target {
         match id.as_str() {
@@ -473,7 +464,6 @@ fn is_special_assignment(target: &Expr, semantic: &SemanticModel) -> bool {
     }
 }
 
-/// Returns `true` if this is an assignment to a simple `Final`-annotated variable.
 fn is_final_assignment(annotation: &Expr, value: &Expr, semantic: &SemanticModel) -> bool {
     if matches!(value, Expr::Name(_) | Expr::Attribute(_)) {
         if semantic.match_typing_expr(annotation, "Final") {
@@ -483,11 +473,6 @@ fn is_final_assignment(annotation: &Expr, value: &Expr, semantic: &SemanticModel
     false
 }
 
-/// Returns `true` if an [`Expr`] is a value that should be annotated with `typing.TypeAlias`.
-///
-/// This is relatively conservative, as it's hard to reliably detect whether a right-hand side is a
-/// valid type alias. In particular, this function checks for uses of `typing.Any`, `None`,
-/// parameterized generics, and PEP 604-style unions.
 fn is_annotatable_type_alias(value: &Expr, semantic: &SemanticModel) -> bool {
     if value.is_none_literal_expr() {
         if let ScopeKind::Class(class_def) = semantic.current_scope().kind {
@@ -502,7 +487,6 @@ fn is_annotatable_type_alias(value: &Expr, semantic: &SemanticModel) -> bool {
     }
 }
 
-/// PYI011
 pub(crate) fn typed_argument_simple_defaults(checker: &Checker, parameters: &Parameters) {
     for parameter in parameters.iter_non_variadic_params() {
         let Some(default) = parameter.default() else {
@@ -527,7 +511,6 @@ pub(crate) fn typed_argument_simple_defaults(checker: &Checker, parameters: &Par
     }
 }
 
-/// PYI014
 pub(crate) fn argument_simple_defaults(checker: &Checker, parameters: &Parameters) {
     for parameter in parameters.iter_non_variadic_params() {
         let Some(default) = parameter.default() else {
@@ -552,7 +535,6 @@ pub(crate) fn argument_simple_defaults(checker: &Checker, parameters: &Parameter
     }
 }
 
-/// PYI015
 pub(crate) fn assignment_default_in_stub(checker: &Checker, targets: &[Expr], value: &Expr) {
     let [target] = targets else {
         return;
@@ -580,7 +562,6 @@ pub(crate) fn assignment_default_in_stub(checker: &Checker, targets: &[Expr], va
     )));
 }
 
-/// PYI015
 pub(crate) fn annotated_assignment_default_in_stub(
     checker: &Checker,
     target: &Expr,
@@ -613,7 +594,6 @@ pub(crate) fn annotated_assignment_default_in_stub(
     )));
 }
 
-/// PYI052
 pub(crate) fn unannotated_assignment_in_stub(checker: &Checker, targets: &[Expr], value: &Expr) {
     let [target] = targets else {
         return;
@@ -648,7 +628,6 @@ pub(crate) fn unannotated_assignment_in_stub(checker: &Checker, targets: &[Expr]
     );
 }
 
-/// PYI035
 pub(crate) fn unassigned_special_variable_in_stub(checker: &Checker, target: &Expr, stmt: &Stmt) {
     let Expr::Name(ast::ExprName { id, .. }) = target else {
         return;
@@ -666,7 +645,6 @@ pub(crate) fn unassigned_special_variable_in_stub(checker: &Checker, target: &Ex
     );
 }
 
-/// PYI026
 pub(crate) fn type_alias_without_annotation(checker: &Checker, value: &Expr, targets: &[Expr]) {
     let [target] = targets else {
         return;

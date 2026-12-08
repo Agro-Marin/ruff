@@ -53,13 +53,13 @@ pub(super) fn generate_newtype_index(item: ItemStruct) -> syn::Result<proc_macro
                 Self(std::num::NonZeroU32::new(value + 1).unwrap())
             }
 
-            /// Returns the index as a `u32` value
+            #[doc = " Returns the index as a `u32` value"]
             #[inline]
             #vis const fn as_u32(self) -> u32 {
                 self.0.get() - 1
             }
 
-            /// Returns the index as a `usize` value
+            #[doc = " Returns the index as a `usize` value"]
             #[inline]
             #vis const fn as_usize(self) -> usize {
                 self.as_u32() as usize

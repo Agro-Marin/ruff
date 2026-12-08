@@ -16,7 +16,6 @@ use crate::types::{
 };
 use crate::{Db, ProgramEnvironment};
 
-/// Returns whether `class` is a subclass of Django's `Model`.
 pub(in crate::types) fn is_model<'db>(db: &'db dyn Db, class: StaticClassLiteral<'db>) -> bool {
     class
         .iter_mro(db, None)
@@ -25,13 +24,13 @@ pub(in crate::types) fn is_model<'db>(db: &'db dyn Db, class: StaticClassLiteral
         .any(|base| base.is_known(db, KnownClass::DjangoModel))
 }
 
-/// The type of a Django model field, and metadata extracted from the field construction.
-///
-/// For example, `isbn` is a `CharField` with `metadata.primary_key` set to `true`.
-/// ```py
-/// class Book(models.Model):
-///     isbn = CharField(max_length=13, primary_key=True)
-/// ```
+#[doc = " The type of a Django model field, and metadata extracted from the field construction."]
+#[doc = ""]
+#[doc = " For example, `isbn` is a `CharField` with `metadata.primary_key` set to `true`."]
+#[doc = " ```py"]
+#[doc = " class Book(models.Model):"]
+#[doc = "     isbn = CharField(max_length=13, primary_key=True)"]
+#[doc = " ```"]
 #[derive(Debug, Clone, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 struct Field<'db> {
     name: Name,
@@ -40,7 +39,6 @@ struct Field<'db> {
 }
 
 impl<'db> Field<'db> {
-    /// Create a field by extracting the metadata from its definition.
     fn from_definition(
         db: &'db dyn Db,
         name: Name,
@@ -104,7 +102,6 @@ impl<'db> Field<'db> {
     }
 }
 
-/// Metadata extracted from a Django field's construction.
 #[derive(Debug, Clone, Default, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 struct FieldMetadata {
     primary_key: bool,
@@ -113,7 +110,6 @@ struct FieldMetadata {
     to_field: Option<Name>,
 }
 
-/// All fields defined on this Django model (not including base class fields).
 #[salsa::tracked(returns(deref), heap_size=ruff_memory_usage::heap_size)]
 fn own_model_fields<'db>(db: &'db dyn Db, class: StaticClassLiteral<'db>) -> Box<[Field<'db>]> {
     let env = ProgramEnvironment::from_scope(class.body_scope(db));
@@ -150,7 +146,6 @@ fn own_model_fields<'db>(db: &'db dyn Db, class: StaticClassLiteral<'db>) -> Box
         .collect()
 }
 
-/// Metadata extracted from a Django model's `Meta` configuration.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 struct ModelMetadata {
     is_abstract: bool,
@@ -211,7 +206,6 @@ fn own_meta<'db>(
         .then_some(meta)
 }
 
-/// Provides synthesized attributes and methods for Django models.
 pub(in crate::types) fn synthesized_member<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -238,23 +232,23 @@ pub(in crate::types) fn synthesized_member<'db>(
     }
 }
 
-/// Synthesize `id` and `pk` attributes for Django models.
-///
-/// Without an explicit primary key, both `id` and `pk` have type `int`:
-/// ```py
-/// class Book(models.Model):
-///     title = models.CharField(max_length=200)
-///
-/// # Book().id and Book().pk have type int.
-/// ```
-///
-/// With an explicit primary key, `pk` has that field's value type and no automatic `id` is added:
-/// ```py
-/// class Book(models.Model):
-///     isbn = models.CharField(max_length=13, primary_key=True)
-///
-/// # Book().id does not exist; Book().pk has type str.
-/// ```
+#[doc = " Synthesize `id` and `pk` attributes for Django models."]
+#[doc = ""]
+#[doc = " Without an explicit primary key, both `id` and `pk` have type `int`:"]
+#[doc = " ```py"]
+#[doc = " class Book(models.Model):"]
+#[doc = "     title = models.CharField(max_length=200)"]
+#[doc = ""]
+#[doc = " # Book().id and Book().pk have type int."]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " With an explicit primary key, `pk` has that field's value type and no automatic `id` is added:"]
+#[doc = " ```py"]
+#[doc = " class Book(models.Model):"]
+#[doc = "     isbn = models.CharField(max_length=13, primary_key=True)"]
+#[doc = ""]
+#[doc = " # Book().id does not exist; Book().pk has type str."]
+#[doc = " ```"]
 fn primary_key_member<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -298,7 +292,6 @@ fn primary_key_member<'db>(
         .to_instance_approximation(db, env)
 }
 
-/// Find a field constructed with `primary_key=True` in this class body.
 fn own_primary_key<'db>(
     db: &'db dyn Db,
     class: StaticClassLiteral<'db>,
@@ -308,16 +301,16 @@ fn own_primary_key<'db>(
         .find(|field| field.metadata.primary_key)
 }
 
-/// Synthesize `<field>_id` attributes for foreign keys using the referenced field's type.
-///
-/// For example, `Book().author_id` has type `int`, matching `Author`'s automatic primary key:
-/// ```py
-/// class Author(models.Model):
-///     pass
-///
-/// class Book(models.Model):
-///     author = models.ForeignKey(Author, on_delete=models.CASCADE)
-/// ```
+#[doc = " Synthesize `<field>_id` attributes for foreign keys using the referenced field's type."]
+#[doc = ""]
+#[doc = " For example, `Book().author_id` has type `int`, matching `Author`'s automatic primary key:"]
+#[doc = " ```py"]
+#[doc = " class Author(models.Model):"]
+#[doc = "     pass"]
+#[doc = ""]
+#[doc = " class Book(models.Model):"]
+#[doc = "     author = models.ForeignKey(Author, on_delete=models.CASCADE)"]
+#[doc = " ```"]
 fn foreign_key_id_member<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -332,7 +325,6 @@ fn foreign_key_id_member<'db>(
     foreign_key_id_type(db, env, field, specialization)
 }
 
-/// Return a relation field's stored ID type, used by both `<field>_id` and `pk`.
 fn foreign_key_id_type<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -366,7 +358,6 @@ fn foreign_key_id_type<'db>(
     })
 }
 
-/// Synthesize `get_<field>_display()` for fields with `choices` defined.
 fn display_method<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -396,7 +387,6 @@ fn display_method<'db>(
     Some(Type::function_like_callable(db, signature))
 }
 
-/// Synthesize `get_next_by_<field>()` and `get_previous_by_<field>()` for non-nullable date fields.
 fn date_navigation_method<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,

@@ -6,20 +6,14 @@ use crate::error::LexicalError;
 use crate::lexer::{Lexer, LexerCheckpoint};
 use crate::string::InterpolatedStringKind;
 
-/// Token source for the parser that skips over any trivia tokens.
 #[derive(Debug)]
 pub(crate) struct TokenSource<'src> {
-    /// The underlying source for the tokens.
     lexer: Lexer<'src>,
 
-    /// A vector containing all the tokens emitted by the lexer. This is returned when the parser
-    /// is finished consuming all the tokens. Note that unlike the emitted tokens, this vector
-    /// holds both the trivia and non-trivia tokens.
     tokens: Vec<Token>,
 }
 
 impl<'src> TokenSource<'src> {
-    /// Create a new token source for the given lexer.
     fn new(lexer: Lexer<'src>, source: &str, start_offset: TextSize) -> Self {
         TokenSource {
             lexer,
@@ -27,7 +21,6 @@ impl<'src> TokenSource<'src> {
         }
     }
 
-    /// Create a new token source from the given source code which starts at the given offset.
     pub(crate) fn from_source(source: &'src str, mode: Mode, start_offset: TextSize) -> Self {
         let lexer = Lexer::new(source, mode, start_offset);
         let mut source = TokenSource::new(lexer, source, start_offset);
@@ -36,12 +29,10 @@ impl<'src> TokenSource<'src> {
         source
     }
 
-    /// Returns the kind of the current token.
     pub(crate) const fn current_kind(&self) -> TokenKind {
         self.lexer.current_kind()
     }
 
-    /// Returns the last consumed non-trivia token kind.
     pub(crate) fn previous_kind(&self) -> Option<TokenKind> {
         self.tokens
             .iter()
@@ -50,20 +41,14 @@ impl<'src> TokenSource<'src> {
             .find(|kind| !kind.is_trivia())
     }
 
-    /// Returns the range of the current token.
     pub(crate) const fn current_range(&self) -> TextRange {
         self.lexer.current_range()
     }
 
-    /// Returns the flags for the current token.
     pub(crate) const fn current_flags(&self) -> TokenFlags {
         self.lexer.current_flags()
     }
 
-    /// Calls the underlying [`re_lex_logical_token`] method on the lexer with the new lexer
-    /// position and updates the token vector accordingly.
-    ///
-    /// [`re_lex_logical_token`]: Lexer::re_lex_logical_token
     pub(crate) fn re_lex_logical_token(&mut self) {
         let mut non_logical_newline = None;
 
@@ -131,11 +116,6 @@ impl<'src> TokenSource<'src> {
         self.lexer.re_lex_raw_string_in_format_spec();
     }
 
-    /// Returns the next non-trivia token without consuming it.
-    ///
-    /// Use [`peek2`] to get the next two tokens.
-    ///
-    /// [`peek2`]: TokenSource::peek2
     pub(crate) fn peek(&mut self) -> TokenKind {
         let checkpoint = self.lexer.checkpoint();
         let next = self.next_non_trivia_token();
@@ -143,11 +123,6 @@ impl<'src> TokenSource<'src> {
         next
     }
 
-    /// Returns the next two non-trivia tokens without consuming it.
-    ///
-    /// Use [`peek`] to only get the next token.
-    ///
-    /// [`peek`]: TokenSource::peek
     pub(crate) fn peek2(&mut self) -> (TokenKind, TokenKind) {
         let checkpoint = self.lexer.checkpoint();
         let first = self.next_non_trivia_token();
@@ -156,17 +131,12 @@ impl<'src> TokenSource<'src> {
         (first, second)
     }
 
-    /// Bumps the token source to the next non-trivia token.
-    ///
-    /// It pushes the given kind to the token vector with the current token range.
     pub(crate) fn bump(&mut self, kind: TokenKind) {
         self.tokens
             .push(Token::new(kind, self.current_range(), self.current_flags()));
         self.do_bump();
     }
 
-    /// Bumps the token source to the next non-trivia token without adding the current token to the
-    /// token vector. It does add the trivia tokens to the token vector.
     fn do_bump(&mut self) {
         loop {
             let kind = self.lexer.next_token();
@@ -179,7 +149,6 @@ impl<'src> TokenSource<'src> {
         }
     }
 
-    /// Returns the next non-trivia token without adding it to the token vector.
     fn next_non_trivia_token(&mut self) -> TokenKind {
         loop {
             let kind = self.lexer.next_token();
@@ -190,7 +159,6 @@ impl<'src> TokenSource<'src> {
         }
     }
 
-    /// Creates a checkpoint to which the token source can later return to using [`Self::rewind`].
     pub(crate) fn checkpoint(&self) -> TokenSourceCheckpoint {
         TokenSourceCheckpoint {
             lexer_checkpoint: self.lexer.checkpoint(),
@@ -198,7 +166,6 @@ impl<'src> TokenSource<'src> {
         }
     }
 
-    /// Restore the token source to the given checkpoint.
     pub(crate) fn rewind(&mut self, checkpoint: TokenSourceCheckpoint) {
         let TokenSourceCheckpoint {
             lexer_checkpoint,
@@ -209,7 +176,6 @@ impl<'src> TokenSource<'src> {
         self.tokens.truncate(tokens_position);
     }
 
-    /// Returns a slice of [`Token`] that are within the given `range`.
     pub(crate) fn in_range(&self, range: TextRange) -> &[Token] {
         let start = self
             .tokens
@@ -224,9 +190,6 @@ impl<'src> TokenSource<'src> {
         &self.tokens[start..=end]
     }
 
-    /// Consumes the token source, returning the collected tokens, comment ranges, and any errors
-    /// encountered during lexing. The token collection includes both the trivia and non-trivia
-    /// tokens.
     pub(crate) fn finish(mut self) -> (Vec<Token>, Vec<LexicalError>) {
         assert_eq!(
             self.current_kind(),
@@ -249,7 +212,6 @@ pub(crate) struct TokenSourceCheckpoint {
     tokens_position: usize,
 }
 
-/// Allocates a token buffer with a capacity intended to skip early grows.
 fn allocate_tokens_vec(contents: &str) -> Vec<Token> {
     const BYTES_PER_PREALLOCATED_TOKEN: usize = 8;
     const MIN_INITIAL_CAPACITY: usize = 128;

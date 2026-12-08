@@ -8,31 +8,31 @@ use crate::codes::Category;
 use crate::rules::refurb::helpers::replace_with_identity_check;
 use crate::{FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for uses of `isinstance` that check if an object is of type `None`.
-///
-/// ## Why is this bad?
-/// There is only ever one instance of `None`, so it is more efficient and
-/// readable to use the `is` operator to check if an object is `None`.
-///
-/// ## Example
-/// ```python
-/// isinstance(obj, type(None))
-/// ```
-///
-/// Use instead:
-/// ```python
-/// obj is None
-/// ```
-///
-/// ## Fix safety
-/// The fix will be marked as unsafe if there are any comments within the call.
-///
-/// ## References
-/// - [Python documentation: `isinstance`](https://docs.python.org/3/library/functions.html#isinstance)
-/// - [Python documentation: `None`](https://docs.python.org/3/library/constants.html#None)
-/// - [Python documentation: `type`](https://docs.python.org/3/library/functions.html#type)
-/// - [Python documentation: Identity comparisons](https://docs.python.org/3/reference/expressions.html#is-not)
+#[doc = r#"## What it does
+Checks for uses of `isinstance` that check if an object is of type `None`.
+
+## Why is this bad?
+There is only ever one instance of `None`, so it is more efficient and
+readable to use the `is` operator to check if an object is `None`.
+
+## Example
+```python
+isinstance(obj, type(None))
+```
+
+Use instead:
+```python
+obj is None
+```
+
+## Fix safety
+The fix will be marked as unsafe if there are any comments within the call.
+
+## References
+- [Python documentation: `isinstance`](https://docs.python.org/3/library/functions.html#isinstance)
+- [Python documentation: `None`](https://docs.python.org/3/library/constants.html#None)
+- [Python documentation: `type`](https://docs.python.org/3/library/functions.html#type)
+- [Python documentation: Identity comparisons](https://docs.python.org/3/reference/expressions.html#is-not)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.5.0", category = Category::Complexity)]
 pub(crate) struct IsinstanceTypeNone;
@@ -50,7 +50,6 @@ impl Violation for IsinstanceTypeNone {
     }
 }
 
-/// FURB168
 pub(crate) fn isinstance_type_none(checker: &Checker, call: &ast::ExprCall) {
     let semantic = checker.semantic();
     let (func, arguments) = (&call.func, &call.arguments);
@@ -77,8 +76,6 @@ pub(crate) fn isinstance_type_none(checker: &Checker, call: &ast::ExprCall) {
         .set_fix(fix);
 }
 
-/// Returns `true` if the given expression is equivalent to checking if the
-/// object type is `None` when used with the `isinstance` builtin.
 fn is_none(expr: &Expr, semantic: &SemanticModel) -> bool {
     fn inner(expr: &Expr, in_union_context: bool, semantic: &SemanticModel) -> bool {
         match expr {

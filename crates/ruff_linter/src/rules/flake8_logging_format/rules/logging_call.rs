@@ -109,8 +109,6 @@ fn logging_f_string(
     )));
 }
 
-/// Returns `true` if the attribute is a reserved attribute on the `logging` module's `LogRecord`
-/// class.
 fn is_reserved_attr(attr: &str) -> bool {
     matches!(
         attr,
@@ -139,7 +137,6 @@ fn is_reserved_attr(attr: &str) -> bool {
     )
 }
 
-/// Check logging messages for violations.
 fn check_msg(checker: &Checker, msg: &Expr, arguments: &Arguments, msg_pos: usize) {
     match msg {
         Expr::BinOp(ast::ExprBinOp { op, .. }) => match op {
@@ -167,7 +164,6 @@ fn check_msg(checker: &Checker, msg: &Expr, arguments: &Arguments, msg_pos: usiz
     }
 }
 
-/// Check contents of the `extra` argument to logging calls.
 fn check_log_record_attr_clash(checker: &Checker, extra: &Keyword) {
     match &extra.value {
         Expr::Dict(dict) => {
@@ -207,9 +203,7 @@ fn check_log_record_attr_clash(checker: &Checker, extra: &Keyword) {
 
 #[derive(Debug, Copy, Clone)]
 pub(crate) enum LoggingCallType {
-    /// Logging call with a level method, e.g., `logging.info`.
     LevelCall(LoggingLevel),
-    /// Logging call with an integer level as an argument, e.g., `logger.log(level, ...)`.
     LogCall,
 }
 
@@ -253,7 +247,6 @@ pub(crate) fn find_logging_call(
     }
 }
 
-/// Check logging calls for violations.
 pub(crate) fn logging_call(checker: &Checker, call: &ast::ExprCall) {
     let Some((logging_call_type, range)) = find_logging_call(checker, call) else {
         return;

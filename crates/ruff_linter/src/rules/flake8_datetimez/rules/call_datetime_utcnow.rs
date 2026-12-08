@@ -10,42 +10,42 @@ use crate::codes::Category;
 
 use crate::rules::flake8_datetimez::helpers;
 
-/// ## What it does
-/// Checks for usage of `datetime.datetime.utcnow()`.
-///
-/// ## Why is this bad?
-/// Python datetime objects can be naive or timezone-aware. While an aware
-/// object represents a specific moment in time, a naive object does not
-/// contain enough information to unambiguously locate itself relative to other
-/// datetime objects. Since this can lead to errors, it is recommended to
-/// always use timezone-aware objects.
-///
-/// `datetime.datetime.utcnow()` returns a naive datetime object; instead, use
-/// `datetime.datetime.now(tz=...)` to create a timezone-aware object.
-///
-/// ## Example
-/// ```python
-/// import datetime
-///
-/// datetime.datetime.utcnow()
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import datetime
-///
-/// datetime.datetime.now(tz=datetime.timezone.utc)
-/// ```
-///
-/// Or, for Python 3.11 and later:
-/// ```python
-/// import datetime
-///
-/// datetime.datetime.now(tz=datetime.UTC)
-/// ```
-///
-/// ## References
-/// - [Python documentation: Aware and Naive Objects](https://docs.python.org/3/library/datetime.html#aware-and-naive-objects)
+#[doc = r#"## What it does
+Checks for usage of `datetime.datetime.utcnow()`.
+
+## Why is this bad?
+Python datetime objects can be naive or timezone-aware. While an aware
+object represents a specific moment in time, a naive object does not
+contain enough information to unambiguously locate itself relative to other
+datetime objects. Since this can lead to errors, it is recommended to
+always use timezone-aware objects.
+
+`datetime.datetime.utcnow()` returns a naive datetime object; instead, use
+`datetime.datetime.now(tz=...)` to create a timezone-aware object.
+
+## Example
+```python
+import datetime
+
+datetime.datetime.utcnow()
+```
+
+Use instead:
+```python
+import datetime
+
+datetime.datetime.now(tz=datetime.timezone.utc)
+```
+
+Or, for Python 3.11 and later:
+```python
+import datetime
+
+datetime.datetime.now(tz=datetime.UTC)
+```
+
+## References
+- [Python documentation: Aware and Naive Objects](https://docs.python.org/3/library/datetime.html#aware-and-naive-objects)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.188", category = Category::Suspicious)]
 pub(crate) struct CallDatetimeUtcnow;
@@ -61,7 +61,6 @@ impl Violation for CallDatetimeUtcnow {
     }
 }
 
-/// DTZ003
 pub(crate) fn call_datetime_utcnow(
     checker: &Checker,
     location: TextRange,

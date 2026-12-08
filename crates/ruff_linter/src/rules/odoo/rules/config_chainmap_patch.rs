@@ -6,13 +6,13 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for `patch.dict(config.options, ...)`.
-///
-/// ## Why is this bad?
-/// `config.options` is a `ChainMap`: `patch.dict` flattens every lower layer
-/// into `_override_options`, and the damage lands on the next test.
-/// `config.patch(**values)` sets and restores the override layer only.
+#[doc = r#"## What it does
+Checks for `patch.dict(config.options, ...)`.
+
+## Why is this bad?
+`config.options` is a `ChainMap`: `patch.dict` flattens every lower layer
+into `_override_options`, and the damage lands on the next test.
+`config.patch(**values)` sets and restores the override layer only."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Correctness)]
 pub(crate) struct ConfigChainmapPatch;
@@ -28,7 +28,6 @@ impl Violation for ConfigChainmapPatch {
     }
 }
 
-/// `patch.dict` or `<module>.patch.dict`.
 fn is_patch_dict(func: &Expr) -> bool {
     match func {
         Expr::Attribute(attribute) if attribute.attr.as_str() == "dict" => {
@@ -42,7 +41,6 @@ fn is_patch_dict(func: &Expr) -> bool {
     }
 }
 
-/// `config.options`, `<module>.config.options`, or a string naming either.
 fn is_config_options(expr: &Expr) -> bool {
     match expr {
         Expr::Attribute(attribute) if attribute.attr.as_str() == "options" => {
@@ -60,7 +58,6 @@ fn is_config_options(expr: &Expr) -> bool {
     }
 }
 
-/// E8510
 pub(crate) fn config_chainmap_patch(checker: &Checker, call: &ast::ExprCall) {
     if is_patch_dict(&call.func) && call.arguments.args.first().is_some_and(is_config_options) {
         checker.report_diagnostic(ConfigChainmapPatch, call.range());

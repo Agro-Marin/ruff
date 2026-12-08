@@ -1,5 +1,3 @@
-//! Scheduling, I/O, and API endpoints.
-
 use lsp_server::Connection;
 use lsp_types as types;
 use lsp_types::InitializeParams;
@@ -265,30 +263,16 @@ impl Server {
     }
 }
 
-/// The code actions we support.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum SupportedCodeAction {
-    /// Maps to the `quickfix` code action kind. Quick fix code actions are shown under
-    /// their respective diagnostics, including display-only fixes that require manual review.
     QuickFix,
-    /// Maps to the `source.fixAll` and `source.fixAll.ruff` code action kinds.
-    /// This is a source action that applies all safe fixes to the currently open document.
     SourceFixAll,
-    /// Maps to `source.organizeImports` and `source.organizeImports.ruff` code action kinds.
-    /// This is a source action that applies import sorting fixes to the currently open document.
     SourceOrganizeImports,
-    /// Maps to the `notebook.source.fixAll` and `notebook.source.fixAll.ruff` code action kinds.
-    /// This is a source action, specifically for notebooks, that applies all safe fixes
-    /// to the currently open document.
     NotebookSourceFixAll,
-    /// Maps to `source.organizeImports` and `source.organizeImports.ruff` code action kinds.
-    /// This is a source action, specifically for notebooks, that applies import sorting fixes
-    /// to the currently open document.
     NotebookSourceOrganizeImports,
 }
 
 impl SupportedCodeAction {
-    /// Returns the LSP code action kind that map to this code action.
     fn to_kind(self) -> CodeActionKind {
         match self {
             Self::QuickFix => CodeActionKind::QuickFix,
@@ -305,7 +289,6 @@ impl SupportedCodeAction {
         })
     }
 
-    /// Returns all code actions kinds that the server currently supports.
     fn all() -> impl Iterator<Item = Self> {
         [
             Self::QuickFix,
@@ -336,7 +319,6 @@ impl SupportedCommand {
         }
     }
 
-    /// Returns the identifier of the command.
     const fn identifier(self) -> &'static str {
         match self {
             SupportedCommand::Format => "ruff.applyFormat",
@@ -346,7 +328,6 @@ impl SupportedCommand {
         }
     }
 
-    /// Returns all the commands that the server currently supports.
     const fn all() -> [SupportedCommand; 4] {
         [
             SupportedCommand::Format,

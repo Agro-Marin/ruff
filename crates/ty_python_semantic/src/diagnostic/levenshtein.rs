@@ -1,16 +1,5 @@
-//! Infrastructure for providing "Did you mean..?" suggestions to attach to diagnostics.
-//!
-//! This is a Levenshtein implementation that is mainly ported from the implementation
-//! CPython uses to provide suggestions in its own exception messages.
-//! The tests similarly owe much to CPython's test suite.
-//! Many thanks to Pablo Galindo Salgado and others for implementing the original
-//! feature in CPython!
-
 use std::collections::BTreeSet;
 
-/// Whether to hide suggestions that start with an underscore.
-///
-/// If the typo itself starts with an underscore, this policy is ignored.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum HideUnderscoredSuggestions {
     Yes,
@@ -83,7 +72,6 @@ fn find_best_suggestion_impl<'a>(options: BTreeSet<&'a str>, typo: &str) -> Opti
     best_suggestion.map(|(suggestion, _)| suggestion)
 }
 
-/// Determine the "cost" of converting `string_a` to `string_b`.
 fn substitution_cost(char_a: char, char_b: char) -> CharacterMatch {
     if char_a == char_b {
         return CharacterMatch::Exact;
@@ -101,7 +89,6 @@ fn substitution_cost(char_a: char, char_b: char) -> CharacterMatch {
     CharacterMatch::None
 }
 
-/// The result of comparing two characters.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum CharacterMatch {
     Exact,
@@ -109,18 +96,8 @@ enum CharacterMatch {
     None,
 }
 
-/// The cost of a Levenshtein insertion, deletion, or substitution.
-/// It should be the same as `CharacterMatch::None` cast to a `usize`.
-///
-/// This is used instead of the conventional unit cost to give these differences a higher cost than
-/// casing differences, which CPython assigns a cost of 1.
 const MOVE_COST: usize = CharacterMatch::None as usize;
 
-/// Returns the [Levenshtein edit distance] between strings `string_a` and `string_b`.
-/// Uses the [Wagner-Fischer algorithm] to speed up the calculation.
-///
-/// [Levenshtein edit distance]: https://en.wikipedia.org/wiki/Levenshtein_distance
-/// [Wagner-Fischer algorithm]: https://en.wikipedia.org/wiki/Wagner%E2%80%93Fischer_algorithm
 fn levenshtein_distance(string_a: &str, string_b: &str, max_cost: usize) -> usize {
     if string_a == string_b {
         return 0;
@@ -206,10 +183,6 @@ mod tests {
     use super::*;
     use test_case::test_case;
 
-    /// Given a list of candidates, this test asserts that the best suggestion
-    /// for the typo `bluch` is what we'd expect.
-    ///
-    /// This test is ported from <https://github.com/python/cpython/blob/6eb6c5dbfb528bd07d77b60fd71fd05d81d45c41/Lib/test/test_traceback.py#L4037-L4078>
     #[test_case(["noise", "more_noise", "a", "bc", "bluchin"], "bluchin"; "test for additional characters")]
     #[test_case(["noise", "more_noise", "a", "bc", "blech"], "blech"; "test for substituted characters")]
     #[test_case(["noise", "more_noise", "a", "bc", "blch"], "blch"; "test for eliminated characters")]
@@ -223,7 +196,6 @@ mod tests {
         assert_eq!(suggestion, Some(expected_suggestion));
     }
 
-    /// Test ported from <https://github.com/python/cpython/blob/6eb6c5dbfb528bd07d77b60fd71fd05d81d45c41/Lib/test/test_traceback.py#L4080-L4099>
     #[test]
     fn underscored_names_not_suggested_if_hide_policy_set_to_yes() {
         let suggestion = find_best_suggestion(["bluch"], "bluch", HideUnderscoredSuggestions::Yes);
@@ -234,7 +206,6 @@ mod tests {
         }
     }
 
-    /// Test ported from <https://github.com/python/cpython/blob/6eb6c5dbfb528bd07d77b60fd71fd05d81d45c41/Lib/test/test_traceback.py#L4080-L4099>
     #[test_case("_blach")]
     #[test_case("_luch")]
     fn underscored_names_are_suggested_if_hide_policy_set_to_yes_when_typo_is_underscored(
@@ -244,7 +215,6 @@ mod tests {
         assert_eq!(suggestion, Some("_bluch"));
     }
 
-    /// Test ported from <https://github.com/python/cpython/blob/6eb6c5dbfb528bd07d77b60fd71fd05d81d45c41/Lib/test/test_traceback.py#L4080-L4099>
     #[test_case("_luch")]
     #[test_case("_bluch")]
     fn non_underscored_names_always_suggested_even_if_typo_underscored(typo: &str) {
@@ -252,8 +222,6 @@ mod tests {
         assert_eq!(suggestion, Some("bluch"));
     }
 
-    /// This asserts that we do not offer silly suggestions for very small names.
-    /// The test is ported from <https://github.com/python/cpython/blob/6eb6c5dbfb528bd07d77b60fd71fd05d81d45c41/Lib/test/test_traceback.py#L4108-L4120>
     #[test_case("b")]
     #[test_case("v")]
     #[test_case("m")]
@@ -266,7 +234,6 @@ mod tests {
         }
     }
 
-    /// Test ported from <https://github.com/python/cpython/blob/6eb6c5dbfb528bd07d77b60fd71fd05d81d45c41/Lib/test/test_traceback.py#L4101-L4106>
     #[test]
     fn test_no_suggestion_for_very_different_name() {
         assert_eq!(
@@ -279,8 +246,6 @@ mod tests {
         );
     }
 
-    /// These tests are from the Levenshtein Wikipedia article, updated to match CPython's
-    /// implementation (just doubling the score to accommodate the `MOVE_COST`)
     #[test_case("kitten", "sitting", 6)]
     #[test_case("uninformed", "uniformed", 2)]
     #[test_case("flaw", "lawn", 4)]
@@ -295,7 +260,6 @@ mod tests {
         );
     }
 
-    /// Test ported from <https://github.com/python/cpython/blob/6eb6c5dbfb528bd07d77b60fd71fd05d81d45c41/Lib/test/test_traceback.py#L4670-L4697>
     #[test_case("", "", 0)]
     #[test_case("", "a", 2)]
     #[test_case("a", "A", 1)]

@@ -7,8 +7,6 @@ use ruff_formatter::{FormatOptions, IndentStyle, IndentWidth, LineWidth};
 use ruff_macros::CacheKey;
 use ruff_python_ast::{self as ast, PySourceType};
 
-/// Resolved options for formatting one individual file. The difference to `FormatterSettings`
-/// is that `FormatterSettings` stores the settings for multiple files (the entire project, a subdirectory, ..)
 #[derive(Clone, Debug)]
 #[cfg_attr(
     feature = "serde",
@@ -16,58 +14,33 @@ use ruff_python_ast::{self as ast, PySourceType};
     serde(default, deny_unknown_fields)
 )]
 pub struct PyFormatOptions {
-    /// Whether we're in a `.py` file or `.pyi` file, which have different rules.
     source_type: PySourceType,
 
-    /// The (minimum) Python version used to run the formatted code. This is used
-    /// to determine the supported Python syntax.
     target_version: ast::PythonVersion,
 
-    /// Specifies the indent style:
-    /// * Either a tab
-    /// * or a specific amount of spaces
     #[cfg_attr(feature = "serde", serde(default = "default_indent_style"))]
     indent_style: IndentStyle,
 
-    /// The preferred line width at which the formatter should wrap lines.
     #[cfg_attr(feature = "serde", serde(default = "default_line_width"))]
     line_width: LineWidth,
 
-    /// The visual width of a tab character.
     #[cfg_attr(feature = "serde", serde(default = "default_indent_width"))]
     indent_width: IndentWidth,
 
     line_ending: LineEnding,
 
-    /// The preferred quote style to use (single vs double quotes).
     quote_style: QuoteStyle,
 
-    /// Whether to expand lists or elements if they have a trailing comma such as `(a, b,)`.
     magic_trailing_comma: MagicTrailingComma,
 
-    /// Should the formatter generate a source map that allows mapping source positions to positions
-    /// in the formatted document.
     source_map_generation: SourceMapGeneration,
 
-    /// Whether to format code snippets in docstrings or not.
-    ///
-    /// By default this is disabled (opt-in), but the plan is to make this
-    /// enabled by default (opt-out) in the future.
     docstring_code: DocstringCode,
 
-    /// The preferred line width at which the formatter should wrap lines in
-    /// docstring code examples. This only has an impact when `docstring_code`
-    /// is enabled.
     docstring_code_line_width: DocstringCodeLineWidth,
 
-    /// Whether preview style formatting is enabled or not
     preview: PreviewMode,
 
-    /// Controls the quote style for nested strings in Python 3.12+.
-    ///
-    /// When set to `alternating` (default), Ruff will alternate quote styles for nested strings
-    /// inside interpolated string expressions. When set to `preferred`, Ruff will use
-    /// the configured `quote-style`.
     nested_string_quote_style: NestedStringQuoteStyle,
 }
 
@@ -104,7 +77,6 @@ impl Default for PyFormatOptions {
 }
 
 impl PyFormatOptions {
-    /// Otherwise sets the defaults. Returns none if the extension is unknown
     pub fn from_extension(path: &Path) -> Self {
         Self::from_source_type(PySourceType::from(path))
     }
@@ -274,7 +246,6 @@ impl QuoteStyle {
         matches!(self, QuoteStyle::Preserve)
     }
 
-    /// Returns the string representation of the quote style.
     pub const fn as_str(&self) -> &'static str {
         match self {
             QuoteStyle::Single => "single",
@@ -430,11 +401,11 @@ impl fmt::Display for DocstringCode {
 )]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub enum DocstringCodeLineWidth {
-    /// Wrap docstring code examples at a fixed line width.
+    #[doc = " Wrap docstring code examples at a fixed line width."]
     #[cfg_attr(feature = "schemars", schemars(schema_with = "schema::fixed"))]
     Fixed(LineWidth),
 
-    /// Respect the line length limit setting for the surrounding Python code.
+    #[doc = " Respect the line length limit setting for the surrounding Python code."]
     #[default]
     #[cfg_attr(
         feature = "serde",
@@ -450,7 +421,6 @@ mod schema {
     use schemars::{Schema, SchemaGenerator};
     use serde_json::Value;
 
-    /// A dummy type that is used to generate a schema for `DocstringCodeLineWidth::Dynamic`.
     pub(super) fn dynamic(_: &mut SchemaGenerator) -> Schema {
         schemars::json_schema!({ "const": "dynamic" })
     }
@@ -486,8 +456,6 @@ impl fmt::Display for DocstringCodeLineWidth {
     }
 }
 
-/// Responsible for deserializing the `DocstringCodeLineWidth::Dynamic`
-/// variant.
 fn deserialize_docstring_code_line_width_dynamic<'de, D>(d: D) -> Result<(), D::Error>
 where
     D: serde::Deserializer<'de>,

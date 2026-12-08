@@ -7,15 +7,15 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::odoo::helpers::{callee_name, def_start, in_addon, is_test_path};
 
-/// ## What it does
-/// Checks for a route a program calls (`type="json2"`, or `auth="bearer"` or
-/// `auth="receiver"`) without `typed=True`, or typed with a parameter that
-/// carries no annotation.
-///
-/// ## Why is this bad?
-/// The parameters of such a route are a contract. Declared, each one is
-/// coerced and refused at the door instead of reaching the handler as a
-/// string, and the `OpenAPI` document states the contract.
+#[doc = r#"## What it does
+Checks for a route a program calls (`type="json2"`, or `auth="bearer"` or
+`auth="receiver"`) without `typed=True`, or typed with a parameter that
+carries no annotation.
+
+## Why is this bad?
+The parameters of such a route are a contract. Declared, each one is
+coerced and refused at the door instead of reaching the handler as a
+string, and the `OpenAPI` document states the contract."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Correctness)]
 pub(crate) struct RouteUntyped {
@@ -51,8 +51,6 @@ impl Violation for RouteUntyped {
     }
 }
 
-/// A constant keyword of the decorator: the last of a repeated name wins, and a
-/// keyword whose value is not a constant is not read.
 fn constant<'a>(route: &'a ast::ExprCall, name: &str) -> Option<&'a Expr> {
     route
         .arguments
@@ -71,7 +69,6 @@ fn string<'a>(route: &'a ast::ExprCall, name: &str) -> Option<&'a str> {
     }
 }
 
-/// E8533
 pub(crate) fn route_untyped(checker: &Checker, function: &ast::StmtFunctionDef) {
     let path = checker.path();
     if !in_addon(path) || is_test_path(path) {

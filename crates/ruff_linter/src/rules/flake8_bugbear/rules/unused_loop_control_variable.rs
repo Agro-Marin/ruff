@@ -10,47 +10,47 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for unused variables in loops (e.g., `for` and `while` statements).
-///
-/// ## Why is this bad?
-/// Defining a variable in a loop statement that is never used can confuse
-/// readers.
-///
-/// If the variable is intended to be unused (e.g., to facilitate
-/// destructuring of a tuple or other object), prefix it with an underscore
-/// to indicate the intent. Otherwise, remove the variable entirely.
-///
-/// ## Example
-/// ```python
-/// for i, j in foo:
-///     bar(i)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// for i, _j in foo:
-///     bar(i)
-/// ```
-///
-/// ## Options
-///
-/// - `lint.dummy-variable-rgx`
-///
-/// ## References
-/// - [PEP 8: Naming Conventions](https://peps.python.org/pep-0008/#naming-conventions)
+#[doc = r#"## What it does
+Checks for unused variables in loops (e.g., `for` and `while` statements).
+
+## Why is this bad?
+Defining a variable in a loop statement that is never used can confuse
+readers.
+
+If the variable is intended to be unused (e.g., to facilitate
+destructuring of a tuple or other object), prefix it with an underscore
+to indicate the intent. Otherwise, remove the variable entirely.
+
+## Example
+```python
+for i, j in foo:
+    bar(i)
+```
+
+Use instead:
+```python
+for i, _j in foo:
+    bar(i)
+```
+
+## Options
+
+- `lint.dummy-variable-rgx`
+
+## References
+- [PEP 8: Naming Conventions](https://peps.python.org/pep-0008/#naming-conventions)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.84", category = Category::Pedantic)]
 pub(crate) struct UnusedLoopControlVariable {
-    /// The name of the loop control variable.
+    #[doc = " The name of the loop control variable."]
     name: String,
-    /// The name to which the variable should be renamed, if it can be
-    /// safely renamed.
+    #[doc = " The name to which the variable should be renamed, if it can be"]
+    #[doc = " safely renamed."]
     rename: Option<String>,
-    /// Whether the variable is certain to be unused in the loop body, or
-    /// merely suspect. A variable _may_ be used, but undetectably
-    /// so, if the loop incorporates by magic control flow (e.g.,
-    /// `locals()`).
+    #[doc = " Whether the variable is certain to be unused in the loop body, or"]
+    #[doc = " merely suspect. A variable _may_ be used, but undetectably"]
+    #[doc = " so, if the loop incorporates by magic control flow (e.g.,"]
+    #[doc = " `locals()`)."]
     certainty: Certainty,
 }
 
@@ -81,7 +81,6 @@ impl Violation for UnusedLoopControlVariable {
     }
 }
 
-/// B007
 pub(crate) fn unused_loop_control_variable(checker: &Checker, stmt_for: &ast::StmtFor) {
     let control_names = {
         let mut finder = StoredNameFinder::default();

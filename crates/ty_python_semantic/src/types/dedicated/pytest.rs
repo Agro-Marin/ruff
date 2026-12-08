@@ -14,7 +14,6 @@ pub use fixtures::{
     fixture_exposures_for_definition, pytest_global_plugin_files, pytest_registered_plugin_files,
 };
 
-/// Returns whether `definition` remains bound in its defining scope and may exist at runtime.
 fn is_available_definition<'db>(db: &'db dyn Db, definition: Definition<'db>) -> bool {
     let resolution = DefinitionResolution::from_bindings(
         db,

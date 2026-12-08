@@ -11,28 +11,28 @@ use crate::codes::Category;
 use crate::fix;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for the use of a classmethod being made without the decorator.
-///
-/// ## Why is this bad?
-/// When it comes to consistency and readability, it's preferred to use the decorator.
-///
-/// ## Example
-///
-/// ```python
-/// class Foo:
-///     def bar(cls): ...
-///
-///     bar = classmethod(bar)
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// class Foo:
-///     @classmethod
-///     def bar(cls): ...
-/// ```
+#[doc = r#"## What it does
+Checks for the use of a classmethod being made without the decorator.
+
+## Why is this bad?
+When it comes to consistency and readability, it's preferred to use the decorator.
+
+## Example
+
+```python
+class Foo:
+    def bar(cls): ...
+
+    bar = classmethod(bar)
+```
+
+Use instead:
+
+```python
+class Foo:
+    @classmethod
+    def bar(cls): ...
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.1.7", category = Category::Style)]
 pub(crate) struct NoClassmethodDecorator;
@@ -48,28 +48,28 @@ impl AlwaysFixableViolation for NoClassmethodDecorator {
     }
 }
 
-/// ## What it does
-/// Checks for the use of a staticmethod being made without the decorator.
-///
-/// ## Why is this bad?
-/// When it comes to consistency and readability, it's preferred to use the decorator.
-///
-/// ## Example
-///
-/// ```python
-/// class Foo:
-///     def bar(arg1, arg2): ...
-///
-///     bar = staticmethod(bar)
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// class Foo:
-///     @staticmethod
-///     def bar(arg1, arg2): ...
-/// ```
+#[doc = r#"## What it does
+Checks for the use of a staticmethod being made without the decorator.
+
+## Why is this bad?
+When it comes to consistency and readability, it's preferred to use the decorator.
+
+## Example
+
+```python
+class Foo:
+    def bar(arg1, arg2): ...
+
+    bar = staticmethod(bar)
+```
+
+Use instead:
+
+```python
+class Foo:
+    @staticmethod
+    def bar(arg1, arg2): ...
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.1.7", category = Category::Style)]
 pub(crate) struct NoStaticmethodDecorator;
@@ -90,12 +90,10 @@ enum MethodType {
     Staticmethod,
 }
 
-/// PLR0202
 pub(crate) fn no_classmethod_decorator(checker: &Checker, stmt: &Stmt) {
     get_undecorated_methods(checker, stmt, &MethodType::Classmethod);
 }
 
-/// PLR0203
 pub(crate) fn no_staticmethod_decorator(checker: &Checker, stmt: &Stmt) {
     get_undecorated_methods(checker, stmt, &MethodType::Staticmethod);
 }

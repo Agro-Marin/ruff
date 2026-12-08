@@ -12,53 +12,53 @@ use ruff_python_ast as ast;
 use ty_python_core::EvaluationMode;
 
 impl<'db> Type<'db> {
-    /// Returns whether this context manager can suppress an exception raised inside its suite.
-    ///
-    /// Following the [typing specification], only exit methods returning exactly `bool` or
-    /// `Literal[True]` are considered suppressing; `bool | None` and `Any` are not. This
-    /// intentionally differs from runtime truthiness: non-suppressing context managers are
-    /// commonly annotated as returning `bool | None`, so treating every potentially truthy return
-    /// type as suppressing would incorrectly preserve exception paths for ordinary managers.
-    /// Asynchronous exit results are awaited before applying this rule.
-    ///
-    /// [typing specification]: https://typing.python.org/en/latest/spec/exceptions.html#context-managers
-    ///
-    /// Suppression is cached by manager type because the same predicate can be evaluated repeatedly
-    /// for different bindings and context managers. Each alternative in a union is classified
-    /// separately: if any possible manager can suppress exceptions, the union can suppress
-    /// exceptions too. Exceptional-exit overloads are also classified independently. Merging the
-    /// return types of different manager alternatives or overloads could incorrectly classify a
-    /// suppressing exit alongside a non-suppressing exit as returning `bool | None`.
-    ///
-    /// Python passes `(None, None, None)` to an exit method when a suite completes normally and
-    /// passes the exception type, value, and traceback when it raises. Consequently, overloads
-    /// whose first two arguments cannot accept an exception type and instance cannot describe an
-    /// exceptional exit and must not affect the suppression result:
-    ///
-    /// ```python
-    /// @overload
-    /// def __exit__(self, typ: None, value: None, tb: None) -> None: ...
-    ///
-    /// @overload
-    /// def __exit__(
-    ///     self,
-    ///     typ: type[BaseException],
-    ///     value: BaseException,
-    ///     tb: TracebackType | None,
-    /// ) -> Literal[True]: ...
-    /// ```
-    ///
-    /// This manager can suppress exceptions despite its normal-exit overload returning `None`.
-    /// Suppression preserves any state from before an operation that raises:
-    ///
-    /// ```python
-    /// from contextlib import suppress
-    ///
-    /// value = None
-    /// with suppress(ValueError):
-    ///     value = int("invalid")
-    /// reveal_type(value)  # int | None
-    /// ```
+    #[doc = " Returns whether this context manager can suppress an exception raised inside its suite."]
+    #[doc = ""]
+    #[doc = " Following the [typing specification], only exit methods returning exactly `bool` or"]
+    #[doc = " `Literal[True]` are considered suppressing; `bool | None` and `Any` are not. This"]
+    #[doc = " intentionally differs from runtime truthiness: non-suppressing context managers are"]
+    #[doc = " commonly annotated as returning `bool | None`, so treating every potentially truthy return"]
+    #[doc = " type as suppressing would incorrectly preserve exception paths for ordinary managers."]
+    #[doc = " Asynchronous exit results are awaited before applying this rule."]
+    #[doc = ""]
+    #[doc = " [typing specification]: https://typing.python.org/en/latest/spec/exceptions.html#context-managers"]
+    #[doc = ""]
+    #[doc = " Suppression is cached by manager type because the same predicate can be evaluated repeatedly"]
+    #[doc = " for different bindings and context managers. Each alternative in a union is classified"]
+    #[doc = " separately: if any possible manager can suppress exceptions, the union can suppress"]
+    #[doc = " exceptions too. Exceptional-exit overloads are also classified independently. Merging the"]
+    #[doc = " return types of different manager alternatives or overloads could incorrectly classify a"]
+    #[doc = " suppressing exit alongside a non-suppressing exit as returning `bool | None`."]
+    #[doc = ""]
+    #[doc = " Python passes `(None, None, None)` to an exit method when a suite completes normally and"]
+    #[doc = " passes the exception type, value, and traceback when it raises. Consequently, overloads"]
+    #[doc = " whose first two arguments cannot accept an exception type and instance cannot describe an"]
+    #[doc = " exceptional exit and must not affect the suppression result:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " @overload"]
+    #[doc = " def __exit__(self, typ: None, value: None, tb: None) -> None: ..."]
+    #[doc = ""]
+    #[doc = " @overload"]
+    #[doc = " def __exit__("]
+    #[doc = "     self,"]
+    #[doc = "     typ: type[BaseException],"]
+    #[doc = "     value: BaseException,"]
+    #[doc = "     tb: TracebackType | None,"]
+    #[doc = " ) -> Literal[True]: ..."]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " This manager can suppress exceptions despite its normal-exit overload returning `None`."]
+    #[doc = " Suppression preserves any state from before an operation that raises:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " from contextlib import suppress"]
+    #[doc = ""]
+    #[doc = " value = None"]
+    #[doc = " with suppress(ValueError):"]
+    #[doc = "     value = int(\"invalid\")"]
+    #[doc = " reveal_type(value)  # int | None"]
+    #[doc = " ```"]
     pub(crate) fn can_suppress_exceptions(
         self,
         db: &'db dyn Db,
@@ -149,32 +149,24 @@ impl<'db> Type<'db> {
         can_suppress_exceptions_impl(db, env.program(db), self, mode.is_async())
     }
 
-    /// Returns the type bound from a context manager with type `self`.
-    ///
-    /// This method should only be used outside of type checking because it omits any errors.
-    /// For type checking, use [`try_enter_with_mode`](Self::try_enter_with_mode) instead.
     pub(super) fn enter(self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Type<'db> {
         self.try_enter_with_mode(db, env, EvaluationMode::Sync)
             .unwrap_or_else(|err| err.fallback_enter_type(db, env))
     }
 
-    /// Returns the type bound from a context manager with type `self`.
-    ///
-    /// This method should only be used outside of type checking because it omits any errors.
-    /// For type checking, use [`try_enter_with_mode`](Self::try_enter_with_mode) instead.
     pub(super) fn aenter(self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Type<'db> {
         self.try_enter_with_mode(db, env, EvaluationMode::Async)
             .unwrap_or_else(|err| err.fallback_enter_type(db, env))
     }
 
-    /// Given the type of an object that is used as a context manager (i.e. in a `with` statement),
-    /// return the return type of its `__enter__` or `__aenter__` method, which is bound to any potential targets.
-    ///
-    /// E.g., for the following `with` statement, given the type of `x`, infer the type of `y`:
-    /// ```python
-    /// with x as y:
-    ///     pass
-    /// ```
+    #[doc = " Given the type of an object that is used as a context manager (i.e. in a `with` statement),"]
+    #[doc = " return the return type of its `__enter__` or `__aenter__` method, which is bound to any potential targets."]
+    #[doc = ""]
+    #[doc = " E.g., for the following `with` statement, given the type of `x`, infer the type of `y`:"]
+    #[doc = " ```python"]
+    #[doc = " with x as y:"]
+    #[doc = "     pass"]
+    #[doc = " ```"]
     pub(super) fn try_enter_with_mode(
         self,
         db: &'db dyn Db,
@@ -270,7 +262,6 @@ impl<'db> Type<'db> {
     }
 }
 
-/// Error returned if a type is not (or may not be) a context manager.
 #[derive(Debug)]
 pub(super) enum ContextManagerError<'db> {
     Enter(CallDunderError<'db>, EvaluationMode),
@@ -284,10 +275,7 @@ pub(super) enum ContextManagerError<'db> {
         exit_error: CallDunderError<'db>,
         mode: EvaluationMode,
     },
-    /// At least one async context-manager method returns a non-awaitable, possibly in addition to
-    /// a missing or invalid method.
     NotAwaitable {
-        /// The type bound to the `as` target, already awaited when `__aenter__` allowed it.
         enter_return_type: Type<'db>,
         non_awaitable: NonAwaitableMethods<'db>,
         enter_error: Option<Box<CallDunderError<'db>>>,
@@ -295,11 +283,6 @@ pub(super) enum ContextManagerError<'db> {
     },
 }
 
-/// Which of `__aenter__` and `__aexit__` returned a value that cannot be awaited, and what each
-/// of them returned.
-///
-/// At least one method must be at fault for the enclosing error to exist, which is why this is an
-/// enum rather than a pair of `Option`s or a collection that could be empty.
 #[derive(Debug)]
 pub(super) enum NonAwaitableMethods<'db> {
     Enter(Type<'db>),
@@ -308,8 +291,6 @@ pub(super) enum NonAwaitableMethods<'db> {
 }
 
 impl<'db> NonAwaitableMethods<'db> {
-    /// Builds the error description from whichever methods are at fault, or `None` if both
-    /// returned awaitables and there is nothing to report.
     fn from_parts(enter: Option<Type<'db>>, exit: Option<Type<'db>>) -> Option<Self> {
         match (enter, exit) {
             (Some(enter), Some(exit)) => Some(Self::Both { enter, exit }),
@@ -319,7 +300,6 @@ impl<'db> NonAwaitableMethods<'db> {
         }
     }
 
-    /// The offending return types, paired with the name of the method that returned each one.
     fn named_return_types(
         &self,
         enter_method: &'static str,
@@ -346,8 +326,6 @@ impl<'db> ContextManagerError<'db> {
         self.enter_type(db, env).unwrap_or(Type::unknown())
     }
 
-    /// Returns the `__enter__` or `__aenter__` return type if it is known,
-    /// or `None` if the type never has a callable `__enter__` or `__aenter__` attribute
     fn enter_type(&self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Option<Type<'db>> {
         match self {
             Self::Exit {

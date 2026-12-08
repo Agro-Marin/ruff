@@ -28,48 +28,31 @@ enum EnumStart {
     DynamicInt,
 }
 
-/// Result of parsing the `names` argument of a functional enum call.
 enum EnumMembersArgParseResult<'db> {
-    /// The argument was parsed into a fully known member list.
     Known(KnownEnumMembers<'db>),
-    /// The argument is valid, but some members are not known precisely.
     Unknown,
-    /// The argument is definitely invalid for functional enum creation.
     Invalid,
 }
 
-/// Known members parsed from a functional enum `names` argument.
 struct KnownEnumMembers<'db> {
     members: Vec<(Name, Type<'db>)>,
     value_form: EnumMemberValueForm,
 }
 
-/// Distinguishes whether member values are auto-generated from names or provided explicitly.
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 enum EnumMemberValueForm {
-    /// Values are derived from member names via the enum's implicit auto-value rules.
     Generated,
-    /// Values are supplied directly by the functional enum input.
     Explicit,
 }
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 enum TypeMixinMemberBehavior {
-    /// Preserve both member names and values precisely.
     Precise,
-    /// Convert generated values through a known builtin mixin, widening when exact literals are
-    /// not representable or would be impractical to materialize.
     ConvertedValues,
-    /// Hide the member set entirely because the mixin may change canonical members or aliasing.
     UnknownMembers,
 }
 
 impl TypeMixinMemberBehavior {
-    /// Classifies how much member information can be preserved for a functional enum with `type=`.
-    ///
-    /// Generated-name forms can keep more information for a small set of builtin mixins whose value
-    /// conversion rules we model explicitly. Explicit-value forms are treated more conservatively,
-    /// since applying the mixin can change aliasing and therefore the canonical member set.
     fn from_mixin(db: &dyn Db, mixin_type: Type<'_>, value_form: EnumMemberValueForm) -> Self {
         match value_form {
             EnumMemberValueForm::Explicit => Self::UnknownMembers,
@@ -87,30 +70,20 @@ impl TypeMixinMemberBehavior {
     }
 }
 
-/// Classification of one element in a sequence-form `names` argument.
 enum SequenceEnumMember<'db> {
-    /// A known string member name like `"RED"`.
     NameKnown(Name),
-    /// A name entry whose type is compatible with `str`, but not precise.
     NameOpaque,
-    /// A known `(name, value)` pair like `("RED", 1)`.
     PairKnown(Name, Type<'db>),
-    /// A potential `(name, value)` pair whose name position is not precise.
     PairOpaque,
-    /// An element that cannot participate in functional enum member parsing.
     Invalid,
 }
 
-/// Distinguishes whether a sequence-form `names` argument uses bare names or explicit pairs.
 #[derive(Copy, Clone)]
 enum SequenceEnumMemberForm {
-    /// The sequence is a list of member names.
     Names,
-    /// The sequence is a list of explicit `(name, value)` pairs.
     Pairs,
 }
 
-/// Find enum base class of the given type.
 pub(crate) fn enum_functional_call_base<'db>(db: &'db dyn Db, ty: Type<'db>) -> Option<KnownClass> {
     let ClassLiteral::Static(cls) = ty.as_class_literal()? else {
         return None;
@@ -134,10 +107,6 @@ fn enum_functional_call_keyword_is_valid(name: &str, python_version: PythonVersi
     ) || (name == "boundary" && python_version >= PythonVersion::PY311)
 }
 
-/// Returns the effective `_EnumNames` type accepted by the functional enum APIs.
-///
-/// This includes the string form, iterables of strings, iterables of
-/// iterable-like `(name, value)` pairs, and mappings from `str` to values.
 fn enum_names_type<'db>(db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Type<'db> {
     let str_type = KnownClass::Str.to_instance(db, env);
     let iterable_str = KnownClass::Iterable.to_specialized_instance(db, env, &[str_type]);
@@ -161,10 +130,6 @@ fn enum_names_type<'db>(db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Type<
     )
 }
 
-/// Compute the first auto-assigned value for functional enum forms that only specify names.
-///
-/// `StrEnum` ignores `start` and uses the lowercased member name. Other enum kinds use the
-/// literal `start` value when available, and widen to `int` when `start` is a non-literal int.
 fn first_enum_auto_value<'db>(
     context: &InferContext<'db, '_>,
     base_class: KnownClass,
@@ -182,13 +147,6 @@ fn first_enum_auto_value<'db>(
     }
 }
 
-/// Compute the next auto-assigned value based on the previous member's value.
-///
-/// Used for dict-form and tuple/list-form functional enums where `auto()` values
-/// are derived from the predecessor rather than positional index.
-/// - `StrEnum`: lowercased member name
-/// - `Flag`/`IntFlag`: next highest power of two
-/// - Others: `last_value + 1`
 fn next_auto_value<'db>(
     context: &InferContext<'db, '_>,
     base_class: KnownClass,
@@ -247,13 +205,6 @@ fn enum_members_from_names<'db>(
     members
 }
 
-/// Converts generated functional-enum member values through a known builtin `type=` mixin.
-///
-/// This preserves exact `str` literals when the generated auto-values are known integer literals,
-/// otherwise preserving at least the builtin result type for `str`, `bytes`, and `float`.
-///
-/// Returns `None` when the mixin is not a supported builtin or when the generated values are not
-/// compatible with the corresponding builtin conversion.
 fn apply_generated_type_mixin_member_values<'db>(
     context: &InferContext<'db, '_>,
     mixin_type: Type<'_>,
@@ -636,13 +587,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         }
     }
 
-    /// Parse the `names` argument of a functional enum call.
-    ///
-    /// Handles forms like:
-    /// - `"RED GREEN BLUE"` (space/comma-separated string)
-    /// - `["RED", "GREEN", "BLUE"]` (list of strings)
-    /// - `[("RED", 1), ("GREEN", 2)]` (list of tuples)
-    /// - `{"RED": 1, "GREEN": 2}` (dict mapping)
     fn parse_enum_members_arg(
         &mut self,
         names_arg: &ast::Expr,
@@ -770,11 +714,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         })
     }
 
-    /// Parse enum members from a dict literal like `{"RED": 1, "GREEN": 2}`.
-    ///
-    /// When `auto()` is used in a dict, CPython derives the next value from the
-    /// previous member's value (not from `start + index`). For example,
-    /// `Enum("E", {"A": 10, "B": auto()})` gives `B.value == 11`.
     fn parse_enum_members_from_dict(
         &mut self,
         dict: &ast::ExprDict,
@@ -819,7 +758,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         }
     }
 
-    /// Extract a `(name, value)` pair from a tuple element like `("RED", 1)`.
     fn parse_explicit_enum_member(&mut self, elt: &ast::Expr) -> Option<(Name, Type<'db>)> {
         let pair = match elt {
             ast::Expr::Tuple(tup) => &tup.elts,
@@ -836,10 +774,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         Some((name, value))
     }
 
-    /// Returns `true` if `elt` could be an explicit `(name, value)` member pair.
-    ///
-    /// This is used when the name position is not a known string literal, but
-    /// is still compatible with `str`.
     fn is_potential_explicit_enum_member(&mut self, elt: &ast::Expr) -> bool {
         let db = self.db();
         let pair = match elt {
@@ -856,10 +790,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
             || name_ty.is_assignable_to(db, env, KnownClass::Str.to_instance(db, env))
     }
 
-    /// Classifies one element from a sequence-form `names` argument.
-    ///
-    /// This distinguishes between known names, opaque names, known explicit
-    /// pairs, opaque explicit pairs, and definitely invalid elements.
     fn classify_sequence_enum_member(&mut self, elt: &ast::Expr) -> SequenceEnumMember<'db> {
         let db = self.db();
         let ty = self.expression_type(elt);

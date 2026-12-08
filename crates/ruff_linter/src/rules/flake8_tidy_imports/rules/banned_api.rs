@@ -9,23 +9,23 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::flake8_tidy_imports::matchers::NameMatchPolicy;
 
-/// ## What it does
-/// Checks for banned imports.
-///
-/// ## Why is this bad?
-/// Projects may want to ensure that specific modules or module members are
-/// not imported or accessed.
-///
-/// Security or other company policies may be a reason to impose
-/// restrictions on importing external Python libraries. In some cases,
-/// projects may adopt conventions around the use of certain modules or
-/// module members that are not enforceable by the language itself.
-///
-/// This rule enforces certain import conventions project-wide automatically.
-///
-/// ## Options
-/// - `lint.flake8-tidy-imports.banned-api`
-/// - `lint.flake8-tidy-imports.extend-banned-api`
+#[doc = r#"## What it does
+Checks for banned imports.
+
+## Why is this bad?
+Projects may want to ensure that specific modules or module members are
+not imported or accessed.
+
+Security or other company policies may be a reason to impose
+restrictions on importing external Python libraries. In some cases,
+projects may adopt conventions around the use of certain modules or
+module members that are not enforceable by the language itself.
+
+This rule enforces certain import conventions project-wide automatically.
+
+## Options
+- `lint.flake8-tidy-imports.banned-api`
+- `lint.flake8-tidy-imports.extend-banned-api`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.201", category = Category::Restriction)]
 pub(crate) struct BannedApi {
@@ -41,7 +41,6 @@ impl Violation for BannedApi {
     }
 }
 
-/// TID251
 pub(crate) fn banned_api<T: Ranged>(checker: &Checker, policy: &NameMatchPolicy, node: &T) {
     let banned_api = &checker.settings().flake8_tidy_imports.banned_api;
     if let Some(banned_module) = policy.find(banned_api.keys().map(AsRef::as_ref)) {
@@ -57,7 +56,6 @@ pub(crate) fn banned_api<T: Ranged>(checker: &Checker, policy: &NameMatchPolicy,
     }
 }
 
-/// TID251
 pub(crate) fn banned_attribute_access(checker: &Checker, expr: &Expr) {
     let banned_api = &checker.settings().flake8_tidy_imports.banned_api;
     if banned_api.is_empty() {

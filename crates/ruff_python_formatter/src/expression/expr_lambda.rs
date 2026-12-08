@@ -91,29 +91,29 @@ pub enum ExprLambdaLayout {
     #[default]
     Default,
 
-    /// The [`ExprLambda`] is the direct child of an assignment expression, so it needs to use
-    /// `fits_expanded` to prefer parenthesizing its own body before the assignment tries to
-    /// parenthesize the whole lambda. For example, we want this formatting:
-    ///
-    /// ```py
-    /// long_assignment_target = lambda x, y, z: (
-    ///     x + y + z
-    /// )
-    /// ```
-    ///
-    /// instead of either of these:
-    ///
-    /// ```py
-    /// long_assignment_target = (
-    ///     lambda x, y, z: (
-    ///         x + y + z
-    ///     )
-    /// )
-    ///
-    /// long_assignment_target = (
-    ///     lambda x, y, z: x + y + z
-    /// )
-    /// ```
+    #[doc = " The [`ExprLambda`] is the direct child of an assignment expression, so it needs to use"]
+    #[doc = " `fits_expanded` to prefer parenthesizing its own body before the assignment tries to"]
+    #[doc = " parenthesize the whole lambda. For example, we want this formatting:"]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " long_assignment_target = lambda x, y, z: ("]
+    #[doc = "     x + y + z"]
+    #[doc = " )"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " instead of either of these:"]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " long_assignment_target = ("]
+    #[doc = "     lambda x, y, z: ("]
+    #[doc = "         x + y + z"]
+    #[doc = "     )"]
+    #[doc = " )"]
+    #[doc = ""]
+    #[doc = " long_assignment_target = ("]
+    #[doc = "     lambda x, y, z: x + y + z"]
+    #[doc = " )"]
+    #[doc = " ```"]
     Assignment,
 }
 
@@ -143,56 +143,56 @@ impl NeedsParentheses for ExprLambda {
 struct FormatBody<'a> {
     body: &'a Expr,
 
-    /// Dangling comments attached to the lambda header that should be formatted with the body.
-    ///
-    /// These can include both own-line and end-of-line comments. For lambdas with parameters, this
-    /// means comments after the parameters:
-    ///
-    /// ```py
-    /// (
-    ///     lambda x, y  # 1
-    ///         # 2
-    ///         :  # 3
-    ///         # 4
-    ///         x + y
-    /// )
-    /// ```
-    ///
-    /// Or all dangling comments for lambdas without parameters:
-    ///
-    /// ```py
-    /// (
-    ///     lambda  # 1
-    ///         # 2
-    ///         :  # 3
-    ///         # 4
-    ///         1
-    /// )
-    /// ```
-    ///
-    /// In most cases these should formatted within the parenthesized body, as in:
-    ///
-    /// ```py
-    /// (
-    ///     lambda: (  # 1
-    ///         # 2
-    ///         # 3
-    ///         # 4
-    ///         1
-    ///     )
-    /// )
-    /// ```
-    ///
-    /// or without `# 2`:
-    ///
-    /// ```py
-    /// (
-    ///     lambda: (  # 1  # 3
-    ///         # 4
-    ///         1
-    ///     )
-    /// )
-    /// ```
+    #[doc = " Dangling comments attached to the lambda header that should be formatted with the body."]
+    #[doc = ""]
+    #[doc = " These can include both own-line and end-of-line comments. For lambdas with parameters, this"]
+    #[doc = " means comments after the parameters:"]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " ("]
+    #[doc = "     lambda x, y  # 1"]
+    #[doc = "         # 2"]
+    #[doc = "         :  # 3"]
+    #[doc = "         # 4"]
+    #[doc = "         x + y"]
+    #[doc = " )"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Or all dangling comments for lambdas without parameters:"]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " ("]
+    #[doc = "     lambda  # 1"]
+    #[doc = "         # 2"]
+    #[doc = "         :  # 3"]
+    #[doc = "         # 4"]
+    #[doc = "         1"]
+    #[doc = " )"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " In most cases these should formatted within the parenthesized body, as in:"]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " ("]
+    #[doc = "     lambda: (  # 1"]
+    #[doc = "         # 2"]
+    #[doc = "         # 3"]
+    #[doc = "         # 4"]
+    #[doc = "         1"]
+    #[doc = "     )"]
+    #[doc = " )"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " or without `# 2`:"]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " ("]
+    #[doc = "     lambda: (  # 1  # 3"]
+    #[doc = "         # 4"]
+    #[doc = "         1"]
+    #[doc = "     )"]
+    #[doc = " )"]
+    #[doc = " ```"]
     dangling_header_comments: &'a [SourceComment],
     needs_parentheses: OptionalParentheses,
 }

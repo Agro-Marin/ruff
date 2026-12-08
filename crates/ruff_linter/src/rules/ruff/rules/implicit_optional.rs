@@ -16,79 +16,79 @@ use ruff_python_ast::PythonVersion;
 
 use crate::rules::ruff::typing::type_hint_explicitly_allows_none;
 
-/// ## What it does
-/// Checks for the use of implicit `Optional` in type annotations when the
-/// default parameter value is `None`.
-///
-/// If [`lint.future-annotations`] is set to `true`, `from __future__ import
-/// annotations` will be added if doing so would allow using the `|` operator on
-/// a Python version before 3.10.
-///
-/// ## Why is this bad?
-/// Implicit `Optional` is prohibited by [PEP 484]. It is confusing and
-/// inconsistent with the rest of the type system.
-///
-/// It's recommended to use `Optional[T]` instead. For Python 3.10 and later,
-/// you can also use `T | None`.
-///
-/// ## Example
-/// ```python
-/// def foo(arg: int = None):
-///     pass
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from typing import Optional
-///
-///
-/// def foo(arg: Optional[int] = None):
-///     pass
-/// ```
-///
-/// Or, for Python 3.10 and later:
-/// ```python
-/// def foo(arg: int | None = None):
-///     pass
-/// ```
-///
-/// If you want to use the `|` operator in Python 3.9 and earlier, you can
-/// use future imports:
-/// ```python
-/// from __future__ import annotations
-///
-///
-/// def foo(arg: int | None = None):
-///     pass
-/// ```
-///
-/// ## Limitations
-///
-/// Type aliases and other user-defined types are not supported and could
-/// result in false negatives. For example, the following code will not be
-/// flagged:
-///
-/// ```python
-/// Text = str | bytes
-///
-///
-/// class Custom: ...
-///
-///
-/// def foo(text_arg: Text = None, custom_arg: Custom = None):
-///     pass
-/// ```
-///
-/// ## Options
-/// - `target-version`
-/// - `lint.future-annotations`
-///
-/// ## Fix safety
-///
-/// This fix is always marked as unsafe because it can change the behavior of code that relies on
-/// type hints, and it assumes the default value is always appropriate—which might not be the case.
-///
-/// [PEP 484]: https://peps.python.org/pep-0484/#union-types
+#[doc = r#"## What it does
+Checks for the use of implicit `Optional` in type annotations when the
+default parameter value is `None`.
+
+If [`lint.future-annotations`] is set to `true`, `from __future__ import
+annotations` will be added if doing so would allow using the `|` operator on
+a Python version before 3.10.
+
+## Why is this bad?
+Implicit `Optional` is prohibited by [PEP 484]. It is confusing and
+inconsistent with the rest of the type system.
+
+It's recommended to use `Optional[T]` instead. For Python 3.10 and later,
+you can also use `T | None`.
+
+## Example
+```python
+def foo(arg: int = None):
+    pass
+```
+
+Use instead:
+```python
+from typing import Optional
+
+
+def foo(arg: Optional[int] = None):
+    pass
+```
+
+Or, for Python 3.10 and later:
+```python
+def foo(arg: int | None = None):
+    pass
+```
+
+If you want to use the `|` operator in Python 3.9 and earlier, you can
+use future imports:
+```python
+from __future__ import annotations
+
+
+def foo(arg: int | None = None):
+    pass
+```
+
+## Limitations
+
+Type aliases and other user-defined types are not supported and could
+result in false negatives. For example, the following code will not be
+flagged:
+
+```python
+Text = str | bytes
+
+
+class Custom: ...
+
+
+def foo(text_arg: Text = None, custom_arg: Custom = None):
+    pass
+```
+
+## Options
+- `target-version`
+- `lint.future-annotations`
+
+## Fix safety
+
+This fix is always marked as unsafe because it can change the behavior of code that relies on
+type hints, and it assumes the default value is always appropriate—which might not be the case.
+
+[PEP 484]: https://peps.python.org/pep-0484/#union-types"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.273", category = Category::Suspicious)]
 pub(crate) struct ImplicitOptional {
@@ -111,9 +111,7 @@ impl Violation for ImplicitOptional {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ConversionType {
-    /// Conversion using the `|` operator e.g., `str | None`
     BinOpOr,
-    /// Conversion using the `typing.Optional` type e.g., `typing.Optional[str]`
     Optional,
 }
 
@@ -136,7 +134,6 @@ impl From<PythonVersion> for ConversionType {
     }
 }
 
-/// Generate a [`Fix`] for the given [`Expr`] as per the [`ConversionType`].
 fn generate_fix(checker: &Checker, conversion_type: ConversionType, expr: &Expr) -> Result<Fix> {
     match conversion_type {
         ConversionType::BinOpOr => {
@@ -184,7 +181,6 @@ fn generate_fix(checker: &Checker, conversion_type: ConversionType, expr: &Expr)
     }
 }
 
-/// RUF013
 pub(crate) fn implicit_optional(checker: &Checker, parameters: &Parameters) {
     for parameter in parameters.iter_non_variadic_params() {
         let Some(Expr::NoneLiteral(_)) = parameter.default() else {

@@ -53,8 +53,6 @@ impl Visit for CollectOptionsVisitor {
     }
 }
 
-/// Opaque type used solely to enable tab completions
-/// for `ruff option [OPTION]` command.
 #[derive(Clone, Debug)]
 pub struct OptionString(String);
 

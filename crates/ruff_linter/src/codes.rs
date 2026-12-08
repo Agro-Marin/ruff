@@ -1,10 +1,3 @@
-/// In this module we generate [`Rule`], an enum of all rules, and [`RuleCodePrefix`], an enum of
-/// all linter groups. A linter group is something like `pyflakes` or `flake8-todos`. Each linter
-/// group contains all rules and their common prefixes, i.e. everything you can specify in
-/// `--select`. For `pylint` this is e.g. `C0414` and `E0118` but also `C` and `E01`.
-///
-/// When [`crate::preview::is_rule_categories_enabled`] returns `true`, rules can also be selected by
-/// their [`Category`].
 use std::fmt::Formatter;
 use std::sync::LazyLock;
 
@@ -20,12 +13,10 @@ use crate::rules;
 pub struct NoqaCode(&'static str, &'static str);
 
 impl NoqaCode {
-    /// Return the prefix for the [`NoqaCode`], e.g., `SIM` for `SIM101`.
     pub fn prefix(&self) -> &str {
         self.0
     }
 
-    /// Return the suffix for the [`NoqaCode`], e.g., `101` for `SIM101`.
     pub fn suffix(&self) -> &str {
         self.1
     }
@@ -83,40 +74,40 @@ impl serde::Serialize for NoqaCode {
     }
 }
 
-/// The category assigned to a lint rule.
-///
-/// These categories are similar to those found in [Clippy] and form much broader groupings than the
-/// linter-based groups. Categories are intended to be our primary classification mechanism for
-/// rules going forward, with the linter groups eventually being deprecated and removed, albeit in
-/// the relatively distant future. The categorization of a rule determines two important properties:
-/// - its default status, `style` and above are currently enabled by default
-/// - its default severity, in a future where we have multiple diagnostic severities
-///
-/// Assuming we continue to follow Clippy, `correctness` lints will have a severity of `error` by
-/// default, while the other on-by-default categories will have a severity of `warn` by default.
-///
-/// Secondary groups like the legacy linter groups are orthogonal selection mechanisms that have no
-/// impact on severity or default status, and may, and usually do, include rules from multiple
-/// categories. For example, many `F` rules are `correctness` lints, but `F` includes `suspicious`
-/// and even `pedantic` rules too. At some point in the future, we may support additional secondary
-/// groups that are not legacy linter groups as well.
-///
-/// The precedence between categories, linter groups, linter prefixes, and rules is determined by
-/// the [`crate::rule_selector::Specificity`] returned by
-/// [`crate::rule_selector::RuleSelector::specificity`], and currently follows this ordering:
-///
-/// ```text
-/// ALL < category < linter group < linter prefix < rule
-/// ```
-///
-/// Variants are ordered by descending severity, with error categories first, followed by warning,
-/// and then by off-by-default categories. The rule documentation lists category filter options
-/// in this order.
-///
-/// See our [rule categorization guidelines] for more information on assigning categories.
-///
-/// [Clippy]: https://doc.rust-lang.org/clippy/lints.html
-/// [rule categorization guidelines]: https://docs.astral.sh/ruff/rule-proposals/#rule-categorization-guidelines
+#[doc = " The category assigned to a lint rule."]
+#[doc = ""]
+#[doc = " These categories are similar to those found in [Clippy] and form much broader groupings than the"]
+#[doc = " linter-based groups. Categories are intended to be our primary classification mechanism for"]
+#[doc = " rules going forward, with the linter groups eventually being deprecated and removed, albeit in"]
+#[doc = " the relatively distant future. The categorization of a rule determines two important properties:"]
+#[doc = " - its default status, `style` and above are currently enabled by default"]
+#[doc = " - its default severity, in a future where we have multiple diagnostic severities"]
+#[doc = ""]
+#[doc = " Assuming we continue to follow Clippy, `correctness` lints will have a severity of `error` by"]
+#[doc = " default, while the other on-by-default categories will have a severity of `warn` by default."]
+#[doc = ""]
+#[doc = " Secondary groups like the legacy linter groups are orthogonal selection mechanisms that have no"]
+#[doc = " impact on severity or default status, and may, and usually do, include rules from multiple"]
+#[doc = " categories. For example, many `F` rules are `correctness` lints, but `F` includes `suspicious`"]
+#[doc = " and even `pedantic` rules too. At some point in the future, we may support additional secondary"]
+#[doc = " groups that are not legacy linter groups as well."]
+#[doc = ""]
+#[doc = " The precedence between categories, linter groups, linter prefixes, and rules is determined by"]
+#[doc = " the [`crate::rule_selector::Specificity`] returned by"]
+#[doc = " [`crate::rule_selector::RuleSelector::specificity`], and currently follows this ordering:"]
+#[doc = ""]
+#[doc = " ```text"]
+#[doc = " ALL < category < linter group < linter prefix < rule"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Variants are ordered by descending severity, with error categories first, followed by warning,"]
+#[doc = " and then by off-by-default categories. The rule documentation lists category filter options"]
+#[doc = " in this order."]
+#[doc = ""]
+#[doc = " See our [rule categorization guidelines] for more information on assigning categories."]
+#[doc = ""]
+#[doc = " [Clippy]: https://doc.rust-lang.org/clippy/lints.html"]
+#[doc = " [rule categorization guidelines]: https://docs.astral.sh/ruff/rule-proposals/#rule-categorization-guidelines"]
 #[derive(
     Debug,
     Copy,
@@ -135,41 +126,41 @@ impl serde::Serialize for NoqaCode {
 #[strum(serialize_all = "kebab-case", const_into_str)]
 #[serde(rename_all = "kebab-case")]
 pub enum Category {
-    /// Rules that flag outright wrong code
+    #[doc = " Rules that flag outright wrong code"]
     Correctness,
 
-    /// Rules that flag likely outright wrong code but that could be intentional
+    #[doc = " Rules that flag likely outright wrong code but that could be intentional"]
     Suspicious,
 
-    /// Rules that suggest rewriting code in a shorter and more readable way
+    #[doc = " Rules that suggest rewriting code in a shorter and more readable way"]
     Complexity,
 
-    /// Rules that suggest rewriting code in a more efficient way
+    #[doc = " Rules that suggest rewriting code in a more efficient way"]
     Performance,
 
-    /// Rules that suggest rewriting code in a more idiomatic way
+    #[doc = " Rules that suggest rewriting code in a more idiomatic way"]
     Style,
 
-    /// Rules that flag potential security vulnerabilities but may be prone to false positives
+    #[doc = " Rules that flag potential security vulnerabilities but may be prone to false positives"]
     Security,
 
-    /// Rules that flag formatting issues that do not affect semantics
+    #[doc = " Rules that flag formatting issues that do not affect semantics"]
     Formatting,
 
-    /// Rules that are highly opinionated or prone to false positives
+    #[doc = " Rules that are highly opinionated or prone to false positives"]
     Pedantic,
 
-    /// Rules that restrict the use of certain features
+    #[doc = " Rules that restrict the use of certain features"]
     Restriction,
 
-    /// Internal testing rules that shouldn't be exposed to users.
+    #[doc = " Internal testing rules that shouldn't be exposed to users."]
     #[cfg(any(feature = "test-rules", test))]
     #[strum(disabled)]
     Testing,
 }
 
 impl Category {
-    /// Return the description of the category, derived from its documentation.
+    #[doc = " Return the description of the category, derived from its documentation."]
     #[cfg(any(feature = "clap", test))]
     pub(crate) fn description(self) -> &'static str {
         let Some(docs) =
@@ -181,7 +172,6 @@ impl Category {
         docs
     }
 
-    /// Return the rules in this category.
     pub(crate) fn rules(self) -> &'static [Rule] {
         static RULES_BY_CATEGORY: LazyLock<[Box<[Rule]>; Category::VARIANTS.len()]> =
             LazyLock::new(|| {
@@ -197,7 +187,6 @@ impl Category {
         &RULES_BY_CATEGORY[self as usize]
     }
 
-    /// Return the categories that should be enabled by default.
     pub const fn default_categories() -> [Category; 5] {
         [
             Self::Correctness,
@@ -211,15 +200,9 @@ impl Category {
 
 #[derive(Debug, Copy, Clone, Serialize)]
 pub enum RuleStatus {
-    /// The rule is stable since the provided Ruff version.
     Stable { since: &'static str },
-    /// The rule has been unstable since the provided Ruff version, and preview mode must be enabled
-    /// for usage.
     Preview { since: &'static str },
-    /// The rule has been deprecated since the provided Ruff version, warnings will be displayed
-    /// during selection in stable and errors will be raised if used with preview mode enabled.
     Deprecated { since: &'static str },
-    /// The rule was removed in the provided Ruff version, and errors will be displayed on use.
     Removed { since: &'static str },
 }
 

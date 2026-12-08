@@ -19,7 +19,6 @@ mod line_index;
 mod line_ranges;
 mod newlines;
 
-/// Gives access to the source code of a file and allows mapping between [`TextSize`] and [`LineColumn`].
 #[derive(Debug)]
 pub struct SourceCode<'src, 'index> {
     text: &'src str,
@@ -34,7 +33,6 @@ impl<'src, 'index> SourceCode<'src, 'index> {
         }
     }
 
-    /// Computes the one indexed line and column numbers for `offset`, skipping any potential BOM.
     #[inline]
     pub fn line_column(&self, offset: TextSize) -> LineColumn {
         self.index.line_column(offset, self.text)
@@ -55,7 +53,6 @@ impl<'src, 'index> SourceCode<'src, 'index> {
         self.index.line_index(offset)
     }
 
-    /// Take the source code between the given [`ruff_text_size::TextRange`].
     pub fn slice<T: Ranged>(&self, ranged: T) -> &'src str {
         &self.text[ranged.range()]
     }
@@ -72,19 +69,16 @@ impl<'src, 'index> SourceCode<'src, 'index> {
         self.index.line_end_exclusive(line, self.text)
     }
 
-    /// Returns the source text of the line with the given index
     #[inline]
     pub fn line_text(&self, index: OneIndexed) -> &'src str {
         let range = self.index.line_range(index, self.text);
         &self.text[range]
     }
 
-    /// Returns the source text
     pub fn text(&self) -> &'src str {
         self.text
     }
 
-    /// Returns the number of lines
     #[inline]
     pub fn line_count(&self) -> usize {
         self.index.line_count()
@@ -99,7 +93,6 @@ impl PartialEq<Self> for SourceCode<'_, '_> {
 
 impl Eq for SourceCode<'_, '_> {}
 
-/// A Builder for constructing a [`SourceFile`]
 pub struct SourceFileBuilder {
     name: Box<str>,
     code: Box<str>,
@@ -107,7 +100,6 @@ pub struct SourceFileBuilder {
 }
 
 impl SourceFileBuilder {
-    /// Creates a new builder for a file named `name`.
     pub fn new<Name: Into<Box<str>>, Code: Into<Box<str>>>(name: Name, code: Code) -> Self {
         Self {
             name: name.into(),
@@ -116,7 +108,6 @@ impl SourceFileBuilder {
         }
     }
 
-    /// Consumes `self` and returns the [`SourceFile`].
     pub fn finish(self) -> SourceFile {
         let index = if let Some(index) = self.index {
             OnceLock::from(index)
@@ -134,9 +125,6 @@ impl SourceFileBuilder {
     }
 }
 
-/// A source file that is identified by its name. Optionally stores the source code and [`LineIndex`].
-///
-/// Cloning a [`SourceFile`] is cheap, because it only requires bumping a reference count.
 #[derive(Clone, Eq, PartialEq, Hash)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct SourceFile {
@@ -153,7 +141,6 @@ impl Debug for SourceFile {
 }
 
 impl SourceFile {
-    /// Returns the name of the source file (filename).
     #[inline]
     pub fn name(&self) -> &str {
         &self.inner.name
@@ -172,7 +159,6 @@ impl SourceFile {
             .get_or_init(|| LineIndex::from_source_text(self.source_text()))
     }
 
-    /// Returns the source code.
     #[inline]
     pub fn source_text(&self) -> &str {
         &self.inner.code
@@ -217,16 +203,10 @@ impl Hash for SourceFileInner {
     }
 }
 
-/// The line and column of an offset in a source file.
-///
-/// See [`LineIndex::line_column`] for more information.
 #[derive(Copy, Clone, Eq, PartialEq, Ord, PartialOrd, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct LineColumn {
-    /// The line in the source text.
     pub line: OneIndexed,
-    /// The column (UTF scalar values) relative to the start of the line except any
-    /// potential BOM on the first line.
     pub column: OneIndexed,
 }
 
@@ -254,16 +234,10 @@ impl std::fmt::Display for LineColumn {
     }
 }
 
-/// A position into a source file represented by the line number and the offset to that character relative to the start of that line.
 #[derive(Copy, Clone, Eq, PartialEq, Ord, PartialOrd, Hash, Debug)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct SourceLocation {
-    /// The line in the source text.
     pub line: OneIndexed,
-    /// The offset from the start of the line to the character.
-    ///
-    /// This can be a byte offset, the number of UTF16 code points, or the UTF8 code units, depending on the
-    /// [`PositionEncoding`] used.
     pub character_offset: OneIndexed,
 }
 
@@ -278,9 +252,7 @@ impl Default for SourceLocation {
 
 #[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub enum SourceRow {
-    /// A row within a cell in a Jupyter Notebook.
     Notebook { cell: OneIndexed, line: OneIndexed },
-    /// A row within a source file.
     SourceFile { line: OneIndexed },
 }
 

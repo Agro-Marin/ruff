@@ -11,7 +11,6 @@ use crate::rules::flake8_async::rules::blocking_open_call::is_open_call_from_pat
 use crate::rules::flake8_use_pathlib::helpers::is_file_descriptor;
 use crate::{Applicability, Edit, Fix};
 
-/// Format a code snippet to call `name.method()`.
 pub(super) fn generate_method_call(name: Name, method: &str, generator: Generator) -> String {
     let var = ast::ExprName {
         id: name,
@@ -45,8 +44,6 @@ pub(super) fn generate_method_call(name: Name, method: &str, generator: Generato
     generator.stmt(&stmt.into())
 }
 
-/// Returns a fix that replace `range` with
-/// a generated `a is None`/`a is not None` check.
 pub(super) fn replace_with_identity_check(
     left: &Expr,
     range: TextRange,
@@ -88,13 +85,9 @@ pub(super) fn replace_with_identity_check(
 
 #[derive(Debug, Copy, Clone)]
 pub(super) enum OpenMode {
-    /// "r"
     ReadText,
-    /// "rb"
     ReadBytes,
-    /// "w"
     WriteText,
-    /// "wb"
     WriteBytes,
 }
 
@@ -109,24 +102,16 @@ impl OpenMode {
     }
 }
 
-/// A grab bag struct that joins together every piece of information we need to track
-/// about a file open operation.
 #[derive(Debug)]
 pub(super) struct FileOpen<'a> {
-    /// With item where the open happens, we use it for the reporting range.
     pub(super) item: &'a ast::WithItem,
-    /// The file open mode.
     pub(super) mode: OpenMode,
-    /// The file open keywords.
     pub(super) keywords: Vec<&'a ast::Keyword>,
-    /// We only check `open` operations whose file handles are used exactly once.
     pub(super) reference: &'a ResolvedReference,
     pub(super) argument: OpenArgument<'a>,
 }
 
 impl FileOpen<'_> {
-    /// Determine whether an expression is a reference to the file handle, by comparing
-    /// their ranges. If two expressions have the same range, they must be the same expression.
     pub(super) fn is_ref(&self, expr: &Expr) -> bool {
         expr.range() == self.reference.range()
     }
@@ -134,25 +119,7 @@ impl FileOpen<'_> {
 
 #[derive(Debug, Clone, Copy)]
 pub(super) enum OpenArgument<'a> {
-    /// The filename argument to `open`, e.g. "foo.txt" in:
-    ///
-    /// ```py
-    /// f = open("foo.txt")
-    /// ```
     Builtin { filename: &'a Expr },
-    /// The `Path` receiver of a `pathlib.Path.open` call, e.g. the `p` in the
-    /// context manager in:
-    ///
-    /// ```py
-    /// p = Path("foo.txt")
-    /// with p.open() as f: ...
-    /// ```
-    ///
-    /// or `Path("foo.txt")` in
-    ///
-    /// ```py
-    /// with Path("foo.txt").open() as f: ...
-    /// ```
     Pathlib { path: &'a Expr },
 }
 
@@ -171,7 +138,6 @@ impl Ranged for OpenArgument<'_> {
     }
 }
 
-/// Find and return all `open` operations in the given `with` statement.
 pub(super) fn find_file_opens<'a>(
     with: &'a ast::StmtWith,
     semantic: &'a SemanticModel<'a>,
@@ -243,7 +209,6 @@ fn resolve_file_open<'a>(
     })
 }
 
-/// Find `open` operation in the given `with` item.
 fn find_file_open<'a>(
     item: &'a ast::WithItem,
     with: &'a ast::StmtWith,
@@ -333,7 +298,6 @@ fn find_path_open<'a>(
     )
 }
 
-/// Match positional arguments. Return expression for the file name and open mode.
 fn match_open_args(args: &[Expr]) -> Option<(&Expr, OpenMode)> {
     match args {
         [filename] => Some((filename, OpenMode::ReadText)),
@@ -342,7 +306,6 @@ fn match_open_args(args: &[Expr]) -> Option<(&Expr, OpenMode)> {
     }
 }
 
-/// Match keyword arguments. Return keyword arguments to forward and mode.
 fn match_open_keywords(
     keywords: &[ast::Keyword],
     read_mode: bool,
@@ -374,7 +337,6 @@ fn match_open_keywords(
     Some((result, mode))
 }
 
-/// Match open mode to see if it is supported.
 fn match_open_mode(mode: &Expr) -> Option<OpenMode> {
     let mode = mode.as_string_literal_expr()?.as_single_part_string()?;
 
@@ -387,22 +349,6 @@ fn match_open_mode(mode: &Expr) -> Option<OpenMode> {
     }
 }
 
-/// A helper function that extracts the `iter` from a [`ast::StmtFor`] node and
-/// adds parentheses if needed.
-///
-/// Also returns the original source range, including any existing parentheses.
-///
-/// These cases are okay and will not be modified:
-///
-/// - `for x in z: ...`       ->  `"z"`
-/// - `for x in (y, z): ...`  ->  `"(y, z)"`
-/// - `for x in [y, z]: ...`  ->  `"[y, z]"`
-///
-/// While these cases require parentheses:
-///
-/// - `for x in y, z: ...`                   ->  `"(y, z)"`
-/// - `for x in lambda: 0: ...`              ->  `"(lambda: 0)"`
-/// - `for x in (1,) if True else (2,): ...` ->  `"((1,) if True else (2,))"`
 pub(crate) fn parenthesize_loop_iter_if_necessary<'a>(
     for_stmt: &'a ast::StmtFor,
     checker: &'a Checker,

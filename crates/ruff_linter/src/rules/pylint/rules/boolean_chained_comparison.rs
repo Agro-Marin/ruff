@@ -10,31 +10,31 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Check for chained boolean operations that can be simplified.
-///
-/// ## Why is this bad?
-/// Refactoring the code will improve readability for these cases.
-///
-/// ## Example
-///
-/// ```python
-/// a = int(input())
-/// b = int(input())
-/// c = int(input())
-/// if a < b and b < c:
-///     pass
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// a = int(input())
-/// b = int(input())
-/// c = int(input())
-/// if a < b < c:
-///     pass
-/// ```
+#[doc = r#"## What it does
+Check for chained boolean operations that can be simplified.
+
+## Why is this bad?
+Refactoring the code will improve readability for these cases.
+
+## Example
+
+```python
+a = int(input())
+b = int(input())
+c = int(input())
+if a < b and b < c:
+    pass
+```
+
+Use instead:
+
+```python
+a = int(input())
+b = int(input())
+c = int(input())
+if a < b < c:
+    pass
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.9.0", category = Category::Style)]
 pub(crate) struct BooleanChainedComparison;
@@ -50,7 +50,6 @@ impl AlwaysFixableViolation for BooleanChainedComparison {
     }
 }
 
-/// PLR1716
 pub(crate) fn boolean_chained_comparison(checker: &Checker, expr_bool_op: &ExprBoolOp) {
     if expr_bool_op.op != BoolOp::And {
         return;
@@ -135,7 +134,6 @@ pub(crate) fn boolean_chained_comparison(checker: &Checker, expr_bool_op: &ExprB
     }
 }
 
-/// Checks whether two compare expressions are simplifiable
 fn are_compare_expr_simplifiable(left: &ExprCompare, right: &ExprCompare) -> bool {
     left.ops
         .iter()

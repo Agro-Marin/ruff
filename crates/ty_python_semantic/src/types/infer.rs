@@ -1,48 +1,3 @@
-//! We have Salsa queries for inferring types at four different granularities: scope-level,
-//! statement-level, definition-level, and expression-level, plus lightweight queries for
-//! focused subregions like function decorators.
-//!
-//! Scope-level inference is for when we are actually checking a file, and need to check types for
-//! everything in that file's scopes, or give a linter access to types of arbitrary expressions
-//! (via the [`HasType`](crate::semantic_model::HasType) trait).
-//!
-//! Statement-level inference is needed in only a few cases. Some expressions need access to
-//! type context from a parent expression, e.g., the type of lambda parameter depends on the
-//! annotated type of the lambda. Statements are the minimal unit of code that can be inferred
-//! without external type context, and so statement-level inference allows us to resolve type
-//! context without relying on scope-level inference cycles.
-//!
-//! Definition-level inference allows us to look up the types of places in other scopes (e.g. for
-//! imports) with the minimum inference necessary, so that if we're looking up one place from a
-//! very large module, we can avoid a bunch of unnecessary work. Definition-level inference also
-//! allows us to handle import cycles without getting into a cycle of scope-level inference
-//! queries.
-//!
-//! The expression-level inference query is needed in only a few cases. Since some assignments can
-//! have multiple targets (via `x = y = z` or unpacking `(x, y) = z`, they can be associated with
-//! multiple definitions (one per assigned place). In order to avoid inferring the type of the
-//! right-hand side once per definition, we infer it as a standalone query, so its result will be
-//! cached by Salsa. We also need the expression-level query for inferring types in type guard
-//! expressions (e.g. the test clause of an `if` statement.)
-//!
-//! Inferring types at any of the four region granularities returns a [`ExpressionInference`],
-//! [`DefinitionInference`], [`StatementInference`], or [`ScopeInference`], which hold the types for
-//! every expression within the inferred region. Some inference types also expose the type of every
-//! definition within the inferred region.
-//!
-//! Some type expressions can require deferred evaluation. This includes all type expressions in
-//! stub files, or annotation expressions in modules with `from __future__ import annotations`, or
-//! stringified annotations. We have a fourth Salsa query for inferring the deferred types
-//! associated with a particular definition. Scope-level inference infers deferred types for all
-//! definitions once the rest of the types in the scope have been inferred.
-//!
-//! Many of our type inference Salsa queries implement cycle recovery via fixed-point iteration. In
-//! general, they initiate fixed-point iteration by returning an `Inference` type that returns
-//! the `Divergent` type for all expressions, bindings, and declarations, and then they continue iterating
-//! the query cycle until a fixed-point is reached. Salsa has a built-in fixed limit on the number
-//! of iterations, so if we fail to converge, Salsa will eventually panic. (This should of course
-//! be considered a bug.)
-
 use crate::ProgramEnvironment;
 use itertools::Either;
 use ruff_db::parsed::parsed_module;
@@ -84,29 +39,13 @@ mod type_context;
 pub(crate) use type_context::TypeContext;
 pub(super) use type_context::TypeContextKind;
 
-/// The inferred alias type, or a cycle error retaining a type for recovery.
 pub(super) type LegacyTypeAliasResult<'db> = Result<Type<'db>, CyclicTypeAliasError<'db>>;
 
-/// An alias that reaches itself through aliases and unions without a containing type.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 pub(super) struct CyclicTypeAliasError<'db> {
-    /// The type available for recovery. Normalizing this type does not make the alias valid.
     fallback_type: Type<'db>,
 }
 
-/// Infer the type denoted by a legacy type alias independently of its runtime value.
-///
-/// The generic parameters are part of the query key and are used by Salsa's cycle callbacks.
-/// `cycle_initial` uses them to construct `μa. a` with an identity specialization (for example,
-/// `T -> T`) on both the recursive type and its self-reference. This lets recursive uses such as
-/// `Alias[int]` or `Alias[list[T]]` specialize
-/// the provisional type before inference of the alias's body is complete. `cycle_fn` then binds
-/// self-references in the inferred result through [`RecursiveType::recover`].
-///
-/// For generic aliases, the caller applies explicit type arguments or the default specialization.
-/// If inference does not encounter a cycle, the result need not contain a structural recursive type.
-/// Validation examines the inferred constructor before recovery, so diagnostics do not depend on
-/// which recursive references remain in the recovered type.
 #[salsa::tracked(
     returns(ref),
     cycle_initial=|db, id, definition: Definition<'db>, parameters: Option<crate::types::GenericContext<'db>>| {
@@ -149,11 +88,6 @@ pub(super) fn infer_legacy_type_alias<'db>(
         .finish_legacy_type_alias(definition, value)
 }
 
-/// The type and diagnostics inferred from an alias's right-hand side.
-///
-/// An alias's own diagnostics are kept separate from those of aliases it references. File
-/// checking collects each referenced alias once, so recursive aliases cannot accumulate each
-/// other's diagnostics during fixed-point iteration.
 #[derive(Debug, Eq, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub(super) struct LegacyTypeAliasInference<'db> {
     pub(super) ty: LegacyTypeAliasResult<'db>,
@@ -161,10 +95,6 @@ pub(super) struct LegacyTypeAliasInference<'db> {
     pub(super) legacy_aliases: Box<[Definition<'db>]>,
 }
 
-/// Explain why an ordinary assignment's right-hand side is not a valid type expression.
-///
-/// These diagnostics are attached to errors at references to the value. They are inferred
-/// separately so unchecked dependencies and local suppressions do not hide the explanation.
 #[salsa::tracked(
     returns(ref),
     cycle_initial=|_, _, _| TypeCheckDiagnostics::default(),
@@ -186,16 +116,16 @@ pub(super) fn non_alias_type_expression_diagnostics<'db>(
 }
 
 bitflags::bitflags! {
-    /// Metadata for expressions inferred as type expressions.
+    #[doc = " Metadata for expressions inferred as type expressions."]
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
     pub(crate) struct TypeExpressionFlags: u8 {
-        /// The expression syntactically unpacks a type using either `Unpack[...]` or `*...`.
+        #[doc = " The expression syntactically unpacks a type using either `Unpack[...]` or `*...`."]
         const UNPACK = 1 << 0;
 
-        /// The operand of an `Unpack[...]` expression is neither a tuple nor a `TypeVarTuple`.
+        #[doc = " The operand of an `Unpack[...]` expression is neither a tuple nor a `TypeVarTuple`."]
         const INVALID_UNPACK = 1 << 1;
 
-        /// The expression refers to a `TypeVarTuple` without unpacking it.
+        #[doc = " The expression refers to a `TypeVarTuple` without unpacking it."]
         const INVALID_BARE_TYPE_VAR_TUPLE = 1 << 2;
     }
 }
@@ -210,10 +140,6 @@ struct TypeAndRange<'db> {
 
 type CollectionUseConstraints<'db> = FxHashMap<Definition<'db>, FxIndexSet<Type<'db>>>;
 
-/// Extends the current collection-use constraints with those from the previous cycle iteration.
-///
-/// Constraints for a collection can appear and disappear while dependent inference results are
-/// still changing. Retaining previous constraints makes this part of inference monotonic.
 fn extend_collection_use_constraints<'db>(
     current: &mut CollectionUseConstraints<'db>,
     previous: &CollectionUseConstraints<'db>,
@@ -230,9 +156,6 @@ fn extend_collection_use_constraints<'db>(
     }
 }
 
-/// Normalizes recursive collection constraints so that each cycle iteration cannot add another
-/// layer of nesting. These constraints feed back into the collection's initializer, so they need
-/// the same normalization as expression and binding types before the next iteration uses them.
 fn normalize_collection_use_constraints<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -252,8 +175,6 @@ fn normalize_collection_use_constraints<'db>(
     }
 }
 
-/// Infer all types for a [`Definition`] (including sub-expressions).
-/// Use when resolving a place use or public type of a place.
 #[salsa::tracked(
     returns(ref),
     cycle_initial=|db, id, definition: Definition<'db>| {
@@ -283,15 +204,15 @@ pub(crate) fn infer_definition_types<'db>(
         .finish_definition(definition)
 }
 
-/// Returns `true` if the definition refers to a dictionary-key binding that should be discarded.
-///
-/// For example, inference synthesizes an `x["a"] = "bad"` binding for:
-/// ```python
-/// def f(x: dict[str, int]):
-///     x = {"a": "bad"}  # invalid-assignment
-/// ```
-/// Since the enclosing assignment was rejected, place resolution must ignore that binding and fall
-/// back to the declared value type of `x`.
+#[doc = " Returns `true` if the definition refers to a dictionary-key binding that should be discarded."]
+#[doc = ""]
+#[doc = " For example, inference synthesizes an `x[\"a\"] = \"bad\"` binding for:"]
+#[doc = " ```python"]
+#[doc = " def f(x: dict[str, int]):"]
+#[doc = "     x = {\"a\": \"bad\"}  # invalid-assignment"]
+#[doc = " ```"]
+#[doc = " Since the enclosing assignment was rejected, place resolution must ignore that binding and fall"]
+#[doc = " back to the declared value type of `x`."]
 pub(crate) fn is_discarded_dict_key_assignment<'db>(
     db: &'db dyn Db,
     definition: Definition<'db>,
@@ -304,12 +225,6 @@ pub(crate) fn is_discarded_dict_key_assignment<'db>(
     infer_definition_types(db, assignment).discards_dict_key_assignments()
 }
 
-/// Infer decorator expression types for a function definition.
-///
-/// This is a lightweight query that avoids the cycle risk of calling
-/// `infer_definition_types` when we need to check decorators while
-/// already inside definition inference (e.g. checking `Self` in a
-/// `@staticmethod`).
 #[salsa::tracked(
     returns(ref),
     cycle_initial=|_, _, _| FunctionDecoratorInference {
@@ -348,11 +263,6 @@ pub(crate) fn function_known_decorator_flags<'db>(
     function_known_decorators(db, definition).known_decorators()
 }
 
-/// A compact inference result for function decorators.
-///
-/// Unlike [`DefinitionInference`], this stores only decorator expression types and
-/// diagnostics, plus the expression-side state that needs to be merged back into
-/// function-definition inference.
 #[derive(Debug, Eq, PartialEq, Default, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) struct FunctionDecoratorInference<'db> {
     expression_types: FrozenMap<ExpressionNodeKey, Type<'db>>,
@@ -361,8 +271,6 @@ pub(crate) struct FunctionDecoratorInference<'db> {
     called_functions: Box<[FunctionType<'db>]>,
     legacy_aliases: Box<[Definition<'db>]>,
     known_decorators: FunctionDecorators,
-    /// Whether a decorator could produce an explicitly abstract method, or decorator
-    /// inference is incomplete.
     may_produce_abstract_method: bool,
     context: InferContextResult,
 }
@@ -406,11 +314,6 @@ impl<'db> FunctionDecoratorInference<'db> {
     }
 }
 
-/// Infer types for all deferred type expressions in a [`Definition`].
-///
-/// Deferred expressions are type expressions (annotations, base classes, aliases...) in a stub
-/// file, or in a file with `from __future__ import annotations`, or stringified annotations.
-/// Function parameter defaults are inferred separately by [`infer_function_default_types`].
 #[salsa::tracked(
     returns(ref),
     cycle_initial=|db, id, definition: Definition<'db>| {
@@ -452,11 +355,6 @@ pub(crate) fn infer_deferred_types<'db>(
     .finish_definition(definition)
 }
 
-/// Infer a function's parameter defaults without retaining its annotation types.
-///
-/// Callable signature checking only needs to know which parameters are optional. Inferring their
-/// default values while inferring annotations can re-enter the decorated function's own signature.
-/// Keeping the results separate also avoids caching annotation expressions twice.
 #[salsa::tracked(
     returns(ref),
     cycle_initial=|db, id, definition: Definition<'db>| {
@@ -489,12 +387,6 @@ pub(crate) fn infer_function_default_types<'db>(
     .finish_definition(definition)
 }
 
-/// Infer all types for a [`ScopeId`], including all definitions and expressions in that scope.
-/// Use when checking a scope, or needing to provide a type for an arbitrary expression in the
-/// scope.
-///
-/// Unlike [`infer_scope_types`], this function does not take a type context, as it may infer
-/// the parent scope to obtain the necessary type context by which to infer the inner scope.
 pub(crate) fn infer_complete_scope_types<'db>(
     db: &'db dyn Db,
     scope: ScopeId<'db>,
@@ -511,14 +403,6 @@ pub(crate) fn infer_complete_scope_types<'db>(
     infer_scope_types_impl(db, InferScope::new(db, scope, TypeContext::default()))
 }
 
-/// Infer all types for a [`ScopeId`], including all definitions and expressions in that scope.
-/// Use when checking a scope, or needing to provide a type for an arbitrary expression in the
-/// scope.
-///
-/// Note that you should generally use [`infer_complete_scope_types`] instead of this method,
-/// unless you have already obtained the necessary type context while inferring the parent scope.
-/// Inferring a nested scope independently without type context can lead to incorrect inferred
-/// types or diagnostics.
 pub(crate) fn infer_scope_types<'db>(
     db: &'db dyn Db,
     scope: ScopeId<'db>,
@@ -565,10 +449,6 @@ pub(crate) fn infer_scope_types_impl<'db>(
     .finish_scope()
 }
 
-/// Infer all types for an [`Expression`] (including sub-expressions).
-/// Use rarely; only for cases where we'd otherwise risk double-inferring an expression: RHS of an
-/// assignment, which might be unpacking/multi-target and thus part of multiple definitions, or a
-/// type narrowing guard expression (e.g. if statement test node).
 pub(crate) fn infer_expression_types<'db>(
     db: &'db dyn Db,
     expression: Expression<'db>,
@@ -577,8 +457,6 @@ pub(crate) fn infer_expression_types<'db>(
     infer_expression_types_impl(db, InferExpression::new(db, expression, tcx))
 }
 
-/// A loop predicate can depend on bindings it guards in the previous iteration.
-/// Evaluate it in the caller's query to keep an extra query out of that cycle.
 pub(crate) fn infer_predicate_truthiness<'db>(
     db: &'db dyn Db,
     expression: Expression<'db>,
@@ -593,7 +471,6 @@ pub(crate) fn infer_predicate_truthiness<'db>(
     }
 }
 
-/// Reachability walks can revisit the same predicate for many different bindings.
 #[salsa::tracked(
     returns(copy),
     cycle_initial = |_, _, _| Truthiness::Ambiguous,
@@ -610,8 +487,6 @@ fn cached_predicate_truthiness<'db>(db: &'db dyn Db, expression: Expression<'db>
     evaluate_predicate_truthiness(db, expression)
 }
 
-/// A widened operand can require a new metaclass lookup, so evaluate truthiness after
-/// expression inference has normalized the operand types.
 fn evaluate_predicate_truthiness<'db>(db: &'db dyn Db, expression: Expression<'db>) -> Truthiness {
     let ExpressionKind::Predicate { context, .. } = expression.kind(db) else {
         return Truthiness::Ambiguous;
@@ -681,11 +556,6 @@ fn expression_cycle_initial<'db>(
     ExpressionInference::cycle_initial(expression.scope(db), cycle_recovery)
 }
 
-/// Infers the type of an `expression` that is guaranteed to be in the same file as the calling query.
-///
-/// This is a small helper around [`infer_expression_types()`] to reduce the boilerplate.
-/// Use [`infer_expression_type()`] if it isn't guaranteed that `expression` is in the same file to
-/// avoid cross-file query dependencies.
 pub(crate) fn infer_same_file_expression_type<'db>(
     db: &'db dyn Db,
     expression: Expression<'db>,
@@ -695,13 +565,6 @@ pub(crate) fn infer_same_file_expression_type<'db>(
     inference.expression_type(expression.node_ref(db))
 }
 
-/// Infers the type of an expression where the expression might come from another file.
-///
-/// Use this over [`infer_expression_types`] if the expression might come from another file than the
-/// enclosing query to avoid cross-file query dependencies.
-///
-/// Use [`infer_same_file_expression_type`] if it is guaranteed that  `expression` is in the same
-/// to avoid unnecessary salsa ingredients. This is normally the case inside the `TypeInferenceBuilder`.
 pub(crate) fn infer_expression_type<'db>(
     db: &'db dyn Db,
     expression: Expression<'db>,
@@ -728,10 +591,6 @@ fn infer_expression_type_impl<'db>(db: &'db dyn Db, input: InferExpression<'db>)
     inference.expression_type(expression.node_ref(db))
 }
 
-/// Infer all types for a [`Statement`].
-///
-/// This is useful when you want to infer a sub-expression with its natural type context, as
-/// statements are the minimal unit of code that can be inferred without external type context.
 pub(super) fn infer_statement_types<'db>(
     db: &'db dyn Db,
     statement: Statement<'db>,
@@ -791,10 +650,6 @@ fn infer_statement_types_impl<'db>(
     .finish_statement()
 }
 
-/// An `Expression` with an optional `TypeContext`.
-///
-/// This is a Salsa supertype used as the input to `infer_expression_types` to avoid
-/// interning an `ExpressionWithContext` unnecessarily when no type context is provided.
 #[derive(Debug, Clone, Copy, Eq, Hash, PartialEq, salsa::Supertype)]
 pub(super) enum InferExpression<'db> {
     Bare(Expression<'db>),
@@ -833,7 +688,6 @@ impl<'db> InferExpression<'db> {
     }
 }
 
-/// A `ScopeId` with an optional `TypeContext`.
 #[derive(Debug, Clone, Copy, Eq, Hash, PartialEq, salsa::Supertype)]
 pub(super) enum InferScope<'db> {
     Bare(ScopeId<'db>),
@@ -867,12 +721,6 @@ impl<'db> InferScope<'db> {
     }
 }
 
-/// Infer the types for an [`Unpack`] operation.
-///
-/// This infers the expression type and performs structural match against the target expression
-/// involved in an unpacking operation. It returns a result-like object that can be used to get the
-/// type of the variables involved in this unpacking along with any violations that are detected
-/// during this unpacking.
 #[salsa::tracked(
     returns(ref),
     cycle_initial=|_, id, _| UnpackResult::cycle_initial(Type::divergent(id)),
@@ -899,15 +747,6 @@ pub(super) fn infer_unpack_types<'db>(db: &'db dyn Db, unpack: Unpack<'db>) -> U
     unpacker.finish()
 }
 
-/// Returns the type of the nearest enclosing class for the given scope.
-///
-/// This function walks up the ancestor scopes starting from the given scope,
-/// and finds the closest class definition. This is different to the behaviour of
-/// [`TypeInferenceBuilder::class_context_of_current_method`], which will only return
-/// `Some(class)` if either the immediate parent scope is a class OR the immediate parent
-/// scope is a type-parameters scope and the grandparent scope is a class.
-///
-/// Returns `None` if no enclosing class is found.
 pub(crate) fn nearest_enclosing_class<'db>(
     db: &'db dyn Db,
     semantic: &SemanticIndex<'db>,
@@ -922,22 +761,22 @@ pub(crate) fn nearest_enclosing_class<'db>(
         })
 }
 
-/// Return the original class literal for a class definition.
-///
-/// For decorated classes, this is the class object before applying decorators. The public
-/// binding may be replaced by a class decorator's return type, but class-body inference still
-/// needs the original class object for implicit `self`/`cls`, `Self`, and dataclass logic.
-///
-/// For example, the public binding for `C` may be the `int` returned by `replace`, but the class
-/// body and nested definitions still need the original class object:
-/// ```python
-/// def replace(cls: type[object]) -> int:
-///     return 1
-///
-/// @replace
-/// class C:
-///     def method(self) -> None: ...
-/// ```
+#[doc = " Return the original class literal for a class definition."]
+#[doc = ""]
+#[doc = " For decorated classes, this is the class object before applying decorators. The public"]
+#[doc = " binding may be replaced by a class decorator's return type, but class-body inference still"]
+#[doc = " needs the original class object for implicit `self`/`cls`, `Self`, and dataclass logic."]
+#[doc = ""]
+#[doc = " For example, the public binding for `C` may be the `int` returned by `replace`, but the class"]
+#[doc = " body and nested definitions still need the original class object:"]
+#[doc = " ```python"]
+#[doc = " def replace(cls: type[object]) -> int:"]
+#[doc = "     return 1"]
+#[doc = ""]
+#[doc = " @replace"]
+#[doc = " class C:"]
+#[doc = "     def method(self) -> None: ..."]
+#[doc = " ```"]
 pub(crate) fn original_class_type<'db>(
     db: &'db dyn Db,
     definition: Definition<'db>,
@@ -949,12 +788,6 @@ pub(crate) fn original_class_type<'db>(
         .as_class_literal()
 }
 
-/// Returns the type of the nearest enclosing function for the given scope.
-///
-/// This function walks up the ancestor scopes starting from the given scope,
-/// and finds the closest (non-lambda) function definition.
-///
-/// Returns `None` if no enclosing function is found.
 pub(crate) fn nearest_enclosing_function<'db>(
     db: &'db dyn Db,
     semantic: &SemanticIndex<'db>,
@@ -969,21 +802,14 @@ pub(crate) fn nearest_enclosing_function<'db>(
         })
 }
 
-/// A region within which we can infer types.
 #[derive(Copy, Clone, Debug)]
 pub(crate) enum InferenceRegion<'db> {
     Statement(StatementInner<'db>),
-    /// infer types for a standalone [`Expression`]
     Expression(Expression<'db>, TypeContext<'db>),
-    /// infer types for a [`Definition`]
     Definition(Definition<'db>),
-    /// infer types for the decorators on a function [`Definition`]
     FunctionDecorators(Definition<'db>),
-    /// Infer a function's parameter default values, but not its annotations.
     FunctionDefaults(Definition<'db>),
-    /// infer deferred types for a [`Definition`]
     Deferred(Definition<'db>),
-    /// infer types for an entire [`ScopeId`]
     Scope(ScopeId<'db>, TypeContext<'db>),
 }
 
@@ -1001,48 +827,33 @@ impl<'db> InferenceRegion<'db> {
     }
 }
 
-/// The inferred types for a scope region.
 #[derive(Debug, Eq, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) struct ScopeInference<'db> {
-    /// The types of every expression in this region.
     expressions: FrozenValueMap<ExpressionNodeKey, Type<'db>>,
 
-    /// The extra data that is only present for few inference regions.
     extra: Option<Box<ScopeInferenceExtra<'db>>>,
 }
 
 #[derive(Debug, Eq, PartialEq, get_size2::GetSize, Default, salsa::SalsaValue)]
 struct ScopeInferenceExtra<'db> {
-    /// Aliases whose type-expression diagnostics are needed by this region.
     legacy_aliases: Box<[Definition<'db>]>,
 
-    /// String annotations found in this region
     string_annotations: FrozenSet<ExpressionNodeKey>,
 
-    /// Name loads inferred as deferred.
     deferred_name_loads: FrozenSet<ExpressionNodeKey>,
 
-    /// Type qualifiers (`Required`, `NotRequired`, etc.) for annotation expressions.
     qualifiers: FrozenMap<ExpressionNodeKey, TypeQualifiers>,
 
-    /// Expected types for expression nodes tracked for IDE completion.
     expected_types: FrozenMap<ExpressionNodeKey, Type<'db>>,
 
-    /// Metadata for type expressions in this region.
     type_expression_flags: FrozenMap<ExpressionNodeKey, TypeExpressionFlags>,
 
-    /// The constraints on any collection initializers that are accessed in this region.
     collection_use_constraints: CollectionUseConstraints<'db>,
 
-    /// The fallback type for missing expressions/bindings/declarations or recursive type inference.
     cycle_recovery: Option<Type<'db>>,
 
-    /// Diagnostics and semantic validity for this region.
     context: InferContextResult,
 
-    /// For function bodies, this type represents the inferred return type, a union of all types inferred
-    /// for the expressions in reachable `return` statements, and possibly `None` if control flow can
-    /// reach the end of the function. This type is `Never` if the function cannot return.
     return_type: Option<Type<'db>>,
 }
 
@@ -1138,7 +949,6 @@ impl<'db> ScopeInference<'db> {
             .or_else(|| self.fallback_type())
     }
 
-    /// Get qualifiers for an annotation expression.
     pub(crate) fn qualifiers(&self, expression: impl Into<ExpressionNodeKey>) -> TypeQualifiers {
         self.extra
             .as_deref()
@@ -1159,8 +969,6 @@ impl<'db> ScopeInference<'db> {
         self.extra.as_ref().and_then(|extra| extra.cycle_recovery)
     }
 
-    /// Returns whether the given expression is a string annotation
-    /// (the string in `x: "int | None"`).
     pub(crate) fn is_string_annotation(&self, expression: impl Into<ExpressionNodeKey>) -> bool {
         let Some(extra) = &self.extra else {
             return false;
@@ -1169,7 +977,6 @@ impl<'db> ScopeInference<'db> {
         extra.string_annotations.contains(&expression.into())
     }
 
-    /// Get metadata for a type expression.
     pub(crate) fn type_expression_flags(
         &self,
         expression: impl Into<ExpressionNodeKey>,
@@ -1181,16 +988,9 @@ impl<'db> ScopeInference<'db> {
     }
 }
 
-/// The result of inferring a declaration recorded by the semantic index.
 #[derive(Debug, Clone, Copy, Eq, PartialEq, get_size2::GetSize)]
 pub(crate) enum InferredDeclaration<'db> {
-    /// A declaration accepted for this target. Its annotation may supply only qualifiers
-    /// or a recovery type.
     Declared(DeclaredType<'db>),
-    /// An invalid declaration that should not participate in declaration resolution.
-    ///
-    /// For example, `obj.attr: int` when `obj` is not a valid implicit receiver, or
-    /// `items[0]: int`, which is never a valid annotation target.
     Rejected,
 }
 
@@ -1203,34 +1003,24 @@ impl<'db> InferredDeclaration<'db> {
     }
 }
 
-/// The inferred types for a definition region.
 #[derive(Debug, Eq, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) struct DefinitionInference<'db> {
-    /// The types of every expression in this region.
     expressions: FrozenMap<ExpressionNodeKey, Type<'db>>,
 
-    /// The scope this region is part of.
     #[cfg(debug_assertions)]
     scope: ScopeId<'db>,
 
-    /// The binding and declaration types inferred in this region.
     types: DefinitionTypes<'db>,
 
-    /// The extra data that is only present for few inference regions.
     extra: Option<Box<DefinitionInferenceExtra<'db>>>,
 }
 
-/// The binding and declaration types inferred for a definition region.
-///
-/// Almost all regions contain a single binding, optionally paired with a declaration for the same
-/// definition and type. Keep those cases inline instead of retaining separate allocations.
 #[derive(Debug, Default, Eq, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 enum DefinitionTypes<'db> {
     #[default]
     Empty,
     Binding(Type<'db>),
     Declaration(DeclaredType<'db>),
-    /// The binding takes the declaration's type, or `Unknown` for a bare qualifier.
     BindingAndDeclaration(DeclaredType<'db>),
     Other(Box<OtherDefinitionTypes<'db>>),
 }
@@ -1425,24 +1215,18 @@ impl<'db> DefinitionTypes<'db> {
     }
 }
 
-/// Compact representations for common combinations of extra definition inference data.
-/// `Other` stores uncommon combinations that require multiple fields.
 #[derive(Debug, Eq, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 enum DefinitionInferenceExtra<'db> {
-    /// Type qualifiers are the only extra data for most annotated definitions.
     Qualifiers(FrozenMap<ExpressionNodeKey, TypeQualifiers>),
 
-    /// Deferred definitions are the only extra data for most definitions with annotations.
     Deferred(Box<[Definition<'db>]>),
 
     Context(Box<InferContextResult>),
 
-    /// Invalid type form with no emitted diagnostics or used suppressions.
     InvalidTypeForm,
 
     Undecorated(Box<Type<'db>>),
 
-    /// Deferred definitions and the undecorated type are a common two-field combination.
     DeferredAndUndecorated(Box<DeferredAndUndecorated<'db>>),
 
     CalledFunctions(Box<[FunctionType<'db>]>),
@@ -1466,52 +1250,34 @@ struct DeferredAndUndecorated<'db> {
 
 #[derive(Debug, Eq, PartialEq, get_size2::GetSize, Default, salsa::SalsaValue)]
 struct OtherDefinitionInferenceExtra<'db> {
-    /// Aliases whose type-expression diagnostics are needed by this region.
     legacy_aliases: Box<[Definition<'db>]>,
 
-    /// Condition truthiness retained for checks of enclosing conditions containing walrus expressions.
-    /// See [`ExpressionInferenceExtra::comparison_truthiness`] for the distinction from value types.
     comparison_truthiness: FrozenMap<ExpressionNodeKey, Truthiness>,
 
-    /// String annotations found in this region
     string_annotations: FrozenSet<ExpressionNodeKey>,
 
-    /// Name loads inferred as deferred.
     deferred_name_loads: FrozenSet<ExpressionNodeKey>,
 
-    /// Expected types for expression nodes tracked for IDE completion.
     expected_types: FrozenMap<ExpressionNodeKey, Type<'db>>,
 
-    /// Functions called while inferring this definition.
     called_functions: Box<[FunctionType<'db>]>,
 
-    /// Metadata for type expressions in this region.
     type_expression_flags: FrozenMap<ExpressionNodeKey, TypeExpressionFlags>,
 
-    /// The constraints on any collection initializers that are accessed in this region.
     collection_use_constraints: CollectionUseConstraints<'db>,
 
-    /// The fallback type for missing expressions/bindings/declarations or recursive type inference.
     cycle_recovery: Option<Type<'db>>,
 
-    /// The definitions that have some deferred parts.
     deferred: Box<[Definition<'db>]>,
 
-    /// Diagnostics and semantic validity for this region.
     context: InferContextResult,
 
-    /// For decorated function or class definitions, the type before applying decorators.
     undecorated_type: Option<Type<'db>>,
 
-    /// Input types for decorator applications that need validation after inference.
     deferred_decorator_calls: FrozenMap<ExpressionNodeKey, Type<'db>>,
 
-    /// Whether synthesized dictionary-key assignments derived from the right-hand side should be
-    /// discarded.
     discards_dict_key_assignments: bool,
 
-    /// Type qualifiers (`Required`, `NotRequired`, etc.) for annotation expressions.
-    /// Only populated for expressions that have non-empty qualifiers.
     qualifiers: FrozenMap<ExpressionNodeKey, TypeQualifiers>,
 }
 
@@ -1771,7 +1537,6 @@ impl<'db> DefinitionInference<'db> {
             .or_else(|| self.fallback_type())
     }
 
-    /// Returns whether inference parsed this expression as a string annotation.
     pub(super) fn is_string_annotation(&self, expression: impl Into<ExpressionNodeKey>) -> bool {
         let annotations = match self.extra.as_deref() {
             Some(DefinitionInferenceExtra::StringAnnotations(annotations)) => annotations,
@@ -1791,7 +1556,6 @@ impl<'db> DefinitionInference<'db> {
             .get(&collection_def)
     }
 
-    /// Get qualifiers for an annotation expression
     pub(crate) fn qualifiers(&self, expression: impl Into<ExpressionNodeKey>) -> TypeQualifiers {
         let expression = expression.into();
         match self.extra.as_deref() {
@@ -1807,7 +1571,6 @@ impl<'db> DefinitionInference<'db> {
         }
     }
 
-    /// Get metadata for a type expression.
     pub(crate) fn type_expression_flags(
         &self,
         expression: impl Into<ExpressionNodeKey>,
@@ -1923,12 +1686,6 @@ impl<'db> DefinitionInference<'db> {
     }
 }
 
-/// Widen comparison truthiness for expression, statement, and definition regions using the same rules.
-///
-/// Sparse overrides can appear or disappear as operand types change. Compare the effective
-/// truthiness in both iterations, including previous-only overrides, so widening cannot make
-/// a condition alternate between definite outcomes. The fallbacks use each iteration's value
-/// types before those types are themselves widened.
 fn widen_comparison_truthiness(
     current: Option<&FrozenMap<ExpressionNodeKey, Truthiness>>,
     previous: Option<&FrozenMap<ExpressionNodeKey, Truthiness>>,
@@ -1953,79 +1710,38 @@ fn widen_comparison_truthiness(
         .collect()
 }
 
-/// The inferred types for an expression region.
 #[derive(Debug, Eq, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) struct ExpressionInference<'db> {
-    /// The types of every expression in this region.
     expressions: FrozenMap<ExpressionNodeKey, Type<'db>>,
 
     extra: Option<Box<ExpressionInferenceExtra<'db>>>,
 
-    /// The scope this region is part of.
     #[cfg(debug_assertions)]
     scope: ScopeId<'db>,
 }
 
-/// Extra data that only exists for few inferred expression regions.
 #[derive(Debug, Eq, PartialEq, get_size2::GetSize, Default, salsa::SalsaValue)]
 struct ExpressionInferenceExtra<'db> {
-    /// Aliases whose type-expression diagnostics are needed by this region.
     legacy_aliases: Box<[Definition<'db>]>,
 
-    /// String annotations found in this region
     string_annotations: FrozenSet<ExpressionNodeKey>,
 
-    /// Name loads inferred as deferred.
     deferred_name_loads: FrozenSet<ExpressionNodeKey>,
 
-    /// Expected types for expression nodes tracked for IDE completion.
     expected_types: FrozenMap<ExpressionNodeKey, Type<'db>>,
 
-    /// Metadata for type expressions in this region.
     type_expression_flags: FrozenMap<ExpressionNodeKey, TypeExpressionFlags>,
 
-    /// A comparison chain's truthiness when evaluated directly as a condition.
-    ///
-    /// Expression types describe the objects produced by evaluation, which is not always enough
-    /// to determine a condition's outcome. If `x < 1` returns an object with mutable truthiness,
-    /// `saved = x < 1 < 0` can store that object after it tests falsy; `if saved:` can then test it
-    /// again and get `True`. In contrast, `if x < 1 < 0:` cannot enter its body: either the first
-    /// comparison tests falsy or the final comparison `1 < 0` does. Its condition truthiness is
-    /// `AlwaysFalse`, but its value type must still include objects returned by the first comparison.
-    ///
-    /// The same distinction matters for `and`/`or`, but their operands have separate expression
-    /// nodes with inferred types. [`TruthinessAnalyzer`] can reconstruct their condition
-    /// truthiness by recursively visiting those operands, without relying on the compound
-    /// expression's value type.
-    ///
-    /// A comparison chain instead has one `ExprCompare` node with the operands and operators.
-    /// In `x < 1 < 0`, neither `x < 1` nor `1 < 0` has its own expression node, so their result
-    /// types are not recorded in [`ExpressionInference::expressions`]. We retain their combined
-    /// condition truthiness here while those types are available during comparison inference.
-    /// A single comparison needs no override: there is no intermediate truthiness check.
-    ///
-    /// When an `and`/`or` condition has a comparison chain as an operand, the recursive condition
-    /// analysis uses this map for that operand.
-    ///
-    /// Inference normally stores only differences from the truthiness of the chain's value type.
-    /// Cycle recovery also retains earlier overrides to keep widening monotonic.
     comparison_truthiness: FrozenMap<ExpressionNodeKey, Truthiness>,
 
-    /// The constraints on any collection initializers that are accessed in this region.
     collection_use_constraints: CollectionUseConstraints<'db>,
 
-    /// The types of every binding in this expression region.
-    ///
-    /// Only very few expression regions have bindings (around 0.1%).
     bindings: Box<[(Definition<'db>, Type<'db>)]>,
 
-    /// Diagnostics and semantic validity for this region.
     context: InferContextResult,
 
-    /// Functions called while inferring this expression.
     called_functions: Box<[FunctionType<'db>]>,
 
-    /// The fallback type for missing expressions/bindings/declarations or recursive type inference.
     cycle_recovery: Option<Type<'db>>,
 }
 
@@ -2152,7 +1868,6 @@ impl<'db> ExpressionInference<'db> {
             .get(&collection_def)
     }
 
-    /// Whether this result depends on provisional types from cycle recovery.
     pub(super) fn is_provisional(&self) -> bool {
         self.fallback_type().is_some()
     }
@@ -2162,10 +1877,6 @@ impl<'db> ExpressionInference<'db> {
     }
 }
 
-/// The inferred types for a statement region.
-///
-/// Many statements can be treated directly as definitions or expressions,
-/// and so simply wrapped the inference result of those regions.
 #[derive(Debug, Eq, PartialEq, get_size2::GetSize)]
 pub(crate) enum StatementInference<'db> {
     Expression(&'db ExpressionInference<'db>),
@@ -2200,67 +1911,46 @@ impl<'db> StatementInference<'db> {
     }
 }
 
-/// The inferred types for a statement region.
 #[derive(Debug, Eq, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) struct StatementInferenceInner<'db> {
-    /// The types of every expression in this region.
     expressions: FrozenMap<ExpressionNodeKey, Type<'db>>,
 
-    /// The scope this region is part of.
     #[cfg(debug_assertions)]
     scope: ScopeId<'db>,
 
-    /// The types of every binding in this region.
     bindings: Box<[(Definition<'db>, Type<'db>)]>,
 
-    /// The types and type qualifiers of every declaration in this region.
     declarations: Box<[DefinitionDeclaration<'db>]>,
 
-    /// The extra data that is only present for few inference regions.
     extra: Option<Box<StatementInferenceInnerExtra<'db>>>,
 }
 
 #[derive(Debug, Eq, PartialEq, get_size2::GetSize, Default, salsa::SalsaValue)]
 struct StatementInferenceInnerExtra<'db> {
-    /// Aliases whose type-expression diagnostics are needed by this region.
     legacy_aliases: Box<[Definition<'db>]>,
 
-    /// Condition truthiness retained for checks performed by the enclosing suite.
-    /// See [`ExpressionInferenceExtra::comparison_truthiness`] for the distinction from value types.
     comparison_truthiness: FrozenMap<ExpressionNodeKey, Truthiness>,
 
-    /// String annotations found in this region
     string_annotations: FrozenSet<ExpressionNodeKey>,
 
-    /// Name loads inferred as deferred.
     deferred_name_loads: FrozenSet<ExpressionNodeKey>,
 
-    /// Expected types for expression nodes tracked for IDE completion.
     expected_types: FrozenMap<ExpressionNodeKey, Type<'db>>,
 
-    /// Functions called while inferring this statement.
     called_functions: Box<[FunctionType<'db>]>,
 
-    /// The returned types and their corresponding ranges, if this statement is in a function body.
     return_types_and_ranges: Box<[TypeAndRange<'db>]>,
 
-    /// Metadata for type expressions in this region.
     type_expression_flags: FrozenMap<ExpressionNodeKey, TypeExpressionFlags>,
 
-    /// The constraints on any collection initializers that are accessed in this region.
     collection_use_constraints: CollectionUseConstraints<'db>,
 
-    /// The fallback type for missing expressions/bindings/declarations or recursive type inference.
     cycle_recovery: Option<Type<'db>>,
 
-    /// The definitions that have some deferred parts.
     deferred: Box<[Definition<'db>]>,
 
-    /// Diagnostics and semantic validity for this region.
     context: InferContextResult,
 
-    /// Type qualifiers (`Required`, `NotRequired`, etc.) for annotation expressions.
-    /// Only populated for expressions that have non-empty qualifiers.
     qualifiers: FrozenMap<ExpressionNodeKey, TypeQualifiers>,
 }
 
@@ -2405,59 +2095,59 @@ impl<'db> StatementInferenceInner<'db> {
 bitflags::bitflags! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
     pub(crate) struct InferenceFlags: u16 {
-        /// Whether to allow `ParamSpec` in type expressions.
-        ///
-        /// In most contexts inside type expressions, bare `ParamSpec`s are not allowed.
-        /// They are specifically allowed as the first argument to `Callable`,
-        /// the second argument to `Concatenate`, and certain other special cases.
+        #[doc = " Whether to allow `ParamSpec` in type expressions."]
+        #[doc = ""]
+        #[doc = " In most contexts inside type expressions, bare `ParamSpec`s are not allowed."]
+        #[doc = " They are specifically allowed as the first argument to `Callable`,"]
+        #[doc = " the second argument to `Concatenate`, and certain other special cases."]
         const ALLOW_PARAMSPEC_TYPE_EXPR = 1 << 0;
 
-        /// Whether to check for unbound type variables in type expressions.
-        /// This flag is set when processing annotation expressions, where unbound type variables
-        /// are an error. It is unset in other contexts (e.g., `TypeVar` defaults, explicit class
-        /// specialization) where unbound type variables are expected.
+        #[doc = " Whether to check for unbound type variables in type expressions."]
+        #[doc = " This flag is set when processing annotation expressions, where unbound type variables"]
+        #[doc = " are an error. It is unset in other contexts (e.g., `TypeVar` defaults, explicit class"]
+        #[doc = " specialization) where unbound type variables are expected."]
         const CHECK_UNBOUND_TYPEVARS = 1 << 1;
 
-        /// Whether the visitor is currently visiting a vararg annotation
-        /// (e.g., `*args: int` or `**kwargs: int` in a function definition).
+        #[doc = " Whether the visitor is currently visiting a vararg annotation"]
+        #[doc = " (e.g., `*args: int` or `**kwargs: int` in a function definition)."]
         const IN_VARARG_ANNOTATION = 1 << 2;
 
-        /// Whether the visitor is currently visiting a return-type annotation
+        #[doc = " Whether the visitor is currently visiting a return-type annotation"]
         const IN_RETURN_TYPE = 1 << 3;
 
-        /// Whether the visitor is currently visiting a type alias value expression
+        #[doc = " Whether the visitor is currently visiting a type alias value expression"]
         const IN_TYPE_ALIAS = 1 << 4;
 
-        /// Whether the visitor is currently visiting a parameter annotation
+        #[doc = " Whether the visitor is currently visiting a parameter annotation"]
         const IN_PARAMETER_ANNOTATION = 1 << 5;
 
-        /// Whether we are currently in a context where `Concatenate` can be legal
+        #[doc = " Whether we are currently in a context where `Concatenate` can be legal"]
         const IN_VALID_CONCATENATE_CONTEXT = 1 << 6;
 
         const IN_NO_TYPE_CHECK = 1 << 7;
 
-        /// Whether the visitor is currently visiting a `**kwargs` annotation.
+        #[doc = " Whether the visitor is currently visiting a `**kwargs` annotation."]
         const IN_KWARG_ANNOTATION = 1 << 8;
 
-        /// Whether we're in a context where `Unpack` can be legal.
+        #[doc = " Whether we're in a context where `Unpack` can be legal."]
         const IN_VALID_UNPACK_CONTEXT = 1 << 9;
 
-        /// Whether to disable the `int`/`float` special case in a type expression.
+        #[doc = " Whether to disable the `int`/`float` special case in a type expression."]
         const DISABLE_INT_FLOAT_SPECIAL_CASE = 1 << 10;
 
-        /// Whether the visitor is currently visiting a type expression.
+        #[doc = " Whether the visitor is currently visiting a type expression."]
         const IN_TYPE_EXPRESSION = 1 << 11;
 
-        /// Whether the visitor is currently visiting a nested position in a type expression.
+        #[doc = " Whether the visitor is currently visiting a nested position in a type expression."]
         const IN_NESTED_TYPE_EXPRESSION = 1 << 12;
 
-        /// Whether the visitor is currently visiting the argument to `Unpack[...]` or `*`.
+        #[doc = " Whether the visitor is currently visiting the argument to `Unpack[...]` or `*`."]
         const IN_UNPACK_TYPE_ARGUMENT = 1 << 13;
 
-        /// Whether the current method's explicit receiver annotation is incompatible with `Self`.
+        #[doc = " Whether the current method's explicit receiver annotation is incompatible with `Self`."]
         const HAS_INCOMPATIBLE_SELF_RECEIVER = 1 << 14;
 
-        /// Whether the visitor is currently visiting an explicit `__init__` receiver annotation.
+        #[doc = " Whether the visitor is currently visiting an explicit `__init__` receiver annotation."]
         const IN_INIT_RECEIVER_ANNOTATION = 1 << 15;
     }
 }

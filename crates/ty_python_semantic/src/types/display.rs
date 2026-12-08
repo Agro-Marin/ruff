@@ -1,5 +1,3 @@
-//! Display implementations for types.
-
 use crate::ProgramEnvironment;
 use crate::types::typevar::TypeVarSet;
 use std::borrow::Cow;
@@ -44,15 +42,9 @@ use ty_python_core::definition::Definition;
 use ty_python_core::scope::{FileScopeId, ScopeKind};
 use ty_python_core::semantic_index;
 
-/// Bound display expansion even when recursive specialization keeps changing the signature.
 const MAX_SIGNATURE_DISPLAY_DEPTH: usize = 4;
 const MAX_TUPLE_DISPLAY_ELEMENTS: usize = 256;
 
-/// A named item that can be either a class or a type alias.
-///
-/// This wrapper allows tracking both classes and type aliases together for
-/// disambiguation, since a class and type alias with the same name in different
-/// modules need to be distinguished in error messages.
 #[derive(Clone, Copy, Debug)]
 enum NamedItem<'db> {
     Class(ClassLiteral<'db>),
@@ -118,46 +110,25 @@ impl SignatureNameDisplay {
     }
 }
 
-/// Controls whether numeric-tower unions use annotation spelling or expose their exact members.
 #[derive(Debug, Clone, Copy, Default)]
 enum NumericTowerDisplay {
-    /// Display `int | float*` as the annotation `float`.
     #[default]
     Canonical,
-    /// Display every exact member, such as `int | float*`.
     Expanded,
 }
 
-/// Settings for displaying types and signatures
 #[derive(Debug, Clone, Default)]
 pub struct DisplaySettings<'db> {
-    /// Whether rendering can be multiline
     multiline: bool,
-    /// Whether callable signatures should include their definition name.
     signature_name_display: SignatureNameDisplay,
-    /// Class names that should be displayed fully qualified
-    /// (e.g., `module.ClassName` instead of just `ClassName`)
     qualified: Rc<FxHashMap<&'db str, QualificationLevel>>,
-    /// Type alias names that should be displayed fully qualified
-    /// (e.g., `A.Alias` instead of just `Alias`)
     qualified_type_aliases: Rc<FxHashMap<&'db str, QualificationLevel>>,
-    /// Whether long unions and literals are displayed in full
     preserve_full_unions: bool,
-    /// How numeric-tower unions should be displayed.
     numeric_tower_display: NumericTowerDisplay,
-    /// Scopes that are currently active in the display context (e.g. function scopes
-    /// whose type parameters are currently being displayed).
-    /// Used to suppress redundant `@{scope}` suffixes for type variables.
     active_scopes: Rc<FxHashSet<Definition<'db>>>,
-    /// Function types that are currently being displayed.
-    /// Used to prevent infinite recursion when displaying self-referential function types.
     visited_function_types: Rc<FxHashSet<FunctionType<'db>>>,
-    /// Callable signatures can refer back to the same lambda through its lazy return type.
     visited_callable_types: Rc<FxHashSet<CallableType<'db>>>,
-    /// Tuple elements left to display in the current outermost tuple.
     tuple_element_budget: Option<Rc<Cell<usize>>>,
-    /// Whether to hide the return type of the outermost signature.
-    /// Return types of nested callable types inside parameters are still shown.
     hide_return_type: bool,
 }
 
@@ -178,8 +149,6 @@ impl<'db> DisplaySettings<'db> {
         }
     }
 
-    /// Returns settings for displaying this tuple's elements if they fit in the remaining budget.
-    /// Nested tuples share the budget because the same child can appear many times.
     fn for_tuple_elements(&self, tuple: &TupleSpec<'db>) -> Option<Self> {
         let mut settings = self.singleline();
         let budget = settings
@@ -198,10 +167,6 @@ impl<'db> DisplaySettings<'db> {
         }
     }
 
-    /// Expands numeric-tower unions so explanations can refer to their individual members.
-    ///
-    /// For example, a relation error that discusses the `int` member of a `float` annotation
-    /// displays the union as `int | float*` instead of hiding that member behind `float`.
     #[must_use]
     pub(crate) fn expand_numeric_tower_unions(&self) -> Self {
         Self {
@@ -296,26 +261,17 @@ impl<'db> DisplaySettings<'db> {
     }
 }
 
-/// Details about a type's formatting
-///
-/// The `targets` and `details` are 1:1 (you can `zip` them)
 pub struct TypeDisplayDetails<'db> {
-    /// The fully formatted type
     pub label: String,
-    /// Ranges in the label
     pub targets: Vec<TextRange>,
-    /// Metadata for each range
     pub details: Vec<TypeDetail<'db>>,
-    /// Whether the label is valid Python syntax
     pub is_valid_syntax: bool,
 }
 
-/// Abstraction over "are we doing normal formatting, or tracking ranges with metadata?"
 enum TypeWriter<'a, 'b, 'db> {
     Formatter(&'a mut Formatter<'b>),
     Details(TypeDetailsWriter<'db>),
 }
-/// Writer that builds a string with range tracking
 struct TypeDetailsWriter<'db> {
     label: String,
     targets: Vec<TextRange>,
@@ -324,7 +280,6 @@ struct TypeDetailsWriter<'db> {
 }
 
 impl<'db> TypeDetailsWriter<'db> {
-    /// Buffer a display once so label comparisons can reuse its text and navigation ranges.
     fn render(value: &impl FmtDetailed<'db>) -> TypeDisplayDetails<'db> {
         let mut writer = TypeWriter::Details(Self::new());
         value.fmt_detailed(&mut writer).unwrap();
@@ -343,7 +298,6 @@ impl<'db> TypeDetailsWriter<'db> {
         }
     }
 
-    /// Produce type info
     fn finish_type_details(self) -> TypeDisplayDetails<'db> {
         TypeDisplayDetails {
             label: self.label,
@@ -353,7 +307,6 @@ impl<'db> TypeDetailsWriter<'db> {
         }
     }
 
-    /// Produce function signature info
     fn finish_signature_details(self) -> SignatureDisplayDetails {
         let mut parameter_ranges = Vec::new();
         let mut parameter_names = Vec::new();
@@ -381,7 +334,6 @@ impl<'db> TypeDetailsWriter<'db> {
 }
 
 impl<'a, 'b, 'db> TypeWriter<'a, 'b, 'db> {
-    /// Buffer a display with the metadata required by this output.
     fn render(&self, value: &(impl Display + FmtDetailed<'db>)) -> BufferedTypeDisplay<'db> {
         match self {
             Self::Formatter(_) => BufferedTypeDisplay::Text(value.to_string()),
@@ -389,10 +341,6 @@ impl<'a, 'b, 'db> TypeWriter<'a, 'b, 'db> {
         }
     }
 
-    /// Indicate the given detail is about to start being written to this Writer
-    ///
-    /// This creates a scoped guard that when Dropped will record the given detail
-    /// as spanning from when it was introduced to when it was dropped.
     fn with_detail<'c>(&'c mut self, detail: TypeDetail<'db>) -> TypeDetailGuard<'a, 'b, 'c, 'db> {
         let start = match self {
             TypeWriter::Formatter(_) => None,
@@ -405,7 +353,6 @@ impl<'a, 'b, 'db> TypeWriter<'a, 'b, 'db> {
         }
     }
 
-    /// Convenience for `with_detail(TypeDetail::Type(ty))`
     fn with_type<'c>(&'c mut self, ty: Type<'db>) -> TypeDetailGuard<'a, 'b, 'c, 'db> {
         self.with_detail(TypeDetail::Type(ty))
     }
@@ -445,7 +392,6 @@ trait FmtDetailed<'db> {
     fn fmt_detailed(&self, f: &mut TypeWriter<'_, '_, 'db>) -> fmt::Result;
 }
 
-/// A rendered type, retaining navigation metadata only when the output needs it.
 enum BufferedTypeDisplay<'db> {
     Text(String),
     Details(TypeDisplayDetails<'db>),
@@ -521,22 +467,12 @@ impl<'db> Join<'_, '_, '_, 'db> {
 
 #[derive(Clone)]
 pub enum TypeDetail<'db> {
-    /// Dummy item to indicate a function signature's parameters have started
     SignatureStart,
-    /// Dummy item to indicate a function signature's parameters have ended
     SignatureEnd,
-    /// A function signature's parameter
     Parameter(String),
-    /// A type
     Type(Type<'db>),
 }
 
-/// Look on my Works, ye Mighty, and despair!
-///
-/// It's quite important that we avoid conflating any of these lifetimes, or else the
-/// borrowchecker will throw a ton of confusing errors about things not living long
-/// enough. If you get those kinds of errors, it's probably because you introduced
-/// something like `&'db self`, which, while convenient, and sometimes works, is imprecise.
 struct TypeDetailGuard<'a, 'b, 'c, 'db> {
     inner: &'c mut TypeWriter<'a, 'b, 'db>,
     start: Option<TextSize>,
@@ -591,12 +527,6 @@ struct AmbiguousNameCollector<'a, 'db> {
 }
 
 impl<'db> AmbiguousNameCollector<'_, 'db> {
-    /// Records an item for ambiguity tracking.
-    ///
-    /// This updates the ambiguity state for items with the same name:
-    /// - First occurrence: `Unambiguous`
-    /// - Different qualified paths: `RequiresFullyQualifiedName`
-    /// - Same qualified paths: `RequiresFileAndLineNumber`
     fn record(&self, db: &'db dyn Db, item: NamedItem<'db>) {
         match self.names.borrow_mut().entry(item.name(db)) {
             Entry::Vacant(entry) => {
@@ -643,10 +573,6 @@ impl<'db> AmbiguousNameCollector<'_, 'db> {
         self.record(db, NamedItem::TypeAlias(type_alias));
     }
 
-    /// Returns the qualification level map for all names.
-    ///
-    /// When there's any ambiguity for a name (including conflicts between a class
-    /// and a type alias), the name is included so that items with that name get qualified.
     fn qualification_map(&self) -> FxHashMap<&'db str, QualificationLevel> {
         self.names
             .borrow()
@@ -658,19 +584,13 @@ impl<'db> AmbiguousNameCollector<'_, 'db> {
     }
 }
 
-/// Whether or not an item can be unambiguously identified by its *unqualified* name
-/// given the other types that are present in the same context.
 #[derive(Debug, Clone)]
 enum AmbiguityState<'db> {
-    /// The item can be displayed unambiguously using its unqualified name.
     Unambiguous(NamedItem<'db>),
-    /// The item must be displayed using its fully qualified name to avoid ambiguity.
     RequiresFullyQualifiedName {
         item: NamedItem<'db>,
         qualified_name_components: Vec<String>,
     },
-    /// Even the item's fully qualified name is not sufficient;
-    /// we must also include the file and line number.
     RequiresFileAndLineNumber,
 }
 
@@ -769,7 +689,6 @@ pub struct DisplayType<'env, 'db> {
 }
 
 impl<'db> DisplayType<'_, 'db> {
-    /// Allows this type display to span multiple lines while preserving inferred qualification.
     #[must_use]
     pub fn multiline(self) -> Self {
         Self {
@@ -826,7 +745,6 @@ impl fmt::Debug for DisplayType<'_, '_> {
     }
 }
 
-/// Format a file location suffix for disambiguation (e.g., " @ path:line:column")
 fn fmt_file_location<'db>(
     db: &'db dyn Db,
     file: ruff_db::files::File,
@@ -848,14 +766,6 @@ fn fmt_file_location<'db>(
     write!(f, " @ {path}:{line}:{column}")
 }
 
-/// Returns the qualified name components for a scope, excluding the item itself.
-///
-/// This is the shared logic used by both [`QualifiedClassName`](super::class::QualifiedClassName)
-/// and [`QualifiedTypeAliasName`] to compute the path
-/// components (module, enclosing classes, functions) leading to an item.
-///
-/// # Returns
-/// A vector of path components in order (e.g., `["module", "OuterClass", "InnerClass"]`)
 pub(super) fn qualified_name_components_from_scope(
     db: &dyn Db,
     file: ProgramFile<'_>,
@@ -961,8 +871,6 @@ impl<'db> TypeAliasType<'db> {
 }
 
 impl<'db> Type<'db> {
-    /// Displays an alias declaration with its original type parameters, if this type denotes one.
-    /// Recursive types without a source alias use ordinary type display instead.
     pub fn display_alias_declaration<'env>(
         self,
         db: &'db dyn Db,
@@ -1079,7 +987,6 @@ impl Display for TypeAliasDisplay<'_> {
     }
 }
 
-/// A source-style display of a type alias declaration.
 struct DisplayTypeAliasDeclaration<'env, 'db> {
     db: &'db dyn Db,
     env: &'env ProgramEnvironment<'db>,
@@ -1117,7 +1024,6 @@ impl Display for DisplayTypeAliasDeclaration<'_, '_> {
     }
 }
 
-/// Helper for displaying `TypeGuardLike` types `TypeIs` and `TypeGuard`.
 fn fmt_type_guard_like<'db, T: TypeGuardLike<'db>>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1140,9 +1046,6 @@ fn fmt_type_guard_like<'db, T: TypeGuardLike<'db>>(
     f.write_str("]")
 }
 
-/// Writes the string representation of a type, which is the value displayed either as
-/// `Literal[<repr>]` or `Literal[<repr1>, <repr2>]` for literal types or as `<repr>` for
-/// non literals
 struct DisplayRepresentation<'env, 'db> {
     ty: Type<'db>,
     db: &'db dyn Db,
@@ -2183,8 +2086,6 @@ impl<'db> GenericContext<'db> {
 struct DisplayOptionalGenericContext<'a, 'db> {
     generic_context: Option<&'a GenericContext<'db>>,
     db: &'db dyn Db,
-    /// If true, hide `Self` type variables from the generic context prefix
-    /// when they are not displayed in the signature body.
     hide_unused_self: bool,
 }
 
@@ -2214,7 +2115,6 @@ struct DisplayGenericContext<'a, 'db> {
     generic_context: &'a GenericContext<'db>,
     db: &'db dyn Db,
     full: bool,
-    /// If true, hide `Self` type variables from the generic context prefix.
     hide_unused_self: bool,
 }
 
@@ -2305,7 +2205,6 @@ impl<'db> Specialization<'db> {
         }
     }
 
-    /// Renders the specialization as it would appear in a subscript expression, e.g. `[int, str]`.
     fn display_short<'env>(
         self,
         db: &'db dyn Db,
@@ -2539,17 +2438,6 @@ impl Display for DisplayCallableType<'_, '_> {
 }
 
 impl<'db> Signature<'db> {
-    /// Displays this signature with qualification inferred across all parameter and return types.
-    ///
-    /// For example, considering the annotations together keeps the two `float` classes distinct:
-    ///
-    /// ```python
-    /// import builtins
-    ///
-    /// class float: ...
-    ///
-    /// def f(value: builtins.float | float) -> None: ...
-    /// ```
     pub(crate) fn display<'a>(
         &'a self,
         db: &'db dyn Db,
@@ -2623,7 +2511,6 @@ impl DisplaySignature<'_, '_> {
         }
     }
 
-    /// Get detailed display information including component ranges
     pub(crate) fn to_string_parts(&self) -> SignatureDisplayDetails {
         let mut f = TypeWriter::Details(TypeDetailsWriter::new());
         self.fmt_detailed(&mut f).unwrap();
@@ -2722,14 +2609,10 @@ impl Display for DisplaySignature<'_, '_> {
     }
 }
 
-/// Details about signature display components, including ranges for parameters and return type
 #[derive(Debug, Clone)]
 pub(crate) struct SignatureDisplayDetails {
-    /// The full signature string
     pub label: String,
-    /// Ranges for each parameter within the label
     pub parameter_ranges: Vec<TextRange>,
-    /// Names of the parameters in order
     pub parameter_names: Vec<String>,
 }
 
@@ -3055,22 +2938,22 @@ struct DisplayUnionType<'a, 'db> {
 }
 
 impl<'db> DisplayUnionType<'_, 'db> {
-    /// Return the literal types that can be folded into a displayed `Literal[...]` group.
-    ///
-    /// Plain literal types are returned as-is. Small enum complements are expanded to their
-    /// remaining enum literals so a type like `Color & ~Literal[Color.RED]` can be displayed
-    /// with the same condensation rules as explicit enum-literal unions. Large complements
-    /// stay compact to keep diagnostics readable.
-    ///
-    /// ```python
-    /// from enum import Enum
-    ///
-    /// class Color(Enum):
-    ///     RED = 1
-    ///     BLUE = 2
-    ///
-    /// # Color excluding RED displays through the literal-group path for BLUE.
-    /// ```
+    #[doc = " Return the literal types that can be folded into a displayed `Literal[...]` group."]
+    #[doc = ""]
+    #[doc = " Plain literal types are returned as-is. Small enum complements are expanded to their"]
+    #[doc = " remaining enum literals so a type like `Color & ~Literal[Color.RED]` can be displayed"]
+    #[doc = " with the same condensation rules as explicit enum-literal unions. Large complements"]
+    #[doc = " stay compact to keep diagnostics readable."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " from enum import Enum"]
+    #[doc = ""]
+    #[doc = " class Color(Enum):"]
+    #[doc = "     RED = 1"]
+    #[doc = "     BLUE = 2"]
+    #[doc = ""]
+    #[doc = " # Color excluding RED displays through the literal-group path for BLUE."]
+    #[doc = " ```"]
     fn condensable_literals(&self, ty: Type<'db>) -> Option<Vec<Type<'db>>> {
         match ty {
             Type::LiteralValue(literal)
@@ -3103,13 +2986,6 @@ const UNION_POLICY: TruncationPolicy = TruncationPolicy {
     max_when_elided: 3,
 };
 
-/// Finds the largest numeric-tower group among the given classes.
-///
-/// Unrelated classes are ignored so a mixed annotation can still use canonical spelling:
-///
-/// ```python
-/// def f(value: str | float) -> None: ...
-/// ```
 fn numeric_tower_group(known_classes: impl IntoIterator<Item = KnownClass>) -> Option<KnownUnion> {
     let mut has_int = false;
     let mut has_float = false;
@@ -3138,7 +3014,6 @@ fn subclass_of_known_class(db: &dyn Db, subclass_of: SubclassOfType<'_>) -> Opti
     }
 }
 
-/// One displayed union entry after combining literals and class-object types.
 enum UnionDisplayEntry<'db> {
     Type(Type<'db>, BufferedTypeDisplay<'db>),
     NumericTower(KnownUnion),
@@ -3313,9 +3188,6 @@ impl<'db> FmtDetailed<'db> for DisplayUnionType<'_, 'db> {
     }
 }
 
-/// Displays a numeric-tower union through its canonical annotation class.
-///
-/// Delegating to the class display preserves qualification and IDE navigation metadata.
 struct DisplayKnownUnion<'env, 'db> {
     union: KnownUnion,
     db: &'db dyn Db,
@@ -3616,13 +3488,6 @@ impl Display for DisplayMaybeNegatedType<'_, '_> {
     }
 }
 
-/// Returns `true` if the given type is a callable type that should be parenthesized
-/// when appearing as a parameter annotation or return type of another callable.
-///
-/// Callable types with arrow syntax like `(int, str) -> bool` are parenthesized to
-/// avoid ambiguity in nested callable displays. The exceptions are:
-/// - Overloaded callables, which display as `Overload[...]` (already unambiguous)
-/// - Callables with top-materialization parameters, which display as `Top[...]` (already unambiguous)
 fn should_parenthesize_callable_type<'db>(
     db: &'db dyn Db,
     ty: Type<'db>,

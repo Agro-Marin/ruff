@@ -1,11 +1,3 @@
-//! This module takes care of lexing Python source text.
-//!
-//! This means source code is scanned and translated into separate tokens. The rules
-//! governing what is and is not a valid token are defined in the Python reference
-//! guide section on [Lexical analysis].
-//!
-//! [Lexical analysis]: https://docs.python.org/3/reference/lexical_analysis.html
-
 use std::cmp::Ordering;
 
 use unicode_ident::{is_xid_continue, is_xid_start};
@@ -33,51 +25,33 @@ mod keywords;
 
 const BOM: char = '\u{feff}';
 
-/// A lexer for Python source code.
 #[derive(Debug)]
 pub struct Lexer<'src> {
-    /// Source code to be lexed.
     source: &'src str,
 
-    /// A pointer to the current character of the source code which is being lexed.
     cursor: Cursor<'src>,
 
-    /// The kind of the current token.
     current_kind: TokenKind,
 
-    /// The range of the current token.
     current_range: TextRange,
 
-    /// Flags for the current token.
     current_flags: TokenFlags,
 
-    /// Lexer state.
     state: State,
 
-    /// Represents the current level of nesting in the lexer, indicating the depth of parentheses.
-    /// The lexer is within a parenthesized context if the value is greater than 0.
     nesting: u32,
 
-    /// A stack of indentation representing the current indentation level.
     indentations: Indentations,
     pending_indentation: Option<Indentation>,
 
-    /// Lexer mode.
     mode: Mode,
 
-    /// F-string and t-string contexts.
     interpolated_strings: InterpolatedStrings,
 
-    /// Errors encountered while lexing.
     errors: Vec<LexicalError>,
 }
 
 impl<'src> Lexer<'src> {
-    /// Create a new lexer for the given input source which starts at the given offset.
-    ///
-    /// If the start offset is greater than 0, the cursor is moved ahead that many bytes.
-    /// This means that the input source should be the complete source code and not the
-    /// sliced version.
     pub(crate) fn new(source: &'src str, mode: Mode, start_offset: TextSize) -> Self {
         assert!(
             u32::try_from(source.len()).is_ok(),
@@ -114,32 +88,26 @@ impl<'src> Lexer<'src> {
         lexer
     }
 
-    /// Returns the kind of the current token.
     pub(crate) const fn current_kind(&self) -> TokenKind {
         self.current_kind
     }
 
-    /// Returns the range of the current token.
     #[doc(hidden)]
     pub const fn current_range(&self) -> TextRange {
         self.current_range
     }
 
-    /// Returns the flags for the current token.
     #[doc(hidden)]
     pub const fn current_flags(&self) -> TokenFlags {
         self.current_flags
     }
 
-    /// Helper function to push the given error, updating the current range with the error location
-    /// and return the [`TokenKind::Unknown`] token.
     fn push_error(&mut self, error: LexicalError) -> TokenKind {
         self.current_range = error.location();
         self.errors.push(error);
         TokenKind::Unknown
     }
 
-    /// Lex the next token.
     pub fn next_token(&mut self) -> TokenKind {
         self.current_flags = TokenFlags::empty();
         self.current_kind = self.lex_token();
@@ -596,7 +564,6 @@ impl<'src> Lexer<'src> {
         token
     }
 
-    /// Lex an identifier starting with an ASCII character, or a prefixed string.
     fn lex_identifier(&mut self, first: char) -> TokenKind {
         debug_assert!(first.is_ascii());
 
@@ -636,7 +603,6 @@ impl<'src> Lexer<'src> {
         KEYWORD_TABLE.lookup(first, bytes, ascii_len + 1)
     }
 
-    /// Continues from the cursor after the identifier's first non-ASCII character.
     fn lex_unicode_identifier(&mut self) -> TokenKind {
         let ascii_len = ascii_identifier_prefix_len(self.cursor.rest().as_bytes());
         self.cursor.skip_bytes(ascii_len);
@@ -645,8 +611,6 @@ impl<'src> Lexer<'src> {
         TokenKind::Identifier
     }
 
-    /// Try lexing the double character string prefix, updating the token flags accordingly.
-    /// Returns `true` if it matches.
     fn try_double_char_prefix(&mut self, value: [char; 2]) -> bool {
         match value {
             ['r', 'f' | 'F'] | ['f' | 'F', 'r'] => {
@@ -672,7 +636,6 @@ impl<'src> Lexer<'src> {
         true
     }
 
-    /// Lex a f-string or t-string start token if positioned at the start of an f-string or t-string.
     fn lex_interpolated_string_start(&mut self, quote: char) -> Option<TokenKind> {
         #[cfg(debug_assertions)]
         debug_assert_eq!(self.cursor.previous(), quote);
@@ -694,7 +657,6 @@ impl<'src> Lexer<'src> {
         Some(kind.start_token())
     }
 
-    /// Lex an f-string or t-string middle or end token.
     fn lex_interpolated_string_middle_or_end(&mut self) -> Option<TokenKind> {
         // SAFETY: Safe because the function is only called when `self.fstrings` is not empty.
         let interpolated_string = self.interpolated_strings.current().unwrap();
@@ -813,7 +775,6 @@ impl<'src> Lexer<'src> {
         Some(string_kind.middle_token())
     }
 
-    /// Lex a string literal.
     fn lex_string(&mut self, quote: char) -> TokenKind {
         #[cfg(debug_assertions)]
         debug_assert_eq!(self.cursor.previous(), quote);
@@ -911,7 +872,6 @@ impl<'src> Lexer<'src> {
         TokenKind::String
     }
 
-    /// Numeric lexing. The feast can start!
     fn lex_number(&mut self, first: char) -> TokenKind {
         if first == '0' {
             if self.cursor.eat_if(|c| matches!(c, 'x' | 'X')).is_some() {
@@ -928,7 +888,6 @@ impl<'src> Lexer<'src> {
         }
     }
 
-    /// Lex a hex/octal/decimal/binary number without a decimal point.
     fn lex_number_radix(&mut self, radix: Radix) -> TokenKind {
         #[cfg(debug_assertions)]
         {
@@ -947,7 +906,6 @@ impl<'src> Lexer<'src> {
         TokenKind::Int
     }
 
-    /// Lex a normal number, that is, no octal, hex or binary number.
     fn lex_decimal_number(&mut self, first_digit_or_dot: char) -> TokenKind {
         #[cfg(debug_assertions)]
         debug_assert!(self.cursor.previous().is_ascii_digit() || self.cursor.previous() == '.');
@@ -1006,9 +964,6 @@ impl<'src> Lexer<'src> {
         }
     }
 
-    /// Consume a sequence of numbers with the given radix,
-    /// the digits can be decorated with underscores
-    /// like this: '`1_2_3_4`' == '1234'
     fn radix_run(&mut self, radix: Radix) -> RadixRun {
         let mut run = RadixRun::default();
         loop {
@@ -1025,7 +980,6 @@ impl<'src> Lexer<'src> {
         run
     }
 
-    /// Lex a single comment.
     fn lex_comment(&mut self) -> TokenKind {
         #[cfg(debug_assertions)]
         debug_assert_eq!(self.cursor.previous(), '#');
@@ -1037,7 +991,6 @@ impl<'src> Lexer<'src> {
         TokenKind::Comment
     }
 
-    /// Lex a single IPython escape command.
     fn lex_ipython_escape_command(&mut self) -> TokenKind {
         loop {
             match self.cursor.first() {
@@ -1085,61 +1038,61 @@ impl<'src> Lexer<'src> {
         }
     }
 
-    /// Re-lex the [`NonLogicalNewline`] token at the given position in the context of a logical
-    /// line.
-    ///
-    /// Returns a boolean indicating whether the lexer's position has changed. This could result
-    /// into the new current token being different than the previous current token but is not
-    /// necessarily true. If the return value is `true` then the caller is responsible for updating
-    /// it's state accordingly.
-    ///
-    /// This method is a no-op if the lexer isn't in a parenthesized context.
-    ///
-    /// ## Explanation
-    ///
-    /// The lexer emits two different kinds of newline token based on the context. If it's in a
-    /// parenthesized context, it'll emit a [`NonLogicalNewline`] token otherwise it'll emit a
-    /// regular [`Newline`] token. Based on the type of newline token, the lexer will consume and
-    /// emit the indentation tokens appropriately which affects the structure of the code.
-    ///
-    /// For example:
-    /// ```py
-    /// if call(foo
-    ///     def bar():
-    ///         pass
-    /// ```
-    ///
-    /// Here, the lexer emits a [`NonLogicalNewline`] token after `foo` which means that the lexer
-    /// doesn't emit an `Indent` token before the `def` keyword. This leads to an AST which
-    /// considers the function `bar` as part of the module block and the `if` block remains empty.
-    ///
-    /// This method is to facilitate the parser if it recovers from these kind of scenarios so that
-    /// the lexer can then re-lex a [`NonLogicalNewline`] token to a [`Newline`] token which in
-    /// turn helps the parser to build the correct AST.
-    ///
-    /// In the above snippet, it would mean that this method would move the lexer back to the
-    /// newline character after the `foo` token and emit it as a [`Newline`] token instead of
-    /// [`NonLogicalNewline`]. This means that the next token emitted by the lexer would be an
-    /// `Indent` token.
-    ///
-    /// There are cases where the lexer's position will change but the re-lexed token will remain
-    /// the same. This is to help the parser to add the error message at an appropriate location.
-    /// Consider the following example:
-    ///
-    /// ```py
-    /// if call(foo, [a, b
-    ///     def bar():
-    ///         pass
-    /// ```
-    ///
-    /// Here, the parser recovers from two unclosed parenthesis. The inner unclosed `[` will call
-    /// into the re-lexing logic and reduce the nesting level from 2 to 1. And, the re-lexing logic
-    /// will move the lexer at the newline after `b` but still emit a [`NonLogicalNewline`] token.
-    /// Only after the parser recovers from the outer unclosed `(` does the re-lexing logic emit
-    /// the [`Newline`] token.
-    ///
-    /// [`Newline`]: TokenKind::Newline
-    /// [`NonLogicalNewline`]: TokenKind::NonLogicalNewline
+    #[doc = " Re-lex the [`NonLogicalNewline`] token at the given position in the context of a logical"]
+    #[doc = " line."]
+    #[doc = ""]
+    #[doc = " Returns a boolean indicating whether the lexer's position has changed. This could result"]
+    #[doc = " into the new current token being different than the previous current token but is not"]
+    #[doc = " necessarily true. If the return value is `true` then the caller is responsible for updating"]
+    #[doc = " it's state accordingly."]
+    #[doc = ""]
+    #[doc = " This method is a no-op if the lexer isn't in a parenthesized context."]
+    #[doc = ""]
+    #[doc = " ## Explanation"]
+    #[doc = ""]
+    #[doc = " The lexer emits two different kinds of newline token based on the context. If it's in a"]
+    #[doc = " parenthesized context, it'll emit a [`NonLogicalNewline`] token otherwise it'll emit a"]
+    #[doc = " regular [`Newline`] token. Based on the type of newline token, the lexer will consume and"]
+    #[doc = " emit the indentation tokens appropriately which affects the structure of the code."]
+    #[doc = ""]
+    #[doc = " For example:"]
+    #[doc = " ```py"]
+    #[doc = " if call(foo"]
+    #[doc = "     def bar():"]
+    #[doc = "         pass"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Here, the lexer emits a [`NonLogicalNewline`] token after `foo` which means that the lexer"]
+    #[doc = " doesn't emit an `Indent` token before the `def` keyword. This leads to an AST which"]
+    #[doc = " considers the function `bar` as part of the module block and the `if` block remains empty."]
+    #[doc = ""]
+    #[doc = " This method is to facilitate the parser if it recovers from these kind of scenarios so that"]
+    #[doc = " the lexer can then re-lex a [`NonLogicalNewline`] token to a [`Newline`] token which in"]
+    #[doc = " turn helps the parser to build the correct AST."]
+    #[doc = ""]
+    #[doc = " In the above snippet, it would mean that this method would move the lexer back to the"]
+    #[doc = " newline character after the `foo` token and emit it as a [`Newline`] token instead of"]
+    #[doc = " [`NonLogicalNewline`]. This means that the next token emitted by the lexer would be an"]
+    #[doc = " `Indent` token."]
+    #[doc = ""]
+    #[doc = " There are cases where the lexer's position will change but the re-lexed token will remain"]
+    #[doc = " the same. This is to help the parser to add the error message at an appropriate location."]
+    #[doc = " Consider the following example:"]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " if call(foo, [a, b"]
+    #[doc = "     def bar():"]
+    #[doc = "         pass"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Here, the parser recovers from two unclosed parenthesis. The inner unclosed `[` will call"]
+    #[doc = " into the re-lexing logic and reduce the nesting level from 2 to 1. And, the re-lexing logic"]
+    #[doc = " will move the lexer at the newline after `b` but still emit a [`NonLogicalNewline`] token."]
+    #[doc = " Only after the parser recovers from the outer unclosed `(` does the re-lexing logic emit"]
+    #[doc = " the [`Newline`] token."]
+    #[doc = ""]
+    #[doc = " [`Newline`]: TokenKind::Newline"]
+    #[doc = " [`NonLogicalNewline`]: TokenKind::NonLogicalNewline"]
     pub(crate) fn re_lex_logical_token(
         &mut self,
         non_logical_newline_start: Option<TextSize>,
@@ -1172,14 +1125,6 @@ impl<'src> Lexer<'src> {
         true
     }
 
-    /// Re-lexes an unclosed string token in the context of an interpolated string element.
-    ///
-    /// ```py
-    /// f'{a'
-    /// ```
-    ///
-    /// This method re-lexes the trailing `'` as the end of the f-string rather than the
-    /// start of a new string token for better error recovery.
     pub(crate) fn re_lex_string_token_in_interpolation_element(
         &mut self,
         kind: InterpolatedStringKind,
@@ -1231,19 +1176,6 @@ impl<'src> Lexer<'src> {
         self.cursor.skip_bytes(self.current_range.end().to_usize());
     }
 
-    /// Re-lex `r"` in a format specifier position.
-    ///
-    /// `r"` in a format specifier position is unlikely to be the start of a raw string.
-    /// Instead, it's the format specifier `!r` followed by the closing quote of the f-string,
-    /// when the `}` is missing.
-    ///
-    /// ```py
-    /// f"{test!r"
-    /// ```
-    ///
-    /// This function re-lexes the `r"` as `r` (an identifier token). The next `next_token` call will
-    /// return a unclosed string token for `"`, which [`Self::re_lex_string_token_in_interpolation_element`]
-    /// can then re-lex as the end of the f-string.
     pub(crate) fn re_lex_raw_string_in_format_spec(&mut self) {
         if matches!(self.current_kind, TokenKind::String)
             && self.current_flags.is_unclosed()
@@ -1273,7 +1205,6 @@ impl<'src> Lexer<'src> {
         TextRange::at(end - len, len)
     }
 
-    /// Retrieves the current offset of the cursor within the source code.
     // SAFETY: Lexer doesn't allow files larger than 4GB
     #[expect(clippy::cast_possible_truncation)]
     #[inline]
@@ -1281,7 +1212,6 @@ impl<'src> Lexer<'src> {
         TextSize::new(self.source.len() as u32) - self.cursor.text_len()
     }
 
-    /// Creates a checkpoint to which the lexer can later return to using [`Self::rewind`].
     pub(crate) fn checkpoint(&self) -> LexerCheckpoint {
         LexerCheckpoint {
             current_kind: self.current_kind,
@@ -1297,7 +1227,6 @@ impl<'src> Lexer<'src> {
         }
     }
 
-    /// Restore the lexer to the given checkpoint.
     pub(crate) fn rewind(&mut self, checkpoint: LexerCheckpoint) {
         let LexerCheckpoint {
             current_kind,
@@ -1348,16 +1277,12 @@ pub(crate) struct LexerCheckpoint {
 
 #[derive(Copy, Clone, Debug)]
 enum State {
-    /// Lexer is right at the beginning of the file or after a `Newline` token.
     AfterNewline,
 
-    /// The lexer is at the start of a new logical line but **after** the indentation
     NonEmptyLogicalLine,
 
-    /// Lexer is right after an equal token
     AfterEqual,
 
-    /// Inside of a logical line
     Other,
 }
 
@@ -1429,8 +1354,6 @@ fn is_unicode_identifier_start(c: char) -> bool {
     is_xid_start(c)
 }
 
-/// Checks if the character c is a valid continuation character as described
-/// in <https://docs.python.org/3/reference/lexical_analysis.html#identifiers>.
 fn is_identifier_continuation(c: char) -> bool {
     if c.is_ascii() {
         matches!(c, 'a'..='z' | 'A'..='Z' | '_' | '0'..='9')
@@ -1439,15 +1362,11 @@ fn is_identifier_continuation(c: char) -> bool {
     }
 }
 
-/// Create a new [`Lexer`] for the given source code and [`Mode`].
 #[doc(hidden)]
 pub fn lex(source: &str, mode: Mode) -> Lexer<'_> {
     Lexer::new(source, mode, TextSize::default())
 }
 
-/// Whether each byte can continue an ASCII identifier: letters, digits, or an underscore.
-/// Non-ASCII bytes are false, so scanning stops before a UTF-8 character that needs
-/// the Unicode identifier check.
 const ASCII_IDENTIFIER_CONTINUE: [bool; 256] = {
     let mut table = [false; 256];
     let mut byte = 0u8;
@@ -1458,12 +1377,6 @@ const ASCII_IDENTIFIER_CONTINUE: [bool; 256] = {
     table
 };
 
-/// Returns the number of leading ASCII identifier-continuation bytes.
-///
-/// A table lookup classifies each byte without decoding UTF-8. Fixed-size batches
-/// give the compiler an opportunity to unroll the loop; correctness does not depend
-/// on unrolling. The lexer benchmarks in `ruff_benchmark` track performance across
-/// compiler updates.
 fn ascii_identifier_prefix_len(bytes: &[u8]) -> usize {
     let (chunks, rest) = bytes.as_chunks::<16>();
     let mut offset = 0;
@@ -1483,19 +1396,6 @@ fn ascii_identifier_prefix_len(bytes: &[u8]) -> usize {
             .unwrap_or(rest.len())
 }
 
-/// Packed keyword words and token kinds indexed by a six-bit perfect hash.
-///
-/// Multiplying a packed keyword by `KEYWORD_HASH_MULTIPLIER` and taking the high six
-/// bits gives each keyword a distinct slot in the 64-entry table. This is a perfect
-/// hash for the keywords. Other identifiers can collide and need a full-word comparison.
-///
-/// `phf::Map` uses `SipHash` and a displacement table to find each candidate's slot.
-/// With the same length and first-byte filters, `phf` 0.11.3 took 12–21% longer
-/// to lex the NumPy and Pydantic benchmark files on Apple Silicon.
-///
-/// Edit `KEYWORDS` in the `keywords` module to change the keyword set. Rust finds
-/// the multiplier and builds the table at compile time. Keywords must contain
-/// two to eight ASCII bytes to fit the word representation and length filter.
 #[repr(align(64))]
 struct KeywordTable {
     words: [u64; 64],
@@ -1504,7 +1404,6 @@ struct KeywordTable {
 }
 
 impl KeywordTable {
-    /// Builds the lookup arrays at compile time, rejecting unsupported lengths and hash collisions.
     const fn new(mut keywords: &[(&[u8], TokenKind)]) -> Self {
         let mut starts = [0u64; 7];
         let mut words = [0; 64];
@@ -1525,8 +1424,6 @@ impl KeywordTable {
         }
     }
 
-    /// Classifies an ASCII identifier whose first character has already been consumed.
-    /// `rest` starts after `first` and may extend past the identifier; `len` includes `first`.
     fn lookup(&self, first: char, rest: &[u8], len: usize) -> TokenKind {
         if len == 1 || len > 8 {
             return TokenKind::Identifier;
@@ -2197,7 +2094,6 @@ if first:
         lex_invalid(source, Mode::Module);
     }
 
-    /// Emoji identifiers are a non-standard python feature and are not supported by our lexer.
     #[test]
     fn test_emoji_identifier() {
         let source = "🐦";

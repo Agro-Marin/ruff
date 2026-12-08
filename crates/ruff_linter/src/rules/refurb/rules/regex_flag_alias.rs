@@ -8,30 +8,30 @@ use crate::codes::Category;
 use crate::importer::ImportRequest;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for the use of shorthand aliases for regular expression flags
-/// (e.g., `re.I` instead of `re.IGNORECASE`).
-///
-/// ## Why is this bad?
-/// The regular expression module provides descriptive names for each flag,
-/// along with single-letter aliases. Prefer the descriptive names, as they
-/// are more readable and self-documenting.
-///
-/// ## Example
-/// ```python
-/// import re
-///
-/// if re.search("^hello", "hello world", re.I):
-///     ...
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import re
-///
-/// if re.search("^hello", "hello world", re.IGNORECASE):
-///     ...
-/// ```
+#[doc = r#"## What it does
+Checks for the use of shorthand aliases for regular expression flags
+(e.g., `re.I` instead of `re.IGNORECASE`).
+
+## Why is this bad?
+The regular expression module provides descriptive names for each flag,
+along with single-letter aliases. Prefer the descriptive names, as they
+are more readable and self-documenting.
+
+## Example
+```python
+import re
+
+if re.search("^hello", "hello world", re.I):
+    ...
+```
+
+Use instead:
+```python
+import re
+
+if re.search("^hello", "hello world", re.IGNORECASE):
+    ...
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.5.0", category = Category::Style)]
 pub(crate) struct RegexFlagAlias {
@@ -51,7 +51,6 @@ impl AlwaysFixableViolation for RegexFlagAlias {
     }
 }
 
-/// FURB167
 pub(crate) fn regex_flag_alias(checker: &Checker, expr: &Expr) {
     if !checker.semantic().seen_module(Modules::RE) {
         return;

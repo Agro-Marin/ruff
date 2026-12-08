@@ -1,17 +1,8 @@
-//! Sort and group diagnostics by line number, so they can be correlated with assertions.
-//!
-//! We don't assume that we will get the diagnostics in source order.
-
 use ruff_db::diagnostic::Diagnostic;
 use ruff_source_file::OneIndexed;
 use ruff_text_size::TextRange;
 use std::ops::{Deref, Range};
 
-/// All diagnostics for one embedded Python file, sorted and grouped by start line number.
-///
-/// The diagnostics are kept in a flat vector, sorted by line number. A separate vector of
-/// [`LineDiagnosticRange`] has one entry for each contiguous slice of the diagnostics vector
-/// containing diagnostics which all start on the same line.
 #[derive(Debug)]
 pub(crate) struct SortedDiagnostics<'a> {
     diagnostics: Vec<&'a Diagnostic>,
@@ -83,14 +74,12 @@ impl<'a> SortedDiagnostics<'a> {
     }
 }
 
-/// Range delineating diagnostics in [`SortedDiagnostics`] that begin on a single line.
 #[derive(Debug)]
 struct LineDiagnosticRange {
     line_number: OneIndexed,
     diagnostic_index_range: Range<usize>,
 }
 
-/// Iterator to group sorted diagnostics by line.
 pub(crate) struct LineDiagnosticsIterator<'a> {
     diagnostics: &'a [&'a Diagnostic],
     inner: std::slice::Iter<'a, LineDiagnosticRange>,
@@ -113,13 +102,10 @@ impl<'a> Iterator for LineDiagnosticsIterator<'a> {
 
 impl std::iter::FusedIterator for LineDiagnosticsIterator<'_> {}
 
-/// All diagnostics that start on a single line of source code in one embedded Python file.
 #[derive(Debug)]
 pub(crate) struct LineDiagnostics<'a> {
-    /// Line number on which these diagnostics start.
     pub(crate) line_number: OneIndexed,
 
-    /// Diagnostics starting on this line.
     pub(crate) diagnostics: &'a [&'a Diagnostic],
 }
 

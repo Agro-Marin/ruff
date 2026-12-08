@@ -13,43 +13,43 @@ use crate::fix::edits::fits;
 use crate::line_width::LineWidthBuilder;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for `for` loops that can be replaced with a builtin function, like
-/// `any` or `all`.
-///
-/// ## Why is this bad?
-/// Using a builtin function is more concise and readable.
-///
-/// ## Example
-/// ```python
-/// def foo():
-///     for item in iterable:
-///         if predicate(item):
-///             return True
-///     return False
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def foo():
-///     return any(predicate(item) for item in iterable)
-/// ```
-///
-/// ## Fix safety
-///
-/// This fix is always marked as unsafe because it might remove comments.
-///
-/// ## Options
-///
-/// The rule will avoid flagging cases where using the builtin function would exceed the configured
-/// line length, as determined by these options:
-///
-/// - `lint.pycodestyle.max-line-length`
-/// - `indent-width`
-///
-/// ## References
-/// - [Python documentation: `any`](https://docs.python.org/3/library/functions.html#any)
-/// - [Python documentation: `all`](https://docs.python.org/3/library/functions.html#all)
+#[doc = r#"## What it does
+Checks for `for` loops that can be replaced with a builtin function, like
+`any` or `all`.
+
+## Why is this bad?
+Using a builtin function is more concise and readable.
+
+## Example
+```python
+def foo():
+    for item in iterable:
+        if predicate(item):
+            return True
+    return False
+```
+
+Use instead:
+```python
+def foo():
+    return any(predicate(item) for item in iterable)
+```
+
+## Fix safety
+
+This fix is always marked as unsafe because it might remove comments.
+
+## Options
+
+The rule will avoid flagging cases where using the builtin function would exceed the configured
+line length, as determined by these options:
+
+- `lint.pycodestyle.max-line-length`
+- `indent-width`
+
+## References
+- [Python documentation: `any`](https://docs.python.org/3/library/functions.html#any)
+- [Python documentation: `all`](https://docs.python.org/3/library/functions.html#all)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.211", category = Category::Complexity)]
 pub(crate) struct ReimplementedBuiltin {
@@ -71,7 +71,6 @@ impl Violation for ReimplementedBuiltin {
     }
 }
 
-/// SIM110, SIM111
 pub(crate) fn convert_for_loop_to_any_all(checker: &Checker, stmt: &Stmt) {
     if !checker.semantic().current_scope().kind.is_function() {
         return;
@@ -196,40 +195,36 @@ pub(crate) fn convert_for_loop_to_any_all(checker: &Checker, stmt: &Stmt) {
     }
 }
 
-/// Represents a `for` loop with a conditional `return`, like:
-/// ```python
-/// for x in y:
-///     if x == 0:
-///         return True
-/// ```
+#[doc = " Represents a `for` loop with a conditional `return`, like:"]
+#[doc = " ```python"]
+#[doc = " for x in y:"]
+#[doc = "     if x == 0:"]
+#[doc = "         return True"]
+#[doc = " ```"]
 #[derive(Debug)]
 struct Loop<'a> {
-    /// The `return` value of the loop.
     return_value: bool,
-    /// The test condition in the loop.
     test: &'a Expr,
-    /// The target of the loop.
     target: &'a Expr,
-    /// The iterator of the loop.
     iter: &'a Expr,
 }
 
-/// Represents a `return` statement following a `for` loop, like:
-/// ```python
-/// for x in y:
-///     if x == 0:
-///         return True
-/// return False
-/// ```
-///
-/// Or:
-/// ```python
-/// for x in y:
-///     if x == 0:
-///         return True
-/// else:
-///     return False
-/// ```
+#[doc = " Represents a `return` statement following a `for` loop, like:"]
+#[doc = " ```python"]
+#[doc = " for x in y:"]
+#[doc = "     if x == 0:"]
+#[doc = "         return True"]
+#[doc = " return False"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Or:"]
+#[doc = " ```python"]
+#[doc = " for x in y:"]
+#[doc = "     if x == 0:"]
+#[doc = "         return True"]
+#[doc = " else:"]
+#[doc = "     return False"]
+#[doc = " ```"]
 #[derive(Debug)]
 struct Terminal<'a> {
     return_value: bool,
@@ -281,16 +276,16 @@ fn match_loop(stmt: &Stmt) -> Option<Loop<'_>> {
     })
 }
 
-/// If a `Stmt::For` contains an `else` with a single boolean `return`, return the [`Terminal`]
-/// representing that `return`.
-///
-/// For example, matches the `return` in:
-/// ```python
-/// for x in y:
-///     if x == 0:
-///         return True
-/// return False
-/// ```
+#[doc = " If a `Stmt::For` contains an `else` with a single boolean `return`, return the [`Terminal`]"]
+#[doc = " representing that `return`."]
+#[doc = ""]
+#[doc = " For example, matches the `return` in:"]
+#[doc = " ```python"]
+#[doc = " for x in y:"]
+#[doc = "     if x == 0:"]
+#[doc = "         return True"]
+#[doc = " return False"]
+#[doc = " ```"]
 fn match_else_return(stmt: &Stmt) -> Option<Terminal<'_>> {
     let Stmt::For(ast::StmtFor { orelse, .. }) = stmt else {
         return None;
@@ -319,17 +314,17 @@ fn match_else_return(stmt: &Stmt) -> Option<Terminal<'_>> {
     })
 }
 
-/// If a `Stmt::For` is followed by a boolean `return`, return the [`Terminal`] representing that
-/// `return`.
-///
-/// For example, matches the `return` in:
-/// ```python
-/// for x in y:
-///     if x == 0:
-///         return True
-/// else:
-///     return False
-/// ```
+#[doc = " If a `Stmt::For` is followed by a boolean `return`, return the [`Terminal`] representing that"]
+#[doc = " `return`."]
+#[doc = ""]
+#[doc = " For example, matches the `return` in:"]
+#[doc = " ```python"]
+#[doc = " for x in y:"]
+#[doc = "     if x == 0:"]
+#[doc = "         return True"]
+#[doc = " else:"]
+#[doc = "     return False"]
+#[doc = " ```"]
 fn match_sibling_return<'a>(stmt: &'a Stmt, sibling: &'a Stmt) -> Option<Terminal<'a>> {
     let Stmt::For(ast::StmtFor { orelse, .. }) = stmt else {
         return None;
@@ -360,7 +355,6 @@ fn match_sibling_return<'a>(stmt: &'a Stmt, sibling: &'a Stmt) -> Option<Termina
     })
 }
 
-/// Generate a return statement for an `any` or `all` builtin comprehension.
 fn return_stmt(id: Name, test: &Expr, target: &Expr, iter: &Expr, generator: Generator) -> String {
     let node = ast::ExprGenerator {
         elt: Box::new(test.clone()),
@@ -401,7 +395,6 @@ fn return_stmt(id: Name, test: &Expr, target: &Expr, iter: &Expr, generator: Gen
     generator.stmt(&node3.into())
 }
 
-/// Return `true` if the [`Expr`] contains an `await`, `yield`, or `yield from` expression.
 fn contains_yield_like(expr: &Expr) -> bool {
     any_over_expr(expr, &Expr::is_await_expr)
         || any_over_expr(expr, &Expr::is_yield_expr)

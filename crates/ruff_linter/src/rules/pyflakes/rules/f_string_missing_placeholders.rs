@@ -8,56 +8,56 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for f-strings that do not contain any placeholder expressions.
-///
-/// ## Why is this bad?
-/// f-strings are a convenient way to format strings, but they are not
-/// necessary if there are no placeholder expressions to format. In this
-/// case, a regular string should be used instead, as an f-string without
-/// placeholders can be confusing for readers, who may expect such a
-/// placeholder to be present.
-///
-/// An f-string without any placeholders could also indicate that the
-/// author forgot to add a placeholder expression.
-///
-/// ## Example
-/// ```python
-/// f"Hello, world!"
-/// ```
-///
-/// Use instead:
-/// ```python
-/// "Hello, world!"
-/// ```
-///
-/// **Note:** to maintain compatibility with PyFlakes, this rule only flags
-/// f-strings that are part of an implicit concatenation if _none_ of the
-/// f-string segments contain placeholder expressions.
-///
-/// For example:
-///
-/// ```python
-/// # Will not be flagged.
-/// (
-///     f"Hello,"
-///     f" {name}!"
-/// )
-///
-/// # Will be flagged.
-/// (
-///     f"Hello,"
-///     f" World!"
-/// )
-/// ```
-///
-/// See [#10885](https://github.com/astral-sh/ruff/issues/10885) for more.
-///
-/// ## Fix safety
-/// The fix is marked unsafe when it would create a docstring.
-///
-/// ## References
-/// - [PEP 498 – Literal String Interpolation](https://peps.python.org/pep-0498/)
+#[doc = r#"## What it does
+Checks for f-strings that do not contain any placeholder expressions.
+
+## Why is this bad?
+f-strings are a convenient way to format strings, but they are not
+necessary if there are no placeholder expressions to format. In this
+case, a regular string should be used instead, as an f-string without
+placeholders can be confusing for readers, who may expect such a
+placeholder to be present.
+
+An f-string without any placeholders could also indicate that the
+author forgot to add a placeholder expression.
+
+## Example
+```python
+f"Hello, world!"
+```
+
+Use instead:
+```python
+"Hello, world!"
+```
+
+**Note:** to maintain compatibility with PyFlakes, this rule only flags
+f-strings that are part of an implicit concatenation if _none_ of the
+f-string segments contain placeholder expressions.
+
+For example:
+
+```python
+# Will not be flagged.
+(
+    f"Hello,"
+    f" {name}!"
+)
+
+# Will be flagged.
+(
+    f"Hello,"
+    f" World!"
+)
+```
+
+See [#10885](https://github.com/astral-sh/ruff/issues/10885) for more.
+
+## Fix safety
+The fix is marked unsafe when it would create a docstring.
+
+## References
+- [PEP 498 – Literal String Interpolation](https://peps.python.org/pep-0498/)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.18", category = Category::Complexity)]
 pub(crate) struct FStringMissingPlaceholders;
@@ -73,7 +73,6 @@ impl AlwaysFixableViolation for FStringMissingPlaceholders {
     }
 }
 
-/// F541
 pub(crate) fn f_string_missing_placeholders(checker: &Checker, expr: &ast::ExprFString) {
     if expr.value.f_strings().any(|f_string| {
         f_string
@@ -109,16 +108,10 @@ pub(crate) fn f_string_missing_placeholders(checker: &Checker, expr: &ast::ExprF
     }
 }
 
-/// Unescape an f-string body by replacing `{{` with `{` and `}}` with `}`.
-///
-/// In Python, curly-brace literals within f-strings must be escaped by doubling the braces.
-/// When rewriting an f-string to a regular string, we need to unescape any curly-brace literals.
-///  For example, given `{{Hello, world!}}`, return `{Hello, world!}`.
 fn unescape_f_string(content: &str) -> String {
     content.replace("{{", "{").replace("}}", "}")
 }
 
-/// Generate an [`Edit`] to rewrite an f-string as a regular string.
 fn convert_f_string_to_regular_string(
     prefix_range: TextRange,
     node_range: TextRange,

@@ -12,53 +12,53 @@ use crate::fix::edits;
 use crate::fix::snippet::SourceCodeSnippet;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for `len` calls on sequences in a boolean test context.
-///
-/// ## Why is this bad?
-/// Empty sequences are considered false in a boolean context.
-/// You can either remove the call to `len`
-/// or compare the length against a scalar.
-///
-/// ## Example
-/// ```python
-/// fruits = ["orange", "apple"]
-/// vegetables = []
-///
-/// if len(fruits):
-///     print(fruits)
-///
-/// if not len(vegetables):
-///     print(vegetables)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// fruits = ["orange", "apple"]
-/// vegetables = []
-///
-/// if fruits:
-///     print(fruits)
-///
-/// if not vegetables:
-///     print(vegetables)
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe when the `len` call includes a comment,
-/// as the comment would be removed.
-///
-/// For example, the fix would be marked as unsafe in the following case:
-/// ```python
-/// fruits = []
-/// if len(
-///     fruits  # comment
-/// ):
-///     ...
-/// ```
-///
-/// ## References
-/// [PEP 8: Programming Recommendations](https://peps.python.org/pep-0008/#programming-recommendations)
+#[doc = r#"## What it does
+Checks for `len` calls on sequences in a boolean test context.
+
+## Why is this bad?
+Empty sequences are considered false in a boolean context.
+You can either remove the call to `len`
+or compare the length against a scalar.
+
+## Example
+```python
+fruits = ["orange", "apple"]
+vegetables = []
+
+if len(fruits):
+    print(fruits)
+
+if not len(vegetables):
+    print(vegetables)
+```
+
+Use instead:
+```python
+fruits = ["orange", "apple"]
+vegetables = []
+
+if fruits:
+    print(fruits)
+
+if not vegetables:
+    print(vegetables)
+```
+
+## Fix safety
+This rule's fix is marked as unsafe when the `len` call includes a comment,
+as the comment would be removed.
+
+For example, the fix would be marked as unsafe in the following case:
+```python
+fruits = []
+if len(
+    fruits  # comment
+):
+    ...
+```
+
+## References
+[PEP 8: Programming Recommendations](https://peps.python.org/pep-0008/#programming-recommendations)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.10.0", category = Category::Pedantic)]
 pub(crate) struct LenTest {
@@ -80,7 +80,6 @@ impl AlwaysFixableViolation for LenTest {
     }
 }
 
-/// PLC1802
 pub(crate) fn len_test(checker: &Checker, call: &ExprCall) {
     let ExprCall {
         func, arguments, ..

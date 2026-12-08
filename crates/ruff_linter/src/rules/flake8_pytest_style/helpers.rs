@@ -44,13 +44,6 @@ pub(super) fn is_pytest_yield_fixture(decorator: &Decorator, semantic: &Semantic
     )
 }
 
-/// Returns `true` if the decorator is `@pytest.hookimpl(wrapper=True)` or
-/// `@pytest.hookimpl(hookwrapper=True)`.
-///
-/// These hook wrappers intentionally use `return` in generator functions as part of the
-/// pytest hook wrapper protocol.
-///
-/// See: <https://docs.pytest.org/en/stable/how-to/writing_hook_functions.html#hook-wrappers-executing-around-other-hooks>
 pub(crate) fn is_pytest_hookimpl_wrapper(decorator: &Decorator, semantic: &SemanticModel) -> bool {
     let Expr::Call(call) = &decorator.expression else {
         return false;
@@ -68,19 +61,6 @@ pub(crate) fn is_pytest_hookimpl_wrapper(decorator: &Decorator, semantic: &Seman
     wrapper.or(hookwrapper).is_some_and(is_const_true)
 }
 
-/// Whether the currently checked `func` is likely to be a Pytest test.
-///
-/// A normal Pytest test function is one whose name starts with `test` and is either:
-///
-/// * Placed at module-level, or
-/// * Placed within a class whose name starts with `Test` and does not have an `__init__` method.
-///
-/// During test discovery, Pytest respects a few settings which we do not have access to.
-/// This function is thus prone to both false positives and false negatives.
-///
-/// References:
-/// - [`pytest` documentation: Conventions for Python test discovery](https://docs.pytest.org/en/stable/explanation/goodpractices.html#conventions-for-python-test-discovery)
-/// - [`pytest` documentation: Changing naming conventions](https://docs.pytest.org/en/stable/example/pythoncollection.html#changing-naming-conventions)
 pub(crate) fn is_likely_pytest_test(func: &StmtFunctionDef, checker: &Checker) -> bool {
     let semantic = checker.semantic();
 

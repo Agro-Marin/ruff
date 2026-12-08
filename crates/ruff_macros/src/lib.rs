@@ -1,5 +1,3 @@
-//! This crate implements internal macros for the `ruff` and `ty` libraries.
-
 use crate::cache_key::derive_cache_key;
 use crate::newtype_index::generate_newtype_index;
 use crate::violation_metadata::violation_metadata;
@@ -47,10 +45,6 @@ pub fn derive_combine_options(input: TokenStream) -> TokenStream {
         .into()
 }
 
-/// Automatically derives a `ty_combine::Combine` implementation for the attributed type
-/// that calls `ty_combine::Combine::combine` for each field.
-///
-/// The derive macro can only be used on structs. Enums aren't yet supported.
 #[proc_macro_derive(Combine)]
 pub fn derive_combine(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
@@ -60,7 +54,6 @@ pub fn derive_combine(input: TokenStream) -> TokenStream {
         .into()
 }
 
-/// Converts an identifier to a kebab case string.
 #[proc_macro]
 pub fn kebab_case(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as syn::Ident);
@@ -68,10 +61,6 @@ pub fn kebab_case(input: TokenStream) -> TokenStream {
     kebab_case::kebab_case(&input).into()
 }
 
-/// Generates a [`CacheKey`] implementation for the attributed type.
-///
-/// Struct fields can be attributed with the `cache_key` field-attribute that supports:
-/// * `ignore`: Ignore the attributed field in the cache key
 #[proc_macro_derive(CacheKey, attributes(cache_key))]
 pub fn cache_key(input: TokenStream) -> TokenStream {
     let item = parse_macro_input!(input as DeriveInput);
@@ -114,26 +103,26 @@ pub fn derive_message_formats(_attr: TokenStream, item: TokenStream) -> TokenStr
     derive_message_formats::derive_message_formats(&func).into()
 }
 
-/// Derives a newtype wrapper that can be used as an index.
-/// The wrapper can represent indices up to `u32::MAX - 1`.
-///
-/// The `u32::MAX - 1` is an optimization so that `Option<Index>` has the same size as `Index`.
-///
-/// Can store at most `u32::MAX - 1` values
-///
-/// ## Warning
-///
-/// Additional `derive` attributes must come AFTER this attribute:
-///
-/// Good:
-///
-/// ```ignore
-/// use ruff_macros::newtype_index;
-///
-/// #[newtype_index]
-/// #[derive(Ord, PartialOrd)]
-/// struct MyIndex;
-/// ```
+#[doc = " Derives a newtype wrapper that can be used as an index."]
+#[doc = " The wrapper can represent indices up to `u32::MAX - 1`."]
+#[doc = ""]
+#[doc = " The `u32::MAX - 1` is an optimization so that `Option<Index>` has the same size as `Index`."]
+#[doc = ""]
+#[doc = " Can store at most `u32::MAX - 1` values"]
+#[doc = ""]
+#[doc = " ## Warning"]
+#[doc = ""]
+#[doc = " Additional `derive` attributes must come AFTER this attribute:"]
+#[doc = ""]
+#[doc = " Good:"]
+#[doc = ""]
+#[doc = " ```ignore"]
+#[doc = " use ruff_macros::newtype_index;"]
+#[doc = ""]
+#[doc = " #[newtype_index]"]
+#[doc = " #[derive(Ord, PartialOrd)]"]
+#[doc = " struct MyIndex;"]
+#[doc = " ```"]
 #[proc_macro_attribute]
 pub fn newtype_index(_metadata: TokenStream, input: TokenStream) -> TokenStream {
     let item = parse_macro_input!(input as ItemStruct);
@@ -146,11 +135,6 @@ pub fn newtype_index(_metadata: TokenStream, input: TokenStream) -> TokenStream 
     TokenStream::from(output)
 }
 
-/// Generates metadata for environment variables declared in the impl block.
-///
-/// This attribute macro should be applied to an `impl EnvVars` block.
-/// It will generate a `metadata()` method that returns all non-hidden
-/// environment variables with their documentation.
 #[proc_macro_attribute]
 pub fn attribute_env_vars_metadata(_attr: TokenStream, item: TokenStream) -> TokenStream {
     let input = parse_macro_input!(item as syn::ItemImpl);

@@ -9,39 +9,39 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for code that could be written more idiomatically using
-/// [`str.removeprefix()`](https://docs.python.org/3/library/stdtypes.html#str.removeprefix)
-/// or [`str.removesuffix()`](https://docs.python.org/3/library/stdtypes.html#str.removesuffix).
-///
-/// Specifically, the rule flags code that conditionally removes a prefix or suffix
-/// using a slice operation following an `if` test that uses `str.startswith()` or `str.endswith()`.
-///
-/// The rule is only applied if your project targets Python 3.9 or later.
-///
-/// ## Why is this bad?
-/// The methods [`str.removeprefix()`](https://docs.python.org/3/library/stdtypes.html#str.removeprefix)
-/// and [`str.removesuffix()`](https://docs.python.org/3/library/stdtypes.html#str.removesuffix),
-/// introduced in Python 3.9, have the same behavior while being more readable and efficient.
-///
-/// ## Example
-/// ```python
-/// def example(filename: str, text: str):
-///     filename = filename[:-4] if filename.endswith(".txt") else filename
-///
-///     if text.startswith("pre"):
-///         text = text[3:]
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def example(filename: str, text: str):
-///     filename = filename.removesuffix(".txt")
-///     text = text.removeprefix("pre")
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as safe, unless the expression contains comments.
+#[doc = r#"## What it does
+Checks for code that could be written more idiomatically using
+[`str.removeprefix()`](https://docs.python.org/3/library/stdtypes.html#str.removeprefix)
+or [`str.removesuffix()`](https://docs.python.org/3/library/stdtypes.html#str.removesuffix).
+
+Specifically, the rule flags code that conditionally removes a prefix or suffix
+using a slice operation following an `if` test that uses `str.startswith()` or `str.endswith()`.
+
+The rule is only applied if your project targets Python 3.9 or later.
+
+## Why is this bad?
+The methods [`str.removeprefix()`](https://docs.python.org/3/library/stdtypes.html#str.removeprefix)
+and [`str.removesuffix()`](https://docs.python.org/3/library/stdtypes.html#str.removesuffix),
+introduced in Python 3.9, have the same behavior while being more readable and efficient.
+
+## Example
+```python
+def example(filename: str, text: str):
+    filename = filename[:-4] if filename.endswith(".txt") else filename
+
+    if text.startswith("pre"):
+        text = text[3:]
+```
+
+Use instead:
+```python
+def example(filename: str, text: str):
+    filename = filename.removesuffix(".txt")
+    text = text.removeprefix("pre")
+```
+
+## Fix safety
+This rule's fix is marked as safe, unless the expression contains comments."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.9.0", category = Category::Complexity)]
 pub(crate) struct SliceToRemovePrefixOrSuffix {
@@ -73,7 +73,6 @@ impl AlwaysFixableViolation for SliceToRemovePrefixOrSuffix {
     }
 }
 
-/// FURB188
 pub(crate) fn slice_to_remove_affix_expr(checker: &Checker, if_expr: &ast::ExprIf) {
     if checker.target_version() < PythonVersion::PY39 {
         return;
@@ -108,7 +107,6 @@ pub(crate) fn slice_to_remove_affix_expr(checker: &Checker, if_expr: &ast::ExprI
     }
 }
 
-/// FURB188
 pub(crate) fn slice_to_remove_affix_stmt(checker: &Checker, if_stmt: &ast::StmtIf) {
     if checker.target_version() < PythonVersion::PY39 {
         return;
@@ -146,15 +144,6 @@ pub(crate) fn slice_to_remove_affix_stmt(checker: &Checker, if_stmt: &ast::StmtI
     }
 }
 
-/// Given an expression of the form:
-///
-/// ```python
-/// text[slice] if text.func(affix) else text
-/// ```
-///
-/// where `func` is either `startswith` or `endswith`,
-/// this function collects `text`,`func`, `affix`, and the non-null
-/// bound of the slice. Otherwise, returns `None`.
 fn affix_removal_data_expr(if_expr: &ast::ExprIf) -> Option<RemoveAffixData<'_>> {
     let ast::ExprIf {
         test,
@@ -168,16 +157,16 @@ fn affix_removal_data_expr(if_expr: &ast::ExprIf) -> Option<RemoveAffixData<'_>>
     affix_removal_data(value, test, orelse, slice)
 }
 
-/// Given a statement of the form:
-///
-/// ```python
-///  if text.func(affix):
-///     text = text[slice]
-/// ```
-///
-/// where `func` is either `startswith` or `endswith`,
-/// this function collects `text`,`func`, `affix`, and the non-null
-/// bound of the slice. Otherwise, returns `None`.
+#[doc = " Given a statement of the form:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = "  if text.func(affix):"]
+#[doc = "     text = text[slice]"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " where `func` is either `startswith` or `endswith`,"]
+#[doc = " this function collects `text`,`func`, `affix`, and the non-null"]
+#[doc = " bound of the slice. Otherwise, returns `None`."]
 fn affix_removal_data_stmt(if_stmt: &ast::StmtIf) -> Option<RemoveAffixData<'_>> {
     let ast::StmtIf {
         test,
@@ -209,26 +198,26 @@ fn affix_removal_data_stmt(if_stmt: &ast::StmtIf) -> Option<RemoveAffixData<'_>>
     affix_removal_data(value, test, target, slice)
 }
 
-/// Suppose given a statement of the form:
-/// ```python
-/// if test:
-///     else_or_target_name = value[slice]
-/// ```
-/// or an expression of the form:
-/// ```python
-/// value[slice] if test else else_or_target_name
-/// ```
-/// This function verifies that
-///   - `value` and `else_or_target_name`
-///     are equal to a common name `text`
-///   - `test` is of the form `text.startswith(prefix)`
-///     or `text.endswith(suffix)`
-///   - `slice` has no upper bound in the case of a prefix,
-///     and no lower bound in the case of a suffix
-///
-/// If these conditions are satisfied, the function
-/// returns the corresponding `RemoveAffixData` object;
-/// otherwise it returns `None`.
+#[doc = " Suppose given a statement of the form:"]
+#[doc = " ```python"]
+#[doc = " if test:"]
+#[doc = "     else_or_target_name = value[slice]"]
+#[doc = " ```"]
+#[doc = " or an expression of the form:"]
+#[doc = " ```python"]
+#[doc = " value[slice] if test else else_or_target_name"]
+#[doc = " ```"]
+#[doc = " This function verifies that"]
+#[doc = "   - `value` and `else_or_target_name`"]
+#[doc = "     are equal to a common name `text`"]
+#[doc = "   - `test` is of the form `text.startswith(prefix)`"]
+#[doc = "     or `text.endswith(suffix)`"]
+#[doc = "   - `slice` has no upper bound in the case of a prefix,"]
+#[doc = "     and no lower bound in the case of a suffix"]
+#[doc = ""]
+#[doc = " If these conditions are satisfied, the function"]
+#[doc = " returns the corresponding `RemoveAffixData` object;"]
+#[doc = " otherwise it returns `None`."]
 fn affix_removal_data<'a>(
     value: &'a ast::Expr,
     test: &'a ast::Expr,
@@ -292,19 +281,19 @@ fn affix_removal_data<'a>(
     })
 }
 
-/// Tests whether the slice of the given string actually removes the
-/// detected affix.
-///
-/// For example, in the situation
-///
-/// ```python
-///  text[:bound] if text.endswith(suffix) else text
-/// ```
-///
-/// This function verifies that `bound == -len(suffix)` in two cases:
-///   - `suffix` is a string literal and `bound` is a number literal
-///   - `suffix` is an expression and `bound` is
-///     exactly `-len(suffix)` (as AST nodes, prior to evaluation.)
+#[doc = " Tests whether the slice of the given string actually removes the"]
+#[doc = " detected affix."]
+#[doc = ""]
+#[doc = " For example, in the situation"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = "  text[:bound] if text.endswith(suffix) else text"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " This function verifies that `bound == -len(suffix)` in two cases:"]
+#[doc = "   - `suffix` is a string literal and `bound` is a number literal"]
+#[doc = "   - `suffix` is an expression and `bound` is"]
+#[doc = "     exactly `-len(suffix)` (as AST nodes, prior to evaluation.)"]
 fn affix_matches_slice_bound(data: &RemoveAffixData, semantic: &SemanticModel) -> bool {
     let RemoveAffixData {
         text: _,
@@ -398,15 +387,6 @@ fn affix_matches_slice_bound(data: &RemoveAffixData, semantic: &SemanticModel) -
     }
 }
 
-/// Generates the source code string
-/// ```python
-/// text = text.removeprefix(prefix)
-/// ```
-/// or
-/// ```python
-/// text = text.removesuffix(prefix)
-/// ```
-/// as appropriate.
 fn generate_assignment_with_removeaffix(
     text: &ast::Expr,
     affix_query: &AffixQuery,
@@ -418,16 +398,6 @@ fn generate_assignment_with_removeaffix(
     format!("{text_str} = {text_str}.{replacement}({affix_str})")
 }
 
-/// Generates the source code string
-/// ```python
-/// text.removeprefix(prefix)
-/// ```
-/// or
-///
-/// ```python
-/// text.removesuffix(suffix)
-/// ```
-/// as appropriate.
 fn generate_removeaffix_expr(
     text: &ast::Expr,
     affix_query: &AffixQuery,
@@ -467,25 +437,15 @@ impl AffixKind {
     }
 }
 
-/// Components of `startswith(prefix)` or `endswith(suffix)`.
 #[derive(Debug)]
 struct AffixQuery<'a> {
-    /// Whether the method called is `startswith` or `endswith`.
     kind: AffixKind,
-    /// Node representing the prefix or suffix being passed to the string method.
     affix: &'a ast::Expr,
 }
 
-/// Ingredients for a statement or expression
-/// which potentially removes a prefix or suffix from a string.
-///
-/// Specifically
 #[derive(Debug)]
 struct RemoveAffixData<'a> {
-    /// Node representing the string whose prefix or suffix we want to remove
     text: &'a ast::Expr,
-    /// Node representing the bound used to slice the string
     bound: &'a ast::Expr,
-    /// Contains the prefix or suffix used in `text.startswith(prefix)` or `text.endswith(suffix)`
     affix_query: AffixQuery<'a>,
 }

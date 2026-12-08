@@ -9,29 +9,29 @@ use crate::codes::Category;
 use crate::importer::ImportRequest;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for literals that are similar to constants in `math` module.
-///
-/// ## Why is this bad?
-/// Hard-coding mathematical constants like π increases code duplication,
-/// reduces readability, and may lead to a lack of precision.
-///
-/// ## Example
-/// ```python
-/// A = 3.141592 * r**2
-/// ```
-///
-/// Use instead:
-/// ```python
-/// A = math.pi * r**2
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe, as replacing a literal with the constant
-/// can change the result of a calculation.
-///
-/// ## References
-/// - [Python documentation: `math` constants](https://docs.python.org/3/library/math.html#constants)
+#[doc = r#"## What it does
+Checks for literals that are similar to constants in `math` module.
+
+## Why is this bad?
+Hard-coding mathematical constants like π increases code duplication,
+reduces readability, and may lead to a lack of precision.
+
+## Example
+```python
+A = 3.141592 * r**2
+```
+
+Use instead:
+```python
+A = math.pi * r**2
+```
+
+## Fix safety
+This rule's fix is marked as unsafe, as replacing a literal with the constant
+can change the result of a calculation.
+
+## References
+- [Python documentation: `math` constants](https://docs.python.org/3/library/math.html#constants)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.1.6", category = Category::Suspicious)]
 pub(crate) struct MathConstant {
@@ -54,7 +54,6 @@ impl Violation for MathConstant {
     }
 }
 
-/// FURB152
 pub(crate) fn math_constant(checker: &Checker, literal: &ast::ExprNumberLiteral) {
     let Number::Float(value) = literal.value else {
         return;

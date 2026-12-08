@@ -36,7 +36,6 @@ impl SyncRequestHandler for ExecuteCommand {
     }
 }
 
-/// Returns a string with detailed memory usage.
 fn debug_information(session: &mut Session) -> crate::Result<String> {
     let mut buffer = String::new();
 

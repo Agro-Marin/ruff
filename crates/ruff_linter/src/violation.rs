@@ -29,46 +29,31 @@ impl Display for FixAvailability {
 }
 
 pub trait ViolationMetadata {
-    /// Returns the rule for this violation
     fn rule() -> Rule;
 
-    /// Returns an explanation of what this violation catches,
-    /// why it's bad, and what users should do instead.
     fn explain() -> &'static str;
 
-    /// Returns the rule status for this violation.
     fn status() -> RuleStatus;
 
-    /// Returns the category for this violation.
     fn category() -> Category;
 
-    /// Returns the file where the violation is declared.
     fn file() -> &'static str;
 
-    /// Returns the 1-based line where the violation is declared.
     fn line() -> u32;
 }
 
 pub trait Violation: ViolationMetadata + Sized {
-    /// `None` in the case a fix is never available or otherwise Some
-    /// [`FixAvailability`] describing the available fix.
     const FIX_AVAILABILITY: FixAvailability = FixAvailability::None;
 
-    /// The message used to describe the violation.
     fn message(&self) -> String;
 
 
-    /// Returns the title for the fix. The message is also shown as an advice as part of the diagnostics.
-    ///
-    /// Required for rules that have fixes.
     fn fix_title(&self) -> Option<String> {
         None
     }
 
-    /// Returns the format strings used by [`message`](Violation::message).
     fn message_formats() -> &'static [&'static str];
 
-    /// Convert the violation into a [`Diagnostic`].
     fn into_diagnostic(self, range: TextRange, file: &SourceFile) -> Diagnostic {
         create_lint_diagnostic(
             self.message(),
@@ -83,21 +68,14 @@ pub trait Violation: ViolationMetadata + Sized {
     }
 }
 
-/// This trait exists just to make implementing the [`Violation`] trait more
-/// convenient for violations that can always be fixed.
 pub trait AlwaysFixableViolation: ViolationMetadata {
-    /// The message used to describe the violation.
     fn message(&self) -> String;
 
-    /// The title displayed for the available fix.
     fn fix_title(&self) -> String;
 
-    /// Returns the format strings used by
-    /// [`message`](AlwaysFixableViolation::message).
     fn message_formats() -> &'static [&'static str];
 }
 
-/// A blanket implementation.
 impl<V: AlwaysFixableViolation> Violation for V {
     const FIX_AVAILABILITY: FixAvailability = FixAvailability::Always;
 

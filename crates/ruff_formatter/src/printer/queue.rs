@@ -6,15 +6,11 @@ use std::fmt::Debug;
 use std::iter::FusedIterator;
 use std::marker::PhantomData;
 
-/// Queue of [`FormatElement`]s.
 pub(super) trait Queue<'a> {
-    /// Pops the element at the end of the queue.
     fn pop(&mut self) -> Option<&'a FormatElement>;
 
-    /// Returns the next element, not traversing into [`FormatElement::Interned`].
     fn top_with_interned(&self) -> Option<&'a FormatElement>;
 
-    /// Returns the next element, recursively resolving the first element of [`FormatElement::Interned`].
     fn top(&self) -> Option<&'a FormatElement> {
         let mut top = self.top_with_interned();
 
@@ -25,18 +21,14 @@ pub(super) trait Queue<'a> {
         top
     }
 
-    /// Queues a single element to process before the other elements in this queue.
     fn push(&mut self, element: &'a FormatElement) {
         self.extend_back(std::slice::from_ref(element));
     }
 
-    /// Queues a slice of elements to process before the other elements in this queue.
     fn extend_back(&mut self, elements: &'a [FormatElement]);
 
-    /// Removes top slice.
     fn pop_slice(&mut self) -> Option<&'a [FormatElement]>;
 
-    /// Skips all content until it finds the corresponding end tag with the given kind.
     fn skip_content(&mut self, kind: TagKind)
     where
         Self: Sized,
@@ -47,7 +39,6 @@ pub(super) trait Queue<'a> {
         }
     }
 
-    /// Iterates over all elements until it finds the matching end tag of the specified kind.
     fn iter_content<'q>(&'q mut self, kind: TagKind) -> QueueContentIterator<'a, 'q, Self>
     where
         Self: Sized,
@@ -56,7 +47,6 @@ pub(super) trait Queue<'a> {
     }
 }
 
-/// Queue with the elements to print.
 #[derive(Debug, Default, Clone)]
 pub(super) struct PrintQueue<'a> {
     element_slices: Vec<std::slice::Iter<'a, FormatElement>>,
@@ -107,7 +97,6 @@ impl<'a> Queue<'a> for PrintQueue<'a> {
         }
     }
 
-    /// Removes top slice.
     fn pop_slice(&mut self) -> Option<&'a [FormatElement]> {
         self.element_slices
             .pop()
@@ -115,10 +104,6 @@ impl<'a> Queue<'a> for PrintQueue<'a> {
     }
 }
 
-/// Queue for measuring if an element fits on the line.
-///
-/// The queue is a view on top of the [`PrintQueue`] because no elements should be removed
-/// from the [`PrintQueue`] while measuring.
 #[must_use]
 #[derive(Debug)]
 pub(super) struct FitsQueue<'a, 'print> {
@@ -178,7 +163,6 @@ impl<'a> Queue<'a> for FitsQueue<'a, '_> {
         }
     }
 
-    /// Removes top slice.
     fn pop_slice(&mut self) -> Option<&'a [FormatElement]> {
         self.queue.pop_slice().or_else(|| {
             self.rest_elements
@@ -248,16 +232,10 @@ where
 
 impl<'a, Q> FusedIterator for QueueContentIterator<'a, '_, Q> where Q: Queue<'a> {}
 
-/// A predicate determining when to end measuring if some content fits on the line.
-///
-/// Called for every [`element`](FormatElement) in the [`FitsQueue`] when measuring if a content
-/// fits on the line. The measuring of the content ends after the first element [`element`](FormatElement) for which this
-/// predicate returns `true` (similar to a take while iterator except that it takes while the predicate returns `false`).
 pub(super) trait FitsEndPredicate {
     fn is_end(&mut self, element: &FormatElement) -> PrintResult<bool>;
 }
 
-/// Filter that includes all elements until it reaches the end of the document.
 pub(super) struct AllPredicate;
 
 impl FitsEndPredicate for AllPredicate {
@@ -266,7 +244,6 @@ impl FitsEndPredicate for AllPredicate {
     }
 }
 
-/// Filter that takes all elements between two matching [`Tag::StartEntry`] and [`Tag::EndEntry`] tags.
 #[derive(Debug)]
 pub(super) enum SingleEntryPredicate {
     Entry { depth: usize },

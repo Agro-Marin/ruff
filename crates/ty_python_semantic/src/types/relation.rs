@@ -33,142 +33,12 @@ use crate::{
     },
 };
 
-/// A non-exhaustive enumeration of relations that can exist between types.
 #[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
 pub(crate) enum TypeRelation {
-    /// The "subtyping" relation.
-    ///
-    /// A [fully static] type `B` is a subtype of a fully static type `A` if and only if
-    /// the set of possible runtime values represented by `B` is a subset of the set
-    /// of possible runtime values represented by `A`.
-    ///
-    /// For a pair of types `C` and `D` that may or may not be fully static,
-    /// `D` can be said to be a subtype of `C` if every possible fully static
-    /// [materialization] of `D` is a subtype of every possible fully static
-    /// materialization of `C`. Another way of saying this is that `D` will be a
-    /// subtype of `C` if and only if the union of all possible sets of values
-    /// represented by `D` (the "top materialization" of `D`) is a subtype of the
-    /// intersection of all possible sets of values represented by `C` (the "bottom
-    /// materialization" of `C`). More concisely: `D <: C` iff `Top[D] <: Bottom[C]`.
-    ///
-    /// For example, `list[Any]` can be said to be a subtype of `Sequence[object]`,
-    /// because every possible fully static materialization of `list[Any]` (`list[int]`,
-    /// `list[str]`, `list[bytes | bool]`, `list[SupportsIndex]`, etc.) would be
-    /// considered a subtype of `Sequence[object]`.
-    ///
-    /// Note that this latter expansion of the subtyping relation to non-fully-static
-    /// types is not described in the typing spec, but this expansion to gradual types is
-    /// sound and consistent with the principles laid out in the spec. This definition
-    /// does mean the subtyping relation is not reflexive for non-fully-static types
-    /// (e.g. `Any` is not a subtype of `Any`).
-    ///
-    /// [fully static]: https://typing.python.org/en/latest/spec/glossary.html#term-fully-static-type
-    /// [materialization]: https://typing.python.org/en/latest/spec/glossary.html#term-materialize
     Subtyping,
 
-    /// The "assignability" relation.
-    ///
-    /// The assignability relation between two types `A` and `B` dictates whether a
-    /// type checker should emit an error when a value of type `B` is assigned to a
-    /// variable declared as having type `A`.
-    ///
-    /// For a pair of [fully static] types `A` and `B`, the assignability relation
-    /// between `A` and `B` is the same as the subtyping relation.
-    ///
-    /// Between a pair of `C` and `D` where either `C` or `D` is not fully static, the
-    /// assignability relation may be more permissive than the subtyping relation. `D`
-    /// can be said to be assignable to `C` if *some* possible fully static [materialization]
-    /// of `D` is a subtype of *some* possible fully static materialization of `C`.
-    /// Another way of saying this is that `D` will be assignable to `C` if and only if the
-    /// intersection of all possible sets of values represented by `D` (the "bottom
-    /// materialization" of `D`) is a subtype of the union of all possible sets of values
-    /// represented by `C` (the "top materialization" of `C`).
-    /// More concisely: `D <: C` iff `Bottom[D] <: Top[C]`.
-    ///
-    /// For example, `Any` is not a subtype of `int`, because there are possible
-    /// materializations of `Any` (e.g., `str`) that are not subtypes of `int`.
-    /// `Any` is *assignable* to `int`, however, as there are *some* possible materializations
-    /// of `Any` (such as `int` itself!) that *are* subtypes of `int`. `Any` cannot even
-    /// be considered a subtype of itself, as two separate uses of `Any` in the same scope
-    /// might materialize to different types between which there would exist no subtyping
-    /// relation; nor is `Any` a subtype of `int | Any`, for the same reason. Nonetheless,
-    /// `Any` is assignable to both `Any` and `int | Any`.
-    ///
-    /// While `Any` can materialize to anything, the presence of `Any` in a type does not
-    /// necessarily make it assignable to everything. For example, `list[Any]` is not
-    /// assignable to `int`, because there are no possible fully static types we could
-    /// substitute for `Any` in this type that would make it a subtype of `int`. For the
-    /// same reason, a union such as `str | Any` is not assignable to `int`.
-    ///
-    /// [fully static]: https://typing.python.org/en/latest/spec/glossary.html#term-fully-static-type
-    /// [materialization]: https://typing.python.org/en/latest/spec/glossary.html#term-materialize
     Assignability,
 
-    /// The "redundancy" relation.
-    ///
-    /// The redundancy relation is really an alternative, less strict, version of subtyping.
-    /// Unlike the subtyping relation, the redundancy relation sometimes allows a non-fully-static
-    /// type to be considered redundant with another type, and allows some types to be considered
-    /// redundant with non-fully-static types.
-    ///
-    /// For a pair of [fully static] types `A` and `B`, the redundancy relation between `A`
-    /// and `B` is the same as the subtyping relation.
-    ///
-    /// Between a pair of `C` and `D` where either `C` or `D` is not fully static, the
-    /// redundancy relation sits in between the subtyping relation and the assignability relation.
-    /// `D` can be said to be redundant in a union with `C` if the top materialization of the type
-    /// `C | D` is equivalent to the top materialization of `C`, *and* the bottom materialization
-    /// of `C | D` is equivalent to the bottom materialization of `C`.
-    /// More concisely: `D <: C` iff `Top[C | D] == Top[C]` AND `Bottom[C | D] == Bottom[C]`.
-    ///
-    /// As stated above, in most respects the redundancy relation is the same as the subtyping
-    /// relation. It is redundant to add `bool` to a union that includes `int`, because `bool` is a
-    /// subtype of `int`, so inference of attribute access or binary expressions on the union
-    /// `int | bool` would always produce a type that represents the same set of possible sets of
-    /// runtime values as if ty had inferred the attribute access or binary expression on `int`
-    /// alone.
-    ///
-    /// The redundancy relation is used prominently in two places as of 2026-02-25: for
-    /// simplifying unions and intersections in our smart type builders, and for calculating
-    /// equivalence between types. Union simplification is pragmatic, and passes `pure: false`;
-    /// equivalence checking requires "pure redundancy", and thus passes `pure: true`. Practically,
-    /// the behaviour difference here is that we want `Literal[False]` to always be considered
-    /// equivalent to `Literal[False]`, but we don't *necessarily* want `Literal[False]` to always
-    /// be considered redundant with `Literal[False]` if one `Literal[False]` is promotable and the
-    /// other is not.
-    ///
-    /// In comparing the redundancy relation with subtyping, one practical way in which they differ is
-    /// that the redundancy relation permits a number of simplifications that can be made when
-    /// simplifying unions that would not be strictly permitted by the subtyping relation. For example,
-    /// it is safe to avoid adding `Any` to a union that already includes `Any`, because `Any` already
-    /// represents an unknown set of possible sets of runtime values that can materialize to any type in
-    /// a gradual, permissive way. Inferring attribute access or binary expressions over
-    /// `Any | Any` could never conceivably yield a type that represents a different set of
-    /// possible sets of runtime values to inferring the same expression over `Any` alone;
-    /// although `Any` is not a subtype of `Any`, top materialization of both `Any` and
-    /// `Any | Any` is `object`, and the bottom materialization of both types is `Never`.
-    ///
-    /// The same principle also applies to intersections that include `Any` being added to
-    /// unions that include `Any`: for any type `A`, although naively distributing
-    /// type-inference operations over `(Any & A) | Any` could produce types that have
-    /// different displays to `Any`, `(Any & A) | Any` nonetheless has the same top
-    /// materialization as `Any` and the same bottom materialization as `Any`, and thus it is
-    /// redundant to add `Any & A` to a union that already includes `Any`.
-    ///
-    /// Union simplification cannot use the assignability relation, meanwhile, as it is
-    /// trivial to produce examples of cases where adding a type `B` to a union that includes
-    /// `A` would impact downstream type inference, even where `B` is assignable to `A`. For
-    /// example, `int` is assignable to `Any`, but attribute access over the union `int | Any`
-    /// will yield very different results to attribute access over `Any` alone. The top
-    /// materialization of `Any` and `int | Any` may be the same type (`object`), but the
-    /// two differ in their bottom materializations (`Never` and `int`, respectively).
-    ///
-    /// Despite the above principles, there is one exceptional type that should never be union-simplified: the `Divergent` type.
-    /// This is a kind of dynamic type, but it acts as a marker to track recursive type structures.
-    /// If this type is accidentally eliminated by simplification, the fixed-point iteration will not converge.
-    ///
-    /// [fully static]: https://typing.python.org/en/latest/spec/glossary.html#term-fully-static-type
-    /// [materializations]: https://typing.python.org/en/latest/spec/glossary.html#term-materialize
     Redundancy { pure: bool },
 }
 
@@ -196,22 +66,13 @@ impl TypeRelation {
     }
 }
 
-/// Determines when comparisons involving type variables are evaluated.
 #[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
 pub(crate) enum TypeVarEvaluation {
-    /// Check immediately whether the relation holds for all or any valid specializations,
-    /// depending on whether the type variable is inferable.
     Eager,
 
-    /// Move comparisons involving a type variable into the constraint set for later evaluation.
-    ///
-    /// This is currently opt-in, but will eventually replace eager type-variable evaluation.
     Lazy,
 }
 
-/// Return whether a generic target positive has a static nominal origin missing from every
-/// source positive. Return `false` unless the source positives are nonempty and all have static
-/// nominal origins whose classes have no explicit bases.
 fn has_missing_generic_nominal_bound<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -238,8 +99,6 @@ fn has_missing_generic_nominal_bound<'db>(
         })
 }
 
-/// Return the class of a nominal instance with no generic specialization or tuple
-/// specification of its own, provided the class is defined by a `class` statement.
 fn non_generic_nominal_class<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -257,8 +116,6 @@ fn non_generic_nominal_class<'db>(
     Some(class)
 }
 
-/// Recognize a single nominal positive and nominal exclusions, without alias, type-variable, or
-/// enum-literal operands. These classes can still inherit specialized or recursive generic bases.
 fn nominal_intersection_bound<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -280,7 +137,6 @@ fn nominal_intersection_bound<'db>(
     non_generic_nominal_class(db, env, positive)
 }
 
-/// Index union alternatives by their required nominal class before checking their exclusions.
 #[salsa::tracked(returns(ref), heap_size=ruff_memory_usage::heap_size)]
 fn nominal_union_index<'db>(
     db: &'db dyn Db,
@@ -305,14 +161,6 @@ fn nominal_union_index<'db>(
 
 #[salsa::tracked]
 impl<'db> Type<'db> {
-    /// Return `true` if subtyping is always reflexive for this type; `T <: T` is always true for
-    /// any `T` of this type.
-    ///
-    /// This is true for fully static types, but also for some types that may not be fully static.
-    /// For example, a `ClassLiteral` may inherit `Any`, but its subtyping is still reflexive.
-    ///
-    /// This method may have false negatives, but it should not have false positives. It should be
-    /// a cheap shallow check, not an exhaustive recursive check.
     const fn subtyping_is_always_reflexive(self) -> bool {
         match self {
             Type::RecursiveVar(_) => panic!("semantic operation on an unbound recursive variable"),
@@ -384,9 +232,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Return true if this type is a subtype of type `target`.
-    ///
-    /// See [`TypeRelation::Subtyping`] for more details.
     pub(crate) fn is_subtype_of(
         self,
         db: &'db dyn Db,
@@ -435,9 +280,6 @@ impl<'db> Type<'db> {
         )
     }
 
-    /// Return true if this type is assignable to type `target`.
-    ///
-    /// See `TypeRelation::Assignability` for more details.
     pub fn is_assignable_to(
         self,
         db: &'db dyn Db,
@@ -452,7 +294,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Checks whether the assignability constraints for this pair hold for every specialization.
     pub(super) fn is_assignable_to_via_constraints(
         self,
         db: &'db dyn Db,
@@ -463,7 +304,6 @@ impl<'db> Type<'db> {
             .query(|_constraints, when| when.is_always_satisfied(db, env, TypeVarSet::None))
     }
 
-    /// Whether an attribute accepts every value of `value_ty` through ordinary assignment.
     pub(super) fn is_attribute_writable_with(
         self,
         db: &'db dyn Db,
@@ -486,13 +326,6 @@ impl<'db> Type<'db> {
         .is_always_satisfied(db, env, TypeVarSet::None)
     }
 
-    /// Re-run the assignability check with error context collection enabled.
-    ///
-    /// This should normally be called when `is_assignable_to` has returned `false` and we
-    /// are now about to emit a diagnostic where additional context could be useful.
-    ///
-    /// This is a separate method so that we can skip this expensive check when diagnostics
-    /// are suppressed.
     pub(crate) fn assignability_error_context(
         self,
         db: &'db dyn Db,
@@ -502,14 +335,6 @@ impl<'db> Type<'db> {
         self.relation_error_context(db, env, TypeRelation::Assignability, target)
     }
 
-    /// Re-run the pure redundancy check with error context collection enabled.
-    ///
-    /// This should normally be called when `is_pure_redundant_with` has returned `false`
-    /// and we are now about to emit a diagnostic where additional context could be
-    /// useful.
-    ///
-    /// This is a separate method so that we can skip this expensive check when diagnostics
-    /// are suppressed.
     pub(crate) fn pure_redundancy_error_context(
         self,
         db: &'db dyn Db,
@@ -519,10 +344,6 @@ impl<'db> Type<'db> {
         self.relation_error_context(db, env, TypeRelation::Redundancy { pure: true }, target)
     }
 
-    /// Re-run the relation check with error context collection enabled.
-    ///
-    /// This is a separate method so that we can skip this expensive check when diagnostics
-    /// are suppressed.
     fn relation_error_context(
         self,
         db: &'db dyn Db,
@@ -556,7 +377,6 @@ impl<'db> Type<'db> {
         checker.into_error_context()
     }
 
-    /// Return true if this type is assignable to type `target` using constraint-set typevar rules.
     pub(crate) fn is_constraint_set_assignable_to(
         self,
         db: &'db dyn Db,
@@ -568,8 +388,6 @@ impl<'db> Type<'db> {
             .is_always_satisfied(db, env, TypeVarSet::None)
     }
 
-    /// Return true if this type is a subtype of `target` for every specialization of the type
-    /// variables in either type.
     pub(super) fn is_constraint_set_subtype_of(
         self,
         db: &'db dyn Db,
@@ -665,8 +483,6 @@ impl<'db> Type<'db> {
         ))
     }
 
-    /// Returns whether constraint-set assignability is known to be unconditionally satisfied
-    /// before constructing the relation checker.
     fn is_trivially_constraint_set_assignable_to(self, db: &'db dyn Db, target: Type<'db>) -> bool {
         if self.materialized_divergent_fallback().is_none() && self == target {
             return true;
@@ -690,11 +506,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Returns an _owned_ (i.e. salsa-cached) constraint set that describes when `self` is
-    /// constraint-set assignable to `target`.
-    ///
-    /// Recursive relations are evaluated coinductively: a cycle is provisionally satisfied until
-    /// another part of the relation produces a contradiction.
     pub(super) fn when_constraint_set_assignable_to_owned(
         self,
         db: &'db dyn Db,
@@ -777,9 +588,6 @@ impl<'db> Type<'db> {
         )
     }
 
-    /// Return `true` if it would be redundant to add `self` to a union that already contains `other`.
-    ///
-    /// See [`TypeRelation::Redundancy`] for more details.
     pub(super) fn is_redundant_with(
         self,
         db: &'db dyn Db,
@@ -822,10 +630,6 @@ impl<'db> Type<'db> {
         is_redundant_with_impl(db, TypePair::new(db, program, self, other))
     }
 
-    /// Return `true` if `self` is redundant with `other` under the pure redundancy relation.
-    ///
-    /// Unlike [`Self::is_redundant_with`], this does not apply shortcuts intended for simplifying
-    /// unions.
     pub(super) fn is_pure_redundant_with(
         self,
         db: &'db dyn Db,
@@ -903,18 +707,6 @@ impl<'db> Type<'db> {
         checker.check_type_pair(db, self, target)
     }
 
-    /// Return true if this type is [equivalent to] type `other`.
-    ///
-    /// Two equivalent types represent the same sets of values.
-    ///
-    /// > Two gradual types `A` and `B` are equivalent
-    /// > (that is, the same gradual type, not merely consistent with one another)
-    /// > if and only if all materializations of `A` are also materializations of `B`,
-    /// > and all materializations of `B` are also materializations of `A`.
-    /// >
-    /// > &mdash; [Summary of type relations]
-    ///
-    /// [equivalent to]: https://typing.python.org/en/latest/spec/glossary.html#term-equivalent
     pub(crate) fn is_equivalent_to(
         self,
         db: &'db dyn Db,
@@ -929,14 +721,6 @@ impl<'db> Type<'db> {
             .is_always_satisfied(db, env, TypeVarSet::None)
     }
 
-    /// Returns `false` for types we can cheaply distinguish from `Never`. A single such
-    /// member rules out an entire union without resolving the other members.
-    ///
-    /// ```python
-    /// type Result[T] = T | int  # Even Result[Never] contains int.
-    /// ```
-    ///
-    /// A `true` result still needs a relation check. For example, an alias may expand to `Never`.
     fn might_be_equivalent_to_never(self, db: &'db dyn Db) -> bool {
         match self {
             Type::NominalInstance(_)
@@ -1067,21 +851,6 @@ impl<'db> Type<'db> {
         checker.check_type_pair(db, self, other)
     }
 
-    /// Return true if `self & other` should simplify to `Never`:
-    /// if the intersection of the two types could never be inhabited by any
-    /// possible runtime value.
-    ///
-    /// Our implementation of disjointness for non-fully-static types only
-    /// returns true if the *top materialization* of `self` has no overlap with
-    /// the *top materialization* of `other`.
-    ///
-    /// For example, `list[int]` is disjoint from `list[str]`: the two types have
-    /// no overlap. But `list[Any]` is not disjoint from `list[str]`: there exists
-    /// a fully static materialization of `list[Any]` (`list[str]`) that is a
-    /// subtype of `list[str]`
-    ///
-    /// This function aims to have no false positives, but might return wrong
-    /// `false` answers in some cases.
     pub(crate) fn is_disjoint_from(
         self,
         db: &'db dyn Db,
@@ -1120,7 +889,6 @@ impl<'db> Type<'db> {
         checker.check_type_pair(db, self, other)
     }
 
-    /// Re-run a successful disjointness check with diagnostic context collection enabled.
     pub(crate) fn disjointness_error_context(
         self,
         db: &'db dyn Db,
@@ -1145,9 +913,6 @@ impl<'db> Type<'db> {
         context
     }
 
-    /// Checks whether `self` is disjoint from `other`, while being more accepting of false
-    /// negatives. Use this when you want to _quickly_ check whether two types are _definitely_
-    /// disjoint, typically for engaging a fast path in some algorithm.
     pub(crate) fn when_trivially_disjoint_from<'c>(
         self,
         db: &'db dyn Db,
@@ -1176,7 +941,6 @@ impl<'db> Type<'db> {
     }
 }
 
-/// A [`CycleDetector`] that is used in `has_relation_to` methods.
 pub(crate) type HasRelationToVisitor<'db, 'c> = CycleDetector<
     'db,
     TypeRelation,
@@ -1216,7 +980,6 @@ impl<'db, 'c> HasRelationToVisitor<'db, 'c> {
     }
 }
 
-/// A [`PairVisitor`] that is used in `is_disjoint_from` methods.
 pub(crate) type IsDisjointVisitor<'db, 'c> = PairVisitor<'db, IsDisjoint, ConstraintSet<'db, 'c>>;
 
 #[derive(Debug)]
@@ -1246,7 +1009,6 @@ pub(super) struct TypeRelationChecker<'a, 'c, 'db> {
 }
 
 impl<'a, 'c, 'db> TypeRelationChecker<'a, 'c, 'db> {
-    /// Create a relation checker that eagerly evaluates type variables.
     #[expect(clippy::too_many_arguments)]
     pub(super) fn new(
         env: &'a ProgramEnvironment<'db>,
@@ -1373,7 +1135,6 @@ impl<'a, 'c, 'db> TypeRelationChecker<'a, 'c, 'db> {
         }
     }
 
-    /// Checks class subtyping without discarding the active recursive relation state.
     pub(super) fn is_class_subtype(
         &self,
         db: &'db dyn Db,
@@ -1675,8 +1436,6 @@ impl<'a, 'c, 'db> TypeRelationChecker<'a, 'c, 'db> {
             })
     }
 
-    /// Check `(U & ~A) ≤ B` for static `A` and `B`. When collecting constraints,
-    /// use the equivalent bound `U ≤ B | A` to retain specializations such as `U = A`.
     fn check_typevar_with_exclusions(
         &self,
         db: &'db dyn Db,
@@ -1769,7 +1528,6 @@ impl<'a, 'c, 'db> TypeRelationChecker<'a, 'c, 'db> {
         result
     }
 
-    /// Return the collected error context, or an empty tree if collection was disabled.
     pub(super) fn into_error_context(self) -> ErrorContextTree<'db> {
         self.context_tree
             .unwrap_or_else(|| ErrorContextTree::new(self.relation))
@@ -1783,7 +1541,6 @@ impl<'a, 'c, 'db> TypeRelationChecker<'a, 'c, 'db> {
         ConstraintSet::from_bool(self.constraints, false)
     }
 
-    /// Overwrite the error context tree with a new root context and child nodes.
     fn set_context(
         &self,
         root: ErrorContext<'db>,
@@ -1794,25 +1551,16 @@ impl<'a, 'c, 'db> TypeRelationChecker<'a, 'c, 'db> {
         }
     }
 
-    /// Return true if error context collection is currently enabled.
     pub(super) fn is_context_collection_enabled(&self) -> bool {
         self.report_context().is_some()
     }
 
-    /// If error context collection is enabled, returns the current error context tree. You will
-    /// typically use [`push`][ErrorContextTree::push] to add additional information to the error
-    /// context. Returns `None` if error context collection is disabled, allowing you to skip
-    /// expensive checks.
     pub(super) fn report_context(&self) -> Option<&ErrorContextTree<'db>> {
         self.context_tree
             .as_ref()
             .filter(|context| context.is_enabled())
     }
 
-    /// Temporarily suppress error context collection for the duration of `f`.
-    ///
-    /// Note: we may eventually not need this method once we properly retain error
-    /// context everywhere.
     pub(super) fn without_context_collection<R>(&self, f: impl FnOnce() -> R) -> R {
         let Some(context_tree) = &self.context_tree else {
             return f();
@@ -1872,19 +1620,6 @@ impl<'a, 'c, 'db> TypeRelationChecker<'a, 'c, 'db> {
         self.never()
     }
 
-    /// Is `target` a metaclass instance (a nominal instance of a subclass of `builtins.type`)?
-    ///
-    /// This does not include all types that are subtypes of `builtins.type`! The semantic
-    /// distinction that matters here is not whether `target` is a subtype of `type`, but whether
-    /// it constrains the class or the metaclass of its inhabitants.
-    ///
-    /// The type `type[C]` and the type `ABCMeta` are both subtypes of `builtins.type`, but they
-    /// constrain their inhabitants in different domains. `type[C]` constrains in the regular-class
-    /// domain (it describes a regular class object and all its subclasses). A metaclass instance
-    /// like `ABCMeta` constrains in the metaclass domain: its inhabitants can be class objects
-    /// that are unrelated to each other in the regular-class domain (they do not inherit each
-    /// other or any other common base), but they are all constrained to have a metaclass that
-    /// inherits from `ABCMeta`.
     fn is_metaclass_instance(&self, db: &'db dyn Db, target: Type<'db>) -> bool {
         target.as_nominal_instance().is_some_and(|instance| {
             let env = self.env;
@@ -1900,34 +1635,6 @@ impl<'a, 'c, 'db> TypeRelationChecker<'a, 'c, 'db> {
         })
     }
 
-    /// Check the relation between a `type[T]` and a target type `A` when `A` can either be
-    /// projected into the ordinary instance/object domain via `.to_instance()`, or is a plain
-    /// metaclass object type.
-    ///
-    /// In the former case, we unwrap the source from `type[T]` to `T`, push the target down
-    /// through `A.to_instance()`, and compare those types. This is the right interpretation for
-    /// targets like `type[S]`: they constrain class objects via the instances they create, not via
-    /// their metaclasses.
-    ///
-    /// For a metaclass instance type (see `is_metaclass_instance` for definition),
-    /// `A.to_instance()` is too lossy: it collapses to `object`, because we have no precise
-    /// instance-space representation for "all class objects whose metaclass inhabits `A`". For
-    /// these types which constrain in the metaclass space, we instead need to resolve `type[T]` to
-    /// the metaclass of the upper bound of `T`, and compare in the metaclass-instance domain
-    /// directly.
-    ///
-    /// When `.to_instance()` is an over-approximation, compare the original target in the
-    /// class-object domain instead. This preserves constraints that the projection discards, as
-    /// well as source constraints so that `T: (Y, Z)` can still be related to
-    /// `type[Y] | type[Z]`.
-    ///
-    /// Class literals have an over-approximated instance projection unless the class is final,
-    /// nominal, and non-generic. For `T: (Y, Z)` where `Z` extends `Y`, instance subtyping would
-    /// incorrectly simplify `type[T] & <class 'Y'>` to `type[T]`: both `Y` and `Z` instances are
-    /// subtypes of `Y`, but only the class object `Y` satisfies `klass is Y`.
-    ///
-    /// Return `None` for targets without a `.to_instance()` projection, allowing other type-pair
-    /// branches to decide their relation.
     fn check_typevar_subclass_relation_to_target(
         &self,
         db: &'db dyn Db,
@@ -1960,7 +1667,6 @@ impl<'a, 'c, 'db> TypeRelationChecker<'a, 'c, 'db> {
         Some(self.check_type_pair(db, Type::TypeVar(source), target))
     }
 
-    /// Return a constraint set indicating the conditions under which `self.relation` holds between `source` and `target`.
     pub(super) fn check_type_pair(
         &self,
         db: &'db dyn Db,
@@ -3096,16 +2802,6 @@ impl<'a, 'c, 'db> TypeRelationChecker<'a, 'c, 'db> {
         }
     }
 
-    /// Return `true` if `callable` is the gradual `...` value for a `ParamSpec`.
-    ///
-    /// For example, in `Command[Any, ..., Any]`, the middle type argument is represented as a
-    /// callable-shaped `ParamSpec` value with gradual parameters. That value is assignability-
-    /// consistent with a concrete `ParamSpec` specialization such as the middle type argument in
-    /// `Command[int, [str], object]`.
-    ///
-    /// This intentionally does not match arbitrary gradual callables like `Callable[..., object]`
-    /// or prefixed gradual forms like `Callable[Concatenate[int, ...], object]`; it only matches
-    /// the internal value used to represent a bare `...` `ParamSpec` specialization.
     fn is_gradual_paramspec_value(db: &'db dyn Db, callable: CallableType<'db>) -> bool {
         callable.kind(db) == CallableTypeKind::ParamSpecValue
             && callable
@@ -3240,7 +2936,6 @@ impl<'a, 'c, 'db> DisjointnessChecker<'a, 'c, 'db> {
             .filter(|context| context.is_enabled())
     }
 
-    /// Retain a failed subtyping or assignability check that proves disjointness.
     pub(super) fn check_relation_with_context(
         &self,
         db: &'db dyn Db,
@@ -3354,10 +3049,6 @@ impl<'a, 'c, 'db> DisjointnessChecker<'a, 'c, 'db> {
         ConstraintSet::from_bool(self.constraints, false)
     }
 
-    /// Fall back to structural disjointness for intersections without an exact finite expansion.
-    ///
-    /// An intersection is disjoint from another type if any positive component is disjoint from
-    /// that type, or if the other type is covered by one of the intersection's negative elements.
     fn check_intersection_pair_via_elements(
         &self,
         db: &'db dyn Db,
@@ -3419,10 +3110,6 @@ impl<'a, 'c, 'db> DisjointnessChecker<'a, 'c, 'db> {
         left: Type<'db>,
         right: Type<'db>,
     ) -> ConstraintSet<'db, 'c> {
-        /// This lets us clearly mark below which match arms require a non-trivial amount of work
-        /// to calculate, without sacrificing match guard exhaustiveness checks. If we are not
-        /// performing expensive checks, then we will conservatively report that the two types are
-        /// not disjoint.
         fn nontrivial_check<'db, 'c>(
             checker: &DisjointnessChecker<'_, 'c, 'db>,
             check: impl FnOnce() -> ConstraintSet<'db, 'c>,

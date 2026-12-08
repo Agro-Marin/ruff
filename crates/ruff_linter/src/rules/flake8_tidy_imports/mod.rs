@@ -1,4 +1,3 @@
-//! Rules from [flake8-tidy-imports](https://pypi.org/project/flake8-tidy-imports/).
 pub(crate) mod matchers;
 pub(crate) mod rules;
 pub mod settings;
@@ -226,11 +225,6 @@ mod tests {
         Ok(())
     }
 
-    /// Test that `__lazy_modules__` properly handles relative imports.
-    ///
-    /// In this example, `.` resolves to `mypackage`, so both `helper` and `func` are imported from
-    /// modules that have been declared lazy. As with other lazy imports, the full module path has
-    /// to match, so `mypackage.sub` is _not_ lazy.
     #[test_case("mymodule.py")]
     #[test_case("__init__.py")]
     fn declared_lazy_relative_imports(filename: &str) {

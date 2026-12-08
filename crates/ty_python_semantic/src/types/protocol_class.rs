@@ -40,7 +40,6 @@ use crate::{
 use ty_python_core::{definition::Definition, place::ScopedPlaceId, place_table, use_def_map};
 
 impl<'db> StaticClassLiteral<'db> {
-    /// Returns `Some` if this is a protocol class, `None` otherwise.
     pub(super) fn into_protocol_class(self, db: &'db dyn Db) -> Option<ProtocolClass<'db>> {
         self.is_protocol(db)
             .then_some(ProtocolClass(ClassType::NonGeneric(self.into())))
@@ -48,53 +47,25 @@ impl<'db> StaticClassLiteral<'db> {
 }
 
 impl<'db> ClassType<'db> {
-    /// Returns `Some` if this is a protocol class, `None` otherwise.
     pub(super) fn into_protocol_class(self, db: &'db dyn Db) -> Option<ProtocolClass<'db>> {
         self.is_protocol(db).then_some(ProtocolClass(self))
     }
 }
 
-/// Representation of a single `Protocol` class definition.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 pub(super) struct ProtocolClass<'db>(ClassType<'db>);
 
 impl<'db> ProtocolClass<'db> {
-    /// Returns the protocol members of this class.
-    ///
-    /// A protocol's members define the interface declared by the protocol.
-    /// They therefore determine how the protocol should behave with regards to
-    /// assignability and subtyping.
-    ///
-    /// The list of members consists of all bindings and declarations that take place
-    /// in the protocol's class body, except for a list of excluded attributes which should
-    /// not be taken into account. (This list includes `__init__` and `__new__`, which can
-    /// legally be defined on protocol classes but do not constitute protocol members.)
-    ///
-    /// It is illegal for a protocol class to have any instance attributes that are not declared
-    /// in the protocol's class body. If any are assigned to, they are not taken into account in
-    /// the protocol's list of members.
     pub(super) fn interface(self, db: &'db dyn Db) -> ProtocolInterface<'db> {
         let _span = tracing::trace_span!("protocol_members", "class='{}'", self.name(db)).entered();
         cached_protocol_interface(db, *self)
     }
 
-    /// Structural variance inference currently excludes recursive type aliases and descriptor
-    /// writes whose accepted values cannot be represented by a single type, leaving no write
-    /// domain to use contravariantly.
-    ///
-    /// TODO: Support recursive type aliases and descriptor writes with unrepresentable domains.
     pub(super) fn supports_variance_inference(self, db: &'db dyn Db) -> bool {
         self.static_class_literal(db)
             .is_some_and(|(class, _)| supports_protocol_variance_inference(db, class))
     }
 
-    /// Returns the interface before an invariant specialization is materialized.
-    ///
-    /// A materialized generic origin retains its specialization for nominal identity and display.
-    /// Building member requirements from that specialization, however, would first materialize an
-    /// invariant type variable as a read and then reuse that result as its write. Strip only the
-    /// pending marker while constructing the shared interface so reads and writes can each apply
-    /// the original materialization in their own variance position.
     pub(super) fn unmaterialized_interface(self, db: &'db dyn Db) -> ProtocolInterface<'db> {
         let ClassType::Generic(alias) = *self else {
             return self.interface(db);
@@ -112,11 +83,6 @@ impl<'db> ProtocolClass<'db> {
         ProtocolClass(ClassType::Generic(alias)).interface(db)
     }
 
-    /// Walk the effective non-method member types declared by this protocol.
-    ///
-    /// Method relations have their own declaration-based recursion guard. Keeping them out of this
-    /// walk also avoids requesting a method signature while one of its annotations is being
-    /// inferred.
     pub(super) fn walk_recursive_member_types<V: super::visitor::TypeVisitor<'db> + ?Sized>(
         self,
         db: &'db dyn Db,
@@ -141,9 +107,6 @@ impl<'db> ProtocolClass<'db> {
         );
     }
 
-    /// Visits protocol member candidates in MRO order after applying declaration precedence.
-    ///
-    /// Consumers discard shadowed names before applying the accompanying specialization.
     fn for_each_member_candidate(
         self,
         db: &'db dyn Db,
@@ -257,15 +220,15 @@ impl<'db> ProtocolClass<'db> {
             })
     }
 
-    /// Return whether `name` is declared by this protocol or one of its superclasses.
-    ///
-    /// Unlike [`ProtocolClass::interface`], this includes names deliberately excluded from a
-    /// protocol's runtime interface. This distinction lets callers recognize declarations such as:
-    ///
-    /// ```python
-    /// class P(Protocol):
-    ///     __doc__: str
-    /// ```
+    #[doc = " Return whether `name` is declared by this protocol or one of its superclasses."]
+    #[doc = ""]
+    #[doc = " Unlike [`ProtocolClass::interface`], this includes names deliberately excluded from a"]
+    #[doc = " protocol's runtime interface. This distinction lets callers recognize declarations such as:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " class P(Protocol):"]
+    #[doc = "     __doc__: str"]
+    #[doc = " ```"]
     pub(super) fn has_member_declaration(self, db: &'db dyn Db, name: &str) -> bool {
         let Some((class, _)) = self.static_class_literal(db) else {
             return false;
@@ -294,9 +257,6 @@ impl<'db> ProtocolClass<'db> {
             })
     }
 
-    /// Iterate through the body of the protocol class. Check that all definitions
-    /// in the protocol class body are either explicitly declared directly in the
-    /// class body, or are declared in a superclass of the protocol class.
     pub(super) fn validate_members(self, context: &InferContext) {
         let db = context.db();
         let interface = self.interface(db);
@@ -329,7 +289,6 @@ impl<'db> ProtocolClass<'db> {
         }
     }
 
-    /// Validate explicitly declared type-variable variance against this protocol's interface.
     pub(super) fn validate_type_parameter_variance(self, context: &InferContext) {
         if !context.is_lint_enabled(&INVALID_PROTOCOL) {
             return;
@@ -432,7 +391,6 @@ impl<'db> From<ProtocolClass<'db>> for Type<'db> {
     }
 }
 
-/// The interface of a protocol: the members of that protocol, and the types of those members.
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 pub(super) struct ProtocolInterface<'db> {
     #[returns(copy)]
@@ -444,10 +402,6 @@ pub(super) struct ProtocolInterface<'db> {
 
 impl get_size2::GetSize for ProtocolInterface<'_> {}
 
-/// A protocol interface together with the materialization applied to its requirements.
-///
-/// The original interface remains shared. A member's readable and writable types are
-/// materialized only when that member is accessed or compared.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 pub(super) struct ProtocolInterfaceView<'db> {
     interface: ProtocolInterface<'db>,
@@ -498,7 +452,6 @@ impl<'db> ProtocolInterfaceView<'db> {
         self.members(db).all(|member| member.is_method())
     }
 
-    /// Returns whether structural comparison can avoid recursive member expansion.
     pub(super) fn has_only_finite_members(self, db: &'db dyn Db) -> bool {
         let env = ProgramEnvironment::from_program(self.interface.program(db));
         self.members(db).all(|member| {
@@ -528,10 +481,6 @@ impl<'db> ProtocolInterfaceView<'db> {
         self.interface.includes_member(db, name)
     }
 
-    /// Includes inherited `object` members that are guaranteed for every instance.
-    ///
-    /// Subclasses can disable `__hash__`, and slotted instances can omit the `__dict__` that
-    /// typeshed declares on `object`.
     fn includes_member_or_object_fallback(
         self,
         db: &'db dyn Db,
@@ -547,10 +496,6 @@ impl<'db> ProtocolInterfaceView<'db> {
                 )
     }
 
-    /// Compare the original and materialized forms of members required by `required`.
-    ///
-    /// An unrelated materialized member must not prevent a protocol from retaining its
-    /// nominal relationship to one of its bases.
     pub(super) fn differs_for_members_required_by(
         self,
         db: &'db dyn Db,
@@ -590,11 +535,6 @@ impl<'db> ProtocolInterfaceView<'db> {
         })
     }
 
-    /// Returns the declared instance-write requirement for a protocol member.
-    ///
-    /// `None` means that the protocol does not declare `name`; `Some((None, _))` means that the
-    /// member exists but is read-only. A writable member's requirement is bound to `receiver_ty`
-    /// before it is returned.
     pub(super) fn instance_write_requirement(
         self,
         db: &'db dyn Db,
@@ -613,10 +553,6 @@ impl<'db> ProtocolInterfaceView<'db> {
         })
     }
 
-    /// Returns the write requirement exposed through `type[Protocol]` lookup.
-    ///
-    /// Only members required on every class object that satisfies the meta-protocol are available.
-    /// Ordinary instance attributes are required on the constructed object instead.
     pub(super) fn meta_write_requirement(
         self,
         db: &'db dyn Db,
@@ -656,11 +592,6 @@ impl<'db> ProtocolInterfaceView<'db> {
             .unwrap_or_else(|| Type::object().member(db, env, name))
     }
 
-    /// Looks up a member guaranteed to exist on every inhabitant of `type[Protocol]`.
-    ///
-    /// Methods retain their unbound signatures, while `ClassVar`s and nested classes expose their
-    /// class-side types. Properties are only required on the constructed instance, so they are
-    /// undefined even when the nominal protocol origin provides a property descriptor.
     pub(super) fn meta_member(
         self,
         db: &'db dyn Db,
@@ -697,19 +628,19 @@ pub(super) fn walk_protocol_interface<'db, V: super::visitor::TypeVisitor<'db> +
     }
 }
 
-/// Walk the member types exposed through an instance of a protocol.
-///
-/// This binds inferred method receivers and property accessors to `receiver_ty`, while leaving
-/// explicit receiver annotations in place because they can affect which overload is exposed.
-/// For example, walking `P[int]` visits the return type `int`, but not the inferred receiver type:
-///
-/// ```python
-/// class P[T](Protocol):
-///     def method(self) -> T: ...
-/// ```
-///
-/// If a property's exposed type cannot be extracted, visit its accessor callable instead.
-/// Extraction can fail for valid signatures, such as setters that accept the value via `*args`.
+#[doc = " Walk the member types exposed through an instance of a protocol."]
+#[doc = ""]
+#[doc = " This binds inferred method receivers and property accessors to `receiver_ty`, while leaving"]
+#[doc = " explicit receiver annotations in place because they can affect which overload is exposed."]
+#[doc = " For example, walking `P[int]` visits the return type `int`, but not the inferred receiver type:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " class P[T](Protocol):"]
+#[doc = "     def method(self) -> T: ..."]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " If a property's exposed type cannot be extracted, visit its accessor callable instead."]
+#[doc = " Extraction can fail for valid signatures, such as setters that accept the value via `*args`."]
 pub(super) fn walk_protocol_instance_interface<
     'db,
     V: super::visitor::TypeVisitor<'db> + ?Sized,
@@ -724,7 +655,6 @@ pub(super) fn walk_protocol_instance_interface<
     }
 }
 
-/// Walks the types of a protocol member after binding any implicit receiver to `receiver_ty`.
 pub(super) fn walk_protocol_instance_member<'db, V: super::visitor::TypeVisitor<'db> + ?Sized>(
     db: &'db dyn Db,
     member: &ProtocolMember<'_, 'db>,
@@ -783,10 +713,6 @@ pub(super) fn walk_protocol_instance_member<'db, V: super::visitor::TypeVisitor<
 }
 
 impl<'db> ProtocolInterface<'db> {
-    /// Synthesize a new protocol interface with the given members.
-    ///
-    /// All created members will be covariant, read-only property members
-    /// rather than method members or mutable attribute members.
     pub(super) fn with_property_members<'a, M>(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -807,7 +733,6 @@ impl<'db> ProtocolInterface<'db> {
         Self::new(db, env.program(db), members)
     }
 
-    /// Synthesize a new protocol interface with the given methods.
     pub(super) fn with_methods<'a, M>(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -906,7 +831,6 @@ impl<'db> ProtocolInterface<'db> {
         self.inner(db).contains_key(name)
     }
 
-    /// The exposed read and write types, with their positions in variance inference.
     fn variance_types<'a>(
         self,
         db: &'db dyn Db,
@@ -924,8 +848,6 @@ impl<'db> ProtocolInterface<'db> {
         })
     }
 
-    /// Returns whether `name` has an instance-write requirement of `type[T]`, where `T` belongs
-    /// to `generic_context`.
     pub(super) fn includes_generic_writable_instance_member(
         self,
         db: &'db dyn Db,
@@ -1043,11 +965,6 @@ impl<'db> ProtocolInterface<'db> {
     }
 }
 
-/// A protocol member's write capability.
-///
-/// Descriptor setters retain their call contract even when their accepted values cannot be
-/// represented by a single [`Type`]. This keeps an unrepresentable domain distinct from an absent
-/// setter and lets real assignments use normal call binding.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 enum ProtocolMemberWrite<'db> {
     Type(ProtocolPropertyType<'db>),
@@ -1213,7 +1130,6 @@ impl<'db> VarianceInferable<'db> for ProtocolInterface<'db> {
     }
 }
 
-/// A type annotation in a protocol together with the scope of its `typing.Self` references.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 struct ProtocolAnnotation<'db> {
     ty: Type<'db>,
@@ -1289,51 +1205,42 @@ impl<'db> ProtocolAnnotation<'db> {
     }
 }
 
-/// Describes where to obtain a protocol member's read type or accepted write type.
-///
-/// The type is either given directly by an annotation or extracted from a property accessor (the
-/// return annotation of a getter or the value-parameter annotation of a setter). This also supports
-/// ordinary attributes such as `name: str`, whose write type is given directly by `str`.
-///
-/// Accessor callables are retained until their annotations are needed. Resolving every property
-/// while constructing a protocol interface would expand return-type unions even when the property
-/// is unrelated to the current check.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 enum ProtocolPropertyType<'db> {
-    /// The type is provided directly by the stored annotation.
-    /// For example, this attribute provides the annotation `str`:
-    ///
-    /// ```python
-    /// class Named(Protocol):
-    ///     name: str
-    /// ```
-    ///
-    /// The annotation can still require `Self` substitution when used.
+    #[doc = " The type is provided directly by the stored annotation."]
+    #[doc = " For example, this attribute provides the annotation `str`:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " class Named(Protocol):"]
+    #[doc = "     name: str"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " The annotation can still require `Self` substitution when used."]
     Annotation(ProtocolAnnotation<'db>),
-    /// The type should be extracted from the return annotation of the stored getter callable.
-    /// For example:
-    ///
-    /// ```python
-    /// class Named(Protocol):
-    ///     @property
-    ///     def name(self) -> str: ...
-    /// ```
-    ///
-    /// Here, reading `name` produces `str`.
+    #[doc = " The type should be extracted from the return annotation of the stored getter callable."]
+    #[doc = " For example:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " class Named(Protocol):"]
+    #[doc = "     @property"]
+    #[doc = "     def name(self) -> str: ..."]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Here, reading `name` produces `str`."]
     PropertyGetter(Type<'db>),
-    /// The type should be extracted from the `value`-parameter annotation of the stored
-    /// setter callable. For example:
-    ///
-    /// ```python
-    /// class Named(Protocol):
-    ///     @property
-    ///     def name(self) -> str: ...
-    ///
-    ///     @name.setter
-    ///     def name(self, value: str | None) -> None: ...
-    /// ```
-    ///
-    /// Here, assignment to `name` accepts `str | None`, from the `value` parameter.
+    #[doc = " The type should be extracted from the `value`-parameter annotation of the stored"]
+    #[doc = " setter callable. For example:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " class Named(Protocol):"]
+    #[doc = "     @property"]
+    #[doc = "     def name(self) -> str: ..."]
+    #[doc = ""]
+    #[doc = "     @name.setter"]
+    #[doc = "     def name(self, value: str | None) -> None: ..."]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Here, assignment to `name` accepts `str | None`, from the `value` parameter."]
     PropertySetter(Type<'db>),
 }
 
@@ -1445,7 +1352,6 @@ impl<'db> ProtocolPropertyType<'db> {
     }
 }
 
-/// Describes instance or class-based access to a protocol member.
 #[derive(Debug, Copy, Clone)]
 struct ProtocolMemberAccess<'a, 'db> {
     declaration: &'a ProtocolMemberData<'db>,
@@ -1552,8 +1458,6 @@ impl<'a, 'db> ProtocolMemberAccess<'a, 'db> {
             )
     }
 
-    /// The exposed types affected by materialization. Descriptor identity and write presence
-    /// are fixed by the declaration, so they need not be resolved to compare its two views.
     fn materialized_types(
         self,
         db: &'db dyn Db,
@@ -1607,7 +1511,6 @@ fn walk_protocol_member_access<'db, V: super::visitor::TypeVisitor<'db> + ?Sized
     }
 }
 
-/// A supported read operation, resolved only when its result type is needed.
 #[derive(Debug, Copy, Clone)]
 struct ProtocolMemberReadAccess<'a, 'db> {
     access: ProtocolMemberAccess<'a, 'db>,
@@ -1678,7 +1581,6 @@ impl<'db> ProtocolMemberReadAccess<'_, 'db> {
     }
 }
 
-/// A write operation retains the setter declaration while materializing only its accepted values.
 #[derive(Debug, Copy, Clone)]
 struct ProtocolMemberWriteAccess<'db> {
     declaration: ProtocolMemberWrite<'db>,
@@ -1705,8 +1607,6 @@ impl<'db> ProtocolMemberWriteAccess<'db> {
         }))
     }
 
-    /// Resolve the complete write requirement. Type-only queries can omit the receiver;
-    /// assignment checking supplies one for `Self` substitution.
     fn requirement(
         self,
         db: &'db dyn Db,
@@ -2054,7 +1954,6 @@ impl<'db> ProtocolMemberKind<'db> {
     }
 }
 
-/// A single member of a protocol interface.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct ProtocolMember<'a, 'db> {
     name: &'a str,
@@ -2062,17 +1961,10 @@ pub(super) struct ProtocolMember<'a, 'db> {
     materialization: Option<MaterializationKind>,
 }
 
-/// Orders protocol members so that finite constraints are established before recursive relations.
-///
-/// The declaration order is significant because the derived ordering is used when comparing
-/// protocol interfaces.
 #[derive(Eq, Ord, PartialEq, PartialOrd)]
 pub(super) enum StructuralMemberPriority {
-    /// A non-recursive member with at most one callable signature.
     Simple,
-    /// A non-recursive callable member with multiple overloads.
     FiniteOverload,
-    /// A member that contains a protocol or recursive alias, or whose finiteness is unknown.
     Recursive,
 }
 
@@ -2104,26 +1996,26 @@ impl<'a, 'db> ProtocolMember<'a, 'db> {
         self.data.qualifiers
     }
 
-    /// Returns whether an instance declaration conflicts with a required writable class variable.
-    ///
-    /// An unannotated assignment preserves an inherited `ClassVar`; an explicit instance
-    /// annotation does not:
-    ///
-    /// ```python
-    /// from typing import ClassVar
-    ///
-    /// class Base:
-    ///     value: ClassVar[int]
-    ///
-    /// class Valid(Base):
-    ///     value = 1
-    ///
-    /// class Invalid(Base):
-    ///     value: int = 1
-    /// ```
-    ///
-    /// Inspect declarations before descriptor binding, and ignore synthesized members without
-    /// source provenance.
+    #[doc = " Returns whether an instance declaration conflicts with a required writable class variable."]
+    #[doc = ""]
+    #[doc = " An unannotated assignment preserves an inherited `ClassVar`; an explicit instance"]
+    #[doc = " annotation does not:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " from typing import ClassVar"]
+    #[doc = ""]
+    #[doc = " class Base:"]
+    #[doc = "     value: ClassVar[int]"]
+    #[doc = ""]
+    #[doc = " class Valid(Base):"]
+    #[doc = "     value = 1"]
+    #[doc = ""]
+    #[doc = " class Invalid(Base):"]
+    #[doc = "     value: int = 1"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Inspect declarations before descriptor binding, and ignore synthesized members without"]
+    #[doc = " source provenance."]
     pub(super) fn has_incompatible_class_variable_declaration(
         &self,
         db: &'db dyn Db,
@@ -2167,25 +2059,6 @@ impl<'a, 'db> ProtocolMember<'a, 'db> {
         matches!(self.data.kind, ProtocolMemberKind::Method(..))
     }
 
-    /// Returns whether this member has a form supported by
-    /// `protocol_materialization_is_noop_with_type_parameters`.
-    ///
-    /// That proof inspects `P[T]` once and treats recursive specializations of `P` as leaves after
-    /// checking their arguments. This check limits the member binding and accessor resolution it
-    /// needs to account for:
-    ///
-    /// - Ordinary properties must have resolvable getter return types and setter value types.
-    /// - Instance methods must have at least one signature, and every overload must have a
-    ///   positional receiver. The walker binds inferred receivers. Explicit receivers must be
-    ///   direct, unmaterialized specializations of `class_origin`, so the proof can handle them
-    ///   using the same rule as other recursive references to `P`.
-    ///
-    /// Arbitrary descriptor access can select an overload based on the specialized receiver;
-    /// inspecting `P[T]` alone does not establish the result for every specialization.
-    /// Attributes, arbitrary descriptors, static methods, class methods, and other receiver forms
-    /// are conservatively excluded from this proof. They may still be unchanged by materialization;
-    /// the caller can use concrete interface inspection or structural comparison instead.
-    /// This check does not establish that the supported member types or type arguments are static.
     pub(super) fn supports_type_parameter_materialization_proof(
         &self,
         db: &'db dyn Db,
@@ -2231,7 +2104,6 @@ impl<'a, 'db> ProtocolMember<'a, 'db> {
             })
     }
 
-    /// Returns whether an instance method has an explicit positional receiver annotation.
     pub(super) fn has_explicit_receiver_annotation(&self, db: &'db dyn Db) -> bool {
         match self.data.kind {
             ProtocolMemberKind::Method(Type::Callable(callable), ProtocolMethodKind::Instance) => {
@@ -2244,10 +2116,6 @@ impl<'a, 'db> ProtocolMember<'a, 'db> {
         }
     }
 
-    /// Returns the priority for structurally comparing this member.
-    ///
-    /// Simple finite members are cheapest, followed by finite overloads. Recursive members and
-    /// aliases that contain a protocol or are themselves recursive are compared last.
     pub(super) fn structural_member_priority(
         &self,
         db: &'db dyn Db,
@@ -2323,10 +2191,6 @@ impl<'a, 'db> ProtocolMember<'a, 'db> {
         )
     }
 
-    /// Returns whether this member is dispatched through special-method lookup on the type.
-    ///
-    /// The names are the methods registered in CPython's `slotdefs` table or explicitly looked
-    /// up on the type by Python or its standard library.
     fn uses_special_method_lookup(&self) -> bool {
         matches!(
             self.name,
@@ -2461,12 +2325,6 @@ impl<'a, 'db> ProtocolMember<'a, 'db> {
         }
     }
 
-    /// Returns the access that a candidate value must provide for this member.
-    ///
-    /// A module-level callable can satisfy an ordinary or static method through direct member
-    /// access. A class object can likewise satisfy a class, static, or ordinary instance method;
-    /// special instance methods instead use special-method lookup through the meta-type. Neither
-    /// case needs a separate class-side check for the same member.
     fn implementation_access(
         &self,
         ty: Type<'db>,
@@ -2522,7 +2380,6 @@ fn property_set_member_type<'db>(
     })
 }
 
-/// Derive the observable capabilities of a descriptor bound on a protocol class.
 fn descriptor_protocol_member<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -2590,9 +2447,6 @@ fn is_class_object_type(ty: Type<'_>) -> bool {
     )
 }
 
-/// Check a class variable's instance and class reads against the operations its descriptor
-/// supports. Other protocol members use the normal lookup recovery type, including recursive
-/// descriptor checks where the receiver must satisfy the very protocol being checked.
 fn protocol_implementation_read_place<'db>(
     db: &'db dyn Db,
     required: &ProtocolMember<'_, 'db>,
@@ -2660,13 +2514,6 @@ fn protocol_member_read_type<'db>(
 }
 
 impl<'c, 'db> TypeRelationChecker<'_, 'c, 'db> {
-    /// Prove receiver compatibility without unfolding two instances of the same protocol.
-    ///
-    /// A target receiver restriction `P[B]` implies a source restriction `P[A]` if `P[B]`
-    /// is assignable to `P[A]`. Comparing their type arguments using the protocol's variance
-    /// is sufficient; checking the implementing instance against both annotations would
-    /// recursively check this same method with fresh type variables. Retaining the receiver
-    /// parameter keeps its constraints in the same scope as the other parameters and return type.
     fn try_check_protocol_receiver_pair(
         &self,
         db: &'db dyn Db,
@@ -2880,10 +2727,6 @@ impl<'c, 'db> TypeRelationChecker<'_, 'c, 'db> {
         }
     }
 
-    /// Checks the read and write capabilities required through instance access or class access.
-    ///
-    /// Reads are checked covariantly and writes contravariantly. For ordinary methods, the
-    /// instance-side signature check is authoritative and class access only establishes presence.
     fn type_satisfies_protocol_member_access(
         &self,
         db: &'db dyn Db,
@@ -2967,7 +2810,6 @@ impl<'c, 'db> TypeRelationChecker<'_, 'c, 'db> {
         })
     }
 
-    /// Return `true` if `ty` provides every access required by this protocol member.
     pub(super) fn type_satisfies_protocol_member(
         &self,
         db: &'db dyn Db,
@@ -3051,13 +2893,6 @@ impl<'c, 'db> TypeRelationChecker<'_, 'c, 'db> {
         result
     }
 
-    /// Checks the members that a class object must provide to inhabit `type[Protocol]`.
-    ///
-    /// Ordinary instance attributes and properties are deliberately absent from this check. They
-    /// are requirements on the object produced by constructing the class, not on the class object
-    /// itself. `ClassVar`s, nested classes, and methods are checked through class access; unlike
-    /// ordinary protocol matching, method access compares the unbound signature instead of checking
-    /// only presence.
     pub(super) fn check_meta_protocol_members(
         &self,
         db: &'db dyn Db,
@@ -3098,10 +2933,6 @@ impl<'c, 'db> TypeRelationChecker<'_, 'c, 'db> {
             })
     }
 
-    /// Compares either instance access or class access when relating two protocol members.
-    ///
-    /// Both members bind `Self` to the source protocol type; readable types are compared
-    /// covariantly and writable types contravariantly.
     fn check_protocol_member_access_pair(
         &self,
         db: &'db dyn Db,
@@ -3269,10 +3100,6 @@ impl<'c, 'db> TypeRelationChecker<'_, 'c, 'db> {
 }
 
 impl<'c, 'db> DisjointnessChecker<'_, 'c, 'db> {
-    /// Conservatively proves that `ty` lacks an instance write required by `member`.
-    ///
-    /// This currently recognizes only a concrete read-only property. Unknown or unresolved write
-    /// behavior is not sufficient to prove disjointness.
     pub(super) fn protocol_member_write_is_definitely_missing_from_ty(
         &self,
         db: &'db dyn Db,
@@ -3304,10 +3131,6 @@ impl<'c, 'db> DisjointnessChecker<'_, 'c, 'db> {
         ConstraintSet::from_bool(self.constraints, missing)
     }
 
-    /// Checks whether `ty` is disjoint from the readable type required by `member`.
-    ///
-    /// Method members are compared conservatively through their non-`Never` return types rather
-    /// than their full callable signatures.
     pub(super) fn protocol_member_has_disjoint_type_from_ty(
         &self,
         db: &'db dyn Db,
@@ -3392,13 +3215,6 @@ impl<'c, 'db> DisjointnessChecker<'_, 'c, 'db> {
     }
 }
 
-/// Returns `true` if a declaration or binding to a given name in a protocol class body
-/// should be excluded from the list of protocol members of that class.
-///
-/// The list of excluded members is subject to change between Python versions,
-/// especially for dunders, but it probably doesn't matter *too* much if this
-/// list goes out of date. It's up to date as of Python commit 87b1ea016b1454b1e83b9113fa9435849b7743aa
-/// (<https://github.com/python/cpython/blob/87b1ea016b1454b1e83b9113fa9435849b7743aa/Lib/typing.py#L1776-L1814>)
 fn excluded_from_proto_members(member: &str) -> bool {
     matches!(
         member,
@@ -3504,7 +3320,6 @@ impl<'db> ProtocolMemberCandidate<'db> {
     }
 }
 
-/// Cache `object` member names so missing protocol members can be rejected without member lookup.
 #[salsa::tracked(returns(ref), heap_size=ruff_memory_usage::heap_size)]
 fn object_member_names<'db>(db: &'db dyn Db, program: Program<'db>) -> FxHashSet<Name> {
     let env = ProgramEnvironment::from_program(program);
@@ -3520,7 +3335,6 @@ fn object_member_names<'db>(db: &'db dyn Db, program: Program<'db>) -> FxHashSet
     names
 }
 
-/// Count protocol requirements that cannot be supplied by inherited `object` members.
 #[salsa::tracked(returns(copy), heap_size=ruff_memory_usage::heap_size)]
 fn non_object_protocol_member_count<'db>(
     db: &'db dyn Db,
@@ -3535,10 +3349,6 @@ fn non_object_protocol_member_count<'db>(
     interface.member_count(db) - inherited_member_count
 }
 
-/// Check variance dependencies by definition, so expanding specializations such as `P[list[T]]`
-/// do not produce an unbounded number of queries. A recursive dependency is supported unless
-/// some member in the cycle has an unsupported type; variance itself is inferred by a separate
-/// fixed-point computation starting from bivariance.
 #[salsa::tracked(
     returns(copy),
     cycle_initial=|_, _, _| true,
@@ -3588,7 +3398,6 @@ fn supports_protocol_variance_inference<'db>(
     })
 }
 
-/// Inner Salsa query for [`ProtocolClass::interface`].
 #[salsa::tracked(
     returns(copy),
     cycle_initial=protocol_interface_cycle_initial,
@@ -3682,16 +3491,6 @@ fn proto_interface_cycle_recover<'db>(
     value.cycle_normalized(db, &env, *previous, cycle)
 }
 
-/// Bind `self` unless this is a `Callable[P, R]` dunder, and *also* discard the functionlike-ness
-/// of the callable.
-///
-/// This additional upcasting is required in order for protocols with `__call__` method
-/// members to be considered assignable to `Callable` types, since the `Callable` supertype
-/// of the `__call__` method will be function-like but a `Callable` type is not.
-///
-/// Protocol interfaces can be prepared before their receiver is known, so we do not use
-/// [`CallableType::bind_self`] here. Preserve all overloads and record receiver constraints for
-/// later compatibility checks instead of specializing or filtering signatures here.
 #[salsa::tracked(returns(copy), heap_size=ruff_memory_usage::heap_size)]
 fn protocol_bind_self<'db>(
     db: &'db dyn Db,
@@ -3714,7 +3513,6 @@ fn protocol_bind_self<'db>(
         .into_regular(db)
 }
 
-/// Cache receiver and `Self` binding only for protocol-member compatibility checks.
 #[salsa::tracked(
     returns(copy),
     cycle_initial=|db, _, _, _, _, _| CallableType::bottom(db),
@@ -3732,10 +3530,6 @@ fn protocol_apply_self_with_receiver<'db>(
     callable.apply_self_with_receiver(db, &env, receiver_type, self_type)
 }
 
-/// Return `true` if a callable has at least one overload and none return `Never`.
-///
-/// Return-type disjointness is a pragmatic approximation for method members: a callable returning
-/// `Never` could satisfy otherwise-incompatible signatures, so it must not establish disjointness.
 fn callable_has_only_non_never_returns<'db>(db: &'db dyn Db, callable: CallableType<'db>) -> bool {
     let mut signatures = callable.signatures(db).iter();
     let Some(first) = signatures.next() else {
@@ -3746,10 +3540,6 @@ fn callable_has_only_non_never_returns<'db>(db: &'db dyn Db, callable: CallableT
         && signatures.all(|signature| !signature.return_ty.resolve_type_alias(db).is_never())
 }
 
-/// Protocol compatibility can only succeed if every required member is present.
-///
-/// Check that necessary condition up front so we can avoid expensive per-member type
-/// comparisons and generic protocol solving when the actual type is plainly missing a member.
 pub(super) fn has_all_protocol_members_defined<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,

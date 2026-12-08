@@ -28,7 +28,6 @@ use crate::rule_selector::PreviewOptions;
 use crate::settings::DEFAULT_SELECTORS;
 use crate::settings::types::OutputFormat;
 
-/// Create a `Diagnostic` from a panic.
 pub fn create_panic_diagnostic(error: &PanicError, path: Option<&Path>) -> Diagnostic {
     let mut diagnostic = Diagnostic::new(
         DiagnosticId::Panic,
@@ -191,7 +190,6 @@ fn rule_metadata() -> FxHashMap<LintName, RuleMetadata> {
         .collect()
 }
 
-/// Context used while rendering diagnostics.
 pub struct RenderContext<'a> {
     notebook_indexes: &'a FxHashMap<String, NotebookIndex>,
 }

@@ -36,17 +36,17 @@ mod whitespace_before_parameters;
 bitflags! {
     #[derive(Default, Eq, PartialEq, Clone, Copy, Debug)]
     pub(crate) struct TokenFlags: u8 {
-        /// Whether the logical line contains an operator.
+        #[doc = " Whether the logical line contains an operator."]
         const OPERATOR = 1 << 0;
-        /// Whether the logical line contains a bracket.
+        #[doc = " Whether the logical line contains a bracket."]
         const BRACKET = 1 << 1;
-        /// Whether the logical line contains a punctuation mark.
+        #[doc = " Whether the logical line contains a punctuation mark."]
         const PUNCTUATION = 1 << 2;
-        /// Whether the logical line contains a keyword.
+        #[doc = " Whether the logical line contains a keyword."]
         const KEYWORD = 1 << 3;
-        /// Whether the logical line contains a comment.
+        #[doc = " Whether the logical line contains a comment."]
         const COMMENT = 1 << 4;
-        /// Whether the logical line contains any non trivia token (no comment, newline, or in/dedent)
+        #[doc = " Whether the logical line contains any non trivia token (no comment, newline, or in/dedent)"]
         const NON_TRIVIA = 1 << 5;
     }
 }
@@ -97,19 +97,19 @@ impl<'a> IntoIterator for &'a LogicalLines<'a> {
     }
 }
 
-/// A logical line spawns multiple lines in the source document if the line
-/// ends with a parenthesized expression (`(..)`, `[..]`, `{..}`) that contains
-/// line breaks.
-///
-/// ## Examples
-/// This expression forms one logical line because the array elements are parenthesized.
-///
-/// ```python
-/// a = [
-///     1,
-///     2
-/// ]
-/// ```
+#[doc = " A logical line spawns multiple lines in the source document if the line"]
+#[doc = " ends with a parenthesized expression (`(..)`, `[..]`, `{..}`) that contains"]
+#[doc = " line breaks."]
+#[doc = ""]
+#[doc = " ## Examples"]
+#[doc = " This expression forms one logical line because the array elements are parenthesized."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " a = ["]
+#[doc = "     1,"]
+#[doc = "     2"]
+#[doc = " ]"]
+#[doc = " ```"]
 #[derive(Debug)]
 pub(crate) struct LogicalLine<'a> {
     lines: &'a LogicalLines<'a>,
@@ -117,17 +117,14 @@ pub(crate) struct LogicalLine<'a> {
 }
 
 impl<'a> LogicalLine<'a> {
-    /// Returns `true` if this line is positioned at the start of the file.
     const fn is_start_of_file(&self) -> bool {
         self.line.tokens_start == 0
     }
 
-    /// Returns `true` if this is a comment only line
     pub(crate) fn is_comment_only(&self) -> bool {
         self.flags() == TokenFlags::COMMENT
     }
 
-    /// Returns logical line's text including comments, indents, dedent and trailing new lines.
     fn text(&self) -> &'a str {
         let tokens = self.tokens();
         match (tokens.first(), tokens.last()) {
@@ -139,7 +136,6 @@ impl<'a> LogicalLine<'a> {
         }
     }
 
-    /// Returns the text without any leading or trailing newline, comment, indent, or dedent of this line
     #[cfg(test)]
     fn text_trimmed(&self) -> &'a str {
         let tokens = self.tokens_trimmed();
@@ -171,7 +167,6 @@ impl<'a> LogicalLine<'a> {
         &tokens[..end]
     }
 
-    /// Returns the text after `token`
     #[inline]
     fn text_after(&self, token: &'a LogicalLineToken) -> &str {
         // SAFETY: The line must have at least one token or `token` would not belong to this line.
@@ -181,7 +176,6 @@ impl<'a> LogicalLine<'a> {
             .slice(TextRange::new(token.end(), last_token.end()))
     }
 
-    /// Returns the text before `token`
     #[inline]
     fn text_before(&self, token: &'a LogicalLineToken) -> &str {
         // SAFETY: The line must have at least one token or `token` would not belong to this line.
@@ -191,17 +185,14 @@ impl<'a> LogicalLine<'a> {
             .slice(TextRange::new(first_token.start(), token.start()))
     }
 
-    /// Returns the whitespace *after* the `token` with the byte length
     fn trailing_whitespace(&self, token: &'a LogicalLineToken) -> (Whitespace, TextSize) {
         Whitespace::leading(self.text_after(token))
     }
 
-    /// Returns the whitespace and whitespace byte-length *before* the `token`
     fn leading_whitespace(&self, token: &'a LogicalLineToken) -> (Whitespace, TextSize) {
         Whitespace::trailing(self.text_before(token))
     }
 
-    /// Returns all tokens of the line, including comments and trailing new lines.
     fn tokens(&self) -> &'a [LogicalLineToken] {
         &self.lines.tokens[self.line.tokens_start as usize..self.line.tokens_end as usize]
     }
@@ -210,13 +201,11 @@ impl<'a> LogicalLine<'a> {
         self.tokens().first()
     }
 
-    /// Returns the line's flags
     pub(crate) const fn flags(&self) -> TokenFlags {
         self.line.flags
     }
 }
 
-/// Helper struct to pretty print [`LogicalLine`] with `dbg`
 struct DebugLogicalLine<'a>(LogicalLine<'a>);
 
 impl Debug for DebugLogicalLine<'_> {
@@ -229,7 +218,6 @@ impl Debug for DebugLogicalLine<'_> {
     }
 }
 
-/// Iterator over the logical lines of a document.
 pub(crate) struct LogicalLinesIter<'a> {
     lines: &'a LogicalLines<'a>,
     inner: std::slice::Iter<'a, Line>,
@@ -267,7 +255,6 @@ impl ExactSizeIterator for LogicalLinesIter<'_> {}
 
 impl FusedIterator for LogicalLinesIter<'_> {}
 
-/// A token of a [`LogicalLine`]
 #[derive(Clone, Debug)]
 pub(crate) struct LogicalLineToken {
     kind: TokenKind,
@@ -275,7 +262,6 @@ pub(crate) struct LogicalLineToken {
 }
 
 impl LogicalLineToken {
-    /// Returns the token's kind
     #[inline]
     pub(crate) const fn kind(&self) -> TokenKind {
         self.kind
@@ -283,7 +269,6 @@ impl LogicalLineToken {
 }
 
 impl Ranged for LogicalLineToken {
-    /// Returns a tuple with the token's `(start, end)` locations
     fn range(&self) -> TextRange {
         self.range
     }
@@ -369,7 +354,6 @@ struct CurrentLine {
     tokens_start: u32,
 }
 
-/// Builder for [`LogicalLines`]
 #[derive(Debug, Default)]
 struct LogicalLinesBuilder {
     tokens: Vec<LogicalLineToken>,
@@ -461,14 +445,6 @@ struct Line {
     tokens_end: u32,
 }
 
-/// Keeps track of whether we are currently visiting a class or function definition in a
-/// [`LogicalLine`]. If we are visiting a class or function, the enum also keeps track
-/// of the [type parameters] of the class/function.
-///
-/// Call [`DefinitionState::visit_token_kind`] on the [`TokenKind`] of each
-/// successive [`LogicalLineToken`] to ensure the state remains up to date.
-///
-/// [type parameters]: https://docs.python.org/3/reference/compound_stmts.html#type-params
 #[derive(Debug, Clone, Copy)]
 enum DefinitionState {
     InClass(TypeParamsState),

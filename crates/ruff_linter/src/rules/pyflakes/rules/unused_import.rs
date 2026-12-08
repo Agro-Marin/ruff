@@ -24,132 +24,132 @@ use crate::rules::{isort, isort::ImportSection, isort::ImportType};
 use crate::settings::LinterSettings;
 use crate::{Applicability, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for unused imports.
-///
-/// ## Why is this bad?
-/// Unused imports add a performance overhead at runtime, and risk creating
-/// import cycles. They also increase the cognitive load of reading the code.
-///
-/// If an import statement is used to check for the availability or existence
-/// of a module, consider using `importlib.util.find_spec` instead.
-///
-/// If an import statement is used to re-export a symbol as part of a module's
-/// public interface, consider using a "redundant" import alias, which
-/// instructs Ruff (and other tools) to respect the re-export, and avoid
-/// marking it as unused, as in:
-///
-/// ```python
-/// from module import member as member
-/// ```
-///
-/// Alternatively, you can use `__all__` to declare a symbol as part of the module's
-/// interface, as in:
-///
-/// ```python
-/// # __init__.py
-/// import some_module
-///
-/// __all__ = ["some_module"]
-/// ```
-///
-/// ## Preview
-/// When [preview] is enabled (and certain simplifying assumptions
-/// are met), we analyze all import statements for a given module
-/// when determining whether an import is used, rather than simply
-/// the last of these statements. This can result in both different and
-/// more import statements being marked as unused.
-///
-/// For example, if a module consists of
-///
-/// ```python
-/// import a
-/// import a.b
-/// ```
-///
-/// then both statements are marked as unused under [preview], whereas
-/// only the second is marked as unused under stable behavior.
-///
-/// As another example, if a module consists of
-///
-/// ```python
-/// import a.b
-/// import a
-///
-/// a.b.foo()
-/// ```
-///
-/// then a diagnostic will be emitted for the second line under [preview],
-/// whereas no diagnostic is emitted under stable behavior.
-///
-/// Note that this behavior is somewhat subjective and is designed
-/// to conform to the developer's intuition rather than Python's actual
-/// execution. To wit, the statement `import a.b` automatically executes
-/// `import a`, so in some sense `import a` is _always_ redundant
-/// in the presence of `import a.b`.
-///
-///
-/// ## Fix safety
-///
-/// Fixes to remove unused imports are safe, except in `__init__.py` files.
-///
-/// Applying fixes to `__init__.py` files is currently in preview. The fix offered depends on the
-/// type of the unused import. Ruff will suggest a safe fix to export first-party imports with
-/// either a redundant alias or, if already present in the file, an `__all__` entry. If multiple
-/// `__all__` declarations are present, Ruff will not offer a fix. Ruff will suggest an unsafe fix
-/// to remove third-party and standard library imports -- the fix is unsafe because the module's
-/// interface changes.
-///
-/// See [this FAQ section](https://docs.astral.sh/ruff/faq/#how-does-ruff-determine-which-of-my-imports-are-first-party-third-party-etc)
-/// for more details on how Ruff
-/// determines whether an import is first or third-party.
-///
-/// ## Example
-///
-/// ```python
-/// import numpy as np  # unused import
-///
-///
-/// def area(radius):
-///     return 3.14 * radius**2
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// def area(radius):
-///     return 3.14 * radius**2
-/// ```
-///
-/// To check the availability of a module, use `importlib.util.find_spec`:
-///
-/// ```python
-/// from importlib.util import find_spec
-///
-/// if find_spec("numpy") is not None:
-///     print("numpy is installed")
-/// else:
-///     print("numpy is not installed")
-/// ```
-///
-/// ## Options
-/// - `lint.ignore-init-module-imports`
-/// - `lint.pyflakes.allowed-unused-imports`
-///
-/// ## References
-/// - [Python documentation: `import`](https://docs.python.org/3/reference/simple_stmts.html#the-import-statement)
-/// - [Python documentation: `importlib.util.find_spec`](https://docs.python.org/3/library/importlib.html#importlib.util.find_spec)
-/// - [Typing documentation: interface conventions](https://typing.python.org/en/latest/spec/distributing.html#library-interface-public-and-private-symbols)
-///
-/// [preview]: https://docs.astral.sh/ruff/preview/
+#[doc = r#"## What it does
+Checks for unused imports.
+
+## Why is this bad?
+Unused imports add a performance overhead at runtime, and risk creating
+import cycles. They also increase the cognitive load of reading the code.
+
+If an import statement is used to check for the availability or existence
+of a module, consider using `importlib.util.find_spec` instead.
+
+If an import statement is used to re-export a symbol as part of a module's
+public interface, consider using a "redundant" import alias, which
+instructs Ruff (and other tools) to respect the re-export, and avoid
+marking it as unused, as in:
+
+```python
+from module import member as member
+```
+
+Alternatively, you can use `__all__` to declare a symbol as part of the module's
+interface, as in:
+
+```python
+# __init__.py
+import some_module
+
+__all__ = ["some_module"]
+```
+
+## Preview
+When [preview] is enabled (and certain simplifying assumptions
+are met), we analyze all import statements for a given module
+when determining whether an import is used, rather than simply
+the last of these statements. This can result in both different and
+more import statements being marked as unused.
+
+For example, if a module consists of
+
+```python
+import a
+import a.b
+```
+
+then both statements are marked as unused under [preview], whereas
+only the second is marked as unused under stable behavior.
+
+As another example, if a module consists of
+
+```python
+import a.b
+import a
+
+a.b.foo()
+```
+
+then a diagnostic will be emitted for the second line under [preview],
+whereas no diagnostic is emitted under stable behavior.
+
+Note that this behavior is somewhat subjective and is designed
+to conform to the developer's intuition rather than Python's actual
+execution. To wit, the statement `import a.b` automatically executes
+`import a`, so in some sense `import a` is _always_ redundant
+in the presence of `import a.b`.
+
+
+## Fix safety
+
+Fixes to remove unused imports are safe, except in `__init__.py` files.
+
+Applying fixes to `__init__.py` files is currently in preview. The fix offered depends on the
+type of the unused import. Ruff will suggest a safe fix to export first-party imports with
+either a redundant alias or, if already present in the file, an `__all__` entry. If multiple
+`__all__` declarations are present, Ruff will not offer a fix. Ruff will suggest an unsafe fix
+to remove third-party and standard library imports -- the fix is unsafe because the module's
+interface changes.
+
+See [this FAQ section](https://docs.astral.sh/ruff/faq/#how-does-ruff-determine-which-of-my-imports-are-first-party-third-party-etc)
+for more details on how Ruff
+determines whether an import is first or third-party.
+
+## Example
+
+```python
+import numpy as np  # unused import
+
+
+def area(radius):
+    return 3.14 * radius**2
+```
+
+Use instead:
+
+```python
+def area(radius):
+    return 3.14 * radius**2
+```
+
+To check the availability of a module, use `importlib.util.find_spec`:
+
+```python
+from importlib.util import find_spec
+
+if find_spec("numpy") is not None:
+    print("numpy is installed")
+else:
+    print("numpy is not installed")
+```
+
+## Options
+- `lint.ignore-init-module-imports`
+- `lint.pyflakes.allowed-unused-imports`
+
+## References
+- [Python documentation: `import`](https://docs.python.org/3/reference/simple_stmts.html#the-import-statement)
+- [Python documentation: `importlib.util.find_spec`](https://docs.python.org/3/library/importlib.html#importlib.util.find_spec)
+- [Typing documentation: interface conventions](https://typing.python.org/en/latest/spec/distributing.html#library-interface-public-and-private-symbols)
+
+[preview]: https://docs.astral.sh/ruff/preview/"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.18", category = Category::Suspicious)]
 pub(crate) struct UnusedImport {
-    /// Qualified name of the import
+    #[doc = " Qualified name of the import"]
     name: String,
-    /// Unqualified name of the import
+    #[doc = " Unqualified name of the import"]
     module: String,
-    /// Name of the import binding
+    #[doc = " Name of the import binding"]
     binding: String,
     context: UnusedImportContext,
     multiple: bool,
@@ -239,8 +239,6 @@ impl Violation for UnusedImport {
     }
 }
 
-/// Enumeration providing three possible answers to the question:
-/// "How many `__all__` definitions are there in this file?"
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum DunderAllCount {
     Zero,
@@ -260,14 +258,11 @@ impl From<usize> for DunderAllCount {
 
 #[derive(Debug, Copy, Clone, Eq, PartialEq, is_macro::Is)]
 enum UnusedImportContext {
-    /// The unused import occurs inside an except handler
     ExceptHandler,
-    /// The unused import is a first-party import in an `__init__.py` file
     DunderInitFirstParty {
         dunder_all_count: DunderAllCount,
         submodule_import: bool,
     },
-    /// The unused import is something else
     Other,
 }
 
@@ -291,7 +286,6 @@ fn is_first_party(import: &AnyImport, checker: &Checker) -> bool {
     }
 }
 
-/// Find the `Expr` for top-level `__all__` bindings.
 fn find_dunder_all_exprs<'a>(semantic: &'a SemanticModel) -> Vec<&'a ast::Expr> {
     semantic
         .global_scope()
@@ -312,19 +306,6 @@ fn find_dunder_all_exprs<'a>(semantic: &'a SemanticModel) -> Vec<&'a ast::Expr> 
         .collect()
 }
 
-/// F401
-/// For some unused binding in an import statement...
-///
-///  __init__.py ∧ 1stpty → safe,   if one __all__, add to __all__
-///                         safe,   if no __all__, convert to redundant-alias
-///                         n/a,    if multiple __all__, offer no fix
-///  __init__.py ∧ stdlib → unsafe, remove
-///  __init__.py ∧ 3rdpty → unsafe, remove
-///
-/// ¬__init__.py ∧ 1stpty → safe,   remove
-/// ¬__init__.py ∧ stdlib → safe,   remove
-/// ¬__init__.py ∧ 3rdpty → safe,   remove
-///
 pub(crate) fn unused_import(checker: &Checker, scope: &Scope) {
     let mut unused: BTreeMap<(NodeId, Exceptions), Vec<ImportBinding>> = BTreeMap::default();
     let mut ignored: BTreeMap<(NodeId, Exceptions), Vec<ImportBinding>> = BTreeMap::default();
@@ -492,30 +473,16 @@ pub(crate) fn unused_import(checker: &Checker, scope: &Scope) {
     }
 }
 
-/// An unused import with its surrounding context.
 #[derive(Debug)]
 struct ImportBinding<'a> {
-    /// Name of the binding, which for renamed imports will differ from the qualified name.
     name: &'a str,
-    /// The qualified name of the import (e.g., `typing.List` for `from typing import List`).
     import: AnyImport<'a, 'a>,
-    /// The trimmed range of the import (e.g., `List` in `from typing import List`).
     range: TextRange,
-    /// The range of the import's parent statement.
     parent_range: Option<TextRange>,
-    /// The [`ScopeId`] of the scope in which the [`ImportBinding`] was defined.
     scope: ScopeId,
 }
 
 impl ImportBinding<'_> {
-    /// The symbol that is stored in the outer scope as a result of this import.
-    ///
-    /// For example:
-    /// - `import foo` => `foo` symbol stored in outer scope
-    /// - `import foo as bar` => `bar` symbol stored in outer scope
-    /// - `from foo import bar` => `bar` symbol stored in outer scope
-    /// - `from foo import bar as baz` => `baz` symbol stored in outer scope
-    /// - `import foo.bar` => `foo` symbol stored in outer scope
     fn symbol_stored_in_outer_scope(&self) -> &str {
         match &self.import {
             AnyImport::FromImport(_) => self.name,
@@ -538,7 +505,6 @@ impl Ranged for ImportBinding<'_> {
     }
 }
 
-/// Generate a [`Fix`] to remove unused imports from a statement.
 fn fix_by_removing_imports<'a>(
     checker: &Checker,
     node_id: NodeId,
@@ -578,8 +544,6 @@ fn fix_by_removing_imports<'a>(
     )
 }
 
-/// Generate a [`Fix`] to make bindings in a statement explicit, either by adding them to `__all__`
-/// or by changing them from `import a` to `import a as a`.
 fn fix_by_reexporting<'a>(
     checker: &Checker,
     node_id: NodeId,
@@ -615,22 +579,6 @@ fn fix_by_reexporting<'a>(
     Ok(Fix::safe_edits(head, tail).isolate(isolation))
 }
 
-/// Returns an iterator over bindings to import statements that appear unused.
-///
-/// The stable behavior is to return those bindings to imports
-/// satisfying the following properties:
-///
-/// - they are not shadowed
-/// - they are not `global`, not `nonlocal`, and not explicit exports (i.e. `import foo as foo`)
-/// - they have no references, according to the semantic model
-///
-/// Under preview, there is a more refined analysis performed
-/// in the case where all bindings shadowed by a given import
-/// binding (including the binding itself) are of a simple form:
-/// they are required to be un-aliased imports or submodule imports.
-///
-/// This alternative analysis is described in the documentation for
-/// [`unused_imports_from_binding`].
 fn unused_imports_in_scope<'a, 'b>(
     semantic: &'a SemanticModel<'b>,
     scope: &'a Scope,
@@ -666,51 +614,6 @@ fn unused_imports_in_scope<'a, 'b>(
         })
 }
 
-/// Returns a `Vec` of bindings to unused import statements that
-/// are shadowed by a given binding.
-///
-/// This is best explained by example. So suppose we have:
-///
-/// ```python
-/// import a
-/// import a.b
-/// import a.b.c
-///
-/// __all__ = ["a"]
-///
-/// a.b.foo()
-/// ```
-///
-/// As of 2025-09-25, Ruff's semantic model, upon visiting
-/// the whole module, will have a single live binding for
-/// the symbol `a` that points to the line `import a.b.c`,
-/// and the remaining two import bindings are considered shadowed
-/// by the last.
-///
-/// This function expects to receive the `id`
-/// for the live binding and will begin by collecting
-/// all bindings shadowed by the given one - i.e. all
-/// the different import statements binding the symbol `a`.
-/// We iterate over references to this
-/// module and decide (somewhat subjectively) which
-/// import statement the user "intends" to reference. To that end,
-/// to each reference we attempt to build a [`QualifiedName`]
-/// corresponding to an iterated attribute access (e.g. `a.b.foo`).
-/// We then determine the closest matching import statement to that
-/// qualified name, and mark it as used.
-///
-/// In the present example, the qualified name associated to the
-/// reference from the dunder all export is `"a"` and the qualified
-/// name associated to the reference in the last line is `"a.b.foo"`.
-/// The closest matches are `import a` and `import a.b`, respectively,
-/// leaving `import a.b.c` unused.
-///
-/// For a precise definition of "closest match" see [`best_match`]
-/// and [`rank_matches`].
-///
-/// Note: if any reference comes from something other than
-/// a `Name` or a dunder all expression, then we return just
-/// the original binding, thus reverting the stable behavior.
 fn unused_imports_from_binding<'a, 'b>(
     semantic: &'a SemanticModel<'b>,
     id: BindingId,
@@ -782,12 +685,6 @@ impl<'a, 'b> MarkedBindings<'a, 'b> {
     }
 }
 
-/// Returns `Some` [`QualifiedName`] delineating the path for the
-/// maximal [`ExprName`] or [`ExprAttribute`] containing the expression
-/// associated to the given [`NodeId`], or `None` otherwise.
-///
-/// For example, if the `expr_id` points to `a` in `a.b.c.foo()`
-/// then the qualified name would have segments [`a`, `b`, `c`, `foo`].
 fn expand_to_qualified_name_attribute<'b>(
     semantic: &SemanticModel<'b>,
     expr_id: NodeId,
@@ -840,16 +737,6 @@ fn mark_uses_of_qualified_name(marked: &mut MarkedBindings, prototype: &Qualifie
     }
 }
 
-/// Returns a pair with first component the length of the largest
-/// shared prefix between the qualified name of the import binding
-/// and the `prototype` and second component the length of the
-/// qualified name of the import binding (i.e. the number of path
-/// segments). Moreover, we regard the second component as ordered
-/// in reverse.
-///
-/// For example, if the binding corresponds to `import a.b.c`
-/// and the prototype to `a.b.foo()`, then the function returns
-/// `(2,std::cmp::Reverse(3))`.
 fn rank_matches(binding: &Binding, prototype: &QualifiedName) -> (usize, std::cmp::Reverse<usize>) {
     let Some(import) = binding.as_any_import() else {
         unreachable!()
@@ -864,10 +751,6 @@ fn rank_matches(binding: &Binding, prototype: &QualifiedName) -> (usize, std::cm
     (left, std::cmp::Reverse(qname.segments().len()))
 }
 
-/// Returns the import binding that shares the longest prefix
-/// with the `prototype` and is of minimal length amongst these.
-///
-/// See also [`rank_matches`].
 fn best_match<'a, 'b>(
     bindings: &Vec<&'a Binding<'b>>,
     prototype: &QualifiedName,

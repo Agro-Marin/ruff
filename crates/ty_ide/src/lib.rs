@@ -85,7 +85,6 @@ use ty_python_semantic::types::{Type, TypeDefinition};
 
 type FxIndexMap<K, V> = indexmap::IndexMap<K, V, FxBuildHasher>;
 
-/// Information associated with a text range.
 #[derive(Debug, Copy, Clone, Eq, PartialEq, Hash)]
 pub struct RangedValue<T> {
     pub range: FileRange,
@@ -124,24 +123,16 @@ where
     }
 }
 
-/// Target to which the editor can navigate to.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct NavigationTarget {
     file: File,
 
-    /// The range that should be focused when navigating to the target.
-    ///
-    /// This is typically not the full range of the node. For example, it's the range of the class's name in a class definition.
-    ///
-    /// The `focus_range` must be fully covered by `full_range`.
     focus_range: TextRange,
 
-    /// The range covering the entire target.
     full_range: TextRange,
 }
 
 impl NavigationTarget {
-    /// Creates a new `NavigationTarget` where the focus and full range are identical.
     fn new(file: File, range: TextRange) -> Self {
         Self {
             file,
@@ -177,21 +168,13 @@ impl From<FileRange> for NavigationTarget {
     }
 }
 
-/// Specifies the kind of reference operation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ReferenceKind {
-    /// A read reference to a symbol (e.g., using a variable's value)
     Read,
-    /// A write reference to a symbol (e.g., assigning to a variable)
     Write,
-    /// Neither a read or a write (e.g., a function or class declaration)
     Other,
 }
 
-/// Target of a reference with information about the kind of operation.
-/// Unlike `NavigationTarget`, this type is specifically designed for references
-/// and contains only a single range (not separate focus/full ranges) and
-/// includes information about whether the reference is a read or write operation.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ReferenceTarget {
     file_range: FileRange,
@@ -199,7 +182,6 @@ pub struct ReferenceTarget {
 }
 
 impl ReferenceTarget {
-    /// Creates a new `ReferenceTarget`.
     fn new(file: File, range: TextRange, kind: ReferenceKind) -> Self {
         Self {
             file_range: FileRange::new(file, range),
@@ -349,12 +331,10 @@ impl HasNavigationTargets for TypeDefinition<'_> {
     }
 }
 
-/// Get the cache-relative path where vendored paths should be written to.
 fn relative_cached_vendored_root() -> SystemPathBuf {
     SystemPathBuf::from(format!("vendored/typeshed/{}", ty_vendored::SOURCE_COMMIT))
 }
 
-/// Get the cached version of a vendored path in the cache, ensuring the file is written to disk.
 pub fn cached_vendored_path(
     db: &dyn ty_python_semantic::Db,
     path: &VendoredPath,
@@ -369,27 +349,12 @@ pub fn cached_vendored_path(
         .flatten()
 }
 
-/// Get the absolute root path of all cached vendored paths.
-///
-/// This does not ensure that this path exists (this is only used for mapping cached paths
-/// back to vendored ones, so this only matters if we've already been handed a path inside here).
 pub fn cached_vendored_root(db: &dyn ty_python_semantic::Db) -> Option<SystemPathBuf> {
     let writable = db.system().as_writable()?;
     let relative_root = relative_cached_vendored_root();
     Some(writable.cache_dir()?.join(relative_root))
 }
 
-/// Maps an absolute system path to a vendored path.
-///
-/// This is useful for normalizing file paths received from the LSP. Namely,
-/// the LSP might include a *system* file path to a vendored typeshed file.
-/// But the ty LSP really wants to represent that as a `VendoredPath` and not
-/// a `SystemPath`. Otherwise we end up with different `File` values in memory
-/// for the same file on disk.
-///
-/// Callers should provide [`cached_vendored_root`]. Whenever the system path
-/// begins with the vendored root, this routine will return a vendored file
-/// path.
 pub fn map_system_to_vendored<'a>(
     cached_vendored_root: &SystemPath,
     absolute_path: &'a SystemPath,
@@ -417,10 +382,6 @@ mod tests {
     use ty_python_core::ProgramFile;
     use ty_python_core::program::FallibleStrategy;
 
-    /// A way to create a simple single-file (named `main.py`) cursor test.
-    ///
-    /// Use cases that require multiple files with a `<CURSOR>` marker
-    /// in a file other than `main.py` can use `CursorTest::builder()`.
     pub(super) fn cursor_test(source: &str) -> CursorTest {
         CursorTest::builder().source("main.py", source).build()
     }
@@ -490,11 +451,6 @@ mod tests {
             .any(|annotation| annotation_is_vendored(db, annotation))
     }
 
-    /// The file and offset into that file where a `<CURSOR>` marker
-    /// is located.
-    ///
-    /// (Along with other information about that file, such as the
-    /// parsed AST.)
     pub(super) struct Cursor {
         pub(super) file: File,
         pub(super) offset: TextSize,
@@ -504,11 +460,8 @@ mod tests {
 
     #[derive(Default)]
     pub(super) struct CursorTestBuilder {
-        /// A list of source files, corresponding to the
-        /// file's path and its contents.
         sources: Vec<Source>,
         snapshot_filters: Vec<(String, String)>,
-        /// The python version to use.
         python_version: Option<PythonVersion>,
     }
 
@@ -604,7 +557,6 @@ mod tests {
             self
         }
 
-        /// Convert to a builder that supports site-packages (third-party dependencies).
         pub(super) fn with_site_packages(self) -> SitePackagesCursorTestBuilder {
             SitePackagesCursorTestBuilder {
                 sources: self.sources,
@@ -613,17 +565,6 @@ mod tests {
         }
     }
 
-    /// A cursor test builder that supports site-packages (third-party
-    /// dependencies).
-    ///
-    /// Use `CursorTestBuilder::builder().with_site_packages()` to
-    /// create one.
-    ///
-    /// Unlike `CursorTest`, first party source files go in `/src` and
-    /// third party sources go in `/site-packages`.
-    ///
-    /// TODO: Ideally this would be rolled into `CursorTestBuilder`
-    /// so that we don't have two of these somewhat similar helpers.
     pub(super) struct SitePackagesCursorTestBuilder {
         sources: Vec<Source>,
         site_packages_sources: Vec<Source>,
@@ -722,8 +663,6 @@ mod tests {
             self
         }
 
-        /// Add a file to site-packages (simulating a third-party dependency).
-        /// The path should be relative to site-packages root (e.g., "numpy/__init__.py").
         pub(super) fn site_packages(
             &mut self,
             path: impl Into<SystemPathBuf>,

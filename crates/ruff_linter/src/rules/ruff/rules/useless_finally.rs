@@ -12,53 +12,53 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for `finally` clauses that only contain `pass` or `...` statements
-///
-/// ## Why is this bad?
-/// An empty `finally` clause is a no-op and adds unnecessary noise.
-/// If the `try` statement has `except` or `else` clauses, the `finally`
-/// clause can simply be removed. If it's a bare `try/finally`, the entire
-/// `try` statement can be replaced with its body
-///
-/// ## Example
-/// ```python
-/// try:
-///     foo()
-/// except Exception:
-///     bar()
-/// finally:
-///     pass
-/// ```
-///
-/// Use instead:
-/// ```python
-/// try:
-///     foo()
-/// except Exception:
-///     bar()
-/// ```
-///
-/// ## Example
-/// ```python
-/// try:
-///     foo()
-/// finally:
-///     pass
-/// ```
-///
-/// Use instead:
-/// ```python
-/// foo()
-/// ```
-///
-/// ## See also
-/// - [`needless-else`][RUF047]: Removes empty `else` clauses on `try` (and
-///   other statements). Both rules can fire on the same `try` statement
-/// - [`suppressible-exception`][SIM105]: Rewrites `try/except: pass` to
-///   `contextlib.suppress()`. Won't apply while a `finally` clause is present,
-///   so RUF072 must remove it first
-/// - [`useless-try-except`][TRY203]: Flags `try/except` that only re-raises
+#[doc = r#"## What it does
+Checks for `finally` clauses that only contain `pass` or `...` statements
+
+## Why is this bad?
+An empty `finally` clause is a no-op and adds unnecessary noise.
+If the `try` statement has `except` or `else` clauses, the `finally`
+clause can simply be removed. If it's a bare `try/finally`, the entire
+`try` statement can be replaced with its body
+
+## Example
+```python
+try:
+    foo()
+except Exception:
+    bar()
+finally:
+    pass
+```
+
+Use instead:
+```python
+try:
+    foo()
+except Exception:
+    bar()
+```
+
+## Example
+```python
+try:
+    foo()
+finally:
+    pass
+```
+
+Use instead:
+```python
+foo()
+```
+
+## See also
+- [`needless-else`][RUF047]: Removes empty `else` clauses on `try` (and
+  other statements). Both rules can fire on the same `try` statement
+- [`suppressible-exception`][SIM105]: Rewrites `try/except: pass` to
+  `contextlib.suppress()`. Won't apply while a `finally` clause is present,
+  so RUF072 must remove it first
+- [`useless-try-except`][TRY203]: Flags `try/except` that only re-raises"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.15.8", category = Category::Complexity)]
 pub(crate) struct UselessFinally;
@@ -76,7 +76,6 @@ impl Violation for UselessFinally {
     }
 }
 
-/// RUF072
 pub(crate) fn useless_finally(checker: &Checker, try_stmt: &StmtTry) {
     let finalbody = &try_stmt.finalbody;
 
@@ -158,8 +157,6 @@ pub(crate) fn useless_finally(checker: &Checker, try_stmt: &StmtTry) {
     }
 }
 
-/// Returns the end offset of the clause preceding `finally` and the last
-/// statement in that clause's body (used for comment indentation checks)
 fn preceding_clause_info(try_stmt: &StmtTry) -> (TextSize, Option<&Stmt>) {
     if let Some(last) = try_stmt.orelse.last() {
         return (last.end(), Some(last));
@@ -197,7 +194,6 @@ fn finally_contains_comments(
         || finally_has_trailing_comment(finalbody_stmt, finally_full_end, checker)
 }
 
-/// Returns `true` if the `finally` clause header has a leading own-line comment
 fn finally_has_preceding_comment(
     preceding_stmt: &Stmt,
     preceding_end: TextSize,
@@ -230,7 +226,6 @@ fn finally_has_preceding_comment(
     false
 }
 
-/// Returns `true` if the `finally` branch has a trailing own-line comment
 fn finally_has_trailing_comment(
     last_finally_stmt: &Stmt,
     finally_full_end: TextSize,

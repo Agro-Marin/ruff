@@ -14,39 +14,39 @@ use crate::Violation;
 use crate::checkers::ast::{Checker, DiagnosticGuard};
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for dictionary iterations that extract the dictionary value
-/// via explicit indexing, instead of using `.items()`.
-///
-/// ## Why is this bad?
-/// Iterating over a dictionary with `.items()` is semantically clearer
-/// and more efficient than extracting the value with the key.
-///
-/// ## Example
-/// ```python
-/// ORCHESTRA = {
-///     "violin": "strings",
-///     "oboe": "woodwind",
-///     "tuba": "brass",
-///     "gong": "percussion",
-/// }
-///
-/// for instrument in ORCHESTRA:
-///     print(f"{instrument}: {ORCHESTRA[instrument]}")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// ORCHESTRA = {
-///     "violin": "strings",
-///     "oboe": "woodwind",
-///     "tuba": "brass",
-///     "gong": "percussion",
-/// }
-///
-/// for instrument, section in ORCHESTRA.items():
-///     print(f"{instrument}: {section}")
-/// ```
+#[doc = r#"## What it does
+Checks for dictionary iterations that extract the dictionary value
+via explicit indexing, instead of using `.items()`.
+
+## Why is this bad?
+Iterating over a dictionary with `.items()` is semantically clearer
+and more efficient than extracting the value with the key.
+
+## Example
+```python
+ORCHESTRA = {
+    "violin": "strings",
+    "oboe": "woodwind",
+    "tuba": "brass",
+    "gong": "percussion",
+}
+
+for instrument in ORCHESTRA:
+    print(f"{instrument}: {ORCHESTRA[instrument]}")
+```
+
+Use instead:
+```python
+ORCHESTRA = {
+    "violin": "strings",
+    "oboe": "woodwind",
+    "tuba": "brass",
+    "gong": "percussion",
+}
+
+for instrument, section in ORCHESTRA.items():
+    print(f"{instrument}: {section}")
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.8.0", category = Category::Complexity)]
 pub(crate) struct DictIndexMissingItems<'a> {
@@ -66,7 +66,6 @@ impl Violation for DictIndexMissingItems<'_> {
     }
 }
 
-/// PLC0206
 pub(crate) fn dict_index_missing_items(checker: &Checker, stmt_for: &StmtFor) {
     let StmtFor { iter, body, .. } = stmt_for;
 
@@ -86,19 +85,11 @@ pub(crate) fn dict_index_missing_items(checker: &Checker, stmt_for: &StmtFor) {
     SubscriptVisitor::new(stmt_for, dict_name, checker).visit_body(body);
 }
 
-/// A visitor to detect subscript operations on a target dictionary.
 struct SubscriptVisitor<'a, 'b> {
-    /// The target of the for loop (e.g., `key` in `for key in obj:`).
     target: &'a Expr,
-    /// The name of the iterated object (e.g., `obj` in `for key in obj:`).
     dict_name: &'a ast::ExprName,
-    /// The range to use for the primary diagnostic.
     range: TextRange,
-    /// The [`Checker`] used to emit diagnostics.
     checker: &'a Checker<'b>,
-    /// The [`DiagnosticGuard`] used to attach additional annotations for each subscript.
-    ///
-    /// The guard is initially `None` and then set to `Some` when the first subscript is found.
     guard: Option<DiagnosticGuard<'a, 'b>>,
 }
 
@@ -160,7 +151,6 @@ impl<'a> Visitor<'a> for SubscriptVisitor<'a, '_> {
     }
 }
 
-/// Extracts the name of the dictionary from the expression.
 fn extract_dict_name(expr: &Expr) -> Option<&ast::ExprName> {
     if let Some(name_expr) = expr.as_name_expr() {
         return Some(name_expr);
@@ -187,7 +177,6 @@ fn extract_dict_name(expr: &Expr) -> Option<&ast::ExprName> {
     None
 }
 
-/// Returns `true` if the binding is a dictionary, inferred from the type.
 fn is_inferred_dict(name: &ast::ExprName, semantic: &SemanticModel) -> bool {
     semantic
         .only_binding(name)

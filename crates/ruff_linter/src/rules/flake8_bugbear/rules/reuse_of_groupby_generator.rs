@@ -8,32 +8,32 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for multiple usage of the generator returned from
-/// `itertools.groupby()`.
-///
-/// ## Why is this bad?
-/// Using the generator more than once will do nothing on the second usage.
-/// If that data is needed later, it should be stored as a list.
-///
-/// ## Example:
-/// ```python
-/// import itertools
-///
-/// for name, group in itertools.groupby(data):
-///     for _ in range(5):
-///         do_something_with_the_group(group)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import itertools
-///
-/// for name, group in itertools.groupby(data):
-///     values = list(group)
-///     for _ in range(5):
-///         do_something_with_the_group(values)
-/// ```
+#[doc = r#"## What it does
+Checks for multiple usage of the generator returned from
+`itertools.groupby()`.
+
+## Why is this bad?
+Using the generator more than once will do nothing on the second usage.
+If that data is needed later, it should be stored as a list.
+
+## Example:
+```python
+import itertools
+
+for name, group in itertools.groupby(data):
+    for _ in range(5):
+        do_something_with_the_group(group)
+```
+
+Use instead:
+```python
+import itertools
+
+for name, group in itertools.groupby(data):
+    values = list(group)
+    for _ in range(5):
+        do_something_with_the_group(values)
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.260", category = Category::Suspicious)]
 pub(crate) struct ReuseOfGroupbyGenerator;
@@ -47,29 +47,12 @@ impl Violation for ReuseOfGroupbyGenerator {
     }
 }
 
-/// A [`Visitor`] that collects all the usage of `group_name` in the body of
-/// a `for` loop.
 struct GroupNameFinder<'a> {
-    /// Variable name for the group.
     group_name: &'a str,
-    /// Number of times the `group_name` variable was seen during the visit.
     usage_count: u32,
-    /// A flag indicating that the visitor is inside a nested `for` or `while`
-    /// loop or inside a `dict`, `list` or `set` comprehension.
     nested: bool,
-    /// A flag indicating that the `group_name` variable has been overridden
-    /// during the visit.
     overridden: bool,
-    /// A stack of counters where each counter is itself a list of usage count.
-    /// This is used specifically for mutually exclusive statements such as an
-    /// `if` or `match`.
-    ///
-    /// The stack element represents an entire `if` or `match` statement while
-    /// the number inside the element represents the usage count for one of
-    /// the branches of the statement. The order of the count corresponds the
-    /// branch order.
     counter_stack: Vec<Vec<u32>>,
-    /// A list of reused expressions.
     exprs: Vec<&'a Expr>,
 }
 
@@ -93,10 +76,6 @@ impl<'a> GroupNameFinder<'a> {
         }
     }
 
-    /// Increment the usage count for the group name by the given value.
-    /// If we're in one of the branches of a mutually exclusive statement,
-    /// then increment the count for that branch. Otherwise, increment the
-    /// global count.
     fn increment_usage_count(&mut self, value: u32) {
         if let Some(last) = self.counter_stack.last_mut() {
             *last.last_mut().unwrap() += value;
@@ -105,8 +84,6 @@ impl<'a> GroupNameFinder<'a> {
         }
     }
 
-    /// Reset the usage count for the group name by the given value.
-    /// This function is called when there is a `continue`, `break`, or `return` statement.
     fn reset_usage_count(&mut self) {
         if let Some(last) = self.counter_stack.last_mut() {
             *last.last_mut().unwrap() = 0;
@@ -305,7 +282,6 @@ impl<'a> Visitor<'a> for GroupNameFinder<'a> {
     }
 }
 
-/// B031
 pub(crate) fn reuse_of_groupby_generator(
     checker: &Checker,
     target: &Expr,

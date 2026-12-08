@@ -1,4 +1,4 @@
-/// Enumeration of the Python versions accepted by the ty CLI.
+#[doc = " Enumeration of the Python versions accepted by the ty CLI."]
 #[derive(Copy, Clone, Hash, Debug, PartialEq, Eq, PartialOrd, Ord, clap::ValueEnum)]
 pub(crate) enum PythonVersion {
     #[value(name = "3.7")]

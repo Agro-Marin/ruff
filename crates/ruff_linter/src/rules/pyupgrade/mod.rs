@@ -1,4 +1,3 @@
-//! Rules from [pyupgrade](https://pypi.org/project/pyupgrade/).
 pub(crate) mod fixes;
 mod helpers;
 pub(crate) mod rules;
@@ -142,7 +141,6 @@ mod tests {
         Ok(())
     }
 
-    /// Test that enabling preview switches from `FA100` to the rule when `future-annotations` is on.
     #[test_case(Rule::NonPEP585Annotation, Path::new("UP006_4.py"))]
     #[test_case(Rule::NonPEP604AnnotationUnion, Path::new("UP007_2.py"))]
     #[test_case(Rule::NonPEP604AnnotationOptional, Path::new("UP045_2.py"))]
@@ -173,8 +171,6 @@ mod tests {
         Ok(())
     }
 
-    /// Test that `FA100` fires when added alongside the rule in preview on 3.8 with
-    /// `future-annotations` disabled.
     #[test_case(Rule::NonPEP585Annotation, Path::new("UP006_4.py"))]
     #[test_case(Rule::NonPEP604AnnotationUnion, Path::new("UP007_2.py"))]
     #[test_case(Rule::NonPEP604AnnotationOptional, Path::new("UP045_2.py"))]
@@ -206,8 +202,6 @@ mod tests {
         Ok(())
     }
 
-    /// On 3.10, the `__future__` import is unnecessary from either the `future-annotations` setting
-    /// or from FA100.
     #[test_case(Rule::NonPEP585Annotation, Path::new("UP006_4.py"))]
     #[test_case(Rule::NonPEP604AnnotationUnion, Path::new("UP007_2.py"))]
     #[test_case(Rule::NonPEP604AnnotationOptional, Path::new("UP045_2.py"))]

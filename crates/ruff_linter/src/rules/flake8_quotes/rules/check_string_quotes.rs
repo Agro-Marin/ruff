@@ -10,33 +10,33 @@ use crate::{AlwaysFixableViolation, Edit, Fix, FixAvailability, Violation};
 
 use crate::rules::flake8_quotes::settings::Quote;
 
-/// ## What it does
-/// Checks for inline strings that use single quotes or double quotes,
-/// depending on the value of the [`lint.flake8-quotes.inline-quotes`] option.
-///
-/// ## Why is this bad?
-/// Consistency is good. Use either single or double quotes for inline
-/// strings, but be consistent.
-///
-/// ## Example
-/// ```python
-/// foo = 'bar'
-/// ```
-///
-/// Assuming `inline-quotes` is set to `double`, use instead:
-/// ```python
-/// foo = "bar"
-/// ```
-///
-/// ## Options
-/// - `lint.flake8-quotes.inline-quotes`
-///
-/// ## Formatter compatibility
-/// We recommend against using this rule alongside the [formatter]. The
-/// formatter enforces consistent quotes for inline strings, making the rule
-/// redundant.
-///
-/// [formatter]: https://docs.astral.sh/ruff/formatter
+#[doc = r#"## What it does
+Checks for inline strings that use single quotes or double quotes,
+depending on the value of the [`lint.flake8-quotes.inline-quotes`] option.
+
+## Why is this bad?
+Consistency is good. Use either single or double quotes for inline
+strings, but be consistent.
+
+## Example
+```python
+foo = 'bar'
+```
+
+Assuming `inline-quotes` is set to `double`, use instead:
+```python
+foo = "bar"
+```
+
+## Options
+- `lint.flake8-quotes.inline-quotes`
+
+## Formatter compatibility
+We recommend against using this rule alongside the [formatter]. The
+formatter enforces consistent quotes for inline strings, making the rule
+redundant.
+
+[formatter]: https://docs.astral.sh/ruff/formatter"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.88", category = Category::Formatting)]
 pub(crate) struct BadQuotesInlineString {
@@ -63,38 +63,38 @@ impl Violation for BadQuotesInlineString {
     }
 }
 
-/// ## What it does
-/// Checks for multiline strings that use single quotes or double quotes,
-/// depending on the value of the [`lint.flake8-quotes.multiline-quotes`]
-/// setting.
-///
-/// ## Why is this bad?
-/// Consistency is good. Use either single or double quotes for multiline
-/// strings, but be consistent.
-///
-/// ## Example
-/// ```python
-/// foo = '''
-/// bar
-/// '''
-/// ```
-///
-/// Assuming `multiline-quotes` is set to `double`, use instead:
-/// ```python
-/// foo = """
-/// bar
-/// """
-/// ```
-///
-/// ## Options
-/// - `lint.flake8-quotes.multiline-quotes`
-///
-/// ## Formatter compatibility
-/// We recommend against using this rule alongside the [formatter]. The
-/// formatter enforces double quotes for multiline strings, making the rule
-/// redundant.
-///
-/// [formatter]: https://docs.astral.sh/ruff/formatter
+#[doc = r#"## What it does
+Checks for multiline strings that use single quotes or double quotes,
+depending on the value of the [`lint.flake8-quotes.multiline-quotes`]
+setting.
+
+## Why is this bad?
+Consistency is good. Use either single or double quotes for multiline
+strings, but be consistent.
+
+## Example
+```python
+foo = '''
+bar
+'''
+```
+
+Assuming `multiline-quotes` is set to `double`, use instead:
+```python
+foo = """
+bar
+"""
+```
+
+## Options
+- `lint.flake8-quotes.multiline-quotes`
+
+## Formatter compatibility
+We recommend against using this rule alongside the [formatter]. The
+formatter enforces double quotes for multiline strings, making the rule
+redundant.
+
+[formatter]: https://docs.astral.sh/ruff/formatter"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.88", category = Category::Formatting)]
 pub(crate) struct BadQuotesMultilineString {
@@ -120,37 +120,37 @@ impl AlwaysFixableViolation for BadQuotesMultilineString {
     }
 }
 
-/// ## What it does
-/// Checks for docstrings that use single quotes or double quotes, depending
-/// on the value of the [`lint.flake8-quotes.docstring-quotes`] setting.
-///
-/// ## Why is this bad?
-/// Consistency is good. Use either single or double quotes for docstring
-/// strings, but be consistent.
-///
-/// ## Example
-/// ```python
-/// '''
-/// bar
-/// '''
-/// ```
-///
-/// Assuming `docstring-quotes` is set to `double`, use instead:
-/// ```python
-/// """
-/// bar
-/// """
-/// ```
-///
-/// ## Options
-/// - `lint.flake8-quotes.docstring-quotes`
-///
-/// ## Formatter compatibility
-/// We recommend against using this rule alongside the [formatter]. The
-/// formatter enforces double quotes for docstrings, making the rule
-/// redundant.
-///
-/// [formatter]: https://docs.astral.sh/ruff/formatter
+#[doc = r#"## What it does
+Checks for docstrings that use single quotes or double quotes, depending
+on the value of the [`lint.flake8-quotes.docstring-quotes`] setting.
+
+## Why is this bad?
+Consistency is good. Use either single or double quotes for docstring
+strings, but be consistent.
+
+## Example
+```python
+'''
+bar
+'''
+```
+
+Assuming `docstring-quotes` is set to `double`, use instead:
+```python
+"""
+bar
+"""
+```
+
+## Options
+- `lint.flake8-quotes.docstring-quotes`
+
+## Formatter compatibility
+We recommend against using this rule alongside the [formatter]. The
+formatter enforces double quotes for docstrings, making the rule
+redundant.
+
+[formatter]: https://docs.astral.sh/ruff/formatter"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.88", category = Category::Formatting)]
 pub(crate) struct BadQuotesDocstring {
@@ -237,21 +237,18 @@ impl<'a> From<&'a str> for Trivia<'a> {
     }
 }
 
-/// Returns `true` if the [`TextRange`] is preceded by two consecutive quotes.
 fn text_starts_at_consecutive_quote(locator: &Locator, range: TextRange, quote: Quote) -> bool {
     let mut previous_two_chars = locator.up_to(range.start()).chars().rev();
     previous_two_chars.next() == Some(good_docstring(quote))
         && previous_two_chars.next() == Some(good_docstring(quote))
 }
 
-/// Returns `true` if the [`TextRange`] ends at a quote character.
 fn text_ends_at_quote(locator: &Locator, range: TextRange, quote: Quote) -> bool {
     locator
         .after(range.end())
         .starts_with(good_docstring(quote))
 }
 
-/// Q002
 fn docstring(checker: &Checker, range: TextRange) {
     let quotes_settings = &checker.settings().flake8_quotes;
     let locator = checker.locator();
@@ -300,7 +297,6 @@ fn docstring(checker: &Checker, range: TextRange) {
     )));
 }
 
-/// Q000, Q001
 fn strings(checker: &Checker, sequence: &[TextRange]) {
     let quotes_settings = &checker.settings().flake8_quotes;
     let locator = checker.locator();
@@ -420,7 +416,6 @@ fn strings(checker: &Checker, sequence: &[TextRange]) {
     }
 }
 
-/// Generate `flake8-quote` diagnostics from a token stream.
 pub(crate) fn check_string_quotes(checker: &Checker, string_like: StringLike) {
     if checker.semantic().in_string_type_definition() {
         return;

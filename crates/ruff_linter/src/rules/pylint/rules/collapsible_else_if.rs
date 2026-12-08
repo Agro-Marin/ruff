@@ -15,42 +15,42 @@ use crate::codes::Category;
 use crate::fix::edits::adjust_indentation;
 use crate::{Applicability, Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for `else` blocks that consist of a single `if` statement.
-///
-/// ## Why is this bad?
-/// If an `else` block contains a single `if` statement, it can be collapsed
-/// into an `elif`, thus reducing the indentation level.
-///
-/// ## Example
-/// ```python
-/// def check_sign(value: int) -> None:
-///     if value > 0:
-///         print("Number is positive.")
-///     else:
-///         if value < 0:
-///             print("Number is negative.")
-///         else:
-///             print("Number is zero.")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def check_sign(value: int) -> None:
-///     if value > 0:
-///         print("Number is positive.")
-///     elif value < 0:
-///         print("Number is negative.")
-///     else:
-///         print("Number is zero.")
-/// ```
-///
-/// ## Fix safety
-/// This fix is marked unsafe if the `else` line has a trailing comment (e.g., `else:  # comment`),
-/// since the fix deletes the comment.
-///
-/// ## References
-/// - [Python documentation: `if` Statements](https://docs.python.org/3/tutorial/controlflow.html#if-statements)
+#[doc = r#"## What it does
+Checks for `else` blocks that consist of a single `if` statement.
+
+## Why is this bad?
+If an `else` block contains a single `if` statement, it can be collapsed
+into an `elif`, thus reducing the indentation level.
+
+## Example
+```python
+def check_sign(value: int) -> None:
+    if value > 0:
+        print("Number is positive.")
+    else:
+        if value < 0:
+            print("Number is negative.")
+        else:
+            print("Number is zero.")
+```
+
+Use instead:
+```python
+def check_sign(value: int) -> None:
+    if value > 0:
+        print("Number is positive.")
+    elif value < 0:
+        print("Number is negative.")
+    else:
+        print("Number is zero.")
+```
+
+## Fix safety
+This fix is marked unsafe if the `else` line has a trailing comment (e.g., `else:  # comment`),
+since the fix deletes the comment.
+
+## References
+- [Python documentation: `if` Statements](https://docs.python.org/3/tutorial/controlflow.html#if-statements)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.253", category = Category::Pedantic)]
 pub(crate) struct CollapsibleElseIf;
@@ -68,7 +68,6 @@ impl Violation for CollapsibleElseIf {
     }
 }
 
-/// PLR5501
 pub(crate) fn collapsible_else_if(checker: &Checker, stmt: &Stmt) {
     let Stmt::If(ast::StmtIf {
         elif_else_clauses, ..
@@ -105,7 +104,6 @@ pub(crate) fn collapsible_else_if(checker: &Checker, stmt: &Stmt) {
     });
 }
 
-/// Generate [`Fix`] to convert an `else` block to an `elif` block.
 fn convert_to_elif(
     first: &Stmt,
     else_clause: &ElifElseClause,

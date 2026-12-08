@@ -8,37 +8,37 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for uses of `debug=True` in Flask.
-///
-/// ## Why is this bad?
-/// Enabling debug mode shows an interactive debugger in the browser if an
-/// error occurs, and allows running arbitrary Python code from the browser.
-/// This could leak sensitive information, or allow an attacker to run
-/// arbitrary code.
-///
-/// ## Example
-/// ```python
-/// from flask import Flask
-///
-/// app = Flask()
-///
-/// app.run(debug=True)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import os
-///
-/// from flask import Flask
-///
-/// app = Flask()
-///
-/// app.run(debug=os.environ["ENV"] == "dev")
-/// ```
-///
-/// ## References
-/// - [Flask documentation: Debug Mode](https://flask.palletsprojects.com/en/latest/quickstart/#debug-mode)
+#[doc = r#"## What it does
+Checks for uses of `debug=True` in Flask.
+
+## Why is this bad?
+Enabling debug mode shows an interactive debugger in the browser if an
+error occurs, and allows running arbitrary Python code from the browser.
+This could leak sensitive information, or allow an attacker to run
+arbitrary code.
+
+## Example
+```python
+from flask import Flask
+
+app = Flask()
+
+app.run(debug=True)
+```
+
+Use instead:
+```python
+import os
+
+from flask import Flask
+
+app = Flask()
+
+app.run(debug=os.environ["ENV"] == "dev")
+```
+
+## References
+- [Flask documentation: Debug Mode](https://flask.palletsprojects.com/en/latest/quickstart/#debug-mode)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.2.0", category = Category::Security)]
 pub(crate) struct FlaskDebugTrue;
@@ -50,7 +50,6 @@ impl Violation for FlaskDebugTrue {
     }
 }
 
-/// S201
 pub(crate) fn flask_debug_true(checker: &Checker, call: &ExprCall) {
     let Expr::Attribute(ExprAttribute { attr, value, .. }) = call.func.as_ref() else {
         return;

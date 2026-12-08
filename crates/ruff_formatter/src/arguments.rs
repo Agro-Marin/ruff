@@ -1,7 +1,6 @@
 use super::{Buffer, Format, Formatter};
 use crate::FormatResult;
 
-/// A convenience wrapper for representing a formattable argument.
 pub struct Argument<'fmt, Context> {
     value: &'fmt dyn Format<Context>,
 }
@@ -14,14 +13,12 @@ impl<Context> Clone for Argument<'_, Context> {
 impl<Context> Copy for Argument<'_, Context> {}
 
 impl<'fmt, Context> Argument<'fmt, Context> {
-    /// Called by the [ruff_formatter::format_args] macro.
     #[doc(hidden)]
     #[inline]
     pub const fn new<F: Format<Context>>(value: &'fmt F) -> Self {
         Self { value }
     }
 
-    /// Formats the value stored by this argument using the given formatter.
     #[inline]
     #[allow(clippy::trivially_copy_pass_by_ref)]
     pub(super) fn format(&self, f: &mut Formatter<Context>) -> FormatResult<()> {
@@ -29,26 +26,26 @@ impl<'fmt, Context> Argument<'fmt, Context> {
     }
 }
 
-/// Sequence of objects that should be formatted in the specified order.
-///
-/// The [`format_args!`] macro will safely create an instance of this structure.
-///
-/// You can use the `Arguments<a>` that [`format_args!`] return in `Format` context as seen below.
-/// It will call the `format` function for each of its objects.
-///
-/// ```rust
-/// use ruff_formatter::prelude::*;
-/// use ruff_formatter::{format, format_args};
-///
-/// # fn main() -> FormatResult<()> {
-/// let formatted = format!(SimpleFormatContext::default(), [
-///     format_args!(token("a"), space(), token("b"))
-/// ])?;
-///
-/// assert_eq!("a b", formatted.print()?.as_code());
-/// # Ok(())
-/// # }
-/// ```
+#[doc = " Sequence of objects that should be formatted in the specified order."]
+#[doc = ""]
+#[doc = " The [`format_args!`] macro will safely create an instance of this structure."]
+#[doc = ""]
+#[doc = " You can use the `Arguments<a>` that [`format_args!`] return in `Format` context as seen below."]
+#[doc = " It will call the `format` function for each of its objects."]
+#[doc = ""]
+#[doc = " ```rust"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = " use ruff_formatter::{format, format_args};"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let formatted = format!(SimpleFormatContext::default(), ["]
+#[doc = "     format_args!(token(\"a\"), space(), token(\"b\"))"]
+#[doc = " ])?;"]
+#[doc = ""]
+#[doc = " assert_eq!(\"a b\", formatted.print()?.as_code());"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
 pub struct Arguments<'fmt, Context>(pub &'fmt [Argument<'fmt, Context>]);
 
 impl<'fmt, Context> Arguments<'fmt, Context> {
@@ -58,7 +55,6 @@ impl<'fmt, Context> Arguments<'fmt, Context> {
         Self(arguments)
     }
 
-    /// Returns the arguments
     #[inline]
     #[allow(clippy::trivially_copy_pass_by_ref)]
     pub(super) fn items(&self) -> &'fmt [Argument<'fmt, Context>] {

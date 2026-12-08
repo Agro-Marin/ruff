@@ -15,7 +15,6 @@ use crate::types::{
 };
 use ty_python_core::definition::Definition;
 
-/// A type that represents `type[C]`, i.e. the class object `C` and class objects that are subclasses of `C`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 pub struct SubclassOfType<'db> {
     subclass_of: SubclassOfInner<'db>,
@@ -30,17 +29,6 @@ pub(super) fn walk_subclass_of_type<'db, V: super::visitor::TypeVisitor<'db> + ?
 }
 
 impl<'db> SubclassOfType<'db> {
-    /// Construct a new [`Type`] instance representing a given class object (or a given dynamic type)
-    /// and all possible subclasses of that class object/dynamic type.
-    ///
-    /// This method does not always return a [`Type::SubclassOf`] variant.
-    /// If the class object is known to be a final class,
-    /// this method will return a [`Type::ClassLiteral`] variant; this is a more precise type.
-    /// If the class object is `builtins.object`, `Type::NominalInstance(<builtins.type>)`
-    /// will be returned; this is no more precise, but it is exactly equivalent to `type[object]`.
-    ///
-    /// The eager normalization here means that we do not need to worry elsewhere about distinguishing
-    /// between `@final` classes and other classes when dealing with [`Type::SubclassOf`] variants.
     pub(crate) fn from(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -63,14 +51,12 @@ impl<'db> SubclassOfType<'db> {
         }
     }
 
-    /// Construct the meta-type of a class-backed protocol.
     pub(super) const fn from_protocol(protocol: ProtocolInstanceType<'db>) -> Type<'db> {
         Type::SubclassOf(Self {
             subclass_of: SubclassOfInner::Protocol(protocol),
         })
     }
 
-    /// Given the class object `T`, returns a [`Type`] instance representing `type[T]`.
     pub(crate) fn try_from_type(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -92,8 +78,6 @@ impl<'db> SubclassOfType<'db> {
         Some(Self::from(db, env, subclass_of))
     }
 
-    /// Given an instance of the class or type variable `T`, returns a [`Type`] instance representing `type[T]`.
-    /// Returns the unsupported component if conversion fails, including inside unions and intersections.
     pub(crate) fn try_from_instance(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -123,14 +107,12 @@ impl<'db> SubclassOfType<'db> {
         }
     }
 
-    /// Return a [`Type`] instance representing the type `type[Unknown]`.
     pub(crate) const fn subclass_of_unknown() -> Type<'db> {
         Type::SubclassOf(SubclassOfType {
             subclass_of: SubclassOfInner::unknown(),
         })
     }
 
-    /// Return a [`Type`] instance representing the type `type[Any]`.
     #[cfg(test)]
     pub(crate) const fn subclass_of_any() -> Type<'db> {
         Type::SubclassOf(SubclassOfType {
@@ -138,17 +120,14 @@ impl<'db> SubclassOfType<'db> {
         })
     }
 
-    /// Return a [`Type`] instance representing the type `type[object]`.
     fn subclass_of_object(db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Type<'db> {
         KnownClass::Type.to_instance(db, env)
     }
 
-    /// Return the inner [`SubclassOfInner`] value wrapped by this `SubclassOfType`.
     pub(crate) const fn subclass_of(self) -> SubclassOfInner<'db> {
         self.subclass_of
     }
 
-    /// Returns the effective write requirement exposed by `type[Protocol]` attribute lookup.
     pub(super) fn meta_write_requirement(
         self,
         db: &'db dyn Db,
@@ -181,9 +160,6 @@ impl<'db> SubclassOfType<'db> {
         self.subclass_of.into_type_var()
     }
 
-    /// Return the exact class-object type of this `type[T]` `TypeVar`'s upper bound, if it has one.
-    ///
-    /// This can only succeed when the upper bound normalizes to a final class.
     pub(crate) fn exact_typevar_upper_bound(
         self,
         db: &'db dyn Db,
@@ -317,7 +293,6 @@ impl<'db> SubclassOfType<'db> {
         }
     }
 
-    /// Return a type representing "the set of all instances of the metaclass of this type".
     pub(crate) fn to_metaclass_instance(
         self,
         db: &'db dyn Db,
@@ -326,12 +301,6 @@ impl<'db> SubclassOfType<'db> {
         metaclass_instance_type(db, env, self.to_meta_type(db, env))
     }
 
-    /// Compute the metatype of this `type[T]`.
-    ///
-    /// For a concrete class `C`, this returns `type[M]`, where `M` is its guaranteed metaclass,
-    /// excluding the lookup-only typeshed fallback.
-    /// For `type[T]` where `T` is a `TypeVar`, this computes the metatype based on the
-    /// `TypeVar`'s bounds or constraints.
     fn to_meta_type(self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Type<'db> {
         Type::SubclassOf(self).to_meta_type(db, env)
     }
@@ -394,7 +363,6 @@ impl<'db> VarianceInferable<'db> for SubclassOfType<'db> {
 }
 
 impl<'c, 'db> TypeRelationChecker<'_, 'c, 'db> {
-    /// Return `true` if `source` has a certain relation to `other`.
     pub(crate) fn check_subclassof_pair(
         &self,
         db: &'db dyn Db,
@@ -445,9 +413,6 @@ impl<'c, 'db> TypeRelationChecker<'_, 'c, 'db> {
 }
 
 impl<'c, 'db> DisjointnessChecker<'_, 'c, 'db> {
-    /// Return` true` if `left` is a disjoint type from `right`.
-    ///
-    /// See [`Type::is_disjoint_from`] for more details.
     pub(super) fn check_subclassof_pair(
         &self,
         db: &'db dyn Db,
@@ -480,22 +445,6 @@ impl<'c, 'db> DisjointnessChecker<'_, 'c, 'db> {
     }
 }
 
-/// An enumeration of the different kinds of `type[]` types that a [`SubclassOfType`] can represent:
-///
-/// 1. A "subclass of a class": `type[C]` for any class object `C`
-/// 2. A "subclass of a dynamic type": `type[Any]`, `type[Unknown]` and `type[@Todo]`
-/// 3. A protocol meta-type: `type[P]` for a class-backed protocol `P`
-/// 4. A "subclass of a type variable": `type[T]` for any type variable `T`
-///
-/// In the long term, we may want to implement <https://github.com/astral-sh/ruff/issues/15381>.
-/// Doing this would allow us to get rid of this enum,
-/// since `type[Any]` would be represented as `type & Any`
-/// rather than using the [`Type::SubclassOf`] variant at all;
-/// [`SubclassOfType`] would then be a simple wrapper around [`ClassType`].
-///
-/// Note that this enum is similar to the [`super::ClassBase`] enum, but does not include the
-/// `ClassBase::Protocol` and `ClassBase::Generic` special-form variants (`type[Protocol]` and
-/// `type[Generic]` are not valid types).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) enum SubclassOfInner<'db> {
     Class(ClassType<'db>),
@@ -571,22 +520,6 @@ impl<'db> SubclassOfInner<'db> {
         })
     }
 
-    /// Converts `type[T]` with a type variable `T` into a type variable whose bound or
-    /// constraints describe the runtime classes of `T`'s possible inhabitants.
-    ///
-    /// For ordinary nominal bounds, this looks like transposing `type[T]` into
-    /// `T: type[...]`. The conversion intentionally goes through [`Type::to_meta_type`],
-    /// though, so bounds such as function-like callables and custom metaclasses keep the
-    /// richer meta-type that callers need instead of collapsing to `type[Unknown]`.
-    ///
-    /// In particular:
-    /// - If `T` has an upper bound of `T: Bound`, this returns `T` with the meta-type of
-    ///   `Bound` as its upper bound.
-    /// - If `T` has constraints `T: (A, B)`, this returns `T` constrained by the meta-types
-    ///   of `A` and `B`.
-    /// - Otherwise, for an unbounded type variable, this returns `type[object]`.
-    ///
-    /// If this is type of a concrete type `C`, returns the type unchanged.
     pub(crate) fn with_transposed_type_var(
         self,
         db: &'db dyn Db,

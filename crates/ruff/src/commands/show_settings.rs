@@ -8,7 +8,6 @@ use ruff_workspace::resolver::{ResolvedFile, RootSettings, project_files_in_path
 
 use crate::args::ConfigArguments;
 
-/// Print the user-facing configuration settings.
 pub(crate) fn show_settings(
     files: &[PathBuf],
     root_settings: &RootSettings,

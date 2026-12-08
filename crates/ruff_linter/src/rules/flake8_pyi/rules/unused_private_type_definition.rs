@@ -9,27 +9,27 @@ use crate::codes::Category;
 use crate::fix;
 use crate::{Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for the presence of unused private `TypeVar`, `ParamSpec` or
-/// `TypeVarTuple` declarations.
-///
-/// ## Why is this bad?
-/// A private `TypeVar` that is defined but not used is likely a mistake. It
-/// should either be used, made public, or removed to avoid confusion. A type
-/// variable is considered "private" if its name starts with an underscore.
-///
-/// ## Example
-/// ```pyi
-/// import typing
-/// import typing_extensions
-///
-/// _T = typing.TypeVar("_T")
-/// _Ts = typing_extensions.TypeVarTuple("_Ts")
-/// ```
-///
-/// ## Fix safety
-/// The fix is always marked as unsafe, as it would break your code if the type
-/// variable is imported by another module.
+#[doc = r#"## What it does
+Checks for the presence of unused private `TypeVar`, `ParamSpec` or
+`TypeVarTuple` declarations.
+
+## Why is this bad?
+A private `TypeVar` that is defined but not used is likely a mistake. It
+should either be used, made public, or removed to avoid confusion. A type
+variable is considered "private" if its name starts with an underscore.
+
+## Example
+```pyi
+import typing
+import typing_extensions
+
+_T = typing.TypeVar("_T")
+_Ts = typing_extensions.TypeVarTuple("_Ts")
+```
+
+## Fix safety
+The fix is always marked as unsafe, as it would break your code if the type
+variable is imported by another module."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.281", category = Category::Suspicious)]
 pub(crate) struct UnusedPrivateTypeVar {
@@ -60,33 +60,33 @@ impl Violation for UnusedPrivateTypeVar {
     }
 }
 
-/// ## What it does
-/// Checks for the presence of unused private `typing.Protocol` definitions.
-///
-/// ## Why is this bad?
-/// A private `typing.Protocol` that is defined but not used is likely a
-/// mistake. It should either be used, made public, or removed to avoid
-/// confusion.
-///
-/// ## Example
-///
-/// ```pyi
-/// import typing
-///
-/// class _PrivateProtocol(typing.Protocol):
-///     foo: int
-/// ```
-///
-/// Use instead:
-///
-/// ```pyi
-/// import typing
-///
-/// class _PrivateProtocol(typing.Protocol):
-///     foo: int
-///
-/// def func(arg: _PrivateProtocol) -> None: ...
-/// ```
+#[doc = r#"## What it does
+Checks for the presence of unused private `typing.Protocol` definitions.
+
+## Why is this bad?
+A private `typing.Protocol` that is defined but not used is likely a
+mistake. It should either be used, made public, or removed to avoid
+confusion.
+
+## Example
+
+```pyi
+import typing
+
+class _PrivateProtocol(typing.Protocol):
+    foo: int
+```
+
+Use instead:
+
+```pyi
+import typing
+
+class _PrivateProtocol(typing.Protocol):
+    foo: int
+
+def func(arg: _PrivateProtocol) -> None: ...
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.281", category = Category::Suspicious)]
 pub(crate) struct UnusedPrivateProtocol {
@@ -101,31 +101,31 @@ impl Violation for UnusedPrivateProtocol {
     }
 }
 
-/// ## What it does
-/// Checks for the presence of unused private type aliases.
-///
-/// ## Why is this bad?
-/// A private type alias that is defined but not used is likely a
-/// mistake. It should either be used, made public, or removed to avoid
-/// confusion.
-///
-/// ## Example
-///
-/// ```pyi
-/// import typing
-///
-/// _UnusedTypeAlias: typing.TypeAlias = int
-/// ```
-///
-/// Use instead:
-///
-/// ```pyi
-/// import typing
-///
-/// _UsedTypeAlias: typing.TypeAlias = int
-///
-/// def func(arg: _UsedTypeAlias) -> _UsedTypeAlias: ...
-/// ```
+#[doc = r#"## What it does
+Checks for the presence of unused private type aliases.
+
+## Why is this bad?
+A private type alias that is defined but not used is likely a
+mistake. It should either be used, made public, or removed to avoid
+confusion.
+
+## Example
+
+```pyi
+import typing
+
+_UnusedTypeAlias: typing.TypeAlias = int
+```
+
+Use instead:
+
+```pyi
+import typing
+
+_UsedTypeAlias: typing.TypeAlias = int
+
+def func(arg: _UsedTypeAlias) -> _UsedTypeAlias: ...
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.281", category = Category::Suspicious)]
 pub(crate) struct UnusedPrivateTypeAlias {
@@ -140,33 +140,33 @@ impl Violation for UnusedPrivateTypeAlias {
     }
 }
 
-/// ## What it does
-/// Checks for the presence of unused private `typing.TypedDict` definitions.
-///
-/// ## Why is this bad?
-/// A private `typing.TypedDict` that is defined but not used is likely a
-/// mistake. It should either be used, made public, or removed to avoid
-/// confusion.
-///
-/// ## Example
-///
-/// ```pyi
-/// import typing
-///
-/// class _UnusedPrivateTypedDict(typing.TypedDict):
-///     foo: list[int]
-/// ```
-///
-/// Use instead:
-///
-/// ```pyi
-/// import typing
-///
-/// class _UsedPrivateTypedDict(typing.TypedDict):
-///     foo: set[str]
-///
-/// def func(arg: _UsedPrivateTypedDict) -> _UsedPrivateTypedDict: ...
-/// ```
+#[doc = r#"## What it does
+Checks for the presence of unused private `typing.TypedDict` definitions.
+
+## Why is this bad?
+A private `typing.TypedDict` that is defined but not used is likely a
+mistake. It should either be used, made public, or removed to avoid
+confusion.
+
+## Example
+
+```pyi
+import typing
+
+class _UnusedPrivateTypedDict(typing.TypedDict):
+    foo: list[int]
+```
+
+Use instead:
+
+```pyi
+import typing
+
+class _UsedPrivateTypedDict(typing.TypedDict):
+    foo: set[str]
+
+def func(arg: _UsedPrivateTypedDict) -> _UsedPrivateTypedDict: ...
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.281", category = Category::Suspicious)]
 pub(crate) struct UnusedPrivateTypedDict {
@@ -181,7 +181,6 @@ impl Violation for UnusedPrivateTypedDict {
     }
 }
 
-/// PYI018
 pub(crate) fn unused_private_type_var(checker: &Checker, scope: &Scope) {
     for binding in scope
         .binding_ids()
@@ -246,7 +245,6 @@ pub(crate) fn unused_private_type_var(checker: &Checker, scope: &Scope) {
     }
 }
 
-/// PYI046
 pub(crate) fn unused_private_protocol(checker: &Checker, scope: &Scope) {
     for binding in scope
         .binding_ids()
@@ -284,7 +282,6 @@ pub(crate) fn unused_private_protocol(checker: &Checker, scope: &Scope) {
     }
 }
 
-/// PYI047
 pub(crate) fn unused_private_type_alias(checker: &Checker, scope: &Scope) {
     let semantic = checker.semantic();
 
@@ -336,7 +333,6 @@ fn extract_type_alias_name<'a>(stmt: &'a ast::Stmt, semantic: &SemanticModel) ->
     }
 }
 
-/// PYI049
 pub(crate) fn unused_private_typed_dict(checker: &Checker, scope: &Scope) {
     let semantic = checker.semantic();
 

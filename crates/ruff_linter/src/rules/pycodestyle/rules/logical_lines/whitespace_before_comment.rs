@@ -10,27 +10,27 @@ use crate::codes::Category;
 use crate::rules::pycodestyle::rules::logical_lines::LogicalLine;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks if inline comments are separated by at least two spaces.
-///
-/// ## Why is this bad?
-/// An inline comment is a comment on the same line as a statement.
-///
-/// Per [PEP 8], inline comments should be separated by at least two spaces from
-/// the preceding statement.
-///
-/// ## Example
-/// ```python
-/// x = x + 1 # Increment x
-/// ```
-///
-/// Use instead:
-/// ```python
-/// x = x + 1  # Increment x
-/// x = x + 1    # Increment x
-/// ```
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#comments
+#[doc = r#"## What it does
+Checks if inline comments are separated by at least two spaces.
+
+## Why is this bad?
+An inline comment is a comment on the same line as a statement.
+
+Per [PEP 8], inline comments should be separated by at least two spaces from
+the preceding statement.
+
+## Example
+```python
+x = x + 1 # Increment x
+```
+
+Use instead:
+```python
+x = x + 1  # Increment x
+x = x + 1    # Increment x
+```
+
+[PEP 8]: https://peps.python.org/pep-0008/#comments"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.0.269", category = Category::Formatting)]
 pub(crate) struct TooFewSpacesBeforeInlineComment;
@@ -46,28 +46,28 @@ impl AlwaysFixableViolation for TooFewSpacesBeforeInlineComment {
     }
 }
 
-/// ## What it does
-/// Checks if one space is used after inline comments.
-///
-/// ## Why is this bad?
-/// An inline comment is a comment on the same line as a statement.
-///
-/// Per [PEP 8], inline comments should start with a # and a single space.
-///
-/// ## Example
-/// ```python
-/// x = x + 1  #Increment x
-/// x = x + 1  #  Increment x
-/// x = x + 1  # \xa0Increment x
-/// ```
-///
-/// Use instead:
-/// ```python
-/// x = x + 1  # Increment x
-/// x = x + 1    # Increment x
-/// ```
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#comments
+#[doc = r#"## What it does
+Checks if one space is used after inline comments.
+
+## Why is this bad?
+An inline comment is a comment on the same line as a statement.
+
+Per [PEP 8], inline comments should start with a # and a single space.
+
+## Example
+```python
+x = x + 1  #Increment x
+x = x + 1  #  Increment x
+x = x + 1  # \xa0Increment x
+```
+
+Use instead:
+```python
+x = x + 1  # Increment x
+x = x + 1    # Increment x
+```
+
+[PEP 8]: https://peps.python.org/pep-0008/#comments"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.0.269", category = Category::Formatting)]
 pub(crate) struct NoSpaceAfterInlineComment;
@@ -83,29 +83,29 @@ impl AlwaysFixableViolation for NoSpaceAfterInlineComment {
     }
 }
 
-/// ## What it does
-/// Checks for block comments that lack a single space after the leading `#` character.
-///
-/// ## Why is this bad?
-/// Per [PEP 8], "Block comments generally consist of one or more paragraphs built
-/// out of complete sentences, with each sentence ending in a period."
-///
-/// Block comments should start with a `#` followed by a single space.
-///
-/// Shebangs (lines starting with `#!`, at the top of a file) are exempt from this
-/// rule.
-///
-/// ## Example
-/// ```python
-/// #Block comment
-/// ```
-///
-/// Use instead:
-/// ```python
-/// # Block comment
-/// ```
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#comments
+#[doc = r#"## What it does
+Checks for block comments that lack a single space after the leading `#` character.
+
+## Why is this bad?
+Per [PEP 8], "Block comments generally consist of one or more paragraphs built
+out of complete sentences, with each sentence ending in a period."
+
+Block comments should start with a `#` followed by a single space.
+
+Shebangs (lines starting with `#!`, at the top of a file) are exempt from this
+rule.
+
+## Example
+```python
+#Block comment
+```
+
+Use instead:
+```python
+# Block comment
+```
+
+[PEP 8]: https://peps.python.org/pep-0008/#comments"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.0.269", category = Category::Formatting)]
 pub(crate) struct NoSpaceAfterBlockComment;
@@ -121,38 +121,38 @@ impl AlwaysFixableViolation for NoSpaceAfterBlockComment {
     }
 }
 
-/// ## What it does
-/// Checks for block comments that start with multiple leading `#` characters.
-///
-/// ## Why is this bad?
-/// Per [PEP 8], "Block comments generally consist of one or more paragraphs built
-/// out of complete sentences, with each sentence ending in a period."
-///
-/// Each line of a block comment should start with a `#` followed by a single space.
-///
-/// Shebangs (lines starting with `#!`, at the top of a file) are exempt from this
-/// rule.
-///
-/// ## Example
-/// ```python
-/// ### Block comment
-/// ```
-///
-/// Use instead:
-/// ```python
-/// # Block comment
-/// ```
-///
-/// Alternatively, this rule makes an exception for comments that consist
-/// solely of `#` characters, as in:
-///
-/// ```python
-/// ##############
-/// # Block header
-/// ##############
-/// ```
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#comments
+#[doc = r#"## What it does
+Checks for block comments that start with multiple leading `#` characters.
+
+## Why is this bad?
+Per [PEP 8], "Block comments generally consist of one or more paragraphs built
+out of complete sentences, with each sentence ending in a period."
+
+Each line of a block comment should start with a `#` followed by a single space.
+
+Shebangs (lines starting with `#!`, at the top of a file) are exempt from this
+rule.
+
+## Example
+```python
+### Block comment
+```
+
+Use instead:
+```python
+# Block comment
+```
+
+Alternatively, this rule makes an exception for comments that consist
+solely of `#` characters, as in:
+
+```python
+##############
+# Block header
+##############
+```
+
+[PEP 8]: https://peps.python.org/pep-0008/#comments"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.0.269", category = Category::Pedantic)]
 pub(crate) struct MultipleLeadingHashesForBlockComment;
@@ -168,7 +168,6 @@ impl AlwaysFixableViolation for MultipleLeadingHashesForBlockComment {
     }
 }
 
-/// E261, E262, E265, E266
 pub(crate) fn whitespace_before_comment(
     line: &LogicalLine,
     locator: &Locator,
@@ -253,7 +252,6 @@ pub(crate) fn whitespace_before_comment(
     }
 }
 
-/// Format a comment to have a single space after the `#`.
 fn format_leading_space(comment: &str) -> String {
     if let Some(rest) = comment.strip_prefix("#:") {
         format!("#: {}", rest.trim_start())
@@ -262,7 +260,6 @@ fn format_leading_space(comment: &str) -> String {
     }
 }
 
-/// Format a comment to strip multiple leading `#` characters.
 fn format_leading_hashes(comment: &str) -> String {
     format!("# {}", comment.trim_start_matches('#').trim_start())
 }

@@ -1,5 +1,3 @@
-//! Rules from [refurb](https://pypi.org/project/refurb/)/
-
 pub(crate) mod helpers;
 pub(crate) mod rules;
 

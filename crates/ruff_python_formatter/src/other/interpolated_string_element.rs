@@ -19,9 +19,6 @@ use crate::verbatim::verbatim_text;
 
 use super::interpolated_string::{InterpolatedStringContext, InterpolatedStringLayout};
 
-/// Formats an f-string element which is either a literal or a formatted expression.
-///
-/// This delegates the actual formatting to the appropriate formatter.
 pub(crate) struct FormatInterpolatedStringElement<'a> {
     element: &'a InterpolatedStringElement,
     context: InterpolatedStringContext,
@@ -49,10 +46,8 @@ impl Format<PyFormatContext<'_>> for FormatInterpolatedStringElement<'_> {
     }
 }
 
-/// Formats an f-string literal element.
 pub(crate) struct FormatFStringLiteralElement<'a> {
     element: &'a InterpolatedStringLiteralElement,
-    /// Flags of the enclosing F-string part
     fstring_flags: AnyStringFlags,
 }
 
@@ -76,7 +71,6 @@ impl Format<PyFormatContext<'_>> for FormatFStringLiteralElement<'_> {
     }
 }
 
-/// Formats an f-string expression element.
 pub(crate) struct FormatInterpolatedElement<'a> {
     element: &'a InterpolatedElement,
     context: InterpolatedStringContext,

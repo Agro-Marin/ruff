@@ -8,34 +8,34 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{FixAvailability, Violation};
 
-/// ## What it does
-/// Detects class `@property` methods that does not have a `return` statement.
-///
-/// ## Why is this bad?
-/// Property methods are expected to return a computed value, a missing return in a property usually indicates an implementation mistake.
-///
-/// ## Example
-/// ```python
-/// class User:
-///     @property
-///     def full_name(self):
-///         f"{self.first_name} {self.last_name}"
-/// ```
-///
-/// Use instead:
-/// ```python
-/// class User:
-///     @property
-///     def full_name(self):
-///         return f"{self.first_name} {self.last_name}"
-/// ```
-///
-/// ## Options
-///
-/// - `lint.pydocstyle.property-decorators`
-///
-/// ## References
-/// - [Python documentation: The property class](https://docs.python.org/3/library/functions.html#property)
+#[doc = r#"## What it does
+Detects class `@property` methods that does not have a `return` statement.
+
+## Why is this bad?
+Property methods are expected to return a computed value, a missing return in a property usually indicates an implementation mistake.
+
+## Example
+```python
+class User:
+    @property
+    def full_name(self):
+        f"{self.first_name} {self.last_name}"
+```
+
+Use instead:
+```python
+class User:
+    @property
+    def full_name(self):
+        return f"{self.first_name} {self.last_name}"
+```
+
+## Options
+
+- `lint.pydocstyle.property-decorators`
+
+## References
+- [Python documentation: The property class](https://docs.python.org/3/library/functions.html#property)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.14.7", category = Category::Correctness)]
 pub(crate) struct PropertyWithoutReturn {
@@ -52,7 +52,6 @@ impl Violation for PropertyWithoutReturn {
     }
 }
 
-/// RUF066
 pub(crate) fn property_without_return(checker: &Checker, function_def: &StmtFunctionDef) {
     let semantic = checker.semantic();
 

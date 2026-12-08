@@ -7,28 +7,28 @@ use ruff_macros::{ViolationMetadata, derive_message_formats};
 use ruff_python_ast::StmtClassDef;
 use ruff_text_size::Ranged;
 
-/// ## What it does
-/// Checks for `metaclass=type` in class definitions.
-///
-/// ## Why is this bad?
-/// Since Python 3, the default metaclass is `type`, so specifying it explicitly is redundant.
-///
-/// Even though `__prepare__` is not required, the default metaclass (`type`) implements it,
-/// for the convenience of subclasses calling it via `super()`.
-/// ## Example
-///
-/// ```python
-/// class Foo(metaclass=type): ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// class Foo: ...
-/// ```
-///
-/// ## References
-/// - [PEP 3115 – Metaclasses in Python 3000](https://peps.python.org/pep-3115/)
+#[doc = r#"## What it does
+Checks for `metaclass=type` in class definitions.
+
+## Why is this bad?
+Since Python 3, the default metaclass is `type`, so specifying it explicitly is redundant.
+
+Even though `__prepare__` is not required, the default metaclass (`type`) implements it,
+for the convenience of subclasses calling it via `super()`.
+## Example
+
+```python
+class Foo(metaclass=type): ...
+```
+
+Use instead:
+
+```python
+class Foo: ...
+```
+
+## References
+- [PEP 3115 – Metaclasses in Python 3000](https://peps.python.org/pep-3115/)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.13.0", category = Category::Correctness)]
 pub(crate) struct UselessClassMetaclassType {
@@ -49,7 +49,6 @@ impl Violation for UselessClassMetaclassType {
     }
 }
 
-/// UP050
 pub(crate) fn useless_class_metaclass_type(checker: &Checker, class_def: &StmtClassDef) {
     let Some(arguments) = class_def.arguments.as_deref() else {
         return;

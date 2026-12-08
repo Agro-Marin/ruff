@@ -9,28 +9,28 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::flake8_debugger::types::DebuggerUsingType;
 
-/// ## What it does
-/// Checks for the presence of debugger calls and imports.
-///
-/// ## Why is this bad?
-/// Debugger calls and imports should be used for debugging purposes only. The
-/// presence of a debugger call or import in production code is likely a
-/// mistake and may cause unintended behavior, such as exposing sensitive
-/// information or causing the program to hang.
-///
-/// Instead, consider using a logging library to log information about the
-/// program's state, and writing tests to verify that the program behaves
-/// as expected.
-///
-/// ## Example
-/// ```python
-/// def foo():
-///     breakpoint()
-/// ```
-///
-/// ## References
-/// - [Python documentation: `pdb` — The Python Debugger](https://docs.python.org/3/library/pdb.html)
-/// - [Python documentation: `logging` — Logging facility for Python](https://docs.python.org/3/library/logging.html)
+#[doc = r#"## What it does
+Checks for the presence of debugger calls and imports.
+
+## Why is this bad?
+Debugger calls and imports should be used for debugging purposes only. The
+presence of a debugger call or import in production code is likely a
+mistake and may cause unintended behavior, such as exposing sensitive
+information or causing the program to hang.
+
+Instead, consider using a logging library to log information about the
+program's state, and writing tests to verify that the program behaves
+as expected.
+
+## Example
+```python
+def foo():
+    breakpoint()
+```
+
+## References
+- [Python documentation: `pdb` — The Python Debugger](https://docs.python.org/3/library/pdb.html)
+- [Python documentation: `logging` — Logging facility for Python](https://docs.python.org/3/library/logging.html)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.141", category = Category::Correctness)]
 pub(crate) struct Debugger {
@@ -48,8 +48,6 @@ impl Violation for Debugger {
     }
 }
 
-/// T100
-/// Checks for the presence of a debugger call.
 pub(crate) fn debugger_call(checker: &Checker, call: &ExprCall, qualified_name: &QualifiedName) {
     if is_debugger_call(qualified_name) {
         checker.report_diagnostic(
@@ -61,8 +59,6 @@ pub(crate) fn debugger_call(checker: &Checker, call: &ExprCall, qualified_name: 
     }
 }
 
-/// T100
-/// Checks for the presence of a debugger import.
 pub(crate) fn debugger_import(checker: &Checker, stmt: &Stmt, module: Option<&str>, name: &str) {
     if let Some(module) = module {
         let qualified_name = QualifiedName::user_defined(module).append_member(name);

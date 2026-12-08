@@ -8,79 +8,79 @@ use crate::codes::Category;
 use crate::importer::ImportRequest;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for classes that inherit from both `str` and `enum.Enum`.
-///
-/// ## Why is this bad?
-/// Python 3.11 introduced `enum.StrEnum`, which is preferred over inheriting
-/// from both `str` and `enum.Enum`.
-///
-/// ## Example
-///
-/// ```python
-/// import enum
-///
-///
-/// class Foo(str, enum.Enum): ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// import enum
-///
-///
-/// class Foo(enum.StrEnum): ...
-/// ```
-///
-/// ## Fix safety
-///
-/// Python 3.11 introduced a [breaking change] for enums that inherit from both
-/// `str` and `enum.Enum`. Consider the following enum:
-///
-/// ```python
-/// from enum import Enum
-///
-///
-/// class Foo(str, Enum):
-///     BAR = "bar"
-/// ```
-///
-/// In Python 3.11, the formatted representation of `Foo.BAR` changed as
-/// follows:
-///
-/// ```python
-/// # Python 3.10
-/// f"{Foo.BAR}"  # > bar
-/// # Python 3.11
-/// f"{Foo.BAR}"  # > Foo.BAR
-/// ```
-///
-/// Migrating from `str` and `enum.Enum` to `enum.StrEnum` will restore the
-/// previous behavior, such that:
-///
-/// ```python
-/// from enum import StrEnum
-///
-///
-/// class Foo(StrEnum):
-///     BAR = "bar"
-///
-///
-/// f"{Foo.BAR}"  # > bar
-/// ```
-///
-/// As such, migrating to `enum.StrEnum` will introduce a behavior change for
-/// code that relies on the Python 3.11 behavior.
-///
-/// ## Options
-///
-/// - `target-version`
-///
-/// ## References
-/// - [enum.StrEnum](https://docs.python.org/3/library/enum.html#enum.StrEnum)
-///
-/// [breaking change]: https://blog.pecar.me/python-enum
+#[doc = r#"## What it does
+Checks for classes that inherit from both `str` and `enum.Enum`.
+
+## Why is this bad?
+Python 3.11 introduced `enum.StrEnum`, which is preferred over inheriting
+from both `str` and `enum.Enum`.
+
+## Example
+
+```python
+import enum
+
+
+class Foo(str, enum.Enum): ...
+```
+
+Use instead:
+
+```python
+import enum
+
+
+class Foo(enum.StrEnum): ...
+```
+
+## Fix safety
+
+Python 3.11 introduced a [breaking change] for enums that inherit from both
+`str` and `enum.Enum`. Consider the following enum:
+
+```python
+from enum import Enum
+
+
+class Foo(str, Enum):
+    BAR = "bar"
+```
+
+In Python 3.11, the formatted representation of `Foo.BAR` changed as
+follows:
+
+```python
+# Python 3.10
+f"{Foo.BAR}"  # > bar
+# Python 3.11
+f"{Foo.BAR}"  # > Foo.BAR
+```
+
+Migrating from `str` and `enum.Enum` to `enum.StrEnum` will restore the
+previous behavior, such that:
+
+```python
+from enum import StrEnum
+
+
+class Foo(StrEnum):
+    BAR = "bar"
+
+
+f"{Foo.BAR}"  # > bar
+```
+
+As such, migrating to `enum.StrEnum` will introduce a behavior change for
+code that relies on the Python 3.11 behavior.
+
+## Options
+
+- `target-version`
+
+## References
+- [enum.StrEnum](https://docs.python.org/3/library/enum.html#enum.StrEnum)
+
+[breaking change]: https://blog.pecar.me/python-enum"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.15.0", category = Category::Suspicious)]
 pub(crate) struct ReplaceStrEnum {
@@ -101,7 +101,6 @@ impl Violation for ReplaceStrEnum {
     }
 }
 
-/// UP042
 pub(crate) fn replace_str_enum(checker: &Checker, class_def: &ast::StmtClassDef) {
     let Some(arguments) = class_def.arguments.as_deref() else {
         return;

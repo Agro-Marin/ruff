@@ -40,7 +40,6 @@ type FxOrderMap<K, V> = ordermap::map::OrderMap<K, V, BuildHasherDefault<FxHashe
 #[cfg(test)]
 mod testing;
 
-/// Returns an iterator over all search paths pointing to a system path
 pub fn system_module_search_paths<'db>(
     db: &'db dyn Db,
     resolver_environment: ResolverEnvironment<'db>,

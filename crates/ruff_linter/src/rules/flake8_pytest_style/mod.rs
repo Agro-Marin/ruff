@@ -1,4 +1,3 @@
-//! Rules from [flake8-pytest-style](https://pypi.org/project/flake8-pytest-style/).
 pub(crate) mod helpers;
 pub(crate) mod rules;
 pub mod settings;
@@ -371,8 +370,6 @@ mod tests {
         Ok(())
     }
 
-    /// This test ensure that PT006 and PT007 don't conflict when both of them suggest a fix that
-    /// edits `argvalues` for `pytest.mark.parametrize`.
     #[test]
     fn test_pytest_style_pt006_and_pt007() -> Result<()> {
         let diagnostics = test_path(

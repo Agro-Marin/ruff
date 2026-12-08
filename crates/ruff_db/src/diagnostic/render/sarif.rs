@@ -13,11 +13,6 @@ use crate::diagnostic::{
 
 use super::{FileResolver, Renderer};
 
-/// A renderer for producing SARIF 2.1.0-compliant JSON output.
-///
-/// Static Analysis Results Interchange Format (SARIF) is a standard format
-/// for static analysis results. For full specification, see:
-/// [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html)
 pub struct SarifRenderer<'a> {
     resolver: &'a dyn FileResolver,
     config: &'a DisplayDiagnosticConfig,
@@ -206,10 +201,6 @@ impl<'a> RuleCode<'a> {
     }
 }
 
-/// Represents a single result in a SARIF 2.1.0 report.
-///
-/// See the SARIF 2.1.0 specification for details:
-/// [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html)
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct SarifResult<'a> {

@@ -6,9 +6,6 @@ use ruff_python_ast::{
 use ruff_text_size::TextRange;
 use rustc_hash::{FxBuildHasher, FxHashMap};
 
-/// An enum to represent the different types of assertions present in the
-/// `unittest` module. Note: any variants that can't be replaced with plain
-/// `assert` statements are commented out.
 #[derive(Copy, Clone)]
 pub(crate) enum UnittestAssert {
     AlmostEqual,
@@ -218,7 +215,6 @@ impl UnittestAssert {
         }
     }
 
-    /// Create a map from argument name to value.
     fn args_map<'a>(
         &'a self,
         args: &'a [Expr],

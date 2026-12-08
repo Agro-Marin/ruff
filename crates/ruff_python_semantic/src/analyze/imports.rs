@@ -3,13 +3,6 @@ use ruff_python_ast::{self as ast, Expr, Stmt};
 
 use crate::SemanticModel;
 
-/// Returns `true` if a [`Stmt`] is a `sys.path` modification, as in:
-/// ```python
-/// import sys
-///
-/// sys.path.append("../")
-/// sys.path += ["../"]
-/// ```
 pub fn is_sys_path_modification(stmt: &Stmt, semantic: &SemanticModel) -> bool {
     match stmt {
         Stmt::Expr(ast::StmtExpr {
@@ -45,12 +38,6 @@ pub fn is_sys_path_modification(stmt: &Stmt, semantic: &SemanticModel) -> bool {
     }
 }
 
-/// Returns `true` if a [`Stmt`] is an `os.environ` modification, as in:
-/// ```python
-/// import os
-///
-/// os.environ["CUDA_VISIBLE_DEVICES"] = "4"
-/// ```
 pub fn is_os_environ_modification(stmt: &Stmt, semantic: &SemanticModel) -> bool {
     match stmt {
         Stmt::Expr(ast::StmtExpr { value, .. }) => match value.as_ref() {
@@ -85,12 +72,6 @@ pub fn is_os_environ_modification(stmt: &Stmt, semantic: &SemanticModel) -> bool
     }
 }
 
-/// Returns `true` if a [`Stmt`] is a `matplotlib.use` activation, as in:
-/// ```python
-/// import matplotlib
-///
-/// matplotlib.use("Agg")
-/// ```
 pub fn is_matplotlib_activation(stmt: &Stmt, semantic: &SemanticModel) -> bool {
     let Stmt::Expr(ast::StmtExpr {
         value,
@@ -106,12 +87,6 @@ pub fn is_matplotlib_activation(stmt: &Stmt, semantic: &SemanticModel) -> bool {
     semantic.matches_qualified_name(func.as_ref(), &["matplotlib", "use"])
 }
 
-/// Returns `true` if a [`Stmt`] is a `pytest.importorskip()` call, as in:
-/// ```python
-/// import pytest
-///
-/// pytest.importorskip("foo.bar")
-/// ```
 pub fn is_pytest_importorskip(stmt: &Stmt, semantic: &SemanticModel) -> bool {
     let Stmt::Expr(ast::StmtExpr { value, .. }) = stmt else {
         return false;
@@ -123,13 +98,6 @@ pub fn is_pytest_importorskip(stmt: &Stmt, semantic: &SemanticModel) -> bool {
     semantic.matches_qualified_name(func.as_ref(), &["pytest", "importorskip"])
 }
 
-/// Returns `true` if a [`Stmt`] is a dynamic modification of the Python
-/// module search path, e.g.,
-/// ```python
-/// import site
-///
-/// site.addsitedir(...)
-/// ```
 pub fn is_site_sys_path_modification(stmt: &Stmt, semantic: &SemanticModel) -> bool {
     if let Stmt::Expr(ast::StmtExpr { value, .. }) = stmt {
         if let Expr::Call(ast::ExprCall { func, .. }) = value.as_ref() {

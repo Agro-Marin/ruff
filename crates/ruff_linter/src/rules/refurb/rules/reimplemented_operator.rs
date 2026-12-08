@@ -17,58 +17,58 @@ use crate::codes::Category;
 use crate::importer::{ImportRequest, Importer};
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for lambda expressions and function definitions that can be replaced with a function from
-/// the `operator` module.
-///
-/// ## Why is this bad?
-/// The `operator` module provides functions that implement the same functionality as the
-/// corresponding operators. For example, `operator.add` is often equivalent to `lambda x, y: x + y`.
-/// Using the functions from the `operator` module is more concise and communicates the intent of
-/// the code more clearly.
-///
-/// ## Example
-/// ```python
-/// import functools
-///
-/// nums = [1, 2, 3]
-/// total = functools.reduce(lambda x, y: x + y, nums)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import functools
-/// import operator
-///
-/// nums = [1, 2, 3]
-/// total = functools.reduce(operator.add, nums)
-/// ```
-///
-/// ## Fix safety
-/// The fix offered by this rule is always marked as unsafe. While the changes the fix would make
-/// would rarely break your code, there are two ways in which functions from the `operator` module
-/// differ from user-defined functions. It would be non-trivial for Ruff to detect whether or not
-/// these differences would matter in a specific situation where Ruff is emitting a diagnostic for
-/// this rule.
-///
-/// The first difference is that `operator` functions cannot be called with keyword arguments, but
-/// most user-defined functions can. If an `add` function is defined as `add = lambda x, y: x + y`,
-/// replacing this function with `operator.add` will cause the later call to raise `TypeError` if
-/// the function is later called with keyword arguments, e.g. `add(x=1, y=2)`.
-///
-/// The second difference is that user-defined functions are [descriptors], but this is not true of
-/// the functions defined in the `operator` module. Practically speaking, this means that defining
-/// a function in a class body (either by using a `def` statement or assigning a `lambda` function
-/// to a variable) is a valid way of defining an instance method on that class; monkeypatching a
-/// user-defined function onto a class after the class has been created also has the same effect.
-/// The same is not true of an `operator` function: assigning an `operator` function to a variable
-/// in a class body or monkeypatching one onto a class will not create a valid instance method.
-/// Ruff will refrain from emitting diagnostics for this rule on function definitions in class
-/// bodies; however, it does not currently have sophisticated enough type inference to avoid
-/// emitting this diagnostic if a user-defined function is being monkeypatched onto a class after
-/// the class has been constructed.
-///
-/// [descriptors]: https://docs.python.org/3/howto/descriptor.html
+#[doc = r#"## What it does
+Checks for lambda expressions and function definitions that can be replaced with a function from
+the `operator` module.
+
+## Why is this bad?
+The `operator` module provides functions that implement the same functionality as the
+corresponding operators. For example, `operator.add` is often equivalent to `lambda x, y: x + y`.
+Using the functions from the `operator` module is more concise and communicates the intent of
+the code more clearly.
+
+## Example
+```python
+import functools
+
+nums = [1, 2, 3]
+total = functools.reduce(lambda x, y: x + y, nums)
+```
+
+Use instead:
+```python
+import functools
+import operator
+
+nums = [1, 2, 3]
+total = functools.reduce(operator.add, nums)
+```
+
+## Fix safety
+The fix offered by this rule is always marked as unsafe. While the changes the fix would make
+would rarely break your code, there are two ways in which functions from the `operator` module
+differ from user-defined functions. It would be non-trivial for Ruff to detect whether or not
+these differences would matter in a specific situation where Ruff is emitting a diagnostic for
+this rule.
+
+The first difference is that `operator` functions cannot be called with keyword arguments, but
+most user-defined functions can. If an `add` function is defined as `add = lambda x, y: x + y`,
+replacing this function with `operator.add` will cause the later call to raise `TypeError` if
+the function is later called with keyword arguments, e.g. `add(x=1, y=2)`.
+
+The second difference is that user-defined functions are [descriptors], but this is not true of
+the functions defined in the `operator` module. Practically speaking, this means that defining
+a function in a class body (either by using a `def` statement or assigning a `lambda` function
+to a variable) is a valid way of defining an instance method on that class; monkeypatching a
+user-defined function onto a class after the class has been created also has the same effect.
+The same is not true of an `operator` function: assigning an `operator` function to a variable
+in a class body or monkeypatching one onto a class will not create a valid instance method.
+Ruff will refrain from emitting diagnostics for this rule on function definitions in class
+bodies; however, it does not currently have sophisticated enough type inference to avoid
+emitting this diagnostic if a user-defined function is being monkeypatched onto a class after
+the class has been constructed.
+
+[descriptors]: https://docs.python.org/3/howto/descriptor.html"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.1.9", category = Category::Pedantic)]
 pub(crate) struct ReimplementedOperator {
@@ -91,7 +91,6 @@ impl Violation for ReimplementedOperator {
     }
 }
 
-/// FURB118
 pub(crate) fn reimplemented_operator(checker: &Checker, target: &FunctionLike) {
     if checker.semantic().current_scope().kind.is_class()
         && (target.is_function_def()
@@ -127,7 +126,6 @@ pub(crate) fn reimplemented_operator(checker: &Checker, target: &FunctionLike) {
     diagnostic.try_set_optional_fix(|| fix);
 }
 
-/// Candidate for lambda expression or function definition consisting of a return statement.
 #[derive(Debug)]
 pub(crate) enum FunctionLike<'a> {
     Lambda(&'a ast::ExprLambda),
@@ -156,7 +154,6 @@ impl Ranged for FunctionLike<'_> {
 }
 
 impl FunctionLike<'_> {
-    /// Return the [`Parameters`] of the function-like node.
     fn parameters(&self) -> Option<&Parameters> {
         match self {
             Self::Lambda(expr) => expr.parameters.as_deref(),
@@ -168,10 +165,6 @@ impl FunctionLike<'_> {
         matches!(self, Self::Function(_))
     }
 
-    /// Return the body of the function-like node.
-    ///
-    /// If the node is a function definition that consists of more than a single return statement,
-    /// returns `None`.
     fn body(&self) -> Option<&Expr> {
         match self {
             Self::Lambda(expr) => Some(&expr.body),
@@ -182,7 +175,6 @@ impl FunctionLike<'_> {
         }
     }
 
-    /// Return the display kind of the function-like node.
     fn kind(&self) -> FunctionLikeKind {
         match self {
             Self::Lambda(_) => FunctionLikeKind::Lambda,
@@ -190,8 +182,6 @@ impl FunctionLike<'_> {
         }
     }
 
-    /// Attempt to fix the function-like node by replacing it with a call to the corresponding
-    /// function from `operator` module.
     fn try_fix(
         &self,
         operator: &Operator,
@@ -220,8 +210,6 @@ impl FunctionLike<'_> {
     }
 }
 
-/// Convert the slice expression to the string representation of `slice` call.
-/// For example, expression `1:2` will be `slice(1, 2)`, and `:` will be `slice(None)`.
 fn slice_expr_to_slice_call(slice: &ExprSlice, locator: &Locator) -> String {
     let stringify = |expr: Option<&Expr>| expr.map_or("None", |expr| locator.slice(expr));
     match (
@@ -242,7 +230,6 @@ fn slice_expr_to_slice_call(slice: &ExprSlice, locator: &Locator) -> String {
     }
 }
 
-/// Convert the given expression to a string representation, suitable to be a function argument.
 fn subscript_slice_to_string<'a>(expr: &Expr, locator: &Locator<'a>) -> Cow<'a, str> {
     if let Expr::Slice(expr_slice) = expr {
         Cow::Owned(slice_expr_to_slice_call(expr_slice, locator))
@@ -267,7 +254,6 @@ fn subscript_slice_to_string<'a>(expr: &Expr, locator: &Locator<'a>) -> Cow<'a, 
     }
 }
 
-/// Return the `operator` implemented by given subscript expression.
 fn itemgetter_op(expr: &ExprSubscript, params: &Parameters, locator: &Locator) -> Option<Operator> {
     let [arg] = params.args.as_slice() else {
         return None;
@@ -287,7 +273,6 @@ fn itemgetter_op(expr: &ExprSubscript, params: &Parameters, locator: &Locator) -
     })
 }
 
-/// Return the `operator` implemented by given tuple expression.
 fn itemgetter_op_tuple(
     expr: &ExprTuple,
     params: &Parameters,
@@ -344,7 +329,6 @@ impl Display for Operator {
     }
 }
 
-/// Return the `operator` implemented by the given expression.
 fn get_operator(expr: &Expr, params: &Parameters, locator: &Locator) -> Option<Operator> {
     match expr {
         Expr::UnaryOp(expr) => unary_op(expr, params).map(Operator::from),
@@ -377,7 +361,6 @@ impl Display for FunctionLikeKind {
     }
 }
 
-/// Return the name of the `operator` implemented by the given unary expression.
 fn unary_op(expr: &ast::ExprUnaryOp, params: &Parameters) -> Option<&'static str> {
     let [arg] = params.args.as_slice() else {
         return None;
@@ -393,7 +376,6 @@ fn unary_op(expr: &ast::ExprUnaryOp, params: &Parameters) -> Option<&'static str
     })
 }
 
-/// Return the name of the `operator` implemented by the given binary expression.
 fn bin_op(expr: &ast::ExprBinOp, params: &Parameters) -> Option<&'static str> {
     let [arg1, arg2] = params.args.as_slice() else {
         return None;
@@ -418,7 +400,6 @@ fn bin_op(expr: &ast::ExprBinOp, params: &Parameters) -> Option<&'static str> {
     })
 }
 
-/// Return the name of the `operator` implemented by the given comparison expression.
 fn cmp_op(expr: &ast::ExprCompare, params: &Parameters) -> Option<&'static str> {
     let [arg1, arg2] = params.args.as_slice() else {
         return None;
@@ -441,7 +422,6 @@ fn cmp_op(expr: &ast::ExprCompare, params: &Parameters) -> Option<&'static str> 
     }
 }
 
-/// Returns `true` if the given arguments match the expected operands.
 fn match_arguments(
     arg1: &ast::ParameterWithDefault,
     arg2: &ast::ParameterWithDefault,
@@ -451,9 +431,6 @@ fn match_arguments(
     is_same_expression(arg1, operand1) && is_same_expression(arg2, operand2)
 }
 
-/// Returns `true` if the given argument is the "same" as the given expression. For example, if
-/// the argument has a default, it is not considered the same as any expression; if both match the
-/// same name, they are considered the same.
 fn is_same_expression(param: &ast::ParameterWithDefault, expr: &Expr) -> bool {
     if param.default.is_some() {
         false

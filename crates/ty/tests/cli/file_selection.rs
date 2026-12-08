@@ -111,7 +111,6 @@ fn exclude_scripts_ignores_scripts_with_invalid_toml() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Test exclude CLI argument functionality
 #[test]
 fn exclude_argument() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -174,7 +173,6 @@ fn exclude_argument() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Test configuration file include functionality
 #[test]
 fn configuration_include() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -253,8 +251,6 @@ fn configuration_include() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Files without extensions can be included by adding a literal glob to `include` that matches
-/// the path exactly. A literal glob is a glob without any meta characters.
 #[test]
 fn configuration_include_no_extension() -> anyhow::Result<()> {
     let case = CliTest::with_files([(
@@ -308,7 +304,6 @@ fn configuration_include_no_extension() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Test configuration file exclude functionality
 #[test]
 fn configuration_exclude() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -387,7 +382,6 @@ fn configuration_exclude() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Test that exclude takes precedence over include in configuration
 #[test]
 fn exclude_precedence_over_include() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -438,9 +432,6 @@ fn exclude_precedence_over_include() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// `src/keep.py` and `src/explicit` must be found under `dir[1]`. An unescaped
-/// `[1]` in their anchored globs would match paths under `dir1` instead,
-/// missing both files. `src/skip.py` must be excluded.
 #[test]
 fn project_directory_brackets_do_not_act_as_glob_syntax() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -471,7 +462,6 @@ fn project_directory_brackets_do_not_act_as_glob_syntax() -> anyhow::Result<()> 
     Ok(())
 }
 
-/// Test that CLI exclude overrides configuration include
 #[test]
 fn exclude_argument_precedence_include_argument() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -521,7 +511,6 @@ fn exclude_argument_precedence_include_argument() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Test that default excludes can be removed using negated patterns
 #[test]
 fn remove_default_exclude() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -586,7 +575,6 @@ fn remove_default_exclude() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Test that configuration excludes can be removed via CLI negation
 #[test]
 fn cli_removes_config_exclude() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -651,7 +639,6 @@ fn cli_removes_config_exclude() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Test behavior when explicitly checking a path that matches an exclude pattern
 #[test]
 fn explicit_path_overrides_exclude() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -730,7 +717,6 @@ fn explicit_path_overrides_exclude() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Test behavior when explicitly checking a path that matches an exclude pattern and `--force-exclude` is provided
 #[test]
 fn explicit_path_overrides_exclude_force_exclude() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -836,7 +822,6 @@ fn explicit_path_overrides_exclude_force_exclude() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Test that `--force-exclude` respects exclude patterns for explicitly passed files and directories.
 #[test]
 fn force_exclude_directory_exclusion() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -904,7 +889,6 @@ fn force_exclude_directory_exclusion() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Default exclusions do not apply to ancestors of the project root.
 #[test]
 fn force_exclude_project_under_excluded_directory() -> anyhow::Result<()> {
     let case = CliTest::with_file(
@@ -963,7 +947,6 @@ fn force_exclude_project_under_excluded_directory() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Default exclusions do not apply to a sibling outside the project root.
 #[test]
 fn force_exclude_sibling_outside_project_root() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -1005,7 +988,6 @@ fn force_exclude_sibling_outside_project_root() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// A default exclusion does not apply to an explicit directory outside the project.
 #[test]
 fn force_exclude_directory_outside_project() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -1247,7 +1229,6 @@ fn response_files_preserve_literal_at_paths() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Test that ty works correctly with Bazel's symlinked file structure
 #[test]
 #[cfg(unix)]
 fn bazel_symlinked_files() -> anyhow::Result<()> {
@@ -1326,7 +1307,6 @@ print(other_undefined)  # error: unresolved-reference
     Ok(())
 }
 
-/// Test that exclude patterns match on symlink source names, not target names
 #[test]
 #[cfg(unix)]
 fn exclude_symlink_source_not_target() -> anyhow::Result<()> {

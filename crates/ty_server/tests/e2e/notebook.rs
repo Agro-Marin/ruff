@@ -561,11 +561,6 @@ b: Litera
     Ok(())
 }
 
-/// Completions in an empty trailing cell must not panic when the requested position lies past
-/// the end of the cell (for example, when the client sends a position from before the user
-/// deleted the cell's only character).
-///
-/// Regression test for <https://github.com/astral-sh/ty/issues/4687>.
 #[test]
 fn completion_past_end_of_empty_last_cell() -> anyhow::Result<()> {
     let mut server = TestServerBuilder::new()?
@@ -594,8 +589,6 @@ fn completion_past_end_of_empty_last_cell() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// A position past the end of a cell resolves to the end of that cell, not to the start of the
-/// next cell.
 #[test]
 fn hover_past_end_of_cell() -> anyhow::Result<()> {
     let mut server = TestServerBuilder::new()?
@@ -626,8 +619,6 @@ fn hover_past_end_of_cell() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// A range that ends past the end of a cell covers only that cell, so a request for the first
-/// cell's inlay hints doesn't return the hints from the second cell.
 #[test]
 fn inlay_hints_range_past_end_of_cell() -> anyhow::Result<()> {
     let mut server = TestServerBuilder::new()?
@@ -653,9 +644,6 @@ fn inlay_hints_range_past_end_of_cell() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Cells that use a cell magic, such as `%%bash`, aren't Python code, so they aren't part of the
-/// notebook's Python source. Requests for the cells after them still resolve to the right cell,
-/// and requests for the magic cell itself return no Python results.
 #[test]
 fn cells_after_cell_magic() -> anyhow::Result<()> {
     let mut server = TestServerBuilder::new()?

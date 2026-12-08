@@ -10,31 +10,31 @@ use crate::codes::Category;
 use crate::fix;
 use crate::{AlwaysFixableViolation, Applicability, Edit, Fix};
 
-/// ## What it does
-/// Checks for functions that end with an unnecessary `return` or
-/// `return None`, and contain no other `return` statements.
-///
-/// ## Why is this bad?
-/// Python implicitly assumes a `None` return at the end of a function, making
-/// it unnecessary to explicitly write `return None`.
-///
-/// ## Example
-/// ```python
-/// def f():
-///     print(5)
-///     return None
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def f():
-///     print(5)
-/// ```
-///
-/// ## Fix safety
-/// A trailing comment on the same line as the `return` statement is preserved.
-/// The fix is marked as unsafe if it would delete any other comments, such as
-/// comments inside a parenthesized return value.
+#[doc = r#"## What it does
+Checks for functions that end with an unnecessary `return` or
+`return None`, and contain no other `return` statements.
+
+## Why is this bad?
+Python implicitly assumes a `None` return at the end of a function, making
+it unnecessary to explicitly write `return None`.
+
+## Example
+```python
+def f():
+    print(5)
+    return None
+```
+
+Use instead:
+```python
+def f():
+    print(5)
+```
+
+## Fix safety
+A trailing comment on the same line as the `return` statement is preserved.
+The fix is marked as unsafe if it would delete any other comments, such as
+comments inside a parenthesized return value."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.257", category = Category::Complexity)]
 pub(crate) struct UselessReturn;
@@ -50,7 +50,6 @@ impl AlwaysFixableViolation for UselessReturn {
     }
 }
 
-/// PLR1711
 pub(crate) fn useless_return(
     checker: &Checker,
     stmt: &Stmt,

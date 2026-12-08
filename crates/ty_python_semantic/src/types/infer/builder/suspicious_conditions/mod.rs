@@ -1,55 +1,55 @@
-//! Logic for reporting boolean tests with fixed truthiness, or suspicious tests of values typed as
-//! `Callable`, `Iterable`, or unions containing `None`.
-//!
-//! This module classifies tests and selects which expressions to report. [`exemptions`] handles
-//! assertions, defensive branches, and environment checks; [`diagnostic`] builds messages and fixes.
-//!
-//! ## How we check compound conditions
-//!
-//! Python tests the truthiness of the whole expression after `if`, `while`, or `assert`. It also
-//! tests the truthiness of subexpressions used within `and`, `or`, and `not` expressions.
-//!
-//! For example, `ready or flag` below is a compound condition: a condition built using a boolean
-//! operator. The operands of the `or` expression are `ready` and `flag`. The redundant-condition
-//! checker reports that the function object `ready` is always truthy, since the author probably
-//! intended to call it:
-//!
-//! ```python
-//! def ready() -> bool:
-//!     return True
-//!
-//! def check(flag: bool):
-//!     if ready or flag:  # `redundant-condition` on `ready`.
-//!         print("ready")
-//! ```
-//!
-//! The whole condition is also always truthy, but reporting the fixed truthiness of the outer
-//! condition as well the fixed truthiness of its subexpressions would flag the same mistake
-//! twice. To choose which expression to report, we therefore need to see the context of the
-//! complete condition when checking subexpressions. To do this, we wait until the
-//! [`TypeInferenceBuilder`] has inferred types for the whole condition before checking any
-//! subexpression boolean tests within it. See [`TypeInferenceBuilder::check_condition_redundancy`]
-//! for how a check of a smaller expression is postponed until that point.
-//!
-//! A boolean test can also occur inside an expression that is being passed to a function or
-//! stored in a variable. For example, `not ready` below tests the truthiness of `ready` while
-//! producing the argument to `consume`. The redundant-condition checker reports that test too,
-//! even though there is no `if`, `while`, or `assert` statement.
-//!
-//! ```python
-//! def ready() -> bool:
-//!     return True
-//!
-//! def consume(flag: bool):
-//!     print(flag)
-//!
-//! consume(not ready)  # `redundant-condition` on `ready`.
-//! ```
-//!
-//! Note that while `redundant-condition` on a subexpression can suppress a
-//! `redundant-condition-strict` warning on an outer expression, `truthiness-test-of-iterable`
-//! can only suppress `truthiness-test-of-iterable` warnings on an outer expression. The same is
-//! true for `truthiness-test-of-callable`.
+#![doc = " Logic for reporting boolean tests with fixed truthiness, or suspicious tests of values typed as"]
+#![doc = " `Callable`, `Iterable`, or unions containing `None`."]
+#![doc = ""]
+#![doc = " This module classifies tests and selects which expressions to report. [`exemptions`] handles"]
+#![doc = " assertions, defensive branches, and environment checks; [`diagnostic`] builds messages and fixes."]
+#![doc = ""]
+#![doc = " ## How we check compound conditions"]
+#![doc = ""]
+#![doc = " Python tests the truthiness of the whole expression after `if`, `while`, or `assert`. It also"]
+#![doc = " tests the truthiness of subexpressions used within `and`, `or`, and `not` expressions."]
+#![doc = ""]
+#![doc = " For example, `ready or flag` below is a compound condition: a condition built using a boolean"]
+#![doc = " operator. The operands of the `or` expression are `ready` and `flag`. The redundant-condition"]
+#![doc = " checker reports that the function object `ready` is always truthy, since the author probably"]
+#![doc = " intended to call it:"]
+#![doc = ""]
+#![doc = " ```python"]
+#![doc = " def ready() -> bool:"]
+#![doc = "     return True"]
+#![doc = ""]
+#![doc = " def check(flag: bool):"]
+#![doc = "     if ready or flag:  # `redundant-condition` on `ready`."]
+#![doc = "         print(\"ready\")"]
+#![doc = " ```"]
+#![doc = ""]
+#![doc = " The whole condition is also always truthy, but reporting the fixed truthiness of the outer"]
+#![doc = " condition as well the fixed truthiness of its subexpressions would flag the same mistake"]
+#![doc = " twice. To choose which expression to report, we therefore need to see the context of the"]
+#![doc = " complete condition when checking subexpressions. To do this, we wait until the"]
+#![doc = " [`TypeInferenceBuilder`] has inferred types for the whole condition before checking any"]
+#![doc = " subexpression boolean tests within it. See [`TypeInferenceBuilder::check_condition_redundancy`]"]
+#![doc = " for how a check of a smaller expression is postponed until that point."]
+#![doc = ""]
+#![doc = " A boolean test can also occur inside an expression that is being passed to a function or"]
+#![doc = " stored in a variable. For example, `not ready` below tests the truthiness of `ready` while"]
+#![doc = " producing the argument to `consume`. The redundant-condition checker reports that test too,"]
+#![doc = " even though there is no `if`, `while`, or `assert` statement."]
+#![doc = ""]
+#![doc = " ```python"]
+#![doc = " def ready() -> bool:"]
+#![doc = "     return True"]
+#![doc = ""]
+#![doc = " def consume(flag: bool):"]
+#![doc = "     print(flag)"]
+#![doc = ""]
+#![doc = " consume(not ready)  # `redundant-condition` on `ready`."]
+#![doc = " ```"]
+#![doc = ""]
+#![doc = " Note that while `redundant-condition` on a subexpression can suppress a"]
+#![doc = " `redundant-condition-strict` warning on an outer expression, `truthiness-test-of-iterable`"]
+#![doc = " can only suppress `truthiness-test-of-iterable` warnings on an outer expression. The same is"]
+#![doc = " true for `truthiness-test-of-callable`."]
 
 mod diagnostic;
 mod exemptions;
@@ -81,81 +81,70 @@ use crate::{
 
 use self::exemptions::RedundantConditionContext;
 
-/// Classification of a boolean test.
-///
-/// This is used to determine which diagnostic rule would apply to the condition.
 #[derive(Debug, PartialEq, Eq)]
 enum ConditionKind<'db> {
-    /// A condition whose value type is assignable to `int`, including `bool`.
-    ///
-    /// These tests commonly enforce runtime invariants, so they are only flagged by the
-    /// opt-in `redundant-condition-strict` rule and are exempted entirely in `assert` tests.
-    ///
-    /// ```python
-    /// def check(value: str):
-    ///     if isinstance(value, str):  # Always true; flagged only by `redundant-condition-strict`.
-    ///         print(value)
-    ///     assert isinstance(value, str)  # Deliberate defensive check; exempted from both rules
-    ///                                    # due to being in an `assert` test.
-    /// ```
+    #[doc = " A condition whose value type is assignable to `int`, including `bool`."]
+    #[doc = ""]
+    #[doc = " These tests commonly enforce runtime invariants, so they are only flagged by the"]
+    #[doc = " opt-in `redundant-condition-strict` rule and are exempted entirely in `assert` tests."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def check(value: str):"]
+    #[doc = "     if isinstance(value, str):  # Always true; flagged only by `redundant-condition-strict`."]
+    #[doc = "         print(value)"]
+    #[doc = "     assert isinstance(value, str)  # Deliberate defensive check; exempted from both rules"]
+    #[doc = "                                    # due to being in an `assert` test."]
+    #[doc = " ```"]
     Boolean,
 
-    /// A condition whose outcome is fixed by short-circuit evaluation, despite the fact that its
-    /// inferred value type does not have fixed truthiness. These conditions are only flagged by
-    /// the opt-in `redundant-condition-strict` rule.
-    ///
-    /// ```python
-    /// def check(value: object):
-    ///     if value and False:  # Always false; strict rule.
-    ///         print("unreachable")
-    /// ```
+    #[doc = " A condition whose outcome is fixed by short-circuit evaluation, despite the fact that its"]
+    #[doc = " inferred value type does not have fixed truthiness. These conditions are only flagged by"]
+    #[doc = " the opt-in `redundant-condition-strict` rule."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def check(value: object):"]
+    #[doc = "     if value and False:  # Always false; strict rule."]
+    #[doc = "         print(\"unreachable\")"]
+    #[doc = " ```"]
     ShortCircuit,
 
-    /// An always-truthy or always-falsy value test containing a walrus expression.
-    ///
-    /// In general, it is hard to know for sure whether an expression could have a side effect.
-    /// Walrus expressions are an exception to this, however: they *always* have a side effect,
-    /// and the user is probably only using a walrus expression specifically to get that side effect.
-    /// Therefore, we only report a test under the opt-in `redundant-condition-strict` rule if any
-    /// subexpression (even if that subexpression is in a nested scope, such as the body of a lambda
-    /// expression or generator expression) is a walrus expression.
-    ///
-    /// ```python
-    /// if value := (1, 2):  # Always truthy; only reported by `redundant-condition-strict`
-    ///     print(value)
-    /// ```
+    #[doc = " An always-truthy or always-falsy value test containing a walrus expression."]
+    #[doc = ""]
+    #[doc = " In general, it is hard to know for sure whether an expression could have a side effect."]
+    #[doc = " Walrus expressions are an exception to this, however: they *always* have a side effect,"]
+    #[doc = " and the user is probably only using a walrus expression specifically to get that side effect."]
+    #[doc = " Therefore, we only report a test under the opt-in `redundant-condition-strict` rule if any"]
+    #[doc = " subexpression (even if that subexpression is in a nested scope, such as the body of a lambda"]
+    #[doc = " expression or generator expression) is a walrus expression."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " if value := (1, 2):  # Always truthy; only reported by `redundant-condition-strict`"]
+    #[doc = "     print(value)"]
+    #[doc = " ```"]
     ContainsWalrus,
 
-    /// A value with fixed truthiness that does not require the strict rule.
-    ///
-    /// Unlike the above three categories, these tests are reported by the enabled-by-default
-    /// `redundant-condition` rule.
-    ///
-    /// ```python
-    /// def ready() -> bool:
-    ///     return True
-    ///
-    /// if ready:  # The function object is always truthy; reported by `redundant-condition`.
-    ///     print("ready")
-    /// ```
+    #[doc = " A value with fixed truthiness that does not require the strict rule."]
+    #[doc = ""]
+    #[doc = " Unlike the above three categories, these tests are reported by the enabled-by-default"]
+    #[doc = " `redundant-condition` rule."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def ready() -> bool:"]
+    #[doc = "     return True"]
+    #[doc = ""]
+    #[doc = " if ready:  # The function object is always truthy; reported by `redundant-condition`."]
+    #[doc = "     print(\"ready\")"]
+    #[doc = " ```"]
     Value,
 
-    /// A value that does not have a known truthiness,
-    /// but is nonetheless suspicious in a boolean context because it is a subtype
-    /// of `Iterable[object]` and a supertype of `GeneratorType[Never]`.
     Iterable,
 
-    /// A value with ambiguous truthiness whose type is `Callable`, or a union in which
-    /// every member is either a `Callable` type or another callable type known to be
-    /// always truthy, such as a function or bound method.
     Callable(CallableTypes<'db>),
 
-    /// A union whose `None` and non-`None` members can both be falsy.
     NoneUnion(UnionType<'db>),
 }
 
 impl ConditionKind<'_> {
-    /// Return the rule responsible for reporting this category of redundant condition.
     const fn rule(&self) -> &'static LintMetadata {
         match self {
             Self::Value => &REDUNDANT_CONDITION,
@@ -173,41 +162,41 @@ impl ConditionKind<'_> {
     }
 }
 
-/// An already-inferred boolean test.
-///
-/// The `evaluation` field records whether the expression is tested directly as a condition or
-/// first evaluated as a value, as described by [`ExpressionContext`].
-///
-/// The truthiness of an `and`, `or`, or `not` expression is determined by its operands' truthiness,
-/// so the checker visits those operands with the same evaluation context. For example, both
-/// `enabled` and `value is not None` below are checked with [`ExpressionContext::Condition`],
-/// like the complete `if` test:
-///
-/// ```python
-/// def check(value: int, enabled: bool):
-///     if enabled and value is not None:
-///         print(value)
-/// ```
-///
-/// The two branches of a conditional expression also inherit its evaluation context: whichever
-/// branch is selected supplies the value whose truthiness is tested.
-///
-/// A truthiness test inside a call argument is checked separately from the truthiness of the
-/// call's return value. For example:
-///
-/// ```python
-/// def wrap(flag: bool) -> tuple[bool]:
-///     return (flag,)
-///
-/// def check(value: int):
-///     if wrap(not (value is None)):
-///         print(value)
-/// ```
-///
-/// Here, `not` tests `value is None` to produce the argument to `wrap`, so that operand is checked
-/// with [`ExpressionContext::Value`]. The `if` tests the tuple returned by `wrap`, using
-/// [`ExpressionContext::Condition`]. We call these "independent tests": reporting the
-/// always-false comparison does not replace the diagnostic on the always-truthy tuple.
+#[doc = " An already-inferred boolean test."]
+#[doc = ""]
+#[doc = " The `evaluation` field records whether the expression is tested directly as a condition or"]
+#[doc = " first evaluated as a value, as described by [`ExpressionContext`]."]
+#[doc = ""]
+#[doc = " The truthiness of an `and`, `or`, or `not` expression is determined by its operands' truthiness,"]
+#[doc = " so the checker visits those operands with the same evaluation context. For example, both"]
+#[doc = " `enabled` and `value is not None` below are checked with [`ExpressionContext::Condition`],"]
+#[doc = " like the complete `if` test:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " def check(value: int, enabled: bool):"]
+#[doc = "     if enabled and value is not None:"]
+#[doc = "         print(value)"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " The two branches of a conditional expression also inherit its evaluation context: whichever"]
+#[doc = " branch is selected supplies the value whose truthiness is tested."]
+#[doc = ""]
+#[doc = " A truthiness test inside a call argument is checked separately from the truthiness of the"]
+#[doc = " call's return value. For example:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " def wrap(flag: bool) -> tuple[bool]:"]
+#[doc = "     return (flag,)"]
+#[doc = ""]
+#[doc = " def check(value: int):"]
+#[doc = "     if wrap(not (value is None)):"]
+#[doc = "         print(value)"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Here, `not` tests `value is None` to produce the argument to `wrap`, so that operand is checked"]
+#[doc = " with [`ExpressionContext::Value`]. The `if` tests the tuple returned by `wrap`, using"]
+#[doc = " [`ExpressionContext::Condition`]. We call these \"independent tests\": reporting the"]
+#[doc = " always-false comparison does not replace the diagnostic on the always-truthy tuple."]
 #[derive(Clone, Copy)]
 struct BooleanTest<'ast, 'db> {
     expression: &'ast ast::Expr,
@@ -217,69 +206,69 @@ struct BooleanTest<'ast, 'db> {
 }
 
 impl BooleanTest<'_, '_> {
-    /// Determine whether a redundant-condition diagnostic can also explain why some code is
-    /// unreachable.
-    ///
-    /// The expression we warn about can be just one subexpression of an `if` condition, loop
-    /// condition, `assert` test, or `match` guard. Before adding a secondary annotation to a
-    /// diagnostic that warns that the always-truthy or always-falsy condition makes some other
-    /// code unreachable, we check whether the truthiness of the particular (sub)expression
-    /// the diagnostic is being emitted on is enough to determine the outcome of the entire
-    /// enclosing condition.
-    ///
-    /// For example, we warn that `nonempty` is always truthy here:
-    ///
-    /// ```python
-    /// nonempty = (1, 2)
-    /// assert not nonempty
-    /// print("unreachable")
-    /// ```
-    ///
-    /// `nonempty` is only a subexpression of the overall `assert` test (`not nonempty`), but
-    /// the overall test must also be false as a result of the subexpression being always truthy.
-    /// This method therefore returns `AlwaysFalse`, allowing the diagnostic on `nonempty` to also
-    /// point out that the `print` call below the assertion is unreachable.
-    ///
-    /// Similarly, in this example, knowing that `nonempty` is truthy tells us that the
-    /// `if` body is always entered, whatever the value of `flag`:
-    ///
-    /// ```py
-    /// nonempty = (1, 2)
-    ///
-    /// def _(flag: bool):
-    ///     if nonempty or flag:
-    ///         print("reachable")
-    ///     else:
-    ///         print("unreachable")
-    /// ```
-    ///
-    /// In this situation, if the diagnostic is emitted on the `nonempty` subexpression, this method
-    /// returns `AlwaysTrue` to indicate that the truthiness of this subexpression is sufficient to
-    /// make the overall condition always-truthy, thus allowing us to note in the diagnostic that the
-    /// `else` branch is unreachable.
-    ///
-    /// In this last example, however, whether we enter the body also depends on `flag`:
-    ///
-    /// ```py
-    /// nonempty = (1, 2)
-    ///
-    /// def _(flag: bool):
-    ///     if nonempty and flag:
-    ///         print("reachable")
-    ///     else:
-    ///         print("unreachable")
-    /// ```
-    ///
-    /// If a diagnostic is emitted on the `nonempty` subexpression, this method will return `Ambiguous`
-    /// because the truthiness of `nonempty` does not settle the question of whether the overall
-    /// condition will be always-truthy or always-falsy. This is true even if type inference has
-    /// separately established that `flag` is always truthy: explaining why the `else` branch is
-    /// unreachable would then require facts about both operands, so we should not attach that
-    /// explanation to a diagnostic that only points to `nonempty`.
-    ///
-    /// To make this distinction, `truthiness_from_condition` evaluates `and`, `or`, and `not` using the
-    /// known truthiness of `condition.expression`, but treats every other operand as potentially truthy
-    /// or falsy.
+    #[doc = " Determine whether a redundant-condition diagnostic can also explain why some code is"]
+    #[doc = " unreachable."]
+    #[doc = ""]
+    #[doc = " The expression we warn about can be just one subexpression of an `if` condition, loop"]
+    #[doc = " condition, `assert` test, or `match` guard. Before adding a secondary annotation to a"]
+    #[doc = " diagnostic that warns that the always-truthy or always-falsy condition makes some other"]
+    #[doc = " code unreachable, we check whether the truthiness of the particular (sub)expression"]
+    #[doc = " the diagnostic is being emitted on is enough to determine the outcome of the entire"]
+    #[doc = " enclosing condition."]
+    #[doc = ""]
+    #[doc = " For example, we warn that `nonempty` is always truthy here:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " nonempty = (1, 2)"]
+    #[doc = " assert not nonempty"]
+    #[doc = " print(\"unreachable\")"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " `nonempty` is only a subexpression of the overall `assert` test (`not nonempty`), but"]
+    #[doc = " the overall test must also be false as a result of the subexpression being always truthy."]
+    #[doc = " This method therefore returns `AlwaysFalse`, allowing the diagnostic on `nonempty` to also"]
+    #[doc = " point out that the `print` call below the assertion is unreachable."]
+    #[doc = ""]
+    #[doc = " Similarly, in this example, knowing that `nonempty` is truthy tells us that the"]
+    #[doc = " `if` body is always entered, whatever the value of `flag`:"]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " nonempty = (1, 2)"]
+    #[doc = ""]
+    #[doc = " def _(flag: bool):"]
+    #[doc = "     if nonempty or flag:"]
+    #[doc = "         print(\"reachable\")"]
+    #[doc = "     else:"]
+    #[doc = "         print(\"unreachable\")"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " In this situation, if the diagnostic is emitted on the `nonempty` subexpression, this method"]
+    #[doc = " returns `AlwaysTrue` to indicate that the truthiness of this subexpression is sufficient to"]
+    #[doc = " make the overall condition always-truthy, thus allowing us to note in the diagnostic that the"]
+    #[doc = " `else` branch is unreachable."]
+    #[doc = ""]
+    #[doc = " In this last example, however, whether we enter the body also depends on `flag`:"]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " nonempty = (1, 2)"]
+    #[doc = ""]
+    #[doc = " def _(flag: bool):"]
+    #[doc = "     if nonempty and flag:"]
+    #[doc = "         print(\"reachable\")"]
+    #[doc = "     else:"]
+    #[doc = "         print(\"unreachable\")"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " If a diagnostic is emitted on the `nonempty` subexpression, this method will return `Ambiguous`"]
+    #[doc = " because the truthiness of `nonempty` does not settle the question of whether the overall"]
+    #[doc = " condition will be always-truthy or always-falsy. This is true even if type inference has"]
+    #[doc = " separately established that `flag` is always truthy: explaining why the `else` branch is"]
+    #[doc = " unreachable would then require facts about both operands, so we should not attach that"]
+    #[doc = " explanation to a diagnostic that only points to `nonempty`."]
+    #[doc = ""]
+    #[doc = " To make this distinction, `truthiness_from_condition` evaluates `and`, `or`, and `not` using the"]
+    #[doc = " known truthiness of `condition.expression`, but treats every other operand as potentially truthy"]
+    #[doc = " or falsy."]
     fn truthiness_implied_by(self, condition: &RedundantCondition<'_, '_>) -> Truthiness {
         fn truthiness_from_condition(
             expression: &ast::Expr,
@@ -324,15 +313,6 @@ impl BooleanTest<'_, '_> {
     }
 }
 
-/// A classified boolean test and the rule category needed to report it.
-///
-/// A test is classified before its context is considered, so this struct represents a diagnostic
-/// candidate rather than a guarantee that a diagnostic will be emitted.
-///
-/// The value type is retained for diagnostic messages. The `truthiness` field records what can be
-/// inferred about the test's outcome, which can depend on short-circuit evaluation as well as the
-/// value type (see the doc-comment for [`ExpressionContext`] for more details). It remains
-/// ambiguous for suspicious `Callable` and `Iterable` tests.
 #[derive(Debug)]
 struct RedundantCondition<'ast, 'db> {
     expression: &'ast ast::Expr,
@@ -341,38 +321,28 @@ struct RedundantCondition<'ast, 'db> {
     kind: ConditionKind<'db>,
 }
 
-/// Determination of whether diagnostics for [`ConditionKind::Boolean`] and
-/// [`ConditionKind::ShortCircuit`] should be reported on subexpressions of a compound
-/// condition, or should instead be only reported on the outer expression.
-///
-/// Other condition kinds are unaffected by this preference, including
-/// [`ConditionKind::ContainsWalrus`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum BooleanDiagnosticPreference {
-    /// No enclosing condition has fixed truthiness, so this test can be reported individually.
     CurrentCondition,
 
-    /// A condition containing this test has fixed truthiness. Diagnostics for
-    /// [`ConditionKind::Boolean`] and [`ConditionKind::ShortCircuit`] should be suppressed
-    /// for this subexpression.
     EnclosingCondition,
 }
 
 bitflags! {
-    /// Biset representing the rules on an outer expression that can be suppressed by a diagnostic
-    /// on an inner subexpression.
+    #[doc = " Biset representing the rules on an outer expression that can be suppressed by a diagnostic"]
+    #[doc = " on an inner subexpression."]
     #[derive(Clone, Copy, Debug)]
     struct ConditionCheckResult: u8 {
-        /// A fixed-truthiness operand takes precedence over the entire enclosing test.
+        #[doc = " A fixed-truthiness operand takes precedence over the entire enclosing test."]
         const SUPPRESS_ALL = 1 << 0;
 
-        /// A suspicious `Callable` operand suppresses only an enclosing callable diagnostic.
+        #[doc = " A suspicious `Callable` operand suppresses only an enclosing callable diagnostic."]
         const SUPPRESS_CALLABLE = 1 << 1;
 
-        /// A suspicious `Iterable` operand suppresses only an enclosing iterable diagnostic.
+        #[doc = " A suspicious `Iterable` operand suppresses only an enclosing iterable diagnostic."]
         const SUPPRESS_ITERABLE = 1 << 2;
 
-        /// A suspicious `None` union operand suppresses only an enclosing `None` union diagnostic.
+        #[doc = " A suspicious `None` union operand suppresses only an enclosing `None` union diagnostic."]
         const SUPPRESS_NONE_UNION = 1 << 3;
     }
 }
@@ -384,15 +354,6 @@ impl ConditionCheckResult {
 }
 
 impl<'db> TypeInferenceBuilder<'db, '_> {
-    /// Whether we should check for redundant conditions in the current inference context.
-    ///
-    /// We skip the checks if:
-    ///
-    /// - It's a third-party file
-    /// - It's a stub file
-    /// - We're inside a string annotation. Its expressions are absent from the semantic index,
-    ///   so we cannot group nested tests to avoid duplicate diagnostics.
-    /// - None of the relevant rules are enabled in the user's configuration
     fn should_check_redundant_conditions(&self) -> bool {
         static RELEVANT_RULES: &[&LintMetadata] = &[
             &REDUNDANT_CONDITION,
@@ -410,33 +371,33 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
                 .any(|rule| self.context.is_lint_enabled(rule))
     }
 
-    /// Check a condition, for which types have already been inferred, to see if it is redundant.
-    /// Report a diagnostic if so.
-    ///
-    /// If `test` is part of a larger expression that Python also tests for truthiness, we
-    /// short-circuit without reporting anything. The call that checks the largest such
-    /// expression in this scope will check the smaller tests within it. We call that largest
-    /// expression the "outermost boolean test".
-    ///
-    /// For example, `not ready or flag` below is the outermost boolean test: it is the whole
-    /// expression tested by `if`. The test of `ready` performed by `not` is a nested test because
-    /// it occurs inside that expression. The whole expression is a compound condition because
-    /// it combines tests using `not` and `or`:
-    ///
-    /// ```python
-    /// def ready() -> bool:
-    ///     return True
-    ///
-    /// def check(flag: bool):
-    ///     if not ready or flag:
-    ///         print("ready")
-    /// ```
-    ///
-    /// Checking the complete condition lets us report that `ready` is an always-truthy function
-    /// object, without also reporting a duplicate diagnostic regarding the fact that `not ready` is
-    /// always false.
-    ///
-    /// Tests in a different scope, such as a lambda body, are checked when that scope is inferred.
+    #[doc = " Check a condition, for which types have already been inferred, to see if it is redundant."]
+    #[doc = " Report a diagnostic if so."]
+    #[doc = ""]
+    #[doc = " If `test` is part of a larger expression that Python also tests for truthiness, we"]
+    #[doc = " short-circuit without reporting anything. The call that checks the largest such"]
+    #[doc = " expression in this scope will check the smaller tests within it. We call that largest"]
+    #[doc = " expression the \"outermost boolean test\"."]
+    #[doc = ""]
+    #[doc = " For example, `not ready or flag` below is the outermost boolean test: it is the whole"]
+    #[doc = " expression tested by `if`. The test of `ready` performed by `not` is a nested test because"]
+    #[doc = " it occurs inside that expression. The whole expression is a compound condition because"]
+    #[doc = " it combines tests using `not` and `or`:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def ready() -> bool:"]
+    #[doc = "     return True"]
+    #[doc = ""]
+    #[doc = " def check(flag: bool):"]
+    #[doc = "     if not ready or flag:"]
+    #[doc = "         print(\"ready\")"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Checking the complete condition lets us report that `ready` is an always-truthy function"]
+    #[doc = " object, without also reporting a duplicate diagnostic regarding the fact that `not ready` is"]
+    #[doc = " always false."]
+    #[doc = ""]
+    #[doc = " Tests in a different scope, such as a lambda body, are checked when that scope is inferred."]
     pub(super) fn check_condition_redundancy(&self, test: &ast::Expr, test_type: Type<'db>) {
         if !self.should_check_redundant_conditions() {
             return;
@@ -461,22 +422,22 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         }
     }
 
-    /// Check whether a `not` expression used as a value contains a redundant boolean test.
-    /// Report a diagnostic if so.
-    ///
-    /// For example, `result = not func` will be reported if `func` is an always-truthy function object.
-    ///
-    /// If the `not` expression is nested inside another boolean test, we leave the diagnostic to
-    /// the call that checks the complete condition. For example, the `if` condition below reports
-    /// the test of `ready`, so this method does not report it separately while inferring `not ready`:
-    ///
-    /// ```python
-    /// def ready() -> bool:
-    ///     return True
-    ///
-    /// if not ready:  # One `redundant-condition` diagnostic on `ready`.
-    ///     print("unreachable")
-    /// ```
+    #[doc = " Check whether a `not` expression used as a value contains a redundant boolean test."]
+    #[doc = " Report a diagnostic if so."]
+    #[doc = ""]
+    #[doc = " For example, `result = not func` will be reported if `func` is an always-truthy function object."]
+    #[doc = ""]
+    #[doc = " If the `not` expression is nested inside another boolean test, we leave the diagnostic to"]
+    #[doc = " the call that checks the complete condition. For example, the `if` condition below reports"]
+    #[doc = " the test of `ready`, so this method does not report it separately while inferring `not ready`:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def ready() -> bool:"]
+    #[doc = "     return True"]
+    #[doc = ""]
+    #[doc = " if not ready:  # One `redundant-condition` diagnostic on `ready`."]
+    #[doc = "     print(\"unreachable\")"]
+    #[doc = " ```"]
     pub(super) fn check_negation_redundancy(&self, unary: &ast::ExprUnaryOp) {
         if !self.should_check_redundant_conditions() {
             return;
@@ -494,46 +455,46 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         }
     }
 
-    /// Sweep over an entire suite of statements to examine if any direct `if`, `elif`, `assert`,
-    /// or `while` conditions or `match` guards in that suite are redundant.
-    ///
-    /// We suppress conditions in [`ConditionKind::Boolean`] and [`ConditionKind::ShortCircuit`] when
-    /// the code they make unreachable is a "defensive exit". See the doc-comment for
-    /// [`RedundantConditionContext::DefensiveExit`] for more details.
-    ///
-    /// All types in the suite must already be inferred before this method is called. This is so we
-    /// can recognize terminal statements from their types, including calls returning `Never` and
-    /// `return NotImplemented` statements. Reachability annotations can also require types from
-    /// patterns and guards in later `match` cases.
-    ///
-    /// ## Assertions
-    ///
-    /// Assertions commonly check runtime invariants, so tests classified as
-    /// [`ConditionKind::Boolean`] or [`ConditionKind::ShortCircuit`] are exempt. This applies to
-    /// both complete assertion tests and their subexpressions:
-    ///
-    /// ```python
-    /// from typing import Literal
-    ///
-    /// def check(value: str, count: Literal[1]):
-    ///     assert isinstance(value, str)  # Always true, but exempt from both rules: a boolean assertion.
-    ///     assert count  # Always truthy, but exempt from both rules: an integer assertion.
-    /// ```
-    ///
-    /// Other assertions can still indicate a mistake. For example, asserting a function object
-    /// rather than calling it does not check the function's return value:
-    ///
-    /// ```python
-    /// def ready() -> bool:
-    ///     return True
-    ///
-    /// assert ready  # `redundant-condition`: the function object is always truthy.
-    /// ```
-    ///
-    /// Always-falsy values are also eligible for the ordinary rule: `assert value` is reported
-    /// when `value: None`, although a literal `assert None` is exempt. Tests classified as
-    /// [`ConditionKind::ContainsWalrus`], such as `assert (value := "foo")`, remain eligible for
-    /// `redundant-condition-strict`.
+    #[doc = " Sweep over an entire suite of statements to examine if any direct `if`, `elif`, `assert`,"]
+    #[doc = " or `while` conditions or `match` guards in that suite are redundant."]
+    #[doc = ""]
+    #[doc = " We suppress conditions in [`ConditionKind::Boolean`] and [`ConditionKind::ShortCircuit`] when"]
+    #[doc = " the code they make unreachable is a \"defensive exit\". See the doc-comment for"]
+    #[doc = " [`RedundantConditionContext::DefensiveExit`] for more details."]
+    #[doc = ""]
+    #[doc = " All types in the suite must already be inferred before this method is called. This is so we"]
+    #[doc = " can recognize terminal statements from their types, including calls returning `Never` and"]
+    #[doc = " `return NotImplemented` statements. Reachability annotations can also require types from"]
+    #[doc = " patterns and guards in later `match` cases."]
+    #[doc = ""]
+    #[doc = " ## Assertions"]
+    #[doc = ""]
+    #[doc = " Assertions commonly check runtime invariants, so tests classified as"]
+    #[doc = " [`ConditionKind::Boolean`] or [`ConditionKind::ShortCircuit`] are exempt. This applies to"]
+    #[doc = " both complete assertion tests and their subexpressions:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " from typing import Literal"]
+    #[doc = ""]
+    #[doc = " def check(value: str, count: Literal[1]):"]
+    #[doc = "     assert isinstance(value, str)  # Always true, but exempt from both rules: a boolean assertion."]
+    #[doc = "     assert count  # Always truthy, but exempt from both rules: an integer assertion."]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Other assertions can still indicate a mistake. For example, asserting a function object"]
+    #[doc = " rather than calling it does not check the function's return value:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def ready() -> bool:"]
+    #[doc = "     return True"]
+    #[doc = ""]
+    #[doc = " assert ready  # `redundant-condition`: the function object is always truthy."]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Always-falsy values are also eligible for the ordinary rule: `assert value` is reported"]
+    #[doc = " when `value: None`, although a literal `assert None` is exempt. Tests classified as"]
+    #[doc = " [`ConditionKind::ContainsWalrus`], such as `assert (value := \"foo\")`, remain eligible for"]
+    #[doc = " `redundant-condition-strict`."]
     pub(super) fn check_suite_for_redundant_conditions(&self, suite: &[ast::Stmt]) {
         if !self.should_check_redundant_conditions() {
             return;
@@ -642,47 +603,47 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         }
     }
 
-    /// Classify a condition using its inferred type and truthiness.
-    ///
-    /// We return `Some` if the condition is always truthy, always falsy, or otherwise suspicious
-    /// in a boolean context due to it being a `Callable` or `Iterable` type, or a union containing
-    /// both `None` and other potentially falsy values. Exemptions are made for literal boolean,
-    /// integer, and `None` expressions: although these can always be determined to be either always
-    /// truthy or always falsy, a condition written as `True`, `False`, `1`, `0`, or `None` is almost
-    /// certainly deliberate. A variable with an inferred literal type is still classified, however,
-    /// because its truthiness may be less obvious to the author:
-    ///
-    /// ```python
-    /// from typing import Literal, Callable, Iterable
-    ///
-    /// def check(
-    ///     flag: bool,
-    ///     known: Literal[True],
-    ///     callback: Callable[[], bool],
-    ///     items: Iterable[int],
-    ///     limit: int | None,
-    /// ):
-    ///     if flag:      # No classification: ambiguous truthiness without a suspicious type.
-    ///         pass
-    ///
-    ///     if True:      # No classification: a literal boolean expression.
-    ///         pass
-    ///
-    ///     if 1:         # No classification: a literal integer expression.
-    ///         pass
-    ///
-    ///     if known:     # `ConditionKind::Boolean`: the value type is boolean.
-    ///         pass
-    ///
-    ///     if callback:  # `ConditionKind::Callable`: ambiguous truthiness.
-    ///         pass
-    ///
-    ///     if items:     # `ConditionKind::Iterable`: ambiguous truthiness.
-    ///         pass
-    ///
-    ///     if limit:     # `ConditionKind::NoneUnion`: `None` and `0` are both falsy.
-    ///         pass
-    /// ```
+    #[doc = " Classify a condition using its inferred type and truthiness."]
+    #[doc = ""]
+    #[doc = " We return `Some` if the condition is always truthy, always falsy, or otherwise suspicious"]
+    #[doc = " in a boolean context due to it being a `Callable` or `Iterable` type, or a union containing"]
+    #[doc = " both `None` and other potentially falsy values. Exemptions are made for literal boolean,"]
+    #[doc = " integer, and `None` expressions: although these can always be determined to be either always"]
+    #[doc = " truthy or always falsy, a condition written as `True`, `False`, `1`, `0`, or `None` is almost"]
+    #[doc = " certainly deliberate. A variable with an inferred literal type is still classified, however,"]
+    #[doc = " because its truthiness may be less obvious to the author:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " from typing import Literal, Callable, Iterable"]
+    #[doc = ""]
+    #[doc = " def check("]
+    #[doc = "     flag: bool,"]
+    #[doc = "     known: Literal[True],"]
+    #[doc = "     callback: Callable[[], bool],"]
+    #[doc = "     items: Iterable[int],"]
+    #[doc = "     limit: int | None,"]
+    #[doc = " ):"]
+    #[doc = "     if flag:      # No classification: ambiguous truthiness without a suspicious type."]
+    #[doc = "         pass"]
+    #[doc = ""]
+    #[doc = "     if True:      # No classification: a literal boolean expression."]
+    #[doc = "         pass"]
+    #[doc = ""]
+    #[doc = "     if 1:         # No classification: a literal integer expression."]
+    #[doc = "         pass"]
+    #[doc = ""]
+    #[doc = "     if known:     # `ConditionKind::Boolean`: the value type is boolean."]
+    #[doc = "         pass"]
+    #[doc = ""]
+    #[doc = "     if callback:  # `ConditionKind::Callable`: ambiguous truthiness."]
+    #[doc = "         pass"]
+    #[doc = ""]
+    #[doc = "     if items:     # `ConditionKind::Iterable`: ambiguous truthiness."]
+    #[doc = "         pass"]
+    #[doc = ""]
+    #[doc = "     if limit:     # `ConditionKind::NoneUnion`: `None` and `0` are both falsy."]
+    #[doc = "         pass"]
+    #[doc = " ```"]
     fn classify_redundant_condition<'expr>(
         &self,
         test: BooleanTest<'expr, 'db>,
@@ -746,8 +707,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         })
     }
 
-    /// Return the union corresponding to `expanded_type` if this test is eligible
-    /// for `truthiness-test-of-none-union`.
     fn truthiness_test_of_none_union_candidate(
         &self,
         expression: &ast::Expr,
@@ -843,15 +802,10 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
     }
 
     fn is_truthiness_test_of_iterable_candidate(&self, value_type: Type<'db>) -> bool {
-        /// The bottom specialization for `GeneratorType`
         static BOTTOM_SPEC: &[Type] = &[Type::Never, Type::object(), Type::Never];
 
-        /// The top specialization for `Iterable`
         static TOP_SPEC: &[Type] = &[Type::object()];
 
-        /// Fast path for conditions with ambiguous truthiness,
-        /// so that we do not have to materialize `GeneratorType` specializations
-        /// for common cases such as `bool`, `TypeIs` and `TypeGuard` conditions, etc.
         fn cannot_satisfy_iterable_check<'db>(db: &'db dyn Db, ty: Type<'db>) -> bool {
             match ty {
                 Type::NominalInstance(_)
@@ -894,13 +848,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
             .is_always_satisfied(db, env, TypeVarSet::None)
     }
 
-    /// Read an already-inferred expression's type and truthiness using the requested
-    /// [`ExpressionContext`]. Return a [`BooleanTest`] instance.
-    ///
-    /// Use short-circuit evaluation when the expression is tested directly as a condition.
-    /// Otherwise, determine truthiness from its inferred value type.
-    ///
-    /// See the [`ExpressionContext`] doc-comment for more details.
     fn boolean_test<'expr>(
         &self,
         expression: &'expr ast::Expr,
@@ -916,29 +863,29 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         }
     }
 
-    /// Check `test` and its operands for redundancy, returning the conditions to report.
-    ///
-    /// The operands of `and`, `or`, and `not`, and the branches of conditional expressions,
-    /// are examined before deciding whether to report the expression containing them.
-    /// This ensures that the same mistake is not reported twice.
-    ///
-    /// Callers construct diagnostics for the selected conditions using the [`diagnostic`] module,
-    /// and can add secondary annotations using the surrounding statement context.
-    ///
-    /// Independent tests within subexpressions are included in the same result.
-    ///
-    /// When an operand and the complete condition both have fixed truthiness, we select one
-    /// diagnostic for the mistake. Suspicious `Callable` and `Iterable` operands can instead be
-    /// reported alongside a complete condition with fixed truthiness. If the complete condition
-    /// has ambiguous truthiness, subexpressions with fixed truthiness can be reported individually:
-    ///
-    /// ```python
-    /// def check(value: int, flag: bool):
-    ///     if flag and value is not None:                    # Report `value is not None`.
-    ///         print(value)
-    ///     if isinstance(value, int) and value is not None:  # Report the complete condition.
-    ///         print(value)
-    /// ```
+    #[doc = " Check `test` and its operands for redundancy, returning the conditions to report."]
+    #[doc = ""]
+    #[doc = " The operands of `and`, `or`, and `not`, and the branches of conditional expressions,"]
+    #[doc = " are examined before deciding whether to report the expression containing them."]
+    #[doc = " This ensures that the same mistake is not reported twice."]
+    #[doc = ""]
+    #[doc = " Callers construct diagnostics for the selected conditions using the [`diagnostic`] module,"]
+    #[doc = " and can add secondary annotations using the surrounding statement context."]
+    #[doc = ""]
+    #[doc = " Independent tests within subexpressions are included in the same result."]
+    #[doc = ""]
+    #[doc = " When an operand and the complete condition both have fixed truthiness, we select one"]
+    #[doc = " diagnostic for the mistake. Suspicious `Callable` and `Iterable` operands can instead be"]
+    #[doc = " reported alongside a complete condition with fixed truthiness. If the complete condition"]
+    #[doc = " has ambiguous truthiness, subexpressions with fixed truthiness can be reported individually:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def check(value: int, flag: bool):"]
+    #[doc = "     if flag and value is not None:                    # Report `value is not None`."]
+    #[doc = "         print(value)"]
+    #[doc = "     if isinstance(value, int) and value is not None:  # Report the complete condition."]
+    #[doc = "         print(value)"]
+    #[doc = " ```"]
     #[must_use]
     fn redundant_conditions<'ast>(
         &self,
@@ -955,38 +902,38 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         conditions
     }
 
-    /// Check `test` and the boolean tests contributing to its outcome.
-    ///
-    /// Diagnostic selection follows these rules:
-    ///
-    /// - Within a condition with fixed truthiness, boolean and short-circuit operands are not
-    ///   reported. The enclosing condition represents their redundancy, even if its diagnostic
-    ///   is exempt or ignored.
-    /// - Other operands with fixed truthiness, such as uncalled functions, take precedence over
-    ///   their enclosing conditions because they identify the likely mistake more directly.
-    /// - Suspicious `Callable` and `Iterable` operands suppress only their own rule on enclosing
-    ///   expressions, leaving the other suspicious rule and fixed-truthiness rules eligible.
-    ///
-    /// The first rule is decided before visiting operands, since the whole condition's truthiness
-    /// is already known. The others are decided after visiting them, using [`ConditionCheckResult`].
-    ///
-    /// A fixed-truthiness operand can suppress a diagnostic on the enclosing expression. For
-    /// example, the code below receives a diagnostic on `ready` because the function object is
-    /// always truthy. It does not also receive a diagnostic saying that `not ready` is always false:
-    ///
-    /// ```python
-    /// def ready() -> bool:
-    ///     return True
-    ///
-    /// if not ready:  # `redundant-condition` on `ready`.
-    ///     print("unreachable")
-    /// ```
-    ///
-    /// Checking `ready` returns [`ConditionCheckResult::SUPPRESS_ALL`], so the call checking
-    /// `not ready` does not report a diagnostic on the larger expression. A suspicious `Callable`
-    /// or `Iterable` test instead suppresses only the same rule on enclosing expressions.
-    ///
-    /// Conditions selected for reporting are appended to `conditions` in traversal order.
+    #[doc = " Check `test` and the boolean tests contributing to its outcome."]
+    #[doc = ""]
+    #[doc = " Diagnostic selection follows these rules:"]
+    #[doc = ""]
+    #[doc = " - Within a condition with fixed truthiness, boolean and short-circuit operands are not"]
+    #[doc = "   reported. The enclosing condition represents their redundancy, even if its diagnostic"]
+    #[doc = "   is exempt or ignored."]
+    #[doc = " - Other operands with fixed truthiness, such as uncalled functions, take precedence over"]
+    #[doc = "   their enclosing conditions because they identify the likely mistake more directly."]
+    #[doc = " - Suspicious `Callable` and `Iterable` operands suppress only their own rule on enclosing"]
+    #[doc = "   expressions, leaving the other suspicious rule and fixed-truthiness rules eligible."]
+    #[doc = ""]
+    #[doc = " The first rule is decided before visiting operands, since the whole condition's truthiness"]
+    #[doc = " is already known. The others are decided after visiting them, using [`ConditionCheckResult`]."]
+    #[doc = ""]
+    #[doc = " A fixed-truthiness operand can suppress a diagnostic on the enclosing expression. For"]
+    #[doc = " example, the code below receives a diagnostic on `ready` because the function object is"]
+    #[doc = " always truthy. It does not also receive a diagnostic saying that `not ready` is always false:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def ready() -> bool:"]
+    #[doc = "     return True"]
+    #[doc = ""]
+    #[doc = " if not ready:  # `redundant-condition` on `ready`."]
+    #[doc = "     print(\"unreachable\")"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Checking `ready` returns [`ConditionCheckResult::SUPPRESS_ALL`], so the call checking"]
+    #[doc = " `not ready` does not report a diagnostic on the larger expression. A suspicious `Callable`"]
+    #[doc = " or `Iterable` test instead suppresses only the same rule on enclosing expressions."]
+    #[doc = ""]
+    #[doc = " Conditions selected for reporting are appended to `conditions` in traversal order."]
     fn check_boolean_test<'ast>(
         &self,
         test: BooleanTest<'ast, 'db>,
@@ -1104,32 +1051,32 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         operand_result | result
     }
 
-    /// Find and check boolean tests within subexpressions of `test`. This includes tests inside
-    /// call arguments and collection elements.
-    ///
-    /// A `not` expression or conditional expression can test truthiness while producing a value
-    /// that is passed to a function. That test is checked separately from any test of the call's
-    /// return value.
-    ///
-    /// For example, the following code has two mistakes: `not ready` tests an always-truthy
-    /// function object, and the `if` tests a call that always returns a nonempty tuple.
-    /// Two diagnostics are therefore reported on the code: one for `ready`, and one for
-    /// `consume(not ready)`:
-    ///
-    /// ```python
-    /// def ready() -> bool:
-    ///     return True
-    ///
-    /// def consume(flag: bool) -> tuple[int]:
-    ///     return (1,)
-    ///
-    /// if consume(not ready):
-    ///     print("ready")
-    /// ```
-    ///
-    /// We use the [`SubexpressionChecker`] visitor to find subexpression tests in the current
-    /// scope. Reporting them does not suppress a diagnostic on `test` itself, since that
-    /// would hide the second mistake in the above example.
+    #[doc = " Find and check boolean tests within subexpressions of `test`. This includes tests inside"]
+    #[doc = " call arguments and collection elements."]
+    #[doc = ""]
+    #[doc = " A `not` expression or conditional expression can test truthiness while producing a value"]
+    #[doc = " that is passed to a function. That test is checked separately from any test of the call's"]
+    #[doc = " return value."]
+    #[doc = ""]
+    #[doc = " For example, the following code has two mistakes: `not ready` tests an always-truthy"]
+    #[doc = " function object, and the `if` tests a call that always returns a nonempty tuple."]
+    #[doc = " Two diagnostics are therefore reported on the code: one for `ready`, and one for"]
+    #[doc = " `consume(not ready)`:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def ready() -> bool:"]
+    #[doc = "     return True"]
+    #[doc = ""]
+    #[doc = " def consume(flag: bool) -> tuple[int]:"]
+    #[doc = "     return (1,)"]
+    #[doc = ""]
+    #[doc = " if consume(not ready):"]
+    #[doc = "     print(\"ready\")"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " We use the [`SubexpressionChecker`] visitor to find subexpression tests in the current"]
+    #[doc = " scope. Reporting them does not suppress a diagnostic on `test` itself, since that"]
+    #[doc = " would hide the second mistake in the above example."]
     fn check_nested_conditions<'ast>(
         &self,
         test: &'ast ast::Expr,
@@ -1145,16 +1092,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
     }
 }
 
-/// An AST visitor for boolean tests that exist as subexpressions of an outer expression being
-/// checked by [`TypeInferenceBuilder::check_boolean_test`].
-///
-/// The visitor passes each `not` operand and each conditional expression's `if` test to the
-/// redundant-condition checker. These tests can occur in call arguments or collection elements, as
-/// illustrated by [`TypeInferenceBuilder::check_nested_conditions`]. They are checked separately
-/// from the truthiness of the containing call or collection.
-///
-/// The visitor stays within the current inference scope. Lambda bodies and comprehension scopes
-/// are checked in a separate pass of the [`TypeInferenceBuilder`].
 struct SubexpressionChecker<'a, 'ast, 'db> {
     builder: &'a TypeInferenceBuilder<'db, 'a>,
     condition_context: RedundantConditionContext,
@@ -1207,29 +1144,12 @@ impl<'ast> Visitor<'ast> for SubexpressionChecker<'_, 'ast, '_> {
     }
 }
 
-/// Which exits are accepted when checking the final statement of a suite.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SuiteExitKind {
-    /// Accept any return, break, or continue statement, as well as defensive exits.
     Any,
-    /// Only accept exits that can indicate a defensive runtime check.
     Defensive,
 }
 
-/// Return `true` if `suite` ends in an exit recognized by the redundant-condition heuristic.
-///
-/// Both kinds of exit accept the following final statements:
-/// - a `raise` statement
-/// - a potentially failing assertion
-/// - a call returning `Never`, including an awaited call
-/// - or a nested `if` statement with an explicit `else` where every branch of the
-///   `if`/`elif`/`else` ends in a recognized exit of the requested kind.
-///
-/// [`SuiteExitKind::Any`] also accepts every `return`, `break`, and `continue` statement, while
-/// [`SuiteExitKind::Defensive`] only accepts `return NotImplemented`.
-///
-/// Potentially failing assertions count as exits even when they might succeed. This heuristic
-/// prioritises avoiding false positives on intentional runtime checks.
 fn suite_ends_with_exit(
     builder: &TypeInferenceBuilder<'_, '_>,
     suite: &[ast::Stmt],
@@ -1286,10 +1206,6 @@ fn suite_ends_with_exit(
         })
 }
 
-/// Return `true` if `stmt` is a "trivial statement"
-/// that has no effect nor side effect at runtime.
-///
-/// Statements considered trivial are `pass`, `...`, and string-literal statements.
 fn is_trivial_statement(stmt: &ast::Stmt) -> bool {
     match stmt {
         ast::Stmt::Pass(_) => true,
@@ -1301,9 +1217,6 @@ fn is_trivial_statement(stmt: &ast::Stmt) -> bool {
     }
 }
 
-/// A type with outermost aliases resolved and aliases exposing top-level union elements expanded.
-///
-/// Aliases nested inside non-union types remain unexpanded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct ExpandedType<'db>(Type<'db>);
 

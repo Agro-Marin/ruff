@@ -30,7 +30,6 @@ fn ruff_cmd() -> Command {
     Command::new(get_cargo_bin(BIN_NAME))
 }
 
-/// Builder for `ruff check` commands.
 #[derive(Debug, Default)]
 struct RuffCheck<'a> {
     output_format: Option<&'a str>,
@@ -40,35 +39,30 @@ struct RuffCheck<'a> {
 }
 
 impl<'a> RuffCheck<'a> {
-    /// Set the `--config` option.
     #[must_use]
     fn config(mut self, config: &'a Path) -> Self {
         self.config = Some(config);
         self
     }
 
-    /// Set the `--output-format` option.
     #[must_use]
     fn output_format(mut self, format: &'a str) -> Self {
         self.output_format = Some(format);
         self
     }
 
-    /// Set the input file to pass to `ruff check`.
     #[must_use]
     fn filename(mut self, filename: &'a str) -> Self {
         self.filename = Some(filename);
         self
     }
 
-    /// Set the list of positional arguments.
     #[must_use]
     fn args(mut self, args: impl IntoIterator<Item = &'a str>) -> Self {
         self.args = args.into_iter().collect();
         self
     }
 
-    /// Generate a [`Command`] for the `ruff check` command.
     fn build(self) -> Command {
         let mut cmd = ruff_cmd();
         cmd.arg("check");
@@ -240,7 +234,6 @@ fn check_warn_stdin_filename_with_files() {
     ");
 }
 
-/// Raise `TCH` errors in `.py` files ...
 #[test]
 fn stdin_source_type_py() {
     let mut cmd = RuffCheck::default()
@@ -268,7 +261,6 @@ fn stdin_source_type_py() {
     ");
 }
 
-/// ... but not in `.pyi` files.
 #[test]
 fn stdin_source_type_pyi() {
     let mut cmd = RuffCheck::default()
@@ -1725,8 +1717,6 @@ fn deprecated_multiple_direct_preview_enabled() {
     ");
 }
 
-/// An unreadable pyproject.toml in non-isolated mode causes ruff to hard-error trying to build up
-/// configuration globs
 #[cfg(unix)]
 #[test]
 fn unreadable_pyproject_toml() -> Result<()> {
@@ -1754,7 +1744,6 @@ fn unreadable_pyproject_toml() -> Result<()> {
     Ok(())
 }
 
-/// Check the output with an unreadable directory
 #[cfg(unix)]
 #[test]
 fn unreadable_dir() -> Result<()> {
@@ -1779,7 +1768,6 @@ fn unreadable_dir() -> Result<()> {
     Ok(())
 }
 
-/// Check that reading arguments from an argfile works
 #[cfg(unix)]
 #[test]
 fn check_input_from_argfile() -> Result<()> {

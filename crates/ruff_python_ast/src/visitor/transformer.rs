@@ -6,7 +6,6 @@ use crate::{
     TypeParams, UnaryOp, WithItem,
 };
 
-/// A trait for transforming ASTs. Visits all nodes in the AST recursively in evaluation-order.
 pub trait Transformer {
     fn visit_stmt(&self, stmt: &mut Stmt) {
         walk_stmt(self, stmt);

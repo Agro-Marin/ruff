@@ -13,32 +13,32 @@ use crate::importer::Importer;
 use crate::settings::LinterSettings;
 use crate::{AlwaysFixableViolation, Fix};
 
-/// ## What it does
-/// Adds any required imports, as specified by the user, to the top of the
-/// file.
-///
-/// ## Why is this bad?
-/// In some projects, certain imports are required to be present in all
-/// files. For example, some projects assume that
-/// `from __future__ import annotations` is enabled,
-/// and thus require that import to be
-/// present in all files. Omitting a "required" import (as specified by
-/// the user) can cause errors or unexpected behavior.
-///
-/// ## Example
-/// ```python
-/// import typing
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from __future__ import annotations
-///
-/// import typing
-/// ```
-///
-/// ## Options
-/// - `lint.isort.required-imports`
+#[doc = r#"## What it does
+Adds any required imports, as specified by the user, to the top of the
+file.
+
+## Why is this bad?
+In some projects, certain imports are required to be present in all
+files. For example, some projects assume that
+`from __future__ import annotations` is enabled,
+and thus require that import to be
+present in all files. Omitting a "required" import (as specified by
+the user) can cause errors or unexpected behavior.
+
+## Example
+```python
+import typing
+```
+
+Use instead:
+```python
+from __future__ import annotations
+
+import typing
+```
+
+## Options
+- `lint.isort.required-imports`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.218", category = Category::Pedantic)]
 pub(crate) struct MissingRequiredImport(pub String);
@@ -56,7 +56,6 @@ impl AlwaysFixableViolation for MissingRequiredImport {
     }
 }
 
-/// Return `true` if the [`Stmt`] includes the given [`AnyImportRef`].
 fn includes_import(stmt: &Stmt, target: &NameImport) -> bool {
     match target {
         NameImport::Import(target) => {
@@ -134,7 +133,6 @@ fn add_required_import(
     ));
 }
 
-/// I002
 pub(crate) fn add_required_imports(
     parsed: &Parsed<ModModule>,
     locator: &Locator,

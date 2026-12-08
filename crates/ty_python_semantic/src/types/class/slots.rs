@@ -12,21 +12,13 @@ use crate::types::{
 };
 use crate::{Db, FxIndexSet, ProgramEnvironment};
 
-/// The information that can be recovered from a class's own `__slots__` assignment.
 #[derive(Debug, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 enum SlotDefinition {
-    /// Every declared slot name is statically known.
     Names(Box<[Name]>),
-    /// The declaration is definitely nonempty, but at least one name is unknown.
     NonEmpty,
-    /// The class has no slot declaration, or its declaration cannot be resolved statically.
     DynamicOrNone,
 }
 
-/// An interpreter-created `types.MemberDescriptorType` for an instance slot.
-///
-/// Its `__get__` and `__set__` methods access the memory reserved for the slot in each instance,
-/// without invoking the Python-level getter, setter, or deleter callbacks used by a `property`.
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 pub struct SlotDescriptorType<'db> {
     #[returns(copy)]
@@ -35,36 +27,30 @@ pub struct SlotDescriptorType<'db> {
 
 impl get_size2::GetSize for SlotDescriptorType<'_> {}
 
-/// Whether instances can store attributes in an ordinary instance dictionary.
-///
-/// Ordinary Python classes provide this storage, while classes that use slots throughout their
-/// inheritance chain can omit it. A slotted class can inherit an instance dictionary from a base
-/// class or request one explicitly:
-///
-/// ```python
-/// class Slotted:
-///     __slots__ = ("value",)
-///
-/// class WithDictionary(Slotted):
-///     __slots__ = ("__dict__",)
-/// ```
-///
-/// This describes `instance.__dict__`, not `Class.__dict__`: the class's own namespace remains
-/// available regardless of its instance layout.
+#[doc = " Whether instances can store attributes in an ordinary instance dictionary."]
+#[doc = ""]
+#[doc = " Ordinary Python classes provide this storage, while classes that use slots throughout their"]
+#[doc = " inheritance chain can omit it. A slotted class can inherit an instance dictionary from a base"]
+#[doc = " class or request one explicitly:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " class Slotted:"]
+#[doc = "     __slots__ = (\"value\",)"]
+#[doc = ""]
+#[doc = " class WithDictionary(Slotted):"]
+#[doc = "     __slots__ = (\"__dict__\",)"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " This describes `instance.__dict__`, not `Class.__dict__`: the class's own namespace remains"]
+#[doc = " available regardless of its instance layout."]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 enum InstanceDictionary {
-    /// Instances definitely have dictionary-backed attribute storage.
     Present,
-    /// Instances definitely lack dictionary-backed attribute storage.
     Absent,
-    /// A base class or dynamic slot declaration prevents determining the instance layout.
-    ///
-    /// Unknown storage remains permissive when checking attribute access and assignment.
     Unknown,
 }
 
 impl InstanceDictionary {
-    /// Classify interpreter-managed storage that cannot be recovered from stub declarations.
     fn for_known_class(class: KnownClass) -> Option<Self> {
         match class {
             KnownClass::Object
@@ -188,7 +174,6 @@ impl InstanceDictionary {
         }
     }
 
-    /// Combine two base layouts while preserving any definitely present dictionary.
     fn inherited_with(self, other: Self) -> Self {
         match (self, other) {
             (Self::Present, _) | (_, Self::Present) => Self::Present,
@@ -198,7 +183,6 @@ impl InstanceDictionary {
     }
 }
 
-/// The slots and dictionary storage inherited by instances of a class.
 #[derive(Debug, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 struct InstanceLayout {
     slots: Box<[Name]>,
@@ -216,12 +200,10 @@ impl InstanceLayout {
 
 #[salsa::tracked]
 impl<'db> StaticClassLiteral<'db> {
-    /// Returns whether this class body explicitly defines `__slots__`.
     pub(crate) fn has_explicit_slots(self, db: &'db dyn Db) -> bool {
         self.has_own_class_binding(db, "__slots__")
     }
 
-    /// Returns whether a binding for this name reaches the end of the class body.
     fn has_own_class_binding(self, db: &'db dyn Db, name: &str) -> bool {
         let scope = self.body_scope(db);
         place_table(db, scope)
@@ -233,10 +215,6 @@ impl<'db> StaticClassLiteral<'db> {
             })
     }
 
-    /// Returns this class's explicit or generated slot names when they are statically known.
-    ///
-    /// Inherited slots are excluded; callers that need the complete layout should use
-    /// [`Self::has_instance_slot`]. A dynamic declaration returns `None` rather than guessing.
     pub(crate) fn slot_names(self, db: &'db dyn Db) -> Option<&'db [Name]> {
         if !self.has_explicit_slots(db) && !self.has_generated_slots(db) {
             return None;
@@ -248,7 +226,6 @@ impl<'db> StaticClassLiteral<'db> {
         }
     }
 
-    /// Returns whether this class definitely introduces at least one instance slot.
     pub(super) fn has_nonempty_slots(self, db: &'db dyn Db) -> bool {
         (self.has_explicit_slots(db) || self.has_generated_slots(db))
             && match self.slot_definition(db) {
@@ -258,7 +235,6 @@ impl<'db> StaticClassLiteral<'db> {
             }
     }
 
-    /// Returns whether this class synthesizes slots through a dataclass or named tuple.
     #[salsa::tracked(returns(copy), cycle_initial=|_, _, _| false)]
     pub(super) fn has_generated_slots(self, db: &'db dyn Db) -> bool {
         CodeGeneratorKind::from_class(db, self.into()).is_some_and(|field_policy| {
@@ -267,7 +243,6 @@ impl<'db> StaticClassLiteral<'db> {
         }) || self.has_named_tuple_slots(db)
     }
 
-    /// Returns whether this class directly inherits the synthesized named-tuple layout.
     fn has_named_tuple_slots(self, db: &'db dyn Db) -> bool {
         self.has_explicit_bases(db)
             && self
@@ -275,10 +250,6 @@ impl<'db> StaticClassLiteral<'db> {
                 .contains(&Type::SpecialForm(SpecialFormType::NamedTuple))
     }
 
-    /// Resolves explicit slots, empty named-tuple layouts, and slotted dataclass fields.
-    ///
-    /// Tuple and string values retain their inferred literal types; mutable list, set, and
-    /// dictionary literals are resolved from the indexed reaching assignment.
     #[salsa::tracked(
         returns(ref),
         cycle_initial=|_, _, _| SlotDefinition::DynamicOrNone,
@@ -396,17 +367,17 @@ impl<'db> StaticClassLiteral<'db> {
         names.map_or(SlotDefinition::DynamicOrNone, SlotDefinition::Names)
     }
 
-    /// Collects slot storage and instance-dictionary availability across the complete MRO.
-    ///
-    /// ```python
-    /// class Base:
-    ///     __slots__ = ("value",)
-    ///
-    /// class Child(Base):
-    ///     __slots__ = ("other", "__dict__")
-    /// ```
-    ///
-    /// Here, `Child` has both slots and can also store additional dictionary-backed attributes.
+    #[doc = " Collects slot storage and instance-dictionary availability across the complete MRO."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " class Base:"]
+    #[doc = "     __slots__ = (\"value\",)"]
+    #[doc = ""]
+    #[doc = " class Child(Base):"]
+    #[doc = "     __slots__ = (\"other\", \"__dict__\")"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Here, `Child` has both slots and can also store additional dictionary-backed attributes."]
     #[salsa::tracked(
         returns(ref),
         cycle_initial=|_, _, _| InstanceLayout::unknown(),
@@ -465,7 +436,6 @@ impl<'db> StaticClassLiteral<'db> {
         }
     }
 
-    /// Returns whether instance dictionary storage exists or cannot be ruled out.
     fn has_instance_dictionary(self, db: &'db dyn Db) -> bool {
         if !self.has_explicit_slots(db) && !self.has_generated_slots(db) && self.known(db).is_none()
         {
@@ -475,7 +445,6 @@ impl<'db> StaticClassLiteral<'db> {
         self.instance_layout(db).dictionary != InstanceDictionary::Absent
     }
 
-    /// Returns whether this class or any base defines a slot with the given name.
     pub(crate) fn has_instance_slot(self, db: &'db dyn Db, name: &str) -> bool {
         self.instance_layout(db)
             .slots
@@ -483,17 +452,12 @@ impl<'db> StaticClassLiteral<'db> {
             .any(|slot| slot == name)
     }
 
-    /// Whether a known slotted layout has no instance storage available for `name`.
-    ///
-    /// An unknown layout remains permissive, as do builtins whose C-level storage is not fully
-    /// described by their stubs.
     pub(crate) fn lacks_instance_storage(self, db: &'db dyn Db, name: &str) -> bool {
         self.slot_names(db).is_some()
             && !self.has_instance_slot(db, name)
             && !self.has_instance_dictionary(db)
     }
 
-    /// Whether this class creates a descriptor for `name` in its own namespace.
     pub(in crate::types) fn has_own_slot_descriptor(self, db: &'db dyn Db, name: &str) -> bool {
         name != "__dict__"
             && self
@@ -504,15 +468,15 @@ impl<'db> StaticClassLiteral<'db> {
                 || self.file(db).is_stub(db) && self.has_instance_slot(db, name))
     }
 
-    /// Synthesizes the class descriptor created for an instance slot.
-    ///
-    /// ```python
-    /// class Example:
-    ///     __slots__ = ("value", "__weakref__")
-    /// ```
-    ///
-    /// Ordinary slots use `MemberDescriptorType` descriptors. The weak-reference slot uses the
-    /// `GetSetDescriptorType` descriptor declared in typeshed.
+    #[doc = " Synthesizes the class descriptor created for an instance slot."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " class Example:"]
+    #[doc = "     __slots__ = (\"value\", \"__weakref__\")"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Ordinary slots use `MemberDescriptorType` descriptors. The weak-reference slot uses the"]
+    #[doc = " `GetSetDescriptorType` descriptor declared in typeshed."]
     pub(super) fn own_slot_descriptor(
         self,
         db: &'db dyn Db,

@@ -151,7 +151,6 @@ pub(crate) struct SectionContexts<'a> {
 }
 
 impl<'a> SectionContexts<'a> {
-    /// Extract all `SectionContext` values from a docstring.
     pub(crate) fn from_docstring(docstring: &'a Docstring<'a>, style: SectionStyle) -> Self {
         let contents = docstring.body();
 
@@ -296,16 +295,12 @@ impl ExactSizeIterator for SectionContextsIter<'_> {}
 struct SectionContextData {
     kind: SectionKind,
 
-    /// The size of the indentation of the section name.
     indent_size: TextSize,
 
-    /// Range of the section name, relative to the [`Docstring::body`]
     name_range: TextRange,
 
-    /// Range from the start to the end of the section, relative to the [`Docstring::body`]
     range: TextRange,
 
-    /// End of the summary, relative to the [`Docstring::body`]
     summary_full_end: TextSize,
 }
 
@@ -321,17 +316,14 @@ pub(crate) struct SectionContext<'a> {
 }
 
 impl<'a> SectionContext<'a> {
-    /// The `kind` of the section, e.g. [`SectionKind::Args`] or [`SectionKind::Returns`].
     pub(crate) const fn kind(&self) -> SectionKind {
         self.data.kind
     }
 
-    /// The name of the section as it appears in the docstring, e.g. "Args" or "Returns".
     pub(crate) fn section_name(&self) -> &'a str {
         &self.docstring_body.as_str()[self.data.name_range]
     }
 
-    /// Returns the rest of the summary line after the section name.
     pub(crate) fn summary_after_section_name(&self) -> &'a str {
         &self.summary_line()[usize::from(self.data.name_range.end() - self.data.range.start())..]
     }
@@ -340,32 +332,26 @@ impl<'a> SectionContext<'a> {
         self.docstring_body.start()
     }
 
-    /// The absolute range of the section name
     pub(crate) fn section_name_range(&self) -> TextRange {
         self.data.name_range + self.offset()
     }
 
-    /// The absolute range of the summary line, excluding any trailing newline character.
     pub(crate) fn summary_range(&self) -> TextRange {
         TextRange::at(self.range().start(), self.summary_line().text_len())
     }
 
-    /// Range of the summary line relative to [`Docstring::body`], including the trailing newline character.
     fn summary_full_range_relative(&self) -> TextRange {
         TextRange::new(self.range_relative().start(), self.data.summary_full_end)
     }
 
-    /// Returns the range of this section relative to [`Docstring::body`]
     const fn range_relative(&self) -> TextRange {
         self.data.range
     }
 
-    /// The absolute range of the full-section.
     pub(crate) fn range(&self) -> TextRange {
         self.range_relative() + self.offset()
     }
 
-    /// Summary line without the trailing newline characters
     pub(crate) fn summary_line(&self) -> &'a str {
         let full_summary = &self.docstring_body.as_str()[self.summary_full_range_relative()];
 
@@ -386,7 +372,6 @@ impl<'a> SectionContext<'a> {
         &full_summary[..full_summary.len() - newline_width]
     }
 
-    /// Returns the text of the last line of the previous section or an empty string if it is the first section.
     pub(crate) fn previous_line(&self) -> Option<&'a str> {
         let previous =
             &self.docstring_body.as_str()[TextRange::up_to(self.range_relative().start())];
@@ -396,7 +381,6 @@ impl<'a> SectionContext<'a> {
             .map(|line| line.as_str())
     }
 
-    /// Returns the lines belonging to this section after the summary line.
     pub(crate) fn following_lines(&self) -> NewlineWithTrailingNewline<'a> {
         let lines = self.following_lines_str();
         NewlineWithTrailingNewline::with_offset(lines, self.offset() + self.data.summary_full_end)
@@ -406,12 +390,10 @@ impl<'a> SectionContext<'a> {
         &self.docstring_body.as_str()[self.following_range_relative()]
     }
 
-    /// Returns the range to the following lines relative to [`Docstring::body`].
     const fn following_range_relative(&self) -> TextRange {
         TextRange::new(self.data.summary_full_end, self.range_relative().end())
     }
 
-    /// Returns the absolute range of the following lines.
     pub(crate) fn following_range(&self) -> TextRange {
         self.following_range_relative() + self.offset()
     }
@@ -441,7 +423,6 @@ fn suspected_as_section(unindented: &str, style: SectionStyle) -> Option<Section
     style.sections().contains(&kind).then_some(kind)
 }
 
-/// Check if the suspected context is really a section header.
 #[expect(clippy::too_many_arguments)]
 fn is_docstring_section(
     line: &Line,
@@ -500,8 +481,6 @@ fn is_docstring_section(
     true
 }
 
-/// Returns whether or not `definition` is a function definition and contains a parameter with the
-/// same name as `section_name`.
 fn has_parameter(definition: &Definition, section_name: &str) -> bool {
     definition.as_function_def().is_some_and(|func| {
         func.parameters

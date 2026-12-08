@@ -8,20 +8,14 @@ use ruff_text_size::{Ranged, TextRange, TextSize};
 use super::preformatted::PreformattedBlockScanner;
 use crate::FxIndexMap;
 
-/// Parses all reST field lists in a docstring.
 fn field_lists(raw: &str) -> Vec<FieldList> {
     FieldList::parse_all(raw)
 }
 
-/// Returns whether `line` starts a reST field-list item.
 pub(in crate::docstring) fn is_field_list_marker(line: &str) -> bool {
     FieldHeader::parse_list_member(line).is_some()
 }
 
-/// Returns top-level field lists that begin at a reST block boundary.
-///
-/// `source` must have already undergone PEP-257 trimming and universal newline
-/// normalization (typically via `docstring::documentation_trim`).
 pub(in crate::docstring) fn top_level_field_lists(
     source: &str,
 ) -> impl Iterator<Item = FieldList> + '_ {
@@ -31,10 +25,6 @@ pub(in crate::docstring) fn top_level_field_lists(
     })
 }
 
-/// Returns the parameter documentation recognized in a reST docstring.
-///
-/// `normalized_source` must have already undergone PEP-257 trimming and universal newline
-/// normalization.
 pub(super) fn parameter_documentation(normalized_source: &str) -> FxIndexMap<String, String> {
     let mut parameters = FxIndexMap::default();
 
@@ -69,34 +59,29 @@ fn starts_at_block_boundary(source: &str, start: TextSize) -> bool {
     })
 }
 
-/// Cursor over docstring lines and their line numbers.
 #[derive(Clone)]
 struct Lines<'a> {
     inner: Peekable<Enumerate<UniversalNewlineIterator<'a>>>,
 }
 
 impl<'a> Lines<'a> {
-    /// Constructs a line cursor from raw docstring text.
     fn new(raw: &'a str) -> Self {
         Self {
             inner: raw.universal_newlines().enumerate().peekable(),
         }
     }
 
-    /// Returns the next line without advancing the cursor.
     fn peek(&mut self) -> Option<DocstringLine<'a>> {
         let (index, line) = self.inner.peek()?;
         Some(DocstringLine::new(*index, line))
     }
 
-    /// Advances the cursor and returns the next line.
     fn next(&mut self) -> Option<DocstringLine<'a>> {
         let (index, line) = self.inner.next()?;
         Some(DocstringLine::new(index, &line))
     }
 }
 
-/// A docstring line with its source position.
 #[derive(Debug, Clone)]
 struct DocstringLine<'a> {
     index: usize,
@@ -114,9 +99,6 @@ impl<'a> DocstringLine<'a> {
     }
 }
 
-/// Represents a contiguous list of reST fields.
-///
-/// <https://www.sphinx-doc.org/en/master/usage/restructuredtext/basics.html#field-lists>
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(in crate::docstring) struct FieldList {
     start_line: usize,
@@ -131,7 +113,6 @@ impl FieldList {
         &self.fields
     }
 
-    /// Parse all the field lists in the given lines of a docstring.
     fn parse_all(raw: &str) -> Vec<Self> {
         let mut field_lists = Vec::new();
         let mut preformatted_blocks = PreformattedBlockScanner::default();
@@ -155,7 +136,6 @@ impl FieldList {
         field_lists
     }
 
-    /// Attempt to parse a single field list from the given lines of a docstring.
     fn parse(lines: &mut Lines<'_>) -> Option<Self> {
         let line = lines.peek()?;
         let start_line = line.index;
@@ -218,32 +198,32 @@ impl FieldList {
         })
     }
 
-    /// Returns whether a blank line keeps the current field list open.
-    ///
-    /// A blank line before an indented continuation stays in the current field list:
-    ///
-    /// ```rst
-    /// :param x: First paragraph.
-    ///
-    ///     Second paragraph.
-    /// :param y: Next parameter.
-    /// ```
-    ///
-    /// A blank line before another same-indent field also stays in the current field list:
-    ///
-    /// ```rst
-    /// :param x: First parameter.
-    ///
-    /// :param y: Second parameter.
-    /// ```
-    ///
-    /// A blank line before same-indent prose ends the field list:
-    ///
-    /// ```rst
-    /// :param x: First parameter.
-    ///
-    /// This is normal prose.
-    /// ```
+    #[doc = " Returns whether a blank line keeps the current field list open."]
+    #[doc = ""]
+    #[doc = " A blank line before an indented continuation stays in the current field list:"]
+    #[doc = ""]
+    #[doc = " ```rst"]
+    #[doc = " :param x: First paragraph."]
+    #[doc = ""]
+    #[doc = "     Second paragraph."]
+    #[doc = " :param y: Next parameter."]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " A blank line before another same-indent field also stays in the current field list:"]
+    #[doc = ""]
+    #[doc = " ```rst"]
+    #[doc = " :param x: First parameter."]
+    #[doc = ""]
+    #[doc = " :param y: Second parameter."]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " A blank line before same-indent prose ends the field list:"]
+    #[doc = ""]
+    #[doc = " ```rst"]
+    #[doc = " :param x: First parameter."]
+    #[doc = ""]
+    #[doc = " This is normal prose."]
+    #[doc = " ```"]
     fn blank_line_continues_field_list(lines: &Lines<'_>, indent: TextSize) -> bool {
         let mut next = lines.clone();
         while let Some(line) = next.peek()
@@ -267,7 +247,6 @@ impl Ranged for FieldList {
     }
 }
 
-/// Constructs new instances of the model for a reST field.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct FieldBuilder<'a> {
     kind: FieldKind<'a>,
@@ -276,7 +255,6 @@ struct FieldBuilder<'a> {
 }
 
 impl<'a> FieldBuilder<'a> {
-    /// Initializes a builder object for a new field instance.
     fn new(header: FieldHeader<'a>) -> Self {
         Self {
             kind: header.kind,
@@ -285,7 +263,6 @@ impl<'a> FieldBuilder<'a> {
         }
     }
 
-    /// Emits the field that was constructed with this builder.
     fn finish(self) -> Field {
         let body = self.normalized_body();
 
@@ -331,7 +308,6 @@ impl<'a> FieldBuilder<'a> {
         }
     }
 
-    /// Normalizes the text of the body of a field (e.g., the documentation for a parameter).
     fn normalized_body(&self) -> String {
         let continuation_lines = self.lines.iter().skip(1);
 
@@ -369,7 +345,6 @@ impl<'a> FieldBuilder<'a> {
     }
 }
 
-/// Represents a parsed reST field header.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct FieldHeader<'a> {
     indent: TextSize,
@@ -379,43 +354,40 @@ struct FieldHeader<'a> {
 }
 
 impl<'a> FieldHeader<'a> {
-    /// Parses either a valid field header or a malformed header for a supported field.
     fn parse_list_member(line: &'a str) -> Option<Self> {
         Self::parse(line).or_else(|| Self::parse_malformed_supported_field(line))
     }
 
-    /// Finds the start of a reST field (if any) on the given line and at the
-    /// given indentation level.
     fn at_indent(line: &'a str, indent: TextSize) -> Option<Self> {
         (Self::indentation(line) == indent)
             .then(|| Self::parse_list_member(line))
             .flatten()
     }
 
-    /// Parses a reST field header of the form `:name [argument]: [body]`.
-    ///
-    /// The argument may consist of multiple, whitespace-delimited tokens, and both the argument
-    /// and the body are optional, so all of the following are accepted:
-    ///
-    /// ```rst
-    /// :meta:
-    /// :param count:
-    /// :param int count:
-    /// :param int count: Number of items.
-    /// ```
-    ///
-    /// Leading indentation is allowed and recorded, so this is also accepted:
-    ///
-    /// ```rst
-    ///     :param int count: Number of items.
-    /// ```
-    ///
-    /// Lines without a field name or without whitespace before a non-empty body are rejected:
-    ///
-    /// ```rst
-    /// ::
-    /// :param name:Description.
-    /// ```
+    #[doc = " Parses a reST field header of the form `:name [argument]: [body]`."]
+    #[doc = ""]
+    #[doc = " The argument may consist of multiple, whitespace-delimited tokens, and both the argument"]
+    #[doc = " and the body are optional, so all of the following are accepted:"]
+    #[doc = ""]
+    #[doc = " ```rst"]
+    #[doc = " :meta:"]
+    #[doc = " :param count:"]
+    #[doc = " :param int count:"]
+    #[doc = " :param int count: Number of items."]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Leading indentation is allowed and recorded, so this is also accepted:"]
+    #[doc = ""]
+    #[doc = " ```rst"]
+    #[doc = "     :param int count: Number of items."]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Lines without a field name or without whitespace before a non-empty body are rejected:"]
+    #[doc = ""]
+    #[doc = " ```rst"]
+    #[doc = " ::"]
+    #[doc = " :param name:Description."]
+    #[doc = " ```"]
     fn parse(line: &'a str) -> Option<Self> {
         let trimmed = line.trim_start();
         let after_opening_colon = trimmed.strip_prefix(':')?;
@@ -441,8 +413,6 @@ impl<'a> FieldHeader<'a> {
         })
     }
 
-    /// Recognizes malformed syntax for a supported field so it remains part of
-    /// the surrounding field list and prevents partial structured rendering.
     fn parse_malformed_supported_field(line: &'a str) -> Option<Self> {
         let after_opening_colon = line.trim_start().strip_prefix(':')?;
         let name_and_argument = after_opening_colon
@@ -469,13 +439,11 @@ impl<'a> FieldHeader<'a> {
         Some((&value[..name_end], value[name_end..].trim()))
     }
 
-    /// Returns the leading indentation of the given source line.
     fn indentation(line: &str) -> TextSize {
         TextSize::of(leading_indentation(line))
     }
 }
 
-/// Categorizes the type of a field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum FieldKind<'a> {
     Parameter {
@@ -508,12 +476,10 @@ enum FieldKind<'a> {
 }
 
 impl<'a> FieldKind<'a> {
-    /// Categorizes a parsed field as a supported field or an unknown field.
     fn parse(name: &'a str, argument: &'a str) -> Self {
         Self::parse_supported(name, argument).unwrap_or(Self::Unknown { name, argument })
     }
 
-    /// Categorizes a supported field, returning `None` only for an unknown field name.
     fn parse_supported(name: &'a str, argument: &'a str) -> Option<Self> {
         let normalized_name = name.to_ascii_lowercase();
         let kind = match normalized_name.as_str() {
@@ -559,8 +525,6 @@ impl<'a> FieldKind<'a> {
         Some(kind)
     }
 
-    /// Parses a parameter name and an optional parameter type from a raw field argument.
-    /// Returns None if we fail to parse the argument.
     fn parse_parameter_argument(argument: &'a str) -> Option<(Option<&'a str>, ParameterName<'a>)> {
         let argument = argument.trim();
         if argument.is_empty() {
@@ -571,7 +535,6 @@ impl<'a> FieldKind<'a> {
         Some((ty, Self::parse_parameter_name(name)?))
     }
 
-    /// Splits up a field argument into an optional type and name.
     fn split_type_and_name(argument: &'a str) -> (Option<&'a str>, &'a str) {
         for (index, char) in argument.char_indices().rev() {
             if char.is_whitespace() {
@@ -599,7 +562,6 @@ impl<'a> FieldKind<'a> {
         (!name.is_empty()).then_some(name)
     }
 
-    /// Normalizes a parameter name into display and lookup identifiers.
     fn parse_parameter_name(name: &'a str) -> Option<ParameterName<'a>> {
         let display = name.trim();
         let lookup = display.trim_start_matches('*');
@@ -607,7 +569,6 @@ impl<'a> FieldKind<'a> {
     }
 }
 
-/// Represents the reST fields captured by the parser.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(in crate::docstring) enum Field {
     Parameter {
@@ -650,11 +611,6 @@ pub(in crate::docstring) enum Field {
     },
 }
 
-/// Container for the display name (shown to the user) and the lookup name
-/// (used to look up semantic information) for a particular parameter.
-///
-/// For instance, typical variadic positional parameters will have a `display`
-/// of "*args" and `lookup` of "args".
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct ParameterName<'a> {
     display: &'a str,

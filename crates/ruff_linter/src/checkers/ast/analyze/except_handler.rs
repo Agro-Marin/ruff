@@ -7,7 +7,6 @@ use crate::rules::{
     flake8_bandit, flake8_blind_except, flake8_bugbear, flake8_builtins, pycodestyle, pylint,
 };
 
-/// Run lint rules over an [`ExceptHandler`] syntax node.
 pub(crate) fn except_handler(except_handler: &ExceptHandler, checker: &Checker) {
     match except_handler {
         ExceptHandler::ExceptHandler(ast::ExceptHandlerExceptHandler {

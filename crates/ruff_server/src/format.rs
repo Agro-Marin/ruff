@@ -14,18 +14,11 @@ use ruff_workspace::FormatterSettings;
 
 use crate::edit::TextDocument;
 
-/// The backend to use for formatting.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum FormatBackend {
-    /// Use the built-in Ruff formatter.
-    ///
-    /// The formatter version will match the LSP version.
     #[default]
     Internal,
-    /// Use uv for formatting.
-    ///
-    /// The formatter version may differ from the LSP version.
     Uv,
 }
 
@@ -57,7 +50,6 @@ pub(crate) fn format(
     }
 }
 
-/// Format using the built-in Ruff formatter.
 fn format_internal(
     document: &TextDocument,
     source_type: SourceType,
@@ -100,7 +92,6 @@ fn format_internal(
     }
 }
 
-/// Format using an external uv command.
 fn format_external(
     document: &TextDocument,
     source_type: SourceType,
@@ -154,7 +145,6 @@ pub(crate) fn format_range(
     }
 }
 
-/// Format range using the built-in Ruff formatter
 fn format_range_internal(
     document: &TextDocument,
     source_type: PySourceType,
@@ -181,7 +171,6 @@ fn format_range_internal(
     }
 }
 
-/// Format range using an external command, i.e., `uv`.
 fn format_range_external(
     document: &TextDocument,
     source_type: PySourceType,
@@ -199,7 +188,6 @@ fn format_range_external(
         .map(|formatted| PrintedRange::new(formatted, range)))
 }
 
-/// Builder for uv format commands
 #[derive(Debug)]
 pub(crate) struct UvFormatCommand {
     options: PyFormatOptions,
@@ -212,7 +200,6 @@ impl From<PyFormatOptions> for UvFormatCommand {
 }
 
 impl UvFormatCommand {
-    /// Build the command with all necessary arguments
     fn build_command(
         &self,
         path: &Path,
@@ -292,7 +279,6 @@ impl UvFormatCommand {
         command
     }
 
-    /// Execute the format command on the given source.
     fn format(
         &self,
         source: &str,
@@ -346,12 +332,10 @@ impl UvFormatCommand {
         }
     }
 
-    /// Format the entire document.
     fn format_document(&self, source: &str, path: &Path) -> crate::Result<FormatResult> {
         self.format(source, path, None)
     }
 
-    /// Format a specific range.
     fn format_range(
         &self,
         source: &str,

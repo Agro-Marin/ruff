@@ -19,78 +19,78 @@ use super::{
     non_default_follows_default,
 };
 
-/// ## What it does
-/// Checks for use of `TypeAlias` annotations and `TypeAliasType` assignments
-/// for declaring type aliases.
-///
-/// ## Why is this bad?
-/// The `type` keyword was introduced in Python 3.12 by [PEP 695] for defining
-/// type aliases. The `type` keyword is easier to read and provides cleaner
-/// support for generics.
-///
-/// ## Known problems
-///
-/// Unlike type aliases that use simple assignments, definitions created using
-/// [PEP 695] `type` statements cannot be used as drop-in replacements at
-/// runtime for the value on the right-hand side of the statement. This means
-/// that while for some simple old-style type aliases you can use them as the
-/// second argument to an `isinstance()` call (for example), doing the same
-/// with a [PEP 695] `type` statement will always raise `TypeError` at
-/// runtime.
-///
-/// ## Example
-/// ```python
-/// from typing import Annotated, TypeAlias, TypeAliasType
-/// from annotated_types import Gt
-///
-/// ListOfInt: TypeAlias = list[int]
-/// PositiveInt = TypeAliasType("PositiveInt", Annotated[int, Gt(0)])
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from typing import Annotated
-/// from annotated_types import Gt
-///
-/// type ListOfInt = list[int]
-/// type PositiveInt = Annotated[int, Gt(0)]
-/// ```
-///
-/// ## Fix safety
-///
-/// This fix is always marked unsafe because it can change runtime behavior, as described above.
-/// It may also remove comments.
-///
-/// The rule also cannot inspect type variables defined in another module. For `TypeAlias`
-/// annotations, this means the fix may fail to convert legacy type variables to type parameters,
-/// producing code that will be rejected by type checkers. For `TypeAliasType`, legacy type
-/// variables are recognized via the explicit `type_params` argument, but the type variable's
-/// definition cannot be resolved to preserve its bounds, constraints, defaults, or even kind,
-/// producing unconstrained `TypeVar`s.
-///
-/// ## See also
-///
-/// This rule only applies to `TypeAlias`es and `TypeAliasType`s. See
-/// [`non-pep695-generic-class`][UP046] and [`non-pep695-generic-function`][UP047] for similar
-/// transformations for generic classes and functions.
-///
-/// This rule replaces standalone type variables in aliases but doesn't remove the corresponding
-/// type variables even if they are unused after the fix. See [`unused-private-type-var`][PYI018]
-/// for a rule to clean up unused private type variables.
-///
-/// This rule will not rename private type variables to remove leading underscores, even though the
-/// new type parameters are restricted in scope to their associated aliases. See
-/// [`private-type-parameter`][UP049] for a rule to update these names.
-///
-/// ## Options
-///
-/// - `target-version`
-///
-/// [PEP 695]: https://peps.python.org/pep-0695/
-/// [PYI018]: https://docs.astral.sh/ruff/rules/unused-private-type-var/
-/// [UP046]: https://docs.astral.sh/ruff/rules/non-pep695-generic-class/
-/// [UP047]: https://docs.astral.sh/ruff/rules/non-pep695-generic-function/
-/// [UP049]: https://docs.astral.sh/ruff/rules/private-type-parameter/
+#[doc = r#"## What it does
+Checks for use of `TypeAlias` annotations and `TypeAliasType` assignments
+for declaring type aliases.
+
+## Why is this bad?
+The `type` keyword was introduced in Python 3.12 by [PEP 695] for defining
+type aliases. The `type` keyword is easier to read and provides cleaner
+support for generics.
+
+## Known problems
+
+Unlike type aliases that use simple assignments, definitions created using
+[PEP 695] `type` statements cannot be used as drop-in replacements at
+runtime for the value on the right-hand side of the statement. This means
+that while for some simple old-style type aliases you can use them as the
+second argument to an `isinstance()` call (for example), doing the same
+with a [PEP 695] `type` statement will always raise `TypeError` at
+runtime.
+
+## Example
+```python
+from typing import Annotated, TypeAlias, TypeAliasType
+from annotated_types import Gt
+
+ListOfInt: TypeAlias = list[int]
+PositiveInt = TypeAliasType("PositiveInt", Annotated[int, Gt(0)])
+```
+
+Use instead:
+```python
+from typing import Annotated
+from annotated_types import Gt
+
+type ListOfInt = list[int]
+type PositiveInt = Annotated[int, Gt(0)]
+```
+
+## Fix safety
+
+This fix is always marked unsafe because it can change runtime behavior, as described above.
+It may also remove comments.
+
+The rule also cannot inspect type variables defined in another module. For `TypeAlias`
+annotations, this means the fix may fail to convert legacy type variables to type parameters,
+producing code that will be rejected by type checkers. For `TypeAliasType`, legacy type
+variables are recognized via the explicit `type_params` argument, but the type variable's
+definition cannot be resolved to preserve its bounds, constraints, defaults, or even kind,
+producing unconstrained `TypeVar`s.
+
+## See also
+
+This rule only applies to `TypeAlias`es and `TypeAliasType`s. See
+[`non-pep695-generic-class`][UP046] and [`non-pep695-generic-function`][UP047] for similar
+transformations for generic classes and functions.
+
+This rule replaces standalone type variables in aliases but doesn't remove the corresponding
+type variables even if they are unused after the fix. See [`unused-private-type-var`][PYI018]
+for a rule to clean up unused private type variables.
+
+This rule will not rename private type variables to remove leading underscores, even though the
+new type parameters are restricted in scope to their associated aliases. See
+[`private-type-parameter`][UP049] for a rule to update these names.
+
+## Options
+
+- `target-version`
+
+[PEP 695]: https://peps.python.org/pep-0695/
+[PYI018]: https://docs.astral.sh/ruff/rules/unused-private-type-var/
+[UP046]: https://docs.astral.sh/ruff/rules/non-pep695-generic-class/
+[UP047]: https://docs.astral.sh/ruff/rules/non-pep695-generic-function/
+[UP049]: https://docs.astral.sh/ruff/rules/private-type-parameter/"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.283", category = Category::Complexity)]
 pub(crate) struct NonPEP695TypeAlias {
@@ -125,7 +125,6 @@ impl Violation for NonPEP695TypeAlias {
     }
 }
 
-/// UP040
 pub(crate) fn non_pep695_type_alias_type(checker: &Checker, stmt: &StmtAssign) {
     if checker.target_version() < PythonVersion::PY312 {
         return;
@@ -206,7 +205,6 @@ pub(crate) fn non_pep695_type_alias_type(checker: &Checker, stmt: &StmtAssign) {
     );
 }
 
-/// UP040
 pub(crate) fn non_pep695_type_alias(checker: &Checker, stmt: &StmtAnnAssign) {
     if checker.target_version() < PythonVersion::PY312 {
         return;
@@ -262,7 +260,6 @@ pub(crate) fn non_pep695_type_alias(checker: &Checker, stmt: &StmtAnnAssign) {
     );
 }
 
-/// Generate a [`Diagnostic`] for a non-PEP 695 type alias or type alias type.
 fn create_diagnostic(
     checker: &Checker,
     stmt: StmtRef,

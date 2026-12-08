@@ -1,6 +1,3 @@
-//! Remnant of the registry of all [`Rule`] implementations, now it's reexporting from codes.rs
-//! with some helper symbols
-
 use ruff_db::diagnostic::LintName;
 use strum::{EnumCount, VariantArray};
 use strum_macros::EnumIter;
@@ -34,199 +31,192 @@ pub enum FromCodeError {
 
 #[derive(EnumIter, Debug, PartialEq, Eq, Clone, Hash, RuleNamespace)]
 pub enum Linter {
-    /// [Airflow](https://pypi.org/project/apache-airflow/)
+    #[doc = " [Airflow](https://pypi.org/project/apache-airflow/)"]
     #[prefix = "AIR"]
     Airflow,
-    /// [eradicate](https://pypi.org/project/eradicate/)
+    #[doc = " [eradicate](https://pypi.org/project/eradicate/)"]
     #[prefix = "ERA"]
     Eradicate,
-    /// [FastAPI](https://pypi.org/project/fastapi/)
+    #[doc = " [FastAPI](https://pypi.org/project/fastapi/)"]
     #[prefix = "FAST"]
     FastApi,
-    /// [flake8-2020](https://pypi.org/project/flake8-2020/)
+    #[doc = " [flake8-2020](https://pypi.org/project/flake8-2020/)"]
     #[prefix = "YTT"]
     Flake82020,
-    /// [flake8-annotations](https://pypi.org/project/flake8-annotations/)
+    #[doc = " [flake8-annotations](https://pypi.org/project/flake8-annotations/)"]
     #[prefix = "ANN"]
     Flake8Annotations,
-    /// [flake8-async](https://pypi.org/project/flake8-async/)
+    #[doc = " [flake8-async](https://pypi.org/project/flake8-async/)"]
     #[prefix = "ASYNC"]
     Flake8Async,
-    /// [flake8-bandit](https://pypi.org/project/flake8-bandit/)
+    #[doc = " [flake8-bandit](https://pypi.org/project/flake8-bandit/)"]
     #[prefix = "S"]
     Flake8Bandit,
-    /// [flake8-blind-except](https://pypi.org/project/flake8-blind-except/)
+    #[doc = " [flake8-blind-except](https://pypi.org/project/flake8-blind-except/)"]
     #[prefix = "BLE"]
     Flake8BlindExcept,
-    /// [flake8-boolean-trap](https://pypi.org/project/flake8-boolean-trap/)
+    #[doc = " [flake8-boolean-trap](https://pypi.org/project/flake8-boolean-trap/)"]
     #[prefix = "FBT"]
     Flake8BooleanTrap,
-    /// [flake8-bugbear](https://pypi.org/project/flake8-bugbear/)
+    #[doc = " [flake8-bugbear](https://pypi.org/project/flake8-bugbear/)"]
     #[prefix = "B"]
     Flake8Bugbear,
-    /// [flake8-builtins](https://pypi.org/project/flake8-builtins/)
+    #[doc = " [flake8-builtins](https://pypi.org/project/flake8-builtins/)"]
     #[prefix = "A"]
     Flake8Builtins,
-    /// [flake8-commas](https://pypi.org/project/flake8-commas/)
+    #[doc = " [flake8-commas](https://pypi.org/project/flake8-commas/)"]
     #[prefix = "COM"]
     Flake8Commas,
-    /// [flake8-comprehensions](https://pypi.org/project/flake8-comprehensions/)
+    #[doc = " [flake8-comprehensions](https://pypi.org/project/flake8-comprehensions/)"]
     #[prefix = "C4"]
     Flake8Comprehensions,
-    /// [flake8-copyright](https://pypi.org/project/flake8-copyright/)
+    #[doc = " [flake8-copyright](https://pypi.org/project/flake8-copyright/)"]
     #[prefix = "CPY"]
     Flake8Copyright,
-    /// [flake8-datetimez](https://pypi.org/project/flake8-datetimez/)
+    #[doc = " [flake8-datetimez](https://pypi.org/project/flake8-datetimez/)"]
     #[prefix = "DTZ"]
     Flake8Datetimez,
-    /// [flake8-debugger](https://pypi.org/project/flake8-debugger/)
+    #[doc = " [flake8-debugger](https://pypi.org/project/flake8-debugger/)"]
     #[prefix = "T10"]
     Flake8Debugger,
-    /// [flake8-django](https://pypi.org/project/flake8-django/)
+    #[doc = " [flake8-django](https://pypi.org/project/flake8-django/)"]
     #[prefix = "DJ"]
     Flake8Django,
-    /// [flake8-errmsg](https://pypi.org/project/flake8-errmsg/)
+    #[doc = " [flake8-errmsg](https://pypi.org/project/flake8-errmsg/)"]
     #[prefix = "EM"]
     Flake8ErrMsg,
-    /// [flake8-executable](https://pypi.org/project/flake8-executable/)
+    #[doc = " [flake8-executable](https://pypi.org/project/flake8-executable/)"]
     #[prefix = "EXE"]
     Flake8Executable,
-    /// [flake8-fixme](https://github.com/tommilligan/flake8-fixme)
+    #[doc = " [flake8-fixme](https://github.com/tommilligan/flake8-fixme)"]
     #[prefix = "FIX"]
     Flake8Fixme,
-    /// [flake8-future-annotations](https://pypi.org/project/flake8-future-annotations/)
+    #[doc = " [flake8-future-annotations](https://pypi.org/project/flake8-future-annotations/)"]
     #[prefix = "FA"]
     Flake8FutureAnnotations,
-    /// [flake8-gettext](https://pypi.org/project/flake8-gettext/)
+    #[doc = " [flake8-gettext](https://pypi.org/project/flake8-gettext/)"]
     #[prefix = "INT"]
     Flake8GetText,
-    /// [flake8-implicit-str-concat](https://pypi.org/project/flake8-implicit-str-concat/)
+    #[doc = " [flake8-implicit-str-concat](https://pypi.org/project/flake8-implicit-str-concat/)"]
     #[prefix = "ISC"]
     Flake8ImplicitStrConcat,
-    /// [flake8-import-conventions](https://github.com/joaopalmeiro/flake8-import-conventions)
+    #[doc = " [flake8-import-conventions](https://github.com/joaopalmeiro/flake8-import-conventions)"]
     #[prefix = "ICN"]
     Flake8ImportConventions,
-    /// [flake8-logging](https://pypi.org/project/flake8-logging/)
+    #[doc = " [flake8-logging](https://pypi.org/project/flake8-logging/)"]
     #[prefix = "LOG"]
     Flake8Logging,
-    /// [flake8-logging-format](https://pypi.org/project/flake8-logging-format/)
+    #[doc = " [flake8-logging-format](https://pypi.org/project/flake8-logging-format/)"]
     #[prefix = "G"]
     Flake8LoggingFormat,
-    /// [flake8-no-pep420](https://pypi.org/project/flake8-no-pep420/)
+    #[doc = " [flake8-no-pep420](https://pypi.org/project/flake8-no-pep420/)"]
     #[prefix = "INP"]
     Flake8NoPep420,
-    /// [flake8-pie](https://pypi.org/project/flake8-pie/)
+    #[doc = " [flake8-pie](https://pypi.org/project/flake8-pie/)"]
     #[prefix = "PIE"]
     Flake8Pie,
-    /// [flake8-print](https://pypi.org/project/flake8-print/)
+    #[doc = " [flake8-print](https://pypi.org/project/flake8-print/)"]
     #[prefix = "T20"]
     Flake8Print,
-    /// [flake8-pyi](https://pypi.org/project/flake8-pyi/)
+    #[doc = " [flake8-pyi](https://pypi.org/project/flake8-pyi/)"]
     #[prefix = "PYI"]
     Flake8Pyi,
-    /// [flake8-pytest-style](https://pypi.org/project/flake8-pytest-style/)
+    #[doc = " [flake8-pytest-style](https://pypi.org/project/flake8-pytest-style/)"]
     #[prefix = "PT"]
     Flake8PytestStyle,
-    /// [flake8-quotes](https://pypi.org/project/flake8-quotes/)
+    #[doc = " [flake8-quotes](https://pypi.org/project/flake8-quotes/)"]
     #[prefix = "Q"]
     Flake8Quotes,
-    /// [flake8-raise](https://pypi.org/project/flake8-raise/)
+    #[doc = " [flake8-raise](https://pypi.org/project/flake8-raise/)"]
     #[prefix = "RSE"]
     Flake8Raise,
-    /// [flake8-return](https://pypi.org/project/flake8-return/)
+    #[doc = " [flake8-return](https://pypi.org/project/flake8-return/)"]
     #[prefix = "RET"]
     Flake8Return,
-    /// [flake8-self](https://pypi.org/project/flake8-self/)
+    #[doc = " [flake8-self](https://pypi.org/project/flake8-self/)"]
     #[prefix = "SLF"]
     Flake8Self,
-    /// [flake8-simplify](https://pypi.org/project/flake8-simplify/)
+    #[doc = " [flake8-simplify](https://pypi.org/project/flake8-simplify/)"]
     #[prefix = "SIM"]
     Flake8Simplify,
-    /// [flake8-slots](https://pypi.org/project/flake8-slots/)
+    #[doc = " [flake8-slots](https://pypi.org/project/flake8-slots/)"]
     #[prefix = "SLOT"]
     Flake8Slots,
-    /// [flake8-tidy-imports](https://pypi.org/project/flake8-tidy-imports/)
+    #[doc = " [flake8-tidy-imports](https://pypi.org/project/flake8-tidy-imports/)"]
     #[prefix = "TID"]
     Flake8TidyImports,
-    /// [flake8-todos](https://github.com/orsinium-labs/flake8-todos/)
+    #[doc = " [flake8-todos](https://github.com/orsinium-labs/flake8-todos/)"]
     #[prefix = "TD"]
     Flake8Todos,
-    /// [flake8-type-checking](https://pypi.org/project/flake8-type-checking/)
+    #[doc = " [flake8-type-checking](https://pypi.org/project/flake8-type-checking/)"]
     #[prefix = "TC"]
     Flake8TypeChecking,
-    /// [flake8-unused-arguments](https://pypi.org/project/flake8-unused-arguments/)
+    #[doc = " [flake8-unused-arguments](https://pypi.org/project/flake8-unused-arguments/)"]
     #[prefix = "ARG"]
     Flake8UnusedArguments,
-    /// [flake8-use-pathlib](https://pypi.org/project/flake8-use-pathlib/)
+    #[doc = " [flake8-use-pathlib](https://pypi.org/project/flake8-use-pathlib/)"]
     #[prefix = "PTH"]
     Flake8UsePathlib,
-    /// [flynt](https://pypi.org/project/flynt/)
+    #[doc = " [flynt](https://pypi.org/project/flynt/)"]
     #[prefix = "FLY"]
     Flynt,
-    /// [isort](https://pypi.org/project/isort/)
+    #[doc = " [isort](https://pypi.org/project/isort/)"]
     #[prefix = "I"]
     Isort,
-    /// [mccabe](https://pypi.org/project/mccabe/)
+    #[doc = " [mccabe](https://pypi.org/project/mccabe/)"]
     #[prefix = "C90"]
     McCabe,
-    /// NumPy-specific rules
+    #[doc = " NumPy-specific rules"]
     #[prefix = "NPY"]
     Numpy,
-    /// [Odoo](https://github.com/Agro-Marin/odoo)
+    #[doc = " [Odoo](https://github.com/Agro-Marin/odoo)"]
     #[prefix = "E85"]
     Odoo,
-    /// [pandas-vet](https://pypi.org/project/pandas-vet/)
+    #[doc = " [pandas-vet](https://pypi.org/project/pandas-vet/)"]
     #[prefix = "PD"]
     PandasVet,
-    /// [pep8-naming](https://pypi.org/project/pep8-naming/)
+    #[doc = " [pep8-naming](https://pypi.org/project/pep8-naming/)"]
     #[prefix = "N"]
     PEP8Naming,
-    /// [Perflint](https://pypi.org/project/perflint/)
+    #[doc = " [Perflint](https://pypi.org/project/perflint/)"]
     #[prefix = "PERF"]
     Perflint,
-    /// [pycodestyle](https://pypi.org/project/pycodestyle/)
+    #[doc = " [pycodestyle](https://pypi.org/project/pycodestyle/)"]
     #[prefix = "E"]
     #[prefix = "W"]
     Pycodestyle,
-    /// [pydoclint](https://pypi.org/project/pydoclint/)
+    #[doc = " [pydoclint](https://pypi.org/project/pydoclint/)"]
     #[prefix = "DOC"]
     Pydoclint,
-    /// [pydocstyle](https://pypi.org/project/pydocstyle/)
+    #[doc = " [pydocstyle](https://pypi.org/project/pydocstyle/)"]
     #[prefix = "D"]
     Pydocstyle,
-    /// [Pyflakes](https://pypi.org/project/pyflakes/)
+    #[doc = " [Pyflakes](https://pypi.org/project/pyflakes/)"]
     #[prefix = "F"]
     Pyflakes,
-    /// [pygrep-hooks](https://github.com/pre-commit/pygrep-hooks)
+    #[doc = " [pygrep-hooks](https://github.com/pre-commit/pygrep-hooks)"]
     #[prefix = "PGH"]
     PygrepHooks,
-    /// [Pylint](https://pypi.org/project/pylint/)
+    #[doc = " [Pylint](https://pypi.org/project/pylint/)"]
     #[prefix = "PL"]
     Pylint,
-    /// [pyupgrade](https://pypi.org/project/pyupgrade/)
+    #[doc = " [pyupgrade](https://pypi.org/project/pyupgrade/)"]
     #[prefix = "UP"]
     Pyupgrade,
-    /// [refurb](https://pypi.org/project/refurb/)
+    #[doc = " [refurb](https://pypi.org/project/refurb/)"]
     #[prefix = "FURB"]
     Refurb,
-    /// Ruff-specific rules
+    #[doc = " Ruff-specific rules"]
     #[prefix = "RUF"]
     Ruff,
-    /// [tryceratops](https://pypi.org/project/tryceratops/)
+    #[doc = " [tryceratops](https://pypi.org/project/tryceratops/)"]
     #[prefix = "TRY"]
     Tryceratops,
 }
 
 pub trait RuleNamespace: Sized {
-    /// Returns the prefix that every single code that ruff uses to identify
-    /// rules from this linter starts with.  In the case that multiple
-    /// `#[prefix]`es are configured for the variant in the `Linter` enum
-    /// definition this is the empty string.
     fn common_prefix(&self) -> &'static str;
 
-    /// Attempts to parse the given rule code. If the prefix is recognized
-    /// returns the respective variant along with the code with the common
-    /// prefix stripped.
     fn parse_code(code: &str) -> Option<(Self, &str)>;
 
     fn name(&self) -> &'static str;
@@ -244,13 +234,10 @@ pub enum LintSource {
     Imports,
     Noqa,
     Filesystem,
-    /// A TOML config file, either `pyproject.toml`, `ruff.toml`, or `.ruff.toml`.
     Toml,
 }
 
 impl LintSource {
-    /// Returns all rules checked by this lint source. The sets are built at compile time so
-    /// the linter can skip a pass when its set has no overlap with the enabled rules.
     pub(crate) const fn rule_set(self) -> &'static RuleSet {
         static RULES: [RuleSet; LintSource::COUNT] = {
             let mut groups = [const { RuleSet::empty() }; LintSource::COUNT];
@@ -267,8 +254,6 @@ impl LintSource {
 }
 
 impl Rule {
-    /// The source for the diagnostic (either the AST, the filesystem, or the
-    /// physical lines).
     pub const fn lint_source(&self) -> LintSource {
         match self {
             Rule::InvalidPyprojectToml | Rule::RenamedRule | Rule::RuleCodesInSelectors => {
@@ -376,7 +361,6 @@ impl Rule {
         }
     }
 
-    /// Return the URL for the rule documentation.
     pub fn url(&self) -> String {
         format!(
             "{}/rules/{name}",
@@ -390,19 +374,6 @@ impl Rule {
         LintName::of(name)
     }
 
-    /// Return the rule's name, followed by its code in parentheses when available.
-    ///
-    /// For example:
-    ///
-    /// ```text
-    /// unused-import (F401)
-    /// ```
-    ///
-    /// When formatted with the `#` flag, both the name and code will be surrounded by backticks:
-    ///
-    /// ```text
-    /// `unused-import` (`F401`)
-    /// ```
     pub fn name_and_code(&self) -> impl std::fmt::Display + use<> {
         let rule = *self;
         std::fmt::from_fn(move |f| {
@@ -416,7 +387,6 @@ impl Rule {
     }
 }
 
-/// Pairs of checks that shouldn't be enabled together.
 pub const INCOMPATIBLE_CODES: &[(Rule, Rule, &str); 2] = &[
     (
         Rule::BlankLineBeforeClass,

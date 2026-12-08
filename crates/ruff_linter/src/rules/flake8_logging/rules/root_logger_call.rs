@@ -8,28 +8,28 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::flake8_logging::helpers::is_logger_method_name;
 
-/// ## What it does
-/// Checks for usages of the following `logging` top-level functions:
-/// `debug`, `info`, `warn`, `warning`, `error`, `critical`, `log`, `exception`.
-///
-/// ## Why is this bad?
-/// Using the root logger causes the messages to have no source information,
-/// making them less useful for debugging.
-///
-/// ## Example
-/// ```python
-/// import logging
-///
-/// logging.info("Foobar")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import logging
-///
-/// logger = logging.getLogger(__name__)
-/// logger.info("Foobar")
-/// ```
+#[doc = r#"## What it does
+Checks for usages of the following `logging` top-level functions:
+`debug`, `info`, `warn`, `warning`, `error`, `critical`, `log`, `exception`.
+
+## Why is this bad?
+Using the root logger causes the messages to have no source information,
+making them less useful for debugging.
+
+## Example
+```python
+import logging
+
+logging.info("Foobar")
+```
+
+Use instead:
+```python
+import logging
+
+logger = logging.getLogger(__name__)
+logger.info("Foobar")
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.10.0", category = Category::Style)]
 pub(crate) struct RootLoggerCall {
@@ -47,7 +47,6 @@ impl Violation for RootLoggerCall {
     }
 }
 
-/// LOG015
 pub(crate) fn root_logger_call(checker: &Checker, call: &ExprCall) {
     let semantic = checker.semantic();
 

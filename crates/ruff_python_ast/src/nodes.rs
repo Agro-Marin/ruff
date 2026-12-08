@@ -30,7 +30,6 @@ use crate::{
 };
 
 impl StmtClassDef {
-    /// Return an iterator over the bases of the class.
     pub fn bases(&self) -> &[Expr] {
         match &self.arguments {
             Some(arguments) => &arguments.args,
@@ -38,7 +37,6 @@ impl StmtClassDef {
         }
     }
 
-    /// Return an iterator over the metaclass keywords of the class.
     pub fn keywords(&self) -> &[Keyword] {
         match &self.arguments {
             Some(arguments) => &arguments.keywords,
@@ -48,11 +46,6 @@ impl StmtClassDef {
 }
 
 impl StmtImportFrom {
-    /// Returns `true` if this import statement is a `__future__` import for the given Python version.
-    ///
-    /// In Python < 3.13, relative imports from `.__future__` are treated as future imports.
-    /// In Python >= 3.13, only absolute imports (`level == 0`) from `__future__` are treated as
-    /// future imports.
     pub fn is_future_import(&self, target_version: PythonVersion) -> bool {
         self.module.as_deref() == Some("__future__")
             && (self.level == 0 || target_version < PythonVersion::PY313)
@@ -69,10 +62,6 @@ pub struct ElifElseClause {
 }
 
 impl Expr {
-    /// Returns `true` if the expression is a literal expression.
-    ///
-    /// A literal expression is either a string literal, bytes literal,
-    /// integer, float, complex number, boolean, `None`, or ellipsis (`...`).
     pub fn is_literal_expr(&self) -> bool {
         matches!(
             self,
@@ -85,7 +74,6 @@ impl Expr {
         )
     }
 
-    /// Returns [`LiteralExpressionRef`] if the expression is a literal expression.
     pub fn as_literal_expr(&self) -> Option<LiteralExpressionRef<'_>> {
         match self {
             Expr::StringLiteral(expr) => Some(LiteralExpressionRef::StringLiteral(expr)),
@@ -98,9 +86,6 @@ impl Expr {
         }
     }
 
-    /// Return the value expression after peeling off any nested named expressions.
-    ///
-    /// For example, this returns the `x` expression for both `x` and `(y := x)`.
     pub fn expression_value(&self) -> &Self {
         let mut expr = self;
         while let Expr::Named(named) = expr {
@@ -109,55 +94,32 @@ impl Expr {
         expr
     }
 
-    /// Return the [`OperatorPrecedence`] of this expression
     pub fn precedence(&self) -> OperatorPrecedence {
         OperatorPrecedence::from(self)
     }
 }
 
 impl ExprCompare {
-    /// Returns the initial operand (`a` in `a < b <= c`).
-    ///
-    /// # Panics
-    ///
-    /// Panics if there are no operands. The parser always produces at least two operands,
-    /// synthesizing an invalid name expression for a missing operand during error recovery.
     pub fn first_operand(&self) -> &Expr {
         self.operands
             .first()
             .expect("A comparison has a left operand")
     }
 
-    /// Returns the right operand of the first comparison (`b` in `a < b <= c`).
-    ///
-    /// # Panics
-    ///
-    /// Panics if there are fewer than two operands. See [`Self::first_operand`].
     pub fn second_operand(&self) -> &Expr {
         self.operands
             .get(1)
             .expect("A comparison has a right operand")
     }
 
-    /// Returns the first comparison operator (`<` in `a < b <= c`).
-    ///
-    /// # Panics
-    ///
-    /// Panics if there are no operators. The parser always produces at least one operator.
     pub fn first_operator(&self) -> CmpOp {
         *self.ops.first().expect("A comparison has an operator")
     }
 
-    /// Returns all operands after the initial operand (`[b, c]` in `a < b <= c`).
-    ///
-    /// # Panics
-    ///
-    /// Panics if there are no operands. See [`Self::first_operand`].
     pub fn comparators(&self) -> &[Expr] {
         &self.operands[1..]
     }
 
-    /// Returns `(left, operator, right)` if there is exactly one operator and two operands.
     pub fn as_single(&self) -> Option<(&Expr, &CmpOp, &Expr)> {
         match (&*self.operands, &*self.ops) {
             ([left, right], [op]) => Some((left, op, right)),
@@ -165,9 +127,6 @@ impl ExprCompare {
         }
     }
 
-    /// Iterates over each comparison as `(left, operator, right)`.
-    ///
-    /// For `a < b <= c`, yields `(a, <, b)` followed by `(b, <=, c)`.
     pub fn iter(
         &self,
     ) -> impl DoubleEndedIterator<Item = (&Expr, &CmpOp, &Expr)> + ExactSizeIterator {
@@ -180,7 +139,6 @@ impl ExprCompare {
 }
 
 impl ExprRef<'_> {
-    /// See [`Expr::is_literal_expr`].
     pub fn is_literal_expr(&self) -> bool {
         matches!(
             self,
@@ -198,29 +156,29 @@ impl ExprRef<'_> {
     }
 }
 
-/// Represents an item in a [dictionary literal display][1].
-///
-/// Consider the following Python dictionary literal:
-/// ```python
-/// {key1: value1, **other_dictionary}
-/// ```
-///
-/// In our AST, this would be represented using an `ExprDict` node containing
-/// two `DictItem` nodes inside it:
-/// ```ignore
-/// [
-///     DictItem {
-///         key: Some(Expr::Name(ExprName { id: "key1" })),
-///         value: Expr::Name(ExprName { id: "value1" }),
-///     },
-///     DictItem {
-///         key: None,
-///         value: Expr::Name(ExprName { id: "other_dictionary" }),
-///     }
-/// ]
-/// ```
-///
-/// [1]: https://docs.python.org/3/reference/expressions.html#displays-for-lists-sets-and-dictionaries
+#[doc = " Represents an item in a [dictionary literal display][1]."]
+#[doc = ""]
+#[doc = " Consider the following Python dictionary literal:"]
+#[doc = " ```python"]
+#[doc = " {key1: value1, **other_dictionary}"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " In our AST, this would be represented using an `ExprDict` node containing"]
+#[doc = " two `DictItem` nodes inside it:"]
+#[doc = " ```ignore"]
+#[doc = " ["]
+#[doc = "     DictItem {"]
+#[doc = "         key: Some(Expr::Name(ExprName { id: \"key1\" })),"]
+#[doc = "         value: Expr::Name(ExprName { id: \"value1\" }),"]
+#[doc = "     },"]
+#[doc = "     DictItem {"]
+#[doc = "         key: None,"]
+#[doc = "         value: Expr::Name(ExprName { id: \"other_dictionary\" }),"]
+#[doc = "     }"]
+#[doc = " ]"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " [1]: https://docs.python.org/3/reference/expressions.html#displays-for-lists-sets-and-dictionaries"]
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct DictItem {
@@ -248,30 +206,18 @@ impl Ranged for DictItem {
 }
 
 impl ExprDict {
-    /// Returns an `Iterator` over the AST nodes representing the
-    /// dictionary's keys.
     pub fn iter_keys(&self) -> DictKeyIterator<'_> {
         DictKeyIterator::new(&self.items)
     }
 
-    /// Returns an `Iterator` over the AST nodes representing the
-    /// dictionary's values.
     pub fn iter_values(&self) -> DictValueIterator<'_> {
         DictValueIterator::new(&self.items)
     }
 
-    /// Returns the AST node representing the *n*th key of this
-    /// dictionary.
-    ///
-    /// Panics: If the index `n` is out of bounds.
     pub fn key(&self, n: usize) -> Option<&Expr> {
         self.items[n].key()
     }
 
-    /// Returns the AST node representing the *n*th value of this
-    /// dictionary.
-    ///
-    /// Panics: If the index `n` is out of bounds.
     pub fn value(&self, n: usize) -> &Expr {
         self.items[n].value()
     }
@@ -413,7 +359,6 @@ pub struct InterpolatedStringFormatSpec {
     pub elements: InterpolatedStringElements,
 }
 
-/// See also [FormattedValue](https://docs.python.org/3/library/ast.html#ast.FormattedValue)
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct InterpolatedElement {
@@ -425,7 +370,6 @@ pub struct InterpolatedElement {
     pub format_spec: Option<Box<InterpolatedStringFormatSpec>>,
 }
 
-/// An `FStringLiteralElement` with an empty `value` is an invalid f-string element.
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct InterpolatedStringLiteralElement {
@@ -448,19 +392,14 @@ impl Deref for InterpolatedStringLiteralElement {
     }
 }
 
-/// Transforms a value prior to formatting it.
 #[derive(Copy, Clone, Debug, Hash, PartialEq, Eq, is_macro::Is)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 #[repr(i8)]
 #[expect(clippy::cast_possible_wrap)]
 pub enum ConversionFlag {
-    /// No conversion
     None = -1,
-    /// Converts by calling `str(<value>)`.
     Str = b's' as i8,
-    /// Converts by calling `ascii(<value>)`.
     Ascii = b'a' as i8,
-    /// Converts by calling `repr(<value>)`.
     Repr = b'r' as i8,
 }
 
@@ -476,22 +415,11 @@ impl ConversionFlag {
     }
 }
 
-/// The debug text of a self-documenting f-string expression (e.g., `f"{x=}"`).
-///
-/// Stores the concatenation of leading text, expression source, and trailing text as a single
-/// [`CompactString`], with byte offsets to split them. The offsets are needed because the leading
-/// and trailing portions can contain non-whitespace characters (grouping parentheses, comments in
-/// triple-quoted f-strings) that cannot be distinguished from expression content by scanning.
-///
-/// [`CompactString`]: compact_str::CompactString
 #[derive(Clone, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct DebugText {
-    /// The full text between the `{` and the conversion / `format_spec` / `}`.
     text: compact_str::CompactString,
-    /// Byte offset where the expression source begins.
     expression_start: u32,
-    /// Byte offset where the expression source ends.
     expression_end: u32,
 }
 
@@ -522,30 +450,24 @@ impl DebugText {
         }
     }
 
-    /// The full debug text between the `{` and the conversion / `format_spec` / `}`.
     pub fn as_str(&self) -> &str {
         &self.text
     }
 
-    /// The text between the `{` and the expression node.
     pub fn leading(&self) -> &str {
         &self.text[..self.expression_start as usize]
     }
 
-    /// The source text of the expression (e.g., `0x0` in `f"{0x0=}"`).
     pub fn expression(&self) -> &str {
         &self.text[self.expression_start as usize..self.expression_end as usize]
     }
 
-    /// The text between the expression and the conversion, the `format_spec`, or the `}`.
     pub fn trailing(&self) -> &str {
         &self.text[self.expression_end as usize..]
     }
 }
 
 impl ExprFString {
-    /// Returns the single [`FString`] if the f-string isn't implicitly concatenated, [`None`]
-    /// otherwise.
     pub const fn as_single_part_fstring(&self) -> Option<&FString> {
         match &self.value.inner {
             FStringValueInner::Single(fstring) => Some(fstring),
@@ -554,7 +476,6 @@ impl ExprFString {
     }
 }
 
-/// The value representing an [`ExprFString`].
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct FStringValue {
@@ -562,20 +483,12 @@ pub struct FStringValue {
 }
 
 impl FStringValue {
-    /// Creates a new f-string literal with a single [`FString`] part.
     pub fn single(value: FString) -> Self {
         Self {
             inner: FStringValueInner::Single(value),
         }
     }
 
-    /// Creates a new f-string with the given values that represents an implicitly
-    /// concatenated f-string.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `values` has less than 2 elements.
-    /// Use [`FStringValue::single`] instead.
     pub fn concatenated(values: Vec<FStringPart>) -> Self {
         assert!(
             values.len() > 1,
@@ -586,12 +499,10 @@ impl FStringValue {
         }
     }
 
-    /// Returns `true` if the f-string is implicitly concatenated, `false` otherwise.
     pub fn is_implicit_concatenated(&self) -> bool {
         matches!(self.inner, FStringValueInner::Concatenated(_))
     }
 
-    /// Returns an iterator over the parts of this f-string, in source order.
     pub fn iter(&self) -> FStringParts<'_> {
         match &self.inner {
             FStringValueInner::Single(fstring) => FStringParts::Single(std::iter::once(fstring)),
@@ -599,7 +510,6 @@ impl FStringValue {
         }
     }
 
-    /// Returns a mutable iterator over the parts of this f-string, in source order.
     pub fn iter_mut(&mut self) -> FStringPartsMut<'_> {
         match &mut self.inner {
             FStringValueInner::Single(fstring) => FStringPartsMut::Single(std::iter::once(fstring)),
@@ -609,15 +519,6 @@ impl FStringValue {
         }
     }
 
-    /// Returns an iterator over the [`StringLiteral`] parts contained in this value.
-    ///
-    /// Note that this doesn't recurse into the f-string parts. For example,
-    ///
-    /// ```python
-    /// "foo" f"bar {x}" "baz" f"qux"
-    /// ```
-    ///
-    /// Here, the string literal parts returned would be `"foo"` and `"baz"`.
     pub fn literals(&self) -> impl Iterator<Item = &StringLiteral> {
         self.iter().filter_map(|part| match part {
             FStringPartRef::Literal(literal) => Some(literal),
@@ -625,15 +526,6 @@ impl FStringValue {
         })
     }
 
-    /// Returns an iterator over the [`FString`] parts contained in this value.
-    ///
-    /// Note that this doesn't recurse into the f-string parts. For example,
-    ///
-    /// ```python
-    /// "foo" f"bar {x}" "baz" f"qux"
-    /// ```
-    ///
-    /// Here, the f-string parts returned would be `f"bar {x}"` and `f"qux"`.
     pub fn f_strings(&self) -> impl Iterator<Item = &FString> {
         self.iter().filter_map(|part| match part {
             FStringPartRef::FString(fstring) => Some(fstring),
@@ -641,26 +533,10 @@ impl FStringValue {
         })
     }
 
-    /// Returns an iterator over all the [`InterpolatedStringElement`] contained in this value.
-    ///
-    /// An f-string element is what makes up an [`FString`] i.e., it is either a
-    /// string literal or an expression. In the following example,
-    ///
-    /// ```python
-    /// "foo" f"bar {x}" "baz" f"qux"
-    /// ```
-    ///
-    /// The f-string elements returned would be string literal (`"bar "`),
-    /// expression (`x`) and string literal (`"qux"`).
     pub fn elements(&self) -> impl Iterator<Item = &InterpolatedStringElement> {
         self.f_strings().flat_map(|fstring| fstring.elements.iter())
     }
 
-    /// Returns `true` if the node represents an empty f-string literal.
-    ///
-    /// Note that a [`FStringValue`] node will always have >= 1 [`FStringPart`]s inside it.
-    /// This method checks whether the value of the concatenated parts is equal to the empty
-    /// f-string, not whether the f-string has 0 parts inside it.
     pub fn is_empty_literal(&self) -> bool {
         match &self.inner {
             FStringValueInner::Single(fstring) => fstring.elements.is_empty(),
@@ -688,18 +564,14 @@ impl<'a> IntoIterator for &'a mut FStringValue {
     }
 }
 
-/// An internal representation of [`FStringValue`].
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 enum FStringValueInner {
-    /// A single f-string i.e., `f"foo"`.
     Single(FString),
 
-    /// An implicitly concatenated f-string i.e., `"foo" f"bar {x}"`.
     Concatenated(Vec<FStringPart>),
 }
 
-/// An f-string part which is either a string literal or an f-string.
 #[derive(Clone, Debug, PartialEq, is_macro::Is)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub enum FStringPart {
@@ -726,7 +598,6 @@ impl Ranged for FStringPart {
     }
 }
 
-/// A borrowed string literal or f-string part of an [`FStringValue`].
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub enum FStringPartRef<'a> {
     Literal(&'a StringLiteral),
@@ -760,7 +631,6 @@ impl Ranged for FStringPartRef<'_> {
     }
 }
 
-/// A mutably borrowed string literal or f-string part of an [`FStringValue`].
 pub enum FStringPartMut<'a> {
     Literal(&'a mut StringLiteral),
     FString(&'a mut FString),
@@ -775,7 +645,6 @@ impl<'a> From<&'a mut FStringPart> for FStringPartMut<'a> {
     }
 }
 
-/// The iterator returned by [`FStringValue::iter`].
 #[derive(Clone)]
 pub enum FStringParts<'a> {
     Single(Once<&'a FString>),
@@ -812,7 +681,6 @@ impl DoubleEndedIterator for FStringParts<'_> {
 impl ExactSizeIterator for FStringParts<'_> {}
 impl FusedIterator for FStringParts<'_> {}
 
-/// The iterator returned by [`FStringValue::iter_mut`].
 pub enum FStringPartsMut<'a> {
     Single(Once<&'a mut FString>),
     Concatenated(IterMut<'a, FStringPart>),
@@ -849,8 +717,6 @@ impl ExactSizeIterator for FStringPartsMut<'_> {}
 impl FusedIterator for FStringPartsMut<'_> {}
 
 impl ExprTString {
-    /// Returns the single [`TString`] if the t-string isn't implicitly concatenated, [`None`]
-    /// otherwise.
     pub const fn as_single_part_tstring(&self) -> Option<&TString> {
         match &self.value.inner {
             TStringValueInner::Single(tstring) => Some(tstring),
@@ -859,7 +725,6 @@ impl ExprTString {
     }
 }
 
-/// The value representing an [`ExprTString`].
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct TStringValue {
@@ -867,20 +732,12 @@ pub struct TStringValue {
 }
 
 impl TStringValue {
-    /// Creates a new t-string literal with a single [`TString`] part.
     pub fn single(value: TString) -> Self {
         Self {
             inner: TStringValueInner::Single(value),
         }
     }
 
-    /// Creates a new t-string with the given values that represents an implicitly
-    /// concatenated t-string.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `values` has less than 2 elements.
-    /// Use [`TStringValue::single`] instead.
     pub fn concatenated(values: Vec<TString>) -> Self {
         assert!(
             values.len() > 1,
@@ -891,12 +748,10 @@ impl TStringValue {
         }
     }
 
-    /// Returns `true` if the t-string is implicitly concatenated, `false` otherwise.
     pub fn is_implicit_concatenated(&self) -> bool {
         matches!(self.inner, TStringValueInner::Concatenated(_))
     }
 
-    /// Returns a slice of all the [`TString`]s contained in this value.
     pub fn as_slice(&self) -> &[TString] {
         match &self.inner {
             TStringValueInner::Single(part) => std::slice::from_ref(part),
@@ -904,7 +759,6 @@ impl TStringValue {
         }
     }
 
-    /// Returns a mutable slice of all the [`TString`]s contained in this value.
     fn as_mut_slice(&mut self) -> &mut [TString] {
         match &mut self.inner {
             TStringValueInner::Single(part) => std::slice::from_mut(part),
@@ -912,41 +766,18 @@ impl TStringValue {
         }
     }
 
-    /// Returns an iterator over all the [`TString`]s contained in this value.
     pub fn iter(&self) -> Iter<'_, TString> {
         self.as_slice().iter()
     }
 
-    /// Returns an iterator over all the [`TString`]s contained in this value
-    /// that allows modification.
     pub fn iter_mut(&mut self) -> IterMut<'_, TString> {
         self.as_mut_slice().iter_mut()
     }
 
-    /// Returns an iterator over all the [`InterpolatedStringElement`] contained in this value.
-    ///
-    /// An interpolated string element is what makes up an [`TString`] i.e., it is either a
-    /// string literal or an interpolation. In the following example,
-    ///
-    /// ```python
-    /// t"foo" t"bar {x}" t"baz" t"qux"
-    /// ```
-    ///
-    /// The interpolated string elements returned would be string literal (`"bar "`),
-    /// interpolation (`x`) and string literal (`"qux"`).
     pub fn elements(&self) -> impl Iterator<Item = &InterpolatedStringElement> {
         self.iter().flat_map(|tstring| tstring.elements.iter())
     }
 
-    /// Returns `true` if the node represents an empty t-string in the
-    /// sense that `__iter__` returns an empty iterable.
-    ///
-    /// Beware that empty t-strings are still truthy, i.e. `bool(t"") == True`.
-    ///
-    /// Note that a [`TStringValue`] node will always contain at least one
-    /// [`TString`] node. This method checks whether each of the constituent
-    /// t-strings (in an implicitly concatenated t-string) are empty
-    /// in the above sense.
     pub fn is_empty_iterable(&self) -> bool {
         match &self.inner {
             TStringValueInner::Single(tstring) => tstring.is_empty(),
@@ -972,19 +803,15 @@ impl<'a> IntoIterator for &'a mut TStringValue {
     }
 }
 
-/// An internal representation of [`TStringValue`].
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 enum TStringValueInner {
-    /// A single t-string i.e., `t"foo"`.
     Single(TString),
 
-    /// An implicitly concatenated t-string i.e., `t"foo" t"bar {x}"`.
     Concatenated(Vec<TString>),
 }
 
 pub trait StringFlags: Copy {
-    /// Does the string use single or double quotes in its opener and closer?
     fn quote_style(self) -> Quote;
 
     fn triple_quotes(self) -> TripleQuotes;
@@ -993,14 +820,10 @@ pub trait StringFlags: Copy {
 
     fn is_unclosed(self) -> bool;
 
-    /// Is the string triple-quoted, i.e.,
-    /// does it begin and end with three consecutive quote characters?
     fn is_triple_quoted(self) -> bool {
         self.triple_quotes().is_yes()
     }
 
-    /// A `str` representation of the quotes used to start and close.
-    /// This does not include any prefixes the string has in its opener.
     fn quote_str(self) -> &'static str {
         match (self.triple_quotes(), self.quote_style()) {
             (TripleQuotes::Yes, Quote::Single) => "'''",
@@ -1010,9 +833,6 @@ pub trait StringFlags: Copy {
         }
     }
 
-    /// The length of the quotes used to start and close the string.
-    /// This does not include the length of any prefixes the string has
-    /// in its opener.
     fn quote_len(self) -> TextSize {
         if self.is_triple_quoted() {
             TextSize::new(3)
@@ -1021,16 +841,10 @@ pub trait StringFlags: Copy {
         }
     }
 
-    /// The total length of the string's opener,
-    /// i.e., the length of the prefixes plus the length
-    /// of the quotes used to open the string.
     fn opener_len(self) -> TextSize {
         self.prefix().text_len() + self.quote_len()
     }
 
-    /// The total length of the string's closer.
-    /// This is always equal to `self.quote_len()`, except when the string is unclosed,
-    /// in which case the length is zero.
     fn closer_len(self) -> TextSize {
         if self.is_unclosed() {
             TextSize::default()
@@ -1072,29 +886,29 @@ impl std::fmt::Display for DisplayFlags<'_> {
 bitflags! {
     #[derive(Default, Copy, Clone, PartialEq, Eq, Hash)]
     struct InterpolatedStringFlagsInner: u8 {
-        /// The f-string uses double quotes (`"`) for its opener and closer.
-        /// If this flag is not set, the f-string uses single quotes (`'`)
-        /// for its opener and closer.
+        #[doc = " The f-string uses double quotes (`\"`) for its opener and closer."]
+        #[doc = " If this flag is not set, the f-string uses single quotes (`'`)"]
+        #[doc = " for its opener and closer."]
         const DOUBLE = 1 << 0;
 
-        /// The f-string is triple-quoted:
-        /// it begins and ends with three consecutive quote characters.
-        /// For example: `f"""{bar}"""`.
+        #[doc = " The f-string is triple-quoted:"]
+        #[doc = " it begins and ends with three consecutive quote characters."]
+        #[doc = " For example: `f\"\"\"{bar}\"\"\"`."]
         const TRIPLE_QUOTED = 1 << 1;
 
-        /// The f-string has an `r` prefix, meaning it is a raw f-string
-        /// with a lowercase 'r'. For example: `rf"{bar}"`
+        #[doc = " The f-string has an `r` prefix, meaning it is a raw f-string"]
+        #[doc = " with a lowercase 'r'. For example: `rf\"{bar}\"`"]
         const R_PREFIX_LOWER = 1 << 2;
 
-        /// The f-string has an `R` prefix, meaning it is a raw f-string
-        /// with an uppercase 'r'. For example: `Rf"{bar}"`.
-        /// See https://black.readthedocs.io/en/stable/the_black_code_style/current_style.html#r-strings-and-r-strings
-        /// for why we track the casing of the `r` prefix,
-        /// but not for any other prefix
+        #[doc = " The f-string has an `R` prefix, meaning it is a raw f-string"]
+        #[doc = " with an uppercase 'r'. For example: `Rf\"{bar}\"`."]
+        #[doc = " See https://black.readthedocs.io/en/stable/the_black_code_style/current_style.html#r-strings-and-r-strings"]
+        #[doc = " for why we track the casing of the `r` prefix,"]
+        #[doc = " but not for any other prefix"]
         const R_PREFIX_UPPER = 1 << 3;
 
-        /// The f-string is unclosed, meaning it is missing a closing quote.
-        /// For example: `f"{bar`
+        #[doc = " The f-string is unclosed, meaning it is missing a closing quote."]
+        #[doc = " For example: `f\"{bar`"]
         const UNCLOSED = 1 << 4;
     }
 }
@@ -1102,36 +916,11 @@ bitflags! {
 #[cfg(feature = "get-size")]
 impl get_size2::GetSize for InterpolatedStringFlagsInner {}
 
-/// Flags that can be queried to obtain information
-/// regarding the prefixes and quotes used for an f-string.
-///
-/// Note: This is identical to [`TStringFlags`] except that
-/// the implementation of the `prefix` method of the
-/// [`StringFlags`] trait returns a variant of
-/// `AnyStringPrefix::Format`.
-///
-/// ## Notes on usage
-///
-/// If you're using a `Generator` from the `ruff_python_codegen` crate to generate a lint-rule fix
-/// from an existing f-string literal, consider passing along the [`FString::flags`] field. If you
-/// don't have an existing literal but have a `Checker` from the `ruff_linter` crate available,
-/// consider using `Checker::default_fstring_flags` to create instances of this struct; this method
-/// will properly handle nested f-strings. For usage that doesn't fit into one of these categories,
-/// the public constructor [`FStringFlags::empty`] can be used.
 #[derive(Copy, Clone, Eq, PartialEq, Hash)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct FStringFlags(InterpolatedStringFlagsInner);
 
 impl FStringFlags {
-    /// Construct a new [`FStringFlags`] with **no flags set**.
-    ///
-    /// See [`FStringFlags::with_quote_style`], [`FStringFlags::with_triple_quotes`], and
-    /// [`FStringFlags::with_prefix`] for ways of setting the quote style (single or double),
-    /// enabling triple quotes, and adding prefixes (such as `r`), respectively.
-    ///
-    /// See the documentation for [`FStringFlags`] for additional caveats on this constructor, and
-    /// situations in which alternative ways to construct this struct should be used, especially
-    /// when writing lint rules.
     pub fn empty() -> Self {
         Self(InterpolatedStringFlagsInner::empty())
     }
@@ -1200,36 +989,11 @@ impl FStringFlags {
     }
 }
 
-/// Flags that can be queried to obtain information
-/// regarding the prefixes and quotes used for an f-string.
-///
-/// Note: This is identical to [`FStringFlags`] except that
-/// the implementation of the `prefix` method of the
-/// [`StringFlags`] trait returns a variant of
-/// `AnyStringPrefix::Template`.
-///
-/// ## Notes on usage
-///
-/// If you're using a `Generator` from the `ruff_python_codegen` crate to generate a lint-rule fix
-/// from an existing t-string literal, consider passing along the [`FString::flags`] field. If you
-/// don't have an existing literal but have a `Checker` from the `ruff_linter` crate available,
-/// consider using `Checker::default_tstring_flags` to create instances of this struct; this method
-/// will properly handle nested t-strings. For usage that doesn't fit into one of these categories,
-/// the public constructor [`TStringFlags::empty`] can be used.
 #[derive(Copy, Clone, Eq, PartialEq, Hash)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct TStringFlags(InterpolatedStringFlagsInner);
 
 impl TStringFlags {
-    /// Construct a new [`TStringFlags`] with **no flags set**.
-    ///
-    /// See [`TStringFlags::with_quote_style`], [`TStringFlags::with_triple_quotes`], and
-    /// [`TStringFlags::with_prefix`] for ways of setting the quote style (single or double),
-    /// enabling triple quotes, and adding prefixes (such as `r`), respectively.
-    ///
-    /// See the documentation for [`TStringFlags`] for additional caveats on this constructor, and
-    /// situations in which alternative ways to construct this struct should be used, especially
-    /// when writing lint rules.
     pub fn empty() -> Self {
         Self(InterpolatedStringFlagsInner::empty())
     }
@@ -1299,9 +1063,6 @@ impl TStringFlags {
 }
 
 impl StringFlags for FStringFlags {
-    /// Return `true` if the f-string is triple-quoted, i.e.,
-    /// it begins and ends with three consecutive quote characters.
-    /// For example: `f"""{bar}"""`
     fn triple_quotes(self) -> TripleQuotes {
         if self.0.contains(InterpolatedStringFlagsInner::TRIPLE_QUOTED) {
             TripleQuotes::Yes
@@ -1310,10 +1071,6 @@ impl StringFlags for FStringFlags {
         }
     }
 
-    /// Return the quoting style (single or double quotes)
-    /// used by the f-string's opener and closer:
-    /// - `f"{"a"}"` -> `QuoteStyle::Double`
-    /// - `f'{"a"}'` -> `QuoteStyle::Single`
     fn quote_style(self) -> Quote {
         if self.0.contains(InterpolatedStringFlagsInner::DOUBLE) {
             Quote::Double
@@ -1343,9 +1100,6 @@ impl fmt::Debug for FStringFlags {
 }
 
 impl StringFlags for TStringFlags {
-    /// Return `true` if the t-string is triple-quoted, i.e.,
-    /// it begins and ends with three consecutive quote characters.
-    /// For example: `t"""{bar}"""`
     fn triple_quotes(self) -> TripleQuotes {
         if self.0.contains(InterpolatedStringFlagsInner::TRIPLE_QUOTED) {
             TripleQuotes::Yes
@@ -1354,10 +1108,6 @@ impl StringFlags for TStringFlags {
         }
     }
 
-    /// Return the quoting style (single or double quotes)
-    /// used by the t-string's opener and closer:
-    /// - `t"{"a"}"` -> `QuoteStyle::Double`
-    /// - `t'{"a"}'` -> `QuoteStyle::Single`
     fn quote_style(self) -> Quote {
         if self.0.contains(InterpolatedStringFlagsInner::DOUBLE) {
             Quote::Double
@@ -1386,7 +1136,6 @@ impl fmt::Debug for TStringFlags {
     }
 }
 
-/// An AST node that represents a single f-string which is part of an [`ExprFString`].
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct FString {
@@ -1407,18 +1156,15 @@ impl From<FString> for Expr {
     }
 }
 
-/// A newtype wrapper around a list of [`InterpolatedStringElement`].
 #[derive(Clone, Default, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct InterpolatedStringElements(Box<[InterpolatedStringElement]>);
 
 impl InterpolatedStringElements {
-    /// Returns an iterator over all the [`InterpolatedStringLiteralElement`] nodes contained in this f-string.
     pub fn literals(&self) -> impl Iterator<Item = &InterpolatedStringLiteralElement> {
         self.iter().filter_map(|element| element.as_literal())
     }
 
-    /// Returns an iterator over all the [`InterpolatedElement`] nodes contained in this f-string.
     pub fn interpolations(&self) -> impl Iterator<Item = &InterpolatedElement> {
         self.iter().filter_map(|element| element.as_interpolation())
     }
@@ -1468,7 +1214,6 @@ impl fmt::Debug for InterpolatedStringElements {
     }
 }
 
-/// An AST node that represents a single t-string which is part of an [`ExprTString`].
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct TString {
@@ -1500,8 +1245,6 @@ impl From<TString> for Expr {
 }
 
 impl ExprStringLiteral {
-    /// Return `Some(literal)` if the string only consists of a single `StringLiteral` part
-    /// (indicating that it is not implicitly concatenated). Otherwise, return `None`.
     pub fn as_single_part_string(&self) -> Option<&StringLiteral> {
         match &self.value.inner {
             StringLiteralValueInner::Single(value) => Some(value),
@@ -1532,7 +1275,6 @@ impl fmt::Debug for ExprCall {
     }
 }
 
-/// The value representing a [`ExprStringLiteral`].
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct StringLiteralValue {
@@ -1540,16 +1282,12 @@ pub struct StringLiteralValue {
 }
 
 impl StringLiteralValue {
-    /// Creates a new string literal with a single [`StringLiteral`] part.
     pub fn single(string: StringLiteral) -> Self {
         Self {
             inner: StringLiteralValueInner::Single(string),
         }
     }
 
-    /// Returns the [`StringLiteralFlags`] associated with this string literal.
-    ///
-    /// For an implicitly concatenated string, it returns the flags for the first literal.
     pub fn first_literal_flags(&self) -> StringLiteralFlags {
         self.iter()
             .next()
@@ -1559,13 +1297,6 @@ impl StringLiteralValue {
             .flags
     }
 
-    /// Creates a new string literal with the given values that represents an
-    /// implicitly concatenated strings.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `strings` has less than 2 elements.
-    /// Use [`StringLiteralValue::single`] instead.
     pub fn concatenated(strings: Vec<StringLiteral>) -> Self {
         assert!(
             strings.len() > 1,
@@ -1579,26 +1310,16 @@ impl StringLiteralValue {
         }
     }
 
-    /// Returns `true` if the string literal is implicitly concatenated.
     pub const fn is_implicit_concatenated(&self) -> bool {
         matches!(self.inner, StringLiteralValueInner::Concatenated(_))
     }
 
-    /// Returns `true` if the string literal has a `u` prefix, e.g. `u"foo"`.
-    ///
-    /// Although all strings in Python 3 are valid unicode (and the `u` prefix
-    /// is only retained for backwards compatibility), these strings are known as
-    /// "unicode strings".
-    ///
-    /// For an implicitly concatenated string, it returns `true` only if the first
-    /// [`StringLiteral`] has the `u` prefix.
     pub fn is_unicode(&self) -> bool {
         self.iter()
             .next()
             .is_some_and(|part| part.flags.prefix().is_unicode())
     }
 
-    /// Returns a slice of all the [`StringLiteral`] parts contained in this value.
     pub fn as_slice(&self) -> &[StringLiteral] {
         match &self.inner {
             StringLiteralValueInner::Single(value) => std::slice::from_ref(value),
@@ -1606,7 +1327,6 @@ impl StringLiteralValue {
         }
     }
 
-    /// Returns a mutable slice of all the [`StringLiteral`] parts contained in this value.
     fn as_mut_slice(&mut self) -> &mut [StringLiteral] {
         match &mut self.inner {
             StringLiteralValueInner::Single(value) => std::slice::from_mut(value),
@@ -1614,41 +1334,26 @@ impl StringLiteralValue {
         }
     }
 
-    /// Returns an iterator over all the [`StringLiteral`] parts contained in this value.
     pub fn iter(&self) -> Iter<'_, StringLiteral> {
         self.as_slice().iter()
     }
 
-    /// Returns an iterator over all the [`StringLiteral`] parts contained in this value
-    /// that allows modification.
     pub fn iter_mut(&mut self) -> IterMut<'_, StringLiteral> {
         self.as_mut_slice().iter_mut()
     }
 
-    /// Returns `true` if the node represents an empty string.
-    ///
-    /// Note that a [`StringLiteralValue`] node will always have >=1 [`StringLiteral`] parts
-    /// inside it. This method checks whether the value of the concatenated parts is equal
-    /// to the empty string, not whether the string has 0 parts inside it.
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
 
-    /// Returns the total length of the string literal value, in bytes, not
-    /// [`char`]s or graphemes.
     pub fn len(&self) -> usize {
         self.iter().fold(0, |acc, part| acc + part.value.len())
     }
 
-    /// Returns an iterator over the [`char`]s of each string literal part.
     pub fn chars(&self) -> impl Iterator<Item = char> + Clone + '_ {
         self.iter().flat_map(|part| part.value.chars())
     }
 
-    /// Returns the concatenated string value as a [`str`].
-    ///
-    /// Note that this will perform an allocation on the first invocation if the
-    /// string value is implicitly concatenated.
     pub fn to_str(&self) -> &str {
         match &self.inner {
             StringLiteralValueInner::Single(value) => value.as_str(),
@@ -1689,51 +1394,48 @@ impl fmt::Display for StringLiteralValue {
     }
 }
 
-/// An internal representation of [`StringLiteralValue`].
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 enum StringLiteralValueInner {
-    /// A single string literal i.e., `"foo"`.
     Single(StringLiteral),
 
-    /// An implicitly concatenated string literals i.e., `"foo" "bar"`.
     Concatenated(Box<ConcatenatedStringLiteral>),
 }
 
 bitflags! {
     #[derive(Debug, Default, Copy, Clone, PartialEq, Eq, Hash)]
     struct StringLiteralFlagsInner: u8 {
-        /// The string uses double quotes (e.g. `"foo"`).
-        /// If this flag is not set, the string uses single quotes (`'foo'`).
+        #[doc = " The string uses double quotes (e.g. `\"foo\"`)."]
+        #[doc = " If this flag is not set, the string uses single quotes (`'foo'`)."]
         const DOUBLE = 1 << 0;
 
-        /// The string is triple-quoted (`"""foo"""`):
-        /// it begins and ends with three consecutive quote characters.
+        #[doc = " The string is triple-quoted (`\"\"\"foo\"\"\"`):"]
+        #[doc = " it begins and ends with three consecutive quote characters."]
         const TRIPLE_QUOTED = 1 << 1;
 
-        /// The string has a `u` or `U` prefix, e.g. `u"foo"`.
-        /// While this prefix is a no-op at runtime,
-        /// strings with this prefix can have no other prefixes set;
-        /// it is therefore invalid for this flag to be set
-        /// if `R_PREFIX` is also set.
+        #[doc = " The string has a `u` or `U` prefix, e.g. `u\"foo\"`."]
+        #[doc = " While this prefix is a no-op at runtime,"]
+        #[doc = " strings with this prefix can have no other prefixes set;"]
+        #[doc = " it is therefore invalid for this flag to be set"]
+        #[doc = " if `R_PREFIX` is also set."]
         const U_PREFIX = 1 << 2;
 
-        /// The string has an `r` prefix, meaning it is a raw string
-        /// with a lowercase 'r' (e.g. `r"foo\."`).
-        /// It is invalid to set this flag if `U_PREFIX` is also set.
+        #[doc = " The string has an `r` prefix, meaning it is a raw string"]
+        #[doc = " with a lowercase 'r' (e.g. `r\"foo\\.\"`)."]
+        #[doc = " It is invalid to set this flag if `U_PREFIX` is also set."]
         const R_PREFIX_LOWER = 1 << 3;
 
-        /// The string has an `R` prefix, meaning it is a raw string
-        /// with an uppercase 'R' (e.g. `R'foo\d'`).
-        /// See https://black.readthedocs.io/en/stable/the_black_code_style/current_style.html#r-strings-and-r-strings
-        /// for why we track the casing of the `r` prefix,
-        /// but not for any other prefix
+        #[doc = " The string has an `R` prefix, meaning it is a raw string"]
+        #[doc = " with an uppercase 'R' (e.g. `R'foo\\d'`)."]
+        #[doc = " See https://black.readthedocs.io/en/stable/the_black_code_style/current_style.html#r-strings-and-r-strings"]
+        #[doc = " for why we track the casing of the `r` prefix,"]
+        #[doc = " but not for any other prefix"]
         const R_PREFIX_UPPER = 1 << 4;
 
-        /// The string was deemed invalid by the parser.
+        #[doc = " The string was deemed invalid by the parser."]
         const INVALID = 1 << 5;
 
-        /// The string literal misses the matching closing quote(s).
+        #[doc = " The string literal misses the matching closing quote(s)."]
         const UNCLOSED = 1 << 6;
     }
 }
@@ -1741,32 +1443,11 @@ bitflags! {
 #[cfg(feature = "get-size")]
 impl get_size2::GetSize for StringLiteralFlagsInner {}
 
-/// Flags that can be queried to obtain information
-/// regarding the prefixes and quotes used for a string literal.
-///
-/// ## Notes on usage
-///
-/// If you're using a `Generator` from the `ruff_python_codegen` crate to generate a lint-rule fix
-/// from an existing string literal, consider passing along the [`StringLiteral::flags`] field or
-/// the result of the [`StringLiteralValue::first_literal_flags`] method. If you don't have an
-/// existing string but have a `Checker` from the `ruff_linter` crate available, consider using
-/// `Checker::default_string_flags` to create instances of this struct; this method will properly
-/// handle surrounding f-strings. For usage that doesn't fit into one of these categories, the
-/// public constructor [`StringLiteralFlags::empty`] can be used.
 #[derive(Copy, Clone, Eq, PartialEq, Hash)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct StringLiteralFlags(StringLiteralFlagsInner);
 
 impl StringLiteralFlags {
-    /// Construct a new [`StringLiteralFlags`] with **no flags set**.
-    ///
-    /// See [`StringLiteralFlags::with_quote_style`], [`StringLiteralFlags::with_triple_quotes`],
-    /// and [`StringLiteralFlags::with_prefix`] for ways of setting the quote style (single or
-    /// double), enabling triple quotes, and adding prefixes (such as `r` or `u`), respectively.
-    ///
-    /// See the documentation for [`StringLiteralFlags`] for additional caveats on this constructor,
-    /// and situations in which alternative ways to construct this struct should be used, especially
-    /// when writing lint rules.
     pub fn empty() -> Self {
         Self(StringLiteralFlagsInner::empty())
     }
@@ -1827,7 +1508,6 @@ impl StringLiteralFlags {
         self
     }
 
-    /// Returns `true` if the parser deemed the string literal invalid.
     pub const fn is_invalid(self) -> bool {
         self.0.contains(StringLiteralFlagsInner::INVALID)
     }
@@ -1853,10 +1533,6 @@ impl StringLiteralFlags {
 }
 
 impl StringFlags for StringLiteralFlags {
-    /// Return the quoting style (single or double quotes)
-    /// used by the string's opener and closer:
-    /// - `"a"` -> `QuoteStyle::Double`
-    /// - `'a'` -> `QuoteStyle::Single`
     fn quote_style(self) -> Quote {
         if self.0.contains(StringLiteralFlagsInner::DOUBLE) {
             Quote::Double
@@ -1865,9 +1541,6 @@ impl StringFlags for StringLiteralFlags {
         }
     }
 
-    /// Return `true` if the string is triple-quoted, i.e.,
-    /// it begins and ends with three consecutive quote characters.
-    /// For example: `"""bar"""`
     fn triple_quotes(self) -> TripleQuotes {
         if self.0.contains(StringLiteralFlagsInner::TRIPLE_QUOTED) {
             TripleQuotes::Yes
@@ -1896,8 +1569,6 @@ impl fmt::Debug for StringLiteralFlags {
     }
 }
 
-/// An AST node that represents a single string literal which is part of an
-/// [`ExprStringLiteral`].
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct StringLiteral {
@@ -1916,12 +1587,10 @@ impl Deref for StringLiteral {
 }
 
 impl StringLiteral {
-    /// Extracts a string slice containing the entire `String`.
     pub fn as_str(&self) -> &str {
         self
     }
 
-    /// Creates an invalid string literal with the given range.
     pub fn invalid(range: TextRange) -> Self {
         Self {
             range,
@@ -1931,9 +1600,6 @@ impl StringLiteral {
         }
     }
 
-    /// The range of the string literal's contents.
-    ///
-    /// This excludes any prefixes, opening quotes or closing quotes.
     pub fn content_range(&self) -> TextRange {
         TextRange::new(
             self.start() + self.flags.opener_len(),
@@ -1953,19 +1619,14 @@ impl From<StringLiteral> for Expr {
     }
 }
 
-/// An internal representation of [`StringLiteral`] that represents an
-/// implicitly concatenated string.
 #[derive(Clone)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 struct ConcatenatedStringLiteral {
-    /// The individual [`StringLiteral`] parts that make up the concatenated string.
     strings: Vec<StringLiteral>,
-    /// The concatenated string value.
     value: OnceLock<Box<str>>,
 }
 
 impl ConcatenatedStringLiteral {
-    /// Extracts a string slice containing the entire concatenated string.
     fn to_str(&self) -> &str {
         self.value.get_or_init(|| {
             let concatenated: String = self.strings.iter().map(StringLiteral::as_str).collect();
@@ -1996,8 +1657,6 @@ impl Debug for ConcatenatedStringLiteral {
 }
 
 impl ExprBytesLiteral {
-    /// Return `Some(literal)` if the bytestring only consists of a single `BytesLiteral` part
-    /// (indicating that it is not implicitly concatenated). Otherwise, return `None`.
     pub const fn as_single_part_bytestring(&self) -> Option<&BytesLiteral> {
         match &self.value.inner {
             BytesLiteralValueInner::Single(value) => Some(value),
@@ -2006,7 +1665,6 @@ impl ExprBytesLiteral {
     }
 }
 
-/// The value representing a [`ExprBytesLiteral`].
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct BytesLiteralValue {
@@ -2014,20 +1672,12 @@ pub struct BytesLiteralValue {
 }
 
 impl BytesLiteralValue {
-    /// Create a new bytestring literal with a single [`BytesLiteral`] part.
     pub fn single(value: BytesLiteral) -> Self {
         Self {
             inner: BytesLiteralValueInner::Single(value),
         }
     }
 
-    /// Creates a new bytestring literal with the given values that represents an
-    /// implicitly concatenated bytestring.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `values` has less than 2 elements.
-    /// Use [`BytesLiteralValue::single`] instead.
     pub fn concatenated(values: Vec<BytesLiteral>) -> Self {
         assert!(
             values.len() > 1,
@@ -2038,12 +1688,10 @@ impl BytesLiteralValue {
         }
     }
 
-    /// Returns `true` if the bytestring is implicitly concatenated.
     pub const fn is_implicit_concatenated(&self) -> bool {
         matches!(self.inner, BytesLiteralValueInner::Concatenated(_))
     }
 
-    /// Returns a slice of all the [`BytesLiteral`] parts contained in this value.
     pub fn as_slice(&self) -> &[BytesLiteral] {
         match &self.inner {
             BytesLiteralValueInner::Single(value) => std::slice::from_ref(value),
@@ -2051,7 +1699,6 @@ impl BytesLiteralValue {
         }
     }
 
-    /// Returns a mutable slice of all the [`BytesLiteral`] parts contained in this value.
     fn as_mut_slice(&mut self) -> &mut [BytesLiteral] {
         match &mut self.inner {
             BytesLiteralValueInner::Single(value) => std::slice::from_mut(value),
@@ -2059,32 +1706,22 @@ impl BytesLiteralValue {
         }
     }
 
-    /// Returns an iterator over all the [`BytesLiteral`] parts contained in this value.
     pub fn iter(&self) -> Iter<'_, BytesLiteral> {
         self.as_slice().iter()
     }
 
-    /// Returns an iterator over all the [`BytesLiteral`] parts contained in this value
-    /// that allows modification.
     pub fn iter_mut(&mut self) -> IterMut<'_, BytesLiteral> {
         self.as_mut_slice().iter_mut()
     }
 
-    /// Return `true` if the node represents an empty bytestring.
-    ///
-    /// Note that a [`BytesLiteralValue`] node will always have >=1 [`BytesLiteral`] parts
-    /// inside it. This method checks whether the value of the concatenated parts is equal
-    /// to the empty bytestring, not whether the bytestring has 0 parts inside it.
     pub fn is_empty(&self) -> bool {
         self.iter().all(|part| part.is_empty())
     }
 
-    /// Returns the length of the concatenated bytestring.
     pub fn len(&self) -> usize {
         self.iter().map(|part| part.len()).sum()
     }
 
-    /// Returns an iterator over the bytes of the concatenated bytestring.
     pub fn bytes(&self) -> impl Iterator<Item = u8> + '_ {
         self.iter().flat_map(|part| part.as_slice().iter().copied())
     }
@@ -2133,42 +1770,39 @@ impl<'a> From<&'a BytesLiteralValue> for Cow<'a, [u8]> {
     }
 }
 
-/// An internal representation of [`BytesLiteralValue`].
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 enum BytesLiteralValueInner {
-    /// A single-part bytestring literal i.e., `b"foo"`.
     Single(BytesLiteral),
 
-    /// An implicitly concatenated bytestring literal i.e., `b"foo" b"bar"`.
     Concatenated(Vec<BytesLiteral>),
 }
 
 bitflags! {
     #[derive(Default, Copy, Clone, PartialEq, Eq, Hash)]
     struct BytesLiteralFlagsInner: u8 {
-        /// The bytestring uses double quotes (e.g. `b"foo"`).
-        /// If this flag is not set, the bytestring uses single quotes (e.g. `b'foo'`).
+        #[doc = " The bytestring uses double quotes (e.g. `b\"foo\"`)."]
+        #[doc = " If this flag is not set, the bytestring uses single quotes (e.g. `b'foo'`)."]
         const DOUBLE = 1 << 0;
 
-        /// The bytestring is triple-quoted (e.g. `b"""foo"""`):
-        /// it begins and ends with three consecutive quote characters.
+        #[doc = " The bytestring is triple-quoted (e.g. `b\"\"\"foo\"\"\"`):"]
+        #[doc = " it begins and ends with three consecutive quote characters."]
         const TRIPLE_QUOTED = 1 << 1;
 
-        /// The bytestring has an `r` prefix (e.g. `rb"foo"`),
-        /// meaning it is a raw bytestring with a lowercase 'r'.
+        #[doc = " The bytestring has an `r` prefix (e.g. `rb\"foo\"`),"]
+        #[doc = " meaning it is a raw bytestring with a lowercase 'r'."]
         const R_PREFIX_LOWER = 1 << 2;
 
-        /// The bytestring has an `R` prefix (e.g. `Rb"foo"`),
-        /// meaning it is a raw bytestring with an uppercase 'R'.
-        /// See https://black.readthedocs.io/en/stable/the_black_code_style/current_style.html#r-strings-and-r-strings
-        /// for why we track the casing of the `r` prefix, but not for any other prefix
+        #[doc = " The bytestring has an `R` prefix (e.g. `Rb\"foo\"`),"]
+        #[doc = " meaning it is a raw bytestring with an uppercase 'R'."]
+        #[doc = " See https://black.readthedocs.io/en/stable/the_black_code_style/current_style.html#r-strings-and-r-strings"]
+        #[doc = " for why we track the casing of the `r` prefix, but not for any other prefix"]
         const R_PREFIX_UPPER = 1 << 3;
 
-        /// The bytestring was deemed invalid by the parser.
+        #[doc = " The bytestring was deemed invalid by the parser."]
         const INVALID = 1 << 4;
 
-        /// The byte string misses the matching closing quote(s).
+        #[doc = " The byte string misses the matching closing quote(s)."]
         const UNCLOSED = 1 << 5;
     }
 }
@@ -2176,31 +1810,11 @@ bitflags! {
 #[cfg(feature = "get-size")]
 impl get_size2::GetSize for BytesLiteralFlagsInner {}
 
-/// Flags that can be queried to obtain information
-/// regarding the prefixes and quotes used for a bytes literal.
-///
-/// ## Notes on usage
-///
-/// If you're using a `Generator` from the `ruff_python_codegen` crate to generate a lint-rule fix
-/// from an existing bytes literal, consider passing along the [`BytesLiteral::flags`] field. If
-/// you don't have an existing literal but have a `Checker` from the `ruff_linter` crate available,
-/// consider using `Checker::default_bytes_flags` to create instances of this struct; this method
-/// will properly handle surrounding f-strings. For usage that doesn't fit into one of these
-/// categories, the public constructor [`BytesLiteralFlags::empty`] can be used.
 #[derive(Copy, Clone, Eq, PartialEq, Hash)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct BytesLiteralFlags(BytesLiteralFlagsInner);
 
 impl BytesLiteralFlags {
-    /// Construct a new [`BytesLiteralFlags`] with **no flags set**.
-    ///
-    /// See [`BytesLiteralFlags::with_quote_style`], [`BytesLiteralFlags::with_triple_quotes`], and
-    /// [`BytesLiteralFlags::with_prefix`] for ways of setting the quote style (single or double),
-    /// enabling triple quotes, and adding prefixes (such as `r`), respectively.
-    ///
-    /// See the documentation for [`BytesLiteralFlags`] for additional caveats on this constructor,
-    /// and situations in which alternative ways to construct this struct should be used, especially
-    /// when writing lint rules.
     pub fn empty() -> Self {
         Self(BytesLiteralFlagsInner::empty())
     }
@@ -2250,7 +1864,6 @@ impl BytesLiteralFlags {
         self
     }
 
-    /// Returns `true` if the parser deemed the bytes literal invalid.
     pub const fn is_invalid(self) -> bool {
         self.0.contains(BytesLiteralFlagsInner::INVALID)
     }
@@ -2268,9 +1881,6 @@ impl BytesLiteralFlags {
 }
 
 impl StringFlags for BytesLiteralFlags {
-    /// Return `true` if the bytestring is triple-quoted, i.e.,
-    /// it begins and ends with three consecutive quote characters.
-    /// For example: `b"""{bar}"""`
     fn triple_quotes(self) -> TripleQuotes {
         if self.0.contains(BytesLiteralFlagsInner::TRIPLE_QUOTED) {
             TripleQuotes::Yes
@@ -2279,10 +1889,6 @@ impl StringFlags for BytesLiteralFlags {
         }
     }
 
-    /// Return the quoting style (single or double quotes)
-    /// used by the bytestring's opener and closer:
-    /// - `b"a"` -> `QuoteStyle::Double`
-    /// - `b'a'` -> `QuoteStyle::Single`
     fn quote_style(self) -> Quote {
         if self.0.contains(BytesLiteralFlagsInner::DOUBLE) {
             Quote::Double
@@ -2311,8 +1917,6 @@ impl fmt::Debug for BytesLiteralFlags {
     }
 }
 
-/// An AST node that represents a single bytes literal which is part of an
-/// [`ExprBytesLiteral`].
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct BytesLiteral {
@@ -2331,12 +1935,10 @@ impl Deref for BytesLiteral {
 }
 
 impl BytesLiteral {
-    /// Extracts a byte slice containing the entire [`BytesLiteral`].
     pub fn as_slice(&self) -> &[u8] {
         self
     }
 
-    /// Creates a new invalid bytes literal with the given range.
     pub fn invalid(range: TextRange) -> Self {
         Self {
             range,
@@ -2346,9 +1948,6 @@ impl BytesLiteral {
         }
     }
 
-    /// The range of the byte literal's contents.
-    ///
-    /// This excludes any prefixes, opening quotes or closing quotes.
     pub fn content_range(&self) -> TextRange {
         TextRange::new(
             self.start() + self.flags.opener_len(),
@@ -2369,60 +1968,60 @@ impl From<BytesLiteral> for Expr {
 }
 
 bitflags! {
-    /// Flags that can be queried to obtain information
-    /// regarding the prefixes and quotes used for a string literal.
-    ///
-    /// Note that not all of these flags can be validly combined -- e.g.,
-    /// it is invalid to combine the `U_PREFIX` flag with any other
-    /// of the `*_PREFIX` flags. As such, the recommended way to set the
-    /// prefix flags is by calling the `as_flags()` method on the
-    /// `StringPrefix` enum.
+    #[doc = " Flags that can be queried to obtain information"]
+    #[doc = " regarding the prefixes and quotes used for a string literal."]
+    #[doc = ""]
+    #[doc = " Note that not all of these flags can be validly combined -- e.g.,"]
+    #[doc = " it is invalid to combine the `U_PREFIX` flag with any other"]
+    #[doc = " of the `*_PREFIX` flags. As such, the recommended way to set the"]
+    #[doc = " prefix flags is by calling the `as_flags()` method on the"]
+    #[doc = " `StringPrefix` enum."]
     #[derive(Default, Debug, Copy, Clone, PartialEq, Eq, Hash)]
     struct AnyStringFlagsInner: u16 {
-        /// The string uses double quotes (`"`).
-        /// If this flag is not set, the string uses single quotes (`'`).
+        #[doc = " The string uses double quotes (`\"`)."]
+        #[doc = " If this flag is not set, the string uses single quotes (`'`)."]
         const DOUBLE = 1 << 0;
 
-        /// The string is triple-quoted:
-        /// it begins and ends with three consecutive quote characters.
+        #[doc = " The string is triple-quoted:"]
+        #[doc = " it begins and ends with three consecutive quote characters."]
         const TRIPLE_QUOTED = 1 << 1;
 
-        /// The string has a `u` or `U` prefix.
-        /// While this prefix is a no-op at runtime,
-        /// strings with this prefix can have no other prefixes set.
+        #[doc = " The string has a `u` or `U` prefix."]
+        #[doc = " While this prefix is a no-op at runtime,"]
+        #[doc = " strings with this prefix can have no other prefixes set."]
         const U_PREFIX = 1 << 2;
 
-        /// The string has a `b` or `B` prefix.
-        /// This means that the string is a sequence of `int`s at runtime,
-        /// rather than a sequence of `str`s.
-        /// Strings with this flag can also be raw strings,
-        /// but can have no other prefixes.
+        #[doc = " The string has a `b` or `B` prefix."]
+        #[doc = " This means that the string is a sequence of `int`s at runtime,"]
+        #[doc = " rather than a sequence of `str`s."]
+        #[doc = " Strings with this flag can also be raw strings,"]
+        #[doc = " but can have no other prefixes."]
         const B_PREFIX = 1 << 3;
 
-        /// The string has a `f` or `F` prefix, meaning it is an f-string.
-        /// F-strings can also be raw strings,
-        /// but can have no other prefixes.
+        #[doc = " The string has a `f` or `F` prefix, meaning it is an f-string."]
+        #[doc = " F-strings can also be raw strings,"]
+        #[doc = " but can have no other prefixes."]
         const F_PREFIX = 1 << 4;
 
-        /// The string has a `t` or `T` prefix, meaning it is a t-string.
-        /// T-strings can also be raw strings,
-        /// but can have no other prefixes.
+        #[doc = " The string has a `t` or `T` prefix, meaning it is a t-string."]
+        #[doc = " T-strings can also be raw strings,"]
+        #[doc = " but can have no other prefixes."]
         const T_PREFIX = 1 << 5;
 
-        /// The string has an `r` prefix, meaning it is a raw string.
-        /// F-strings and byte-strings can be raw,
-        /// as can strings with no other prefixes.
-        /// U-strings cannot be raw.
+        #[doc = " The string has an `r` prefix, meaning it is a raw string."]
+        #[doc = " F-strings and byte-strings can be raw,"]
+        #[doc = " as can strings with no other prefixes."]
+        #[doc = " U-strings cannot be raw."]
         const R_PREFIX_LOWER = 1 << 6;
 
-        /// The string has an `R` prefix, meaning it is a raw string.
-        /// The casing of the `r`/`R` has no semantic significance at runtime;
-        /// see https://black.readthedocs.io/en/stable/the_black_code_style/current_style.html#r-strings-and-r-strings
-        /// for why we track the casing of the `r` prefix,
-        /// but not for any other prefix
+        #[doc = " The string has an `R` prefix, meaning it is a raw string."]
+        #[doc = " The casing of the `r`/`R` has no semantic significance at runtime;"]
+        #[doc = " see https://black.readthedocs.io/en/stable/the_black_code_style/current_style.html#r-strings-and-r-strings"]
+        #[doc = " for why we track the casing of the `r` prefix,"]
+        #[doc = " but not for any other prefix"]
         const R_PREFIX_UPPER = 1 << 7;
 
-        /// String without matching closing quote(s).
+        #[doc = " String without matching closing quote(s)."]
         const UNCLOSED = 1 << 8;
     }
 }
@@ -2477,25 +2076,21 @@ impl AnyStringFlags {
             .with_triple_quotes(triple_quotes)
     }
 
-    /// Does the string have a `u` or `U` prefix?
     pub const fn is_u_string(self) -> bool {
         self.0.contains(AnyStringFlagsInner::U_PREFIX)
     }
 
-    /// Does the string have an `r` or `R` prefix?
     pub const fn is_raw_string(self) -> bool {
         self.0.intersects(
             AnyStringFlagsInner::R_PREFIX_LOWER.union(AnyStringFlagsInner::R_PREFIX_UPPER),
         )
     }
 
-    /// Does the string have an `f`,`F`,`t`, or `T` prefix?
     pub const fn is_interpolated_string(self) -> bool {
         self.0
             .intersects(AnyStringFlagsInner::F_PREFIX.union(AnyStringFlagsInner::T_PREFIX))
     }
 
-    /// Does the string have a `b` or `B` prefix?
     pub const fn is_byte_string(self) -> bool {
         self.0.contains(AnyStringFlagsInner::B_PREFIX)
     }
@@ -2524,7 +2119,6 @@ impl AnyStringFlags {
 }
 
 impl StringFlags for AnyStringFlags {
-    /// Does the string use single or double quotes in its opener and closer?
     fn quote_style(self) -> Quote {
         if self.0.contains(AnyStringFlagsInner::DOUBLE) {
             Quote::Double
@@ -2703,9 +2297,6 @@ impl ExprName {
         &self.id
     }
 
-    /// Returns `true` if this node represents an invalid name i.e., the `ctx` is [`Invalid`].
-    ///
-    /// [`Invalid`]: ExprContext::Invalid
     pub const fn is_invalid(&self) -> bool {
         matches!(self.ctx, ExprContext::Invalid)
     }
@@ -2757,7 +2348,6 @@ impl<'a> IntoIterator for &'a ExprTuple {
     }
 }
 
-/// See also [expr_context](https://docs.python.org/3/library/ast.html#ast.expr_context)
 #[derive(Clone, Debug, PartialEq, is_macro::Is, Copy, Hash, Eq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub enum ExprContext {
@@ -2767,7 +2357,6 @@ pub enum ExprContext {
     Invalid,
 }
 
-/// See also [boolop](https://docs.python.org/3/library/ast.html#ast.BoolOp)
 #[derive(Clone, Debug, PartialEq, is_macro::Is, Copy, Hash, Eq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub enum BoolOp {
@@ -2790,7 +2379,6 @@ impl fmt::Display for BoolOp {
     }
 }
 
-/// See also [operator](https://docs.python.org/3/library/ast.html#ast.operator)
 #[derive(Clone, Debug, PartialEq, is_macro::Is, Copy, Hash, Eq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub enum Operator {
@@ -2828,7 +2416,6 @@ impl Operator {
         }
     }
 
-    /// Returns the dunder method name for the operator.
     pub const fn dunder(self) -> &'static str {
         match self {
             Operator::Add => "__add__",
@@ -2847,7 +2434,6 @@ impl Operator {
         }
     }
 
-    /// Returns the in-place dunder method name for the operator.
     pub const fn in_place_dunder(self) -> &'static str {
         match self {
             Operator::Add => "__iadd__",
@@ -2866,7 +2452,6 @@ impl Operator {
         }
     }
 
-    /// Returns the reflected dunder method name for the operator.
     pub const fn reflected_dunder(self) -> &'static str {
         match self {
             Operator::Add => "__radd__",
@@ -2892,7 +2477,6 @@ impl fmt::Display for Operator {
     }
 }
 
-/// See also [unaryop](https://docs.python.org/3/library/ast.html#ast.unaryop)
 #[derive(Clone, Debug, PartialEq, is_macro::Is, Copy, Hash, Eq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub enum UnaryOp {
@@ -2919,7 +2503,6 @@ impl fmt::Display for UnaryOp {
     }
 }
 
-/// See also [cmpop](https://docs.python.org/3/library/ast.html#ast.cmpop)
 #[derive(Clone, Debug, PartialEq, is_macro::Is, Copy, Hash, Eq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub enum CmpOp {
@@ -2974,7 +2557,6 @@ impl fmt::Display for CmpOp {
     }
 }
 
-/// See also [comprehension](https://docs.python.org/3/library/ast.html#ast.comprehension)
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct Comprehension {
@@ -2986,7 +2568,6 @@ pub struct Comprehension {
     pub is_async: bool,
 }
 
-/// See also [ExceptHandler](https://docs.python.org/3/library/ast.html#ast.ExceptHandler)
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct ExceptHandlerExceptHandler {
@@ -2997,7 +2578,6 @@ pub struct ExceptHandlerExceptHandler {
     pub body: Suite,
 }
 
-/// See also [arg](https://docs.python.org/3/library/ast.html#ast.arg)
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct Parameter {
@@ -3017,7 +2597,6 @@ impl Parameter {
     }
 }
 
-/// See also [keyword](https://docs.python.org/3/library/ast.html#ast.keyword)
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct Keyword {
@@ -3027,7 +2606,6 @@ pub struct Keyword {
     pub value: Expr,
 }
 
-/// See also [alias](https://docs.python.org/3/library/ast.html#ast.alias)
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct Alias {
@@ -3037,7 +2615,6 @@ pub struct Alias {
     pub asname: Option<Identifier>,
 }
 
-/// See also [withitem](https://docs.python.org/3/library/ast.html#ast.withitem)
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct WithItem {
@@ -3047,7 +2624,6 @@ pub struct WithItem {
     pub optional_vars: Option<Box<Expr>>,
 }
 
-/// See also [match_case](https://docs.python.org/3/library/ast.html#ast.match_case)
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct MatchCase {
@@ -3059,14 +2635,10 @@ pub struct MatchCase {
 }
 
 impl Pattern {
-    /// Checks if the [`Pattern`] is an [irrefutable pattern].
-    ///
-    /// [irrefutable pattern]: https://peps.python.org/pep-0634/#irrefutable-case-blocks
     pub fn is_irrefutable(&self) -> bool {
         self.irrefutable_pattern().is_some()
     }
 
-    /// Return `Some(IrrefutablePattern)` if `self` is irrefutable or `None` otherwise.
     pub fn irrefutable_pattern(&self) -> Option<IrrefutablePattern> {
         match self {
             Pattern::MatchAs(PatternMatchAs {
@@ -3096,17 +2668,17 @@ impl Pattern {
         }
     }
 
-    /// Checks if the [`Pattern`] is a [wildcard pattern].
-    ///
-    /// The following are wildcard patterns:
-    /// ```python
-    /// match subject:
-    ///     case _ as x: ...
-    ///     case _ | _: ...
-    ///     case _: ...
-    /// ```
-    ///
-    /// [wildcard pattern]: https://docs.python.org/3/reference/compound_stmts.html#wildcard-patterns
+    #[doc = " Checks if the [`Pattern`] is a [wildcard pattern]."]
+    #[doc = ""]
+    #[doc = " The following are wildcard patterns:"]
+    #[doc = " ```python"]
+    #[doc = " match subject:"]
+    #[doc = "     case _ as x: ..."]
+    #[doc = "     case _ | _: ..."]
+    #[doc = "     case _: ..."]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " [wildcard pattern]: https://docs.python.org/3/reference/compound_stmts.html#wildcard-patterns"]
     pub fn is_wildcard(&self) -> bool {
         match self {
             Pattern::MatchAs(PatternMatchAs { pattern, .. }) => {
@@ -3133,10 +2705,6 @@ pub enum IrrefutablePatternKind {
     Wildcard,
 }
 
-/// An AST node to represent the arguments to a [`crate::PatternMatchClass`], i.e., the
-/// parenthesized contents in `case Point(1, x=0, y=0)`.
-///
-/// Like [`Arguments`], but for [`crate::PatternMatchClass`].
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct PatternArguments {
@@ -3146,10 +2714,6 @@ pub struct PatternArguments {
     pub keywords: Vec<PatternKeyword>,
 }
 
-/// An AST node to represent the keyword arguments to a [`crate::PatternMatchClass`], i.e., the
-/// `x=0` and `y=0` in `case Point(x=0, y=0)`.
-///
-/// Like [`Keyword`], but for [`crate::PatternMatchClass`].
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct PatternKeyword {
@@ -3160,7 +2724,6 @@ pub struct PatternKeyword {
 }
 
 impl PatternArguments {
-    /// Returns an iterator over the patterns and keywords in source order.
     pub fn iter_source_order(&self) -> PatternArgumentsSourceOrder<'_> {
         PatternArgumentsSourceOrder {
             patterns: &self.patterns,
@@ -3171,7 +2734,6 @@ impl PatternArguments {
     }
 }
 
-/// The iterator returned by [`PatternArguments::iter_source_order`].
 #[derive(Clone)]
 pub struct PatternArgumentsSourceOrder<'a> {
     patterns: &'a [Pattern],
@@ -3180,7 +2742,6 @@ pub struct PatternArgumentsSourceOrder<'a> {
     next_keyword: usize,
 }
 
-/// An entry in the argument list of a class pattern.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub enum PatternOrKeyword<'a> {
     Pattern(&'a Pattern),
@@ -3228,7 +2789,6 @@ impl TypeParam {
     }
 }
 
-/// See also [decorator](https://docs.python.org/3/library/ast.html#ast.decorator)
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct Decorator {
@@ -3237,23 +2797,10 @@ pub struct Decorator {
     pub expression: Expr,
 }
 
-/// Enumeration of the two kinds of parameter
 #[derive(Debug, PartialEq, Clone, Copy)]
 pub enum AnyParameterRef<'a> {
-    /// Variadic parameters cannot have default values,
-    /// e.g. both `*args` and `**kwargs` in the following function:
-    ///
-    /// ```python
-    /// def foo(*args, **kwargs): pass
-    /// ```
     Variadic(&'a Parameter),
 
-    /// Non-variadic parameters can have default values,
-    /// though they won't necessarily always have them:
-    ///
-    /// ```python
-    /// def bar(a=1, /, b=2, *, c=3): pass
-    /// ```
     NonVariadic(&'a ParameterWithDefault),
 }
 
@@ -3294,15 +2841,6 @@ impl Ranged for AnyParameterRef<'_> {
     }
 }
 
-/// An alternative type of AST `arguments`. This is ruff_python_parser-friendly and human-friendly definition of function arguments.
-/// This form also has advantage to implement pre-order traverse.
-///
-/// `defaults` and `kw_defaults` fields are removed and the default values are placed under each [`ParameterWithDefault`] typed argument.
-/// `vararg` and `kwarg` are still typed as `arg` because they never can have a default value.
-///
-/// The original Python-style AST type orders `kwonlyargs` fields by default existence; [Parameters] has location-ordered `kwonlyargs` fields.
-///
-/// NOTE: This type differs from the original Python AST. See: [arguments](https://docs.python.org/3/library/ast.html#ast.arguments).
 
 #[derive(Clone, Debug, PartialEq, Default)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
@@ -3317,10 +2855,6 @@ pub struct Parameters {
 }
 
 impl Parameters {
-    /// Returns an iterator over all non-variadic parameters included in this [`Parameters`] node.
-    ///
-    /// The variadic parameters (`.vararg` and `.kwarg`) can never have default values;
-    /// non-variadic parameters sometimes will.
     pub fn iter_non_variadic_params(&self) -> impl Iterator<Item = &ParameterWithDefault> {
         self.posonlyargs
             .iter()
@@ -3328,24 +2862,20 @@ impl Parameters {
             .chain(&self.kwonlyargs)
     }
 
-    /// Returns the [`ParameterWithDefault`] with the given name, or `None` if no such [`ParameterWithDefault`] exists.
     pub fn find(&self, name: &str) -> Option<&ParameterWithDefault> {
         self.iter_non_variadic_params()
             .find(|arg| arg.parameter.name.as_str() == name)
     }
 
-    /// Returns the index of the parameter with the given name
     pub fn index(&self, name: &str) -> Option<usize> {
         self.iter_non_variadic_params()
             .position(|arg| arg.parameter.name.as_str() == name)
     }
 
-    /// Returns an iterator over all parameters included in this [`Parameters`] node.
     pub fn iter(&self) -> ParametersIterator<'_> {
         ParametersIterator::new(self)
     }
 
-    /// Returns the total number of parameters included in this [`Parameters`] node.
     pub fn len(&self) -> usize {
         let Parameters {
             range: _,
@@ -3366,12 +2896,10 @@ impl Parameters {
             .expect("Failed to fit the number of parameters into a usize")
     }
 
-    /// Returns `true` if a parameter with the given name is included in this [`Parameters`].
     pub fn includes(&self, name: &str) -> bool {
         self.iter().any(|param| param.name() == name)
     }
 
-    /// Returns `true` if the [`Parameters`] is empty.
     pub fn is_empty(&self) -> bool {
         self.posonlyargs.is_empty()
             && self.args.is_empty()
@@ -3380,13 +2908,6 @@ impl Parameters {
             && self.kwarg.is_none()
     }
 
-    /// Returns an iterator over all parameters in source order.
-    ///
-    /// This differs from [`Parameters::iter`] which returns parameters
-    /// in type-based order (positional-only, regular, variadic, keyword-only,
-    /// keyword). For well-formed Python the two orderings are identical, but
-    /// error recovery can produce ASTs where variadic parameters appear before
-    /// non-variadic ones (e.g. `def foo(**kwargs, a):`).
     pub fn iter_source_order(&self) -> ParametersSourceOrderIterator<'_> {
         let mut variadics = [self.vararg.as_deref(), self.kwarg.as_deref()];
         variadics.sort_by_key(|param| param.map_or(TextSize::new(u32::MAX), Ranged::start));
@@ -3521,8 +3042,6 @@ impl DoubleEndedIterator for ParametersIterator<'_> {
 
 impl FusedIterator for ParametersIterator<'_> {}
 
-/// We rely on the same invariants outlined in the comment above `Parameters::len()`
-/// in order to implement `ExactSizeIterator` here
 impl ExactSizeIterator for ParametersIterator<'_> {}
 
 impl<'a> IntoIterator for &'a Parameters {
@@ -3541,7 +3060,6 @@ impl<'a> IntoIterator for &'a Box<Parameters> {
     }
 }
 
-/// The iterator returned by [`Parameters::iter_source_order`].
 pub struct ParametersSourceOrderIterator<'a> {
     next_non_variadic_peeked: Option<&'a ParameterWithDefault>,
     posonlyargs: Iter<'a, ParameterWithDefault>,
@@ -3552,7 +3070,6 @@ pub struct ParametersSourceOrderIterator<'a> {
 }
 
 impl<'a> ParametersSourceOrderIterator<'a> {
-    /// Returns the next variadic parameter that appears before `before`, if any.
     fn next_variadic_before(&mut self, before: TextSize) -> Option<&'a Parameter> {
         let param = self.variadics.get(self.next_variadic).copied().flatten()?;
         if param.start() < before {
@@ -3601,10 +3118,6 @@ impl<'a> Iterator for ParametersSourceOrderIterator<'a> {
 
 impl FusedIterator for ParametersSourceOrderIterator<'_> {}
 
-/// An alternative type of AST `arg`. This is used for each function argument that might have a default value.
-/// Used by `Arguments` original type.
-///
-/// NOTE: This type is different from original Python AST.
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct ParameterWithDefault {
@@ -3627,36 +3140,33 @@ impl ParameterWithDefault {
         self.parameter.annotation()
     }
 
-    /// Return `true` if the parameter name uses the pre-PEP-570 convention
-    /// (specified in PEP 484) to indicate to a type checker that it should be treated
-    /// as positional-only.
     pub fn uses_pep_484_positional_only_convention(&self) -> bool {
         let name = self.name();
         name.starts_with("__") && !name.ends_with("__")
     }
 }
 
-/// An AST node used to represent the arguments passed to a function call or class definition.
-///
-/// For example, given:
-/// ```python
-/// foo(1, 2, 3, bar=4, baz=5)
-/// ```
-/// The `Arguments` node would span from the left to right parentheses (inclusive), and contain
-/// the arguments and keyword arguments in the order they appear in the source code.
-///
-/// Similarly, given:
-/// ```python
-/// class Foo(Bar, baz=1, qux=2):
-///     pass
-/// ```
-/// The `Arguments` node would again span from the left to right parentheses (inclusive), and
-/// contain the `Bar` argument and the `baz` and `qux` keyword arguments in the order they
-/// appear in the source code.
-///
-/// In the context of a class definition, the Python-style AST refers to the arguments as `bases`,
-/// as they represent the "explicitly specified base classes", while the keyword arguments are
-/// typically used for `metaclass`, with any additional arguments being passed to the `metaclass`.
+#[doc = " An AST node used to represent the arguments passed to a function call or class definition."]
+#[doc = ""]
+#[doc = " For example, given:"]
+#[doc = " ```python"]
+#[doc = " foo(1, 2, 3, bar=4, baz=5)"]
+#[doc = " ```"]
+#[doc = " The `Arguments` node would span from the left to right parentheses (inclusive), and contain"]
+#[doc = " the arguments and keyword arguments in the order they appear in the source code."]
+#[doc = ""]
+#[doc = " Similarly, given:"]
+#[doc = " ```python"]
+#[doc = " class Foo(Bar, baz=1, qux=2):"]
+#[doc = "     pass"]
+#[doc = " ```"]
+#[doc = " The `Arguments` node would again span from the left to right parentheses (inclusive), and"]
+#[doc = " contain the `Bar` argument and the `baz` and `qux` keyword arguments in the order they"]
+#[doc = " appear in the source code."]
+#[doc = ""]
+#[doc = " In the context of a class definition, the Python-style AST refers to the arguments as `bases`,"]
+#[doc = " as they represent the \"explicitly specified base classes\", while the keyword arguments are"]
+#[doc = " typically used for `metaclass`, with any additional arguments being passed to the `metaclass`."]
 
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
@@ -3667,7 +3177,6 @@ pub struct Arguments {
     pub keywords: ThinVec<Keyword>,
 }
 
-/// An entry in the argument list of a function call.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub enum ArgOrKeyword<'a> {
     Arg(&'a Expr),
@@ -3726,17 +3235,14 @@ impl Ranged for ArgOrKeyword<'_> {
 }
 
 impl Arguments {
-    /// Return the number of positional and keyword arguments.
     pub fn len(&self) -> usize {
         self.args.len() + self.keywords.len()
     }
 
-    /// Return `true` if there are no positional or keyword arguments.
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
 
-    /// Return the [`Keyword`] with the given name, or `None` if no such [`Keyword`] exists.
     pub fn find_keyword(&self, keyword_name: &str) -> Option<&Keyword> {
         self.keywords.iter().find(|keyword| {
             let Keyword { arg, .. } = keyword;
@@ -3744,7 +3250,6 @@ impl Arguments {
         })
     }
 
-    /// Return the positional argument at the given index, or `None` if no such argument exists.
     pub fn find_positional(&self, position: usize) -> Option<&Expr> {
         self.args
             .iter()
@@ -3752,56 +3257,50 @@ impl Arguments {
             .nth(position)
     }
 
-    /// Return the value for the argument with the given name or at the given position, or `None` if no such
-    /// argument exists. Used to retrieve argument values that can be provided _either_ as keyword or
-    /// positional arguments.
     pub fn find_argument_value(&self, name: &str, position: usize) -> Option<&Expr> {
         self.find_argument(name, position).map(ArgOrKeyword::value)
     }
 
-    /// Return the argument with the given name or at the given position, or `None` if no such
-    /// argument exists. Used to retrieve arguments that can be provided _either_ as keyword or
-    /// positional arguments.
     pub fn find_argument(&self, name: &str, position: usize) -> Option<ArgOrKeyword<'_>> {
         self.find_keyword(name)
             .map(ArgOrKeyword::from)
             .or_else(|| self.find_positional(position).map(ArgOrKeyword::from))
     }
 
-    /// Iterates over the positional and keyword arguments in the order of declaration.
-    ///
-    /// Positional arguments are generally before keyword arguments, but star arguments are an
-    /// exception:
-    /// ```python
-    /// class A(*args, a=2, *args2, **kwargs):
-    ///     pass
-    ///
-    /// f(*args, a=2, *args2, **kwargs)
-    /// ```
-    /// where `*args` and `args2` are `args` while `a=1` and `kwargs` are `keywords`.
-    ///
-    /// If you would just chain `args` and `keywords` the call would get reordered which we don't
-    /// want. This function instead "merge sorts" them into the correct order.
-    ///
-    /// Note that the order of evaluation is always first `args`, then `keywords`:
-    /// ```python
-    /// def f(*args, **kwargs):
-    ///     pass
-    ///
-    /// def g(x):
-    ///     print(x)
-    ///     return x
-    ///
-    ///
-    /// f(*g([1]), a=g(2), *g([3]), **g({"4": 5}))
-    /// ```
-    /// Output:
-    /// ```text
-    /// [1]
-    /// [3]
-    /// 2
-    /// {'4': 5}
-    /// ```
+    #[doc = " Iterates over the positional and keyword arguments in the order of declaration."]
+    #[doc = ""]
+    #[doc = " Positional arguments are generally before keyword arguments, but star arguments are an"]
+    #[doc = " exception:"]
+    #[doc = " ```python"]
+    #[doc = " class A(*args, a=2, *args2, **kwargs):"]
+    #[doc = "     pass"]
+    #[doc = ""]
+    #[doc = " f(*args, a=2, *args2, **kwargs)"]
+    #[doc = " ```"]
+    #[doc = " where `*args` and `args2` are `args` while `a=1` and `kwargs` are `keywords`."]
+    #[doc = ""]
+    #[doc = " If you would just chain `args` and `keywords` the call would get reordered which we don't"]
+    #[doc = " want. This function instead \"merge sorts\" them into the correct order."]
+    #[doc = ""]
+    #[doc = " Note that the order of evaluation is always first `args`, then `keywords`:"]
+    #[doc = " ```python"]
+    #[doc = " def f(*args, **kwargs):"]
+    #[doc = "     pass"]
+    #[doc = ""]
+    #[doc = " def g(x):"]
+    #[doc = "     print(x)"]
+    #[doc = "     return x"]
+    #[doc = ""]
+    #[doc = ""]
+    #[doc = " f(*g([1]), a=g(2), *g([3]), **g({\"4\": 5}))"]
+    #[doc = " ```"]
+    #[doc = " Output:"]
+    #[doc = " ```text"]
+    #[doc = " [1]"]
+    #[doc = " [3]"]
+    #[doc = " 2"]
+    #[doc = " {'4': 5}"]
+    #[doc = " ```"]
     pub fn iter_source_order(&self) -> ArgumentsSourceOrder<'_> {
         ArgumentsSourceOrder {
             args: &self.args,
@@ -3824,7 +3323,6 @@ impl Arguments {
     }
 }
 
-/// The iterator returned by [`Arguments::iter_source_order`].
 #[derive(Clone)]
 pub struct ArgumentsSourceOrder<'a> {
     args: &'a [Expr],
@@ -3856,14 +3354,6 @@ impl<'a> Iterator for ArgumentsSourceOrder<'a> {
 
 impl FusedIterator for ArgumentsSourceOrder<'_> {}
 
-/// An AST node used to represent a sequence of type parameters.
-///
-/// For example, given:
-/// ```python
-/// class C[T, U, V]: ...
-/// ```
-/// The `TypeParams` node would span from the left to right brackets (inclusive), and contain
-/// the `T`, `U`, and `V` type parameters in the order they appear in the source code.
 
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
@@ -3890,9 +3380,6 @@ impl<'a> IntoIterator for &'a TypeParams {
     }
 }
 
-/// A suite represents a sequence of [`Stmt`].
-///
-/// See: <https://docs.python.org/3/reference/compound_stmts.html#grammar-token-python-grammar-suite>
 pub type Suite = ThinVec<Stmt>;
 
 pub type DecoratorList = ThinVec<Decorator>;
@@ -3903,30 +3390,17 @@ pub type PatternKeys = ThinVec<Expr>;
 
 pub type ParameterWithDefaults = ThinVec<ParameterWithDefault>;
 
-/// The kind of escape command as defined in [IPython Syntax] in the IPython codebase.
-///
-/// [IPython Syntax]: https://github.com/ipython/ipython/blob/635815e8f1ded5b764d66cacc80bbe25e9e2587f/IPython/core/inputtransformer2.py#L335-L343
 #[derive(PartialEq, Eq, Debug, Clone, Hash, Copy)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub enum IpyEscapeKind {
-    /// Send line to underlying system shell (`!`).
     Shell,
-    /// Send line to system shell and capture output (`!!`).
     ShCap,
-    /// Show help on object (`?`).
     Help,
-    /// Show help on object, with extra verbosity (`??`).
     Help2,
-    /// Call magic function (`%`).
     Magic,
-    /// Call cell magic function (`%%`).
     Magic2,
-    /// Call first argument with rest of line as arguments after splitting on whitespace
-    /// and quote each as string (`,`).
     Quote,
-    /// Call first argument with rest of line as an argument quoted as a single string (`;`).
     Quote2,
-    /// Call first argument with rest of line as arguments (`/`).
     Paren,
 }
 
@@ -3966,12 +3440,10 @@ impl fmt::Display for IpyEscapeKind {
 }
 
 impl IpyEscapeKind {
-    /// Returns `true` if the escape kind is help i.e., `?` or `??`.
     pub const fn is_help(self) -> bool {
         matches!(self, IpyEscapeKind::Help | IpyEscapeKind::Help2)
     }
 
-    /// Returns `true` if the escape kind is magic i.e., `%` or `%%`.
     pub const fn is_magic(self) -> bool {
         matches!(self, IpyEscapeKind::Magic | IpyEscapeKind::Magic2)
     }
@@ -3991,13 +3463,13 @@ impl IpyEscapeKind {
     }
 }
 
-/// An `Identifier` with an empty `id` is invalid.
-///
-/// For example, in the following code `id` will be empty.
-/// ```python
-/// def 1():
-///     ...
-/// ```
+#[doc = " An `Identifier` with an empty `id` is invalid."]
+#[doc = ""]
+#[doc = " For example, in the following code `id` will be empty."]
+#[doc = " ```python"]
+#[doc = " def 1():"]
+#[doc = "     ..."]
+#[doc = " ```"]
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct Identifier {

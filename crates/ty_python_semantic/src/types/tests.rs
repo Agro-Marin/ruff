@@ -228,9 +228,6 @@ fn bounded_intersection_limits_negated_alias_expansion() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Explicitly test for Python version <3.13 and >=3.13, to ensure that
-/// the fallback to `typing_extensions` is working correctly.
-/// See [`KnownClass::canonical_module`] for more information.
 #[test_case(PythonVersion::PY312)]
 #[test_case(PythonVersion::PY313)]
 fn no_default_type_is_singleton(python_version: PythonVersion) {
@@ -343,9 +340,6 @@ fn generic_alias_cycle_recovery_rejects_unsafe_merges() {
     );
 }
 
-/// All other tests also make sure that `Type::Todo` works as expected. This particular
-/// test makes sure that we handle `Todo` types correctly, even if they originate from
-/// different sources.
 #[test]
 fn todo_types() {
     let db = setup_db();

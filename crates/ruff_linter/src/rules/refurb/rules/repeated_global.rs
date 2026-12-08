@@ -8,38 +8,38 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for consecutive `global` (or `nonlocal`) statements.
-///
-/// ## Why is this bad?
-/// The `global` and `nonlocal` keywords accepts multiple comma-separated names.
-/// Instead of using multiple `global` (or `nonlocal`) statements for separate
-/// variables, you can use a single statement to declare multiple variables at
-/// once.
-///
-/// ## Example
-/// ```python
-/// def func():
-///     global x
-///     global y
-///
-///     print(x, y)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def func():
-///     global x, y
-///
-///     print(x, y)
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as safe, unless the statements contain comments.
-///
-/// ## References
-/// - [Python documentation: the `global` statement](https://docs.python.org/3/reference/simple_stmts.html#the-global-statement)
-/// - [Python documentation: the `nonlocal` statement](https://docs.python.org/3/reference/simple_stmts.html#the-nonlocal-statement)
+#[doc = r#"## What it does
+Checks for consecutive `global` (or `nonlocal`) statements.
+
+## Why is this bad?
+The `global` and `nonlocal` keywords accepts multiple comma-separated names.
+Instead of using multiple `global` (or `nonlocal`) statements for separate
+variables, you can use a single statement to declare multiple variables at
+once.
+
+## Example
+```python
+def func():
+    global x
+    global y
+
+    print(x, y)
+```
+
+Use instead:
+```python
+def func():
+    global x, y
+
+    print(x, y)
+```
+
+## Fix safety
+This rule's fix is marked as safe, unless the statements contain comments.
+
+## References
+- [Python documentation: the `global` statement](https://docs.python.org/3/reference/simple_stmts.html#the-global-statement)
+- [Python documentation: the `nonlocal` statement](https://docs.python.org/3/reference/simple_stmts.html#the-nonlocal-statement)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.4.9", category = Category::Formatting)]
 pub(crate) struct RepeatedGlobal {
@@ -57,7 +57,6 @@ impl AlwaysFixableViolation for RepeatedGlobal {
     }
 }
 
-/// FURB154
 pub(crate) fn repeated_global(checker: &Checker, mut suite: &[Stmt]) {
     while let Some(idx) = suite
         .iter()

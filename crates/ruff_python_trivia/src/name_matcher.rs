@@ -4,16 +4,6 @@ use unicode_normalization::UnicodeNormalization;
 
 use crate::tokenizer::{is_identifier_continuation, is_identifier_start};
 
-/// A reusable text prefilter for an identifier or keyword.
-///
-/// A match only indicates that a source may contain the name: matches in
-/// comments and strings are included. Matchers created with [`Self::new`] accept
-/// sources containing an identifier that normalizes to the searched name under NFKC.
-/// Matchers created with [`Self::keyword`] look for the exact keyword text.
-/// Callers should validate candidates using the AST or semantic analysis.
-///
-/// Construct a matcher once and reuse it across sources to avoid preprocessing
-/// the name for each source. Cache matchers for fixed names in a [`std::sync::LazyLock`].
 #[derive(Debug, Clone)]
 pub struct NameMatcher<'a> {
     finder: Finder<'a>,
@@ -21,9 +11,6 @@ pub struct NameMatcher<'a> {
 }
 
 impl<'a> NameMatcher<'a> {
-    /// Creates an identifier matcher that borrows `name` without allocating.
-    ///
-    /// The identifier `name` is expected to be NFKC-normalized.
     pub fn new(name: &'a str) -> Self {
         Self {
             finder: Finder::new(name),
@@ -31,10 +18,6 @@ impl<'a> NameMatcher<'a> {
         }
     }
 
-    /// Creates a keyword matcher that borrows `keyword` without allocating.
-    ///
-    /// Python recognizes keywords before NFKC normalization, so keyword matchers
-    /// compare the source text directly.
     pub fn keyword(keyword: &'a str) -> Self {
         Self {
             finder: Finder::new(keyword),
@@ -42,11 +25,6 @@ impl<'a> NameMatcher<'a> {
         }
     }
 
-    /// Returns whether `source` may contain the configured identifier or keyword.
-    ///
-    /// The literal search checks for boundaries at bytes other than ASCII letters, digits,
-    /// or `_`. Identifier matchers also check whether a whole non-ASCII identifier
-    /// normalizes to the searched name.
     pub fn may_match(&self, source: &str) -> bool {
         let bytes = source.as_bytes();
         let len = self.finder.needle().len();

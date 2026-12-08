@@ -1,5 +1,4 @@
 #![cfg(any(test, fuzzing, feature = "testing"))]
-//! Helper functions for the tests of rule implementations.
 
 use std::borrow::Cow;
 use std::path::Path;
@@ -34,17 +33,12 @@ use crate::suppression::Suppressions;
 use crate::{Applicability, FixAvailability};
 use crate::{Locator, directives};
 
-/// Represents the difference between two diagnostic runs.
 #[cfg(test)]
 #[derive(Debug)]
 pub(crate) struct DiagnosticsDiff {
-    /// Diagnostics that were removed (present in 'before' but not in 'after')
     removed: Vec<Diagnostic>,
-    /// Diagnostics that were added (present in 'after' but not in 'before')
     added: Vec<Diagnostic>,
-    /// Settings used before the change
     settings_before: LinterSettings,
-    /// Settings used after the change
     settings_after: LinterSettings,
 }
 
@@ -89,7 +83,6 @@ impl std::fmt::Display for DiagnosticsDiff {
     }
 }
 
-/// Compare two sets of diagnostics and return the differences
 #[cfg(test)]
 fn diff_diagnostics(
     before: Vec<Diagnostic>,
@@ -121,7 +114,6 @@ pub(crate) fn test_resource_path(path: impl AsRef<Path>) -> std::path::PathBuf {
     Path::new("./resources/test/").join(path)
 }
 
-/// Run [`check_path`] on a Python file in the `resources/test/fixtures` directory.
 #[cfg(test)]
 pub(crate) fn test_path(
     path: impl AsRef<Path>,
@@ -133,7 +125,6 @@ pub(crate) fn test_path(
     Ok(test_contents(&source_kind, &path, settings).0)
 }
 
-/// Run the configuration TOML linter on a file in the `resources/test/fixtures` directory.
 #[cfg(test)]
 pub(crate) fn test_toml_path(
     path: impl AsRef<Path>,
@@ -151,7 +142,6 @@ pub(crate) fn test_toml_path(
     ))
 }
 
-/// Test a file with two different settings and return the differences
 #[cfg(test)]
 pub(crate) fn test_path_with_settings_diff(
     path: impl AsRef<Path>,
@@ -212,7 +202,6 @@ pub(crate) fn assert_notebook_path(
     })
 }
 
-/// Run [`check_path`] on a snippet of Python code.
 pub fn test_snippet(contents: &str, settings: &LinterSettings) -> Vec<Diagnostic> {
     let path = Path::new("<filename>");
     let contents = dedent(contents);
@@ -239,8 +228,6 @@ pub(crate) fn max_iterations() -> usize {
     MAX_ITERATIONS.with(std::cell::Cell::get)
 }
 
-/// A convenient wrapper around [`check_path`], that additionally
-/// asserts that fixes converge after a fixed number of iterations.
 pub fn test_contents<'a>(
     source_kind: &'a SourceKind,
     path: &Path,
@@ -465,7 +452,6 @@ fn print_syntax_errors(errors: &[ParseError], path: &Path, source: &SourceKind) 
     }
 }
 
-/// Print the lint diagnostics in `diagnostics`.
 fn print_diagnostics(mut diagnostics: Vec<Diagnostic>, path: &Path, source: &SourceKind) -> String {
     diagnostics.retain(|msg| !msg.is_invalid_syntax());
 

@@ -1,5 +1,3 @@
-//! AST visitor trait and walk functions.
-
 pub mod source_order;
 pub mod transformer;
 
@@ -11,15 +9,6 @@ use crate::{
     TypeParamTypeVar, TypeParamTypeVarTuple, TypeParams, UnaryOp, WithItem,
 };
 
-/// A trait for AST visitors. Visits all nodes in the AST recursively in evaluation-order.
-///
-/// Prefer [`crate::statement_visitor::StatementVisitor`] for visitors that only need to visit
-/// statements.
-///
-/// Use the [`PreorderVisitor`](source_order::SourceOrderVisitor) if you want to visit the nodes
-/// in source-order rather than evaluation order.
-///
-/// Use the [`Transformer`](transformer::Transformer) if you want to modify the nodes.
 pub trait Visitor<'a> {
     fn visit_stmt(&mut self, stmt: &'a Stmt) {
         walk_stmt(self, stmt);

@@ -14,57 +14,37 @@ use crate::source_code::SourceCodeSlice;
 use crate::{IndentWidth, TagKind};
 use ruff_text_size::TextSize;
 
-/// Language agnostic IR for formatting source code.
-///
-/// Use the helper functions like [`crate::builders::space`], [`crate::builders::soft_line_break`] etc. defined in this file to create elements.
 #[derive(Clone, Eq, PartialEq)]
 pub enum FormatElement {
-    /// A space token, see [`crate::builders::space`] for documentation.
     Space,
 
-    /// A new line, see [`crate::builders::soft_line_break`], [`crate::builders::hard_line_break`], and [`crate::builders::soft_line_break_or_space`] for documentation.
     Line(LineMode),
 
-    /// Forces the parent group to print in expanded mode.
     ExpandParent,
 
-    /// Indicates the position of the elements coming after this element in the source document.
-    /// The printer will create a source map entry from this position in the source document to the
-    /// formatted position.
     SourcePosition(TextSize),
 
-    /// A ASCII only Token that contains no line breaks or tab characters.
     Token { text: &'static str },
 
-    /// An arbitrary text that can contain tabs, newlines, and unicode characters.
     Text {
-        /// There's no need for the text to be mutable, using `Box<str>` safes 8 bytes over `String`.
         text: Box<str>,
         text_width: TextWidth,
     },
 
-    /// Text that gets emitted as it is in the source code. Optimized to avoid any allocations.
     SourceCodeSlice {
         slice: SourceCodeSlice,
         text_width: TextWidth,
     },
 
-    /// Prevents that line suffixes move past this boundary. Forces the printer to print any pending
-    /// line suffixes, potentially by inserting a hard line break.
     LineSuffixBoundary,
 
-    /// An interned format element. Useful when the same content must be emitted multiple times to avoid
-    /// deep cloning the IR when using the `best_fitting!` macro or `if_group_fits_on_line` and `if_group_breaks`.
     Interned(Interned),
 
-    /// A list of different variants representing the same content. The printer picks the best fitting content.
-    /// Line breaks inside of a best fitting don't propagate to parent groups.
     BestFitting {
         variants: BestFittingVariants,
         mode: BestFittingMode,
     },
 
-    /// A [Tag] that marks the start/end of some content to which some special formatting is applied.
     Tag(Tag),
 }
 
@@ -108,13 +88,9 @@ impl std::fmt::Debug for FormatElement {
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
 pub enum LineMode {
-    /// See [`crate::builders::soft_line_break_or_space`] for documentation.
     SoftOrSpace,
-    /// See [`crate::builders::soft_line_break`] for documentation.
     Soft,
-    /// See [`crate::builders::hard_line_break`] for documentation.
     Hard,
-    /// See [`crate::builders::empty_line`] for documentation.
     Empty,
 }
 
@@ -126,9 +102,7 @@ impl LineMode {
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
 pub enum PrintMode {
-    /// Omits any soft line breaks
     Flat,
-    /// Prints soft line breaks as line breaks
     Expanded,
 }
 
@@ -191,8 +165,6 @@ impl Deref for Interned {
     }
 }
 
-/// Replace the line terminators matching the provided list with "\n"
-/// since its the only line break type supported by the printer
 pub fn normalize_newlines<const N: usize>(text: &str, terminators: [char; N]) -> Cow<'_, str> {
     let mut result = String::new();
     let mut last_end = 0;
@@ -216,12 +188,10 @@ pub fn normalize_newlines<const N: usize>(text: &str, terminators: [char; N]) ->
 }
 
 impl FormatElement {
-    /// Returns `true` if self is a [`FormatElement::Tag`]
     pub const fn is_tag(&self) -> bool {
         matches!(self, FormatElement::Tag(_))
     }
 
-    /// Returns `true` if self is a [`FormatElement::Tag`] and `Tag::is_start` is `true`.
     pub const fn is_start_tag(&self) -> bool {
         match self {
             FormatElement::Tag(tag) => tag.is_start(),
@@ -229,7 +199,6 @@ impl FormatElement {
         }
     }
 
-    /// Returns `true` if self is a [`FormatElement::Tag`] and [`Tag::is_end`] is `true`.
     const fn is_end_tag(&self) -> bool {
         match self {
             FormatElement::Tag(tag) => tag.is_end(),
@@ -292,42 +261,19 @@ impl FormatElements for FormatElement {
     }
 }
 
-/// Mode used to determine if any variant (except the most expanded) fits for [`BestFittingVariants`].
 #[repr(u8)]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Default)]
 pub enum BestFittingMode {
-    /// The variant fits if the content up to the first hard or a soft line break inside a [`Group`] with
-    /// [`PrintMode::Expanded`] fits on the line. The default mode.
-    ///
-    /// [`Group`]: tag::Group
     #[default]
     FirstLine,
 
-    /// A variant fits if all lines fit into the configured print width. A line ends if by any
-    /// hard or a soft line break inside a [`Group`] with [`PrintMode::Expanded`].
-    /// The content doesn't fit if there's any hard line break  outside a [`Group`] with [`PrintMode::Expanded`]
-    /// (a hard line break in content that should be considered in [`PrintMode::Flat`].
-    ///
-    /// Use this mode with caution as it requires measuring all content of the variant which is more
-    /// expensive than using [`BestFittingMode::FirstLine`].
-    ///
-    /// [`Group`]: tag::Group
     AllLines,
 }
 
-/// The different variants for this element.
-/// The first element is the one that takes up the most space horizontally (the most flat),
-/// The last element takes up the least space horizontally (but most horizontal space).
 #[derive(Clone, Eq, PartialEq, Debug)]
 pub struct BestFittingVariants(Box<[FormatElement]>);
 
 impl BestFittingVariants {
-    /// Creates a new best fitting IR with the given variants.
-    ///
-    /// Callers are required to ensure that the number of variants given
-    /// is at least 2 when using `most_expanded` or `most_flag`.
-    ///
-    /// You're looking for a way to create a `BestFitting` object, use the `best_fitting![least_expanded, most_expanded]` macro.
     #[doc(hidden)]
     pub(crate) fn from_vec_unchecked(variants: Vec<FormatElement>) -> Self {
         debug_assert!(
@@ -341,11 +287,6 @@ impl BestFittingVariants {
         Self(variants.into_boxed_slice())
     }
 
-    /// Returns the most expanded variant
-    ///
-    /// # Panics
-    ///
-    /// When the number of variants is less than two.
     pub fn most_expanded(&self) -> &[FormatElement] {
         assert!(
             self.as_slice()
@@ -362,11 +303,6 @@ impl BestFittingVariants {
         &self.0
     }
 
-    /// Returns the least expanded variant
-    ///
-    /// # Panics
-    ///
-    /// When the number of variants is less than two.
     pub(crate) fn most_flat(&self) -> &[FormatElement] {
         assert!(
             self.as_slice()
@@ -447,39 +383,15 @@ impl DoubleEndedIterator for BestFittingVariantsIter<'_> {
 impl FusedIterator for BestFittingVariantsIter<'_> {}
 
 pub trait FormatElements {
-    /// Returns true if this [`FormatElement`] is guaranteed to break across multiple lines by the printer.
-    /// This is the case if this format element recursively contains a:
-    /// - [`crate::builders::empty_line`] or [`crate::builders::hard_line_break`]
-    /// - A token containing '\n'
-    ///
-    /// Use this with caution, this is only a heuristic and the printer may print the element over multiple
-    /// lines if this element is part of a group and the group doesn't fit on a single line.
     fn will_break(&self) -> bool;
 
-    /// Returns true if the element has the given label.
     fn has_label(&self, label: LabelId) -> bool;
 
-    /// Returns the start tag of `kind` if:
-    /// - the last element is an end tag of `kind`.
-    /// - there's a matching start tag in this document (may not be true if this slice is an interned element and the `start` is in the document storing the interned element).
     fn start_tag(&self, kind: TagKind) -> Option<&Tag>;
 
-    /// Returns the end tag if:
-    /// - the last element is an end tag of `kind`
     fn end_tag(&self, kind: TagKind) -> Option<&Tag>;
 }
 
-/// New-type wrapper for a single-line text unicode width.
-/// Mainly to prevent access to the inner value.
-///
-/// ## Representation
-///
-/// Represents the width by adding 1 to the actual width so that the width can be represented by a [`NonZeroU32`],
-/// allowing [`TextWidth`] or [`Option<Width>`] fit in 4 bytes rather than 8.
-///
-/// This means that 2^32 cannot be precisely represented and instead has the same value as 2^32-1.
-/// This imprecision shouldn't matter in practice because either text are longer than any configured line width
-/// and thus, the text should break.
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub struct Width(NonZeroU32);
 
@@ -493,8 +405,6 @@ impl Width {
     }
 }
 
-/// The pre-computed unicode width of a text if it is a single-line text or a marker
-/// that it is a multiline text if it contains a line feed.
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub enum TextWidth {
     Width(Width),

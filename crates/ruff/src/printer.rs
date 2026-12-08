@@ -25,9 +25,9 @@ use crate::diagnostics::{Diagnostics, FixMap};
 bitflags! {
     #[derive(Default, Debug, Copy, Clone)]
     pub(crate) struct Flags: u8 {
-        /// Whether to show violations when emitting diagnostics.
+        #[doc = " Whether to show violations when emitting diagnostics."]
         const SHOW_VIOLATIONS = 1 << 0;
-        /// Whether to show a summary of the fixed violations when emitting diagnostics.
+        #[doc = " Whether to show a summary of the fixed violations when emitting diagnostics."]
         const SHOW_FIX_SUMMARY = 1 << 1;
     }
 }
@@ -35,8 +35,6 @@ bitflags! {
 #[derive(Serialize)]
 struct ExpandedStatistics<'a> {
     code: Option<&'a SecondaryCode>,
-    /// Skipped when serializing to keep the JSON output unchanged; it only exists to hyperlink
-    /// the code in terminal output.
     #[serde(skip)]
     url: Option<&'a str>,
     name: &'static str,
@@ -52,8 +50,6 @@ impl ExpandedStatistics<'_> {
     }
 }
 
-/// Accumulator type for grouping diagnostics by name.
-/// Format: (`code`, `representative_diagnostic`, `total_count`, `fixable_count`)
 type DiagnosticGroup<'a> = (Option<&'a SecondaryCode>, &'a Diagnostic, usize, usize);
 
 pub(crate) struct Printer {
@@ -443,7 +439,6 @@ fn num_digits(n: usize) -> usize {
         .max(1)
 }
 
-/// Return `true` if the [`Printer`] should indicate that a rule is fixable.
 fn show_fix_status(fix_mode: flags::FixMode, fixables: Option<&FixableStatistics>) -> bool {
     (!fix_mode.is_apply()) && fixables.is_some_and(FixableStatistics::any_applicable_fixes)
 }
@@ -500,7 +495,6 @@ fn print_fix_summary(
     Ok(())
 }
 
-/// Statistics for [applicable][ruff_diagnostics::Applicability] fixes.
 #[derive(Debug)]
 struct FixableStatistics {
     applicable: u32,

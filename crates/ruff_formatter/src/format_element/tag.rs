@@ -3,95 +3,52 @@ use crate::{GroupId, TextSize};
 use std::cell::Cell;
 use std::num::NonZeroU8;
 
-/// A Tag marking the start and end of some content to which some special formatting should be applied.
-///
-/// Tags always come in pairs of a start and an end tag and the styling defined by this tag
-/// will be applied to all elements in between the start/end tags.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Tag {
-    /// Indents the content one level deeper, see [`crate::builders::indent`] for documentation and examples.
     StartIndent,
     EndIndent,
 
-    /// Variant of [`TagKind::Indent`] that indents content by a number of spaces. For example, `Align(2)`
-    /// indents any content following a line break by an additional two spaces.
-    ///
-    /// Nesting (Aligns)[`TagKind::Align`] has the effect that all except the most inner align are handled as (Indent)[`TagKind::Indent`].
     StartAlign(Align),
     EndAlign,
 
-    /// Reduces the indentation of the specified content either by one level or to the root, depending on the mode.
-    /// Reverse operation of `Indent` and can be used to *undo* an `Align` for nested content.
     StartDedent(DedentMode),
     EndDedent,
 
-    /// Creates a logical group where its content is either consistently printed:
-    /// - on a single line: Omitting `LineMode::Soft` line breaks and printing spaces for `LineMode::SoftOrSpace`
-    /// - on multiple lines: Printing all line breaks
-    ///
-    /// See [`crate::builders::group`] for documentation and examples.
     StartGroup(Group),
     EndGroup,
 
-    /// Creates a logical group similar to [`Tag::StartGroup`] but only if the condition is met.
-    /// This is an optimized representation for (assuming the content should only be grouped if another group fits):
-    ///
-    /// ```text
-    /// if_group_breaks(content, other_group_id),
-    /// if_group_fits_on_line(group(&content), other_group_id)
-    /// ```
     StartConditionalGroup(ConditionalGroup),
     EndConditionalGroup,
 
-    /// Allows to specify content that gets printed depending on whatever the enclosing group
-    /// is printed on a single line or multiple lines. See [`crate::builders::if_group_breaks`] for examples.
     StartConditionalContent(Condition),
     EndConditionalContent,
 
-    /// Optimized version of [`Tag::StartConditionalContent`] for the case where some content
-    /// should be indented if the specified group breaks.
     StartIndentIfGroupBreaks(GroupId),
     EndIndentIfGroupBreaks,
 
-    /// Concatenates multiple elements together with a given separator printed in either
-    /// flat or expanded mode to fill the print width. Expect that the content is a list of alternating
-    /// [element, separator] See [`crate::Formatter::fill`].
     StartFill,
     EndFill,
 
-    /// Entry inside of a [`Tag::StartFill`]
     StartEntry,
     EndEntry,
 
-    /// Delay the printing of its content until the next line break. Using reserved width will include
-    /// the associated line suffix during measurement.
     StartLineSuffix {
         reserved_width: u32,
     },
     EndLineSuffix,
 
-    /// A token that tracks tokens/nodes that are printed as verbatim.
     StartVerbatim(VerbatimKind),
     EndVerbatim,
 
-    /// Special semantic element marking the content with a label.
-    /// This does not directly influence how the content will be printed.
-    ///
-    /// See [`crate::builders::labelled`] for documentation.
     StartLabelled(LabelId),
     EndLabelled,
 
     StartFitsExpanded(FitsExpanded),
     EndFitsExpanded,
 
-    /// Marks the start and end of a best-fitting variant.
     StartBestFittingEntry,
     EndBestFittingEntry,
 
-    /// Parenthesizes the content but only if adding the parentheses and indenting the content
-    /// makes the content fit in the configured line width.
-    ///
-    /// See [`crate::builders::best_fit_parenthesize`] for an in-depth explanation.
     StartBestFitParenthesize {
         id: Option<GroupId>,
     },
@@ -99,7 +56,6 @@ pub enum Tag {
 }
 
 impl Tag {
-    /// Returns `true` if `self` is any start tag.
     pub(crate) const fn is_start(&self) -> bool {
         matches!(
             self,
@@ -121,7 +77,6 @@ impl Tag {
         )
     }
 
-    /// Returns `true` if `self` is any end tag.
     pub(crate) const fn is_end(&self) -> bool {
         !self.is_start()
     }
@@ -152,9 +107,6 @@ impl Tag {
     }
 }
 
-/// The kind of a [Tag].
-///
-/// Each start end tag pair has its own [tag kind](TagKind).
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum TagKind {
@@ -177,14 +129,11 @@ pub enum TagKind {
 
 #[derive(Debug, Copy, Default, Clone, Eq, PartialEq)]
 pub enum GroupMode {
-    /// Print group in flat mode.
     #[default]
     Flat,
 
-    /// The group should be printed in expanded mode
     Expand,
 
-    /// Expand mode has been propagated from an enclosing group to this group.
     Propagated,
 }
 
@@ -286,21 +235,15 @@ impl ConditionalGroup {
 
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 pub enum DedentMode {
-    /// Reduces the indent by a level (if the current indent is > 0)
     Level,
 
-    /// Reduces the indent to the root
     Root,
 }
 
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 pub struct Condition {
-    /// - `Flat` -> Omitted if the enclosing group is a multiline group, printed for groups fitting on a single line
-    /// - `Expanded` -> Omitted if the enclosing group fits on a single line, printed if the group breaks over multiple lines.
     pub(crate) mode: PrintMode,
 
-    /// The id of the group for which it should check if it breaks or not. The group must appear in the document
-    /// before the conditional group (but doesn't have to be in the ancestor chain).
     pub(crate) group_id: Option<GroupId>,
 }
 
@@ -392,13 +335,9 @@ impl LabelId {
     }
 }
 
-/// Defines the valid labels of a language. You want to have at most one implementation per formatter
-/// project.
 pub trait LabelDefinition {
-    /// Returns the `u64` uniquely identifying this specific label.
     fn value(&self) -> u64;
 
-    /// Returns the name of the label that is shown in debug builds.
     fn name(&self) -> &'static str;
 }
 
@@ -407,7 +346,6 @@ pub enum VerbatimKind {
     Bogus,
     Suppressed,
     Verbatim {
-        /// the length of the formatted node
         length: TextSize,
     },
 }

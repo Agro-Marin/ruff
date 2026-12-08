@@ -14,67 +14,67 @@ pub(crate) enum MinMax {
     Max,
 }
 
-/// ## What it does
-/// Checks for nested `min` and `max` calls.
-///
-/// ## Why is this bad?
-/// Nested `min` and `max` calls can be flattened into a single call to improve
-/// readability.
-///
-/// ## Example
-///
-/// ```python
-/// minimum = min(1, 2, min(3, 4, 5))
-/// maximum = max(1, 2, max(3, 4, 5))
-/// diff = maximum - minimum
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// minimum = min(1, 2, 3, 4, 5)
-/// maximum = max(1, 2, 3, 4, 5)
-/// diff = maximum - minimum
-/// ```
-///
-/// ## Known issues
-///
-/// The resulting code may be slower and use more memory, especially for nested iterables. For
-/// example, this code:
-///
-/// ```python
-/// iterable = range(3)
-/// min(1, min(iterable))
-/// ```
-///
-/// will be fixed to:
-///
-/// ```python
-/// iterable = range(3)
-/// min(1, *iterable)
-/// ```
-///
-/// At least on current versions of CPython, this allocates a collection for the whole iterable
-/// before calling `min` and could cause performance regressions, at least for large iterables.
-///
-/// ## Fix safety
-///
-/// This fix is always unsafe and may change the program's behavior for types without full
-/// equivalence relations, such as float comparisons involving `NaN`.
-///
-/// ```python
-/// print(min(2.0, min(float("nan"), 1.0)))  # before fix: 2.0
-/// print(min(2.0, float("nan"), 1.0))  # after fix: 1.0
-///
-/// print(max(1.0, max(float("nan"), 2.0)))  # before fix: 1.0
-/// print(max(1.0, float("nan"), 2.0))  # after fix: 2.0
-/// ```
-///
-/// The fix will also remove any comments within the outer call.
-///
-/// ## References
-/// - [Python documentation: `min`](https://docs.python.org/3/library/functions.html#min)
-/// - [Python documentation: `max`](https://docs.python.org/3/library/functions.html#max)
+#[doc = r#"## What it does
+Checks for nested `min` and `max` calls.
+
+## Why is this bad?
+Nested `min` and `max` calls can be flattened into a single call to improve
+readability.
+
+## Example
+
+```python
+minimum = min(1, 2, min(3, 4, 5))
+maximum = max(1, 2, max(3, 4, 5))
+diff = maximum - minimum
+```
+
+Use instead:
+
+```python
+minimum = min(1, 2, 3, 4, 5)
+maximum = max(1, 2, 3, 4, 5)
+diff = maximum - minimum
+```
+
+## Known issues
+
+The resulting code may be slower and use more memory, especially for nested iterables. For
+example, this code:
+
+```python
+iterable = range(3)
+min(1, min(iterable))
+```
+
+will be fixed to:
+
+```python
+iterable = range(3)
+min(1, *iterable)
+```
+
+At least on current versions of CPython, this allocates a collection for the whole iterable
+before calling `min` and could cause performance regressions, at least for large iterables.
+
+## Fix safety
+
+This fix is always unsafe and may change the program's behavior for types without full
+equivalence relations, such as float comparisons involving `NaN`.
+
+```python
+print(min(2.0, min(float("nan"), 1.0)))  # before fix: 2.0
+print(min(2.0, float("nan"), 1.0))  # after fix: 1.0
+
+print(max(1.0, max(float("nan"), 2.0)))  # before fix: 1.0
+print(max(1.0, float("nan"), 2.0))  # after fix: 2.0
+```
+
+The fix will also remove any comments within the outer call.
+
+## References
+- [Python documentation: `min`](https://docs.python.org/3/library/functions.html#min)
+- [Python documentation: `max`](https://docs.python.org/3/library/functions.html#max)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.266", category = Category::Pedantic)]
 pub(crate) struct NestedMinMax {
@@ -98,7 +98,6 @@ impl Violation for NestedMinMax {
 }
 
 impl MinMax {
-    /// Converts a function call [`Expr`] into a [`MinMax`] if it is a call to `min` or `max`.
     fn try_from_call(
         func: &Expr,
         keywords: &[Keyword],
@@ -124,8 +123,6 @@ impl std::fmt::Display for MinMax {
     }
 }
 
-/// Collect a new set of arguments to by either accepting existing args as-is or
-/// collecting child arguments, if it's a call to the same function.
 fn collect_nested_args(min_max: MinMax, args: &[Expr], semantic: &SemanticModel) -> Vec<Expr> {
     fn inner(min_max: MinMax, args: &[Expr], semantic: &SemanticModel, new_args: &mut Vec<Expr>) {
         for arg in args {
@@ -168,7 +165,6 @@ fn collect_nested_args(min_max: MinMax, args: &[Expr], semantic: &SemanticModel)
     new_args
 }
 
-/// PLW3301
 pub(crate) fn nested_min_max(
     checker: &Checker,
     expr: &Expr,

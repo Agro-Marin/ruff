@@ -42,7 +42,7 @@ impl IterStr {
 
 const HYPHEN: u8 = 127;
 
-/// An array where `arr[i]` holds the largest lexicon index with length `i`.
+#[doc = " An array where `arr[i]` holds the largest lexicon index with length `i`."]
 static LEXICON_ORDERED_LENGTH_INDICES: [u16; LEXICON_ORDERED_LENGTHS_LEN] = {
     let mut arr = [0u16; LEXICON_ORDERED_LENGTHS_LEN];
 

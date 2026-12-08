@@ -8,58 +8,58 @@ pub(super) enum DatetimeModuleAntipattern {
     NonePassedToTzArgument,
 }
 
-/// Check if the "current expression" being visited is followed
-/// in the source code by a chain of `.replace()` calls followed by `.astimezone`.
-/// The function operates on the assumption that the current expression
-/// is a [`datetime.datetime`][datetime] object.
-///
-/// For example, given the following Python source code:
-///
-/// ```py
-/// import datetime
-///
-/// datetime.now().replace(hours=4).replace(minutes=46).astimezone()
-/// ```
-///
-/// The last line will produce an AST looking something like this
-/// (this is pseudocode approximating our AST):
-///
-/// ```rs
-/// Call {
-///     func: Attribute {
-///         value: Call {
-///             func: Attribute {
-///                 value: Call {
-///                    func: Attribute {
-///                        value: Call {                    // We are visiting this
-///                            func: Attribute {            // expression node here
-///                                value: Call {            //
-///                                    func: Name {         //
-///                                        id: "datetime",  //
-///                                    },                   //
-///                                },                       //
-///                                attr: "now"              //
-///                            },                           //
-///                        },                               //
-///                        attr: "replace"
-///                    },
-///                 },
-///                 attr: "replace"
-///             },
-///         },
-///         attr: "astimezone"
-///     },
-/// }
-/// ```
-///
-/// The node we are visiting as the "current expression" is deeply
-/// nested inside many other expressions. As such, in order to check
-/// whether the `datetime.now()` call is followed by 0-or-more `.replace()`
-/// calls and then an `.astimezone()` call, we must iterate up through the
-/// "parent expressions" in the semantic model, checking if they match this
-/// AST pattern.
-///
-/// [datetime]: https://docs.python.org/3/library/datetime.html#datetime-objects
+#[doc = " Check if the \"current expression\" being visited is followed"]
+#[doc = " in the source code by a chain of `.replace()` calls followed by `.astimezone`."]
+#[doc = " The function operates on the assumption that the current expression"]
+#[doc = " is a [`datetime.datetime`][datetime] object."]
+#[doc = ""]
+#[doc = " For example, given the following Python source code:"]
+#[doc = ""]
+#[doc = " ```py"]
+#[doc = " import datetime"]
+#[doc = ""]
+#[doc = " datetime.now().replace(hours=4).replace(minutes=46).astimezone()"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " The last line will produce an AST looking something like this"]
+#[doc = " (this is pseudocode approximating our AST):"]
+#[doc = ""]
+#[doc = " ```rs"]
+#[doc = " Call {"]
+#[doc = "     func: Attribute {"]
+#[doc = "         value: Call {"]
+#[doc = "             func: Attribute {"]
+#[doc = "                 value: Call {"]
+#[doc = "                    func: Attribute {"]
+#[doc = "                        value: Call {                    // We are visiting this"]
+#[doc = "                            func: Attribute {            // expression node here"]
+#[doc = "                                value: Call {            //"]
+#[doc = "                                    func: Name {         //"]
+#[doc = "                                        id: \"datetime\",  //"]
+#[doc = "                                    },                   //"]
+#[doc = "                                },                       //"]
+#[doc = "                                attr: \"now\"              //"]
+#[doc = "                            },                           //"]
+#[doc = "                        },                               //"]
+#[doc = "                        attr: \"replace\""]
+#[doc = "                    },"]
+#[doc = "                 },"]
+#[doc = "                 attr: \"replace\""]
+#[doc = "             },"]
+#[doc = "         },"]
+#[doc = "         attr: \"astimezone\""]
+#[doc = "     },"]
+#[doc = " }"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " The node we are visiting as the \"current expression\" is deeply"]
+#[doc = " nested inside many other expressions. As such, in order to check"]
+#[doc = " whether the `datetime.now()` call is followed by 0-or-more `.replace()`"]
+#[doc = " calls and then an `.astimezone()` call, we must iterate up through the"]
+#[doc = " \"parent expressions\" in the semantic model, checking if they match this"]
+#[doc = " AST pattern."]
+#[doc = ""]
+#[doc = " [datetime]: https://docs.python.org/3/library/datetime.html#datetime-objects"]
 pub(super) fn followed_by_astimezone(checker: &Checker) -> bool {
     let semantic = checker.semantic();
     let mut last = None;

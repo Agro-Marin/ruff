@@ -8,18 +8,18 @@ use {
     },
 };
 
-/// A measure of text length. Also, equivalently, an index into text.
-///
-/// This is a UTF-8 bytes offset stored as `u32`, but
-/// most clients should treat it as an opaque measure.
-///
-/// For cases that need to escape `TextSize` and return to working directly
-/// with primitive integers, `TextSize` can be converted losslessly to/from
-/// `u32` via [`From`] conversions as well as losslessly be converted [`Into`]
-/// `usize`. The `usize -> TextSize` direction can be done via [`TryFrom`].
-///
-/// These escape hatches are primarily required for unit testing and when
-/// converting from UTF-8 size to another coordinate space, such as UTF-16.
+#[doc = " A measure of text length. Also, equivalently, an index into text."]
+#[doc = ""]
+#[doc = " This is a UTF-8 bytes offset stored as `u32`, but"]
+#[doc = " most clients should treat it as an opaque measure."]
+#[doc = ""]
+#[doc = " For cases that need to escape `TextSize` and return to working directly"]
+#[doc = " with primitive integers, `TextSize` can be converted losslessly to/from"]
+#[doc = " `u32` via [`From`] conversions as well as losslessly be converted [`Into`]"]
+#[doc = " `usize`. The `usize -> TextSize` direction can be done via [`TryFrom`]."]
+#[doc = ""]
+#[doc = " These escape hatches are primarily required for unit testing and when"]
+#[doc = " converting from UTF-8 size to another coordinate space, such as UTF-16."]
 #[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct TextSize {
@@ -33,80 +33,80 @@ impl fmt::Debug for TextSize {
 }
 
 impl TextSize {
-    /// A `TextSize` of zero.
+    #[doc = " A `TextSize` of zero."]
     pub const ZERO: TextSize = TextSize::new(0);
 
-    /// Creates a new `TextSize` at the given `offset`.
-    ///
-    /// # Examples
-    ///
-    /// ```rust
-    /// # use ruff_text_size::*;
-    /// assert_eq!(TextSize::from(4), TextSize::new(4));
-    /// ```
+    #[doc = " Creates a new `TextSize` at the given `offset`."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```rust"]
+    #[doc = " # use ruff_text_size::*;"]
+    #[doc = " assert_eq!(TextSize::from(4), TextSize::new(4));"]
+    #[doc = " ```"]
     pub const fn new(offset: u32) -> Self {
         Self { raw: offset }
     }
 
-    /// The text size of some primitive text-like object.
-    ///
-    /// Accepts `char`, `&str`, and `&String`.
-    ///
-    /// # Examples
-    ///
-    /// ```rust
-    /// # use ruff_text_size::*;
-    /// let char_size = TextSize::of('🦀');
-    /// assert_eq!(char_size, TextSize::from(4));
-    ///
-    /// let str_size = TextSize::of("rust-analyzer");
-    /// assert_eq!(str_size, TextSize::from(13));
-    /// ```
+    #[doc = " The text size of some primitive text-like object."]
+    #[doc = ""]
+    #[doc = " Accepts `char`, `&str`, and `&String`."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```rust"]
+    #[doc = " # use ruff_text_size::*;"]
+    #[doc = " let char_size = TextSize::of('🦀');"]
+    #[doc = " assert_eq!(char_size, TextSize::from(4));"]
+    #[doc = ""]
+    #[doc = " let str_size = TextSize::of(\"rust-analyzer\");"]
+    #[doc = " assert_eq!(str_size, TextSize::from(13));"]
+    #[doc = " ```"]
     #[inline]
     pub fn of<T: TextLen>(text: T) -> TextSize {
         text.text_len()
     }
 
-    /// Returns current raw `offset` as u32.
-    ///
-    /// # Examples
-    ///
-    /// ```rust
-    /// # use ruff_text_size::*;
-    /// assert_eq!(TextSize::from(4).to_u32(), 4);
-    /// ```
+    #[doc = " Returns current raw `offset` as u32."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```rust"]
+    #[doc = " # use ruff_text_size::*;"]
+    #[doc = " assert_eq!(TextSize::from(4).to_u32(), 4);"]
+    #[doc = " ```"]
     pub const fn to_u32(&self) -> u32 {
         self.raw
     }
 
-    /// Returns current raw `offset` as usize.
-    ///
-    /// # Examples
-    ///
-    /// ```rust
-    /// # use ruff_text_size::*;
-    /// assert_eq!(TextSize::from(4).to_usize(), 4);
-    /// ```
+    #[doc = " Returns current raw `offset` as usize."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```rust"]
+    #[doc = " # use ruff_text_size::*;"]
+    #[doc = " assert_eq!(TextSize::from(4).to_usize(), 4);"]
+    #[doc = " ```"]
     pub const fn to_usize(&self) -> usize {
         self.raw as usize
     }
 }
 
-/// Methods to act like a primitive integer type, where reasonably applicable.
+#[doc = " Methods to act like a primitive integer type, where reasonably applicable."]
 impl TextSize {
-    /// Checked addition. Returns `None` if overflow occurred.
+    #[doc = " Checked addition. Returns `None` if overflow occurred."]
     #[inline]
     pub fn checked_add(self, rhs: TextSize) -> Option<TextSize> {
         self.raw.checked_add(rhs.raw).map(|raw| TextSize { raw })
     }
 
-    /// Checked subtraction. Returns `None` if overflow occurred.
+    #[doc = " Checked subtraction. Returns `None` if overflow occurred."]
     #[inline]
     pub fn checked_sub(self, rhs: TextSize) -> Option<TextSize> {
         self.raw.checked_sub(rhs.raw).map(|raw| TextSize { raw })
     }
 
-    /// Saturating addition. Returns maximum `TextSize` if overflow occurred.
+    #[doc = " Saturating addition. Returns maximum `TextSize` if overflow occurred."]
     #[inline]
     #[must_use]
     pub fn saturating_add(self, rhs: TextSize) -> TextSize {
@@ -115,8 +115,8 @@ impl TextSize {
         }
     }
 
-    /// Saturating subtraction. Returns minimum `TextSize` if overflow
-    /// occurred.
+    #[doc = " Saturating subtraction. Returns minimum `TextSize` if overflow"]
+    #[doc = " occurred."]
     #[inline]
     #[must_use]
     pub fn saturating_sub(self, rhs: TextSize) -> TextSize {

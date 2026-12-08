@@ -1,10 +1,3 @@
-//! Tracks the support of each constraint and interior node in a BDD.
-//!
-//! The support of a constraint is its subject typevars and the free typevars in its bound.
-//!
-//! The support of a node is the union of the supports of every constraint reachable from that
-//! node.
-
 use std::ops::{BitOrAssign, Sub};
 
 use crate::Db;
@@ -40,7 +33,6 @@ impl Support {
         result
     }
 
-    /// Adds a typevar to this support.
     pub(super) fn insert(&mut self, typevar: TypeVarId) {
         let index = typevar.index();
         let chunks_needed = (index + 1).div_ceil(CHUNK_SIZE);
@@ -54,7 +46,6 @@ impl Support {
         self.chunks[chunk_index] |= bit_mask_within_chunk;
     }
 
-    /// Removes and returns an arbitrary typevar from this support.
     pub(super) fn pop(&mut self) -> Option<TypeVarId> {
         let (idx, first_nonempty_chunk) = self
             .chunks
@@ -73,7 +64,6 @@ impl Support {
         self.chunks.iter().copied()
     }
 
-    /// Returns an iterator of all of the typevars in this support.
     pub(super) fn iter(&self) -> impl Iterator<Item = TypeVarId> + '_ {
         let mut next_chunk_start = 0;
         self.iter_chunks().flat_map(move |mut chunk| {
@@ -90,35 +80,26 @@ impl Support {
         })
     }
 
-    /// Returns whether this support contains any typevars that are not in `other`.
     fn contains_more_than(&self, other: &Self) -> bool {
         let lhs = self.iter_chunks();
         let rhs = std::iter::chain(other.iter_chunks(), std::iter::repeat(0));
         std::iter::zip(lhs, rhs).any(|(lhs, rhs)| (lhs & !rhs) != 0)
     }
 
-    /// Returns whether this support contains any type variables in common with `other`.
     pub(super) fn overlaps_with(&self, other: &Self) -> bool {
         let lhs = self.iter_chunks();
         let rhs = other.iter_chunks();
         std::iter::zip(lhs, rhs).any(|(lhs, rhs)| (lhs & rhs) != 0)
     }
 
-    /// Records that lazy type attributes may contain additional type variables.
     pub(super) fn mark_incomplete(&mut self) {
         self.has_skipped_lazy_attributes = true;
     }
 
-    /// Returns whether all type attributes were inspected while collecting this support.
     pub(super) fn is_complete(&self) -> bool {
         !self.has_skipped_lazy_attributes
     }
 
-    /// Closes this support over a set of constraints.
-    ///
-    /// We perform a fixed-point loop, where we find the constraints that mention any of the
-    /// typevars in the support, and add any _other_ typevars they mention. (That might add
-    /// additional typevars that cause more constraints to become eligible, and so on.)
     #[expect(clippy::needless_pass_by_value)]
     pub(super) fn close_over_constraints(
         &mut self,

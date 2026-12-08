@@ -8,24 +8,24 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for indexed access to lists, strings, tuples, bytes, and comprehensions
-/// using a type other than an integer or slice.
-///
-/// ## Why is this bad?
-/// Only integers or slices can be used as indices to these types. Using
-/// other types will result in a `TypeError` at runtime and a `SyntaxWarning` at
-/// import time.
-///
-/// ## Example
-/// ```python
-/// var = [1, 2, 3]["x"]
-/// ```
-///
-/// Use instead:
-/// ```python
-/// var = [1, 2, 3][0]
-/// ```
+#[doc = r#"## What it does
+Checks for indexed access to lists, strings, tuples, bytes, and comprehensions
+using a type other than an integer or slice.
+
+## Why is this bad?
+Only integers or slices can be used as indices to these types. Using
+other types will result in a `TypeError` at runtime and a `SyntaxWarning` at
+import time.
+
+## Example
+```python
+var = [1, 2, 3]["x"]
+```
+
+Use instead:
+```python
+var = [1, 2, 3][0]
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.278", category = Category::Correctness)]
 pub(crate) struct InvalidIndexType {
@@ -54,7 +54,6 @@ impl Violation for InvalidIndexType {
     }
 }
 
-/// RUF016
 pub(crate) fn invalid_index_type(checker: &Checker, expr: &ExprSubscript) {
     let ExprSubscript {
         value,
@@ -125,11 +124,6 @@ pub(crate) fn invalid_index_type(checker: &Checker, expr: &ExprSubscript) {
     }
 }
 
-/// An expression that can be checked for type compatibility.
-///
-/// These are generally "literal" type expressions in that we know their concrete type
-/// without additional analysis; opposed to expressions like a function call where we
-/// cannot determine what type it may return.
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 enum CheckableExprType {
     FString,

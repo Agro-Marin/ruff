@@ -1,34 +1,34 @@
-//! Parsing for Google-style docstring sections.
-//!
-//! The [Google Python Style Guide](https://google.github.io/styleguide/pyguide.html#s3.8.3-functions-and-methods)
-//! describes the canonical conventions but does not define a formal grammar. This parser recognizes
-//! these parameter section headings:
-//!
-//! - `Args`, `Arguments`, and `Parameters`
-//! - `Keyword Args` and `Keyword Arguments`
-//! - `Other Args`, `Other Arguments`, and `Other Parameters`
-//!
-//! It accepts comma-separated Python names with optional parenthesized types, recovers common
-//! conjunction-separated names, preserves continuation text, and skips section-like text inside
-//! preformatted or container blocks.
-//! Supported section bodies are parsed into prose and named-item fragments; other known headings
-//! only delimit sections.
-//!
-//! Example:
-//!
-//! ```text
-//! Copy a file with retry controls.
-//!
-//! Args:
-//!     source (str): Path to copy.
-//!     destination: Destination path.
-//!
-//! Keyword Args:
-//!     timeout, deadline (float): Time limits in seconds.
-//!
-//! Other Parameters:
-//!     retries: Number of retries.
-//! ```
+#![doc = " Parsing for Google-style docstring sections."]
+#![doc = ""]
+#![doc = " The [Google Python Style Guide](https://google.github.io/styleguide/pyguide.html#s3.8.3-functions-and-methods)"]
+#![doc = " describes the canonical conventions but does not define a formal grammar. This parser recognizes"]
+#![doc = " these parameter section headings:"]
+#![doc = ""]
+#![doc = " - `Args`, `Arguments`, and `Parameters`"]
+#![doc = " - `Keyword Args` and `Keyword Arguments`"]
+#![doc = " - `Other Args`, `Other Arguments`, and `Other Parameters`"]
+#![doc = ""]
+#![doc = " It accepts comma-separated Python names with optional parenthesized types, recovers common"]
+#![doc = " conjunction-separated names, preserves continuation text, and skips section-like text inside"]
+#![doc = " preformatted or container blocks."]
+#![doc = " Supported section bodies are parsed into prose and named-item fragments; other known headings"]
+#![doc = " only delimit sections."]
+#![doc = ""]
+#![doc = " Example:"]
+#![doc = ""]
+#![doc = " ```text"]
+#![doc = " Copy a file with retry controls."]
+#![doc = ""]
+#![doc = " Args:"]
+#![doc = "     source (str): Path to copy."]
+#![doc = "     destination: Destination path."]
+#![doc = ""]
+#![doc = " Keyword Args:"]
+#![doc = "     timeout, deadline (float): Time limits in seconds."]
+#![doc = ""]
+#![doc = " Other Parameters:"]
+#![doc = "     retries: Number of retries."]
+#![doc = " ```"]
 
 use ruff_python_stdlib::identifiers::is_identifier;
 use ruff_python_trivia::Cursor;
@@ -43,10 +43,6 @@ use super::syntax::{
 use super::{DescriptionBuilder, HeaderKind, SectionKind};
 use crate::FxIndexMap;
 
-/// Returns parameter documentation from recognized Google-style parameter sections.
-///
-/// `normalized_source` must have already undergone PEP-257 trimming and universal newline
-/// normalization.
 pub(super) fn parameter_documentation(normalized_source: &str) -> FxIndexMap<String, String> {
     let mut parameters = Parameters::default();
     for section in sections(normalized_source) {
@@ -65,28 +61,18 @@ pub(super) fn parameter_documentation(normalized_source: &str) -> FxIndexMap<Str
     parameters.into_inner()
 }
 
-/// Returns recognized Google-style sections in source order.
-///
-/// `source` must have already undergone PEP-257 trimming and universal
-/// newline normalization (typically via `docstring::documentation_trim`).
 pub(in crate::docstring) fn sections(source: &str) -> impl Iterator<Item = Section> {
     Parser::new(parsed_lines(source)).parse().into_iter()
 }
 
-/// A recognized Google-style docstring section.
 pub(in crate::docstring) type Section = super::Section<String>;
 
 type SectionBody = super::SectionBody<String>;
 
-/// One parsed fragment in a Google section body.
 pub(in crate::docstring) type BodyFragment = super::BodyFragment<String>;
 
-/// A named item in a Google section.
 pub(in crate::docstring) type Item = super::Item<String>;
 
-/// Splits a display name from a trailing parenthesized type.
-///
-/// For example, `"value (str)"` yields `("value", Some("str"))`.
 fn split_name_and_type(value: &str) -> (&str, Option<&str>) {
     let Some((name, ty)) = split_trailing_parenthetical(value) else {
         return (value, None);
@@ -99,14 +85,6 @@ fn split_name_and_type(value: &str) -> (&str, Option<&str>) {
     }
 }
 
-/// Implements a simple heuristic to recover a parameter name and description
-/// from a line with a malformed type.
-///
-/// This assumes the first `" ("` begins the type and the first unquoted `")"` followed by
-/// optional whitespace and `":"` ends it.
-///
-/// For example, `"value (list[str) : description"` yields the name `"value"` and description
-/// `" description"`.
 fn recover_parameter_without_type(line: &str) -> Option<(&str, &str)> {
     let (display_name, remainder) = line.split_once(" (")?;
     let mut cursor = Cursor::new(remainder);
@@ -128,14 +106,12 @@ fn recover_parameter_without_type(line: &str) -> Option<(&str, &str)> {
     None
 }
 
-/// Returns whether `name` is a valid Python parameter name, including variadic prefixes.
 fn is_parameter_name(name: &str) -> bool {
     let identifier = name.strip_prefix('*').unwrap_or(name);
     let identifier = identifier.strip_prefix('*').unwrap_or(identifier);
     is_identifier(identifier)
 }
 
-/// A parameter name that has been parsed into comma- and conjunction- separated parts.
 #[derive(Clone, Copy)]
 struct ParameterDisplayName<'a> {
     comma_separated_names: &'a str,
@@ -143,9 +119,6 @@ struct ParameterDisplayName<'a> {
 }
 
 impl<'a> ParameterDisplayName<'a> {
-    /// Parses comma-separated parameter names, optionally joined by a final conjunction.
-    ///
-    /// For example, `"stdin, stdout and stderr"` yields the three individual names.
     fn parse(display_name: &'a str) -> Option<Self> {
         let comma_separated = Self {
             comma_separated_names: display_name,
@@ -315,14 +288,8 @@ impl<'a> Parser<'a> {
 struct SectionBuilder<'a> {
     section_header: Header,
     range: TextRange,
-    /// Blank lines whose ownership depends on the next nonblank line.
     pending_blank_lines: Vec<ParsedLine<'a>>,
-    /// Prevents code examples from participating in section-boundary detection.
     preformatted: PreformattedBlockScanner<'a>,
-    /// Indentation established by the first item-like line.
-    ///
-    /// This controls section boundaries and may come from a line that cannot be represented as a
-    /// structured item.
     boundary_item_indent: Option<TextSize>,
     body: BodyBuilder<'a>,
 }
@@ -339,7 +306,6 @@ impl<'a> SectionBuilder<'a> {
         }
     }
 
-    /// Returns `false` when `line` belongs outside this section.
     fn push_line(&mut self, line: ParsedLine<'a>, line_header: Option<Header>) -> bool {
         let preformatted_block_is_active = self.preformatted.is_active();
         let line_is_preformatted = self.preformatted.consume_preformatted_line(line.text);
@@ -495,11 +461,8 @@ impl HeaderKind {
 }
 
 enum BodyBuilder<'a> {
-    /// A section whose body consists of named items and their descriptions.
     ItemList(ItemListBuilder<'a>),
-    /// A section whose entire body is semantic prose (e.g., returns or yields).
     Prose(DescriptionBuilder<'a>),
-    /// A recognized section that participates in boundary detection but is not rendered.
     Opaque,
 }
 
@@ -543,11 +506,8 @@ impl<'a> BodyBuilder<'a> {
 struct ItemListBuilder<'a> {
     fragments: Vec<BodyFragment>,
     current_item: Option<ItemBuilder<'a>>,
-    /// Content encountered before the first recognized item.
     leading_prose: DescriptionBuilder<'a>,
-    /// Indentation established by the first renderable item.
     item_indent: Option<TextSize>,
-    /// Whether the body's structure is ambiguous.
     has_structural_ambiguity: bool,
 }
 
@@ -639,12 +599,9 @@ impl<'a> ItemBuilder<'a> {
 
 #[derive(Default)]
 struct ItemLine<'a> {
-    /// Whether this line establishes item indentation for section-boundary detection.
     boundary_item: bool,
     item_header: Option<ItemHeader<'a>>,
-    /// Whether this line resembles an item but is actually a URL or path continuation.
     is_item_like_continuation: bool,
-    /// Whether this item could instead introduce a new section.
     also_parses_as_section_header: bool,
 }
 
@@ -782,14 +739,9 @@ struct ItemHeader<'a> {
     display_name: &'a str,
     ty: Option<&'a str>,
     inline_description: &'a str,
-    /// Whether this header's noncanonical syntax makes its structure ambiguous.
     has_structural_ambiguity: bool,
 }
 
-/// Splits at the field delimiter, skipping top-level colons in reST roles.
-///
-/// For example, ``:exc:`ValueError`: description`` returns
-/// ``(":exc:`ValueError`", " description")``.
 fn split_once_at_field_delimiter(line: &str) -> Option<(&str, &str)> {
     let mut cursor = Cursor::new(line);
     loop {
@@ -804,14 +756,6 @@ fn split_once_at_field_delimiter(line: &str) -> Option<(&str, &str)> {
     }
 }
 
-/// Consumes the prefix-role pattern recognized by the field parser, leaving the cursor unchanged
-/// otherwise.
-///
-/// For example, this consumes the entire input:
-///
-/// ```text
-/// :exc:`ValueError`
-/// ```
 fn consume_rest_prefix_role(cursor: &mut Cursor<'_>) -> bool {
     let Some(InlineMarkupToken::RestPrefixRole(role)) =
         InlineMarkupScanner::new(cursor.as_str()).next()

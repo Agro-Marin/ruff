@@ -9,30 +9,30 @@ use crate::codes::Category;
 use crate::importer::ImportRequest;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for uses of `logging.WARN`.
-///
-/// ## Why is this bad?
-/// The `logging.WARN` constant is an undocumented alias for `logging.WARNING`.
-///
-/// Although it’s not explicitly deprecated, `logging.WARN` is not mentioned
-/// in the `logging` documentation. Prefer `logging.WARNING` instead.
-///
-/// ## Example
-/// ```python
-/// import logging
-///
-///
-/// logging.basicConfig(level=logging.WARN)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import logging
-///
-///
-/// logging.basicConfig(level=logging.WARNING)
-/// ```
+#[doc = r#"## What it does
+Checks for uses of `logging.WARN`.
+
+## Why is this bad?
+The `logging.WARN` constant is an undocumented alias for `logging.WARNING`.
+
+Although it’s not explicitly deprecated, `logging.WARN` is not mentioned
+in the `logging` documentation. Prefer `logging.WARNING` instead.
+
+## Example
+```python
+import logging
+
+
+logging.basicConfig(level=logging.WARN)
+```
+
+Use instead:
+```python
+import logging
+
+
+logging.basicConfig(level=logging.WARNING)
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.2.0", category = Category::Suspicious)]
 pub(crate) struct UndocumentedWarn;
@@ -50,7 +50,6 @@ impl Violation for UndocumentedWarn {
     }
 }
 
-/// LOG009
 pub(crate) fn undocumented_warn(checker: &Checker, expr: &Expr) {
     if !checker.semantic().seen_module(Modules::LOGGING) {
         return;

@@ -18,32 +18,32 @@ use crate::codes::Category;
 use crate::fix::edits::pad;
 use crate::{AlwaysFixableViolation, Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for multiple `isinstance` calls on the same target.
-///
-/// ## Why is this bad?
-/// To check if an object is an instance of any one of multiple types
-/// or classes, it is unnecessary to use multiple `isinstance` calls, as
-/// the second argument of the `isinstance` built-in function accepts a
-/// tuple of types and classes.
-///
-/// Using a single `isinstance` call implements the same behavior with more
-/// concise code and clearer intent.
-///
-/// ## Example
-/// ```python
-/// if isinstance(obj, int) or isinstance(obj, float):
-///     pass
-/// ```
-///
-/// Use instead:
-/// ```python
-/// if isinstance(obj, (int, float)):
-///     pass
-/// ```
-///
-/// ## References
-/// - [Python documentation: `isinstance`](https://docs.python.org/3/library/functions.html#isinstance)
+#[doc = r#"## What it does
+Checks for multiple `isinstance` calls on the same target.
+
+## Why is this bad?
+To check if an object is an instance of any one of multiple types
+or classes, it is unnecessary to use multiple `isinstance` calls, as
+the second argument of the `isinstance` built-in function accepts a
+tuple of types and classes.
+
+Using a single `isinstance` call implements the same behavior with more
+concise code and clearer intent.
+
+## Example
+```python
+if isinstance(obj, int) or isinstance(obj, float):
+    pass
+```
+
+Use instead:
+```python
+if isinstance(obj, (int, float)):
+    pass
+```
+
+## References
+- [Python documentation: `isinstance`](https://docs.python.org/3/library/functions.html#isinstance)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.212", category = Category::Complexity)]
 pub(crate) struct DuplicateIsinstanceCall {
@@ -71,37 +71,37 @@ impl Violation for DuplicateIsinstanceCall {
     }
 }
 
-/// ## What it does
-/// Checks for boolean expressions that contain multiple equality comparisons
-/// to the same value.
-///
-/// ## Why is this bad?
-/// To check if an object is equal to any one of multiple values, it's more
-/// concise to use the `in` operator with a tuple of values.
-///
-/// ## Example
-/// ```python
-/// if foo == x or foo == y:
-///     ...
-/// ```
-///
-/// Use instead:
-/// ```python
-/// if foo in (x, y):
-///     ...
-/// ```
-///
-/// ## Fix safety
-///
-/// This fix is always unsafe. It may change the value of the expression if any of the
-/// comparators have side effects, and, for expressions that mix equality comparisons with
-/// other operands, it can change the order in which operands are evaluated. Ruff preserves
-/// the original order when an operand falls before or after the group of merged comparisons,
-/// but if an unmatched operand falls *between* two merged comparisons (e.g. `foo == x or bar
-/// or foo == y`), it's moved after the merged `in` comparison.
-///
-/// ## References
-/// - [Python documentation: Membership test operations](https://docs.python.org/3/reference/expressions.html#membership-test-operations)
+#[doc = r#"## What it does
+Checks for boolean expressions that contain multiple equality comparisons
+to the same value.
+
+## Why is this bad?
+To check if an object is equal to any one of multiple values, it's more
+concise to use the `in` operator with a tuple of values.
+
+## Example
+```python
+if foo == x or foo == y:
+    ...
+```
+
+Use instead:
+```python
+if foo in (x, y):
+    ...
+```
+
+## Fix safety
+
+This fix is always unsafe. It may change the value of the expression if any of the
+comparators have side effects, and, for expressions that mix equality comparisons with
+other operands, it can change the order in which operands are evaluated. Ruff preserves
+the original order when an operand falls before or after the group of merged comparisons,
+but if an unmatched operand falls *between* two merged comparisons (e.g. `foo == x or bar
+or foo == y`), it's moved after the merged `in` comparison.
+
+## References
+- [Python documentation: Membership test operations](https://docs.python.org/3/reference/expressions.html#membership-test-operations)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.213", category = Category::Pedantic)]
 pub(crate) struct CompareWithTuple {
@@ -121,21 +121,21 @@ impl AlwaysFixableViolation for CompareWithTuple {
     }
 }
 
-/// ## What it does
-/// Checks for `and` expressions that include both an expression and its
-/// negation.
-///
-/// ## Why is this bad?
-/// An `and` expression that includes both an expression and its negation will
-/// always evaluate to `False`.
-///
-/// ## Example
-/// ```python
-/// x and not x
-/// ```
-///
-/// ## References
-/// - [Python documentation: Boolean operations](https://docs.python.org/3/reference/expressions.html#boolean-operations)
+#[doc = r#"## What it does
+Checks for `and` expressions that include both an expression and its
+negation.
+
+## Why is this bad?
+An `and` expression that includes both an expression and its negation will
+always evaluate to `False`.
+
+## Example
+```python
+x and not x
+```
+
+## References
+- [Python documentation: Boolean operations](https://docs.python.org/3/reference/expressions.html#boolean-operations)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.211", category = Category::Correctness)]
 pub(crate) struct ExprAndNotExpr {
@@ -154,21 +154,21 @@ impl AlwaysFixableViolation for ExprAndNotExpr {
     }
 }
 
-/// ## What it does
-/// Checks for `or` expressions that include both an expression and its
-/// negation.
-///
-/// ## Why is this bad?
-/// An `or` expression that includes both an expression and its negation will
-/// always evaluate to `True`.
-///
-/// ## Example
-/// ```python
-/// x or not x
-/// ```
-///
-/// ## References
-/// - [Python documentation: Boolean operations](https://docs.python.org/3/reference/expressions.html#boolean-operations)
+#[doc = r#"## What it does
+Checks for `or` expressions that include both an expression and its
+negation.
+
+## Why is this bad?
+An `or` expression that includes both an expression and its negation will
+always evaluate to `True`.
+
+## Example
+```python
+x or not x
+```
+
+## References
+- [Python documentation: Boolean operations](https://docs.python.org/3/reference/expressions.html#boolean-operations)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.211", category = Category::Correctness)]
 pub(crate) struct ExprOrNotExpr {
@@ -194,34 +194,34 @@ pub(crate) enum ContentAround {
     Both,
 }
 
-/// ## What it does
-/// Checks for `or` expressions that contain truthy values.
-///
-/// ## Why is this bad?
-/// If the expression is used as a condition, it can be replaced in-full with
-/// `True`.
-///
-/// In other cases, the expression can be short-circuited to the first truthy
-/// value.
-///
-/// By using `True` (or the first truthy value), the code is more concise
-/// and easier to understand, since it no longer contains redundant conditions.
-///
-/// ## Example
-/// ```python
-/// if x or [1] or y:
-///     pass
-///
-/// a = x or [1] or y
-/// ```
-///
-/// Use instead:
-/// ```python
-/// if True:
-///     pass
-///
-/// a = x or [1]
-/// ```
+#[doc = r#"## What it does
+Checks for `or` expressions that contain truthy values.
+
+## Why is this bad?
+If the expression is used as a condition, it can be replaced in-full with
+`True`.
+
+In other cases, the expression can be short-circuited to the first truthy
+value.
+
+By using `True` (or the first truthy value), the code is more concise
+and easier to understand, since it no longer contains redundant conditions.
+
+## Example
+```python
+if x or [1] or y:
+    pass
+
+a = x or [1] or y
+```
+
+Use instead:
+```python
+if True:
+    pass
+
+a = x or [1]
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.208", category = Category::Correctness)]
 pub(crate) struct ExprOrTrue {
@@ -247,34 +247,34 @@ impl AlwaysFixableViolation for ExprOrTrue {
     }
 }
 
-/// ## What it does
-/// Checks for `and` expressions that contain falsey values.
-///
-/// ## Why is this bad?
-/// If the expression is used as a condition, it can be replaced in-full with
-/// `False`.
-///
-/// In other cases, the expression can be short-circuited to the first falsey
-/// value.
-///
-/// By using `False` (or the first falsey value), the code is more concise
-/// and easier to understand, since it no longer contains redundant conditions.
-///
-/// ## Example
-/// ```python
-/// if x and [] and y:
-///     pass
-///
-/// a = x and [] and y
-/// ```
-///
-/// Use instead:
-/// ```python
-/// if False:
-///     pass
-///
-/// a = x and []
-/// ```
+#[doc = r#"## What it does
+Checks for `and` expressions that contain falsey values.
+
+## Why is this bad?
+If the expression is used as a condition, it can be replaced in-full with
+`False`.
+
+In other cases, the expression can be short-circuited to the first falsey
+value.
+
+By using `False` (or the first falsey value), the code is more concise
+and easier to understand, since it no longer contains redundant conditions.
+
+## Example
+```python
+if x and [] and y:
+    pass
+
+a = x and [] and y
+```
+
+Use instead:
+```python
+if False:
+    pass
+
+a = x and []
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.208", category = Category::Correctness)]
 pub(crate) struct ExprAndFalse {
@@ -300,7 +300,6 @@ impl AlwaysFixableViolation for ExprAndFalse {
     }
 }
 
-/// Return `true` if two `Expr` instances are equivalent names.
 fn is_same_expr<'a>(a: &'a Expr, b: &'a Expr) -> Option<&'a str> {
     if let (Expr::Name(ast::ExprName { id: a, .. }), Expr::Name(ast::ExprName { id: b, .. })) =
         (&a, &b)
@@ -312,7 +311,6 @@ fn is_same_expr<'a>(a: &'a Expr, b: &'a Expr) -> Option<&'a str> {
     None
 }
 
-/// If `call` is an `isinstance()` call, return its target.
 fn isinstance_target<'a>(call: &'a Expr, semantic: &'a SemanticModel) -> Option<&'a Expr> {
     let ast::ExprCall {
         func,
@@ -339,7 +337,6 @@ fn isinstance_target<'a>(call: &'a Expr, semantic: &'a SemanticModel) -> Option<
     Some(&args[0])
 }
 
-/// SIM101
 pub(crate) fn duplicate_isinstance_call(checker: &Checker, expr: &Expr) {
     let Expr::BoolOp(ast::ExprBoolOp {
         op: BoolOp::Or,
@@ -457,7 +454,6 @@ fn match_eq_target(expr: &Expr) -> Option<(&Name, &Expr)> {
     Some((id, comparator))
 }
 
-/// SIM109
 pub(crate) fn compare_with_tuple(checker: &Checker, expr: &Expr) {
     let Expr::BoolOp(ast::ExprBoolOp {
         op: BoolOp::Or,
@@ -561,7 +557,6 @@ pub(crate) fn compare_with_tuple(checker: &Checker, expr: &Expr) {
     }
 }
 
-/// SIM220
 pub(crate) fn expr_and_not_expr(checker: &Checker, expr: &Expr) {
     let Expr::BoolOp(ast::ExprBoolOp {
         op: BoolOp::And,
@@ -618,7 +613,6 @@ pub(crate) fn expr_and_not_expr(checker: &Checker, expr: &Expr) {
     }
 }
 
-/// SIM221
 pub(crate) fn expr_or_not_expr(checker: &Checker, expr: &Expr) {
     let Expr::BoolOp(ast::ExprBoolOp {
         op: BoolOp::Or,
@@ -787,7 +781,6 @@ fn is_short_circuit(
     }
 }
 
-/// SIM222
 pub(crate) fn expr_or_true(checker: &Checker, expr: &Expr) {
     if checker.semantic().in_string_type_definition() {
         return;
@@ -805,7 +798,6 @@ pub(crate) fn expr_or_true(checker: &Checker, expr: &Expr) {
     }
 }
 
-/// SIM223
 pub(crate) fn expr_and_false(checker: &Checker, expr: &Expr) {
     if checker.semantic().in_string_type_definition() {
         return;

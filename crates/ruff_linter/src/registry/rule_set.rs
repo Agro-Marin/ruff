@@ -7,9 +7,6 @@ use crate::registry::Rule;
 
 const RULESET_SIZE: usize = 18;
 
-/// A set of [`Rule`]s.
-///
-/// Uses a bitset where a bit of one signals that the Rule with that [u16] is in this set.
 #[derive(Clone, Default, CacheKey, PartialEq, Eq)]
 pub struct RuleSet([u64; RULESET_SIZE]);
 
@@ -18,7 +15,6 @@ impl RuleSet {
     #[expect(clippy::cast_possible_truncation)]
     const SLICE_BITS: u16 = u64::BITS as u16;
 
-    /// Returns an empty rule set.
     pub const fn empty() -> Self {
         Self(Self::EMPTY)
     }
@@ -57,25 +53,25 @@ impl RuleSet {
         set
     }
 
-    /// Returns the union of the two rule sets `self` and `other`
-    ///
-    /// ## Examples
-    ///
-    /// ```rust
-    /// # use ruff_linter::registry::{Rule, RuleSet};
-    /// let set_1 = RuleSet::from_rules(&[Rule::AmbiguousFunctionName, Rule::AnyType]);
-    /// let set_2 = RuleSet::from_rules(&[
-    ///     Rule::BadQuotesInlineString,
-    ///     Rule::BooleanPositionalValueInCall,
-    /// ]);
-    ///
-    /// let union = set_1.union(&set_2);
-    ///
-    /// assert!(union.contains(Rule::AmbiguousFunctionName));
-    /// assert!(union.contains(Rule::AnyType));
-    /// assert!(union.contains(Rule::BadQuotesInlineString));
-    /// assert!(union.contains(Rule::BooleanPositionalValueInCall));
-    /// ```
+    #[doc = " Returns the union of the two rule sets `self` and `other`"]
+    #[doc = ""]
+    #[doc = " ## Examples"]
+    #[doc = ""]
+    #[doc = " ```rust"]
+    #[doc = " # use ruff_linter::registry::{Rule, RuleSet};"]
+    #[doc = " let set_1 = RuleSet::from_rules(&[Rule::AmbiguousFunctionName, Rule::AnyType]);"]
+    #[doc = " let set_2 = RuleSet::from_rules(&["]
+    #[doc = "     Rule::BadQuotesInlineString,"]
+    #[doc = "     Rule::BooleanPositionalValueInCall,"]
+    #[doc = " ]);"]
+    #[doc = ""]
+    #[doc = " let union = set_1.union(&set_2);"]
+    #[doc = ""]
+    #[doc = " assert!(union.contains(Rule::AmbiguousFunctionName));"]
+    #[doc = " assert!(union.contains(Rule::AnyType));"]
+    #[doc = " assert!(union.contains(Rule::BadQuotesInlineString));"]
+    #[doc = " assert!(union.contains(Rule::BooleanPositionalValueInCall));"]
+    #[doc = " ```"]
     #[must_use]
     pub const fn union(mut self, other: &Self) -> Self {
         let mut i = 0;
@@ -88,19 +84,19 @@ impl RuleSet {
         self
     }
 
-    /// Returns `self` without any of the rules contained in `other`.
-    ///
-    /// ## Examples
-    /// ```rust
-    /// # use ruff_linter::registry::{Rule, RuleSet};
-    /// let set_1 = RuleSet::from_rules(&[Rule::AmbiguousFunctionName, Rule::AnyType]);
-    /// let set_2 = RuleSet::from_rules(&[Rule::AmbiguousFunctionName, Rule::Debugger]);
-    ///
-    /// let subtract = set_1.subtract(&set_2);
-    ///
-    /// assert!(subtract.contains(Rule::AnyType));
-    /// assert!(!subtract.contains(Rule::AmbiguousFunctionName));
-    /// ```
+    #[doc = " Returns `self` without any of the rules contained in `other`."]
+    #[doc = ""]
+    #[doc = " ## Examples"]
+    #[doc = " ```rust"]
+    #[doc = " # use ruff_linter::registry::{Rule, RuleSet};"]
+    #[doc = " let set_1 = RuleSet::from_rules(&[Rule::AmbiguousFunctionName, Rule::AnyType]);"]
+    #[doc = " let set_2 = RuleSet::from_rules(&[Rule::AmbiguousFunctionName, Rule::Debugger]);"]
+    #[doc = ""]
+    #[doc = " let subtract = set_1.subtract(&set_2);"]
+    #[doc = ""]
+    #[doc = " assert!(subtract.contains(Rule::AnyType));"]
+    #[doc = " assert!(!subtract.contains(Rule::AmbiguousFunctionName));"]
+    #[doc = " ```"]
     #[must_use]
     pub const fn subtract(mut self, other: &Self) -> Self {
         let mut i = 0;
@@ -113,23 +109,23 @@ impl RuleSet {
         self
     }
 
-    /// Returns true if `self` and `other` contain at least one common rule.
-    ///
-    /// ## Examples
-    /// ```rust
-    /// # use ruff_linter::registry::{Rule, RuleSet};
-    /// let set_1 = RuleSet::from_rules(&[Rule::AmbiguousFunctionName, Rule::AnyType]);
-    ///
-    /// assert!(set_1.intersects(&RuleSet::from_rules(&[
-    ///     Rule::AnyType,
-    ///     Rule::BadQuotesInlineString
-    /// ])));
-    ///
-    /// assert!(!set_1.intersects(&RuleSet::from_rules(&[
-    ///     Rule::BooleanPositionalValueInCall,
-    ///     Rule::BadQuotesInlineString
-    /// ])));
-    /// ```
+    #[doc = " Returns true if `self` and `other` contain at least one common rule."]
+    #[doc = ""]
+    #[doc = " ## Examples"]
+    #[doc = " ```rust"]
+    #[doc = " # use ruff_linter::registry::{Rule, RuleSet};"]
+    #[doc = " let set_1 = RuleSet::from_rules(&[Rule::AmbiguousFunctionName, Rule::AnyType]);"]
+    #[doc = ""]
+    #[doc = " assert!(set_1.intersects(&RuleSet::from_rules(&["]
+    #[doc = "     Rule::AnyType,"]
+    #[doc = "     Rule::BadQuotesInlineString"]
+    #[doc = " ])));"]
+    #[doc = ""]
+    #[doc = " assert!(!set_1.intersects(&RuleSet::from_rules(&["]
+    #[doc = "     Rule::BooleanPositionalValueInCall,"]
+    #[doc = "     Rule::BadQuotesInlineString"]
+    #[doc = " ])));"]
+    #[doc = " ```"]
     pub const fn intersects(&self, other: &Self) -> bool {
         let mut i = 0;
 
@@ -143,33 +139,33 @@ impl RuleSet {
         false
     }
 
-    /// Returns `true` if this set contains no rules, `false` otherwise.
-    ///
-    /// ## Examples
-    ///
-    /// ```rust
-    /// # use ruff_linter::registry::{Rule, RuleSet};
-    /// assert!(RuleSet::empty().is_empty());
-    ///         assert!(
-    ///             !RuleSet::from_rules(&[Rule::AmbiguousFunctionName, Rule::BadQuotesInlineString])
-    ///                 .is_empty()
-    ///         );
-    /// ```
+    #[doc = " Returns `true` if this set contains no rules, `false` otherwise."]
+    #[doc = ""]
+    #[doc = " ## Examples"]
+    #[doc = ""]
+    #[doc = " ```rust"]
+    #[doc = " # use ruff_linter::registry::{Rule, RuleSet};"]
+    #[doc = " assert!(RuleSet::empty().is_empty());"]
+    #[doc = "         assert!("]
+    #[doc = "             !RuleSet::from_rules(&[Rule::AmbiguousFunctionName, Rule::BadQuotesInlineString])"]
+    #[doc = "                 .is_empty()"]
+    #[doc = "         );"]
+    #[doc = " ```"]
     pub const fn is_empty(&self) -> bool {
         self.len() == 0
     }
 
-    /// Returns the number of rules in this set.
-    ///
-    /// ## Examples
-    ///
-    /// ```rust
-    /// # use ruff_linter::registry::{Rule, RuleSet};
-    /// assert_eq!(RuleSet::empty().len(), 0);
-    /// assert_eq!(
-    ///     RuleSet::from_rules(&[Rule::AmbiguousFunctionName, Rule::BadQuotesInlineString]).len(),
-    ///     2
-    /// );
+    #[doc = " Returns the number of rules in this set."]
+    #[doc = ""]
+    #[doc = " ## Examples"]
+    #[doc = ""]
+    #[doc = " ```rust"]
+    #[doc = " # use ruff_linter::registry::{Rule, RuleSet};"]
+    #[doc = " assert_eq!(RuleSet::empty().len(), 0);"]
+    #[doc = " assert_eq!("]
+    #[doc = "     RuleSet::from_rules(&[Rule::AmbiguousFunctionName, Rule::BadQuotesInlineString]).len(),"]
+    #[doc = "     2"]
+    #[doc = " );"]
     pub const fn len(&self) -> usize {
         let mut len: u32 = 0;
 
@@ -183,19 +179,19 @@ impl RuleSet {
         len as usize
     }
 
-    /// Inserts `rule` into the set.
-    ///
-    /// ## Examples
-    /// ```rust
-    /// # use ruff_linter::registry::{Rule, RuleSet};
-    /// let mut set = RuleSet::empty();
-    ///
-    /// assert!(!set.contains(Rule::AnyType));
-    ///
-    /// set.insert(Rule::AnyType);
-    ///
-    /// assert!(set.contains(Rule::AnyType));
-    /// ```
+    #[doc = " Inserts `rule` into the set."]
+    #[doc = ""]
+    #[doc = " ## Examples"]
+    #[doc = " ```rust"]
+    #[doc = " # use ruff_linter::registry::{Rule, RuleSet};"]
+    #[doc = " let mut set = RuleSet::empty();"]
+    #[doc = ""]
+    #[doc = " assert!(!set.contains(Rule::AnyType));"]
+    #[doc = ""]
+    #[doc = " set.insert(Rule::AnyType);"]
+    #[doc = ""]
+    #[doc = " assert!(set.contains(Rule::AnyType));"]
+    #[doc = " ```"]
     pub fn insert(&mut self, rule: Rule) {
         let set = std::mem::take(self);
         *self = set.union(&RuleSet::from_rule(rule));
@@ -210,33 +206,33 @@ impl RuleSet {
         }
     }
 
-    /// Removes `rule` from the set.
-    ///
-    /// ## Examples
-    /// ```rust
-    /// # use ruff_linter::registry::{Rule, RuleSet};
-    /// let mut set = RuleSet::from_rules(&[Rule::AmbiguousFunctionName, Rule::AnyType]);
-    ///
-    /// set.remove(Rule::AmbiguousFunctionName);
-    ///
-    /// assert!(set.contains(Rule::AnyType));
-    /// assert!(!set.contains(Rule::AmbiguousFunctionName));
-    /// ```
+    #[doc = " Removes `rule` from the set."]
+    #[doc = ""]
+    #[doc = " ## Examples"]
+    #[doc = " ```rust"]
+    #[doc = " # use ruff_linter::registry::{Rule, RuleSet};"]
+    #[doc = " let mut set = RuleSet::from_rules(&[Rule::AmbiguousFunctionName, Rule::AnyType]);"]
+    #[doc = ""]
+    #[doc = " set.remove(Rule::AmbiguousFunctionName);"]
+    #[doc = ""]
+    #[doc = " assert!(set.contains(Rule::AnyType));"]
+    #[doc = " assert!(!set.contains(Rule::AmbiguousFunctionName));"]
+    #[doc = " ```"]
     pub fn remove(&mut self, rule: Rule) {
         let set = std::mem::take(self);
         *self = set.subtract(&RuleSet::from_rule(rule));
     }
 
-    /// Returns `true` if `rule` is in this set.
-    ///
-    /// ## Examples
-    /// ```rust
-    /// # use ruff_linter::registry::{Rule, RuleSet};
-    /// let set = RuleSet::from_rules(&[Rule::AmbiguousFunctionName, Rule::AnyType]);
-    ///
-    /// assert!(set.contains(Rule::AmbiguousFunctionName));
-    /// assert!(!set.contains(Rule::BreakOutsideLoop));
-    /// ```
+    #[doc = " Returns `true` if `rule` is in this set."]
+    #[doc = ""]
+    #[doc = " ## Examples"]
+    #[doc = " ```rust"]
+    #[doc = " # use ruff_linter::registry::{Rule, RuleSet};"]
+    #[doc = " let set = RuleSet::from_rules(&[Rule::AmbiguousFunctionName, Rule::AnyType]);"]
+    #[doc = ""]
+    #[doc = " assert!(set.contains(Rule::AmbiguousFunctionName));"]
+    #[doc = " assert!(!set.contains(Rule::BreakOutsideLoop));"]
+    #[doc = " ```"]
     #[inline]
     pub const fn contains(&self, rule: Rule) -> bool {
         let rule = rule as u16;
@@ -247,7 +243,6 @@ impl RuleSet {
         self.0[index] & mask != 0
     }
 
-    /// Returns `true` if any of the rules in `rules` are in this set.
     #[inline]
     pub(crate) const fn any(&self, rules: &[Rule]) -> bool {
         let mut any = false;
@@ -261,18 +256,18 @@ impl RuleSet {
         any
     }
 
-    /// Returns an iterator over the rules in this set.
-    ///
-    /// ## Examples
-    ///
-    /// ```rust
-    /// # use ruff_linter::registry::{Rule, RuleSet};
-    /// let set = RuleSet::from_rules(&[Rule::AmbiguousFunctionName, Rule::AnyType]);
-    ///
-    /// let iter: Vec<_> = set.iter().collect();
-    ///
-    /// assert_eq!(iter, vec![Rule::AnyType, Rule::AmbiguousFunctionName]);
-    /// ```
+    #[doc = " Returns an iterator over the rules in this set."]
+    #[doc = ""]
+    #[doc = " ## Examples"]
+    #[doc = ""]
+    #[doc = " ```rust"]
+    #[doc = " # use ruff_linter::registry::{Rule, RuleSet};"]
+    #[doc = " let set = RuleSet::from_rules(&[Rule::AmbiguousFunctionName, Rule::AnyType]);"]
+    #[doc = ""]
+    #[doc = " let iter: Vec<_> = set.iter().collect();"]
+    #[doc = ""]
+    #[doc = " assert_eq!(iter, vec![Rule::AnyType, Rule::AmbiguousFunctionName]);"]
+    #[doc = " ```"]
     pub fn iter(&self) -> RuleSetIterator {
         RuleSetIterator {
             set: self.clone(),
@@ -381,7 +376,6 @@ mod tests {
 
     use crate::registry::{Rule, RuleSet};
 
-    /// Tests that the set can contain all rules
     #[test]
     fn test_all_rules() {
         for rule in Rule::iter() {

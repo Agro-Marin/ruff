@@ -13,37 +13,32 @@ pub struct UnreachableRange {
     pub kind: UnreachableKind,
 }
 
-/// Classification for unreachable-code hints.
-///
-/// `Unconditional` means the code is unreachable regardless of the checked
-/// Python version or platform, for example after a terminal statement:
-///
-/// ```python
-/// def test():
-///     return True
-///     print("unreachable")
-/// ```
-///
-/// `CurrentAnalysis` means the code is unreachable under the current analysis,
-/// for example because of the configured Python version:
-///
-/// ```python
-/// import sys
-///
-/// if sys.version_info <= (3, 10):
-///     print("unreachable when checking with Python 3.11+")
-/// ```
+#[doc = " Classification for unreachable-code hints."]
+#[doc = ""]
+#[doc = " `Unconditional` means the code is unreachable regardless of the checked"]
+#[doc = " Python version or platform, for example after a terminal statement:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " def test():"]
+#[doc = "     return True"]
+#[doc = "     print(\"unreachable\")"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " `CurrentAnalysis` means the code is unreachable under the current analysis,"]
+#[doc = " for example because of the configured Python version:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " import sys"]
+#[doc = ""]
+#[doc = " if sys.version_info <= (3, 10):"]
+#[doc = "     print(\"unreachable when checking with Python 3.11+\")"]
+#[doc = " ```"]
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Hash, Ord, PartialOrd, GetSize)]
 pub enum UnreachableKind {
     Unconditional,
     CurrentAnalysis,
 }
 
-/// Returns merged unreachable ranges for unnecessary-code hints, sorted by source order.
-///
-/// Collects all unreachable ranges recorded in each scope's use-def map.
-/// `ALWAYS_FALSE` constraints are classified as unconditional; all others are
-/// unreachable only under the current analysis.
 #[salsa::tracked(returns(deref), heap_size=ruff_memory_usage::heap_size)]
 pub fn unreachable_ranges(db: &dyn Db, file: ProgramFile<'_>) -> Box<[UnreachableRange]> {
     let index = semantic_index(db, file);

@@ -9,35 +9,35 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{Applicability, Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for `print` calls with unnecessary empty strings as positional
-/// arguments and unnecessary `sep` keyword arguments.
-///
-/// ## Why is this bad?
-/// Prefer calling `print` without any positional arguments, which is
-/// equivalent and more concise.
-///
-/// Similarly, when printing one or fewer items, the `sep` keyword argument,
-/// (used to define the string that separates the `print` arguments) can be
-/// omitted, as it's redundant when there are no items to separate.
-///
-/// ## Example
-/// ```python
-/// print("")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// print()
-/// ```
-///
-/// ## Fix safety
-/// This fix is marked as unsafe if it removes comments or an unused `sep` keyword argument
-/// that is not known to be a valid separator. Removing such arguments may change the
-/// program's behavior by skipping their evaluation or hiding a `TypeError`.
-///
-/// ## References
-/// - [Python documentation: `print`](https://docs.python.org/3/library/functions.html#print)
+#[doc = r#"## What it does
+Checks for `print` calls with unnecessary empty strings as positional
+arguments and unnecessary `sep` keyword arguments.
+
+## Why is this bad?
+Prefer calling `print` without any positional arguments, which is
+equivalent and more concise.
+
+Similarly, when printing one or fewer items, the `sep` keyword argument,
+(used to define the string that separates the `print` arguments) can be
+omitted, as it's redundant when there are no items to separate.
+
+## Example
+```python
+print("")
+```
+
+Use instead:
+```python
+print()
+```
+
+## Fix safety
+This fix is marked as unsafe if it removes comments or an unused `sep` keyword argument
+that is not known to be a valid separator. Removing such arguments may change the
+program's behavior by skipping their evaluation or hiding a `TypeError`.
+
+## References
+- [Python documentation: `print`](https://docs.python.org/3/library/functions.html#print)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.5.0", category = Category::Complexity)]
 pub(crate) struct PrintEmptyString {
@@ -46,11 +46,8 @@ pub(crate) struct PrintEmptyString {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Reason {
-    /// Ex) `print("")`
     EmptyArgument,
-    /// Ex) `print("foo", sep="\t")`
     UselessSeparator,
-    /// Ex) `print("", sep="\t")`
     Both,
 }
 
@@ -76,7 +73,6 @@ impl Violation for PrintEmptyString {
     }
 }
 
-/// FURB105
 pub(crate) fn print_empty_string(checker: &Checker, call: &ast::ExprCall) {
     if !checker.semantic().match_builtin_expr(&call.func, "print") {
         return;
@@ -188,7 +184,6 @@ pub(crate) fn print_empty_string(checker: &Checker, call: &ast::ExprCall) {
     }
 }
 
-/// Check if an expression is a constant empty string.
 fn is_empty_string(expr: &Expr) -> bool {
     match expr {
         Expr::StringLiteral(ast::ExprStringLiteral { value, .. }) => value.is_empty(),
@@ -211,8 +206,6 @@ enum Separator {
 struct EmptyStringFix(Fix);
 
 impl EmptyStringFix {
-    /// Generate a suggestion to remove the empty string positional argument and
-    /// the `sep` keyword argument, if it exists.
     fn from_call(
         call: &ast::ExprCall,
         separator: Separator,
@@ -267,7 +260,6 @@ impl EmptyStringFix {
         ))
     }
 
-    /// Return the [`Fix`] contained in this [`EmptyStringFix`].
     fn into_fix(self) -> Fix {
         self.0
     }

@@ -27,36 +27,36 @@ impl EqCmpOp {
     }
 }
 
-/// ## What it does
-/// Checks for comparisons to `None` which are not using the `is` operator.
-///
-/// ## Why is this bad?
-/// According to [PEP 8], "Comparisons to singletons like None should always be done with
-/// `is` or `is not`, never the equality operators."
-///
-/// ## Example
-/// ```python
-/// if arg != None:
-///     pass
-/// if None == arg:
-///     pass
-/// ```
-///
-/// Use instead:
-/// ```python
-/// if arg is not None:
-///     pass
-/// ```
-///
-/// ## Fix safety
-///
-/// This rule's fix is marked as unsafe, as it may alter runtime behavior when
-/// used with libraries that override the `==`/`__eq__` or `!=`/`__ne__` operators.
-/// In these cases, `is`/`is not` may not be equivalent to `==`/`!=`. For more
-/// information, see [this issue].
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#programming-recommendations
-/// [this issue]: https://github.com/astral-sh/ruff/issues/4560
+#[doc = r#"## What it does
+Checks for comparisons to `None` which are not using the `is` operator.
+
+## Why is this bad?
+According to [PEP 8], "Comparisons to singletons like None should always be done with
+`is` or `is not`, never the equality operators."
+
+## Example
+```python
+if arg != None:
+    pass
+if None == arg:
+    pass
+```
+
+Use instead:
+```python
+if arg is not None:
+    pass
+```
+
+## Fix safety
+
+This rule's fix is marked as unsafe, as it may alter runtime behavior when
+used with libraries that override the `==`/`__eq__` or `!=`/`__ne__` operators.
+In these cases, `is`/`is not` may not be equivalent to `==`/`!=`. For more
+information, see [this issue].
+
+[PEP 8]: https://peps.python.org/pep-0008/#programming-recommendations
+[this issue]: https://github.com/astral-sh/ruff/issues/4560"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.28", category = Category::Pedantic)]
 pub(crate) struct NoneComparison(EqCmpOp);
@@ -81,45 +81,45 @@ impl AlwaysFixableViolation for NoneComparison {
     }
 }
 
-/// ## What it does
-/// Checks for equality comparisons to boolean literals.
-///
-/// ## Why is this bad?
-/// [PEP 8] recommends against using the equality operators `==` and `!=` to
-/// compare values to `True` or `False`.
-///
-/// Instead, use `if cond:` or `if not cond:` to check for truth values.
-///
-/// If you intend to check if a value is the boolean literal `True` or `False`,
-/// consider using `is` or `is not` to check for identity instead.
-///
-/// ## Example
-/// ```python
-/// if foo == True:
-///     ...
-///
-/// if bar == False:
-///     ...
-/// ```
-///
-/// Use instead:
-/// ```python
-/// if foo:
-///     ...
-///
-/// if not bar:
-///     ...
-/// ```
-///
-/// ## Fix safety
-///
-/// This rule's fix is marked as unsafe, as it may alter runtime behavior when
-/// used with libraries that override the `==`/`__eq__` or `!=`/`__ne__` operators.
-/// In these cases, `is`/`is not` may not be equivalent to `==`/`!=`. For more
-/// information, see [this issue].
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#programming-recommendations
-/// [this issue]: https://github.com/astral-sh/ruff/issues/4560
+#[doc = r#"## What it does
+Checks for equality comparisons to boolean literals.
+
+## Why is this bad?
+[PEP 8] recommends against using the equality operators `==` and `!=` to
+compare values to `True` or `False`.
+
+Instead, use `if cond:` or `if not cond:` to check for truth values.
+
+If you intend to check if a value is the boolean literal `True` or `False`,
+consider using `is` or `is not` to check for identity instead.
+
+## Example
+```python
+if foo == True:
+    ...
+
+if bar == False:
+    ...
+```
+
+Use instead:
+```python
+if foo:
+    ...
+
+if not bar:
+    ...
+```
+
+## Fix safety
+
+This rule's fix is marked as unsafe, as it may alter runtime behavior when
+used with libraries that override the `==`/`__eq__` or `!=`/`__ne__` operators.
+In these cases, `is`/`is not` may not be equivalent to `==`/`!=`. For more
+information, see [this issue].
+
+[PEP 8]: https://peps.python.org/pep-0008/#programming-recommendations
+[this issue]: https://github.com/astral-sh/ruff/issues/4560"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.28", category = Category::Pedantic)]
 pub(crate) struct TrueFalseComparison {
@@ -203,7 +203,6 @@ fn generate_redundant_comparison(
     }
 }
 
-/// E711, E712
 pub(crate) fn literal_comparisons(checker: &Checker, compare: &ast::ExprCompare) {
     let mut bad_ops: FxHashMap<usize, CmpOp> = FxHashMap::default();
     let mut diagnostics = vec![];

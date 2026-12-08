@@ -1,5 +1,3 @@
-//! Struct used to efficiently slice source code at (row, column) Locations.
-
 use std::cell::OnceCell;
 
 use ruff_source_file::{LineColumn, LineIndex, LineRanges, OneIndexed, SourceCode};
@@ -42,72 +40,67 @@ impl<'a> Locator<'a> {
         SourceCode::new(self.contents, self.to_index())
     }
 
-    /// Take the source code up to the given [`TextSize`].
     #[inline]
     pub(crate) fn up_to(&self, offset: TextSize) -> &'a str {
         &self.contents[TextRange::up_to(offset)]
     }
 
-    /// Take the source code after the given [`TextSize`].
     #[inline]
     pub(crate) fn after(&self, offset: TextSize) -> &'a str {
         &self.contents[usize::from(offset)..]
     }
 
-    /// Finds the closest [`TextSize`] not exceeding the offset for which `is_char_boundary` is
-    /// `true`.
-    ///
-    /// ## Examples
-    ///
-    /// ```
-    /// # use ruff_text_size::{Ranged, TextRange, TextSize};
-    /// # use ruff_linter::Locator;
-    ///
-    /// let locator = Locator::new("Hello");
-    ///
-    /// assert_eq!(
-    ///     locator.floor_char_boundary(TextSize::from(0)),
-    ///     TextSize::from(0)
-    /// );
-    ///
-    /// assert_eq!(
-    ///     locator.floor_char_boundary(TextSize::from(5)),
-    ///     TextSize::from(5)
-    /// );
-    ///
-    /// let locator = Locator::new("α");
-    ///
-    /// assert_eq!(
-    ///     locator.floor_char_boundary(TextSize::from(0)),
-    ///     TextSize::from(0)
-    /// );
-    ///
-    /// assert_eq!(
-    ///     locator.floor_char_boundary(TextSize::from(1)),
-    ///     TextSize::from(0)
-    /// );
-    ///
-    /// assert_eq!(
-    ///     locator.floor_char_boundary(TextSize::from(2)),
-    ///     TextSize::from(2)
-    /// );
-    /// ```
+    #[doc = " Finds the closest [`TextSize`] not exceeding the offset for which `is_char_boundary` is"]
+    #[doc = " `true`."]
+    #[doc = ""]
+    #[doc = " ## Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " # use ruff_text_size::{Ranged, TextRange, TextSize};"]
+    #[doc = " # use ruff_linter::Locator;"]
+    #[doc = ""]
+    #[doc = " let locator = Locator::new(\"Hello\");"]
+    #[doc = ""]
+    #[doc = " assert_eq!("]
+    #[doc = "     locator.floor_char_boundary(TextSize::from(0)),"]
+    #[doc = "     TextSize::from(0)"]
+    #[doc = " );"]
+    #[doc = ""]
+    #[doc = " assert_eq!("]
+    #[doc = "     locator.floor_char_boundary(TextSize::from(5)),"]
+    #[doc = "     TextSize::from(5)"]
+    #[doc = " );"]
+    #[doc = ""]
+    #[doc = " let locator = Locator::new(\"α\");"]
+    #[doc = ""]
+    #[doc = " assert_eq!("]
+    #[doc = "     locator.floor_char_boundary(TextSize::from(0)),"]
+    #[doc = "     TextSize::from(0)"]
+    #[doc = " );"]
+    #[doc = ""]
+    #[doc = " assert_eq!("]
+    #[doc = "     locator.floor_char_boundary(TextSize::from(1)),"]
+    #[doc = "     TextSize::from(0)"]
+    #[doc = " );"]
+    #[doc = ""]
+    #[doc = " assert_eq!("]
+    #[doc = "     locator.floor_char_boundary(TextSize::from(2)),"]
+    #[doc = "     TextSize::from(2)"]
+    #[doc = " );"]
+    #[doc = " ```"]
     pub fn floor_char_boundary(&self, offset: TextSize) -> TextSize {
         TextSize::try_from(self.contents.floor_char_boundary(offset.to_usize())).unwrap()
     }
 
-    /// Take the source code between the given [`TextRange`].
     #[inline]
     pub(crate) fn slice<T: Ranged>(&self, ranged: T) -> &'a str {
         &self.contents[ranged.range()]
     }
 
-    /// Return the underlying source code.
     pub const fn contents(&self) -> &'a str {
         self.contents
     }
 
-    /// Return the number of bytes in the source code.
     pub(crate) const fn len(&self) -> usize {
         self.contents.len()
     }
@@ -118,23 +111,14 @@ impl<'a> Locator<'a> {
 }
 
 impl<'a> Locator<'a> {
-    /// Returns the text of the `offset`'s line.
-    ///
-    /// See [`LineRanges::full_lines_str`].
     pub(crate) fn full_line_str(&self, offset: TextSize) -> &'a str {
         self.contents.full_line_str(offset)
     }
 
-    /// Returns the text of the `offset`'s line.
-    ///
-    /// See [`LineRanges::line_str`].
     pub(crate) fn line_str(&self, offset: TextSize) -> &'a str {
         self.contents.line_str(offset)
     }
 
-    /// Returns the text of all lines that include `range`.
-    ///
-    /// See [`LineRanges::lines_str`].
     pub(crate) fn lines_str(&self, range: TextRange) -> &'a str {
         self.contents.lines_str(range)
     }

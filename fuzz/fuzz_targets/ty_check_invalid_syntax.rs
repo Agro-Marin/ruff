@@ -1,6 +1,3 @@
-//! Fuzzer harness that runs the type checker to catch for panics for source code containing
-//! syntax errors.
-
 #![no_main]
 
 use std::sync::{Arc, Mutex, OnceLock};
@@ -26,9 +23,6 @@ use ty_python_semantic::{
     lint::RuleSelection,
 };
 
-/// Database that can be used for testing.
-///
-/// Uses an in memory filesystem and it stubs out the vendored files by default.
 #[salsa::db]
 #[derive(Clone)]
 struct TestDb {

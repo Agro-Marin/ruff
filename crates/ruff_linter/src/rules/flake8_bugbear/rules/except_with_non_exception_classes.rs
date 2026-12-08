@@ -9,32 +9,32 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for exception handlers that catch non-exception classes.
-///
-/// ## Why is this bad?
-/// Catching classes that do not inherit from `BaseException` will raise a
-/// `TypeError`.
-///
-/// ## Example
-/// ```python
-/// try:
-///     1 / 0
-/// except 1:
-///     ...
-/// ```
-///
-/// Use instead:
-/// ```python
-/// try:
-///     1 / 0
-/// except ZeroDivisionError:
-///     ...
-/// ```
-///
-/// ## References
-/// - [Python documentation: `except` clause](https://docs.python.org/3/reference/compound_stmts.html#except-clause)
-/// - [Python documentation: Built-in Exceptions](https://docs.python.org/3/library/exceptions.html#built-in-exceptions)
+#[doc = r#"## What it does
+Checks for exception handlers that catch non-exception classes.
+
+## Why is this bad?
+Catching classes that do not inherit from `BaseException` will raise a
+`TypeError`.
+
+## Example
+```python
+try:
+    1 / 0
+except 1:
+    ...
+```
+
+Use instead:
+```python
+try:
+    1 / 0
+except ZeroDivisionError:
+    ...
+```
+
+## References
+- [Python documentation: `except` clause](https://docs.python.org/3/reference/compound_stmts.html#except-clause)
+- [Python documentation: Built-in Exceptions](https://docs.python.org/3/library/exceptions.html#built-in-exceptions)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.255", category = Category::Correctness)]
 pub(crate) struct ExceptWithNonExceptionClasses {
@@ -54,7 +54,6 @@ impl Violation for ExceptWithNonExceptionClasses {
     }
 }
 
-/// B030
 pub(crate) fn except_with_non_exception_classes(checker: &Checker, except_handler: &ExceptHandler) {
     let ExceptHandler::ExceptHandler(ast::ExceptHandlerExceptHandler { type_, .. }) =
         except_handler;
@@ -76,11 +75,6 @@ pub(crate) fn except_with_non_exception_classes(checker: &Checker, except_handle
     }
 }
 
-/// Given an [`Expr`], flatten any [`Expr::Starred`] expressions and any
-/// [`Expr::BinOp`] expressions into a flat list of expressions.
-///
-/// This should leave any unstarred iterables alone (subsequently raising a
-/// warning for B029).
 fn flatten_iterables(expr: &Expr) -> Vec<&Expr> {
     let mut exprs_to_process: VecDeque<&Expr> = match expr {
         Expr::Tuple(ast::ExprTuple { elts, .. }) => elts.iter().collect(),

@@ -10,27 +10,27 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for redundant `open` mode arguments.
-///
-/// ## Why is this bad?
-/// Redundant `open` mode arguments are unnecessary and should be removed to
-/// avoid confusion.
-///
-/// ## Example
-/// ```python
-/// with open("foo.txt", "r") as f:
-///     ...
-/// ```
-///
-/// Use instead:
-/// ```python
-/// with open("foo.txt") as f:
-///     ...
-/// ```
-///
-/// ## References
-/// - [Python documentation: `open`](https://docs.python.org/3/library/functions.html#open)
+#[doc = r#"## What it does
+Checks for redundant `open` mode arguments.
+
+## Why is this bad?
+Redundant `open` mode arguments are unnecessary and should be removed to
+avoid confusion.
+
+## Example
+```python
+with open("foo.txt", "r") as f:
+    ...
+```
+
+Use instead:
+```python
+with open("foo.txt") as f:
+    ...
+```
+
+## References
+- [Python documentation: `open`](https://docs.python.org/3/library/functions.html#open)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.155", category = Category::Pedantic)]
 pub(crate) struct RedundantOpenModes {
@@ -58,7 +58,6 @@ impl AlwaysFixableViolation for RedundantOpenModes {
     }
 }
 
-/// UP015
 pub(crate) fn redundant_open_modes(
     checker: &Checker,
     call: &ast::ExprCall,

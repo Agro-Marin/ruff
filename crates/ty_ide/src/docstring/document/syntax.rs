@@ -5,10 +5,6 @@ use ruff_text_size::{Ranged, TextLen, TextRange, TextSize};
 
 use super::rst::is_field_list_marker;
 
-/// Collects docstring lines without their universal-newline terminators while preserving their
-/// source ranges.
-///
-/// For example, `first\r\nsecond` yields `first` at offset 0 and `second` at offset 7.
 pub(super) fn parsed_lines(source: &str) -> Vec<ParsedLine<'_>> {
     source
         .universal_newlines()
@@ -20,28 +16,17 @@ pub(super) fn parsed_lines(source: &str) -> Vec<ParsedLine<'_>> {
         .collect()
 }
 
-/// A docstring line and its source range, excluding the newline terminator.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct ParsedLine<'a> {
-    /// The line text, excluding its newline terminator.
     pub(super) text: &'a str,
-    /// The byte range of `text` within the source document.
     pub(super) range: TextRange,
-    /// The indentation in the source document.
     pub(super) indent: TextSize,
 }
 
-/// Returns whether every component of `name` is a Python identifier.
-///
-/// For example, this returns `true` for `"package.Type"` and `false` for `"package.1"`.
 pub(super) fn is_dotted_identifier(name: &str) -> bool {
     !name.is_empty() && name.split('.').all(is_identifier)
 }
 
-/// Returns whether `line` starts with a `CommonMark` list-item marker.
-///
-/// `CommonMark` limits ordered-list markers to nine digits to avoid integer
-/// overflow in browsers: <https://spec.commonmark.org/0.31.2/#list-items>.
 pub(in crate::docstring) fn starts_with_markdown_list_item(line: &str) -> bool {
     let bytes = line.as_bytes();
     if matches!(bytes, [b'-' | b'+' | b'*', b' ' | b'\t', ..]) {
@@ -58,10 +43,6 @@ pub(in crate::docstring) fn starts_with_markdown_list_item(line: &str) -> bool {
         && matches!(bytes.get(digits + 1), Some(b' ' | b'\t'))
 }
 
-/// Returns whether `text` is wrapped in a Markdown code span.
-///
-/// For example, this returns `true` for ``"`value`"`` and `false` for
-/// ``"`value` trailing"``.
 pub(crate) fn is_wrapped_in_markdown_code_span(text: &str) -> bool {
     let mut tokens = InlineMarkupScanner::new(text);
     let Some(InlineMarkupToken::Code(_)) = tokens.next() else {
@@ -71,29 +52,23 @@ pub(crate) fn is_wrapped_in_markdown_code_span(text: &str) -> bool {
     tokens.next().is_none()
 }
 
-/// Emits non-overlapping tokens that completely span the source text.
-///
-/// Supports complete backtick-delimited segments, reStructuredText prefix roles, and plain text.
-///
-/// For example:
-///
-/// ```text
-/// InlineMarkupScanner::new("before :class:`Value` and `code`")
-///     => Text("before "), RestPrefixRole("class", "Value"), Text(" and "), Code("code")
-/// ```
+#[doc = " Emits non-overlapping tokens that completely span the source text."]
+#[doc = ""]
+#[doc = " Supports complete backtick-delimited segments, reStructuredText prefix roles, and plain text."]
+#[doc = ""]
+#[doc = " For example:"]
+#[doc = ""]
+#[doc = " ```text"]
+#[doc = " InlineMarkupScanner::new(\"before :class:`Value` and `code`\")"]
+#[doc = "     => Text(\"before \"), RestPrefixRole(\"class\", \"Value\"), Text(\" and \"), Code(\"code\")"]
+#[doc = " ```"]
 pub(crate) struct InlineMarkupScanner<'a> {
-    /// The scanner used to find complete code spans.
     scanner: BacktickScanner<'a>,
-    /// The end of the last token returned to the caller.
     last_token_end: TextSize,
-    /// A token saved while its preceding text is returned first.
     pending_token: Option<InlineMarkupToken<'a>>,
 }
 
 impl<'a> InlineMarkupScanner<'a> {
-    /// Creates a lossless iterator over plain text and complete inline markup.
-    ///
-    /// Escaped or unmatched backticks remain part of an [`InlineMarkupToken::Text`] token.
     pub(crate) fn new(source: &'a str) -> Self {
         Self {
             scanner: BacktickScanner::new(source),
@@ -156,27 +131,13 @@ impl<'a> Iterator for InlineMarkupScanner<'a> {
     }
 }
 
-/// One lossless token produced by [`InlineMarkupScanner`].
-///
-/// For example:
-///
-/// ```text
-/// source      "before :class:`Value` and `code`"
-/// tokens      Text("before "), RestPrefixRole("class", "Value"), Text(" and "), Code("code")
-/// ```
-///
-/// Escaped and unmatched backticks remain text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum InlineMarkupToken<'a> {
-    /// Source text outside a complete, unescaped backtick span.
     Text(&'a str),
-    /// A complete code span whose backtick delimiters have equal lengths.
     Code(BacktickSpan<'a>),
-    /// A reStructuredText prefix-role pattern and its single-backtick span.
     RestPrefixRole(Role<'a>),
 }
 
-/// A reStructuredText prefix role recognized by [`InlineMarkupScanner`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Role<'a> {
     name: &'a str,
@@ -184,24 +145,14 @@ pub(crate) struct Role<'a> {
 }
 
 impl<'a> Role<'a> {
-    /// Returns the complete single-backtick span following the role name.
-    ///
-    /// For `` :class:`Model <pkg.Model>` ``, this returns the span
-    /// `` `Model <pkg.Model>` ``.
     pub(crate) fn span(self) -> BacktickSpan<'a> {
         self.span
     }
 
-    /// Returns the source between the role's backtick delimiters.
-    ///
-    /// For `` :class:`Model <pkg.Model>` ``, this returns `Model <pkg.Model>`.
     pub(crate) fn content(self) -> &'a str {
         self.span.content()
     }
 
-    /// Returns the explicit display title, if present.
-    ///
-    /// For `` :class:`Model <pkg.Model>` ``, this returns `Some("Model")`.
     pub(crate) fn explicit_title(self) -> Option<&'a str> {
         self.content()
             .strip_suffix('>')
@@ -209,10 +160,6 @@ impl<'a> Role<'a> {
             .map(|(title, _)| title.trim_end())
     }
 
-    /// Returns whether this is a Sphinx Python-domain cross-reference role.
-    ///
-    /// For example, this returns `true` for `class`, `py:func`, and
-    /// `external+python:py:obj`.
     pub(crate) fn is_python_domain_cross_reference(self) -> bool {
         let mut components = self.name.rsplit(':');
         let Some(role) = components.next() else {
@@ -237,13 +184,6 @@ impl<'a> Role<'a> {
     }
 }
 
-/// Splits a trailing reStructuredText prefix-role pattern from its preceding text.
-///
-/// This deliberately recognizes role-shaped markup common in docstrings
-/// (e.g. roles immediately after `=`, using a plural `s` immediately after a role)
-/// without enforcing reStructuredText's surrounding inline-markup boundaries.
-///
-/// For example, `"before :py:class:"` becomes `("before ", "py:class")`.
 fn split_trailing_rest_prefix_role(text: &str) -> Option<(&str, &str)> {
     let without_closing_colon = text.strip_suffix(':')?;
     let mut role_start = without_closing_colon.len();
@@ -274,33 +214,18 @@ fn split_trailing_rest_prefix_role(text: &str) -> Option<(&str, &str)> {
     Some((&without_closing_colon[..role_start], role_name))
 }
 
-/// Source text delimited by ordered backtick runs of equal length.
-///
-/// For example:
-///
-/// ```text
-/// source          "before ``code`` after"
-/// range()         7..15
-/// is_single()     false
-/// content()       "code"
-/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct BacktickSpan<'a> {
-    /// The source between the opening and closing delimiters.
     content: &'a str,
-    /// The byte range including both delimiters.
     range: TextRange,
-    /// The byte length of either delimiter.
     delimiter_len: TextSize,
 }
 
 impl<'a> BacktickSpan<'a> {
-    /// Returns whether both delimiters consist of one backtick.
     pub(crate) fn is_single(self) -> bool {
         self.delimiter_len == TextSize::new(1)
     }
 
-    /// Returns the source between the opening and closing runs.
     pub(crate) fn content(self) -> &'a str {
         self.content
     }
@@ -312,27 +237,13 @@ impl Ranged for BacktickSpan<'_> {
     }
 }
 
-/// Scans consecutive backtick runs in source order.
-///
-/// The scanner can consume a complete span after returning its opening run. For example:
-///
-/// ```text
-/// source                  "prefix ``code`` suffix"
-/// opening = next()        Some(BacktickRun("``"))
-/// as_str()                "code`` suffix"
-/// eat_span(opening)       Some(BacktickSpan("``code``"))
-/// as_str()                " suffix"
-/// ```
 #[derive(Clone)]
 pub(crate) struct BacktickScanner<'a> {
-    /// The complete source whose runs are returned.
     source: &'a str,
-    /// The current scan position within `source`.
     cursor: Cursor<'a>,
 }
 
 impl<'a> BacktickScanner<'a> {
-    /// Creates a scanner positioned at the start of `source`.
     pub(crate) fn new(source: &'a str) -> Self {
         Self {
             source,
@@ -340,21 +251,16 @@ impl<'a> BacktickScanner<'a> {
         }
     }
 
-    /// Creates a scanner positioned at `offset` within `source`.
     fn starts_at(offset: TextSize, source: &'a str) -> Self {
         let mut scanner = Self::new(source);
         scanner.cursor.skip_bytes(offset.to_usize());
         scanner
     }
 
-    /// Returns the remaining source.
     pub(crate) fn as_str(&self) -> &'a str {
         self.cursor.as_str()
     }
 
-    /// Consumes the closing run that matches the most recently returned `opening`.
-    ///
-    /// Returns `None` without advancing when no matching run exists.
     pub(crate) fn eat_span(&mut self, opening: BacktickRun) -> Option<BacktickSpan<'a>> {
         debug_assert_eq!(opening.end(), self.cursor.offset());
 
@@ -368,9 +274,6 @@ impl<'a> BacktickScanner<'a> {
         None
     }
 
-    /// Creates a span from two ordered runs of equal length.
-    ///
-    /// Both runs must use ranges in this scanner's source.
     pub(crate) fn span(
         &self,
         opening: BacktickRun,
@@ -414,31 +317,17 @@ impl Iterator for BacktickScanner<'_> {
     }
 }
 
-/// One consecutive run of backticks found by [`BacktickScanner`].
-///
-/// For example:
-///
-/// ```text
-/// source          "before \\`` after"
-/// range()         8..10
-/// is_single()     false
-/// is_escaped()    true
-/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct BacktickRun {
-    /// The byte range of the consecutive backticks.
     range: TextRange,
-    /// Whether an odd-length backslash run escapes the first backtick.
     escaped: bool,
 }
 
 impl BacktickRun {
-    /// Returns whether this run consists of one backtick.
     pub(crate) fn is_single(self) -> bool {
         self.range.len() == TextSize::new(1)
     }
 
-    /// Returns whether a preceding odd-length backslash run escapes this run.
     pub(crate) fn is_escaped(self) -> bool {
         self.escaped
     }
@@ -450,10 +339,6 @@ impl Ranged for BacktickRun {
     }
 }
 
-/// Returns the end of an indented Markdown or reStructuredText container block.
-///
-/// For example, in `["- item", "  first", "  second", "next"]`, the block at index 0 ends
-/// at index 3.
 pub(super) fn container_block_end(lines: &[ParsedLine<'_>], index: usize) -> Option<usize> {
     let marker = lines.get(index)?;
     if !starts_container_block(marker.text) {
@@ -470,7 +355,6 @@ pub(super) fn container_block_end(lines: &[ParsedLine<'_>], index: usize) -> Opt
     )
 }
 
-/// Returns whether `line` starts a block that owns its indented contents.
 pub(super) fn starts_container_block(line: &str) -> bool {
     is_rest_directive_marker(line)
         || is_field_list_marker(line)
@@ -488,15 +372,6 @@ fn is_rest_directive_marker(line: &str) -> bool {
     !name.is_empty() && !name.chars().any(char::is_whitespace)
 }
 
-/// Splits at the first top-level colon, ignoring colons inside brackets and quoted strings.
-///
-/// Bracket kinds are tracked independently, so mismatched nesting such as `([a)]` is treated as
-/// balanced. This is sufficient because callers only need to find a delimiter after all bracket
-/// groups close; validating the surrounding syntax is outside this helper's scope.
-///
-/// For example, `"value (Literal['a:b']): description"` splits before `"description"`, not at
-/// the colon inside the quoted string.
-/// Returns `None` if every colon is inside a bracket group, including an unclosed one.
 pub(super) fn split_once_at_top_level_colon(line: &str) -> Option<(&str, &str)> {
     let mut nesting = BracketNesting::default();
     let mut cursor = Cursor::new(line);
@@ -527,9 +402,6 @@ impl BracketNesting {
         self.parentheses == 0 && self.square == 0 && self.curly == 0
     }
 
-    /// Updates the nesting depth while tolerating unmatched closing brackets.
-    ///
-    /// For example, `'('` increments the parenthesis depth and a later `')'` decrements it.
     fn update(&mut self, character: char) {
         match character {
             '(' => self.parentheses += 1,
@@ -543,10 +415,6 @@ impl BracketNesting {
     }
 }
 
-/// Advances past a quoted string after its opening quote has been consumed.
-///
-/// For example, after the opening quote in `"value" trailing` has been consumed, a cursor over
-/// `value" trailing` with `quote` set to `'"'` advances to ` trailing`.
 pub(super) fn consume_quoted_string(cursor: &mut Cursor<'_>, quote: char) {
     while let Some(character) = cursor.bump() {
         if character == '\\' {
@@ -557,12 +425,6 @@ pub(super) fn consume_quoted_string(cursor: &mut Cursor<'_>, quote: char) {
     }
 }
 
-/// Splits and trims the prefix and contents of a trailing parenthetical expression.
-///
-/// Parentheses inside quoted strings and Markdown code spans do not affect nesting.
-///
-/// For example, `"value (Callable[[int], str])"` splits into `"value"` and
-/// `"Callable[[int], str]"`.
 pub(super) fn split_trailing_parenthetical(value: &str) -> Option<(&str, &str)> {
     if !value.ends_with(')') {
         return None;
@@ -614,7 +476,6 @@ pub(super) fn split_trailing_parenthetical(value: &str) -> Option<(&str, &str)> 
     None
 }
 
-/// Calculates indentation width, advancing tabs to the next multiple of eight columns.
 pub(super) fn indentation(line: &str) -> TextSize {
     TextSize::new(
         leading_indentation(line)

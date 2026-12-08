@@ -56,12 +56,6 @@ impl FormatNodeRule<PatternArguments> for FormatPatternArguments {
     }
 }
 
-/// Returns `true` if the pattern (which is the only argument to a
-/// [`PatternMatchClass`](ruff_python_ast::PatternMatchClass)) is parenthesized.
-/// Used to avoid falsely assuming that `x` is parenthesized in cases like:
-/// ```python
-/// case Point2D(x): ...
-/// ```
 fn is_single_argument_parenthesized(pattern: &Pattern, call_end: TextSize, source: &str) -> bool {
     let mut has_seen_r_paren = false;
     for token in SimpleTokenizer::new(source, TextRange::new(pattern.end(), call_end)).skip_trivia()

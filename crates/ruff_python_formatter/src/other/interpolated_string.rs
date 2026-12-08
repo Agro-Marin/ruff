@@ -4,7 +4,6 @@ use ruff_text_size::Ranged;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct InterpolatedStringContext {
-    /// The string flags of the enclosing f/t-string part.
     enclosing_flags: AnyStringFlags,
     layout: InterpolatedStringLayout,
 }
@@ -28,11 +27,7 @@ impl InterpolatedStringContext {
 
 #[derive(Copy, Clone, Debug)]
 pub(crate) enum InterpolatedStringLayout {
-    /// Original f/t-string is flat.
-    /// Don't break expressions to keep the string flat.
     Flat,
-    /// Original f/t-string has multiline expressions in the replacement fields.
-    /// Allow breaking expressions across multiple lines.
     Multiline,
 }
 

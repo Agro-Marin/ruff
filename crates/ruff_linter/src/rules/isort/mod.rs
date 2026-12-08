@@ -1,5 +1,3 @@
-//! Rules from [isort](https://pypi.org/project/isort/).
-
 use std::path::PathBuf;
 
 use annotate::annotate_imports;
@@ -157,10 +155,7 @@ fn format_import_block(
 ) -> String {
     #[derive(Debug, Copy, Clone, PartialEq, Eq)]
     enum LineInsertion {
-        /// A blank line should be inserted as soon as the next import is
-        /// of a different type (i.e., direct vs. `from`).
         Necessary,
-        /// A blank line has already been inserted.
         Inserted,
     }
 
@@ -379,13 +374,6 @@ mod tests {
         Ok(())
     }
 
-    /// Fixing I001 must never leave behind a line that E501 then flags.
-    ///
-    /// isort excludes pragma comments (e.g., `# noqa: TID251`) from its width computation
-    /// per comment, while E501 measures the emitted line's single comment token as a whole.
-    /// When isort merges separate comments onto one line (e.g., a statement-level `# explain`
-    /// and an alias-level `# noqa`), the two computations could disagree; this test verifies
-    /// that the fix nonetheless converges to output that E501 accepts.
     #[test]
     fn no_line_too_long_after_fix() -> Result<()> {
         let path = test_resource_path("fixtures").join("isort/fit_line_length_merged_pragma.py");
@@ -1280,7 +1268,6 @@ mod tests {
         Ok(())
     }
 
-    /// Helper to create a standard `import_headings` map for all sections.
     fn all_section_headings() -> FxHashMap<ImportSection, String> {
         FxHashMap::from_iter([
             (
@@ -1306,8 +1293,6 @@ mod tests {
         ])
     }
 
-    /// Helper to create a standard isort Settings with all section headings
-    /// and `known_modules` configured for `my_first_party`.
     fn isort_settings_with_all_headings() -> super::settings::Settings {
         super::settings::Settings {
             import_headings: all_section_headings(),
@@ -1450,7 +1435,6 @@ mod tests {
         Ok(())
     }
 
-    /// Test heading with `force_sort_within_sections`.
     #[test_case(Path::new("import_heading_force_sort_within_sections.py"))]
     fn import_heading_force_sort_within_sections(path: &Path) -> Result<()> {
         let snapshot = format!(

@@ -1,4 +1,3 @@
-//! Rules from [Pyflakes](https://pypi.org/project/pyflakes/).
 pub(crate) mod cformat;
 pub(crate) mod fixes;
 pub(crate) mod format;
@@ -972,8 +971,6 @@ mod tests {
         assert_diagnostics!(snapshot, diagnostics);
     }
 
-    /// A re-implementation of the Pyflakes test runner.
-    /// Note that all tests marked with `#[ignore]` should be considered TODOs.
     #[track_caller]
     fn flakes(contents: &str, expected: &[Rule]) {
         let contents = dedent(contents);
@@ -1028,7 +1025,6 @@ mod tests {
         assert_eq!(actual, expected);
     }
 
-    /// See: <https://github.com/PyCQA/pyflakes/blob/04ecb0c324ef3b61124e2f80f9e1af6c3a4c7b26/pyflakes/test/test_undefined_names.py>
     #[test]
     fn undefined() {
         flakes("bar", &[Rule::UndefinedName]);
@@ -1937,7 +1933,6 @@ mod tests {
         );
     }
 
-    /// See: <https://github.com/PyCQA/pyflakes/blob/04ecb0c324ef3b61124e2f80f9e1af6c3a4c7b26/pyflakes/test/test_imports.py>
     #[test]
     fn unused_import() {
         flakes("import fu, bar", &[Rule::UnusedImport, Rule::UnusedImport]);
@@ -3457,7 +3452,6 @@ lambda: fu
         );
     }
 
-    /// See: <https://github.com/PyCQA/pyflakes/blob/04ecb0c324ef3b61124e2f80f9e1af6c3a4c7b26/pyflakes/test/test_type_annotations.py>
     #[test]
     fn typing_overload() {
         flakes(

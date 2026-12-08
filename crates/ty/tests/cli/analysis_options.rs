@@ -2,7 +2,6 @@ use insta_cmd::assert_cmd_snapshot;
 
 use crate::CliTest;
 
-/// ty ignores `type: ignore` comments when setting `respect-type-ignore-comments=false`
 #[test]
 fn respect_type_ignore_comments_is_turned_off() -> anyhow::Result<()> {
     let case = CliTest::with_file(
@@ -39,7 +38,6 @@ fn respect_type_ignore_comments_is_turned_off() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Basic override functionality: override analysis options for a specific file
 #[test]
 fn overrides_basic() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -88,7 +86,6 @@ fn overrides_basic() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Multiple overrides: later overrides take precedence
 #[test]
 fn overrides_precedence() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -143,7 +140,6 @@ fn overrides_precedence() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Override without analysis options inherit the global analysis options
 #[test]
 fn overrides_inherit_global() -> anyhow::Result<()> {
     let case = CliTest::with_files([

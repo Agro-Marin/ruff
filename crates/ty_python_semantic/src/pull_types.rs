@@ -1,8 +1,3 @@
-//! A utility visitor for testing, which attempts to "pull a type" for ever sub-node in a given AST.
-//!
-//! This is used in the "corpus" and (indirectly) the "mdtest" integration tests for this crate.
-//! (Mdtest uses the `pull_types` function via the `ty_test` crate.)
-
 use crate::{Db, HasType, SemanticModel};
 use ruff_db::parsed::parsed_module;
 use ruff_python_ast::{

@@ -13,10 +13,6 @@ use crate::module::Module;
 use crate::settings::SearchPathSettings;
 use crate::strategy::FallibleStrategy;
 
-/// A test case for the module resolver.
-///
-/// You generally shouldn't construct instances of this struct directly;
-/// instead, use the [`TestCaseBuilder`].
 pub(crate) struct TestCase<T> {
     pub(crate) db: TestDb,
     pub(crate) src: SystemPathBuf,
@@ -25,17 +21,12 @@ pub(crate) struct TestCase<T> {
     pub(crate) python_version: PythonVersion,
 }
 
-/// A `(file_name, file_contents)` tuple
 pub(crate) type FileSpec = (&'static str, &'static str);
 
-/// Specification for a typeshed mock to be created as part of a test
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct MockedTypeshed {
-    /// The stdlib files to be created in the typeshed mock
     pub(crate) stdlib_files: &'static [FileSpec],
 
-    /// The contents of the `stdlib/VERSIONS` file
-    /// to be created in the typeshed mock
     pub(crate) versions: &'static str,
 }
 
@@ -45,63 +36,63 @@ pub(crate) struct VendoredTypeshed;
 #[derive(Debug)]
 pub(crate) struct UnspecifiedTypeshed;
 
-/// A builder for a module-resolver test case.
-///
-/// The builder takes care of creating a [`TestDb`]
-/// instance, applying the module resolver settings,
-/// and creating mock directories for the stdlib, `site-packages`,
-/// first-party code, etc.
-///
-/// For simple tests that do not involve typeshed,
-/// test cases can be created as follows:
-///
-/// ```rs
-/// let test_case = TestCaseBuilder::new()
-///     .with_src_files(...)
-///     .build();
-///
-/// let test_case2 = TestCaseBuilder::new()
-///     .with_site_packages_files(...)
-///     .build();
-/// ```
-///
-/// Any tests can specify the target Python version that should be used
-/// in the module resolver settings:
-///
-/// ```rs
-/// let test_case = TestCaseBuilder::new()
-///     .with_src_files(...)
-///     .with_python_version(...)
-///     .build();
-/// ```
-///
-/// For tests checking that standard-library module resolution is working
-/// correctly, you should usually create a [`MockedTypeshed`] instance
-/// and pass it to the [`TestCaseBuilder::with_mocked_typeshed`] method.
-/// If you need to check something that involves the vendored typeshed stubs
-/// we include as part of the binary, you can instead use the
-/// [`TestCaseBuilder::with_vendored_typeshed`] method.
-/// For either of these, you should almost always try to be explicit
-/// about the Python version you want to be specified in the module-resolver
-/// settings for the test:
-///
-/// ```rs
-/// const TYPESHED = MockedTypeshed { ... };
-///
-/// let test_case = resolver_test_case()
-///     .with_mocked_typeshed(TYPESHED)
-///     .with_python_version(...)
-///     .build();
-///
-/// let test_case2 = resolver_test_case()
-///     .with_vendored_typeshed()
-///     .with_python_version(...)
-///     .build();
-/// ```
-///
-/// If you have not called one of those options, the `stdlib` field
-/// on the [`TestCase`] instance created from `.build()` will be set
-/// to `()`.
+#[doc = " A builder for a module-resolver test case."]
+#[doc = ""]
+#[doc = " The builder takes care of creating a [`TestDb`]"]
+#[doc = " instance, applying the module resolver settings,"]
+#[doc = " and creating mock directories for the stdlib, `site-packages`,"]
+#[doc = " first-party code, etc."]
+#[doc = ""]
+#[doc = " For simple tests that do not involve typeshed,"]
+#[doc = " test cases can be created as follows:"]
+#[doc = ""]
+#[doc = " ```rs"]
+#[doc = " let test_case = TestCaseBuilder::new()"]
+#[doc = "     .with_src_files(...)"]
+#[doc = "     .build();"]
+#[doc = ""]
+#[doc = " let test_case2 = TestCaseBuilder::new()"]
+#[doc = "     .with_site_packages_files(...)"]
+#[doc = "     .build();"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Any tests can specify the target Python version that should be used"]
+#[doc = " in the module resolver settings:"]
+#[doc = ""]
+#[doc = " ```rs"]
+#[doc = " let test_case = TestCaseBuilder::new()"]
+#[doc = "     .with_src_files(...)"]
+#[doc = "     .with_python_version(...)"]
+#[doc = "     .build();"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " For tests checking that standard-library module resolution is working"]
+#[doc = " correctly, you should usually create a [`MockedTypeshed`] instance"]
+#[doc = " and pass it to the [`TestCaseBuilder::with_mocked_typeshed`] method."]
+#[doc = " If you need to check something that involves the vendored typeshed stubs"]
+#[doc = " we include as part of the binary, you can instead use the"]
+#[doc = " [`TestCaseBuilder::with_vendored_typeshed`] method."]
+#[doc = " For either of these, you should almost always try to be explicit"]
+#[doc = " about the Python version you want to be specified in the module-resolver"]
+#[doc = " settings for the test:"]
+#[doc = ""]
+#[doc = " ```rs"]
+#[doc = " const TYPESHED = MockedTypeshed { ... };"]
+#[doc = ""]
+#[doc = " let test_case = resolver_test_case()"]
+#[doc = "     .with_mocked_typeshed(TYPESHED)"]
+#[doc = "     .with_python_version(...)"]
+#[doc = "     .build();"]
+#[doc = ""]
+#[doc = " let test_case2 = resolver_test_case()"]
+#[doc = "     .with_vendored_typeshed()"]
+#[doc = "     .with_python_version(...)"]
+#[doc = "     .build();"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " If you have not called one of those options, the `stdlib` field"]
+#[doc = " on the [`TestCase`] instance created from `.build()` will be set"]
+#[doc = " to `()`."]
 pub(crate) struct TestCaseBuilder<T> {
     typeshed_option: T,
     python_version: PythonVersion,
@@ -123,19 +114,16 @@ impl<T> TestCaseBuilder<T> {
         }
     }
 
-    /// Specify files to be created in the `src` mock directory
     pub(crate) fn with_src_files(mut self, files: &[FileSpec]) -> Self {
         self.first_party_files.extend(files.iter().copied());
         self
     }
 
-    /// Specify files to be created in the `site-packages` mock directory
     pub(crate) fn with_site_packages_files(mut self, files: &[FileSpec]) -> Self {
         self.site_packages_files.extend(files.iter().copied());
         self
     }
 
-    /// Configure an extra module-search path and create files relative to that directory.
     pub(crate) fn with_extra_path(
         mut self,
         path: impl AsRef<SystemPath>,
@@ -146,13 +134,11 @@ impl<T> TestCaseBuilder<T> {
         self
     }
 
-    /// Specify the Python version the module resolver should assume
     pub(crate) fn with_python_version(mut self, python_version: PythonVersion) -> Self {
         self.python_version = python_version;
         self
     }
 
-    /// Add a "library" root to this test case.
     pub(crate) fn with_library_root(mut self, root: impl AsRef<SystemPath>) -> Self {
         self.roots.push(root.as_ref().to_path_buf());
         self
@@ -187,12 +173,10 @@ impl TestCaseBuilder<UnspecifiedTypeshed> {
         }
     }
 
-    /// Use the vendored stdlib stubs included in the Ruff binary for this test case
     pub(crate) fn with_vendored_typeshed(self) -> TestCaseBuilder<VendoredTypeshed> {
         self.with_typeshed(VendoredTypeshed)
     }
 
-    /// Use a mock typeshed directory for this test case
     pub(crate) fn with_mocked_typeshed(
         self,
         typeshed: MockedTypeshed,
@@ -339,7 +323,6 @@ impl TestCaseBuilder<VendoredTypeshed> {
     }
 }
 
-/// Formats a resolved module with normalized path separators for test snapshots.
 pub(crate) struct ModuleDebugSnapshot<'db> {
     pub(crate) db: &'db dyn Db,
     pub(crate) module: Module<'db>,

@@ -8,32 +8,32 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for cases where files are opened (e.g., using the builtin `open()` function)
-/// without using a context manager.
-///
-/// ## Why is this bad?
-/// If a file is opened without a context manager, it is not guaranteed that
-/// the file will be closed (e.g., if an exception is raised), which can cause
-/// resource leaks. The rule detects a wide array of IO calls where context managers
-/// could be used, such as `open`, `pathlib.Path(...).open()`, `tempfile.TemporaryFile()`
-/// or`tarfile.TarFile(...).gzopen()`.
-///
-/// ## Example
-/// ```python
-/// file = open("foo.txt")
-/// ...
-/// file.close()
-/// ```
-///
-/// Use instead:
-/// ```python
-/// with open("foo.txt") as file:
-///     ...
-/// ```
-///
-/// ## References
-/// - [Python documentation: `open`](https://docs.python.org/3/library/functions.html#open)
+#[doc = r#"## What it does
+Checks for cases where files are opened (e.g., using the builtin `open()` function)
+without using a context manager.
+
+## Why is this bad?
+If a file is opened without a context manager, it is not guaranteed that
+the file will be closed (e.g., if an exception is raised), which can cause
+resource leaks. The rule detects a wide array of IO calls where context managers
+could be used, such as `open`, `pathlib.Path(...).open()`, `tempfile.TemporaryFile()`
+or`tarfile.TarFile(...).gzopen()`.
+
+## Example
+```python
+file = open("foo.txt")
+...
+file.close()
+```
+
+Use instead:
+```python
+with open("foo.txt") as file:
+    ...
+```
+
+## References
+- [Python documentation: `open`](https://docs.python.org/3/library/functions.html#open)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.219", category = Category::Suspicious)]
 pub(crate) struct OpenFileWithContextHandler;
@@ -45,8 +45,6 @@ impl Violation for OpenFileWithContextHandler {
     }
 }
 
-/// Return `true` if the current expression is nested in an `await
-/// exit_stack.enter_async_context` call.
 fn match_async_exit_stack(semantic: &SemanticModel) -> bool {
     let Some(expr) = semantic.current_expression_grandparent() else {
         return false;
@@ -82,8 +80,6 @@ fn match_async_exit_stack(semantic: &SemanticModel) -> bool {
     false
 }
 
-/// Return `true` if the current expression is nested in an
-/// `exit_stack.enter_context` call.
 fn match_exit_stack(semantic: &SemanticModel) -> bool {
     let Some(expr) = semantic.current_expression_parent() else {
         return false;
@@ -111,9 +107,6 @@ fn match_exit_stack(semantic: &SemanticModel) -> bool {
     false
 }
 
-/// Return `true` if the current expression is nested in a call to one of the
-/// unittest context manager methods: `cls.enterClassContext()`,
-/// `self.enterContext()`, or `self.enterAsyncContext()`.
 fn match_unittest_context_methods(semantic: &SemanticModel) -> bool {
     let Some(expr) = semantic.current_expression_parent() else {
         return false;
@@ -133,8 +126,6 @@ fn match_unittest_context_methods(semantic: &SemanticModel) -> bool {
     )
 }
 
-/// Return `true` if the expression is a call to `open()`,
-/// or a call to some other standard-library function that opens a file.
 fn is_open_call(semantic: &SemanticModel, call: &ast::ExprCall) -> bool {
     let func = &*call.func;
 
@@ -188,7 +179,6 @@ fn is_open_call(semantic: &SemanticModel, call: &ast::ExprCall) -> bool {
     )
 }
 
-/// Return `true` if the current expression is immediately followed by a `.close()` call.
 fn is_immediately_closed(semantic: &SemanticModel) -> bool {
     let Some(expr) = semantic.current_expression_grandparent() else {
         return false;
@@ -212,7 +202,6 @@ fn is_immediately_closed(semantic: &SemanticModel) -> bool {
     attr.as_str() == "close"
 }
 
-/// SIM115
 pub(crate) fn open_file_with_context_handler(checker: &Checker, call: &ast::ExprCall) {
     let semantic = checker.semantic();
 

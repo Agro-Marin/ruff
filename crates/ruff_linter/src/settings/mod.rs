@@ -1,7 +1,3 @@
-//! Effective program settings, taking into account pyproject.toml and
-//! command-line options. Structure is optimized for internal usage, as opposed
-//! to external visibility or parsing.
-
 use regex::Regex;
 use rustc_hash::FxHashSet;
 use std::fmt::{Display, Formatter};
@@ -36,71 +32,71 @@ pub mod flags;
 pub mod rule_table;
 pub mod types;
 
-/// `display_settings!` is a macro that can display and format struct fields in a readable,
-/// namespaced format. It's particularly useful at generating `Display` implementations
-/// for types used in settings.
-///
-/// # Example
-/// ```
-/// use std::fmt;
-/// use ruff_linter::display_settings;
-/// #[derive(Default)]
-/// struct Settings {
-///     option_a: bool,
-///     sub_settings: SubSettings,
-///     option_b: String,
-/// }
-///
-/// struct SubSettings {
-///     name: String
-/// }
-///
-/// impl Default for SubSettings {
-///     fn default() -> Self {
-///         Self { name: "Default Name".into() }
-///     }
-///
-/// }
-///
-/// impl fmt::Display for SubSettings {
-///     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-///         display_settings! {
-///             formatter = f,
-///             namespace = "sub_settings",
-///             fields = [
-///                 self.name | quoted
-///             ]
-///         }
-///         Ok(())
-///     }
-///
-/// }
-///
-/// impl fmt::Display for Settings {
-///     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-///         display_settings! {
-///             formatter = f,
-///             fields = [
-///                 self.option_a,
-///                 self.sub_settings | nested,
-///                 self.option_b | quoted,
-///             ]
-///         }
-///         Ok(())
-///     }
-///
-/// }
-///
-/// const EXPECTED_OUTPUT: &str = r#"option_a = false
-/// sub_settings.name = "Default Name"
-/// option_b = ""
-/// "#;
-///
-/// fn main() {
-///     let settings = Settings::default();
-///     assert_eq!(format!("{settings}"), EXPECTED_OUTPUT);
-/// }
-/// ```
+#[doc = " `display_settings!` is a macro that can display and format struct fields in a readable,"]
+#[doc = " namespaced format. It's particularly useful at generating `Display` implementations"]
+#[doc = " for types used in settings."]
+#[doc = ""]
+#[doc = " # Example"]
+#[doc = " ```"]
+#[doc = " use std::fmt;"]
+#[doc = " use ruff_linter::display_settings;"]
+#[doc = " #[derive(Default)]"]
+#[doc = " struct Settings {"]
+#[doc = "     option_a: bool,"]
+#[doc = "     sub_settings: SubSettings,"]
+#[doc = "     option_b: String,"]
+#[doc = " }"]
+#[doc = ""]
+#[doc = " struct SubSettings {"]
+#[doc = "     name: String"]
+#[doc = " }"]
+#[doc = ""]
+#[doc = " impl Default for SubSettings {"]
+#[doc = "     fn default() -> Self {"]
+#[doc = "         Self { name: \"Default Name\".into() }"]
+#[doc = "     }"]
+#[doc = ""]
+#[doc = " }"]
+#[doc = ""]
+#[doc = " impl fmt::Display for SubSettings {"]
+#[doc = "     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {"]
+#[doc = "         display_settings! {"]
+#[doc = "             formatter = f,"]
+#[doc = "             namespace = \"sub_settings\","]
+#[doc = "             fields = ["]
+#[doc = "                 self.name | quoted"]
+#[doc = "             ]"]
+#[doc = "         }"]
+#[doc = "         Ok(())"]
+#[doc = "     }"]
+#[doc = ""]
+#[doc = " }"]
+#[doc = ""]
+#[doc = " impl fmt::Display for Settings {"]
+#[doc = "     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {"]
+#[doc = "         display_settings! {"]
+#[doc = "             formatter = f,"]
+#[doc = "             fields = ["]
+#[doc = "                 self.option_a,"]
+#[doc = "                 self.sub_settings | nested,"]
+#[doc = "                 self.option_b | quoted,"]
+#[doc = "             ]"]
+#[doc = "         }"]
+#[doc = "         Ok(())"]
+#[doc = "     }"]
+#[doc = ""]
+#[doc = " }"]
+#[doc = ""]
+#[doc = " const EXPECTED_OUTPUT: &str = r#\"option_a = false"]
+#[doc = " sub_settings.name = \"Default Name\""]
+#[doc = " option_b = \"\""]
+#[doc = " \"#;"]
+#[doc = ""]
+#[doc = " fn main() {"]
+#[doc = "     let settings = Settings::default();"]
+#[doc = "     assert_eq!(format!(\"{settings}\"), EXPECTED_OUTPUT);"]
+#[doc = " }"]
+#[doc = " ```"]
 #[macro_export]
 macro_rules! display_settings {
     (formatter = $fmt:ident, namespace = $namespace:literal, fields = [$($settings:ident.$field:ident $(| $modifier:tt)?),* $(,)?]) => {
@@ -219,20 +215,7 @@ pub struct LinterSettings {
     pub per_file_ignores: CompiledPerFileIgnoreList,
     pub fix_safety: FixSafetyTable,
 
-    /// The non-path-resolved Python version specified by the `target-version` input option.
-    ///
-    /// If you have a `Checker` available, see its `target_version` method instead.
-    ///
-    /// Otherwise, see [`LinterSettings::resolve_target_version`] for a way to obtain the Python
-    /// version for a given file, while respecting the overrides in `per_file_target_version`.
     pub unresolved_target_version: TargetVersion,
-    /// Path-specific overrides to `unresolved_target_version`.
-    ///
-    /// If you have a `Checker` available, see its `target_version` method instead.
-    ///
-    /// Otherwise, see [`LinterSettings::resolve_target_version`] for a way to check a given
-    /// [`Path`] against these patterns, while falling back to `unresolved_target_version` if none
-    /// of them match.
     pub per_file_target_version: CompiledPerFileTargetVersionList,
     pub preview: PreviewMode,
     pub explicit_preview_rules: bool,
@@ -867,11 +850,6 @@ impl LinterSettings {
         self
     }
 
-    /// Resolve the [`TargetVersion`] to use for linting.
-    ///
-    /// This method respects the per-file version overrides in
-    /// [`LinterSettings::per_file_target_version`] and falls back on
-    /// [`LinterSettings::unresolved_target_version`] if none of the override patterns match.
     pub fn resolve_target_version(&self, path: &Path) -> TargetVersion {
         self.per_file_target_version
             .is_match(path)
@@ -885,30 +863,14 @@ impl Default for LinterSettings {
     }
 }
 
-/// A thin wrapper around `Option<PythonVersion>` to clarify the reason for different `unwrap`
-/// calls in various places.
-///
-/// For example, we want to default to `PythonVersion::latest()` for parsing and detecting semantic
-/// syntax errors because this will minimize version-related diagnostics when the Python version is
-/// unset. In contrast, we want to default to `PythonVersion::default()` for lint rules. These
-/// correspond to the [`TargetVersion::parser_version`] and [`TargetVersion::linter_version`]
-/// methods, respectively.
 #[derive(Debug, Clone, Copy, CacheKey, PartialEq, Eq)]
 pub struct TargetVersion(pub Option<PythonVersion>);
 
 impl TargetVersion {
-    /// Return the [`PythonVersion`] to use for parsing.
-    ///
-    /// This will be either the Python version specified by the user or the latest supported
-    /// version if unset.
     pub fn parser_version(&self) -> PythonVersion {
         self.0.unwrap_or_else(PythonVersion::latest)
     }
 
-    /// Return the [`PythonVersion`] to use for version-dependent lint rules.
-    ///
-    /// This will either be the Python version specified by the user or the default Python version
-    /// if unset.
     pub fn linter_version(&self) -> PythonVersion {
         self.0.unwrap_or_default()
     }

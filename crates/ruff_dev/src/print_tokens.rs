@@ -1,5 +1,3 @@
-//! Print the token stream for a given Python file.
-
 use std::path::PathBuf;
 
 use anyhow::Result;
@@ -10,7 +8,7 @@ use ruff_python_ast::{PySourceType, PythonVersion, SourceType};
 
 #[derive(clap::Args)]
 pub(crate) struct Args {
-    /// Python file for which to generate the AST.
+    #[doc = " Python file for which to generate the AST."]
     #[arg(required = true)]
     file: PathBuf,
 }

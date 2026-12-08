@@ -47,7 +47,6 @@ const KEYWORDS: &[(&[u8], TokenKind)] = &[
     (b"yield", TokenKind::Yield),
 ];
 
-/// Packs a keyword in little-endian order at the high end of a word.
 pub(super) const fn pack(keyword: &[u8]) -> u64 {
     assert!(
         keyword.len() >= 2 && keyword.len() <= 8,
@@ -71,14 +70,10 @@ pub(super) const fn pack(keyword: &[u8]) -> u64 {
     word
 }
 
-/// Uses the high six bits of the product to select one of 64 slots.
 pub(super) const fn slot(word: u64, multiplier: u64) -> usize {
     (word.wrapping_mul(multiplier) >> 58) as usize
 }
 
-/// An `n`-byte keyword ends in `8 - n` zero bytes once packed, so its slot
-/// depends only on the low `n` bytes of the multiplier. Choose those bytes
-/// from low to high. Each new byte leaves all shorter keywords in their slots.
 const fn find_multiplier() -> u64 {
     assert!(
         KEYWORDS.len() <= 64,
@@ -125,7 +120,6 @@ const fn find_multiplier() -> u64 {
     panic!("no multiplier found for the 64-slot keyword table");
 }
 
-/// Tries to place every keyword of this length alongside the shorter keywords.
 const fn place_keywords(mut words: &[u64], multiplier: u64, mut occupied: u64) -> Option<u64> {
     while let Some((&word, rest)) = words.split_first()
         && word != 0

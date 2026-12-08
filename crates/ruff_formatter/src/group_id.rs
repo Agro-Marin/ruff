@@ -25,9 +25,6 @@ impl std::fmt::Debug for DebugGroupId {
     }
 }
 
-/// Unique identification for a group.
-///
-/// See [`crate::Formatter::group_id`] on how to get a unique id.
 #[repr(transparent)]
 #[derive(Clone, Copy, Eq, PartialEq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -36,7 +33,6 @@ pub struct ReleaseGroupId {
 }
 
 impl ReleaseGroupId {
-    /// Creates a new unique group id with the given debug name (only stored in debug builds)
     #[allow(unused)]
     fn new(value: NonZeroU32, _: &'static str) -> Self {
         Self { value }
@@ -60,13 +56,11 @@ pub type GroupId = ReleaseGroupId;
 #[cfg(debug_assertions)]
 pub type GroupId = DebugGroupId;
 
-/// Builder to construct unique group ids that are unique if created with the same builder.
 pub(super) struct UniqueGroupIdBuilder {
     next_id: AtomicU32,
 }
 
 impl UniqueGroupIdBuilder {
-    /// Creates a new unique group id with the given debug name.
     pub(crate) fn group_id(&self, debug_name: &'static str) -> GroupId {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let id = NonZeroU32::new(id).unwrap_or_else(|| panic!("Group ID counter overflowed"));

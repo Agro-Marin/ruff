@@ -5,13 +5,10 @@ use ruff_python_trivia::Cursor;
 use ruff_source_file::LineRanges;
 use ruff_text_size::{Ranged, TextRange, TextSlice};
 
-/// A shebang directive (e.g., `#!/usr/bin/env python3`).
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct ShebangDirective<'a>(&'a str);
 
 impl<'a> ShebangDirective<'a> {
-    /// Parse a shebang directive from a line, or return `None` if the line does not contain a
-    /// shebang directive.
     pub(crate) fn try_extract(line: &'a str) -> Option<Self> {
         let mut cursor = Cursor::new(line);
 
@@ -34,7 +31,6 @@ impl Deref for ShebangDirective<'_> {
     }
 }
 
-/// Return the range of a shebang at the start of a file, including its line ending.
 pub(crate) fn leading_shebang_range(source: &str, tokens: &Tokens) -> Option<TextRange> {
     let first_token = tokens.first()?;
     if first_token.kind() != TokenKind::Comment

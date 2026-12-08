@@ -7,18 +7,18 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for functions or methods with too many nested blocks.
-///
-/// By default, this rule allows up to five nested blocks.
-/// This can be configured using the [`lint.pylint.max-nested-blocks`] option.
-///
-/// ## Why is this bad?
-/// Functions or methods with too many nested blocks are harder to understand
-/// and maintain.
-///
-/// ## Options
-/// - `lint.pylint.max-nested-blocks`
+#[doc = r#"## What it does
+Checks for functions or methods with too many nested blocks.
+
+By default, this rule allows up to five nested blocks.
+This can be configured using the [`lint.pylint.max-nested-blocks`] option.
+
+## Why is this bad?
+Functions or methods with too many nested blocks are harder to understand
+and maintain.
+
+## Options
+- `lint.pylint.max-nested-blocks`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.1.15", category = Category::Pedantic)]
 pub(crate) struct TooManyNestedBlocks {
@@ -37,7 +37,6 @@ impl Violation for TooManyNestedBlocks {
     }
 }
 
-/// PLR1702
 pub(crate) fn too_many_nested_blocks(checker: &Checker, stmt: &Stmt) {
     if !checker.semantic().current_scope().kind.is_function() {
         return;
@@ -79,7 +78,6 @@ pub(crate) fn too_many_nested_blocks(checker: &Checker, stmt: &Stmt) {
     );
 }
 
-/// Returns `true` if the given statement is a nested block.
 fn is_nested_block(stmt: &Stmt) -> bool {
     matches!(
         stmt,
@@ -87,7 +85,6 @@ fn is_nested_block(stmt: &Stmt) -> bool {
     )
 }
 
-/// Returns `true` if the given statement is a leaf node.
 fn has_nested_block(stmt: &Stmt) -> bool {
     match stmt {
         Stmt::If(ast::StmtIf {

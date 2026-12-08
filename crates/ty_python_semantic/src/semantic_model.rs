@@ -35,22 +35,9 @@ use ty_python_core::semantic_index;
 use ty_python_core::symbol::Symbol;
 use ty_python_core::{Program, ProgramFile};
 
-/// The primary interface the LSP should use for querying semantic information about a [`File`].
-///
-/// Although you can in principle freely construct this type given a `db` and `file`, you should
-/// try to construct this at the start of your analysis and thread the same instance through
-/// the full analysis.
-///
-/// The primary reason for this is that it manages traversing into the sub-ASTs of string
-/// annotations (see [`Self::enter_string_annotation`]). When you do this you will be handling
-/// AST nodes that don't belong to the file's AST (or *any* file's AST). These kinds of nodes
-/// will result in panics and confusing results if handed to the wrong subsystem. `SemanticModel`
-/// methods will automatically handle using the string literal's AST node when necessary.
 pub struct SemanticModel<'db> {
     db: &'db dyn Db,
     file: ProgramFile<'db>,
-    /// If `Some` then this `SemanticModel` is for analyzing the sub-AST of a string annotation.
-    /// This expression will be used as a witness to the scope/location we're analyzing.
     in_string_annotation_expr: Option<Box<Expr>>,
 }
 
@@ -95,15 +82,6 @@ impl<'db> SemanticModel<'db> {
         line_index(self.db, self.file())
     }
 
-    /// Returns whether `name` refers to a standard builtin in the scope containing `node`.
-    ///
-    /// This method uses a simplified implementation of name resolution: any binding or declaration
-    /// in a visible scope shadows the builtin, even if it does not reach `node`. As a result, it
-    /// can return `false` when the builtin is actually available. That is acceptable when deciding
-    /// whether to offer an autofix: we can safely omit the fix in edge cases where resolving the
-    /// name precisely would require more complex analysis.
-    ///
-    /// Definitions in a project-level `__builtins__.pyi` also shadow standard builtins.
     pub(crate) fn definitely_has_builtin_binding(
         &self,
         name: &str,
@@ -128,11 +106,6 @@ impl<'db> SemanticModel<'db> {
             .is_some_and(|scope| Some(scope) == builtins_module_scope(self.db, &env))
     }
 
-    /// Returns a map from symbol name to that symbol's
-    /// type and definition site (if available).
-    ///
-    /// The symbols are the symbols in scope at the given
-    /// AST node.
     pub(crate) fn members_in_scope_at(
         &self,
         node: ast::AnyNodeRef<'_>,
@@ -165,13 +138,11 @@ impl<'db> SemanticModel<'db> {
         members
     }
 
-    /// Resolve the given import made in this file to a Type
     pub fn resolve_module_type(&self, module: Option<&str>, level: u32) -> Option<Type<'db>> {
         let module = self.resolve_module(module, level)?;
         Some(Type::module_literal(self.db, self.program_file(), module))
     }
 
-    /// Resolve the given import made in this file to a Module
     pub fn resolve_module(&self, module: Option<&str>, level: u32) -> Option<Module<'db>> {
         let importing_file = ImportingFile::File(
             self.file(),
@@ -182,7 +153,6 @@ impl<'db> SemanticModel<'db> {
         resolve_module(self.db, importing_file, &module_name)
     }
 
-    /// Returns completions for symbols available in a `import <CURSOR>` context.
     pub fn import_completions(&self) -> Vec<Completion<'db>> {
         let resolver_environment = self.program_environment().resolver_environment(self.db);
         list_modules(self.db, resolver_environment)
@@ -201,7 +171,6 @@ impl<'db> SemanticModel<'db> {
             .collect()
     }
 
-    /// Returns completions for symbols available in a `from module import <CURSOR>` context.
     pub fn from_import_completions(&self, import: &ast::StmtImportFrom) -> Vec<Completion<'db>> {
         let module_name = match ModuleName::from_import_statement(
             self.db,
@@ -224,7 +193,6 @@ impl<'db> SemanticModel<'db> {
         self.module_completions(&module_name)
     }
 
-    /// Returns submodule-only completions for the given module.
     pub fn import_submodule_completions_for_name(
         &self,
         module_name: &ModuleName,
@@ -243,8 +211,6 @@ impl<'db> SemanticModel<'db> {
         self.submodule_completions(&module)
     }
 
-    /// Returns completions for symbols available in the given module as if
-    /// it were imported by this model's `File`.
     fn module_completions(&self, module_name: &ModuleName) -> Vec<Completion<'db>> {
         let db = self.db;
         let Some(module) = resolve_module(
@@ -278,7 +244,6 @@ impl<'db> SemanticModel<'db> {
         completions
     }
 
-    /// Returns completions for submodules of the given module.
     fn submodule_completions(&self, module: &Module<'db>) -> Vec<Completion<'db>> {
         let builtin = module.is_known(self.db, KnownModule::Builtins);
 
@@ -296,7 +261,6 @@ impl<'db> SemanticModel<'db> {
         completions
     }
 
-    /// Returns completions for symbols available in a `object.<CURSOR>` context.
     pub fn attribute_completions(&self, node: &ast::ExprAttribute) -> Vec<Completion<'db>> {
         let db = self.db;
         let Some(ty) = node.value.inferred_type(self) else {
@@ -314,11 +278,6 @@ impl<'db> SemanticModel<'db> {
             .collect()
     }
 
-    /// Returns completions for symbols available in the scope containing the
-    /// given expression.
-    ///
-    /// If a scope could not be determined, then completions for the global
-    /// scope of this model's `File` are returned.
     pub fn scoped_completions(&self, node: ast::AnyNodeRef<'_>) -> Vec<Completion<'db>> {
         let db = self.db;
         let program_file = self.program_file();
@@ -377,8 +336,6 @@ impl<'db> SemanticModel<'db> {
         completions
     }
 
-    /// Returns `true` if the given class definition's name was previously
-    /// bound in the same scope (i.e., the class definition is a re-assignment).
     pub fn is_class_name_reassigned(&self, class_def: &ast::StmtClassDef) -> bool {
         let index = semantic_index(self.db, self.program_file());
         let definition = index.expect_single_definition(class_def);
@@ -388,7 +345,6 @@ impl<'db> SemanticModel<'db> {
         place.as_symbol().is_some_and(Symbol::is_reassigned)
     }
 
-    /// Returns the scope in which `node` is defined (handles string annotations).
     pub fn scope(&self, node: ast::AnyNodeRef<'_>) -> Option<FileScopeId> {
         let index = semantic_index(self.db, self.program_file());
         match self.node_in_ast(node) {
@@ -431,10 +387,6 @@ impl<'db> SemanticModel<'db> {
         }
     }
 
-    /// Returns the scopes enclosing `node`, starting with the scope containing
-    /// the node itself.
-    ///
-    /// Like [`Self::scope`], this handles nodes inside string annotations.
     pub fn ancestor_scopes(
         &self,
         node: ast::AnyNodeRef<'_>,
@@ -445,13 +397,6 @@ impl<'db> SemanticModel<'db> {
             .flat_map(move |scope| index.ancestor_scopes(scope))
     }
 
-    /// Returns the definitions that may supply the value read by this use of a name.
-    ///
-    /// An unbound name and a name supplied by a builtin can both have an empty list of
-    /// definitions. [`DefinitionResolution::identifies_all_bindings()`] distinguishes these cases.
-    ///
-    /// Returns `None` if the scope is unavailable, the name is a plain assignment or deletion
-    /// target, or inference skipped the name inside a string annotation.
     pub fn reaching_definitions(&self, name: &ast::ExprName) -> Option<DefinitionResolution<'db>> {
         if name.ctx.is_del() {
             return None;
@@ -485,9 +430,6 @@ impl<'db> SemanticModel<'db> {
         Some(DefinitionResolution::from_resolver(self.db, resolver))
     }
 
-    /// Returns the definitions that may supply a module global at the end of its scope.
-    ///
-    /// Returns `None` if the module has no file or the name has no symbol-table entry.
     pub fn definitions_for_module_global(
         &self,
         module: Module<'db>,
@@ -497,14 +439,6 @@ impl<'db> SemanticModel<'db> {
         definitions_for_module_global(self.db(), file, name)
     }
 
-    /// Returns the first local definition created by `covering_node`, if any.
-    ///
-    /// A local definition is a user-visible definition associated with `covering_node` itself, or
-    /// one of its ancestors, whose focus range covers the queried node. This returns only the first
-    /// match because one syntax node can represent multiple semantic definitions, for example
-    /// `from module import *`. This helper is intended for classifying the local occurrence, such as
-    /// deciding whether it is a binding or declaration, not for enumerating every symbol introduced
-    /// by the syntax.
     pub fn first_local_definition(
         &self,
         covering_node: &CoveringNode<'_>,
@@ -533,10 +467,6 @@ impl<'db> SemanticModel<'db> {
         None
     }
 
-    /// Get a "safe" [`ast::AnyNodeRef`] to use for referring to the given (sub-)AST node.
-    ///
-    /// If we're analyzing a string annotation, it will return the string literal's node.
-    /// Otherwise it will return the input.
     fn node_in_ast<'a>(&'a self, node: ast::AnyNodeRef<'a>) -> ast::AnyNodeRef<'a> {
         if let Some(string_annotation) = &self.in_string_annotation_expr {
             (&**string_annotation).into()
@@ -545,10 +475,6 @@ impl<'db> SemanticModel<'db> {
         }
     }
 
-    /// Get a "safe" [`Expr`] to use for referring to the given (sub-)expression.
-    ///
-    /// If we're analyzing a string annotation, it will return the string literal's expression.
-    /// Otherwise it will return the input.
     fn expr_in_ast<'a>(&'a self, expr: &'a Expr) -> &'a Expr {
         if let Some(string_annotation) = &self.in_string_annotation_expr {
             string_annotation
@@ -557,10 +483,6 @@ impl<'db> SemanticModel<'db> {
         }
     }
 
-    /// Get a "safe" [`ExprRef`] to use for referring to the given (sub-)expression.
-    ///
-    /// If we're analyzing a string annotation, it will return the string literal's expression.
-    /// Otherwise it will return the input.
     fn expr_ref_in_ast<'a>(&'a self, expr: ExprRef<'a>) -> ExprRef<'a> {
         if let Some(string_annotation) = &self.in_string_annotation_expr {
             ExprRef::from(string_annotation)
@@ -569,11 +491,6 @@ impl<'db> SemanticModel<'db> {
         }
     }
 
-    /// Given a string expression, determine if it's a string annotation, and if it is,
-    /// yield the parsed sub-AST and a sub-model that knows it's analyzing a sub-AST.
-    ///
-    /// Analysis of the sub-AST should only be done with the sub-model, or else things
-    /// may return nonsense results or even panic!
     pub fn enter_string_annotation(
         &self,
         string_expr: &ExprStringLiteral,
@@ -600,7 +517,6 @@ impl<'db> SemanticModel<'db> {
         Some((ast, model))
     }
 
-    /// Returns whether `annotation` declares a PEP 613 type alias.
     pub fn is_type_alias_annotation(&self, annotation: &Expr) -> bool {
         matches!(
             annotation.inferred_type(self),
@@ -608,7 +524,6 @@ impl<'db> SemanticModel<'db> {
         )
     }
 
-    /// Returns whether `definition` defines a PEP 613 or PEP 695 type alias.
     pub fn is_type_alias_definition(&self, definition: Definition<'db>) -> bool {
         match definition.kind(self.db) {
             DefinitionKind::TypeAlias(_) => true,
@@ -621,8 +536,6 @@ impl<'db> SemanticModel<'db> {
         }
     }
 
-    /// Returns the type qualifiers (e.g. `Final`, `ClassVar`) for a given expression,
-    /// if the expression refers to a name or attribute with declared qualifiers.
     pub fn type_qualifiers(&self, expr: ExprRef<'_>) -> TypeQualifiers {
         let db = self.db;
         match expr {
@@ -663,11 +576,6 @@ impl<'db> SemanticModel<'db> {
         }
     }
 
-    /// Returns completion candidates from a string's expected type and dictionary initializer.
-    ///
-    /// If provided, `subscript` must have `string_expr` as its complete slice.
-    /// Initializer keys are suggestions, not a guarantee that a mutable dictionary still contains
-    /// them or that it contains no other keys.
     pub fn expected_string_literal_completions(
         &self,
         string_expr: &ast::ExprStringLiteral,
@@ -747,12 +655,6 @@ impl<'db> SemanticModel<'db> {
         candidates
     }
 
-    /// Appends literal string keys from dictionary initializers that can reach `receiver`.
-    ///
-    /// Follows reaching definitions, aliases, `from` imports, and nested dictionary lookups,
-    /// ignoring unreachable or discarded assignments. The caller's `visited` set breaks
-    /// definition cycles. The caller filters candidates against the expected type, sorts them,
-    /// and removes duplicates.
     fn dictionary_initializer_keys(
         &self,
         receiver: &ast::Expr,
@@ -803,11 +705,6 @@ impl<'db> SemanticModel<'db> {
         }
     }
 
-    /// Returns definitions that may supply `receiver`'s value for dictionary key completion.
-    ///
-    /// Names use [`Self::reaching_definitions()`], including any definitions it finds when
-    /// resolution is incomplete.
-    /// Other tracked places use the bindings recorded at their use site.
     fn definitions_for_dictionary_key_completion(
         &self,
         receiver: &ast::Expr,
@@ -833,9 +730,6 @@ impl<'db> SemanticModel<'db> {
         .to_vec()
     }
 
-    /// Appends the reachable bindings of a `from` import's symbol in its target module.
-    ///
-    /// Follows one import at a time so an overwritten re-export cannot contribute keys.
     fn extend_imported_definitions(
         &self,
         definition: Definition<'db>,
@@ -895,21 +789,12 @@ impl<'db> SemanticModel<'db> {
     }
 }
 
-/// The type and definition of a symbol.
 #[derive(Clone, Debug)]
 pub(crate) struct MemberDefinition<'db> {
     pub(crate) ty: Type<'db>,
     pub(crate) first_reachable_definition: Definition<'db>,
 }
 
-/// A classification of symbol names.
-///
-/// The ordering here is used for sorting completions.
-///
-/// This sorts "normal" names first, then dunder names and finally
-/// single-underscore names. This matches the order of the variants defined for
-/// this enum, which is in turn picked up by the derived trait implementation
-/// for `Ord`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, PartialOrd, Ord)]
 pub enum NameKind {
     Normal,
@@ -929,27 +814,11 @@ impl NameKind {
     }
 }
 
-/// A suggestion for code completion.
 #[derive(Clone, Debug)]
 pub struct Completion<'db> {
-    /// The label shown to the user for this suggestion.
     pub name: CompactString,
-    /// The type of this completion, if available.
-    ///
-    /// Generally speaking, this is always available
-    /// *unless* this was a completion corresponding to
-    /// an unimported symbol. In that case, computing the
-    /// type of all such symbols could be quite expensive.
     pub ty: Option<Type<'db>>,
-    /// Whether this suggestion came from builtins or not.
-    ///
-    /// At time of writing (2025-06-26), this information
-    /// doesn't make it into the LSP response. Instead, we
-    /// use it mainly in tests so that we can write less
-    /// noisy tests.
     pub builtin: bool,
-    /// Whether this symbol is known to exist only for type checking and should
-    /// be ranked below runtime values.
     pub is_type_check_only: bool,
 }
 
@@ -960,26 +829,14 @@ pub struct ExpectedStringLiteralCompletion<'db> {
 }
 
 pub trait HasType {
-    /// Returns the inferred type of `self`.
-    ///
-    /// ## Panics
-    /// May panic if `self` is from another file than `model`.
     fn inferred_type<'db>(&self, model: &SemanticModel<'db>) -> Option<Type<'db>>;
 }
 
 pub trait HasDefinition {
-    /// Returns the definition of `self`.
-    ///
-    /// ## Panics
-    /// May panic if `self` is from another file than `model`.
     fn definition<'db>(&self, model: &SemanticModel<'db>) -> Definition<'db>;
 }
 
 trait HasOptionalDefinition {
-    /// Returns the definition of `self`, if it has one.
-    ///
-    /// ## Panics
-    /// May panic if `self` is from another file than `model`.
     fn optional_definition<'db>(&self, model: &SemanticModel<'db>) -> Option<Definition<'db>>;
 }
 
@@ -1636,7 +1493,6 @@ mod tests {
         IdentifiesAllBindings,
     }
 
-    /// Annotates reads of `name`, including those in parsed string annotations.
     #[track_caller]
     fn render_reaching_definitions(
         source: &str,
@@ -1649,7 +1505,6 @@ mod tests {
         })
     }
 
-    /// Annotates matching names, including those in parsed string annotations.
     #[track_caller]
     fn render_name_resolutions(
         source: &str,

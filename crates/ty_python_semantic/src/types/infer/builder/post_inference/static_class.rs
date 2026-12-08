@@ -60,15 +60,15 @@ use ty_python_core::{
     SemanticIndex, attribute_scopes, definition::DefinitionKind, scope::ScopeId, semantic_index,
 };
 
-/// Rejects slot layouts that fail while Python constructs the runtime class.
-///
-/// ```python
-/// class Example:
-///     __slots__ = ("value",)
-///     value = 1  # This class binding conflicts with the generated slot descriptor.
-/// ```
-///
-/// Stub declarations do not execute and therefore cannot create runtime class-namespace conflicts.
+#[doc = " Rejects slot layouts that fail while Python constructs the runtime class."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " class Example:"]
+#[doc = "     __slots__ = (\"value\",)"]
+#[doc = "     value = 1  # This class binding conflicts with the generated slot descriptor."]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Stub declarations do not execute and therefore cannot create runtime class-namespace conflicts."]
 fn check_class_slots<'db>(
     context: &InferContext<'db, '_>,
     class: StaticClassLiteral<'db>,
@@ -127,20 +127,6 @@ fn check_class_slots<'db>(
     }
 }
 
-/// Iterate over all static class definitions (created using `class` statements) to check that
-/// the definition is semantically valid and will not cause an exception to be raised at runtime.
-/// This needs to be done after most other types in the scope have been inferred, due to the fact
-/// that base classes can be deferred. If it looks like a class definition is invalid in some way,
-/// issue a diagnostic.
-///
-/// Note: Dynamic classes created via `type()` calls are checked separately during type
-/// inference of the call expression.
-///
-/// Among the things we check for in this method are whether Python will be able to determine a
-/// consistent "[method resolution order]" and [metaclass] for each class.
-///
-/// [method resolution order]: https://docs.python.org/3/glossary.html#term-method-resolution-order
-/// [metaclass]: https://docs.python.org/3/reference/datamodel.html#metaclasses
 pub(crate) fn check_static_class_definitions<'db>(
     context: &InferContext<'db, '_>,
     class: StaticClassLiteral<'db>,
@@ -1094,8 +1080,6 @@ pub(crate) fn check_static_class_definitions<'db>(
     class.validate_members(context);
 }
 
-/// All specializations share one class namespace. Check the stored type after the whole class
-/// body is known because a bare `ClassVar` can be declared separately or inherited.
 fn check_inferred_classvars<'db>(
     context: &InferContext<'db, '_>,
     class: StaticClassLiteral<'db>,
@@ -1167,24 +1151,24 @@ fn check_inferred_classvars<'db>(
     }
 }
 
-/// Returns whether the same default-before-required field pair already violates an ancestor's
-/// generated constructor ordering.
-///
-/// ```python
-/// from dataclasses import dataclass
-///
-/// @dataclass
-/// class Base:
-///     optional: int = 1
-///     required: int
-///
-/// @dataclass
-/// class Child(Base):
-///     pass
-/// ```
-///
-/// `Child` inherits the existing error and should not report it again. Comparing declaration
-/// provenance preserves diagnostics when a subclass redeclares either field.
+#[doc = " Returns whether the same default-before-required field pair already violates an ancestor's"]
+#[doc = " generated constructor ordering."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " from dataclasses import dataclass"]
+#[doc = ""]
+#[doc = " @dataclass"]
+#[doc = " class Base:"]
+#[doc = "     optional: int = 1"]
+#[doc = "     required: int"]
+#[doc = ""]
+#[doc = " @dataclass"]
+#[doc = " class Child(Base):"]
+#[doc = "     pass"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " `Child` inherits the existing error and should not report it again. Comparing declaration"]
+#[doc = " provenance preserves diagnostics when a subclass redeclares either field."]
 fn has_inherited_dataclass_field_order_violation<'db>(
     db: &'db dyn Db,
     class: StaticClassLiteral<'db>,
@@ -1225,7 +1209,6 @@ fn has_inherited_dataclass_field_order_violation<'db>(
         })
 }
 
-/// Names a metaclass declares or assigns on its instances, shared by all its classes.
 #[salsa::tracked(returns(deref), heap_size=ruff_memory_usage::heap_size)]
 fn metaclass_namespace_members<'db>(
     db: &'db dyn Db,
@@ -1270,14 +1253,6 @@ fn metaclass_namespace_members<'db>(
     members.into_boxed_slice()
 }
 
-/// Check compatibility between class namespace values and attributes populated by its metaclass.
-///
-/// A binding in a class body is passed through the namespace used to construct the class object
-/// before a metaclass can initialize that same attribute. If the metaclass declares a type for
-/// that attribute, an incompatible class-body value violates that contract.
-///
-/// Independently, an explicit attribute declaration in the class body constrains a value
-/// populated by metaclass initialization.
 fn check_class_namespace_against_metaclass_members<'db>(
     context: &InferContext<'db, '_>,
     class: StaticClassLiteral<'db>,
@@ -1399,11 +1374,6 @@ fn ordered_dataclass_base_class<'db>(
     None
 }
 
-/// Check that a `@final` class does not have unimplemented abstract methods.
-///
-/// A final class cannot be subclassed, so if it inherits abstract methods without
-/// implementing them, those methods can never be implemented, making the class
-/// effectively broken.
 fn check_final_class_abstract_methods<'db>(
     context: &InferContext<'db, '_>,
     class: StaticClassLiteral<'db>,
@@ -1476,8 +1446,6 @@ fn check_final_class_abstract_methods<'db>(
     }
 }
 
-/// Check for `Final`-qualified declarations in a class body scope that are never
-/// assigned a value.
 fn check_class_final_without_value<'db>(
     context: &InferContext<'db, '_>,
     class: StaticClassLiteral<'db>,
@@ -1533,8 +1501,6 @@ fn check_class_final_without_value<'db>(
     }
 }
 
-/// Returns `true` if `name` has any attribute assignment (`self.<name> = ...`) in an
-/// `__init__` method of the class whose body scope is `class_body_scope`.
 fn has_binding_in_init<'db>(
     context: &InferContext<'db, '_>,
     class_body_scope: ScopeId<'db>,

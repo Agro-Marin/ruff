@@ -4,7 +4,6 @@ use std::fmt::{Debug, Formatter};
 use std::marker::PhantomData;
 use std::ops::{Index, IndexMut, Range};
 
-/// A view into contiguous `T`s, indexed by `I` rather than by `usize`.
 #[derive(PartialEq, Eq, Hash)]
 #[repr(transparent)]
 pub struct IndexSlice<I, T> {
@@ -70,7 +69,6 @@ impl<I: Idx, T> IndexSlice<I, T> {
         self.raw.iter()
     }
 
-    /// Returns an iterator over the indices
     #[inline]
     pub fn indices(
         &self,

@@ -12,15 +12,6 @@ use crate::server::api::type_hierarchy::convert_to_lsp_item;
 use crate::session::DocumentSnapshot;
 use crate::session::client::Client;
 
-/// Handles a `textDocument/prepareTypeHierarchy` request.
-///
-/// This is the "initial" request for identifying the type hierarchy of a
-/// symbol in a document. In particular, it identifies the actual target based
-/// on the current cursor position and returns a single "type hierarchy item"
-/// corresponding to that symbol.
-///
-/// From there, a subsequent request can be made by the client to get either
-/// the subtypes or supertypes of that symbol.
 pub(crate) struct PrepareTypeHierarchyRequestHandler;
 
 impl RequestHandler for PrepareTypeHierarchyRequestHandler {

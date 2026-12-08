@@ -5,57 +5,12 @@ use std::iter::FusedIterator;
 use std::num::NonZeroU32;
 use std::ops::Range;
 
-/// An optimized multi-map implementation for storing *leading*, *dangling*, and *trailing* parts for a key.
-/// The inserted parts are stored in insertion-order.
-///
-/// A naive implementation using three multimaps, one to store the *leading*, another for the *dangling* parts,
-/// and a third for the *trailing* parts, requires between `keys < allocations < keys * 3` vec allocations.
-///
-/// This map implementation optimises for the use case where:
-/// * Parts belonging to the same key are inserted together. For example, all parts for the key `a` are inserted
-///   before inserting any parts for the key `b`.
-/// * The parts per key are inserted in the following order: *leading*, *dangling*, and then the *trailing* parts.
-///
-/// Parts inserted in the above-mentioned order are stored in a `Vec` shared by all keys to reduce the number
-/// of allocations and increased cache locality. The implementation falls back to storing the *leading*,
-/// *dangling*, and *trailing* parts of a key in dedicated `Vec`s if the parts aren't inserted in the before mentioned order.
-/// Out of order insertions come with a slight performance penalty due to:
-/// * It requiring up to three [Vec] allocations, one for the *leading*, *dangling*, and *trailing* parts.
-/// * It requires copying already inserted parts for that key (by cloning) into the newly allocated [Vec]s.
-/// * The resolving of each part for that key requires an extra level of indirection.
-///
-/// ## Limitations
-/// The map supports storing up to `u32::MAX - 1` parts. Inserting the `u32::MAX`nth part panics.
-///
-/// ## Comments
-///
-/// Storing the *leading*, *dangling*, and *trailing* comments is an exemplary use case for this map implementation because
-/// it is generally desired to keep the comments in the same order as they appear in the source document.
-/// This translates to inserting the comments per node and for every node in 1) *leading*, 2) *dangling*, 3) *trailing* order (the order this map optimises for).
-///
-/// Running Rome's formatter on real world use cases showed that more than 99.99% of comments get inserted in
-/// the described order.
-///
-/// The size limitation isn't a concern for comments because Ruff supports source documents with a size up to 4GB (`u32::MAX`)
-/// and every comment has at least a size of 2 bytes:
-/// * 1 byte for the start sequence, e.g. `#`
-/// * 1 byte for the end sequence, e.g. `\n`
-///
-/// Meaning, the upper bound for comments is `u32::MAX / 2`.
 #[derive(Clone)]
 pub(super) struct MultiMap<K, V> {
-    /// Lookup table to retrieve the entry for a key.
     index: FxHashMap<K, Entry>,
 
-    /// Flat array storing all the parts that have been inserted in order.
     parts: Vec<V>,
 
-    /// Vector containing the *leading*, *dangling*, and *trailing* vectors for out of order entries.
-    ///
-    /// The length of `out_of_order` is a multiple of 3 where:
-    /// * `index % 3 == 0`: *Leading* parts
-    /// * `index % 3 == 1`: *Dangling* parts
-    /// * `index % 3 == 2`: *Trailing* parts
     out_of_order_parts: Vec<Vec<V>>,
 }
 
@@ -68,7 +23,6 @@ impl<K: std::hash::Hash + Eq, V> MultiMap<K, V> {
         }
     }
 
-    /// Pushes a *leading* part for `key`.
     pub(super) fn push_leading(&mut self, key: K, part: V)
     where
         V: Clone,
@@ -104,7 +58,6 @@ impl<K: std::hash::Hash + Eq, V> MultiMap<K, V> {
         }
     }
 
-    /// Pushes a *dangling* part for `key`
     pub(super) fn push_dangling(&mut self, key: K, part: V)
     where
         V: Clone,
@@ -140,7 +93,6 @@ impl<K: std::hash::Hash + Eq, V> MultiMap<K, V> {
         }
     }
 
-    /// Pushes a *trailing* part for `key`.
     pub(super) fn push_trailing(&mut self, key: K, part: V)
     where
         V: Clone,
@@ -174,8 +126,6 @@ impl<K: std::hash::Hash + Eq, V> MultiMap<K, V> {
         }
     }
 
-    /// Slow path for converting an in-order entry to an out-of order entry.
-    /// Copies over all parts into the `out_of_order` vec.
     #[cold]
     fn entry_to_out_of_order<'a>(
         entry: &'a mut Entry,
@@ -213,7 +163,6 @@ impl<K: std::hash::Hash + Eq, V> MultiMap<K, V> {
         }
     }
 
-    /// Returns the *leading* parts of `key` in insertion-order.
     pub(super) fn leading(&self, key: &K) -> &[V] {
         match self.index.get(key) {
             None => &[],
@@ -222,7 +171,6 @@ impl<K: std::hash::Hash + Eq, V> MultiMap<K, V> {
         }
     }
 
-    /// Returns the *dangling* parts of `key` in insertion-order.
     pub(super) fn dangling(&self, key: &K) -> &[V] {
         match self.index.get(key) {
             None => &[],
@@ -231,7 +179,6 @@ impl<K: std::hash::Hash + Eq, V> MultiMap<K, V> {
         }
     }
 
-    /// Returns the *trailing* parts of `key` in insertion order.
     pub(super) fn trailing(&self, key: &K) -> &[V] {
         match self.index.get(key) {
             None => &[],
@@ -240,12 +187,10 @@ impl<K: std::hash::Hash + Eq, V> MultiMap<K, V> {
         }
     }
 
-    /// Returns `true` if `key` has any *leading*, *dangling*, or *trailing* parts.
     pub(super) fn has(&self, key: &K) -> bool {
         self.index.contains_key(key)
     }
 
-    /// Returns the *leading*, *dangling*, and *trailing* parts of `key`.
     pub(super) fn leading_dangling_trailing(&self, key: &K) -> LeadingDanglingTrailing<'_, V> {
         match self.index.get(key) {
             None => LeadingDanglingTrailing::EMPTY,
@@ -262,7 +207,6 @@ impl<K: std::hash::Hash + Eq, V> MultiMap<K, V> {
         }
     }
 
-    /// Returns an iterator over the parts of all keys.
     #[allow(unused)]
     pub(super) fn all_parts(&self) -> impl Iterator<Item = &V> {
         self.index
@@ -384,16 +328,12 @@ where
 
 #[derive(Clone, Debug)]
 struct InOrderEntry {
-    /// Index into the [`MultiMap::parts`] vector where the leading parts of this entry start
     leading_start: PartIndex,
 
-    /// Index into the [`MultiMap::parts`] vector where the dangling parts (and, thus, the leading parts end) start.
     dangling_start: PartIndex,
 
-    /// Index into the [`MultiMap::parts`] vector where the trailing parts (and, thus, the dangling parts end) of this entry start
     trailing_start: Option<PartIndex>,
 
-    /// Index into the [`MultiMap::parts`] vector where the trailing parts of this entry end
     trailing_end: Option<PartIndex>,
 
     _count: Count<InOrderEntry>,
@@ -503,7 +443,6 @@ impl InOrderEntry {
 
 #[derive(Clone, Debug)]
 struct OutOfOrderEntry {
-    /// Index into the [`MultiMap::out_of_order_parts`] vector at which offset the leading vec is stored.
     leading_index: usize,
     _count: Count<OutOfOrderEntry>,
 }
@@ -522,14 +461,6 @@ impl OutOfOrderEntry {
     }
 }
 
-/// Index into the [`MultiMap::parts`] vector.
-///
-/// Stores the index as a [`NonZeroU32`], starting at 1 instead of 0 so that
-/// `size_of::<PartIndex>() == size_of::<Option<PartIndex>>()`.
-///
-/// This means, that only `u32 - 1` parts can be stored. This should be sufficient for storing comments
-/// because: Comments have length of two or more bytes because they consist of a start and end character sequence (`#` + new line, `/*` and `*/`).
-/// Thus, a document with length `u32` can have at most `u32::MAX / 2` comment-parts.
 #[repr(transparent)]
 #[derive(Debug, Copy, Clone, Eq, PartialEq, Hash)]
 struct PartIndex(NonZeroU32);
@@ -554,7 +485,6 @@ impl PartIndex {
     }
 }
 
-/// Iterator over the keys of a comments multi map
 pub(super) struct Keys<'a, K> {
     inner: std::collections::hash_map::Keys<'a, K, Entry>,
 }

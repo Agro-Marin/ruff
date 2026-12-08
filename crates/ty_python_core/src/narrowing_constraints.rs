@@ -1,37 +1,3 @@
-//! # Narrowing constraints
-//!
-//! When building a semantic index for a file, we associate each binding with a narrowing
-//! constraint, which constrains the type of the binding's place. A binding can be associated with
-//! a different narrowing constraint at different points in a file. See the `use_def` module for
-//! more details.
-//!
-//! A narrowing constraint is a boolean formula over predicates such as `isinstance(x, A)`.
-//! Internally, we store these formulas in a ternary decision diagram (TDD). Each interior node has
-//! three outgoing edges:
-//!
-//! - `if_true` applies when the predicate is true.
-//! - `if_false` applies when the predicate is false.
-//! - `if_uncertain` applies either way.
-//!
-//! Despite its name, `if_uncertain` does not mean that the predicate's value is unknown. It is a
-//! "don't care" edge: the formula on that edge does not depend on the predicate. A node represents
-//! this formula:
-//!
-//! ```text
-//! if_uncertain OR (predicate AND if_true) OR (NOT predicate AND if_false)
-//! ```
-//!
-//! The extra edge keeps repeated unions small. For example, `A OR B` can store `A` once on `B`'s
-//! `if_uncertain` edge instead of copying `A` into both of `B`'s other edges.
-//!
-//! We also absorb redundant cofactors when constructing TDD nodes. This is especially useful for
-//! the continuation of a large `if`/`elif` chain. Each branch has narrowing constraints of the
-//! form `A`, `NOT A AND B`, `NOT A AND NOT B AND C`, and so on. The continuation combines those
-//! branch constraints with `OR`. The negative part of each branch constraint is redundant in that
-//! union because it is already covered by the earlier positive branches. These negative prefixes
-//! are cofactors of the earlier positive alternatives and can be absorbed. For example,
-//! `A OR (NOT A AND B)` simplifies to `A OR B`.
-
 use std::cmp::Ordering;
 
 use ruff_index::Idx;
@@ -44,10 +10,6 @@ use crate::rank::{RankBitBox, RankBitBoxVec};
 use crate::scope::FileScopeId;
 use crate::use_def::BindingsSnapshotId;
 
-/// The ID of a narrowing formula within one scope.
-///
-/// `ALWAYS_TRUE` means that no narrowing applies. `ALWAYS_FALSE` means that the path is
-/// impossible.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, get_size2::GetSize)]
 pub struct ScopedNarrowingConstraint(u32);
 
@@ -76,19 +38,13 @@ impl Idx for ScopedNarrowingConstraint {
 const ALWAYS_TRUE: ScopedNarrowingConstraint = ScopedNarrowingConstraint::ALWAYS_TRUE;
 const ALWAYS_FALSE: ScopedNarrowingConstraint = ScopedNarrowingConstraint::ALWAYS_FALSE;
 
-/// Once a scope reaches this limit, operations return `ALWAYS_TRUE`. Dropping narrowing is less
-/// precise, but avoids exponential growth on pathological input.
 const MAX_INTERIOR_NODES: usize = 512 * 1024;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, get_size2::GetSize)]
 pub struct InteriorNode {
-    /// The predicate tested by this node.
     pub atom: ScopedPredicateId,
-    /// The remaining formula when the predicate is true.
     pub if_true: ScopedNarrowingConstraint,
-    /// The part of the formula that applies regardless of the predicate.
     pub if_uncertain: ScopedNarrowingConstraint,
-    /// The remaining formula when the predicate is false.
     pub if_false: ScopedNarrowingConstraint,
 }
 
@@ -99,10 +55,6 @@ pub struct NarrowingConstraints {
 }
 
 impl NarrowingConstraints {
-    /// Creates a constraint graph from compacted interior nodes for use by downstream tests.
-    ///
-    /// The nodes must satisfy the same ordering and allocation invariants as graphs produced by
-    /// [`NarrowingConstraintsBuilder`].
     pub fn from_test_nodes(nodes: Vec<InteriorNode>) -> Self {
         Self {
             used_interiors: nodes.into_boxed_slice(),
@@ -264,7 +216,6 @@ impl NarrowingConstraintsBuilder {
         }
     }
 
-    /// Adds a constraint that selects between two formulas based on `predicate`.
     pub(crate) fn add_conditional(
         &mut self,
         predicate: ScopedPredicateId,
@@ -307,7 +258,6 @@ impl NarrowingConstraintsBuilder {
         self.or_uncached(a, b)
     }
 
-    /// Compute the disjunction of two interior nodes in ascending ID order after a cache miss.
     fn or_uncached(
         &mut self,
         a: ScopedNarrowingConstraint,
@@ -371,7 +321,6 @@ impl NarrowingConstraintsBuilder {
         self.and_uncached(a, b)
     }
 
-    /// Compute the conjunction of two interior nodes in ascending ID order after a cache miss.
     fn and_uncached(
         &mut self,
         a: ScopedNarrowingConstraint,

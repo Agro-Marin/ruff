@@ -15,7 +15,6 @@ use crate::Edit;
 use crate::checkers::ast::Checker;
 use ruff_python_ast::PythonVersion;
 
-/// Return the name of the function, if it's overloaded.
 pub(crate) fn overloaded_name<'a>(
     definition: &'a Definition,
     semantic: &SemanticModel,
@@ -28,8 +27,6 @@ pub(crate) fn overloaded_name<'a>(
     }
 }
 
-/// Return `true` if the definition is the implementation for an overloaded
-/// function.
 pub(crate) fn is_overload_impl(
     definition: &Definition,
     overloaded_name: &str,
@@ -45,7 +42,6 @@ pub(crate) fn is_overload_impl(
     }
 }
 
-/// Given a function, guess its return type.
 pub(crate) fn auto_return_type(
     function: &ast::StmtFunctionDef,
     semantic: &SemanticModel,
@@ -130,10 +126,6 @@ pub(crate) enum AutoPythonType {
 }
 
 impl AutoPythonType {
-    /// Convert an [`AutoPythonType`] into an [`Expr`].
-    ///
-    /// If the [`Expr`] relies on importing any external symbols, those imports will be returned as
-    /// additional edits.
     pub(crate) fn into_expression(
         self,
         checker: &Checker,
@@ -220,10 +212,6 @@ impl AutoPythonType {
     }
 }
 
-/// Given a [`PythonType`], return an [`Expr`] that resolves to that type.
-///
-/// If the [`Expr`] relies on importing any external symbols, those imports will be returned as
-/// additional edits.
 pub(crate) fn type_expr(
     python_type: PythonType,
     checker: &Checker,

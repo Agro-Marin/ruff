@@ -7,14 +7,14 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::odoo::helpers::is_test_path;
 
-/// ## What it does
-/// Checks for a test that reads `sql_log_count`.
-///
-/// ## Why is this bad?
-/// `sql_log_count` is incremented by the row count (`odoo/db/metrics.py`), so a
-/// correctly batched insert of N rows scores N, and a per-record budget measured
-/// with it has headroom proportional to the rows each record writes.
-/// `cr.sql_statement_count` counts statements.
+#[doc = r#"## What it does
+Checks for a test that reads `sql_log_count`.
+
+## Why is this bad?
+`sql_log_count` is incremented by the row count (`odoo/db/metrics.py`), so a
+correctly batched insert of N rows scores N, and a per-record budget measured
+with it has headroom proportional to the rows each record writes.
+`cr.sql_statement_count` counts statements."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Correctness)]
 pub(crate) struct RowCounterInTest;
@@ -30,7 +30,6 @@ impl Violation for RowCounterInTest {
     }
 }
 
-/// E8516
 pub(crate) fn row_counter_in_test(checker: &Checker, attribute: &ast::ExprAttribute) {
     if attribute.attr.as_str() != "sql_log_count"
         || attribute.ctx == ExprContext::Store

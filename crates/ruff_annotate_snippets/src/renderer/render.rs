@@ -1962,8 +1962,6 @@ impl MessageOrTitle for Message<'_> {
     }
 }
 
-/// Count extra display columns from tabs in the first `n` chars of `s`.
-/// Each tab is displayed as 4 spaces, so the extra width per tab is 3.
 fn extra_width_from_tabs(s: &str, n: usize) -> usize {
     s.chars().take(n).filter(|&ch| ch == '\t').count() * 3
 }
@@ -2033,39 +2031,25 @@ fn overlaps(a1: &LineAnnotation<'_>, a2: &LineAnnotation<'_>, padding: usize) ->
 
 #[derive(Clone, Debug, PartialOrd, Ord, PartialEq, Eq)]
 pub(crate) enum LineAnnotationType {
-    /// Annotation under a single line of code
     Singleline,
 
-    /// Annotation marking the first character of a fully shown multiline span
     MultilineStart(usize),
-    /// Annotation marking the last character of a fully shown multiline span
     MultilineEnd(usize),
-    /// Line at the left enclosing the lines of a fully shown multiline span
     MultilineLine(usize),
 }
 
 #[derive(Clone, Debug, PartialOrd, Ord, PartialEq, Eq)]
 pub(crate) struct LineAnnotation<'a> {
-    /// Start column.
-    /// Note that it is important that this field goes
-    /// first, so that when we sort, we sort orderings by start
-    /// column.
     pub start: Loc,
 
-    /// End column within the line (exclusive)
     pub end: Loc,
 
-    /// level
     pub kind: AnnotationKind,
 
-    /// Optional label to display adjacent to the annotation.
     pub label: Option<Cow<'a, str>>,
 
-    /// Is this a single line, multiline or multiline span minimized down to a
-    /// smaller span.
     pub annotation_type: LineAnnotationType,
 
-    /// Whether the source code should be highlighted
     pub highlight_source: bool,
 }
 
@@ -2074,12 +2058,10 @@ impl LineAnnotation<'_> {
         self.kind == AnnotationKind::Primary
     }
 
-    /// Whether this annotation is a vertical line placeholder.
     pub(crate) fn is_line(&self) -> bool {
         matches!(self.annotation_type, LineAnnotationType::MultilineLine(_))
     }
 
-    /// Length of this annotation as displayed in the stderr output
     pub(crate) fn len(&self) -> usize {
         self.end.display.abs_diff(self.start.display)
     }
@@ -2429,8 +2411,6 @@ mod test {
     }
 
     #[test]
-    /// The [`OUTPUT_REPLACEMENTS`] array must be sorted (for binary search to
-    /// work) and must contain no duplicate entries
     fn ensure_output_replacements_is_sorted() {
         let mut expected = OUTPUT_REPLACEMENTS.to_owned();
         expected.sort_by_key(|r| r.0);

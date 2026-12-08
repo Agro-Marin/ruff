@@ -1,14 +1,3 @@
-//! This module exposes a [`PlaceLoadResolver`] abstraction for resolving the value read from a place.
-//!
-//! Specifically, [`PlaceLoadResolver::resolve`] determines the type and boundness of a place at a
-//! given use. It evaluates sources such as local bindings, enclosing bindings, and builtins in the
-//! order defined by Python's name resolution rules. It also exposes a visitor callback that callers
-//! can use to collect definitions or narrow a source's type with [`ResolvedPlaceLoadSource::set_narrowed_type`]
-//! before the resolver merges it into the result.
-//!
-//! See [`PlaceLoadResolutionProcedure`] for the underlying name-resolution
-//! process that [`PlaceLoadResolver`] coordinates.
-
 use ruff_python_ast::{self as ast, name::Name};
 use smallvec::SmallVec;
 use ty_python_core::ast_ids::{HasScopedUseId, PlaceUse, ScopedUseId};
@@ -32,10 +21,6 @@ use crate::place::{
 use crate::reachability::ReachabilityEvaluationCache;
 use crate::types::{ProgramEnvironment, Type, original_class_type};
 
-/// Evaluates the possible sources of a place load's value.
-///
-/// The value may come from bindings in the load's own scope, an enclosing scope,
-/// or an implicit value such as a builtin.
 pub(crate) struct PlaceLoadResolver<'db, 'a> {
     procedure: PlaceLoadResolutionProcedure<'db, 'a>,
     env: &'a ProgramEnvironment<'db>,
@@ -43,7 +28,6 @@ pub(crate) struct PlaceLoadResolver<'db, 'a> {
 }
 
 impl<'db, 'a> PlaceLoadResolver<'db, 'a> {
-    /// Starts resolution using the given mode.
     pub(crate) fn new(
         db: &'db dyn Db,
         env: &'a ProgramEnvironment<'db>,
@@ -60,7 +44,6 @@ impl<'db, 'a> PlaceLoadResolver<'db, 'a> {
         }
     }
 
-    /// Starts resolution using the lexical place and use IDs when they are available.
     #[expect(clippy::too_many_arguments)]
     pub(crate) fn from_source(
         db: &'db dyn Db,
@@ -87,10 +70,6 @@ impl<'db, 'a> PlaceLoadResolver<'db, 'a> {
         }
     }
 
-    /// Resolves the loaded value, calling `visit` once per source as it is evaluated.
-    ///
-    /// The visitor can inspect or narrow the source before the resolver merges it into the
-    /// result. A definitely bound result ends the traversal.
     pub(crate) fn resolve(
         mut self,
         mut visit: impl FnMut(&mut ResolvedPlaceLoadSource<'_, 'db>),
@@ -147,7 +126,6 @@ impl<'db, 'a> PlaceLoadResolver<'db, 'a> {
         }
     }
 
-    /// Evaluates one source of a place load's value without expression-specific narrowing.
     fn resolve_source(&self, source: &PlaceLoadSource<'db>) -> PlaceAndQualifiers<'db> {
         let db = self.procedure.context.db;
         match &source.kind {
@@ -217,7 +195,6 @@ impl<'db, 'a> PlaceLoadResolver<'db, 'a> {
     }
 }
 
-/// An evaluated source of a place load's value, available for type narrowing.
 pub(crate) struct ResolvedPlaceLoadSource<'a, 'db> {
     kind: PlaceLoadSourceKind<'db>,
     place: PlaceAndQualifiers<'db>,
@@ -225,162 +202,120 @@ pub(crate) struct ResolvedPlaceLoadSource<'a, 'db> {
 }
 
 impl<'db> ResolvedPlaceLoadSource<'_, 'db> {
-    /// Returns how the place load obtains its value.
     pub(crate) fn kind(&self) -> &PlaceLoadSourceKind<'db> {
         &self.kind
     }
 
-    /// Returns the type, boundness, and qualifiers of the resolved place.
     pub(crate) fn place(&self) -> &PlaceAndQualifiers<'db> {
         &self.place
     }
 
-    /// Returns the keys identifying narrowing constraints applicable to the resolved place.
     pub(crate) fn constraint_keys(&self) -> &[(FileScopeId, ConstraintKey)] {
         self.constraint_keys
     }
 
-    /// Installs inference's narrowing result, preserving boundness and qualifiers.
     pub(crate) fn set_narrowed_type(&mut self, ty: Type<'db>) {
         self.place = self.place.map_type(|_| ty);
     }
 }
 
-/// The combined result of resolving a place load.
 pub(crate) struct ResolvedPlaceLoad<'db> {
-    /// The combined place after resolution.
     pub(crate) place: PlaceAndQualifiers<'db>,
-    /// The result checked for deprecation, before adding implicit module globals, builtins,
-    /// or the `reveal_type` fallback.
     pub(crate) deprecation_target: PlaceAndQualifiers<'db>,
-    /// Constraint keys accumulated for expression-level narrowing.
     pub(crate) constraint_keys: Vec<(FileScopeId, ConstraintKey)>,
-    /// Whether resolution followed a `global` or `nonlocal` declaration.
     pub(crate) crosses_scope_declaration: bool,
 }
 
-/// Selects the binding state used for a place load's own scope.
 #[derive(Clone, Copy)]
 pub(crate) enum PlaceLoadMode<'ast> {
-    /// Resolve bindings live at an expression occurrence.
-    ///
-    /// For example, a caller resolving `value` in `print(value)` uses this mode so that only
-    /// bindings that reach that occurrence are considered.
     AtExpression(ast::ExprRef<'ast>),
-    /// Resolve a plain name using bindings and constraints retained at an earlier point in
-    /// the same scope. Enclosing-scope resolution still follows the name's lexical scope.
     AtNameSnapshot(BindingsSnapshotId),
-    /// Resolve all bindings reachable in the scope.
-    ///
-    /// A caller uses this mode for an annotation in any of these contexts:
-    ///
-    /// - A stub file.
-    /// - A module containing `from __future__ import annotations`.
-    /// - Python 3.14 or later.
-    ///
-    /// Callers also use this mode for other deferred type expressions, including type-parameter
-    /// bounds and defaults and, in stub files, class bases and type alias values.
-    ///
-    /// For example, `Model` in `item: Model` can resolve to a class defined later in the scope.
     Deferred,
-    /// Resolve reachable bindings in a parsed string annotation.
-    ///
-    /// A caller uses this mode for a name such as `Model` after parsing `item: "Model"`. The
-    /// parsed expression is not part of the original semantic index, so it may not have its own
-    /// place-table entry.
     StringAnnotation,
 }
 
-/// Exposes an iterator over [`PlaceLoadResolutionStep`] that resolve the value for a place load.
-///
-/// Each [`PlaceLoadResolutionStep`] represents a phase:
-///
-/// - A source of the loaded value ([`PlaceLoadResolutionStep::Source`]), together with its
-///   narrowing constraints.
-/// - A condition ([`PlaceLoadResolutionStep::MemberResolutionCondition`]) that determines
-///   whether resolution continues for member loads (e.g., `foo.bar.baz` rather than the plain
-///   symbol `foo`). This describes the loads of member prefixes (`foo.bar` and `foo`) that
-///   must all be unbound before resolution continues.
-/// - A marker ([`PlaceLoadResolutionStep::Exhausted`]) which declares that the resolution
-///   process ended in failure.
-///
-/// Consumers evaluate these descriptions and decide when resolution can stop.
-/// [`PlaceLoadResolver`] supplies that evaluation.
-///
-/// ## Example
-///
-/// ```py
-/// from collections.abc import Callable
-///
-/// def make_counter(start: int, enabled: bool) -> Callable[[], int | None]:
-///     if enabled:
-///         value = start
-///     else:
-///         value = None
-///
-///     def next_value() -> int | None:
-///         nonlocal value
-///         if value is not None:
-///             current = value  # load U
-///             value += 1
-///             return current
-///         return None
-///
-///     return next_value
-/// ```
-///
-/// [`PlaceLoadResolutionProcedure`] at `U` combines reaching definition analysis with a
-/// lexical scope walk:
-///
-/// 1. Reaching definition analysis from the use-def module supplies the binding
-///    state for `value` at `U` in `next_value`. In this case, no value-binding
-///    definition reaches U because the `value += 1` assignment occurs after `U`,
-///    so the state records `value` as unbound.
-/// 2. The use-def model also supplies the narrowing constraint `value is not None`
-///    that is associated with the source. That constraint can affect an
-///    inferred type but does not affect name resolution.
-/// 3. Name resolution encounters the `nonlocal` declaration and continues
-///    the lexical scope walk into `make_counter`, where `value` is owned.
-/// 4. Once name resolution reaches the scope that owns value, it records
-///    `make_counter.value` as an enclosing source of a potential value for `U`.
-///
-/// Schematically, fully consuming the resulting [`PlaceLoadResolutionProcedure`] yields:
-///
-/// ```text
-/// Source(Bindings(next_value.value at U))  // unbound
-/// Source(DefinitionsFromOwningScope(make_counter.value))
-/// Exhausted(UnboundFree)
-/// ```
-///
-/// While yielding those steps, the resolution accumulates `value is not None`
-/// as a narrowing constraint and records that it crossed the `nonlocal`
-/// declaration in `next_value`.
-///
-/// The enclosing function's binding scope terminates name resolution, even if
-/// none of its definitions supply a value at runtime. [`PlaceLoadResolutionProcedure`]
-/// therefore yields `Exhausted(UnboundFree)` if both sources are exhausted
-/// instead of yielding module globals or builtins as later sources. In this
-/// example, type inference establishes that the branches in `make_counter`
-/// always define `value`, so the `Exhausted` step is unreachable.
+#[doc = " Exposes an iterator over [`PlaceLoadResolutionStep`] that resolve the value for a place load."]
+#[doc = ""]
+#[doc = " Each [`PlaceLoadResolutionStep`] represents a phase:"]
+#[doc = ""]
+#[doc = " - A source of the loaded value ([`PlaceLoadResolutionStep::Source`]), together with its"]
+#[doc = "   narrowing constraints."]
+#[doc = " - A condition ([`PlaceLoadResolutionStep::MemberResolutionCondition`]) that determines"]
+#[doc = "   whether resolution continues for member loads (e.g., `foo.bar.baz` rather than the plain"]
+#[doc = "   symbol `foo`). This describes the loads of member prefixes (`foo.bar` and `foo`) that"]
+#[doc = "   must all be unbound before resolution continues."]
+#[doc = " - A marker ([`PlaceLoadResolutionStep::Exhausted`]) which declares that the resolution"]
+#[doc = "   process ended in failure."]
+#[doc = ""]
+#[doc = " Consumers evaluate these descriptions and decide when resolution can stop."]
+#[doc = " [`PlaceLoadResolver`] supplies that evaluation."]
+#[doc = ""]
+#[doc = " ## Example"]
+#[doc = ""]
+#[doc = " ```py"]
+#[doc = " from collections.abc import Callable"]
+#[doc = ""]
+#[doc = " def make_counter(start: int, enabled: bool) -> Callable[[], int | None]:"]
+#[doc = "     if enabled:"]
+#[doc = "         value = start"]
+#[doc = "     else:"]
+#[doc = "         value = None"]
+#[doc = ""]
+#[doc = "     def next_value() -> int | None:"]
+#[doc = "         nonlocal value"]
+#[doc = "         if value is not None:"]
+#[doc = "             current = value  # load U"]
+#[doc = "             value += 1"]
+#[doc = "             return current"]
+#[doc = "         return None"]
+#[doc = ""]
+#[doc = "     return next_value"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " [`PlaceLoadResolutionProcedure`] at `U` combines reaching definition analysis with a"]
+#[doc = " lexical scope walk:"]
+#[doc = ""]
+#[doc = " 1. Reaching definition analysis from the use-def module supplies the binding"]
+#[doc = "    state for `value` at `U` in `next_value`. In this case, no value-binding"]
+#[doc = "    definition reaches U because the `value += 1` assignment occurs after `U`,"]
+#[doc = "    so the state records `value` as unbound."]
+#[doc = " 2. The use-def model also supplies the narrowing constraint `value is not None`"]
+#[doc = "    that is associated with the source. That constraint can affect an"]
+#[doc = "    inferred type but does not affect name resolution."]
+#[doc = " 3. Name resolution encounters the `nonlocal` declaration and continues"]
+#[doc = "    the lexical scope walk into `make_counter`, where `value` is owned."]
+#[doc = " 4. Once name resolution reaches the scope that owns value, it records"]
+#[doc = "    `make_counter.value` as an enclosing source of a potential value for `U`."]
+#[doc = ""]
+#[doc = " Schematically, fully consuming the resulting [`PlaceLoadResolutionProcedure`] yields:"]
+#[doc = ""]
+#[doc = " ```text"]
+#[doc = " Source(Bindings(next_value.value at U))  // unbound"]
+#[doc = " Source(DefinitionsFromOwningScope(make_counter.value))"]
+#[doc = " Exhausted(UnboundFree)"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " While yielding those steps, the resolution accumulates `value is not None`"]
+#[doc = " as a narrowing constraint and records that it crossed the `nonlocal`"]
+#[doc = " declaration in `next_value`."]
+#[doc = ""]
+#[doc = " The enclosing function's binding scope terminates name resolution, even if"]
+#[doc = " none of its definitions supply a value at runtime. [`PlaceLoadResolutionProcedure`]"]
+#[doc = " therefore yields `Exhausted(UnboundFree)` if both sources are exhausted"]
+#[doc = " instead of yielding module globals or builtins as later sources. In this"]
+#[doc = " example, type inference establishes that the branches in `make_counter`"]
+#[doc = " always define `value`, so the `Exhausted` step is unreachable."]
 pub(crate) struct PlaceLoadResolutionProcedure<'db, 'ast> {
-    /// The place expression whose loaded value is being resolved.
     place_expr: PlaceExprRef<'ast>,
-    /// Read-only context shared by every source-selection phase.
     context: PlaceLoadResolutionContext<'db, 'ast>,
-    /// The next node to visit in the resolution graph, or `None` after reaching a leaf.
     next_node: Option<PlaceLoadResolutionNode<'db>>,
-    /// Narrowing constraints accumulated while resolution advances.
     constraints: PlaceLoadConstraints,
-    /// Whether resolution has crossed a `global` or `nonlocal` declaration so far.
     crosses_scope_declaration: bool,
 }
 
 impl<'db> Iterator for PlaceLoadResolutionProcedure<'db, '_> {
     type Item = PlaceLoadResolutionStep<'db>;
 
-    /// Lazily yields [`PlaceLoadResolutionStep`] values to describe the resolution process.
-    ///
-    /// Internally, this traverses a directed, acyclic graph that models the resolution process.
     fn next(&mut self) -> Option<Self::Item> {
         while let Some(current_node) = self.next_node.take() {
             match current_node {
@@ -533,7 +468,6 @@ impl<'db> Iterator for PlaceLoadResolutionProcedure<'db, '_> {
 }
 
 impl<'db, 'ast> PlaceLoadResolutionProcedure<'db, 'ast> {
-    /// Creates the procedure that selects sources for a place load.
     pub(crate) fn new(
         db: &'db dyn Db,
         index: &'db SemanticIndex<'db>,
@@ -552,8 +486,6 @@ impl<'db, 'ast> PlaceLoadResolutionProcedure<'db, 'ast> {
         )
     }
 
-    /// Resolves an indexed use in the scope that owns its place and use IDs.
-    /// A load resolved from syntax uses `fallback_scope`.
     fn from_source(
         db: &'db dyn Db,
         index: &'db SemanticIndex<'db>,
@@ -772,10 +704,6 @@ impl<'db, 'ast> PlaceLoadResolutionProcedure<'db, 'ast> {
         (PlaceLoadResolutionNode::ImplicitClassBodySource(None), None)
     }
 
-    /// Resolves a load that has reached the module's explicit global scope.
-    ///
-    /// An eager nested scope uses the global snapshot captured when it began, so a class body
-    /// cannot see a module binding created only after that body finishes.
     fn resolve_global(&mut self, role: PlaceLoadSourceRole) -> Option<PlaceLoadSource<'db>> {
         let current_scope = self.context.scope;
         if current_scope.is_global() {
@@ -844,9 +772,6 @@ impl<'db, 'ast> PlaceLoadResolutionProcedure<'db, 'ast> {
         self.place_expr
     }
 
-    /// Returns the loaded symbol's name, or `None` when the loaded place is a member.
-    ///
-    /// For example, this returns a name for `value`, but not for `value.attr` or `value[0]`.
     fn loaded_symbol_name(&self) -> Option<&Name> {
         self.place_expr().as_symbol().map(Symbol::name)
     }
@@ -858,81 +783,76 @@ pub(crate) enum PlaceLoadResolutionStep<'db> {
     Exhausted(PlaceLoadFailure),
 }
 
-/// One source that can supply the value of a place load, along with the
-/// type narrowing constraints that apply to it.
-///
-/// ## How constraint tracking is implemented
-///
-/// [`PlaceLoadResolutionProcedure`] stores one shared list of constraint keys. Each
-/// source maintains an `entry_checkpoint` into that list, which identifies the
-/// constraints used to narrow the source.
-///
-/// When a key identifies the binding state used to construct a source, that key
-/// becomes active after the source is requested, but applying it to the same
-/// source again would duplicate work.
-///
-/// ### Example
-///
-/// ```py
-/// from collections.abc import Callable
-///
-/// def make_counter(start: int, enabled: bool) -> Callable[[], int | None]:
-///     if enabled:
-///         value = start
-///     else:
-///         value = None
-///
-///     def next_value() -> int | None:
-///         nonlocal value
-///         if value is not None:
-///             current = value  # load U
-///             value += 1
-///             return current
-///         return None
-///
-///     return next_value
-/// ```
-///
-/// For `U` above, the constraint representation after both sources have been
-/// requested is schematically:
-///
-/// ```text
-/// PlaceLoadResolutionProcedure {
-///     constraint_keys: [
-///         (next_value, UseId(U)),
-///     ],
-/// }
-/// PlaceLoadSource {
-///     kind: Bindings(next_value at U),
-///     entry_checkpoint: 0,
-/// }
-/// PlaceLoadSource {
-///     kind: DefinitionsFromOwningScope(make_counter.value),
-///     entry_checkpoint: 1,
-/// }
-/// ```
-///
-/// The first source already comes from `bindings_at_use(U)`, so its `UseId` key
-/// becomes active when the source is requested but is not applied on entry. If
-/// that source is undefined and the consumer requests the next source, the
-/// `UseId` key narrows the enclosing `int | None` place to `int`. If both
-/// sources are exhausted, the key remains active for expression-level narrowing.
+#[doc = " One source that can supply the value of a place load, along with the"]
+#[doc = " type narrowing constraints that apply to it."]
+#[doc = ""]
+#[doc = " ## How constraint tracking is implemented"]
+#[doc = ""]
+#[doc = " [`PlaceLoadResolutionProcedure`] stores one shared list of constraint keys. Each"]
+#[doc = " source maintains an `entry_checkpoint` into that list, which identifies the"]
+#[doc = " constraints used to narrow the source."]
+#[doc = ""]
+#[doc = " When a key identifies the binding state used to construct a source, that key"]
+#[doc = " becomes active after the source is requested, but applying it to the same"]
+#[doc = " source again would duplicate work."]
+#[doc = ""]
+#[doc = " ### Example"]
+#[doc = ""]
+#[doc = " ```py"]
+#[doc = " from collections.abc import Callable"]
+#[doc = ""]
+#[doc = " def make_counter(start: int, enabled: bool) -> Callable[[], int | None]:"]
+#[doc = "     if enabled:"]
+#[doc = "         value = start"]
+#[doc = "     else:"]
+#[doc = "         value = None"]
+#[doc = ""]
+#[doc = "     def next_value() -> int | None:"]
+#[doc = "         nonlocal value"]
+#[doc = "         if value is not None:"]
+#[doc = "             current = value  # load U"]
+#[doc = "             value += 1"]
+#[doc = "             return current"]
+#[doc = "         return None"]
+#[doc = ""]
+#[doc = "     return next_value"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " For `U` above, the constraint representation after both sources have been"]
+#[doc = " requested is schematically:"]
+#[doc = ""]
+#[doc = " ```text"]
+#[doc = " PlaceLoadResolutionProcedure {"]
+#[doc = "     constraint_keys: ["]
+#[doc = "         (next_value, UseId(U)),"]
+#[doc = "     ],"]
+#[doc = " }"]
+#[doc = " PlaceLoadSource {"]
+#[doc = "     kind: Bindings(next_value at U),"]
+#[doc = "     entry_checkpoint: 0,"]
+#[doc = " }"]
+#[doc = " PlaceLoadSource {"]
+#[doc = "     kind: DefinitionsFromOwningScope(make_counter.value),"]
+#[doc = "     entry_checkpoint: 1,"]
+#[doc = " }"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " The first source already comes from `bindings_at_use(U)`, so its `UseId` key"]
+#[doc = " becomes active when the source is requested but is not applied on entry. If"]
+#[doc = " that source is undefined and the consumer requests the next source, the"]
+#[doc = " `UseId` key narrows the enclosing `int | None` place to `int`. If both"]
+#[doc = " sources are exhausted, the key remains active for expression-level narrowing."]
 pub(crate) struct PlaceLoadSource<'db> {
-    /// How this source supplies the loaded value.
     pub(crate) kind: PlaceLoadSourceKind<'db>,
-    /// Selects the constraints used to narrow this source.
     entry_checkpoint: usize,
-    /// The role this source plays in the load.
     role: PlaceLoadSourceRole,
 }
 
 impl PlaceLoadSource<'_> {
-    /// Returns whether this source is the module fallback for a class-local name.
     fn is_class_body_global_fallback(&self) -> bool {
         self.role == PlaceLoadSourceRole::ClassBodyGlobalFallback
     }
 
-    /// Returns whether this source of the loaded value is excluded from deprecation checks.
     fn is_excluded_from_deprecation(&self) -> bool {
         matches!(
             self.kind,
@@ -945,143 +865,107 @@ impl PlaceLoadSource<'_> {
     }
 }
 
-/// Describes how a source can supply a place's value.
 pub(crate) enum PlaceLoadSourceKind<'db> {
-    /// Bindings already selected for this load state.
-    ///
-    /// For an ordinary expression, these are the bindings that reach that point:
-    ///
-    /// ```py
-    /// value = 1
-    /// reveal_type(value)  # Only the first binding reaches this load.
-    /// value = "later"
-    /// ```
-    ///
-    /// An enclosing eager snapshot is likewise a point-in-time view. A deferred load instead
-    /// selects all bindings reachable in its scope.
     Bindings(BindingWithConstraintsIterator<'db, 'db>),
-    /// The whole place in the scope that owns it.
-    ///
-    /// A free-variable load in a lazy nested scope can observe any definition reachable for the
-    /// owning place, rather than the state at a single point:
-    ///
-    /// ```py
-    /// def outer():
-    ///     value: int | str = 1
-    ///
-    ///     def inner():
-    ///         return value
-    ///
-    ///     value = "later"
-    /// ```
-    ///
-    /// Keeping the scope and place ID lets inference evaluate both the declaration and all
-    /// reachable bindings for `outer.value`; an already-selected binding iterator does not retain
-    /// that whole-place information.
+    #[doc = " The whole place in the scope that owns it."]
+    #[doc = ""]
+    #[doc = " A free-variable load in a lazy nested scope can observe any definition reachable for the"]
+    #[doc = " owning place, rather than the state at a single point:"]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " def outer():"]
+    #[doc = "     value: int | str = 1"]
+    #[doc = ""]
+    #[doc = "     def inner():"]
+    #[doc = "         return value"]
+    #[doc = ""]
+    #[doc = "     value = \"later\""]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Keeping the scope and place ID lets inference evaluate both the declaration and all"]
+    #[doc = " reachable bindings for `outer.value`; an already-selected binding iterator does not retain"]
+    #[doc = " that whole-place information."]
     DefinitionsFromOwningScope {
-        /// The scope containing the place.
         scope: ScopeId<'db>,
-        /// The place within `scope`.
         id: ScopedPlaceId,
     },
-    /// A source represented by a specialized query or rule.
     Implicit(ImplicitPlaceLoad<'db>),
 }
 
-/// A source that consumers evaluate using a specialized query or rule.
 pub(crate) enum ImplicitPlaceLoad<'db> {
-    /// The implicit `__class__` cell for a method, lambda, or generator expression defined directly
-    /// in a class body, e.g.:
-    ///
-    /// ```py
-    /// class C:
-    ///     def method(self):
-    ///         return __class__
-    /// ```
+    #[doc = " The implicit `__class__` cell for a method, lambda, or generator expression defined directly"]
+    #[doc = " in a class body, e.g.:"]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " class C:"]
+    #[doc = "     def method(self):"]
+    #[doc = "         return __class__"]
+    #[doc = " ```"]
     DunderClass(Definition<'db>),
-    /// An implicit symbol supplied directly in a class body, e.g.:
-    ///
-    /// ```py
-    /// class C:
-    ///     defining_module = __module__
-    /// ```
+    #[doc = " An implicit symbol supplied directly in a class body, e.g.:"]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " class C:"]
+    #[doc = "     defining_module = __module__"]
+    #[doc = " ```"]
     ClassBodySymbol(Name),
-    /// A symbol in the module's explicit global namespace, e.g.:
-    ///
-    /// ```py
-    /// answer = 42
-    ///
-    /// def get_answer():
-    ///     return answer
-    /// ```
+    #[doc = " A symbol in the module's explicit global namespace, e.g.:"]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " answer = 42"]
+    #[doc = ""]
+    #[doc = " def get_answer():"]
+    #[doc = "     return answer"]
+    #[doc = " ```"]
     ExplicitGlobalSymbol { file: ProgramFile<'db>, name: Name },
-    /// An implicit attribute supplied by a module, such as `__name__`.
     ModuleImplicitGlobal { file: ProgramFile<'db>, name: Name },
-    /// A name supplied by the builtin namespace.
     Builtin(Name),
-    /// ty's convenience fallback for `reveal_type` used without an import.
     UnimportedRevealType,
 }
 
-/// The role a source plays in a place load.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum PlaceLoadSourceRole {
-    /// The source follows ordinary Python name resolution rules.
     Ordinary,
-    /// The source follows Python’s class-local-to-module fallback rules.
     ClassBodyGlobalFallback,
 }
 
-/// The reason resolution stops if the preceding sources do not supply a value.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum PlaceLoadFailure {
-    /// No additional place-load source applies.
-    ///
-    /// For a symbol load, this means runtime lookup raises `NameError`.
     NotFound,
-    /// The current function-like binding scope owns the loaded symbol but
-    /// supplies no value.
-    ///
-    /// Loading the symbol at runtime raises `UnboundLocalError`.
     UnboundLocal,
-    /// An enclosing function-like binding scope owns the place, so resolution
-    /// cannot continue to module globals or builtins.
-    ///
-    /// For a symbol load, an empty closure cell raises `NameError` at runtime.
     UnboundFree,
 }
 
-/// Compact descriptions of loads for the tracked prefixes of a place expression.
-///
-/// Resolution continues past the local source only if every tracked prefix is locally undefined.
-///
-/// For example, the enclosing binding of `obj.value` cannot supply the value read in `inner`:
-///
-/// ```python
-/// class Outer:
-///     value: int
-///
-/// class Inner:
-///     value: str
-///
-/// def outer():
-///     obj = Outer()
-///     obj.value = 1
-///
-///     def inner():
-///         obj = Inner()
-///         reveal_type(obj.value)  # revealed: str
-/// ```
-///
-/// The nested scope binds `obj` to a different object, so normal member lookup on the local
-/// `obj` must handle the load instead.
+#[doc = " Compact descriptions of loads for the tracked prefixes of a place expression."]
+#[doc = ""]
+#[doc = " Resolution continues past the local source only if every tracked prefix is locally undefined."]
+#[doc = ""]
+#[doc = " For example, the enclosing binding of `obj.value` cannot supply the value read in `inner`:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " class Outer:"]
+#[doc = "     value: int"]
+#[doc = ""]
+#[doc = " class Inner:"]
+#[doc = "     value: str"]
+#[doc = ""]
+#[doc = " def outer():"]
+#[doc = "     obj = Outer()"]
+#[doc = "     obj.value = 1"]
+#[doc = ""]
+#[doc = "     def inner():"]
+#[doc = "         obj = Inner()"]
+#[doc = "         reveal_type(obj.value)  # revealed: str"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " The nested scope binds `obj` to a different object, so normal member lookup on the local"]
+#[doc = " `obj` must handle the load instead."]
 pub(crate) struct PlaceExprPrefixLoads<'db> {
     scope: ScopeId<'db>,
     loads: SmallVec<[PlaceExprPrefixLoad; 2]>,
 }
 
 impl<'db> PlaceExprPrefixLoads<'db> {
-    /// Creates prefix loads, returning `None` when the iterator is empty.
     fn from_iter(
         scope: ScopeId<'db>,
         loads: impl IntoIterator<Item = PlaceExprPrefixLoad>,
@@ -1090,7 +974,6 @@ impl<'db> PlaceExprPrefixLoads<'db> {
         (!loads.is_empty()).then_some(Self { scope, loads })
     }
 
-    /// Returns whether any tracked prefix is at least possibly bound.
     pub(crate) fn has_bound_prefix(
         &self,
         db: &'db dyn Db,
@@ -1110,18 +993,13 @@ impl<'db> PlaceExprPrefixLoads<'db> {
     }
 }
 
-/// Describes how a consumer can evaluate one prefix of a place expression.
 #[derive(Clone, Copy)]
 enum PlaceExprPrefixLoad {
-    /// Use the bindings that reach this expression occurrence.
     AtUse(ScopedUseId),
-    /// Use every binding reachable for this place in its scope.
     AllReachable(ScopedPlaceId),
-    /// The syntax itself guarantees that the prefix is bound.
     DefinitelyBound,
 }
 
-/// Read-only context used to select sources for a place load.
 #[derive(Clone, Copy)]
 struct PlaceLoadResolutionContext<'db, 'ast> {
     db: &'db dyn Db,
@@ -1235,7 +1113,6 @@ impl<'db> PlaceLoadResolutionContext<'db, '_> {
         }
     }
 
-    /// Describes how to evaluate the tracked prefixes of `place_expr` in this scope.
     fn place_expr_prefix_loads(
         self,
         place_expr: PlaceExprRef,
@@ -1311,36 +1188,17 @@ impl<'db> PlaceLoadResolutionContext<'db, '_> {
     }
 }
 
-/// A node in the acyclic graph traversed by a [`PlaceLoadResolutionProcedure`].
-///
-/// Source-named nodes may yield a [`PlaceLoadResolutionStep::Source`]. The two verb-named nodes
-/// either ask the consumer whether traversal should continue or decide which outgoing edge to
-/// follow. Every transition advances toward a [`PlaceLoadResolutionNode::Failure`] leaf; no node
-/// is revisited.
 enum PlaceLoadResolutionNode<'db> {
-    /// The source selected from the load's own scope, if one exists.
     LocalSource,
-    /// Ask the consumer whether resolution should continue for a member load.
     AskConsumerWhetherToContinueForMember,
-    /// Decide whether resolution ends, continues through enclosing scopes, or moves to the module
-    /// scope.
     DecideResolutionPath,
-    /// The implicit `__class__` source, followed by enclosing scopes.
     DunderClassSource(Definition<'db>),
-    /// A source from the remaining enclosing scopes, if one exists.
     EnclosingScopeSource,
-    /// The implicit class-body source, followed by the applicable global source.
     ImplicitClassBodySource(Option<ForwardedGlobalSnapshot<'db>>),
-    /// Bindings from an enclosing `global` declaration that were visible when the nested eager
-    /// scope began.
     ForwardedGlobalSnapshotSource(ForwardedGlobalSnapshot<'db>),
-    /// An explicit global source with the given role, if one exists.
     ExplicitGlobalSource(PlaceLoadSourceRole),
-    /// An implicit global considered after explicit lookup, if one exists.
     ImplicitGlobalSource,
-    /// The builtin with the given name.
     BuiltinSource(Name),
-    /// The failure that ends resolution.
     Failure(PlaceLoadFailure),
 }
 
@@ -1349,31 +1207,30 @@ struct ForwardedGlobalSnapshot<'db> {
     enclosing_scope: FileScopeId,
 }
 
-/// Narrowing constraints accumulated while a consumer advances through a place load.
 #[derive(Default)]
 struct PlaceLoadConstraints {
     constraint_keys: Vec<(FileScopeId, ConstraintKey)>,
 }
 
 impl PlaceLoadConstraints {
-    /// Creates a source narrowed by the constraints accumulated before it.
-    ///
-    /// `exit_constraint`, when present, is activated only after the source is requested (that
-    /// source was already selected from the binding state identified by the constraint, so it is
-    /// deliberately not reapplied to the same source).
-    ///
-    /// For example, consider the load at `U`:
-    ///
-    /// ```py
-    /// def outer(value: int | None):
-    ///     def inner():
-    ///         if value is not None:
-    ///             return value  # U
-    /// ```
-    ///
-    /// The local source is selected by `bindings_at_use(U)`. Its `UseId(U)` is the exit constraint:
-    /// it is not applied again to that source, but becomes active if the source is unbound so that
-    /// the enclosing `outer.value` source is narrowed from `int | None` to `int`.
+    #[doc = " Creates a source narrowed by the constraints accumulated before it."]
+    #[doc = ""]
+    #[doc = " `exit_constraint`, when present, is activated only after the source is requested (that"]
+    #[doc = " source was already selected from the binding state identified by the constraint, so it is"]
+    #[doc = " deliberately not reapplied to the same source)."]
+    #[doc = ""]
+    #[doc = " For example, consider the load at `U`:"]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " def outer(value: int | None):"]
+    #[doc = "     def inner():"]
+    #[doc = "         if value is not None:"]
+    #[doc = "             return value  # U"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " The local source is selected by `bindings_at_use(U)`. Its `UseId(U)` is the exit constraint:"]
+    #[doc = " it is not applied again to that source, but becomes active if the source is unbound so that"]
+    #[doc = " the enclosing `outer.value` source is narrowed from `int | None` to `int`."]
     fn source<'db>(
         &mut self,
         kind: PlaceLoadSourceKind<'db>,
@@ -1389,7 +1246,6 @@ impl PlaceLoadConstraints {
         }
     }
 
-    /// Creates a source without applying accumulated narrowing constraints to it.
     fn unnarrowed_source(
         kind: PlaceLoadSourceKind<'_>,
         role: PlaceLoadSourceRole,
@@ -1401,12 +1257,10 @@ impl PlaceLoadConstraints {
         }
     }
 
-    /// Extends the list of constraints used by subsequent sources.
     fn push(&mut self, scope: FileScopeId, key: ConstraintKey) {
         self.constraint_keys.push((scope, key));
     }
 
-    /// Returns the constraints used to narrow `source`.
     fn narrowing_constraints_for(
         &self,
         source: &PlaceLoadSource<'_>,
@@ -1414,7 +1268,6 @@ impl PlaceLoadConstraints {
         &self.constraint_keys[..source.entry_checkpoint]
     }
 
-    /// Returns the constraints activated by the sources that were requested.
     fn into_constraints(self) -> Vec<(FileScopeId, ConstraintKey)> {
         self.constraint_keys
     }

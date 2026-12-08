@@ -12,37 +12,37 @@ use crate::codes::Category;
 use crate::fix::edits;
 use crate::{FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for set literals that contain duplicate items.
-///
-/// ## Why is this bad?
-/// In Python, sets are unordered collections of unique elements. Including a
-/// duplicate item in a set literal is redundant, as the duplicate item will be
-/// replaced with a single item at runtime.
-///
-/// ## Example
-/// ```python
-/// {1, 2, 3, 1}
-/// ```
-///
-/// Use instead:
-/// ```python
-/// {1, 2, 3}
-/// ```
-///
-/// ## Fix Safety
-/// This rule's fix is marked as unsafe if the replacement would remove comments attached to the
-/// original expression, potentially losing important context or documentation.
-///
-/// For example:
-/// ```python
-/// {
-///     1,
-///     2,
-///     # Comment
-///     1,
-/// }
-/// ```
+#[doc = r#"## What it does
+Checks for set literals that contain duplicate items.
+
+## Why is this bad?
+In Python, sets are unordered collections of unique elements. Including a
+duplicate item in a set literal is redundant, as the duplicate item will be
+replaced with a single item at runtime.
+
+## Example
+```python
+{1, 2, 3, 1}
+```
+
+Use instead:
+```python
+{1, 2, 3}
+```
+
+## Fix Safety
+This rule's fix is marked as unsafe if the replacement would remove comments attached to the
+original expression, potentially losing important context or documentation.
+
+For example:
+```python
+{
+    1,
+    2,
+    # Comment
+    1,
+}
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.271", category = Category::Correctness)]
 pub(crate) struct DuplicateValue {
@@ -70,7 +70,6 @@ impl Violation for DuplicateValue {
     }
 }
 
-/// B033
 pub(crate) fn duplicate_value(checker: &Checker, set: &ast::ExprSet) {
     let mut seen_values: FxHashMap<HashableExpr, &Expr> = FxHashMap::default();
     for (index, value) in set.iter().enumerate() {

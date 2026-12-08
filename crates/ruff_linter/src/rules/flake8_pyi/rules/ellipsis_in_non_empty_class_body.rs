@@ -8,26 +8,26 @@ use crate::codes::Category;
 use crate::fix;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Removes ellipses (`...`) in otherwise non-empty class bodies.
-///
-/// ## Why is this bad?
-/// An ellipsis in a class body is only necessary if the class body is
-/// otherwise empty. If the class body is non-empty, then the ellipsis
-/// is redundant.
-///
-/// ## Example
-/// ```pyi
-/// class Foo:
-///     ...
-///     value: int
-/// ```
-///
-/// Use instead:
-/// ```pyi
-/// class Foo:
-///     value: int
-/// ```
+#[doc = r#"## What it does
+Removes ellipses (`...`) in otherwise non-empty class bodies.
+
+## Why is this bad?
+An ellipsis in a class body is only necessary if the class body is
+otherwise empty. If the class body is non-empty, then the ellipsis
+is redundant.
+
+## Example
+```pyi
+class Foo:
+    ...
+    value: int
+```
+
+Use instead:
+```pyi
+class Foo:
+    value: int
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.270", category = Category::Correctness)]
 pub(crate) struct EllipsisInNonEmptyClassBody;
@@ -45,7 +45,6 @@ impl Violation for EllipsisInNonEmptyClassBody {
     }
 }
 
-/// PYI013
 pub(crate) fn ellipsis_in_non_empty_class_body(checker: &Checker, body: &[Stmt]) {
     if body.len() == 1 {
         return;

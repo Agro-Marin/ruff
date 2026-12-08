@@ -6,27 +6,27 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for hardcoded bindings to all network interfaces (`0.0.0.0`).
-///
-/// ## Why is this bad?
-/// Binding to all network interfaces is insecure as it allows access from
-/// unintended interfaces, which may be poorly secured or unauthorized.
-///
-/// Instead, bind to specific interfaces.
-///
-/// ## Example
-/// ```python
-/// ALLOWED_HOSTS = ["0.0.0.0"]
-/// ```
-///
-/// Use instead:
-/// ```python
-/// ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
-/// ```
-///
-/// ## References
-/// - [Common Weakness Enumeration: CWE-200](https://cwe.mitre.org/data/definitions/200.html)
+#[doc = r#"## What it does
+Checks for hardcoded bindings to all network interfaces (`0.0.0.0`).
+
+## Why is this bad?
+Binding to all network interfaces is insecure as it allows access from
+unintended interfaces, which may be poorly secured or unauthorized.
+
+Instead, bind to specific interfaces.
+
+## Example
+```python
+ALLOWED_HOSTS = ["0.0.0.0"]
+```
+
+Use instead:
+```python
+ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
+```
+
+## References
+- [Common Weakness Enumeration: CWE-200](https://cwe.mitre.org/data/definitions/200.html)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.116", category = Category::Security)]
 pub(crate) struct HardcodedBindAllInterfaces;
@@ -38,7 +38,6 @@ impl Violation for HardcodedBindAllInterfaces {
     }
 }
 
-/// S104
 pub(crate) fn hardcoded_bind_all_interfaces(checker: &Checker, string: StringLike) {
     match string {
         StringLike::String(ast::ExprStringLiteral { value, .. }) => {

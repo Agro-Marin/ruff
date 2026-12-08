@@ -23,15 +23,6 @@ use crate::unpack::{Unpack, UnpackPosition};
 use crate::use_def::BindingWithConstraintsIterator;
 use crate::{Db, Program, SemanticIndex};
 
-/// A definition of a place.
-///
-/// ## ID stability
-/// The `Definition`'s ID is stable when the only field that change is its `kind` (AST node).
-///
-/// The `Definition` changes when the `file`, `scope`, or `place` change. This can be
-/// because a new scope gets inserted before the `Definition` or a new place is inserted
-/// before this `Definition`. However, the ID can be considered stable and it is okay to use
-/// `Definition` in cross-module` salsa queries or as a field on other salsa tracked structs.
 #[salsa::tracked(
     debug,
     constructor = new_internal,
@@ -39,19 +30,12 @@ use crate::{Db, Program, SemanticIndex};
 )]
 #[derive(Ord, PartialOrd)]
 pub struct Definition<'db> {
-    /// The scope in which the definition occurs.
-    ///
-    /// Storing the interned scope avoids retaining the file and file-local scope separately, at
-    /// the cost of database lookups when either of those values is needed.
     #[returns(copy)]
     pub scope_id: ScopeId<'db>,
 
-    /// The place ID and re-export state of the definition.
     #[returns(copy)]
     place_info: DefinitionPlace,
 
-    /// WARNING: Only access this field when doing type inference for the same
-    /// file as where `Definition` is defined to avoid cross-file query dependencies.
     #[no_eq]
     #[returns(ref)]
     #[tracked]
@@ -116,7 +100,6 @@ impl<'db> Definition<'db> {
         FileRange::new(self.file(db), self.kind(db).target_range(module))
     }
 
-    /// Returns the name of the item being defined, if applicable.
     pub fn name(self, db: &'db dyn Db) -> Option<String> {
         let module = parsed_module(db, self.python_file(db)).load(db);
         let kind = self.kind(db);
@@ -150,9 +133,6 @@ impl<'db> Definition<'db> {
         }
     }
 
-    /// Extract a docstring from this definition, if applicable.
-    /// This method returns a docstring for function, class, and attribute definitions.
-    /// The docstring is extracted from the first statement in the body if it's a string literal.
     pub fn docstring(self, db: &'db dyn Db) -> Option<String> {
         let module = parsed_module(db, self.python_file(db)).load(db);
         let kind = self.kind(db);
@@ -183,11 +163,6 @@ impl<'db> Definition<'db> {
     }
 }
 
-/// The identity of the place defined by a [`Definition`] and whether it is re-exported.
-///
-/// Keeping the re-export state in the enum lets it share the place ID's otherwise-unused
-/// representation space. Storing it as a separate field on [`Definition`] would add padding to
-/// every tracked definition.
 #[derive(Debug, Copy, Clone, Eq, PartialEq, Hash, get_size2::GetSize)]
 pub enum DefinitionPlace {
     Symbol {
@@ -224,7 +199,6 @@ impl DefinitionPlace {
     }
 }
 
-/// Extract a docstring from a function, module, or class body.
 pub fn docstring_from_body(body: &[ast::Stmt]) -> Option<&ast::ExprStringLiteral> {
     let stmt = body.first()?;
     let ast::StmtExpr {
@@ -235,15 +209,6 @@ pub fn docstring_from_body(body: &[ast::Stmt]) -> Option<&ast::ExprStringLiteral
     value.as_string_literal_expr()
 }
 
-/// Extract a docstring from an attribute.
-///
-/// This is a non-standardized but popular-and-supported-by-sphinx kind of docstring
-/// where you just place the docstring underneath an assignment to an attribute and
-/// that counts as docs.
-///
-/// This is annoying to extract because we have a reference to (part of) an assignment statement
-/// and we need to find the statement *after it*, which is easy to say but not something the
-/// AST wants to encourage.
 fn attribute_docstring<'a>(
     module: &'a ParsedModuleRef,
     assign_lvalue: &Expr,
@@ -268,7 +233,6 @@ fn attribute_docstring<'a>(
     value.as_string_literal_expr()
 }
 
-/// One or more [`Definition`]s.
 #[derive(Debug, Default, PartialEq, Eq, get_size2::GetSize)]
 pub struct Definitions<'db> {
     definitions: smallvec::SmallVec<[Definition<'db>; 1]>,
@@ -304,10 +268,7 @@ impl<'a, 'db> IntoIterator for &'a Definitions<'db> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, get_size2::GetSize)]
 pub enum DefinitionState<'db> {
     Defined(Definition<'db>),
-    /// Represents the implicit "unbound"/"undeclared" definition of every place.
     Undefined,
-    /// Represents a definition that has been deleted.
-    /// This used when an attribute/subscript definition (such as `x.y = ...`, `x[0] = ...`) becomes obsolete due to a reassignment of the root place.
     Deleted,
 }
 
@@ -624,11 +585,8 @@ pub(crate) struct LambdaParameterDefinitionNodeRef<'ast> {
 
 #[derive(Copy, Clone, Debug)]
 pub(crate) struct MatchPatternDefinitionNodeRef<'ast, 'db> {
-    /// The outermost pattern node in which the identifier being defined occurs.
     pub(crate) pattern: &'ast ast::Pattern,
-    /// The identifier being defined.
     pub(crate) identifier: &'ast ast::Identifier,
-    /// The predicate for the complete match case containing this binding.
     pub(crate) predicate: PatternPredicate<'db>,
 }
 
@@ -880,21 +838,12 @@ impl<'db> DefinitionNodeRef<'_, 'db> {
 
 #[derive(Clone, Copy, Debug)]
 pub enum DefinitionCategory {
-    /// A Definition which binds a value to a name (e.g. `x = 1`).
     Binding,
-    /// A Definition which declares the upper-bound of acceptable types for this name (`x: int`).
     Declaration,
-    /// A Definition which both declares a type and binds a value (e.g. `x: int = 1`).
     DeclarationAndBinding,
 }
 
 impl DefinitionCategory {
-    /// True if this definition establishes a "declared type" for the place.
-    ///
-    /// If so, any assignments reached by this definition are in error if they assign a value of a
-    /// type not assignable to the declared type.
-    ///
-    /// Annotations establish a declared type. So do function and class definitions.
     pub fn is_declaration(self) -> bool {
         matches!(
             self,
@@ -902,9 +851,6 @@ impl DefinitionCategory {
         )
     }
 
-    /// True if this definition assigns a value to the place.
-    ///
-    /// False only for annotated assignments without a RHS.
     pub fn is_binding(self) -> bool {
         matches!(
             self,
@@ -913,13 +859,6 @@ impl DefinitionCategory {
     }
 }
 
-/// The kind of a definition.
-///
-/// ## Usage in salsa tracked structs
-///
-/// [`DefinitionKind`] fields in salsa tracked structs should be tracked (attributed with `#[tracked]`)
-/// because the kind is a thin wrapper around [`AstNodeRef`]. See the [`AstNodeRef`] documentation
-/// for an in-depth explanation of why this is necessary.
 #[derive(Clone, Debug, get_size2::GetSize, salsa::SalsaValue)]
 pub enum DefinitionKind<'db> {
     Import(ImportDefinitionKind),
@@ -1005,8 +944,6 @@ impl<'db> DefinitionKind<'db> {
         matches!(self, DefinitionKind::LoopHeader(_))
     }
 
-    /// Returns `true` if this definition is user-visible (i.e., not an internal
-    /// synthetic definition like a loop header or nested bindings definition).
     pub const fn is_user_visible(&self) -> bool {
         !matches!(
             self,
@@ -1014,10 +951,6 @@ impl<'db> DefinitionKind<'db> {
         )
     }
 
-    /// Returns the [`TextRange`] of the definition target.
-    ///
-    /// A definition target would mainly be the node representing the place being defined i.e.,
-    /// [`ast::ExprName`], [`ast::Identifier`], [`ast::ExprAttribute`] or [`ast::ExprSubscript`] but could also be other nodes.
     pub fn target_range(&self, module: &ParsedModuleRef) -> TextRange {
         match self {
             DefinitionKind::Import(import) => import.alias(module).range(),
@@ -1064,7 +997,6 @@ impl<'db> DefinitionKind<'db> {
         }
     }
 
-    /// Returns the [`TextRange`] of the entire definition.
     pub fn full_range(&self, module: &ParsedModuleRef) -> TextRange {
         match self {
             DefinitionKind::Import(import) => import.alias(module).range(),
@@ -1154,10 +1086,6 @@ impl<'db> DefinitionKind<'db> {
         }
     }
 
-    /// Returns the value expression for assignment-based definitions.
-    ///
-    /// Returns `Some` for `Assignment` and `AnnotatedAssignment` (if it has a value),
-    /// `None` for all other definition kinds.
     pub fn value<'ast>(&self, module: &'ast ParsedModuleRef) -> Option<&'ast ast::Expr> {
         match self {
             DefinitionKind::Assignment(assignment) => Some(assignment.value(module)),
@@ -1182,7 +1110,6 @@ impl FunctionDefinitionKind {
         NodeKey::from_node_ref(&self.node)
     }
 
-    /// Whether the function has decorators, without loading its module's AST.
     pub fn has_decorators(&self) -> bool {
         self.has_decorators
     }
@@ -1191,7 +1118,6 @@ impl FunctionDefinitionKind {
 #[derive(Copy, Clone, Debug, PartialEq, Hash, get_size2::GetSize)]
 pub enum TargetKind<'db> {
     Sequence(UnpackPosition, Unpack<'db>),
-    /// Name, attribute, or subscript.
     Single,
 }
 
@@ -1249,11 +1175,6 @@ impl<'db> MatchPatternDefinitionKind<'db> {
     }
 }
 
-/// Note that the elements of a comprehension can be in different scopes.
-/// If the definition target of a comprehension is a name, it is in the comprehension's scope.
-/// But if the target is an attribute or subscript, its definition is not in the comprehension's scope;
-/// it is in the scope in which the root variable is bound.
-/// TODO: currently we don't model this correctly and simply assume that it is in a scope outside the comprehension.
 #[derive(Clone, Debug, get_size2::GetSize, salsa::SalsaValue)]
 pub struct ComprehensionDefinitionKind<'db> {
     unpack: Option<Unpack<'db>>,
@@ -1439,12 +1360,9 @@ impl ImportFromSubmoduleDefinitionKind {
     }
 }
 
-/// The inference region that owns bindings created while evaluating an assignment's value.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub enum BindingsOwner {
-    /// A simple-name assignment is represented by its definition.
     Definition,
-    /// An assignment with multiple, unpacking, or non-name targets is represented by its statement.
     Statement,
 }
 
@@ -1489,7 +1407,6 @@ impl AnnotatedAssignmentDefinitionKind {
         self.node(module).value.as_deref()
     }
 
-    /// Returns whether this annotated assignment has a right-hand-side value.
     pub const fn has_value(&self) -> bool {
         self.has_value
     }
@@ -1604,10 +1521,8 @@ impl ExceptHandlerDefinitionKind {
     }
 }
 
-/// Definition kind for a loop header entry.
 #[derive(Clone, Debug, get_size2::GetSize)]
 pub struct LoopHeaderDefinitionKind {
-    /// The `LoopHeader` is reserved before walking the loop and populated afterward.
     loop_header_id: LoopHeaderId,
     loop_stmt: LoopStmtKind,
     place: ScopedPlaceId,
@@ -1644,9 +1559,6 @@ pub struct NestedBindingsDefinitionKind {
 }
 
 impl NestedBindingsDefinitionKind {
-    /// Returns every nested binding source and whether it was declared `global`.
-    ///
-    /// Use [`Self::visible_binding_sources`] when resolving the binding in a particular scope.
     fn binding_sources<'index, 'db>(
         &'index self,
         index: &'index SemanticIndex<'db>,
@@ -1665,28 +1577,28 @@ impl NestedBindingsDefinitionKind {
         })
     }
 
-    /// Returns nested binding sources that can update the same variable as `scope`.
-    ///
-    /// A synthetic binding can collect both `global` and `nonlocal` writes to one name:
-    ///
-    /// ```python
-    /// x = 0
-    ///
-    /// def outer():
-    ///     x = 1
-    ///
-    ///     def change_global():
-    ///         global x
-    ///         x = 2
-    ///
-    ///     def change_nonlocal():
-    ///         nonlocal x
-    ///         x = 3
-    /// ```
-    ///
-    /// Only `change_nonlocal` can update `outer`'s local `x`. Nested functions also cannot
-    /// capture a class-local variable, so class scopes do not see nonlocal writes to their
-    /// own bindings.
+    #[doc = " Returns nested binding sources that can update the same variable as `scope`."]
+    #[doc = ""]
+    #[doc = " A synthetic binding can collect both `global` and `nonlocal` writes to one name:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " x = 0"]
+    #[doc = ""]
+    #[doc = " def outer():"]
+    #[doc = "     x = 1"]
+    #[doc = ""]
+    #[doc = "     def change_global():"]
+    #[doc = "         global x"]
+    #[doc = "         x = 2"]
+    #[doc = ""]
+    #[doc = "     def change_nonlocal():"]
+    #[doc = "         nonlocal x"]
+    #[doc = "         x = 3"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Only `change_nonlocal` can update `outer`'s local `x`. Nested functions also cannot"]
+    #[doc = " capture a class-local variable, so class scopes do not see nonlocal writes to their"]
+    #[doc = " own bindings."]
     pub fn visible_binding_sources<'index, 'db>(
         &'index self,
         index: &'index SemanticIndex<'db>,
@@ -1713,12 +1625,9 @@ impl NestedBindingsDefinitionKind {
     }
 }
 
-/// Describes when writes from a nested scope can affect its containing scope.
 #[derive(Copy, Clone, Debug, Eq, PartialEq, get_size2::GetSize)]
 pub enum NestedBindingExecution {
-    /// The nested scope can run later or repeatedly, as with a function body.
     Lazy,
-    /// The nested scope is modeled as running while evaluating the containing expression.
     Eager,
 }
 

@@ -8,35 +8,35 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for `for` loops that append every item of an iterable to a list,
-/// which can be replaced with a call to `list`.
-///
-/// ## Why is this bad?
-/// When populating a list from an iterable with a `for` loop, prefer `list`
-/// instead. The `list` call is more readable and more performant. For an
-/// existing list, you can also use `list.copy` instead of `list`.
-///
-/// Using the below as an example, the `list`-based copy is ~2x faster on
-/// Python 3.11.
-///
-/// Note that, as with all `perflint` rules, this is only intended as a
-/// micro-optimization, and will have a negligible impact on performance in
-/// most cases.
-///
-/// ## Example
-/// ```python
-/// original = list(range(10000))
-/// filtered = []
-/// for i in original:
-///     filtered.append(i)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// original = list(range(10000))
-/// filtered = list(original)
-/// ```
+#[doc = r#"## What it does
+Checks for `for` loops that append every item of an iterable to a list,
+which can be replaced with a call to `list`.
+
+## Why is this bad?
+When populating a list from an iterable with a `for` loop, prefer `list`
+instead. The `list` call is more readable and more performant. For an
+existing list, you can also use `list.copy` instead of `list`.
+
+Using the below as an example, the `list`-based copy is ~2x faster on
+Python 3.11.
+
+Note that, as with all `perflint` rules, this is only intended as a
+micro-optimization, and will have a negligible impact on performance in
+most cases.
+
+## Example
+```python
+original = list(range(10000))
+filtered = []
+for i in original:
+    filtered.append(i)
+```
+
+Use instead:
+```python
+original = list(range(10000))
+filtered = list(original)
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.276", category = Category::Complexity)]
 pub(crate) struct ManualListCopy;
@@ -48,7 +48,6 @@ impl Violation for ManualListCopy {
     }
 }
 
-/// PERF402
 pub(crate) fn manual_list_copy(checker: &Checker, for_stmt: &ast::StmtFor) {
     if for_stmt.is_async {
         return;

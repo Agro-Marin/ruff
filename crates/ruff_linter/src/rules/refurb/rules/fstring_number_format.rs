@@ -8,30 +8,30 @@ use crate::codes::Category;
 use crate::fix::snippet::SourceCodeSnippet;
 use crate::{Applicability, Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for uses of `bin(...)[2:]` (or `hex`, or `oct`) to convert
-/// an integer into a string.
-///
-/// ## Why is this bad?
-/// When converting an integer to a baseless binary, hexadecimal, or octal
-/// string, using f-strings is more concise and readable than using the
-/// `bin`, `hex`, or `oct` functions followed by a slice.
-///
-/// ## Example
-/// ```python
-/// print(bin(1337)[2:])
-/// ```
-///
-/// Use instead:
-/// ```python
-/// print(f"{1337:b}")
-/// ```
-///
-/// ## Fix safety
-/// The fix is only marked as safe for integer literals, all other cases
-/// are display-only, as they may change the runtime behavior of the program
-/// or introduce syntax errors. The fix for integer literals is also marked as unsafe
-/// if the expression contains comments that would be removed by the fix.
+#[doc = r#"## What it does
+Checks for uses of `bin(...)[2:]` (or `hex`, or `oct`) to convert
+an integer into a string.
+
+## Why is this bad?
+When converting an integer to a baseless binary, hexadecimal, or octal
+string, using f-strings is more concise and readable than using the
+`bin`, `hex`, or `oct` functions followed by a slice.
+
+## Example
+```python
+print(bin(1337)[2:])
+```
+
+Use instead:
+```python
+print(f"{1337:b}")
+```
+
+## Fix safety
+The fix is only marked as safe for integer literals, all other cases
+are display-only, as they may change the runtime behavior of the program
+or introduce syntax errors. The fix for integer literals is also marked as unsafe
+if the expression contains comments that would be removed by the fix."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.13.0", category = Category::Pedantic)]
 pub(crate) struct FStringNumberFormat {
@@ -70,7 +70,6 @@ impl Violation for FStringNumberFormat {
     }
 }
 
-/// FURB116
 pub(crate) fn fstring_number_format(checker: &Checker, subscript: &ast::ExprSubscript) {
     let Expr::Slice(ast::ExprSlice {
         lower: Some(lower),
@@ -163,7 +162,6 @@ pub(crate) fn fstring_number_format(checker: &Checker, subscript: &ast::ExprSubs
     }
 }
 
-/// Generate a replacement, if possible.
 fn try_create_replacement(checker: &Checker, arg: &Expr, base: Base) -> Option<String> {
     if !matches!(
         arg,
@@ -204,7 +202,6 @@ enum Base {
 }
 
 impl Base {
-    /// Returns the shorthand for the base.
     fn shorthand(self) -> &'static str {
         match self {
             Base::Hex => "x",
@@ -213,7 +210,6 @@ impl Base {
         }
     }
 
-    /// Returns the builtin function name for the base.
     fn function_name(self) -> &'static str {
         match self {
             Base::Hex => "hex",
@@ -222,7 +218,6 @@ impl Base {
         }
     }
 
-    /// Parses the base from a string.
     fn from_str(s: &str) -> Option<Self> {
         match s {
             "hex" => Some(Base::Hex),

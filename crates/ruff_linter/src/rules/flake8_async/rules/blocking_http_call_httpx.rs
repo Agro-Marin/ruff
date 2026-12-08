@@ -8,35 +8,35 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks that async functions do not use blocking httpx clients.
-///
-/// ## Why is this bad?
-/// Blocking an async function via a blocking HTTP call will block the entire
-/// event loop, preventing it from executing other tasks while waiting for the
-/// HTTP response, negating the benefits of asynchronous programming.
-///
-/// Instead of using the blocking `httpx` client, use the asynchronous client.
-///
-/// ## Example
-/// ```python
-/// import httpx
-///
-///
-/// async def fetch():
-///     client = httpx.Client()
-///     response = client.get(...)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import httpx
-///
-///
-/// async def fetch():
-///     async with httpx.AsyncClient() as client:
-///         response = await client.get(...)
-/// ```
+#[doc = r#"## What it does
+Checks that async functions do not use blocking httpx clients.
+
+## Why is this bad?
+Blocking an async function via a blocking HTTP call will block the entire
+event loop, preventing it from executing other tasks while waiting for the
+HTTP response, negating the benefits of asynchronous programming.
+
+Instead of using the blocking `httpx` client, use the asynchronous client.
+
+## Example
+```python
+import httpx
+
+
+async def fetch():
+    client = httpx.Client()
+    response = client.get(...)
+```
+
+Use instead:
+```python
+import httpx
+
+
+async def fetch():
+    async with httpx.AsyncClient() as client:
+        response = await client.get(...)
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.15.0", category = Category::Suspicious)]
 pub(crate) struct BlockingHttpCallHttpxInAsyncFunction {
@@ -91,7 +91,6 @@ impl TypeChecker for HttpxClientChecker {
     }
 }
 
-/// ASYNC212
 pub(crate) fn blocking_http_call_httpx(checker: &Checker, call: &ExprCall) {
     let semantic = checker.semantic();
     if !semantic.in_async_context() {

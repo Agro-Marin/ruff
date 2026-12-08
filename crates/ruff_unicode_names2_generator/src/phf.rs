@@ -1,13 +1,7 @@
-//! Computes a perfect hash table using [the CHD
-//! algorithm](http://cmph.sourceforge.net/papers/esa09.pdf).
-//!
-//! Strongly inspired by <https://github.com/sfackler/rust-phf>
-
 use rand::prelude::{RngExt, SeedableRng, SliceRandom, StdRng};
 
 static NOVAL: char = '\0';
 
-/// FNV
 fn hash(s: &str, h: u64) -> u64 {
     let mut g = 0xcbf29ce484222325 ^ h;
     for b in s.bytes() {

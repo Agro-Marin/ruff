@@ -11,29 +11,29 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for unnecessary key checks prior to accessing a dictionary.
-///
-/// ## Why is this bad?
-/// When working with dictionaries, the `get` can be used to access a value
-/// without having to check if the dictionary contains the relevant key,
-/// returning `None` if the key is not present.
-///
-/// ## Example
-/// ```python
-/// if "key" in dct and dct["key"]:
-///     ...
-/// ```
-///
-/// Use instead:
-/// ```python
-/// if dct.get("key"):
-///     ...
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as safe, unless the expression contains comments
-/// or may have side effects.
+#[doc = r#"## What it does
+Checks for unnecessary key checks prior to accessing a dictionary.
+
+## Why is this bad?
+When working with dictionaries, the `get` can be used to access a value
+without having to check if the dictionary contains the relevant key,
+returning `None` if the key is not present.
+
+## Example
+```python
+if "key" in dct and dct["key"]:
+    ...
+```
+
+Use instead:
+```python
+if dct.get("key"):
+    ...
+```
+
+## Fix safety
+This rule's fix is marked as safe, unless the expression contains comments
+or may have side effects."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.2.0", category = Category::Complexity)]
 pub(crate) struct UnnecessaryKeyCheck;
@@ -49,7 +49,6 @@ impl AlwaysFixableViolation for UnnecessaryKeyCheck {
     }
 }
 
-/// RUF019
 pub(crate) fn unnecessary_key_check(checker: &Checker, expr: &Expr) {
     if !checker.semantic().in_boolean_test() {
         return;

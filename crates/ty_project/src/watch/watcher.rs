@@ -10,9 +10,6 @@ use ruff_db::system::{SystemPath, SystemPathBuf};
 
 use crate::watch::{ChangeEvent, ChangedKind, CreatedKind, DeletedKind, ExistingPathKind};
 
-/// Creates a new watcher observing file system changes.
-///
-/// The watcher debounces events, but guarantees to send all changes eventually (even if the file system keeps changing).
 pub fn directory_watcher<H>(handler: H) -> notify::Result<Watcher>
 where
     H: EventHandler,
@@ -86,7 +83,6 @@ where
 
 #[derive(Debug)]
 enum DebouncerMessage {
-    /// A new file system event.
     Event(notify::Result<notify::Event>),
 
     Flush,
@@ -103,24 +99,17 @@ struct WatcherInner {
 }
 
 impl Watcher {
-    /// Returns a transaction-like view for updating watched paths in one backend operation.
     pub(crate) fn paths_mut(&mut self) -> WatcherPathsMut<'_> {
         WatcherPathsMut {
             inner: self.inner_mut().watcher.paths_mut(),
         }
     }
 
-    /// Stops the file watcher.
-    ///
-    /// Pending events will be discarded.
-    ///
-    /// The call blocks until the watcher has stopped.
     pub(crate) fn stop(mut self) {
         tracing::debug!("Stop file watcher");
         self.set_stop();
     }
 
-    /// Flushes any pending events.
     pub(crate) fn flush(&self) {
         self.inner()
             .debouncer_sender

@@ -18,7 +18,6 @@ pub(crate) fn derive_impl(input: DeriveInput) -> syn::Result<TokenStream> {
         }
     })
 }
-/// Collect all doc comment attributes into a string
 fn get_docs(attrs: &[Attribute]) -> syn::Result<String> {
     let mut explanation = String::new();
     for attr in attrs {

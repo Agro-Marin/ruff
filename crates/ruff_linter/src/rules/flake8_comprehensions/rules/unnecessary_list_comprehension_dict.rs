@@ -9,26 +9,26 @@ use crate::{AlwaysFixableViolation, Fix};
 
 use crate::rules::flake8_comprehensions::helpers;
 
-/// ## What it does
-/// Checks for unnecessary list comprehensions.
-///
-/// ## Why is this bad?
-/// It's unnecessary to use a list comprehension inside a call to `dict()`,
-/// since there is an equivalent comprehension for this type.
-///
-/// ## Example
-/// ```python
-/// dict([(x, f(x)) for x in foo])
-/// ```
-///
-/// Use instead:
-/// ```python
-/// {x: f(x) for x in foo}
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe, as it may occasionally drop comments
-/// when rewriting the call. In most cases, though, comments will be preserved.
+#[doc = r#"## What it does
+Checks for unnecessary list comprehensions.
+
+## Why is this bad?
+It's unnecessary to use a list comprehension inside a call to `dict()`,
+since there is an equivalent comprehension for this type.
+
+## Example
+```python
+dict([(x, f(x)) for x in foo])
+```
+
+Use instead:
+```python
+{x: f(x) for x in foo}
+```
+
+## Fix safety
+This rule's fix is marked as unsafe, as it may occasionally drop comments
+when rewriting the call. In most cases, though, comments will be preserved."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.58", category = Category::Complexity)]
 pub(crate) struct UnnecessaryListComprehensionDict;
@@ -44,7 +44,6 @@ impl AlwaysFixableViolation for UnnecessaryListComprehensionDict {
     }
 }
 
-/// C404 (`dict([...])`)
 pub(crate) fn unnecessary_list_comprehension_dict(
     checker: &Checker,
     expr: &Expr,

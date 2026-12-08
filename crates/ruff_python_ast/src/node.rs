@@ -571,14 +571,10 @@ impl ast::Identifier {
 }
 
 impl<'a> AnyNodeRef<'a> {
-    /// Compares two any node refs by their pointers (referential equality).
     pub fn ptr_eq(self, other: AnyNodeRef) -> bool {
         self.as_ptr().eq(&other.as_ptr()) && self.kind() == other.kind()
     }
 
-    /// In our AST, only some alternative branches are represented as a node. This has historical
-    /// reasons, e.g. we added a node for elif/else in if statements which was not originally
-    /// present in the parser.
     pub const fn is_alternative_branch_with_node(self) -> bool {
         matches!(
             self,
@@ -586,7 +582,6 @@ impl<'a> AnyNodeRef<'a> {
         )
     }
 
-    /// The last child of the last branch, if the node has multiple branches.
     pub fn last_child_in_body(&self) -> Option<AnyNodeRef<'a>> {
         let body =
             match self {
@@ -642,47 +637,47 @@ impl<'a> AnyNodeRef<'a> {
         body.last().map(AnyNodeRef::from)
     }
 
-    /// Check if the given statement is the first statement after the colon of a branch, be it in if
-    /// statements, for statements, after each part of a try-except-else-finally or function/class
-    /// definitions.
-    ///
-    ///
-    /// ```python
-    /// if True:    <- has body
-    ///     a       <- first statement
-    ///     b
-    /// elif b:     <- has body
-    ///     c       <- first statement
-    ///     d
-    /// else:       <- has body
-    ///     e       <- first statement
-    ///     f
-    ///
-    /// class:      <- has body
-    ///     a: int  <- first statement
-    ///     b: int
-    ///
-    /// ```
-    ///
-    /// For nodes with multiple bodies, we check all bodies that don't have their own node. For
-    /// try-except-else-finally, each except branch has it's own node, so for the `StmtTry`, we check
-    /// the `try:`, `else:` and `finally:`, bodies, while `ExceptHandlerExceptHandler` has it's own
-    /// check. For for-else and while-else, we check both branches for the whole statement.
-    ///
-    /// ```python
-    /// try:        <- has body (a)
-    ///     6/8     <- first statement (a)
-    ///     1/0
-    /// except:     <- has body (b)
-    ///     a       <- first statement (b)
-    ///     b
-    /// else:
-    ///     c       <- first statement (a)
-    ///     d
-    /// finally:
-    ///     e       <- first statement (a)
-    ///     f
-    /// ```
+    #[doc = " Check if the given statement is the first statement after the colon of a branch, be it in if"]
+    #[doc = " statements, for statements, after each part of a try-except-else-finally or function/class"]
+    #[doc = " definitions."]
+    #[doc = ""]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " if True:    <- has body"]
+    #[doc = "     a       <- first statement"]
+    #[doc = "     b"]
+    #[doc = " elif b:     <- has body"]
+    #[doc = "     c       <- first statement"]
+    #[doc = "     d"]
+    #[doc = " else:       <- has body"]
+    #[doc = "     e       <- first statement"]
+    #[doc = "     f"]
+    #[doc = ""]
+    #[doc = " class:      <- has body"]
+    #[doc = "     a: int  <- first statement"]
+    #[doc = "     b: int"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " For nodes with multiple bodies, we check all bodies that don't have their own node. For"]
+    #[doc = " try-except-else-finally, each except branch has it's own node, so for the `StmtTry`, we check"]
+    #[doc = " the `try:`, `else:` and `finally:`, bodies, while `ExceptHandlerExceptHandler` has it's own"]
+    #[doc = " check. For for-else and while-else, we check both branches for the whole statement."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " try:        <- has body (a)"]
+    #[doc = "     6/8     <- first statement (a)"]
+    #[doc = "     1/0"]
+    #[doc = " except:     <- has body (b)"]
+    #[doc = "     a       <- first statement (b)"]
+    #[doc = "     b"]
+    #[doc = " else:"]
+    #[doc = "     c       <- first statement (a)"]
+    #[doc = "     d"]
+    #[doc = " finally:"]
+    #[doc = "     e       <- first statement (a)"]
+    #[doc = "     f"]
+    #[doc = " ```"]
     pub fn is_first_statement_in_body(&self, body: AnyNodeRef) -> bool {
         match body {
             AnyNodeRef::StmtFor(ast::StmtFor { body, orelse, .. })
@@ -722,7 +717,6 @@ impl<'a> AnyNodeRef<'a> {
         }
     }
 
-    /// Returns `true` if `statement` is the first statement in an alternate `body` (e.g. the else of an if statement)
     pub fn is_first_statement_in_alternate_body(&self, body: AnyNodeRef) -> bool {
         match body {
             AnyNodeRef::StmtFor(ast::StmtFor { orelse, .. })
@@ -749,7 +743,6 @@ impl<'a> AnyNodeRef<'a> {
     }
 }
 
-/// Returns `true` if `right` is `Some` and `left` and `right` are referentially equal.
 fn are_same_optional<'a, T>(left: AnyNodeRef, right: Option<T>) -> bool
 where
     T: Into<AnyNodeRef<'a>>,

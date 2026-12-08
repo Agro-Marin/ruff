@@ -1,6 +1,3 @@
-//! Implements logic used by the document symbol provider, workspace symbol
-//! provider, and auto-import feature of the completion provider.
-
 use std::borrow::Cow;
 use std::ops::Range;
 
@@ -20,9 +17,6 @@ use ty_python_core::ProgramFile;
 
 use crate::completion::CompletionKind;
 
-/// A compiled query pattern used for searching symbols.
-///
-/// This can be used with the `FlatSymbols::search` API.
 #[derive(Clone, Debug)]
 pub struct QueryPattern {
     re: Option<Regex>,
@@ -31,7 +25,6 @@ pub struct QueryPattern {
 }
 
 impl QueryPattern {
-    /// Create a new query pattern from a literal search string given.
     pub(crate) fn fuzzy(literal_query_string: &str) -> QueryPattern {
         let mut pattern = "(?i)".to_string();
         for ch in literal_query_string.chars() {
@@ -45,7 +38,6 @@ impl QueryPattern {
         }
     }
 
-    /// Create a new query
     pub(crate) fn exactly(symbol: &str) -> QueryPattern {
         QueryPattern {
             re: None,
@@ -54,7 +46,6 @@ impl QueryPattern {
         }
     }
 
-    /// Create a new query pattern that matches all symbols.
     pub(crate) fn matches_all_symbols() -> QueryPattern {
         QueryPattern {
             re: None,
@@ -77,12 +68,6 @@ impl QueryPattern {
         }
     }
 
-    /// Returns true when it is known that this pattern will return `true` for
-    /// all inputs given to `QueryPattern::is_match_symbol_name`.
-    ///
-    /// This will never return `true` incorrectly, but it may return `false`
-    /// incorrectly. That is, it's possible that this query will match all
-    /// inputs but this still returns `false`.
     pub(crate) fn will_match_everything(&self) -> bool {
         self.re.is_none() && self.original.is_empty()
     }
@@ -102,45 +87,31 @@ impl PartialEq for QueryPattern {
     }
 }
 
-/// A flat list of indexed symbols for a single file.
 #[derive(Clone, Debug, Default, PartialEq, Eq, get_size2::GetSize)]
 pub struct FlatSymbols {
-    /// The symbols exported by a module.
     symbols: IndexVec<SymbolId, SymbolTree>,
-    /// The names found in an `__all__` for a module.
-    ///
-    /// This is `None` if the module has no `__all__` at module
-    /// scope.
     all_names: Option<FxHashSet<Name>>,
 }
 
 impl FlatSymbols {
-    /// Get the symbol info for the symbol identified by the given ID.
-    ///
-    /// Returns `None` when the given ID does not reference a symbol in this
-    /// collection.
     pub fn get(&self, id: SymbolId) -> Option<SymbolInfo<'_>> {
         self.symbols.get(id).map(Into::into)
     }
 
-    /// Returns true if and only if this collection is empty.
     pub fn is_empty(&self) -> bool {
         self.symbols.is_empty()
     }
 
-    /// Returns the total number of symbols in this collection.
     pub fn len(&self) -> usize {
         self.symbols.len()
     }
 
-    /// Returns an iterator over every symbol along with its ID.
     pub fn iter(&self) -> impl Iterator<Item = (SymbolId, SymbolInfo<'_>)> {
         self.symbols
             .iter_enumerated()
             .map(|(id, symbol)| (id, symbol.into()))
     }
 
-    /// Returns a sequence of symbols that matches the given query.
     pub(crate) fn search(
         &self,
         query: &QueryPattern,
@@ -149,7 +120,6 @@ impl FlatSymbols {
             .filter(|(_, symbol)| query.is_match_symbol(symbol))
     }
 
-    /// Turns this flat sequence of symbols into a hierarchy of symbols.
     pub fn to_hierarchical(&self) -> HierarchicalSymbols {
         let mut children_ids: IndexVec<SymbolId, Vec<SymbolId>> = IndexVec::new();
         for (id, symbol) in self.symbols.iter_enumerated() {
@@ -179,7 +149,6 @@ impl FlatSymbols {
     }
 }
 
-/// A collection of hierarchical indexed symbols for a single file.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct HierarchicalSymbols {
     symbols: IndexVec<SymbolId, SymbolTreeWithChildren>,
@@ -187,25 +156,18 @@ pub struct HierarchicalSymbols {
 }
 
 impl HierarchicalSymbols {
-    /// Get the symbol info for the symbol identified by the given ID.
-    ///
-    /// Returns `None` when the given ID does not reference a symbol in this
-    /// collection.
     pub fn get(&self, id: SymbolId) -> Option<SymbolInfo<'_>> {
         self.symbols.get(id).map(Into::into)
     }
 
-    /// Returns true if and only if this collection is empty.
     pub fn is_empty(&self) -> bool {
         self.symbols.is_empty()
     }
 
-    /// Returns the total number of symbols in this collection.
     pub fn len(&self) -> usize {
         self.symbols.len()
     }
 
-    /// Returns an iterator over every top-level symbol along with its ID.
     pub fn iter(&self) -> impl Iterator<Item = (SymbolId, SymbolInfo<'_>)> {
         self.symbols
             .iter_enumerated()
@@ -213,11 +175,6 @@ impl HierarchicalSymbols {
             .map(|(id, symbol)| (id, symbol.into()))
     }
 
-    /// Returns an iterator over the child symbols for the symbol
-    /// identified by the given ID.
-    ///
-    /// Returns `None` when there aren't any children or when the given
-    /// ID does not reference a symbol in this collection.
     pub fn children(&self, id: SymbolId) -> impl Iterator<Item = (SymbolId, SymbolInfo<'_>)> {
         self.symbols
             .get(id)
@@ -231,33 +188,20 @@ impl HierarchicalSymbols {
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct SymbolTreeWithChildren {
     tree: SymbolTree,
-    /// The index range into `HierarchicalSymbols::children`
-    /// corresponding to the children symbol IDs for this
-    /// symbol.
     children: Range<usize>,
 }
 
-/// Uniquely identifies a symbol.
 #[newtype_index]
 #[derive(get_size2::GetSize)]
 pub struct SymbolId;
 
-/// Symbol information for IDE features like document outline.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SymbolInfo<'a> {
-    /// The name of the symbol
     pub name: Cow<'a, str>,
-    /// The kind of symbol (function, class, variable, etc.)
     pub kind: SymbolKind,
-    /// Whether this symbol has a `@deprecated` decorator.
     pub deprecated: bool,
-    /// Whether this symbol was imported from another module.
-    ///
-    /// And if so, this includes the name of that module.
     pub imported_from: Option<ImportedFrom>,
-    /// The range of the symbol name
     pub name_range: TextRange,
-    /// The full range of the symbol (including body)
     pub full_range: TextRange,
 }
 
@@ -293,13 +237,6 @@ impl<'a> From<&'a SymbolTreeWithChildren> for SymbolInfo<'a> {
     }
 }
 
-/// The kind of symbol.
-///
-/// Note that this is computed on a best effort basis. The nature of
-/// auto-import is that it tries to do a very low effort scan of a lot of code
-/// very quickly. This means that it doesn't use things like type information
-/// or completely resolve the definition of every symbol. So for example, we
-/// might label a module as a variable, depending on how it was introduced.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, get_size2::GetSize)]
 pub enum SymbolKind {
     Module,
@@ -327,7 +264,6 @@ impl SymbolKind {
         }
     }
 
-    /// Returns the string representation of the symbol kind.
     pub fn to_string(self) -> &'static str {
         match self {
             SymbolKind::Module => "Module",
@@ -345,7 +281,6 @@ impl SymbolKind {
         }
     }
 
-    /// Maps this to a "completion" kind if a sensible mapping exists.
     pub(crate) fn to_completion_kind(self) -> Option<CompletionKind> {
         Some(match self {
             SymbolKind::Module => CompletionKind::Module,
@@ -364,10 +299,6 @@ impl SymbolKind {
     }
 }
 
-/// Returns a flat list of symbols in the file given.
-///
-/// The flattened list includes parent/child information and can be
-/// converted into a hierarchical collection of symbols.
 #[salsa::tracked(returns(ref), heap_size=ruff_memory_usage::heap_size)]
 pub(crate) fn symbols_for_file(db: &dyn Db, file: ProgramFile<'_>) -> FlatSymbols {
     let parsed = parsed_module(db, file.python_file(db));
@@ -378,11 +309,6 @@ pub(crate) fn symbols_for_file(db: &dyn Db, file: ProgramFile<'_>) -> FlatSymbol
     visitor.into_flat_symbols()
 }
 
-/// Returns a flat list of *only global* symbols in the file given.
-///
-/// While callers can convert this into a hierarchical collection of
-/// symbols, it won't result in anything meaningful since the flat list
-/// returned doesn't include children.
 #[salsa::tracked(
     returns(ref),
     cycle_initial=|_, _, _| FlatSymbols::default(),
@@ -453,71 +379,67 @@ impl From<&ast::Alias> for ImportKind {
     }
 }
 
-/// An abstraction for managing module scope imports.
-///
-/// This is meant to recognize the following idioms for updating
-/// `__all__` in module scope:
-///
-/// ```ignore
-/// __all__ += submodule.__all__
-/// __all__.extend(submodule.__all__)
-/// ```
-///
-/// # Correctness
-///
-/// The approach used here is not correct 100% of the time.
-/// For example, it is somewhat easy to defeat it:
-///
-/// ```ignore
-/// from numpy import *
-/// from importlib import resources
-/// import numpy as np
-/// np = resources
-/// __all__ = []
-/// __all__ += np.__all__
-/// ```
-///
-/// In this example, `np` will still be resolved to the `numpy`
-/// module instead of the `importlib.resources` module. Namely, this
-/// abstraction doesn't track all definitions. This would result in a
-/// silently incorrect `__all__`.
-///
-/// This abstraction does handle the case when submodules are imported.
-/// Namely, we do get this case correct:
-///
-/// ```ignore
-/// from importlib.resources import *
-/// from importlib import resources
-/// __all__ = []
-/// __all__ += resources.__all__
-/// ```
-///
-/// We do this by treating all imports in a `from ... import ...`
-/// statement as *possible* modules. Then when we lookup `resources`,
-/// we attempt to resolve it to an actual module. If that fails, then
-/// we consider `__all__` invalid.
-///
-/// There are likely many many other cases that we don't handle as
-/// well, which ty does (it has its own `__all__` parsing using types
-/// to deal with this case). We can add handling for those as they
-/// come up in real world examples.
-///
-/// # Performance
-///
-/// This abstraction recognizes that, compared to all possible imports,
-/// it is very rare to use one of them to update `__all__`. Therefore,
-/// we are careful not to do too much work up-front (like eagerly
-/// manifesting `ModuleName` values).
+#[doc = " An abstraction for managing module scope imports."]
+#[doc = ""]
+#[doc = " This is meant to recognize the following idioms for updating"]
+#[doc = " `__all__` in module scope:"]
+#[doc = ""]
+#[doc = " ```ignore"]
+#[doc = " __all__ += submodule.__all__"]
+#[doc = " __all__.extend(submodule.__all__)"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " # Correctness"]
+#[doc = ""]
+#[doc = " The approach used here is not correct 100% of the time."]
+#[doc = " For example, it is somewhat easy to defeat it:"]
+#[doc = ""]
+#[doc = " ```ignore"]
+#[doc = " from numpy import *"]
+#[doc = " from importlib import resources"]
+#[doc = " import numpy as np"]
+#[doc = " np = resources"]
+#[doc = " __all__ = []"]
+#[doc = " __all__ += np.__all__"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " In this example, `np` will still be resolved to the `numpy`"]
+#[doc = " module instead of the `importlib.resources` module. Namely, this"]
+#[doc = " abstraction doesn't track all definitions. This would result in a"]
+#[doc = " silently incorrect `__all__`."]
+#[doc = ""]
+#[doc = " This abstraction does handle the case when submodules are imported."]
+#[doc = " Namely, we do get this case correct:"]
+#[doc = ""]
+#[doc = " ```ignore"]
+#[doc = " from importlib.resources import *"]
+#[doc = " from importlib import resources"]
+#[doc = " __all__ = []"]
+#[doc = " __all__ += resources.__all__"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " We do this by treating all imports in a `from ... import ...`"]
+#[doc = " statement as *possible* modules. Then when we lookup `resources`,"]
+#[doc = " we attempt to resolve it to an actual module. If that fails, then"]
+#[doc = " we consider `__all__` invalid."]
+#[doc = ""]
+#[doc = " There are likely many many other cases that we don't handle as"]
+#[doc = " well, which ty does (it has its own `__all__` parsing using types"]
+#[doc = " to deal with this case). We can add handling for those as they"]
+#[doc = " come up in real world examples."]
+#[doc = ""]
+#[doc = " # Performance"]
+#[doc = ""]
+#[doc = " This abstraction recognizes that, compared to all possible imports,"]
+#[doc = " it is very rare to use one of them to update `__all__`. Therefore,"]
+#[doc = " we are careful not to do too much work up-front (like eagerly"]
+#[doc = " manifesting `ModuleName` values)."]
 #[derive(Clone, Debug, Default, get_size2::GetSize)]
 struct Imports<'db> {
-    /// A map from the name that a module is available
-    /// under to its actual module name (and our level
-    /// of certainty that it ought to be treated as a module).
     module_names: FxHashMap<&'db str, ImportModuleKind<'db>>,
 }
 
 impl<'db> Imports<'db> {
-    /// Track the imports from the given `import ...` statement.
     fn add_import(&mut self, import: &'db ast::StmtImport) {
         for alias in &import.names {
             let asname = alias
@@ -531,7 +453,6 @@ impl<'db> Imports<'db> {
         }
     }
 
-    /// Track the imports from the given `from ... import ...` statement.
     fn add_import_from(&mut self, import_from: &'db ast::StmtImportFrom) {
         for alias in &import_from.names {
             if &alias.name == "*" {
@@ -552,10 +473,6 @@ impl<'db> Imports<'db> {
         }
     }
 
-    /// Return the symbols exported by the module referred to by `name`.
-    ///
-    /// e.g., This can be used to resolve `__all__ += submodule.__all__`,
-    /// where `name` is `submodule`.
     fn get_module_symbols(
         &self,
         db: &'db dyn Db,
@@ -578,51 +495,22 @@ impl<'db> Imports<'db> {
     }
 }
 
-/// Describes the level of certainty that an import is a module.
-///
-/// For example, `import foo`, then `foo` is definitively a module.
-/// But `from quux import foo`, then `quux.foo` is possibly a module.
 #[derive(Debug, Clone, Copy, get_size2::GetSize)]
 enum ImportModuleKind<'db> {
     Definitive(ImportModuleName<'db>),
     Possible(ImportModuleName<'db>),
 }
 
-/// A representation of something that can be turned into a
-/// `ModuleName`.
-///
-/// We don't do this eagerly, and instead represent the constituent
-/// pieces, in order to avoid the work needed to build a `ModuleName`.
-/// In particular, it is somewhat rare for the visitor to need
-/// to access the imports found in a module. At time of writing
-/// (2025-12-10), this only happens when referencing a submodule
-/// to augment an `__all__` definition. For example, as found in
-/// `matplotlib`:
-///
-/// ```python
-/// import numpy as np
-/// __all__ = ['rand', 'randn', 'repmat']
-/// __all__ += np.__all__
-/// ```
-///
-/// This construct is somewhat rare and it would be sad to allocate a
-/// `ModuleName` for every imported item unnecessarily.
 #[derive(Debug, Clone, Copy, get_size2::GetSize)]
 enum ImportModuleName<'db> {
-    /// The `foo` in `import quux, foo as blah, baz`.
     Import(&'db Name),
-    /// A possible module in a `from ... import ...` statement.
     ImportFrom {
-        /// The `..foo` in `from ..foo import quux`.
         parent: &'db ast::StmtImportFrom,
-        /// The `foo` in `from quux import foo`.
         child: &'db Name,
     },
 }
 
 impl<'db> ImportModuleName<'db> {
-    /// Converts the lazy representation of a module name into an
-    /// actual `ModuleName` that can be used for module resolution.
     fn to_module_name(
         self,
         db: &'db dyn Db,
@@ -656,49 +544,21 @@ impl Ranged for AstImport<'_> {
     }
 }
 
-/// A visitor over all symbols in a single file.
-///
-/// This guarantees that child symbols have a symbol ID greater
-/// than all of its parents.
 #[expect(clippy::struct_excessive_bools)]
 struct SymbolVisitor<'db> {
     db: &'db dyn Db,
     file: ProgramFile<'db>,
     symbols: IndexVec<SymbolId, SymbolTree>,
     symbol_stack: Vec<SymbolId>,
-    /// Track if we're currently inside a function at any point.
-    ///
-    /// This is true even when we're inside a class definition
-    /// that is inside a class.
     in_function: bool,
-    /// Track if we're currently inside a class at any point.
-    ///
-    /// This is true even when we're inside a function definition
-    /// that is inside a class.
     in_class: bool,
-    /// The statement whose expressions are currently being visited.
     current_stmt: Option<&'db ast::Stmt>,
-    /// The binding declared directly by the pattern currently being visited.
     pattern_binding: Option<&'db ast::Identifier>,
-    /// Whether store-context names should be excluded from the enclosing scope.
     suppress_store_symbols: bool,
-    /// When enabled, the visitor should only try to extract
-    /// symbols from a module that we believed form the "exported"
-    /// interface for that module. i.e., `__all__` is only respected
-    /// when this is enabled. It's otherwise ignored.
     exports_only: bool,
-    /// The origin of an `__all__` variable, if found.
     all_origin: Option<DunderAllOrigin>,
-    /// A set of names extracted from `__all__`.
     all_names: FxHashSet<Name>,
-    /// A flag indicating whether the module uses unrecognized
-    /// `__all__` idioms or there are any invalid elements in
-    /// `__all__`.
     all_invalid: bool,
-    /// A collection of imports found while visiting the AST.
-    ///
-    /// These are used to help resolve references to modules
-    /// in some limited cases.
     imports: Imports<'db>,
 }
 
@@ -786,7 +646,6 @@ impl<'db> SymbolVisitor<'db> {
         self.suppress_store_symbols = previous;
     }
 
-    /// Add a new symbol and return its ID.
     fn add_symbol(&mut self, mut symbol: SymbolTree) -> SymbolId {
         if let Some(&parent_id) = self.symbol_stack.last() {
             symbol.parent = Some(parent_id);
@@ -796,7 +655,6 @@ impl<'db> SymbolVisitor<'db> {
         symbol_id
     }
 
-    /// Adds a symbol for a name definition.
     fn add_name_symbol(
         &mut self,
         stmt: &ast::Stmt,
@@ -828,7 +686,6 @@ impl<'db> SymbolVisitor<'db> {
         }
     }
 
-    /// Adds a symbol introduced via an assignment.
     fn add_assignment(&mut self, stmt: &ast::Stmt, name: &Name, name_range: TextRange) {
         if self.in_function {
             return;
@@ -847,7 +704,6 @@ impl<'db> SymbolVisitor<'db> {
         self.add_name_symbol(stmt, name, name_range, kind);
     }
 
-    /// Adds a symbol introduced via an import `stmt`.
     fn add_import_alias(&mut self, import: AstImport<'_>, alias: &ast::Alias) -> Option<SymbolId> {
         let name = alias.asname.as_ref().unwrap_or(&alias.name);
         let kind = if matches!(import, AstImport::Import(_)) {
@@ -887,9 +743,6 @@ impl<'db> SymbolVisitor<'db> {
         }))
     }
 
-    /// Extracts `__all__` names from the given assignment.
-    ///
-    /// If the assignment isn't for `__all__`, then this is a no-op.
     fn add_all_assignment(&mut self, targets: &[ast::Expr], value: Option<&ast::Expr>) {
         if !self.exports_only {
             return;
@@ -919,21 +772,6 @@ impl<'db> SymbolVisitor<'db> {
         }
     }
 
-    /// Extends the current set of names with the names from the
-    /// given expression which currently must be a list/tuple/set of
-    /// string-literal names. This currently does not support using a
-    /// submodule's `__all__` variable.
-    ///
-    /// Returns `true` if the expression is a valid list/tuple/set or
-    /// module `__all__`, `false` otherwise.
-    ///
-    /// N.B. Supporting all instances of `__all__ += submodule.__all__`
-    /// and `__all__.extend(submodule.__all__)` is likely difficult
-    /// in this context. Namely, `submodule` needs to be resolved
-    /// to a particular module. ty proper can do this (by virtue
-    /// of inferring the type of `submodule`). With that said, we
-    /// could likely support a subset of cases here without too much
-    /// ceremony. ---AG
     fn extend_all(&mut self, expr: &ast::Expr) -> bool {
         match expr {
             ast::Expr::List(ast::ExprList { elts, .. })
@@ -969,11 +807,6 @@ impl<'db> SymbolVisitor<'db> {
         }
     }
 
-    /// Processes a call idiom for `__all__` and updates the set of
-    /// names accordingly.
-    ///
-    /// Returns `true` if the call idiom is recognized and valid,
-    /// `false` otherwise.
     fn update_all_by_call_idiom(
         &mut self,
         function_name: &ast::Identifier,
@@ -1008,9 +841,6 @@ impl<'db> SymbolVisitor<'db> {
         true
     }
 
-    /// Adds all of the names exported from the module
-    /// imported by `import_from`. i.e., This implements
-    /// `from module import *` semantics.
     fn add_exported_from_wildcard(&mut self, import_from: &ast::StmtImportFrom) {
         let Some(symbols) = self.get_names_from_wildcard(import_from) else {
             self.all_invalid = true;
@@ -1059,8 +889,6 @@ impl<'db> SymbolVisitor<'db> {
         }
     }
 
-    /// Adds `__all__` from the module imported by `import_from`. i.e.,
-    /// This implements `from module import __all__` semantics.
     fn add_all_from_import(&mut self, import_from: &ast::StmtImportFrom) {
         let Some(symbols) = self.get_names_from_wildcard(import_from) else {
             self.all_invalid = true;
@@ -1072,8 +900,6 @@ impl<'db> SymbolVisitor<'db> {
         }
     }
 
-    /// Returns the exported symbols (along with `__all__`) from the
-    /// module imported in `import_from`.
     fn get_names_from_wildcard(
         &self,
         import_from: &ast::StmtImportFrom,
@@ -1091,10 +917,6 @@ impl<'db> SymbolVisitor<'db> {
         ))
     }
 
-    /// Add valid names from `__all__` to the set of existing `__all__`
-    /// names.
-    ///
-    /// Returns `false` if any of the names are invalid.
     fn add_all_names(&mut self, exprs: &[ast::Expr]) -> bool {
         for expr in exprs {
             let Some(name) = create_all_name(expr) else {
@@ -1105,7 +927,6 @@ impl<'db> SymbolVisitor<'db> {
         true
     }
 
-    /// Updates the origin of `__all__` in the current module.
     fn update_all_origin(&mut self, origin: DunderAllOrigin) {
         if !(matches!(self.all_origin, Some(DunderAllOrigin::CurrentModule))
             && matches!(origin, DunderAllOrigin::CurrentModule))
@@ -1141,11 +962,6 @@ impl<'db> SymbolVisitor<'db> {
         })
     }
 
-    /// This routine determines whether the given symbol should be
-    /// considered part of the public API of this module. The given
-    /// symbol should defined or imported into this module.
-    ///
-    /// See: <https://typing.python.org/en/latest/spec/distributing.html#library-interface-public-and-private-symbols>
     fn is_part_of_library_interface(&self, symbol: &SymbolTree) -> bool {
         if symbol.parent.is_some() {
             return true;
@@ -1460,18 +1276,13 @@ impl<'db> SourceOrderVisitor<'db> for SymbolVisitor<'db> {
     }
 }
 
-/// Represents where an `__all__` has been defined.
 #[derive(Debug, Clone)]
 enum DunderAllOrigin {
-    /// The `__all__` variable is defined in the current module.
     CurrentModule,
-    /// The `__all__` variable is imported from another module.
     ExternalModule,
-    /// The `__all__` variable is imported from a module via a `*`-import.
     StarImport,
 }
 
-/// Checks if the given expression is a name expression for `__all__`.
 fn is_dunder_all(expr: &ast::Expr) -> bool {
     matches!(expr, ast::Expr::Name(ast::ExprName { id, .. }) if id == "__all__")
 }
@@ -1489,9 +1300,6 @@ fn is_recognized_all_assignment(stmt: &ast::Stmt, name: &ast::ExprName) -> bool 
     }
 }
 
-/// Create and return a string representing a name from the given
-/// expression, or `None` if it is an invalid expression for a
-/// `__all__` element.
 fn create_all_name(expr: &ast::Expr) -> Option<Name> {
     Some(expr.as_string_literal_expr()?.value.to_str().into())
 }
@@ -1760,13 +1568,6 @@ result :: Variable"
         );
     }
 
-    /// The typing spec says that names beginning with an underscore
-    /// ought to be considered unexported[1]. However, at present, we
-    /// currently include them in completions but rank them lower than
-    /// non-underscore names. So this tests that we return underscore
-    /// names.
-    ///
-    /// [1]: https://typing.python.org/en/latest/spec/distributing.html#library-interface-public-and-private-symbols
     #[test]
     fn exports_underscore() {
         insta::assert_snapshot!(
@@ -2341,11 +2142,6 @@ class X:
         );
     }
 
-    /// Tests that a `from module import *` doesn't bring an
-    /// `__all__` into scope if `module` doesn't provide an
-    /// `__all__` that includes `__all__` AND this causes
-    /// `__all__.append` to fail in the importing module
-    /// (because it isn't defined).
     #[test]
     fn wildcard_reexport_all_empty_then_added_to_incorrect() {
         let test = PublicTestBuilder::default()
@@ -2910,16 +2706,6 @@ class X:
         );
     }
 
-    /// Tests that a work-around which unions `__all__` values lets
-    /// us find conditionally exported symbols.
-    ///
-    /// However, this also means that we may suggest exported symbols
-    /// even when they aren't available. What we should ideally do is
-    /// evaluate the conditional like ty does, but this requires some
-    /// work. (And it's unlikely auto-import will ever get the full
-    /// evaluation capabilities as ty, so it's likely this sort of
-    /// union work-around will always be something we do in at least
-    /// some cases.)
     #[test]
     fn union_all_to_work_around_conditional_symbols_py311() {
         let test = PublicTestBuilder::default()
@@ -2949,9 +2735,6 @@ class X:
         );
     }
 
-    /// Like `union_all_to_work_around_conditional_symbols_py311`, but
-    /// sets the environment Python version to 3.10 so that the conditional
-    /// should evaluate to false.
     #[test]
     fn union_all_to_work_around_conditional_symbols_py310() {
         let test = PublicTestBuilder::default()
@@ -3068,22 +2851,14 @@ class C: ...
     }
 
     impl PublicTest {
-        /// Returns the exports from `test.py`.
-        ///
-        /// This is, conventionally, the default module file path used. For
-        /// example, it's used by the `public_test` convenience constructor.
         fn exports(&self) -> String {
             self.exports_for("test.py")
         }
 
-        /// Returns the [`FlatSymbols`] for `test.py`.
         fn exported_symbols(&self) -> &super::FlatSymbols {
             self.exported_symbols_for("test.py")
         }
 
-        /// Returns the [`FlatSymbols`] for the module at the given path.
-        ///
-        /// The path given must have been written to this test's salsa DB.
         fn exported_symbols_for(&self, path: impl AsRef<SystemPath>) -> &super::FlatSymbols {
             let file = system_path_to_file(&self.db, path.as_ref()).unwrap();
             symbols_for_file_global_only(
@@ -3096,9 +2871,6 @@ class C: ...
             )
         }
 
-        /// Returns the exports from the module at the given path.
-        ///
-        /// The path given must have been written to this test's salsa DB.
         fn exports_for(&self, path: impl AsRef<SystemPath>) -> String {
             self.exported_symbols_for(path)
                 .iter()
@@ -3120,10 +2892,7 @@ class C: ...
 
     #[derive(Default)]
     struct PublicTestBuilder {
-        /// A list of source files, corresponding to the
-        /// file's path and its contents.
         sources: Vec<Source>,
-        /// The python version to use.
         python_version: Option<PythonVersion>,
     }
 

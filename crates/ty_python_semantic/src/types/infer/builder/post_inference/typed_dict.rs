@@ -328,20 +328,15 @@ fn report_invalid_typed_dict_openness(
 
 #[derive(Clone)]
 enum TypedDictFieldOverrideReason<'db> {
-    /// A required inherited field was relaxed to `NotRequired`.
     RequiredFieldMadeNotRequired,
-    /// A mutable inherited field was redeclared as read-only.
     MutableFieldMadeReadOnly,
-    /// A mutable inherited `NotRequired` field was made required.
     MutableNotRequiredFieldMadeRequired,
-    /// A read-only inherited field's new type is not assignable to the base type.
     ReadOnlyTypeNotAssignable {
         db: &'db dyn Db,
         env: ProgramEnvironment<'db>,
         child_ty: Type<'db>,
         base_ty: Type<'db>,
     },
-    /// A mutable inherited field's new type is not mutually assignable with the base type.
     MutableTypeIncompatible {
         db: &'db dyn Db,
         env: ProgramEnvironment<'db>,

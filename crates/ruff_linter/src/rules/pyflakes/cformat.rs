@@ -1,4 +1,3 @@
-//! Implements helper functions for using vendored/cformat.rs
 use std::convert::TryFrom;
 use std::str::FromStr;
 

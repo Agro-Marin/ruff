@@ -9,16 +9,16 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::odoo::helpers::def_start;
 
-/// ## What it does
-/// Checks for a method defined twice in one class body.
-///
-/// ## Why is this bad?
-/// Python keeps the last definition, so the earlier one is dead code that still
-/// reads as live.
-///
-/// `@overload` stubs, a property followed by its own `@<name>.setter`,
-/// `.getter` or `.deleter`, and `@<dispatcher>.register` implementations of a
-/// `singledispatchmethod` are not redefinitions.
+#[doc = r#"## What it does
+Checks for a method defined twice in one class body.
+
+## Why is this bad?
+Python keeps the last definition, so the earlier one is dead code that still
+reads as live.
+
+`@overload` stubs, a property followed by its own `@<name>.setter`,
+`.getter` or `.deleter`, and `@<dispatcher>.register` implementations of a
+`singledispatchmethod` are not redefinitions."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Correctness)]
 pub(crate) struct ShadowedDefinition {
@@ -45,7 +45,6 @@ impl Violation for ShadowedDefinition {
     }
 }
 
-/// Every name a decorator spells: `api.depends("x")` gives `api` and `depends`.
 fn decorator_names(function: &ast::StmtFunctionDef) -> FxHashSet<&str> {
     let mut names = FxHashSet::default();
     for decorator in &function.decorator_list {
@@ -64,7 +63,6 @@ fn decorator_names(function: &ast::StmtFunctionDef) -> FxHashSet<&str> {
     names
 }
 
-/// `@<name>.setter`, `@<name>.getter` or `@<name>.deleter`.
 fn redecorates(function: &ast::StmtFunctionDef, name: &str) -> bool {
     function.decorator_list.iter().any(|decorator| {
         matches!(&decorator.expression, Expr::Attribute(attribute)
@@ -87,7 +85,6 @@ fn is_legitimate(definitions: &[&ast::StmtFunctionDef]) -> bool {
             .all(|function| redecorates(function, definitions[0].name.as_str()))
 }
 
-/// The dispatchers a function registers on: `@<owner>.register`.
 fn registers_on(function: &ast::StmtFunctionDef) -> impl Iterator<Item = &str> {
     function.decorator_list.iter().filter_map(|decorator| {
         let expr = match &decorator.expression {
@@ -106,7 +103,6 @@ fn registers_on(function: &ast::StmtFunctionDef) -> impl Iterator<Item = &str> {
     })
 }
 
-/// E8513
 pub(crate) fn shadowed_definition(checker: &Checker, class: &ast::StmtClassDef) {
     let functions: Vec<&ast::StmtFunctionDef> = class
         .body

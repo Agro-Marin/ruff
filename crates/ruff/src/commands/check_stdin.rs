@@ -11,7 +11,6 @@ use crate::args::ConfigArguments;
 use crate::diagnostics::{Diagnostics, lint_stdin};
 use crate::stdin::{parrot_stdin, read_from_stdin};
 
-/// Run the linter over a single file, read from `stdin`.
 pub(crate) fn check_stdin(
     filename: Option<&Path>,
     root_settings: &RootSettings,

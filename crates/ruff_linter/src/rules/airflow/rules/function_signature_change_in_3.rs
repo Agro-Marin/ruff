@@ -9,33 +9,33 @@ use ruff_python_semantic::Modules;
 use ruff_python_semantic::analyze::typing;
 use ruff_text_size::Ranged;
 
-/// ## What it does
-/// Checks for Airflow function calls that will raise a runtime error in Airflow 3.0
-/// due to function signature changes, such as functions that changed to accept only
-/// keyword arguments, parameter reordering, or parameter type changes.
-///
-/// ## Why is this bad?
-/// Airflow 3.0 introduces changes to function signatures. Code that
-/// worked in Airflow 2.x will raise a runtime error if not updated in Airflow
-/// 3.0.
-///
-/// ## Example
-/// ```python
-/// from airflow.lineage.hook import HookLineageCollector
-///
-/// collector = HookLineageCollector()
-/// # Passing positional arguments will raise a runtime error in Airflow 3.0
-/// collector.create_asset("s3://bucket/key")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from airflow.lineage.hook import HookLineageCollector
-///
-/// collector = HookLineageCollector()
-/// # Passing arguments as keyword arguments instead of positional arguments
-/// collector.create_asset(uri="s3://bucket/key")
-/// ```
+#[doc = r#"## What it does
+Checks for Airflow function calls that will raise a runtime error in Airflow 3.0
+due to function signature changes, such as functions that changed to accept only
+keyword arguments, parameter reordering, or parameter type changes.
+
+## Why is this bad?
+Airflow 3.0 introduces changes to function signatures. Code that
+worked in Airflow 2.x will raise a runtime error if not updated in Airflow
+3.0.
+
+## Example
+```python
+from airflow.lineage.hook import HookLineageCollector
+
+collector = HookLineageCollector()
+# Passing positional arguments will raise a runtime error in Airflow 3.0
+collector.create_asset("s3://bucket/key")
+```
+
+Use instead:
+```python
+from airflow.lineage.hook import HookLineageCollector
+
+collector = HookLineageCollector()
+# Passing arguments as keyword arguments instead of positional arguments
+collector.create_asset(uri="s3://bucket/key")
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.0", category = Category::Pedantic)]
 pub(crate) struct Airflow3IncompatibleFunctionSignature {
@@ -59,7 +59,6 @@ impl Violation for Airflow3IncompatibleFunctionSignature {
     }
 }
 
-/// AIR303
 pub(crate) fn airflow_3_incompatible_function_signature(checker: &Checker, expr: &Expr) {
     if !checker.semantic().seen_module(Modules::AIRFLOW) {
         return;
@@ -92,7 +91,6 @@ pub(crate) fn airflow_3_incompatible_function_signature(checker: &Checker, expr:
     check_constructor_arguments(checker, &qualified_name, arguments, func);
 }
 
-/// AIR303
 pub(crate) fn airflow_3_incompatible_method_signature_def(
     checker: &Checker,
     function_def: &StmtFunctionDef,
@@ -194,7 +192,6 @@ fn check_constructor_arguments(
     }
 }
 
-/// Check if an expression is a dictionary.
 fn is_dict_expression(checker: &Checker, expr: &Expr) -> bool {
     match expr {
         Expr::Dict(_) => true,

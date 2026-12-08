@@ -8,29 +8,29 @@ use crate::checkers::ast::LintContext;
 use crate::codes::Category;
 use crate::preview::is_legacy_type_comment_in_non_stub_enabled;
 
-/// ## What it does
-/// Checks for the use of type comments (e.g., `x = 1  # type: int`).
-///
-/// By default, this check only runs on stub files. If [`preview`] mode is enabled,
-/// the check also runs on `.py` files.
-///
-/// ## Why is this bad?
-/// Type comments are a soft-deprecated form of type annotation. They are unsupported
-/// by some modern type checkers, including ty and Pyrefly, and are only necessary when
-/// supporting end-of-life Python versions such as 3.5 or older. They are never necessary
-/// in stub files, which are not executed at runtime.
-///
-/// This rule does not apply to `# type: ignore` suppression comments.
-///
-/// ## Example
-/// ```pyi
-/// x = 1  # type: int
-/// ```
-///
-/// Use instead:
-/// ```pyi
-/// x: int = 1
-/// ```
+#[doc = r#"## What it does
+Checks for the use of type comments (e.g., `x = 1  # type: int`).
+
+By default, this check only runs on stub files. If [`preview`] mode is enabled,
+the check also runs on `.py` files.
+
+## Why is this bad?
+Type comments are a soft-deprecated form of type annotation. They are unsupported
+by some modern type checkers, including ty and Pyrefly, and are only necessary when
+supporting end-of-life Python versions such as 3.5 or older. They are never necessary
+in stub files, which are not executed at runtime.
+
+This rule does not apply to `# type: ignore` suppression comments.
+
+## Example
+```pyi
+x = 1  # type: int
+```
+
+Use instead:
+```pyi
+x: int = 1
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.254", category = Category::Suspicious)]
 pub(crate) struct LegacyTypeComment;
@@ -42,7 +42,6 @@ impl Violation for LegacyTypeComment {
     }
 }
 
-/// PYI033
 pub(crate) fn legacy_type_comment(
     context: &LintContext,
     locator: &Locator,

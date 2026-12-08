@@ -7,25 +7,25 @@ use crate::codes::Category;
 use crate::rules::pycodestyle::rules::logical_lines::LogicalLine;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for extraneous whitespace immediately preceding an open parenthesis
-/// or bracket.
-///
-/// ## Why is this bad?
-/// According to [PEP 8], open parentheses and brackets should not be preceded
-/// by any trailing whitespace.
-///
-/// ## Example
-/// ```python
-/// spam (1)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// spam(1)
-/// ```
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#pet-peeves
+#[doc = r#"## What it does
+Checks for extraneous whitespace immediately preceding an open parenthesis
+or bracket.
+
+## Why is this bad?
+According to [PEP 8], open parentheses and brackets should not be preceded
+by any trailing whitespace.
+
+## Example
+```python
+spam (1)
+```
+
+Use instead:
+```python
+spam(1)
+```
+
+[PEP 8]: https://peps.python.org/pep-0008/#pet-peeves"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.0.269", category = Category::Formatting)]
 pub(crate) struct WhitespaceBeforeParameters {
@@ -55,7 +55,6 @@ impl AlwaysFixableViolation for WhitespaceBeforeParameters {
     }
 }
 
-/// E211
 pub(crate) fn whitespace_before_parameters(line: &LogicalLine, context: &LintContext) {
     let previous = line.tokens().first().unwrap();
 

@@ -10,42 +10,42 @@ use crate::docstrings::Docstring;
 use crate::rules::pydocstyle::helpers::normalize_word;
 use crate::rules::pydocstyle::settings::Settings;
 
-/// ## What it does
-/// Checks for `@property` method docstrings that start with known verbs
-/// (e.g., "returns", "gets", etc).
-///
-/// ## Why is this bad?
-/// The [Google Python style guide] recommends that the docstring for a
-/// `@property` data descriptor use the same style as the docstring for an
-/// attribute or a function argument (e.g., `"""The Bigtable path."""`),
-/// rather than a function-style docstring (e.g.,
-/// `"""Returns the Bigtable path."""`).
-///
-/// ## Example
-/// ```python
-/// class Foo:
-///     @property
-///     def bar(self) -> str:
-///         """Returns the bar."""
-///         return self._bar
-/// ```
-///
-/// Use instead:
-/// ```python
-/// class Foo:
-///     @property
-///     def bar(self) -> str:
-///         """The bar."""
-///         return self._bar
-/// ```
-///
-/// ## Options
-/// - `lint.pydocstyle.property-decorators`
-///
-/// ## References
-/// - [Google Python Style Guide – Properties](https://google.github.io/styleguide/pyguide.html#383-functions-and-methods)
-///
-/// [Google Python style guide]: https://google.github.io/styleguide/pyguide.html#383-functions-and-methods
+#[doc = r#"## What it does
+Checks for `@property` method docstrings that start with known verbs
+(e.g., "returns", "gets", etc).
+
+## Why is this bad?
+The [Google Python style guide] recommends that the docstring for a
+`@property` data descriptor use the same style as the docstring for an
+attribute or a function argument (e.g., `"""The Bigtable path."""`),
+rather than a function-style docstring (e.g.,
+`"""Returns the Bigtable path."""`).
+
+## Example
+```python
+class Foo:
+    @property
+    def bar(self) -> str:
+        """Returns the bar."""
+        return self._bar
+```
+
+Use instead:
+```python
+class Foo:
+    @property
+    def bar(self) -> str:
+        """The bar."""
+        return self._bar
+```
+
+## Options
+- `lint.pydocstyle.property-decorators`
+
+## References
+- [Google Python Style Guide – Properties](https://google.github.io/styleguide/pyguide.html#383-functions-and-methods)
+
+[Google Python style guide]: https://google.github.io/styleguide/pyguide.html#383-functions-and-methods"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.15.18", category = Category::Pedantic)]
 pub(crate) struct PropertyDocstringStartsWithVerb {
@@ -73,7 +73,6 @@ const DISALLOWED_VERBS: &[&str] = &[
     "retrieves",
 ];
 
-/// D421
 pub(crate) fn property_docstring_starts_with_verb(
     checker: &Checker,
     docstring: &Docstring,

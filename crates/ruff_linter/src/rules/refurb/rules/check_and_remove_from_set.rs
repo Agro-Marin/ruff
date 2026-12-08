@@ -11,35 +11,35 @@ use crate::codes::Category;
 use crate::fix::snippet::SourceCodeSnippet;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for uses of `set.remove` that can be replaced with `set.discard`.
-///
-/// ## Why is this bad?
-/// If an element should be removed from a set if it is present, it is more
-/// succinct and idiomatic to use `discard`.
-///
-/// ## Known problems
-/// This rule is prone to false negatives due to type inference limitations,
-/// as it will only detect sets that are instantiated as literals or annotated
-/// with a type annotation.
-///
-/// ## Example
-/// ```python
-/// nums = {123, 456}
-///
-/// if 123 in nums:
-///     nums.remove(123)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// nums = {123, 456}
-///
-/// nums.discard(123)
-/// ```
-///
-/// ## References
-/// - [Python documentation: `set.discard()`](https://docs.python.org/3/library/stdtypes.html#set.discard)
+#[doc = r#"## What it does
+Checks for uses of `set.remove` that can be replaced with `set.discard`.
+
+## Why is this bad?
+If an element should be removed from a set if it is present, it is more
+succinct and idiomatic to use `discard`.
+
+## Known problems
+This rule is prone to false negatives due to type inference limitations,
+as it will only detect sets that are instantiated as literals or annotated
+with a type annotation.
+
+## Example
+```python
+nums = {123, 456}
+
+if 123 in nums:
+    nums.remove(123)
+```
+
+Use instead:
+```python
+nums = {123, 456}
+
+nums.discard(123)
+```
+
+## References
+- [Python documentation: `set.discard()`](https://docs.python.org/3/library/stdtypes.html#set.discard)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.12.0", category = Category::Complexity)]
 pub(crate) struct CheckAndRemoveFromSet {
@@ -68,7 +68,6 @@ impl AlwaysFixableViolation for CheckAndRemoveFromSet {
     }
 }
 
-/// FURB132
 pub(crate) fn check_and_remove_from_set(checker: &Checker, if_stmt: &ast::StmtIf) {
     if if_stmt.body.len() != 1 || !if_stmt.elif_else_clauses.is_empty() {
         return;
@@ -123,7 +122,6 @@ fn compare(lhs: &ComparableExpr, rhs: &ComparableExpr) -> bool {
     lhs == rhs
 }
 
-/// Match `if` condition to be `expr in name`, returns a tuple of (`expr`, `name`) on success.
 fn match_check(if_stmt: &ast::StmtIf) -> Option<(&Expr, &ast::ExprName)> {
     let (left, CmpOp::In, Expr::Name(right)) = if_stmt.test.as_compare_expr()?.as_single()? else {
         return None;
@@ -132,7 +130,6 @@ fn match_check(if_stmt: &ast::StmtIf) -> Option<(&Expr, &ast::ExprName)> {
     Some((left, right))
 }
 
-/// Match `if` body to be `name.remove(expr)`, returns a tuple of (`expr`, `name`) on success.
 fn match_remove(if_stmt: &ast::StmtIf) -> Option<(&Expr, &ast::ExprName)> {
     let [Stmt::Expr(ast::StmtExpr { value: expr, .. })] = if_stmt.body.as_slice() else {
         return None;
@@ -165,7 +162,6 @@ fn match_remove(if_stmt: &ast::StmtIf) -> Option<(&Expr, &ast::ExprName)> {
     Some((arg, set))
 }
 
-/// Construct the fix suggestion, ie `set.discard(element)`.
 fn make_suggestion(set: &ast::ExprName, element: &Expr, generator: Generator) -> String {
     let attr = ast::ExprAttribute {
         value: Box::new(set.clone().into()),

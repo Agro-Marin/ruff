@@ -1,4 +1,3 @@
-//! Tests for the `ruff config` subcommand.
 use std::process::Command;
 
 use insta_cmd::{assert_cmd_snapshot, get_cargo_bin};

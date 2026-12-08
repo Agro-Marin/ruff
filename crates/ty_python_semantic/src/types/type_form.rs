@@ -26,13 +26,6 @@ impl<'db> TypeFormType<'db> {
 }
 
 impl<'db> Type<'db> {
-    /// Projects type-form values to the static types that they represent.
-    ///
-    /// This projects `TypeForm[T]` to `T` and runtime class forms to their instance types. It also
-    /// recursively projects type aliases, unions, positive intersection elements, and type-variable
-    /// bounds or constraints, using cycle detection for recursive types. Union and intersection
-    /// elements that do not represent type forms are ignored, as are negative intersection
-    /// elements. If no type-form component can be projected, this returns the original type.
     pub(crate) fn project_type_form(
         self,
         db: &'db dyn Db,

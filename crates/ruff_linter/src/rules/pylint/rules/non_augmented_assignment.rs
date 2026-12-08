@@ -10,72 +10,72 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for assignments that can be replaced with augmented assignment
-/// statements.
-///
-/// ## Why is this bad?
-/// If the right-hand side of an assignment statement consists of a binary
-/// operation in which one operand is the same as the assignment target,
-/// it can be rewritten as an augmented assignment. For example, `x = x + 1`
-/// can be rewritten as `x += 1`.
-///
-/// When performing such an operation, an augmented assignment is more concise
-/// and idiomatic.
-///
-/// ## Known problems
-/// In some cases, this rule will not detect assignments in which the target
-/// is on the right-hand side of a binary operation (e.g., `x = y + x`, as
-/// opposed to `x = x + y`), as such operations are not commutative for
-/// certain data types, like strings.
-///
-/// For example, `x = "prefix-" + x` is not equivalent to `x += "prefix-"`,
-/// while `x = 1 + x` is equivalent to `x += 1`.
-///
-/// If the type of the left-hand side cannot be trivially inferred, the rule
-/// will ignore the assignment.
-///
-/// ## Example
-/// ```python
-/// x = x + 1
-/// ```
-///
-/// Use instead:
-/// ```python
-/// x += 1
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe, as augmented assignments have
-/// different semantics when the target is a mutable data type, like a list or
-/// dictionary.
-///
-/// For example, consider the following:
-///
-/// ```python
-/// foo = [1]
-/// bar = foo
-/// foo = foo + [2]
-/// assert (foo, bar) == ([1, 2], [1])
-/// ```
-///
-/// If the assignment is replaced with an augmented assignment, the update
-/// operation will apply to both `foo` and `bar`, as they refer to the same
-/// object:
-///
-/// ```python
-/// foo = [1]
-/// bar = foo
-/// foo += [2]
-/// assert (foo, bar) == ([1, 2], [1, 2])
-/// ```
-///
-/// An augmented assignment can also fail where the plain form succeeds. NumPy
-/// writes the result into the target's buffer, so `a *= b` raises where
-/// `a = a * b` would broadcast to a new shape or promote the dtype. The same
-/// applies to `a @= b`, which requires the product to have the target's shape.
-///
-/// The fix replaces the whole statement, so any comments inside it are lost.
+#[doc = r#"## What it does
+Checks for assignments that can be replaced with augmented assignment
+statements.
+
+## Why is this bad?
+If the right-hand side of an assignment statement consists of a binary
+operation in which one operand is the same as the assignment target,
+it can be rewritten as an augmented assignment. For example, `x = x + 1`
+can be rewritten as `x += 1`.
+
+When performing such an operation, an augmented assignment is more concise
+and idiomatic.
+
+## Known problems
+In some cases, this rule will not detect assignments in which the target
+is on the right-hand side of a binary operation (e.g., `x = y + x`, as
+opposed to `x = x + y`), as such operations are not commutative for
+certain data types, like strings.
+
+For example, `x = "prefix-" + x` is not equivalent to `x += "prefix-"`,
+while `x = 1 + x` is equivalent to `x += 1`.
+
+If the type of the left-hand side cannot be trivially inferred, the rule
+will ignore the assignment.
+
+## Example
+```python
+x = x + 1
+```
+
+Use instead:
+```python
+x += 1
+```
+
+## Fix safety
+This rule's fix is marked as unsafe, as augmented assignments have
+different semantics when the target is a mutable data type, like a list or
+dictionary.
+
+For example, consider the following:
+
+```python
+foo = [1]
+bar = foo
+foo = foo + [2]
+assert (foo, bar) == ([1, 2], [1])
+```
+
+If the assignment is replaced with an augmented assignment, the update
+operation will apply to both `foo` and `bar`, as they refer to the same
+object:
+
+```python
+foo = [1]
+bar = foo
+foo += [2]
+assert (foo, bar) == ([1, 2], [1, 2])
+```
+
+An augmented assignment can also fail where the plain form succeeds. NumPy
+writes the result into the target's buffer, so `a *= b` raises where
+`a = a * b` would broadcast to a new shape or promote the dtype. The same
+applies to `a @= b`, which requires the product to have the target's shape.
+
+The fix replaces the whole statement, so any comments inside it are lost."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.3.7", category = Category::Pedantic)]
 pub(crate) struct NonAugmentedAssignment {
@@ -94,7 +94,6 @@ impl AlwaysFixableViolation for NonAugmentedAssignment {
     }
 }
 
-/// PLR6104
 pub(crate) fn non_augmented_assignment(checker: &Checker, assign: &ast::StmtAssign) {
     let [target] = assign.targets.as_slice() else {
         return;
@@ -138,8 +137,6 @@ pub(crate) fn non_augmented_assignment(checker: &Checker, assign: &ast::StmtAssi
     }
 }
 
-/// Returns `true` if `expr` evaluates to a number or a boolean, looking through
-/// any unary operators applied to a number or boolean literal.
 fn is_number_or_bool_constant(mut expr: &Expr) -> bool {
     while let Expr::UnaryOp(ast::ExprUnaryOp { operand, .. }) = expr {
         expr = operand;
@@ -148,9 +145,6 @@ fn is_number_or_bool_constant(mut expr: &Expr) -> bool {
     expr.is_number_literal_expr() || expr.is_boolean_literal_expr()
 }
 
-/// Generate a fix to convert an assignment statement to an augmented assignment.
-///
-/// For example, given `x = x + 1`, the fix would be `x += 1`.
 fn augmented_assignment(
     checker: &Checker,
     target: &Expr,
@@ -194,7 +188,6 @@ enum AugmentedOperator {
 }
 
 impl AugmentedOperator {
-    /// Returns `true` if the operator is commutative.
     fn is_commutative(self) -> bool {
         matches!(
             self,

@@ -13,36 +13,36 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::fix::snippet::SourceCodeSnippet;
 
-/// ## What it does
-/// Checks for redundant unions between a `Literal` and a builtin supertype of
-/// that `Literal`.
-///
-/// ## Why is this bad?
-/// Using a `Literal` type in a union with its builtin supertype is redundant,
-/// as the supertype will be strictly more general than the `Literal` type.
-/// For example, `Literal["A"] | str` is equivalent to `str`, and
-/// `Literal[1] | int` is equivalent to `int`, as `str` and `int` are the
-/// supertypes of `"A"` and `1` respectively.
-///
-/// ## Example
-/// ```pyi
-/// from typing import Literal
-///
-/// x: Literal["A", b"B"] | str
-/// ```
-///
-/// Use instead:
-/// ```pyi
-/// from typing import Literal
-///
-/// x: Literal[b"B"] | str
-/// ```
-///
-/// ## Known issues
-/// This rule is opinionated and may not be appropriate for projects that keep
-/// literal members for editor suggestions, generated documentation, or another
-/// non-type-checking purpose. In those cases, disabling this rule for the
-/// affected annotations may be reasonable.
+#[doc = r#"## What it does
+Checks for redundant unions between a `Literal` and a builtin supertype of
+that `Literal`.
+
+## Why is this bad?
+Using a `Literal` type in a union with its builtin supertype is redundant,
+as the supertype will be strictly more general than the `Literal` type.
+For example, `Literal["A"] | str` is equivalent to `str`, and
+`Literal[1] | int` is equivalent to `int`, as `str` and `int` are the
+supertypes of `"A"` and `1` respectively.
+
+## Example
+```pyi
+from typing import Literal
+
+x: Literal["A", b"B"] | str
+```
+
+Use instead:
+```pyi
+from typing import Literal
+
+x: Literal[b"B"] | str
+```
+
+## Known issues
+This rule is opinionated and may not be appropriate for projects that keep
+literal members for editor suggestions, generated documentation, or another
+non-type-checking purpose. In those cases, disabling this rule for the
+affected annotations may be reasonable."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.283", category = Category::Pedantic)]
 pub(crate) struct RedundantLiteralUnion {
@@ -65,7 +65,6 @@ impl Violation for RedundantLiteralUnion {
     }
 }
 
-/// PYI051
 pub(crate) fn redundant_literal_union<'a>(checker: &Checker, union: &'a Expr) {
     let mut typing_literal_exprs = Vec::new();
     let mut builtin_types_in_union = FxHashSet::default();
@@ -132,8 +131,6 @@ impl fmt::Display for ExprType {
     }
 }
 
-/// Return the [`ExprType`] of an [`Expr]` if it is a builtin type (e.g. `int`, `bool`, `float`,
-/// `str`, `bytes`, or `complex`).
 fn match_builtin_type(expr: &Expr, semantic: &SemanticModel) -> Option<ExprType> {
     let result = match semantic.resolve_builtin_symbol(expr)? {
         "int" => ExprType::Int,
@@ -147,8 +144,6 @@ fn match_builtin_type(expr: &Expr, semantic: &SemanticModel) -> Option<ExprType>
     Some(result)
 }
 
-/// Return the [`ExprType`] of an [`Expr`] if it is a literal (e.g., an `int`, like `1`, or a
-/// `bool`, like `True`).
 fn match_literal_type(expr: &Expr) -> Option<ExprType> {
     Some(match expr.as_literal_expr()? {
         LiteralExpressionRef::BooleanLiteral(_) => ExprType::Bool,

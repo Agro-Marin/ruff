@@ -7,26 +7,26 @@ use crate::codes::Category;
 use crate::fix;
 use crate::{AlwaysFixableViolation, Fix};
 
-/// ## What it does
-/// Checks for the presence of the `pass` statement in non-empty class bodies
-/// in `.pyi` files.
-///
-/// ## Why is this bad?
-/// The `pass` statement is always unnecessary in non-empty class bodies in
-/// stubs.
-///
-/// ## Example
-/// ```pyi
-/// class MyClass:
-///     x: int
-///     pass
-/// ```
-///
-/// Use instead:
-/// ```pyi
-/// class MyClass:
-///     x: int
-/// ```
+#[doc = r#"## What it does
+Checks for the presence of the `pass` statement in non-empty class bodies
+in `.pyi` files.
+
+## Why is this bad?
+The `pass` statement is always unnecessary in non-empty class bodies in
+stubs.
+
+## Example
+```pyi
+class MyClass:
+    x: int
+    pass
+```
+
+Use instead:
+```pyi
+class MyClass:
+    x: int
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.260", category = Category::Correctness)]
 pub(crate) struct PassInClassBody;
@@ -42,7 +42,6 @@ impl AlwaysFixableViolation for PassInClassBody {
     }
 }
 
-/// PYI012
 pub(crate) fn pass_in_class_body(checker: &Checker, class_def: &ast::StmtClassDef) {
     if class_def.body.len() < 2 {
         return;

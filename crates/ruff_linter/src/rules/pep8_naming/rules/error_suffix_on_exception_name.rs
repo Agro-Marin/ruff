@@ -8,33 +8,33 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::pep8_naming::settings::IgnoreNames;
 
-/// ## What it does
-/// Checks for custom exception definitions that omit the `Error` suffix.
-///
-/// ## Why is this bad?
-/// The `Error` suffix is recommended by [PEP 8]:
-///
-/// > Because exceptions should be classes, the class naming convention
-/// > applies here. However, you should use the suffix `"Error"` on your
-/// > exception names (if the exception actually is an error).
-///
-/// ## Example
-///
-/// ```python
-/// class Validation(Exception): ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// class ValidationError(Exception): ...
-/// ```
-///
-/// ## Options
-/// - `lint.pep8-naming.ignore-names`
-/// - `lint.pep8-naming.extend-ignore-names`
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#exception-names
+#[doc = r#"## What it does
+Checks for custom exception definitions that omit the `Error` suffix.
+
+## Why is this bad?
+The `Error` suffix is recommended by [PEP 8]:
+
+> Because exceptions should be classes, the class naming convention
+> applies here. However, you should use the suffix `"Error"` on your
+> exception names (if the exception actually is an error).
+
+## Example
+
+```python
+class Validation(Exception): ...
+```
+
+Use instead:
+
+```python
+class ValidationError(Exception): ...
+```
+
+## Options
+- `lint.pep8-naming.ignore-names`
+- `lint.pep8-naming.extend-ignore-names`
+
+[PEP 8]: https://peps.python.org/pep-0008/#exception-names"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.89", category = Category::Pedantic)]
 pub(crate) struct ErrorSuffixOnExceptionName {
@@ -49,7 +49,6 @@ impl Violation for ErrorSuffixOnExceptionName {
     }
 }
 
-/// N818
 pub(crate) fn error_suffix_on_exception_name(
     checker: &Checker,
     class_def: &Stmt,

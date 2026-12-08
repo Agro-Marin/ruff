@@ -1,6 +1,3 @@
-//! Match [`Diagnostic`]s against assertions and produce test failure
-//! messages for any mismatches.
-
 use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::ops::Range;
@@ -57,8 +54,6 @@ impl FailuresByLine {
 #[derive(Debug, Clone)]
 pub struct Failure {
     message: String,
-    /// Optional diff that is shown alongside the error message.
-    /// The tuple represents the (expected, actual) values for the diff.
     diff: Option<(String, String)>,
 }
 
@@ -248,8 +243,6 @@ impl UnmatchedWithColumn for &Diagnostic {
     }
 }
 
-/// Discard `@Todo`-type metadata from expected types, which is not available
-/// when running in release mode.
 fn discard_todo_metadata(ty: &str) -> Cow<'_, str> {
     #[cfg(not(debug_assertions))]
     {
@@ -263,11 +256,6 @@ fn discard_todo_metadata(ty: &str) -> Cow<'_, str> {
     Cow::Borrowed(ty)
 }
 
-/// Normalize paths in diagnostics to Unix paths before comparing them against
-/// the expected type. Doing otherwise means that it's hard to write cross-platform
-/// tests, since in some edge cases the display of a type can include a path to the
-/// file in which the type was defined (e.g. `foo.bar.A @ src/foo/bar.py:10:5` on Unix,
-/// but `foo.bar.A @ src\foo\bar.py:10:5` on Windows).
 fn normalize_paths(ty: &str) -> Cow<'_, str> {
     static PATH_IN_CLASS_DISPLAY_REGEX: LazyLock<regex::Regex> =
         LazyLock::new(|| regex::Regex::new(r"( @ )([^\.]+?)(\.pyi?:\d)").unwrap());
@@ -301,11 +289,6 @@ impl Matcher {
         }
     }
 
-    /// Check a slice of [`Diagnostic`]s against a slice of
-    /// [`UnparsedAssertion`]s.
-    ///
-    /// Return vector of [`Unmatched`] for any unmatched diagnostics or
-    /// assertions.
     fn match_line<'a, 'b>(
         &self,
         diagnostics: &'a [&'a Diagnostic],
@@ -362,16 +345,6 @@ impl Matcher {
             .unwrap_or(OneIndexed::from_zero_indexed(0))
     }
 
-    /// Check if `assertion` matches any [`Diagnostic`]s in `unmatched`.
-    ///
-    /// If so, return `Some` and remove the matched diagnostics from `unmatched`. Otherwise, return
-    /// `None`. If  the assertion is a `snapshot` assertion, return the diagnostic.
-    ///
-    /// An `Error` assertion can only match one diagnostic; even if it could match more than one,
-    /// we short-circuit after the first match.
-    ///
-    /// A `Revealed` assertion must match a revealed-type diagnostic, and may also match an
-    /// undefined-reveal diagnostic, if present.
     fn matches(
         &self,
         assertion: &ParsedAssertion,

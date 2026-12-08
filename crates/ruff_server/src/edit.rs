@@ -1,5 +1,3 @@
-//! Types and utilities for working with text, modifying source files, and `Ruff <-> LSP` type conversion.
-
 mod notebook;
 mod range;
 mod replacement;
@@ -16,17 +14,13 @@ pub(crate) use text_document::{DocumentVersion, LanguageId};
 
 use crate::{fix::Fixes, session::ResolvedClientCapabilities};
 
-/// A convenient enumeration for supported text encodings. Can be converted to [`lsp_types::PositionEncodingKind`].
 #[derive(Default, Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum PositionEncoding {
-    /// UTF 16 is the encoding supported by all LSP clients.
     #[default]
     UTF16,
 
-    /// Second choice because UTF32 uses a fixed 4 byte encoding for each character (makes conversion relatively easy)
     UTF32,
 
-    /// Ruff's preferred encoding
     UTF8,
 }
 
@@ -40,8 +34,6 @@ impl From<PositionEncoding> for ruff_source_file::PositionEncoding {
     }
 }
 
-/// A unique document ID, derived from a URI passed as part of an LSP request.
-/// This document ID can point to either be a standalone Python file, a full notebook, or a cell within a notebook.
 #[derive(Clone, Debug)]
 pub(crate) enum DocumentKey {
     Notebook(Uri),
@@ -50,7 +42,6 @@ pub(crate) enum DocumentKey {
 }
 
 impl DocumentKey {
-    /// Converts the key back into its original URI.
     pub(crate) fn into_uri(self) -> Uri {
         match self {
             DocumentKey::NotebookCell(uri)
@@ -68,8 +59,6 @@ impl std::fmt::Display for DocumentKey {
     }
 }
 
-/// Tracks multi-document edits to eventually merge into a `WorkspaceEdit`.
-/// Compatible with clients that don't support `workspace.workspaceEdit.documentChanges`.
 #[derive(Debug)]
 pub(crate) enum WorkspaceEditTracker {
     DocumentChanges(Vec<lsp_types::TextDocumentEdit>),
@@ -111,7 +100,6 @@ impl WorkspaceEditTracker {
         }
     }
 
-    /// Sets a series of [`Fixes`] for a text or notebook document.
     pub(crate) fn set_fixes_for_document(
         &mut self,
         fixes: Fixes,
@@ -127,9 +115,6 @@ impl WorkspaceEditTracker {
         Ok(())
     }
 
-    /// Sets the edits made to a specific document. This should only be called
-    /// once for each document `uri`, and will fail if this is called for the same `uri`
-    /// multiple times.
     pub(crate) fn set_edits_for_document(
         &mut self,
         uri: Uri,

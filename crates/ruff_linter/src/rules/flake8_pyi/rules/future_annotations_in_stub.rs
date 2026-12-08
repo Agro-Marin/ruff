@@ -6,18 +6,18 @@ use crate::codes::Category;
 use crate::{Fix, FixAvailability, Violation};
 use crate::{checkers::ast::Checker, fix};
 
-/// ## What it does
-/// Checks for the presence of the `from __future__ import annotations` import
-/// statement in stub files.
-///
-/// ## Why is this bad?
-/// Stub files natively support forward references in all contexts, as stubs are
-/// never executed at runtime. (They should be thought of as "data files" for
-/// type checkers.) As such, the `from __future__ import annotations` import
-/// statement has no effect and should be omitted.
-///
-/// ## References
-/// - [Typing Style Guide](https://typing.python.org/en/latest/guides/writing_stubs.html#language-features)
+#[doc = r#"## What it does
+Checks for the presence of the `from __future__ import annotations` import
+statement in stub files.
+
+## Why is this bad?
+Stub files natively support forward references in all contexts, as stubs are
+never executed at runtime. (They should be thought of as "data files" for
+type checkers.) As such, the `from __future__ import annotations` import
+statement has no effect and should be omitted.
+
+## References
+- [Typing Style Guide](https://typing.python.org/en/latest/guides/writing_stubs.html#language-features)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.273", category = Category::Correctness)]
 pub(crate) struct FutureAnnotationsInStub;
@@ -37,7 +37,6 @@ impl Violation for FutureAnnotationsInStub {
     }
 }
 
-/// PYI044
 pub(crate) fn from_future_import(checker: &Checker, target: &StmtImportFrom) {
     if !target.is_future_import(checker.parser_version()) {
         return;

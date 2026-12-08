@@ -7,26 +7,26 @@ use crate::codes::Category;
 use crate::docstrings::extraction::docstring_from;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for the presence of docstrings in stub files.
-///
-/// ## Why is this bad?
-/// Stub files should omit docstrings, as they're intended to provide type
-/// hints, rather than documentation.
-///
-/// ## Example
-///
-/// ```pyi
-/// def func(param: int) -> str:
-///     """This is a docstring."""
-///     ...
-/// ```
-///
-/// Use instead:
-///
-/// ```pyi
-/// def func(param: int) -> str: ...
-/// ```
+#[doc = r#"## What it does
+Checks for the presence of docstrings in stub files.
+
+## Why is this bad?
+Stub files should omit docstrings, as they're intended to provide type
+hints, rather than documentation.
+
+## Example
+
+```pyi
+def func(param: int) -> str:
+    """This is a docstring."""
+    ...
+```
+
+Use instead:
+
+```pyi
+def func(param: int) -> str: ...
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.253", category = Category::Pedantic)]
 pub(crate) struct DocstringInStub;
@@ -42,7 +42,6 @@ impl AlwaysFixableViolation for DocstringInStub {
     }
 }
 
-/// PYI021
 pub(crate) fn docstring_in_stubs(checker: &Checker, body: &[Stmt]) {
     if !matches!(
         checker.docstring_state(),

@@ -1,11 +1,8 @@
-//! Pinned Git checkouts for whole-project benchmarks.
-
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use anyhow::{Context, Result};
 
-/// Obtain a pinned checkout without installing any project dependencies.
 pub fn checkout_project(name: &str, repository: &str, commit: &str) -> Result<PathBuf> {
     let path = get_project_cache_dir(name)?;
     std::fs::create_dir_all(&path)?;
@@ -45,7 +42,6 @@ fn run_git(path: &Path, args: &[&str]) -> Result<()> {
     Ok(())
 }
 
-/// Get the cache directory for a project in the cargo target directory
 pub fn get_project_cache_dir(project_name: &str) -> Result<PathBuf> {
     let target_dir = cargo_target_directory()
         .cloned()

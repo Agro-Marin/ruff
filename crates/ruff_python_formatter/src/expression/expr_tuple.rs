@@ -12,87 +12,74 @@ use crate::prelude::*;
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Default)]
 pub enum TupleParentheses {
-    /// By default tuples with a single element will include parentheses. Tuples with multiple elements
-    /// will parenthesize if the expression expands. This means that tuples will often *preserve*
-    /// their parentheses, but this differs from `Preserve` in that we may also *introduce*
-    /// parentheses as well.
     #[default]
     Default,
 
-    /// Handle special cases where parentheses are to be preserved.
-    ///
-    /// Black omits parentheses for tuples inside subscripts except if the tuple is already
-    /// parenthesized in the source code.
-    /// ```python
-    /// x[a, :]
-    /// x[a, b:]
-    /// x[(a, b):]
-    /// ```
     Preserve,
 
-    /// The same as [`Self::Default`] except that it uses [`optional_parentheses`] rather than
-    /// [`parenthesize_if_expands`]. This avoids adding parentheses if breaking any containing parenthesized
-    /// expression makes the tuple fit.
-    ///
-    /// Avoids adding parentheses around the tuple because breaking the `sum` call expression is sufficient
-    /// to make it fit.
-    ///
-    /// ```python
-    /// return len(self.nodeseeeeeeeee), sum(
-    ///     len(node.parents) for node in self.node_map.values()
-    /// )
-    /// ```
+    #[doc = " The same as [`Self::Default`] except that it uses [`optional_parentheses`] rather than"]
+    #[doc = " [`parenthesize_if_expands`]. This avoids adding parentheses if breaking any containing parenthesized"]
+    #[doc = " expression makes the tuple fit."]
+    #[doc = ""]
+    #[doc = " Avoids adding parentheses around the tuple because breaking the `sum` call expression is sufficient"]
+    #[doc = " to make it fit."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " return len(self.nodeseeeeeeeee), sum("]
+    #[doc = "     len(node.parents) for node in self.node_map.values()"]
+    #[doc = " )"]
+    #[doc = " ```"]
     OptionalParentheses,
 
-    /// Handle the special cases where we don't include parentheses at all.
-    ///
-    /// Black never formats tuple targets of for loops with parentheses if inside a comprehension.
-    /// For example, tuple targets will always be formatted on the same line, except when an element supports
-    /// line-breaking in an un-parenthesized context.
-    /// ```python
-    /// # Input
-    /// {k: v for x, (k, v) in this_is_a_very_long_variable_which_will_cause_a_trailing_comma_which_breaks_the_comprehension}
-    ///
-    /// # Black
-    /// {
-    ///     k: v
-    ///     for x, (
-    ///         k,
-    ///         v,
-    ///     ) in this_is_a_very_long_variable_which_will_cause_a_trailing_comma_which_breaks_the_comprehension
-    /// }
-    /// ```
+    #[doc = " Handle the special cases where we don't include parentheses at all."]
+    #[doc = ""]
+    #[doc = " Black never formats tuple targets of for loops with parentheses if inside a comprehension."]
+    #[doc = " For example, tuple targets will always be formatted on the same line, except when an element supports"]
+    #[doc = " line-breaking in an un-parenthesized context."]
+    #[doc = " ```python"]
+    #[doc = " # Input"]
+    #[doc = " {k: v for x, (k, v) in this_is_a_very_long_variable_which_will_cause_a_trailing_comma_which_breaks_the_comprehension}"]
+    #[doc = ""]
+    #[doc = " # Black"]
+    #[doc = " {"]
+    #[doc = "     k: v"]
+    #[doc = "     for x, ("]
+    #[doc = "         k,"]
+    #[doc = "         v,"]
+    #[doc = "     ) in this_is_a_very_long_variable_which_will_cause_a_trailing_comma_which_breaks_the_comprehension"]
+    #[doc = " }"]
+    #[doc = " ```"]
     Never,
 
-    /// Handle the special cases where we don't include parentheses if they are not required.
-    ///
-    /// Normally, black keeps parentheses, but in the case of for loops it formats
-    /// ```python
-    /// for (a, b) in x:
-    ///     pass
-    /// ```
-    /// to
-    /// ```python
-    /// for a, b in x:
-    ///     pass
-    /// ```
-    /// Black still does use parentheses in these positions if the group breaks or magic trailing
-    /// comma is used.
-    ///
-    /// Additional examples:
-    /// ```python
-    /// for (a,) in []:
-    /// pass
-    /// for a, b in []:
-    ///     pass
-    /// for a, b in []:  # Strips parentheses
-    ///     pass
-    /// for (
-    ///     aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,
-    ///     b,
-    /// ) in []:
-    ///     pass
-    /// ```
+    #[doc = " Handle the special cases where we don't include parentheses if they are not required."]
+    #[doc = ""]
+    #[doc = " Normally, black keeps parentheses, but in the case of for loops it formats"]
+    #[doc = " ```python"]
+    #[doc = " for (a, b) in x:"]
+    #[doc = "     pass"]
+    #[doc = " ```"]
+    #[doc = " to"]
+    #[doc = " ```python"]
+    #[doc = " for a, b in x:"]
+    #[doc = "     pass"]
+    #[doc = " ```"]
+    #[doc = " Black still does use parentheses in these positions if the group breaks or magic trailing"]
+    #[doc = " comma is used."]
+    #[doc = ""]
+    #[doc = " Additional examples:"]
+    #[doc = " ```python"]
+    #[doc = " for (a,) in []:"]
+    #[doc = " pass"]
+    #[doc = " for a, b in []:"]
+    #[doc = "     pass"]
+    #[doc = " for a, b in []:  # Strips parentheses"]
+    #[doc = "     pass"]
+    #[doc = " for ("]
+    #[doc = "     aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,"]
+    #[doc = "     b,"]
+    #[doc = " ) in []:"]
+    #[doc = "     pass"]
+    #[doc = " ```"]
     NeverPreserve,
 }
 

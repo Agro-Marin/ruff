@@ -29,13 +29,11 @@ use ty_python_core::unpack::{UnpackKind, UnpackValue};
 use super::context::{InferContext, InferContextResult};
 use super::diagnostic::INVALID_ASSIGNMENT;
 
-/// Unpacks the value expression type to their respective targets.
 pub(crate) struct Unpacker<'db, 'ast> {
     context: InferContext<'db, 'ast>,
     targets: FxHashMap<ExpressionNodeKey, Type<'db>>,
 }
 
-/// Records an `Unknown` type for every expression in a malformed unpack target subtree.
 struct UnknownTargetCollector<'db, 'map> {
     targets: &'map mut FxHashMap<ExpressionNodeKey, Type<'db>>,
 }
@@ -76,7 +74,6 @@ impl<'db, 'ast> Unpacker<'db, 'ast> {
         self.context.module()
     }
 
-    /// Unpack the value to the target expression.
     pub(crate) fn unpack(&mut self, target: &ast::Expr, value: UnpackValue<'db>) {
         let db = self.db();
         debug_assert_matches!(
@@ -152,7 +149,6 @@ impl<'db, 'ast> Unpacker<'db, 'ast> {
         );
     }
 
-    /// Records `Unknown` for a malformed unpack target and all of its descendant expressions.
     fn record_unknown_target_subtree(&mut self, target: &ast::Expr) {
         UnknownTargetCollector {
             targets: &mut self.targets,
@@ -160,25 +156,6 @@ impl<'db, 'ast> Unpacker<'db, 'ast> {
         .visit_expr(target);
     }
 
-    /// In assignments from tuple or list literals, map each target to the corresponding element
-    /// types on the right, including the elements collected by a starred target. This preserves
-    /// element positions in list literals, whose inferred type combines all element types.
-    ///
-    /// We avoid infinitely growing types in cycle resolution by preserving only the
-    /// topmost/outermost part of types that have `Divergent` components. For example, if the
-    /// assignment `x = (0, x)` shows up in a loop, we need to avoid infinite looping on a
-    /// never-ending type like `tuple[Literal[0], tuple[Literal[0], tuple[...]]]`. So when we see
-    /// an intermediate result like `tuple[Literal[0], tuple[Literal[0], Divergent]]`, we simplify
-    /// that to `tuple[Literal[0], Divergent]`.
-    ///
-    /// The problem here is that, when `Divergent` shows up on the RHS, we end up simplifying that
-    /// tuple to e.g. `tuple[Divergent, Divergent]`. If we proceed by unpacking that type, we won't
-    /// accumulate any information about the elements, and the user will end up seeing `Divergent`
-    /// as the type of their variables.
-    ///
-    /// This function avoids that problem by walking the AST on the RHS and looking directly at the
-    /// individual element types. That gives us one more level of structure for those types, which
-    /// is enough to resolve a lot of common cycles.
     fn unpack_inner(
         &mut self,
         target: &ast::Expr,
@@ -353,20 +330,10 @@ pub(crate) struct UnpackResult<'db> {
     targets: FrozenMap<ExpressionNodeKey, Type<'db>>,
     context: InferContextResult,
 
-    /// The fallback type for missing expressions.
-    ///
-    /// This is used only when constructing a cycle-recovery `UnpackResult`.
     cycle_recovery: Option<Type<'db>>,
 }
 
 impl<'db> UnpackResult<'db> {
-    /// Returns the inferred type for a given sub-expression of the left-hand side target
-    /// of an unpacking assignment.
-    ///
-    /// # Panics
-    ///
-    /// May panic if a scoped expression ID is passed in that does not correspond to a sub-
-    /// expression of the target.
     #[track_caller]
     pub(crate) fn expression_type(&self, expr_id: impl Into<ExpressionNodeKey>) -> Type<'db> {
         self.try_expression_type(expr_id).expect(
@@ -382,7 +349,6 @@ impl<'db> UnpackResult<'db> {
             .or(self.cycle_recovery)
     }
 
-    /// Returns the diagnostics and semantic validity of this unpacking assignment.
     pub(crate) fn context_result(&self) -> &InferContextResult {
         &self.context
     }
@@ -411,7 +377,6 @@ impl<'db> UnpackResult<'db> {
     }
 }
 
-/// Return a tuple or list's elements when they correspond exactly to a fixed-length sequence.
 pub(super) fn fixed_sequence_elements(
     expression: &ast::Expr,
     expected_length: usize,
@@ -428,11 +393,6 @@ pub(super) fn fixed_sequence_elements(
         .then_some(elements)
 }
 
-/// Find the expression assigned to one target in a tuple or list unpacking.
-///
-/// For `first, (second, third) = (0, (1, 2))`, this associates `second` with `1`.
-/// Explicit values before or after a starred element remain unambiguous. Literal expansions
-/// retain their source expressions too; values supplied by arbitrary iterables do not.
 pub(super) fn unpacked_assignment_value<'ast>(
     unpack_target: &ast::Expr,
     value: &'ast ast::Expr,
@@ -442,11 +402,6 @@ pub(super) fn unpacked_assignment_value<'ast>(
         .and_then(UnpackedAssignmentValues::into_single)
 }
 
-/// Return the explicit values collected by a starred assignment target.
-///
-/// For `first, *middle, last = (0, 1, 2, 3)`, `middle` collects the expressions `1` and `2`.
-/// Literal expansions are flattened; an unknown source in the collected portion makes the
-/// correspondence ambiguous.
 pub(super) fn starred_assignment_values<'ast>(
     unpack_target: &ast::Expr,
     value: &'ast ast::Expr,
@@ -534,14 +489,10 @@ fn target_length(targets: &[ast::Expr]) -> TupleLength {
     }
 }
 
-/// A source expression accompanies a type only when its position is unambiguous. We keep this
-/// transient information while unpacking, without giving mutable lists fixed-length types.
 #[derive(Clone, Copy)]
 struct UnpackElement<'db, 'ast> {
     ty: Type<'db>,
     expression: Option<&'ast ast::Expr>,
-    /// Widening a large tuple also widens nested tuple elements. Do not undo that widening
-    /// when following the source expression during nested unpacking.
     promote_literals: bool,
 }
 
@@ -571,9 +522,6 @@ fn sequence_from_type<'db, 'ast>(
     }
 }
 
-/// Infers the fresh list made by a starred assignment target or sequence-pattern capture.
-/// Both `first, *rest = values` and `case [first, *rest]:` create a new list whose inferred
-/// literal elements can widen without changing the type of the original sequence.
 pub(super) fn collected_list_type<'db, 'ast>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -597,9 +545,6 @@ pub(super) fn collected_list_type<'db, 'ast>(
     KnownClass::List.to_specialized_instance(db, env, &[ty])
 }
 
-/// Describes literal positions for both inference and diagnostics. A starred literal is expanded
-/// recursively; other starred expressions contribute the shape supplied by the caller. For
-/// `first, *rest, last = [1, *items, 2]`, the unknown width of `items` leaves both ends intact.
 fn literal_sequence<'ast, T: Clone>(
     expression: &'ast ast::Expr,
     promote: bool,
@@ -630,12 +575,7 @@ fn literal_sequence_elements(
     Some((values, promote))
 }
 
-/// Applies the tuple precision limit after expanding literal elements. For `(*[1, 2], 3)`,
-/// all three positions count, even though the outer tuple has only two AST elements.
-/// Other starred iterables count as one item because their elements are not recovered from
-/// literal syntax. Stop counting as soon as the limit is exceeded.
 pub(super) fn tuple_literal_needs_promotion(values: &[ast::Expr]) -> bool {
-    /// Limit literal precision in large tuple expressions to avoid pathological inference costs.
     const MAX_TUPLE_LENGTH_FOR_UNANNOTATED_LITERAL_INFERENCE: usize = 64;
 
     fn remaining_budget(values: &[ast::Expr], remaining: usize) -> Option<usize> {
@@ -653,10 +593,6 @@ pub(super) fn tuple_literal_needs_promotion(values: &[ast::Expr]) -> bool {
     remaining_budget(values, MAX_TUPLE_LENGTH_FOR_UNANNOTATED_LITERAL_INFERENCE).is_none()
 }
 
-/// Builds a literal's sequence shape from already-inferred elements and iterable shapes.
-/// In `source = (*[1, "two"],)`, expanding the list syntax preserves both tuple positions.
-/// The caller chooses the variable-segment representation and how to concatenate it: tuple
-/// inference retains symbolic `TypeVarTuple` segments, while unpacking retains source expressions.
 pub(super) fn sequence_from_literal_elements<'ast, T, V>(
     values: &'ast [ast::Expr],
     promote: bool,
@@ -680,8 +616,6 @@ pub(super) fn sequence_from_literal_elements<'ast, T, V>(
     builder.build()
 }
 
-/// The literal element count used when inferring expansions such as `(*{"key": 1},)`.
-/// An expansion within a set or dictionary, as in `{*items}` or `{**items}`, makes that count unknown.
 fn literal_iterable_length(expression: &ast::Expr) -> Option<usize> {
     match expression {
         ast::Expr::Set(ast::ExprSet { elts, .. }) => elts
@@ -696,7 +630,6 @@ fn literal_iterable_length(expression: &ast::Expr) -> Option<usize> {
     }
 }
 
-/// Extract the element slice from a list or tuple expression.
 fn sequence_elts(expr: &ast::Expr) -> Option<&[ast::Expr]> {
     match expr {
         ast::Expr::List(list) => Some(&list.elts),

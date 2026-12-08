@@ -37,48 +37,30 @@ pub struct ProjectMetadata {
 
     pub(super) root: SystemPathBuf,
 
-    /// The highest-precedence options, such as CLI flags or inline editor configuration.
     #[cfg_attr(test, serde(skip_serializing_if = "Option::is_none"))]
     override_options: Option<Box<Options>>,
 
-    /// The raw (unmerged, unresolved) options from the project's configuration.
-    /// When [`Self::config_file_override`] is `None`, then these are the options from the
-    /// project's `ty.toml` or `pyproject.toml`. The options come from
-    /// the file specified by [`Self::config_file_override`] if it is `Some` (e.g. when using `--config-file <path>`).
     options: Options,
 
     configuration_source: ConfigurationSource,
 
-    /// The Python environment derived from uv workspace metadata.
-    ///
-    /// These options have higher precedence than project and user-level configuration.
     #[cfg_attr(test, serde(skip_serializing_if = "Option::is_none"))]
     uv_workspace_options: Option<Box<Options>>,
 
-    /// The user-level configuration path and its options.
-    ///
-    /// Its options have lower precedence than [`Self::override_options`], [`Self::options`], and
-    /// [`Self::uv_workspace_options`], but higher precedence than [`Self::fallback_options`].
     #[cfg_attr(test, serde(skip_serializing_if = "Option::is_none"))]
     user_configuration: Option<Box<(SystemPathBuf, Options)>>,
 
-    /// The lowest-precedence options, such as the editor-selected Python environment.
     #[cfg_attr(test, serde(skip_serializing_if = "Option::is_none"))]
     fallback_options: Option<Box<Options>>,
 
     #[cfg_attr(test, serde(skip))]
     uv_workspace: UvWorkspace,
 
-    /// Whether ty should query uv for workspace metadata during project discovery and reload.
-    /// The CLI or language server supplies this flag.
-    ///
-    /// TODO: Remove this field when the `project-manager.project` setting is introduced.
     #[cfg_attr(test, serde(skip))]
     use_uv_for_workspace: bool,
 }
 
 impl ProjectMetadata {
-    /// Creates a project with the given name and root that uses the default options.
     pub fn new(name: impl AsRef<str>, root: SystemPathBuf) -> Self {
         Self {
             name: ProjectName::new(name),
@@ -94,7 +76,6 @@ impl ProjectMetadata {
         }
     }
 
-    /// Loads an explicitly selected configuration file.
     pub fn from_config_file(
         path: SystemPathBuf,
         root: &SystemPath,
@@ -125,7 +106,6 @@ impl ProjectMetadata {
         })
     }
 
-    /// Loads a project from a `pyproject.toml` file.
     fn from_pyproject(
         pyproject: PyProject,
         root: SystemPathBuf,
@@ -145,7 +125,6 @@ impl ProjectMetadata {
         Ok(metadata)
     }
 
-    /// Loads a project from a set of options with an optional pyproject-project table.
     pub fn from_options<Strategy: MisconfigurationStrategy>(
         mut options: Options,
         root: SystemPathBuf,
@@ -178,14 +157,6 @@ impl ProjectMetadata {
         })
     }
 
-    /// Discovers the closest project at `path` and returns its metadata.
-    ///
-    /// The algorithm traverses upwards in the `path`'s ancestor chain and uses the following precedence
-    /// to resolve the project's root.
-    ///
-    /// 1. The closest `pyproject.toml` with a `tool.ty` section or `ty.toml`.
-    /// 1. The closest `pyproject.toml`.
-    /// 1. Fallback to use `path` as the root and use the default settings.
     pub fn discover(path: &SystemPath, system: &dyn System) -> Result<Self, ProjectMetadataError> {
         tracing::debug!("Searching for a project in '{path}'");
 
@@ -224,11 +195,6 @@ impl ProjectMetadata {
         Ok(metadata)
     }
 
-    /// Applies a previously obtained uv workspace without invoking uv or checking [`Self::uv_workspace_discovery_enabled`].
-    ///
-    /// An explicit ty configuration keeps its root; otherwise uv's workspace root supplies
-    /// the project configuration. Already applied option layers are preserved.
-    /// If loading the workspace configuration fails, this project is left unchanged.
     pub fn apply_uv_workspace(
         &mut self,
         system: &dyn System,
@@ -347,14 +313,12 @@ impl ProjectMetadata {
         Ok(Some(metadata))
     }
 
-    /// Sets whether ty queries uv for workspace metadata during project discovery and reload.
     #[must_use]
     pub fn with_uv_workspace_discovery(mut self, enabled: bool) -> Self {
         self.use_uv_for_workspace = enabled;
         self
     }
 
-    /// Rediscovers the project from `path`, while preserving applied options.
     pub(crate) fn rediscover(
         &self,
         system: &dyn System,
@@ -388,12 +352,10 @@ impl ProjectMetadata {
         self.name.as_str()
     }
 
-    /// Whether ty should query uv for workspace metadata.
     pub const fn uv_workspace_discovery_enabled(&self) -> bool {
         self.use_uv_for_workspace
     }
 
-    /// The `project-manager.script` override that takes precedence over inline and project settings.
     pub fn script_uv_override(&self) -> Option<bool> {
         self.override_options()?.script_uses_uv()
     }
@@ -406,7 +368,6 @@ impl ProjectMetadata {
         self.override_options.as_deref()
     }
 
-    /// Returns the explicit configuration file that replaces normal project discovery, if any.
     pub(crate) fn config_file_override(&self) -> Option<&SystemPath> {
         match &self.configuration_source {
             ConfigurationSource::ConfigFile(path) => Some(path),
@@ -416,7 +377,6 @@ impl ProjectMetadata {
         }
     }
 
-    /// Returns configuration paths outside normal project discovery that should be watched.
     pub(crate) fn extra_configuration_paths(&self) -> impl Iterator<Item = &SystemPath> {
         self.config_file_override().into_iter().chain(
             self.user_configuration
@@ -430,7 +390,6 @@ impl ProjectMetadata {
             .try_add_root(db, self.root(), FileRootKind::Project);
     }
 
-    /// Sets the highest-precedence options for this project, replacing any previous overrides.
     pub fn set_override_options(&mut self, options: Options) {
         self.override_options = Some(Box::new(options));
     }
@@ -459,26 +418,25 @@ impl ProjectMetadata {
         self.uv_workspace.metadata.as_ref()
     }
 
-    /// Sets the lowest-precedence options for this project, replacing any previous fallbacks.
     pub fn set_fallback_options(&mut self, options: Options) {
         self.fallback_options = Some(Box::new(options));
     }
 
-    /// Returns project or script option layers from highest to lowest precedence.
-    ///
-    /// `options` is the raw project or script configuration, and `uv_options` is its corresponding
-    /// uv metadata layer.
-    /// Layers can be merged by passing them to [`Options::combine_with`] in iterator order:
-    ///
-    /// ```ignore
-    /// let mut merged = Options::default();
-    /// for layer in metadata.options_in_precedence_order(
-    ///     metadata.options(),
-    ///     metadata.uv_workspace_options.as_deref(),
-    /// ) {
-    ///     merged.combine_with(layer.clone());
-    /// }
-    /// ```
+    #[doc = " Returns project or script option layers from highest to lowest precedence."]
+    #[doc = ""]
+    #[doc = " `options` is the raw project or script configuration, and `uv_options` is its corresponding"]
+    #[doc = " uv metadata layer."]
+    #[doc = " Layers can be merged by passing them to [`Options::combine_with`] in iterator order:"]
+    #[doc = ""]
+    #[doc = " ```ignore"]
+    #[doc = " let mut merged = Options::default();"]
+    #[doc = " for layer in metadata.options_in_precedence_order("]
+    #[doc = "     metadata.options(),"]
+    #[doc = "     metadata.uv_workspace_options.as_deref(),"]
+    #[doc = " ) {"]
+    #[doc = "     merged.combine_with(layer.clone());"]
+    #[doc = " }"]
+    #[doc = " ```"]
     pub(crate) fn options_in_precedence_order<'a>(
         &'a self,
         options: &'a Options,
@@ -497,14 +455,12 @@ impl ProjectMetadata {
             .chain(self.fallback_options.as_deref())
     }
 
-    /// Returns the configured environment or interpreter path, without resolving the full merged options.
     pub(crate) fn configured_python_path(&self, system: &dyn System) -> Option<SystemPathBuf> {
         self.options_in_precedence_order(&self.options, self.uv_workspace_options.as_deref())
             .find_map(|options| options.environment.as_ref()?.python.as_ref())
             .map(|path| path.absolute(self.root(), system))
     }
 
-    /// Loads the lower-precedence options from the user-level configuration file.
     pub fn apply_configuration_files(
         &mut self,
         system: &dyn System,
@@ -528,7 +484,6 @@ impl ProjectMetadata {
             .collect()
     }
 
-    /// Returns all option layers merged according to their precedence.
     pub fn to_merged_options(&self) -> MergedOptions<'_> {
         let mut options = Options::default();
 
@@ -548,24 +503,18 @@ impl ProjectMetadata {
 #[derive(Debug, Clone, PartialEq, Eq, get_size2::GetSize)]
 #[cfg_attr(test, derive(serde::Serialize))]
 enum ConfigurationSource {
-    /// No configuration file was loaded.
     Default,
-    /// A `pyproject.toml` without a `[tool.ty]` section.
     Pyproject,
-    /// A `ty.toml` or a `pyproject.toml` with a `[tool.ty]` section, even if empty.
     Ty,
-    /// A file explicitly selected with `--config-file`.
     ConfigFile(SystemPathBuf),
 }
 
-/// The merged options for a project and the metadata needed to resolve them.
 pub struct MergedOptions<'a> {
     metadata: &'a ProjectMetadata,
     options: Options,
 }
 
 impl MergedOptions<'_> {
-    /// Returns the merged raw options.
     pub fn options(&self) -> &Options {
         &self.options
     }
@@ -588,7 +537,6 @@ impl MergedOptions<'_> {
         )
     }
 
-    /// Resolve the configured Python environment. Return `None` if no path was configured.
     pub fn python_environment(
         &self,
         system: &dyn System,
@@ -660,7 +608,6 @@ pub enum ProjectMetadataError {
 
 #[cfg(test)]
 mod tests {
-    //! Tests for project discovery, configuration precedence, and option resolution.
 
     use std::assert_matches;
 
@@ -687,8 +634,6 @@ mod tests {
     use crate::watch::{ChangeEvent, CreatedKind, DeletedKind};
     use crate::{Db as _, ProjectMetadata, ProjectMetadataError};
 
-    /// Without a `pyproject.toml` or `ty.toml`, the selected directory is the project root.
-    /// The project uses default options.
     #[test]
     fn project_without_pyproject() -> anyhow::Result<()> {
         let system = TestSystem::default();
@@ -718,8 +663,6 @@ mod tests {
         Ok(())
     }
 
-    /// A `pyproject.toml` supplies the project name and makes its directory the project root.
-    /// Starting discovery in a subdirectory uses the same `pyproject.toml`.
     #[test]
     fn project_with_pyproject() -> anyhow::Result<()> {
         let system = TestSystem::default();
@@ -764,7 +707,6 @@ mod tests {
         Ok(())
     }
 
-    /// An invalid `pyproject.toml` reports its path and the TOML syntax error.
     #[test]
     fn project_with_invalid_pyproject() -> anyhow::Result<()> {
         let system = TestSystem::default();
@@ -805,7 +747,6 @@ unclosed table, expected `]`
         Ok(())
     }
 
-    /// When nested `pyproject.toml` files both contain `[tool.ty]`, discovery uses the closest one.
     #[test]
     fn nested_projects_in_sub_project() -> anyhow::Result<()> {
         let system = TestSystem::default();
@@ -859,7 +800,6 @@ unclosed table, expected `]`
         Ok(())
     }
 
-    /// Discovery uses `[tool.ty]` from the starting directory's `pyproject.toml`, not a subdirectory's.
     #[test]
     fn nested_projects_in_root_project() -> anyhow::Result<()> {
         let system = TestSystem::default();
@@ -913,7 +853,6 @@ unclosed table, expected `]`
         Ok(())
     }
 
-    /// When neither `pyproject.toml` contains `[tool.ty]`, the closest one determines the project root.
     #[test]
     fn nested_projects_without_ty_sections() -> anyhow::Result<()> {
         let system = TestSystem::default();
@@ -955,7 +894,6 @@ unclosed table, expected `]`
         Ok(())
     }
 
-    /// If a member's `pyproject.toml` has no `[tool.ty]`, the uv workspace becomes the project root.
     #[test]
     fn uv_workspace_precedes_plain_member_pyproject() -> anyhow::Result<()> {
         let system = TestSystem::default();
@@ -990,8 +928,6 @@ unclosed table, expected `]`
         Ok(())
     }
 
-    /// Without member-local ty configuration, the supplied uv workspace becomes
-    /// the project root even when it is not an ancestor of the member directory.
     #[test]
     fn external_uv_workspace_precedes_plain_member_pyproject() -> anyhow::Result<()> {
         let system = TestSystem::default();
@@ -1028,8 +964,6 @@ unclosed table, expected `]`
         Ok(())
     }
 
-    /// An empty `[tool.ty]` in a member's `pyproject.toml` makes that directory the project root,
-    /// taking precedence over the uv workspace root.
     #[test]
     fn empty_member_pyproject_ty_configuration_precedes_uv_workspace() -> anyhow::Result<()> {
         let system = TestSystem::default();
@@ -1064,8 +998,6 @@ unclosed table, expected `]`
         Ok(())
     }
 
-    /// `[tool.ty]` in a member's `pyproject.toml` determines the project root and Python version,
-    /// taking precedence over the uv workspace's `pyproject.toml`.
     #[test]
     fn member_ty_configuration_precedes_uv_workspace() -> anyhow::Result<()> {
         let system = TestSystem::default();
@@ -1115,8 +1047,6 @@ unclosed table, expected `]`
         Ok(())
     }
 
-    /// An empty member-local `ty.toml` keeps the member directory as the project root,
-    /// taking precedence over the enclosing uv workspace root.
     #[test]
     fn member_ty_toml_configuration_precedes_uv_workspace() -> anyhow::Result<()> {
         let system = TestSystem::default();
@@ -1150,7 +1080,6 @@ unclosed table, expected `]`
         Ok(())
     }
 
-    /// When uv omits the Python environment, ty reports a dependency-metadata warning by default.
     #[test]
     fn dependency_metadata_warning_is_reported_by_default() -> anyhow::Result<()> {
         let system = TestSystem::default();
@@ -1476,7 +1405,6 @@ unclosed table, expected `]`
         Ok(())
     }
 
-    /// A uv refresh failure is reported without a second warning about missing dependency metadata.
     #[test]
     fn uv_refresh_error_takes_precedence_over_dependency_error() -> anyhow::Result<()> {
         let system = TestSystem::default();
@@ -1521,9 +1449,6 @@ unclosed table, expected `]`
         Ok(())
     }
 
-    /// The uv environment overrides settings from `pyproject.toml`, user configuration,
-    /// and fallback options.
-    /// Explicit overrides take precedence over uv.
     #[test]
     fn uv_workspace_options_precedence() -> anyhow::Result<()> {
         let system = TestSystem::default();
@@ -1611,8 +1536,6 @@ unclosed table, expected `]`
         Ok(())
     }
 
-    /// Without `python-version` or `requires-python`, the target Python version comes from
-    /// the selected uv environment.
     #[test]
     fn infers_python_version_from_uv_environment() -> anyhow::Result<()> {
         let system = TestSystem::default();
@@ -1669,8 +1592,6 @@ unclosed table, expected `]`
         Ok(())
     }
 
-    /// A `pyproject.toml` containing `[tool.ty]` in an ancestor directory takes precedence over
-    /// a closer `pyproject.toml` without `[tool.ty]`.
     #[test]
     fn nested_projects_with_outer_ty_section() -> anyhow::Result<()> {
         let system = TestSystem::default();
@@ -1719,8 +1640,6 @@ unclosed table, expected `]`
         Ok(())
     }
 
-    /// A `ty.toml` takes precedence over `[tool.ty]` in a `pyproject.toml` in the same directory.
-    /// The name and `requires-python` from `[project]` in `pyproject.toml` still apply.
     #[test]
     fn project_with_ty_and_pyproject_toml() -> anyhow::Result<()> {
         let system = TestSystem::default();
@@ -1773,7 +1692,6 @@ unclosed table, expected `]`
         Ok(())
     }
 
-    /// The `requires-python` lower bound supplies the target version when `python-version` is unset.
     #[test]
     fn requires_python_major_minor() -> anyhow::Result<()> {
         let system = TestSystem::default();
@@ -1806,7 +1724,6 @@ unclosed table, expected `]`
         Ok(())
     }
 
-    /// `requires-python = ">=3"` selects the oldest Python 3 version supported by ty.
     #[test]
     fn requires_python_major_only() -> anyhow::Result<()> {
         let system = TestSystem::default();
@@ -1839,7 +1756,6 @@ unclosed table, expected `]`
         Ok(())
     }
 
-    /// `requires-python = ">=3.12.8"` targets Python 3.12; patch versions do not change the target.
     #[test]
     fn requires_python_major_minor_patch() -> anyhow::Result<()> {
         let system = TestSystem::default();
@@ -1872,7 +1788,6 @@ unclosed table, expected `]`
         Ok(())
     }
 
-    /// A lower bound on a Python 3.13 beta release targets Python 3.13.
     #[test]
     fn requires_python_beta_version() -> anyhow::Result<()> {
         let system = TestSystem::default();
@@ -1905,7 +1820,6 @@ unclosed table, expected `]`
         Ok(())
     }
 
-    /// A `>3.12` lower bound still targets Python 3.12 because it allows later patch releases.
     #[test]
     fn requires_python_greater_than_major_minor() -> anyhow::Result<()> {
         let system = TestSystem::default();
@@ -1940,7 +1854,6 @@ unclosed table, expected `]`
         Ok(())
     }
 
-    /// `python-version` takes precedence if both `requires-python` and `python-version` are configured.
     #[test]
     fn requires_python_and_python_version() -> anyhow::Result<()> {
         let system = TestSystem::default();
@@ -1976,7 +1889,6 @@ unclosed table, expected `]`
         Ok(())
     }
 
-    /// A `requires-python` upper bound without a lower bound produces a configuration error.
     #[test]
     fn requires_python_less_than() -> anyhow::Result<()> {
         let system = TestSystem::default();
@@ -2007,7 +1919,6 @@ unclosed table, expected `]`
         Ok(())
     }
 
-    /// An empty `requires-python` value is an error because it specifies no minimum Python version.
     #[test]
     fn requires_python_no_specifiers() -> anyhow::Result<()> {
         let system = TestSystem::default();
@@ -2038,7 +1949,6 @@ unclosed table, expected `]`
         Ok(())
     }
 
-    /// An out-of-range major version in `requires-python` produces a configuration error.
     #[test]
     fn requires_python_too_large_major_version() -> anyhow::Result<()> {
         let system = TestSystem::default();
@@ -2069,7 +1979,6 @@ unclosed table, expected `]`
         Ok(())
     }
 
-    /// A Python 2 requirement falls back to ty's oldest supported Python 3 version.
     #[test]
     fn requires_python_old_version_uses_lowest_supported_version() -> anyhow::Result<()> {
         let system = TestSystem::default();
@@ -2102,7 +2011,6 @@ unclosed table, expected `]`
         Ok(())
     }
 
-    /// A requirement limited to an unsupported future Python version produces a configuration error.
     #[test]
     fn requires_python_unsupported_future_version() -> anyhow::Result<()> {
         let system = TestSystem::default();

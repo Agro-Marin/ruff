@@ -1,5 +1,3 @@
-//! Detect code style from Python source code.
-
 use std::ops::Deref;
 use std::sync::OnceLock;
 
@@ -50,8 +48,6 @@ impl<'a> Stylist<'a> {
     }
 }
 
-/// Borrowed stylists detect line endings on demand. Owned stylists keep only the result,
-/// so they do not need to retain or copy the source text.
 #[derive(Debug, Clone)]
 enum LineEndingDetection<'a> {
     Lazy {
@@ -119,7 +115,6 @@ fn detect_indentation(tokens: &[Token], source: &str) -> Indentation {
     }
 }
 
-/// The indentation style used in Python source code.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Indentation(String);
 

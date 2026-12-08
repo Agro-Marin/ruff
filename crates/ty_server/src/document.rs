@@ -1,5 +1,3 @@
-//! Types and utilities for working with text, modifying source files, and `ty <-> LSP` type conversion.
-
 mod location;
 mod notebook;
 mod range;
@@ -22,7 +20,6 @@ pub(crate) use range::{
 pub use text_document::TextDocument;
 pub(crate) use text_document::{DocumentVersion, LanguageId};
 
-/// Appends replacements grouped by document URI, skipping edits without an LSP location.
 pub(crate) fn extend_lsp_edits<T: Into<String>>(
     db: &dyn Db,
     encoding: PositionEncoding,
@@ -46,17 +43,13 @@ pub(crate) fn extend_lsp_edits<T: Into<String>>(
     }
 }
 
-/// A convenient enumeration for supported text encodings. Can be converted to [`lsp_types::PositionEncodingKind`].
 #[derive(Default, Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum PositionEncoding {
-    /// UTF 16 is the encoding supported by all LSP clients.
     #[default]
     UTF16,
 
-    /// Second choice because UTF32 uses a fixed 4 byte encoding for each character (makes conversion relatively easy)
     UTF32,
 
-    /// ty's preferred encoding
     UTF8,
 }
 
@@ -70,35 +63,14 @@ impl From<PositionEncoding> for ruff_source_file::PositionEncoding {
     }
 }
 
-/// A unique document ID, derived from a URI passed as part of an LSP request.
-/// This document ID can point to either be a standalone Python file, a full notebook, or a cell within a notebook.
-///
-/// The `DocumentKey` is very similar to `AnySystemPath`. The important distinction is that
-/// ty doesn't know about individual notebook cells, instead, ty operates on full notebook documents.
-/// ty also doesn't support resolving settings per cell, instead, settings are resolved per file or notebook.
-///
-/// Thus, the motivation of `DocumentKey` is to prevent accidental use of Cell keys for operations
-/// that expect to work on a file path level.
-/// [`OpenDocumentHandle::notebook_or_file_path`](crate::session::OpenDocumentHandle::notebook_or_file_path)
-/// returns the containing notebook's path for a cell, and the document's own path otherwise.
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
 pub(super) enum DocumentKey {
-    /// A URI using the `file` schema and maps to a valid path.
     File(SystemPathBuf),
 
-    /// Any other URI.
-    ///
-    /// Used for Notebook-cells, URI's with non-`file` schemes, or invalid `file` URI's.
     Opaque(String),
 }
 
 impl DocumentKey {
-    /// Converts the given [`Uri`] to an [`DocumentKey`].
-    ///
-    /// If the URI scheme is `file`, then the path is converted to a [`SystemPathBuf`] unless
-    /// the uri isn't a valid file path.
-    ///
-    /// In all other cases, the URI is kept as an opaque identifier ([`Self::Opaque`]).
     pub(crate) fn from_uri(uri: &Uri) -> Self {
         if uri.scheme() == "file" {
             if let Ok(path) = uri.to_file_path() {
@@ -114,11 +86,6 @@ impl DocumentKey {
         }
     }
 
-    /// Returns the corresponding [`AnySystemPath`] for this document key.
-    ///
-    /// Note, calling this method on a `DocumentKey::Opaque` representing a cell document
-    /// will return a `SystemVirtualPath` corresponding to the cell URI but not the notebook file path.
-    /// That's most likely not what you want.
     pub(super) fn to_file_path(&self) -> AnySystemPath {
         match self {
             Self::File(path) => AnySystemPath::System(path.clone()),

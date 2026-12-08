@@ -12,7 +12,6 @@ pub(crate) enum TypeHierarchyKind {
     Supertypes,
 }
 
-/// The subtype and supertype implementation.
 pub(crate) fn hierarchy_handler(
     snapshot: &SessionSnapshot,
     requested_item: &TypeHierarchyItem,

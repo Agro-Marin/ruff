@@ -7,26 +7,26 @@ use ruff_source_file::Line;
 use crate::codes::Category;
 use crate::{Violation, checkers::ast::LintContext};
 
-/// ## What it does
-/// Checks for mixed tabs and spaces in indentation.
-///
-/// ## Why is this bad?
-/// Never mix tabs and spaces.
-///
-/// The most popular way of indenting Python is with spaces only. The
-/// second-most popular way is with tabs only. Code indented with a
-/// mixture of tabs and spaces should be converted to using spaces
-/// exclusively.
-///
-/// ## Example
-/// ```python
-/// if a == 0:\n        a = 1\n\tb = 1
-/// ```
-///
-/// Use instead:
-/// ```python
-/// if a == 0:\n    a = 1\n    b = 1
-/// ```
+#[doc = r#"## What it does
+Checks for mixed tabs and spaces in indentation.
+
+## Why is this bad?
+Never mix tabs and spaces.
+
+The most popular way of indenting Python is with spaces only. The
+second-most popular way is with tabs only. Code indented with a
+mixture of tabs and spaces should be converted to using spaces
+exclusively.
+
+## Example
+```python
+if a == 0:\n        a = 1\n\tb = 1
+```
+
+Use instead:
+```python
+if a == 0:\n    a = 1\n    b = 1
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.229", category = Category::Formatting)]
 pub(crate) struct MixedSpacesAndTabs;
@@ -38,7 +38,6 @@ impl Violation for MixedSpacesAndTabs {
     }
 }
 
-/// E101
 pub(crate) fn mixed_spaces_and_tabs(line: &Line, context: &LintContext) {
     let indent = leading_indentation(line.as_str());
 

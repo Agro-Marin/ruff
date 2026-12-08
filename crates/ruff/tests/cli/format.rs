@@ -482,7 +482,6 @@ OTHER = "OTHER"
     Ok(())
 }
 
-/// Regression test for <https://github.com/astral-sh/ruff/issues/18980>
 #[test]
 fn extend_exclude_cli() -> Result<()> {
     let test = CliTest::with_files([
@@ -527,7 +526,6 @@ exclude = ["format_excluded.py"]
     Ok(())
 }
 
-/// Regression test for <https://github.com/astral-sh/ruff/issues/20035>
 #[test]
 fn deduplicate_directory_and_explicit_file() -> Result<()> {
     let test = CliTest::with_file("main.py", "x   = 1\n")?;
@@ -1104,7 +1102,6 @@ if True:
     Ok(())
 }
 
-/// Since 0.1.0 the legacy format option is no longer supported
 #[test]
 fn legacy_format_option() -> Result<()> {
     let test = CliTest::with_file(
@@ -2461,10 +2458,6 @@ fn range_formatting_notebook() -> Result<()> {
     Ok(())
 }
 
-/// Test that the formatter respects `per-file-target-version`. Context managers can't be
-/// parenthesized like this before Python 3.10.
-///
-/// Adapted from <https://github.com/python/cpython/issues/56991#issuecomment-1093555135>
 #[test]
 fn per_file_target_version_formatter() -> Result<()> {
     let test = CliTest::new()?;
@@ -2510,8 +2503,6 @@ with open("a_really_long_foo") as foo, open("a_really_long_bar") as bar, open("a
     Ok(())
 }
 
-/// Regression test for <https://github.com/astral-sh/ruff/issues/9381> with very helpful
-/// reproduction repo here: <https://github.com/lucasfijen/example_ruff_glob_bug>
 #[test]
 fn cookiecutter_globbing() -> Result<()> {
     let test = CliTest::with_files([

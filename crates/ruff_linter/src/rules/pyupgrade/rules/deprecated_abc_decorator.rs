@@ -9,49 +9,49 @@ use crate::codes::Category;
 use crate::importer::ImportRequest;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for uses of `abstractclassmethod`, `abstractstaticmethod`, `abstractproperty`.
-///
-/// ## Why is this bad?
-/// These have been deprecated since Python 3.3 and are expected to be removed in a future version
-/// of Python.
-///
-/// ## Example
-///
-/// ```python
-/// import abc
-///
-///
-/// class Foo(abc.ABC):
-///     @abc.abstractclassmethod
-///     def class_method(cls, arg1): ...
-///
-///     @abc.abstractstaticmethod
-///     def static_method(arg1): ...
-///
-///     @abc.abstractproperty
-///     def prop(self): ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// import abc
-///
-///
-/// class Foo(abc.ABC):
-///     @classmethod
-///     @abc.abstractmethod
-///     def class_method(cls, arg1): ...
-///
-///     @staticmethod
-///     @abc.abstractmethod
-///     def static_method(arg1): ...
-///
-///     @property
-///     @abc.abstractmethod
-///     def prop(self): ...
-/// ```
+#[doc = r#"## What it does
+Checks for uses of `abstractclassmethod`, `abstractstaticmethod`, `abstractproperty`.
+
+## Why is this bad?
+These have been deprecated since Python 3.3 and are expected to be removed in a future version
+of Python.
+
+## Example
+
+```python
+import abc
+
+
+class Foo(abc.ABC):
+    @abc.abstractclassmethod
+    def class_method(cls, arg1): ...
+
+    @abc.abstractstaticmethod
+    def static_method(arg1): ...
+
+    @abc.abstractproperty
+    def prop(self): ...
+```
+
+Use instead:
+
+```python
+import abc
+
+
+class Foo(abc.ABC):
+    @classmethod
+    @abc.abstractmethod
+    def class_method(cls, arg1): ...
+
+    @staticmethod
+    @abc.abstractmethod
+    def static_method(arg1): ...
+
+    @property
+    @abc.abstractmethod
+    def prop(self): ...
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.15.21", category = Category::Suspicious)]
 pub(crate) struct DeprecatedAbcDecorator {
@@ -72,7 +72,6 @@ impl AlwaysFixableViolation for DeprecatedAbcDecorator {
     }
 }
 
-/// UP051
 pub(crate) fn deprecated_abc_decorator(checker: &Checker, decorator_list: &[Decorator]) {
     for decorator in decorator_list {
         for (from, to) in [

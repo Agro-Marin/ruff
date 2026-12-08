@@ -234,7 +234,6 @@ fn file_settings(db: &dyn SemanticDb, file: File) -> FileSettings {
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum FileSettings {
     Global,
-    /// A script without `[tool.ty]` inherits settings but has its own dependency metadata.
     InheritProjectConfig,
     File {
         rules: MdtestRuleSelection,
@@ -352,10 +351,9 @@ fn mdtest_analysis_settings(options: Option<&Analysis>) -> AnalysisSettings {
     }
 }
 
-/// Includes a no-op rule for testing renamed rules in suppression comments.
 fn mdtest_lint_registry() -> &'static LintRegistry {
     declare_lint! {
-        /// A rule that never emits a diagnostic.
+        #[doc = " A rule that never emits a diagnostic."]
         static NEW_RULE_NAME = {
             summary: "example of a renamed rule",
             status: LintStatus::stable("0.0.0"),

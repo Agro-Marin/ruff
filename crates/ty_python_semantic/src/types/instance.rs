@@ -1,5 +1,3 @@
-//! Instance types: both nominal and structural.
-
 use crate::ProgramEnvironment;
 use ruff_python_ast::name::Name;
 use std::borrow::Cow;
@@ -140,7 +138,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Return `true` if `self` is a nominal instance of the given known class.
     pub(crate) fn is_instance_of(self, db: &'db dyn Db, known_class: KnownClass) -> bool {
         match self {
             Type::NominalInstance(instance) => instance.has_known_class(db, known_class),
@@ -148,7 +145,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Synthesize a protocol instance type with a given set of read-only property members.
     pub(super) fn protocol_with_readonly_members<'a, M>(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -164,7 +160,6 @@ impl<'db> Type<'db> {
         ))
     }
 
-    /// Synthesize a protocol instance type with a given set of methods.
     pub(super) fn protocol_with_methods<'a, M>(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -178,11 +173,6 @@ impl<'db> Type<'db> {
         ))
     }
 
-    /// Return the constructed type used in meta-protocol matching and inference.
-    ///
-    /// There are no constructor arguments here from which to infer the class's type arguments.
-    /// Use its defaults, as ordinary class-member lookup does, so that class-scoped typevars
-    /// do not escape through the constructor return type into protocol inference.
     pub(super) fn instance_type_for_meta_protocol(
         self,
         db: &'db dyn Db,
@@ -193,7 +183,6 @@ impl<'db> Type<'db> {
     }
 }
 
-/// A type representing the set of runtime objects which are instances of a certain nominal class.
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 pub struct NominalInstanceType<'db>(
     NominalInstanceInner<'db>,
@@ -223,7 +212,6 @@ impl<'db> NominalInstanceType<'db> {
         ))
     }
 
-    /// Return whether this instance's class inherits from an explicit `Any` base.
     pub(super) const fn inherits_from_explicit_any(self) -> bool {
         match self.0 {
             NominalInstanceInner::NonTuple(class) => class.inherits_from_explicit_any(),
@@ -242,14 +230,6 @@ impl<'db> NominalInstanceType<'db> {
         }
     }
 
-    /// Can neither instance be redundant with the other in a union, regardless of
-    /// their type arguments? Only ordinary instances are decided by class ancestry.
-    ///
-    /// For a pair of ordinary nominal instances, [`TypeRelationChecker::check_class_pair`]
-    /// requires the target class to appear in the source MRO before it compares type
-    /// arguments or tries alternate inheritance paths. This is not an assignability
-    /// check: an unknown base does not make an instance redundant in a union.
-    /// Object and exact tuples have dedicated rules and are excluded here.
     pub(super) fn has_unrelated_class(self, db: &'db dyn Db, other: Self) -> bool {
         let (NominalInstanceInner::NonTuple(left), NominalInstanceInner::NonTuple(right)) =
             (self.0, other.0)
@@ -280,7 +260,6 @@ impl<'db> NominalInstanceType<'db> {
         excludes(left, right) && excludes(right, left)
     }
 
-    /// Returns the class literal for this instance.
     pub(super) fn class_literal(
         &self,
         db: &'db dyn Db,
@@ -289,8 +268,6 @@ impl<'db> NominalInstanceType<'db> {
         self.class(db, env).class_literal(db)
     }
 
-    /// Returns the [`KnownClass`] that this is a nominal instance of, or `None` if it is not an
-    /// instance of a known class.
     pub(super) fn known_class(&self, db: &'db dyn Db) -> Option<KnownClass> {
         match self.0 {
             NominalInstanceInner::ExactTuple(_) => Some(KnownClass::Tuple),
@@ -308,15 +285,10 @@ impl<'db> NominalInstanceType<'db> {
         matches!(self.0, NominalInstanceInner::SysVersionInfo)
     }
 
-    /// Returns whether this is a nominal instance of a particular [`KnownClass`].
     pub(super) fn has_known_class(&self, db: &'db dyn Db, known_class: KnownClass) -> bool {
         self.known_class(db) == Some(known_class)
     }
 
-    /// If this is an instance type where the class has a tuple spec, returns the tuple spec.
-    ///
-    /// I.e., for the type `tuple[int, str]`, this will return the tuple spec `[int, str]`.
-    /// For a subclass of `tuple[int, str]`, it will return the same tuple spec.
     pub(super) fn tuple_spec(
         &self,
         db: &'db dyn Db,
@@ -345,7 +317,6 @@ impl<'db> NominalInstanceType<'db> {
         }
     }
 
-    /// Return `true` if this type represents instances of the class `builtins.object`.
     pub(super) const fn is_object(self) -> bool {
         matches!(self.0, NominalInstanceInner::Object)
     }
@@ -358,16 +329,6 @@ impl<'db> NominalInstanceType<'db> {
         }
     }
 
-    /// If this type is an *exact* tuple type (*not* a subclass of `tuple`), returns the
-    /// tuple spec.
-    ///
-    /// You usually don't want to use this method, as you usually want to consider a subclass
-    /// of a tuple type in the same way as the `tuple` type itself. Only use this method if you
-    /// are certain that a *literal tuple* is required, and that a subclass of tuple will not
-    /// do.
-    ///
-    /// I.e., for the type `tuple[int, str]`, this will return the tuple spec `[int, str]`.
-    /// But for a subclass of `tuple[int, str]`, it will return `None`.
     pub(super) fn own_tuple_spec(&self, db: &'db dyn Db) -> Option<Cow<'db, TupleSpec<'db>>> {
         match self.0 {
             NominalInstanceInner::ExactTuple(tuple) => Some(Cow::Borrowed(tuple.tuple(db))),
@@ -377,11 +338,6 @@ impl<'db> NominalInstanceType<'db> {
         }
     }
 
-    /// If this is a specialized instance of `slice`, returns a [`SliceLiteral`] describing it.
-    /// Otherwise returns `None`.
-    ///
-    /// The specialization must be one in which the typevars are solved as being statically known
-    /// integers or `None`.
     pub(crate) fn slice_literal(self, db: &'db dyn Db) -> Option<SliceLiteral> {
         let class = match self.0 {
             NominalInstanceInner::NonTuple(class) => class.class(db),
@@ -513,7 +469,6 @@ impl<'db> NominalInstanceType<'db> {
     }
 }
 
-/// Returns the tuple shape for a specialization of the built-in `tuple` class.
 fn builtin_tuple_spec<'db>(db: &'db dyn Db, class: ClassType<'db>) -> Cow<'db, TupleSpec<'db>> {
     let specialization = class
         .into_generic_alias()
@@ -535,17 +490,6 @@ impl<'db> From<NominalInstanceType<'db>> for Type<'db> {
     }
 }
 
-/// Conservatively prove that materialization leaves a protocol's requirements unchanged.
-///
-/// A `true` result permits ignoring materialization when comparing this protocol. A `false`
-/// result can mean that inspection was incomplete, even if materialization is a no-op.
-///
-/// First inspect the specialized interface directly. If that is inconclusive, inspect the
-/// interface using the protocol's own type parameters to handle growing specializations.
-///
-/// The interface must be read inside this query. If a dependency is provisional during Salsa cycle
-/// recovery, `cycle_result` prevents an incomplete interface from being used as a proof; the
-/// structural comparison remains available as a fallback.
 #[salsa::tracked(
     returns(copy),
     cycle_result=|_, _, _, _| false,
@@ -564,29 +508,29 @@ fn protocol_materialization_is_noop<'db>(
     ) || protocol_materialization_is_noop_with_type_parameters(db, &env, class)
 }
 
-/// Prove by inspecting its member types that materialization leaves `protocol` unchanged.
-///
-/// The inspection accounts for callable signatures and the wrapped callable of a partial. It
-/// returns false when a lazily inferred signature cannot be inspected safely. It ignores metadata
-/// such as parameter-default types, which do not affect callable compatibility.
-///
-/// Inspecting a concrete specialization can prove cases that the type-parameter proof below cannot:
-///
-/// ```python
-/// from __future__ import annotations
-/// from typing import Any, Protocol
-///
-/// class P[T](Protocol):
-///     def value(self) -> T | Any: ...
-///     def child(self) -> P[T]: ...
-/// ```
-///
-/// For `P[object]`, the return type of `value` simplifies from `object | Any` to `object`.
-/// The return type of `child` is the same `P[object]` already being inspected, so its recursive
-/// reference adds no new requirements. Materialization therefore leaves `P[object]` unchanged.
-/// The type-parameter proof instead inspects `P[T]`, where `T | Any` is still gradual. It cannot
-/// establish the same result for arbitrary static arguments: `P[int]`, for example, retains
-/// the gradual return type `int | Any`.
+#[doc = " Prove by inspecting its member types that materialization leaves `protocol` unchanged."]
+#[doc = ""]
+#[doc = " The inspection accounts for callable signatures and the wrapped callable of a partial. It"]
+#[doc = " returns false when a lazily inferred signature cannot be inspected safely. It ignores metadata"]
+#[doc = " such as parameter-default types, which do not affect callable compatibility."]
+#[doc = ""]
+#[doc = " Inspecting a concrete specialization can prove cases that the type-parameter proof below cannot:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " from __future__ import annotations"]
+#[doc = " from typing import Any, Protocol"]
+#[doc = ""]
+#[doc = " class P[T](Protocol):"]
+#[doc = "     def value(self) -> T | Any: ..."]
+#[doc = "     def child(self) -> P[T]: ..."]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " For `P[object]`, the return type of `value` simplifies from `object | Any` to `object`."]
+#[doc = " The return type of `child` is the same `P[object]` already being inspected, so its recursive"]
+#[doc = " reference adds no new requirements. Materialization therefore leaves `P[object]` unchanged."]
+#[doc = " The type-parameter proof instead inspects `P[T]`, where `T | Any` is still gradual. It cannot"]
+#[doc = " establish the same result for arbitrary static arguments: `P[int]`, for example, retains"]
+#[doc = " the gradual return type `int | Any`."]
 fn protocol_materialization_is_noop_by_inspection<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -601,37 +545,37 @@ fn protocol_materialization_is_noop_by_inspection<'db>(
     .is_absent()
 }
 
-/// Prove that materialization leaves a protocol specialization unchanged by inspecting its
-/// interface with type parameters as placeholders and checking its concrete type arguments.
-///
-/// A `true` result guarantees that its requirements are unchanged. A `false` result may mean that
-/// the proof could not establish this, even if materialization is a no-op.
-///
-/// For example, consider a protocol whose recursive type argument grows with each `child` call:
-///
-/// ```python
-/// class P[T](Protocol):
-///     def value(self) -> T: ...
-///     def child(self) -> P[list[T]]: ...
-/// ```
-///
-/// Inspecting every specialization reachable from `P[int]` would require visiting `P[list[int]]`,
-/// `P[list[list[int]]]`, and so on. Instead, inspect the interface of `P[T]` once, treating `T`
-/// as a placeholder for a fully static type, and separately check that the initial argument `int`
-/// is fully static. At the recursive reference `P[list[T]]`, check that `list[T]` stays fully
-/// static when `T` is fully static, without inspecting another specialized interface. Each
-/// recursive step therefore preserves fully static arguments, and neither member introduces
-/// any gradual types, so materialization leaves all these specializations unchanged.
-///
-/// If `child` instead returned `P[list[Any]]`, the recursive argument check would fail: a static
-/// initial argument does not prevent a later specialization from introducing gradual types.
-///
-/// The proof accepts ordinary properties and instance methods. Explicit receiver
-/// annotations must be direct, unmaterialized specializations of the same protocol, and are only
-/// supported for method-only interfaces. Other cases fall back to structural comparison.
-///
-/// This must be called from `protocol_materialization_is_noop` so that `cycle_result`
-/// rejects provisional interface results.
+#[doc = " Prove that materialization leaves a protocol specialization unchanged by inspecting its"]
+#[doc = " interface with type parameters as placeholders and checking its concrete type arguments."]
+#[doc = ""]
+#[doc = " A `true` result guarantees that its requirements are unchanged. A `false` result may mean that"]
+#[doc = " the proof could not establish this, even if materialization is a no-op."]
+#[doc = ""]
+#[doc = " For example, consider a protocol whose recursive type argument grows with each `child` call:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " class P[T](Protocol):"]
+#[doc = "     def value(self) -> T: ..."]
+#[doc = "     def child(self) -> P[list[T]]: ..."]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Inspecting every specialization reachable from `P[int]` would require visiting `P[list[int]]`,"]
+#[doc = " `P[list[list[int]]]`, and so on. Instead, inspect the interface of `P[T]` once, treating `T`"]
+#[doc = " as a placeholder for a fully static type, and separately check that the initial argument `int`"]
+#[doc = " is fully static. At the recursive reference `P[list[T]]`, check that `list[T]` stays fully"]
+#[doc = " static when `T` is fully static, without inspecting another specialized interface. Each"]
+#[doc = " recursive step therefore preserves fully static arguments, and neither member introduces"]
+#[doc = " any gradual types, so materialization leaves all these specializations unchanged."]
+#[doc = ""]
+#[doc = " If `child` instead returned `P[list[Any]]`, the recursive argument check would fail: a static"]
+#[doc = " initial argument does not prevent a later specialization from introducing gradual types."]
+#[doc = ""]
+#[doc = " The proof accepts ordinary properties and instance methods. Explicit receiver"]
+#[doc = " annotations must be direct, unmaterialized specializations of the same protocol, and are only"]
+#[doc = " supported for method-only interfaces. Other cases fall back to structural comparison."]
+#[doc = ""]
+#[doc = " This must be called from `protocol_materialization_is_noop` so that `cycle_result`"]
+#[doc = " rejects provisional interface results."]
 fn protocol_materialization_is_noop_with_type_parameters<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -815,8 +759,6 @@ fn protocol_materialization_is_noop_with_type_parameters<'db>(
     true
 }
 
-/// Check only closed, directly inspectable types. Recursive substitutions may additionally use
-/// the protocol's own parameters, whose bounds and defaults are checked separately.
 fn specialization_argument_is_static<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -839,7 +781,6 @@ fn specialization_argument_is_static<'db>(
 }
 
 impl<'c, 'db> TypeRelationChecker<'_, 'c, 'db> {
-    /// Return `true` if `ty` conforms to the interface described by `protocol`.
     pub(super) fn check_type_satisfies_protocol(
         &self,
         db: &'db dyn Db,
@@ -1001,11 +942,6 @@ impl<'c, 'db> TypeRelationChecker<'_, 'c, 'db> {
         result.or(db, self.constraints, || structurally_satisfied)
     }
 
-    /// Try a nominal proof when a materialized recursive protocol changes specialization.
-    ///
-    /// A recursive child can stabilize at a specialization that relates nominally even when its
-    /// parent only relates structurally. Keep the child's constraints without retrying the
-    /// structural comparison that reached the recursion guard.
     pub(super) fn try_check_nominal_protocol_cycle(
         &self,
         db: &'db dyn Db,
@@ -1038,7 +974,6 @@ impl<'c, 'db> TypeRelationChecker<'_, 'c, 'db> {
         ))
     }
 
-    /// Avoid recursive requirements that cannot add solutions beyond explicit inheritance.
     fn try_check_nominal_recursive_protocol_members(
         &self,
         db: &'db dyn Db,
@@ -1118,39 +1053,39 @@ impl<'c, 'db> TypeRelationChecker<'_, 'c, 'db> {
         Some(structurally_satisfied)
     }
 
-    /// Tries to relate specializations of the same protocol using only non-recursive members.
-    ///
-    /// In this example, `value` can be checked without comparing another `Chain`, while checking
-    /// `child` leads to another protocol comparison:
-    ///
-    /// ```python
-    /// class Chain[T](Protocol):
-    ///     def value(self) -> T: ...
-    ///     def child(self) -> Chain[tuple[T]]: ...
-    /// ```
-    ///
-    /// Expanding `child` while comparing `Chain[S]` with `Chain[T]` produces a comparison of
-    /// `Chain[tuple[S]]` with `Chain[tuple[T]]`, then another with doubly nested tuples, and so on.
-    /// Each pair is different, so checking for an already-visited pair does not stop the expansion.
-    /// Comparing `value` instead relates `S` to `T` directly. In this example, that also establishes
-    /// the relationship between their tuples, without expanding `child` at all.
-    ///
-    /// For materialized protocols, we need more than a successful check of the remaining members.
-    /// Their constraints must mention every type variable in both sets of type arguments and imply
-    /// the nominal relation: every solution they allow must also satisfy the comparison of the
-    /// type arguments, according to the protocol's variance. Together with the materialization
-    /// checks below, this establishes that the recursive members cannot add further restrictions.
-    ///
-    /// We still return the structural constraints, not the nominal result. In particular, the
-    /// unmaterialized path retains structural solutions from members such as `value() -> T | int`
-    /// that comparing type arguments alone would miss.
-    ///
-    /// Eager comparisons can only reject: matching the finite requirements does not prove that
-    /// the omitted recursive members are compatible. Materialized protocols use this shortcut only
-    /// during lazy evaluation.
-    ///
-    /// Returning `None` means that we cannot use this shortcut, not that the relation fails. The
-    /// caller continues with its usual checks, including the full recursive comparison when needed.
+    #[doc = " Tries to relate specializations of the same protocol using only non-recursive members."]
+    #[doc = ""]
+    #[doc = " In this example, `value` can be checked without comparing another `Chain`, while checking"]
+    #[doc = " `child` leads to another protocol comparison:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " class Chain[T](Protocol):"]
+    #[doc = "     def value(self) -> T: ..."]
+    #[doc = "     def child(self) -> Chain[tuple[T]]: ..."]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Expanding `child` while comparing `Chain[S]` with `Chain[T]` produces a comparison of"]
+    #[doc = " `Chain[tuple[S]]` with `Chain[tuple[T]]`, then another with doubly nested tuples, and so on."]
+    #[doc = " Each pair is different, so checking for an already-visited pair does not stop the expansion."]
+    #[doc = " Comparing `value` instead relates `S` to `T` directly. In this example, that also establishes"]
+    #[doc = " the relationship between their tuples, without expanding `child` at all."]
+    #[doc = ""]
+    #[doc = " For materialized protocols, we need more than a successful check of the remaining members."]
+    #[doc = " Their constraints must mention every type variable in both sets of type arguments and imply"]
+    #[doc = " the nominal relation: every solution they allow must also satisfy the comparison of the"]
+    #[doc = " type arguments, according to the protocol's variance. Together with the materialization"]
+    #[doc = " checks below, this establishes that the recursive members cannot add further restrictions."]
+    #[doc = ""]
+    #[doc = " We still return the structural constraints, not the nominal result. In particular, the"]
+    #[doc = " unmaterialized path retains structural solutions from members such as `value() -> T | int`"]
+    #[doc = " that comparing type arguments alone would miss."]
+    #[doc = ""]
+    #[doc = " Eager comparisons can only reject: matching the finite requirements does not prove that"]
+    #[doc = " the omitted recursive members are compatible. Materialized protocols use this shortcut only"]
+    #[doc = " during lazy evaluation."]
+    #[doc = ""]
+    #[doc = " Returning `None` means that we cannot use this shortcut, not that the relation fails. The"]
+    #[doc = " caller continues with its usual checks, including the full recursive comparison when needed."]
     fn try_check_non_recursive_protocol_members(
         &self,
         db: &'db dyn Db,
@@ -1250,15 +1185,6 @@ impl<'c, 'db> TypeRelationChecker<'_, 'c, 'db> {
         .then_some(structurally_satisfied)
     }
 
-    /// Return whether a class-object type inhabits `type[protocol]`.
-    ///
-    /// The effective constructor return must satisfy the instance protocol, while the class object
-    /// itself must provide the protocol's `ClassVar` and unbound method requirements. Ordinary
-    /// instance attributes and properties are intentionally not required on the class object.
-    ///
-    /// `meta_ty` must be a class-object type represented by `ClassLiteral`, `SubclassOf`, or
-    /// `GenericAlias`. Other types are not necessarily subtypes of `type` or callable, and could
-    /// therefore incorrectly satisfy this check through an `Unknown` constructor return type.
     pub(super) fn check_meta_type_satisfies_protocol(
         &self,
         db: &'db dyn Db,
@@ -1298,16 +1224,16 @@ impl<'c, 'db> TypeRelationChecker<'_, 'c, 'db> {
     }
 }
 
-/// Returns the finite members of a protocol interface, omitting members that refer back to its
-/// class-backed origin. Type aliases are expanded, but lazy protocol attributes are not visited.
-///
-/// For example, `value` is retained while `child` is omitted:
-///
-/// ```python
-/// class P[T](Protocol):
-///     def value(self) -> T | int: ...
-///     def child(self) -> P[list[T]]: ...
-/// ```
+#[doc = " Returns the finite members of a protocol interface, omitting members that refer back to its"]
+#[doc = " class-backed origin. Type aliases are expanded, but lazy protocol attributes are not visited."]
+#[doc = ""]
+#[doc = " For example, `value` is retained while `child` is omitted:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " class P[T](Protocol):"]
+#[doc = "     def value(self) -> T | int: ..."]
+#[doc = "     def child(self) -> P[list[T]]: ..."]
+#[doc = " ```"]
 #[salsa::tracked(returns(copy), heap_size=ruff_memory_usage::heap_size)]
 fn non_recursive_protocol_interface<'db>(
     db: &'db dyn Db,
@@ -1374,11 +1300,6 @@ fn non_recursive_protocol_interface<'db>(
     })
 }
 
-/// Infers protocol constraints without expanding recursive member requirements.
-///
-/// The target view retains its materialization, so readable and writable members are still
-/// materialized in their respective variance positions. The complete target protocol must be
-/// checked separately after generic inference.
 #[salsa::tracked(
     returns(ref),
     cycle_initial = |_, _, _, _| OwnedConstraintSet::always(),
@@ -1414,10 +1335,6 @@ fn non_recursive_protocol_constraints<'db>(
 }
 
 impl<'c, 'db> DisjointnessChecker<'_, 'c, 'db> {
-    /// Return `true` if this protocol type is disjoint from the protocol `other`.
-    ///
-    /// TODO: a protocol `X` is disjoint from a protocol `Y` if `X` and `Y`
-    /// have a member with the same name but disjoint types
     pub(super) fn check_protocol_instance_pair(
         &self,
         _db: &'db dyn Db,
@@ -1466,7 +1383,6 @@ impl<'c, 'db> DisjointnessChecker<'_, 'c, 'db> {
     }
 }
 
-/// The class of a nominal instance whose MRO contains an explicit `Any` base.
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 struct ExplicitAnyInstanceClass<'db> {
     #[returns(copy)]
@@ -1475,10 +1391,6 @@ struct ExplicitAnyInstanceClass<'db> {
 
 impl get_size2::GetSize for ExplicitAnyInstanceClass<'_> {}
 
-/// The class stored by a non-tuple nominal instance.
-///
-/// Interning the uncommon explicit-`Any` case lets this type store the additional semantic bit
-/// without increasing the size of [`Type`].
 #[derive(Debug, Copy, Clone, Eq, PartialEq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 enum NominalInstanceClass<'db> {
     Plain(ClassType<'db>),
@@ -1516,29 +1428,11 @@ impl<'db> NominalInstanceClass<'db> {
     }
 }
 
-/// [`NominalInstanceType`] is split into several variants internally as a pure optimization to
-/// avoid having to materialize the [`ClassType`] for tuple instances where it would be unnecessary
-/// (this is somewhat expensive!).
 #[derive(Debug, Copy, Clone, Eq, PartialEq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 enum NominalInstanceInner<'db> {
-    /// An instance of `object`.
-    ///
-    /// We model it with a dedicated enum variant since its use as "the type of all values" is so
-    /// prevalent and foundational, and it's useful to be able to instantiate this without having
-    /// to load the definition of `object` from the typeshed.
     Object,
-    /// A tuple type, e.g. `tuple[int, str]`.
-    ///
-    /// Note that the type `tuple[int, str]` includes subtypes of `tuple[int, str]`,
-    /// but those subtypes would be represented using the `NonTuple` variant.
     ExactTuple(TupleType<'db>),
-    /// Any instance type that does not represent some kind of instance of the
-    /// builtin `tuple` class.
-    ///
-    /// This variant includes types that are subtypes of "exact tuple" types,
-    /// because they represent "all instances of a class that is a tuple subclass".
     NonTuple(NominalInstanceClass<'db>),
-    /// The singleton `sys.version_info` value.
     SysVersionInfo,
 }
 
@@ -1568,8 +1462,6 @@ impl<'db> VarianceInferable<'db> for NominalInstanceType<'db> {
     }
 }
 
-/// A `ProtocolInstanceType` represents the set of all possible runtime objects
-/// that conform to the interface described by a certain protocol.
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 pub struct ProtocolInstanceType<'db> {
     pub(super) inner: Protocol<'db>,
@@ -1607,7 +1499,6 @@ pub(super) fn walk_protocol_instance_type<'db, V: super::visitor::TypeVisitor<'d
 }
 
 impl<'db> ProtocolInstanceType<'db> {
-    /// Return `true` if this is the standard-library `Hashable` protocol.
     pub(super) fn is_hashable(self, db: &'db dyn Db) -> bool {
         self.class_origin(db)
             .is_some_and(|class| class.is_known(db, KnownClass::Hashable))
@@ -1627,9 +1518,6 @@ impl<'db> ProtocolInstanceType<'db> {
         }
     }
 
-    /// Preserves a class-based protocol and the polarity of its pending materialization.
-    ///
-    /// Member requirements are materialized only when an operation observes them.
     fn materialized(
         db: &'db dyn Db,
         origin: ProtocolClass<'db>,
@@ -1645,7 +1533,6 @@ impl<'db> ProtocolInstanceType<'db> {
         }
     }
 
-    /// Returns the nominal instance of a protocol's origin without asserting nominal subtyping.
     pub(super) fn nominal_origin_instance(
         self,
         db: &'db dyn Db,
@@ -1657,7 +1544,6 @@ impl<'db> ProtocolInstanceType<'db> {
         })
     }
 
-    /// Return the class that defines this protocol, if it is class-backed.
     pub(super) fn class_origin(self, db: &'db dyn Db) -> Option<ProtocolClass<'db>> {
         match self.inner {
             Protocol::FromClass(class) => Some(class),
@@ -1666,7 +1552,6 @@ impl<'db> ProtocolInstanceType<'db> {
         }
     }
 
-    /// Returns the pending materialization of a class-based protocol, if any.
     pub(super) fn materialization_kind(self, db: &'db dyn Db) -> Option<MaterializationKind> {
         match self.inner {
             Protocol::Materialized(materialized) => Some(materialized.materialization_kind(db)),
@@ -1674,7 +1559,6 @@ impl<'db> ProtocolInstanceType<'db> {
         }
     }
 
-    /// Returns the class origin of a protocol with a pending materialization.
     pub(super) fn materialized_origin(self, db: &'db dyn Db) -> Option<ProtocolClass<'db>> {
         match self.inner {
             Protocol::Materialized(materialized) => Some(materialized.origin(db)),
@@ -1682,10 +1566,6 @@ impl<'db> ProtocolInstanceType<'db> {
         }
     }
 
-    /// Returns the nominal origin when a materialized requirement is a property descriptor.
-    ///
-    /// Descriptor lookup needs the original property object even though ordinary reads expose
-    /// its lazily materialized value.
     pub(super) fn materialized_origin_property(
         self,
         db: &'db dyn Db,
@@ -1695,10 +1575,6 @@ impl<'db> ProtocolInstanceType<'db> {
             .filter(|_| self.interface(db).member_is_property(db, name))
     }
 
-    /// Returns whether a materialization changes any member required by `target`.
-    ///
-    /// An unrelated changed member must not prevent an explicitly inherited protocol from
-    /// satisfying its base nominally.
     fn materialization_changes_requirements(
         self,
         db: &'db dyn Db,
@@ -1711,11 +1587,6 @@ impl<'db> ProtocolInstanceType<'db> {
                 .differs_for_members_required_by(db, env, target.interface(db))
     }
 
-    /// Returns the materialization wrapper needed for displaying this protocol.
-    ///
-    /// Fully static requirements need no wrapper. A generic specialization can already display
-    /// its materialization, in which case adding another wrapper would duplicate `Top` or
-    /// `Bottom`.
     pub(super) fn display_materialization_kind(
         self,
         db: &'db dyn Db,
@@ -1740,7 +1611,6 @@ impl<'db> ProtocolInstanceType<'db> {
             .then_some(materialized.materialization_kind(db))
     }
 
-    /// Return the structural meta-type of this protocol-instance type.
     pub(super) fn to_meta_type(self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Type<'db> {
         match self.inner {
             Protocol::FromClass(_) | Protocol::Materialized(_) => {
@@ -1751,7 +1621,6 @@ impl<'db> ProtocolInstanceType<'db> {
         }
     }
 
-    /// Return the nominal meta-type used for internal class-member lookup on a protocol instance.
     pub(super) fn to_nominal_meta_type(
         self,
         db: &'db dyn Db,
@@ -1763,12 +1632,6 @@ impl<'db> ProtocolInstanceType<'db> {
         )
     }
 
-    /// Return `true` if this protocol is a supertype of `object`.
-    ///
-    /// This indicates that the protocol represents the same set of possible runtime objects
-    /// as `object` (since `object` is the universal set of *all* possible runtime objects!).
-    /// Such a protocol is therefore an equivalent type to `object`, which would in fact be
-    /// normalised to `object`.
     pub(super) fn is_equivalent_to_object(self, db: &'db dyn Db) -> bool {
         #[salsa::tracked(returns(copy), cycle_initial=|_, _, _, ()| true, heap_size=ruff_memory_usage::heap_size)]
         fn is_equivalent_to_object_inner<'db>(
@@ -1828,7 +1691,6 @@ impl<'db> ProtocolInstanceType<'db> {
         })
     }
 
-    /// Returns an effective materialized member without applying the nominal class fallback.
     fn materialized_interface_member(
         self,
         db: &'db dyn Db,
@@ -1928,10 +1790,6 @@ impl<'db> ProtocolInstanceType<'db> {
         self.inner.interface(db)
     }
 
-    /// Returns constraints inferred from the nonrecursive requirements of `target`.
-    ///
-    /// Recursive requirements are omitted only while inferring a generic specialization. The
-    /// eventual argument check must still compare against the complete protocol interface.
     pub(super) fn when_non_recursive_members_assignable_to_owned(
         self,
         db: &'db dyn Db,
@@ -1965,7 +1823,6 @@ impl<'db> VarianceInferable<'db> for ProtocolInstanceType<'db> {
     }
 }
 
-/// A class-backed protocol materialization whose member requirements remain lazy.
 #[salsa::interned(debug, heap_size = ruff_memory_usage::heap_size)]
 pub(super) struct MaterializedProtocolType<'db> {
     #[returns(copy)]
@@ -1976,7 +1833,6 @@ pub(super) struct MaterializedProtocolType<'db> {
 
 impl get_size2::GetSize for MaterializedProtocolType<'_> {}
 
-/// A class-backed, synthesized, or lazily materialized protocol.
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 pub(super) enum Protocol<'db> {
     FromClass(ProtocolClass<'db>),
@@ -1985,7 +1841,6 @@ pub(super) enum Protocol<'db> {
 }
 
 impl<'db> Protocol<'db> {
-    /// Return the members of this protocol type
     fn interface(self, db: &'db dyn Db) -> ProtocolInterfaceView<'db> {
         match self {
             Self::FromClass(class) => ProtocolInterfaceView::new(class.interface(db), None),
@@ -2055,7 +1910,6 @@ mod synthesized_protocol {
     use crate::{Db, FxOrderSet, ProgramEnvironment};
     use ty_python_core::definition::Definition;
 
-    /// A "synthesized" protocol type that is dissociated from a class definition in source code.
     #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, get_size2::GetSize, salsa::SalsaValue)]
     pub(in crate::types) struct SynthesizedProtocolType<'db>(ProtocolInterface<'db>);
 

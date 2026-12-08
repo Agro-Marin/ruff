@@ -239,8 +239,6 @@ fn picks_up_edits_to_unwatched_pth_files() -> Result<()> {
     Ok(())
 }
 
-/// A single deletion notification for the Pixi directory named by `CONDA_PREFIX` makes ty
-/// resolve imports in the open file from the workspace's `.venv`.
 #[test]
 fn deleting_pixi_prefix_selects_project_venv() -> Result<()> {
     let builder = TestServerBuilder::new()?;

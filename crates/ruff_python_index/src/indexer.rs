@@ -1,6 +1,3 @@
-//! Struct used to index source code, to enable efficient lookup of tokens that
-//! are omitted from the AST (e.g., commented lines).
-
 use ruff_python_ast::Stmt;
 use ruff_python_ast::token::{TokenKind, Tokens};
 use ruff_python_trivia::{
@@ -15,16 +12,12 @@ use crate::interpolated_string_ranges::{
 use crate::multiline_ranges::{MultilineRanges, MultilineRangesBuilder};
 
 pub struct Indexer {
-    /// Stores the start offset of continuation lines.
     continuation_lines: Vec<TextSize>,
 
-    /// The range of all interpolated strings in the source document.
     interpolated_string_ranges: InterpolatedStringRanges,
 
-    /// The range of all multiline strings in the source document.
     multiline_ranges: MultilineRanges,
 
-    /// The range of all comments in the source document.
     comment_ranges: CommentRanges,
 }
 
@@ -95,34 +88,27 @@ impl Indexer {
         }
     }
 
-    /// Returns the byte offset ranges of comments.
     pub const fn comment_ranges(&self) -> &CommentRanges {
         &self.comment_ranges
     }
 
-    /// Returns the byte offset ranges of interpolated strings.
     pub const fn interpolated_string_ranges(&self) -> &InterpolatedStringRanges {
         &self.interpolated_string_ranges
     }
 
-    /// Returns the byte offset ranges of multiline strings.
     pub const fn multiline_ranges(&self) -> &MultilineRanges {
         &self.multiline_ranges
     }
 
-    /// Returns the line start positions of continuations (backslash).
     pub fn continuation_line_starts(&self) -> &[TextSize] {
         &self.continuation_lines
     }
 
-    /// Returns `true` if the given offset is part of a continuation line.
     fn is_continuation(&self, offset: TextSize, source: &str) -> bool {
         let line_start = source.line_start(offset);
         self.continuation_lines.binary_search(&line_start).is_ok()
     }
 
-    /// Given an offset at the end of a line (including newlines), return the offset of the
-    /// continuation at the end of that line.
     fn find_continuation(&self, offset: TextSize, source: &str) -> Option<TextSize> {
         let newline_pos = usize::from(offset).saturating_sub(1);
 
@@ -142,28 +128,6 @@ impl Indexer {
             .then(|| offset - TextSize::from(newline_len) - TextSize::from(1))
     }
 
-    /// If the node starting at the given [`TextSize`] is preceded by at least one continuation line
-    /// (i.e., a line ending in a backslash), return the starting offset of the first such continuation
-    /// character.
-    ///
-    /// For example, given:
-    /// ```python
-    /// x = 1; \
-    ///    y = 2
-    /// ```
-    ///
-    /// When passed the offset of `y`, this function will return the offset of the backslash at the end
-    /// of the first line.
-    ///
-    /// Similarly, given:
-    /// ```python
-    /// x = 1; \
-    ///        \
-    ///   y = 2;
-    /// ```
-    ///
-    /// When passed the offset of `y`, this function will again return the offset of the backslash at
-    /// the end of the first line.
     pub fn preceded_by_continuations(&self, offset: TextSize, source: &str) -> Option<TextSize> {
         let previous_line_end = source.line_start(offset);
         if !source[TextRange::new(previous_line_end, offset)]
@@ -192,8 +156,6 @@ impl Indexer {
         Some(continuation)
     }
 
-    /// Return `true` if a [`Stmt`] appears to be preceded by other statements in a multi-statement
-    /// line.
     pub fn preceded_by_multi_statement_line(&self, stmt: &Stmt, source: &str) -> bool {
         has_leading_content(stmt.start(), source)
             || self
@@ -201,13 +163,10 @@ impl Indexer {
                 .is_some()
     }
 
-    /// Return `true` if a [`Stmt`] appears to be followed by other statements in a multi-statement
-    /// line.
     pub fn followed_by_multi_statement_line(&self, stmt: &Stmt, source: &str) -> bool {
         has_trailing_content(stmt.end(), source)
     }
 
-    /// Return `true` if a [`Stmt`] appears to be part of a multi-statement line.
     pub fn in_multi_statement_line(&self, stmt: &Stmt, source: &str) -> bool {
         self.followed_by_multi_statement_line(stmt, source)
             || self.preceded_by_multi_statement_line(stmt, source)

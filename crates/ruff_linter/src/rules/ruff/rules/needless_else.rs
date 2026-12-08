@@ -12,25 +12,25 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for `else` clauses that only contains `pass` and `...` statements.
-///
-/// ## Why is this bad?
-/// Such an else clause does nothing and can be removed.
-///
-/// ## Example
-/// ```python
-/// if foo:
-///     bar()
-/// else:
-///     pass
-/// ```
-///
-/// Use instead:
-/// ```python
-/// if foo:
-///     bar()
-/// ```
+#[doc = r#"## What it does
+Checks for `else` clauses that only contains `pass` and `...` statements.
+
+## Why is this bad?
+Such an else clause does nothing and can be removed.
+
+## Example
+```python
+if foo:
+    bar()
+else:
+    pass
+```
+
+Use instead:
+```python
+if foo:
+    bar()
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.9.3", category = Category::Style)]
 pub(crate) struct NeedlessElse;
@@ -46,7 +46,6 @@ impl AlwaysFixableViolation for NeedlessElse {
     }
 }
 
-/// RUF047
 pub(crate) fn needless_else(checker: &Checker, stmt: AnyNodeWithOrElse) {
     let source = checker.source();
     let tokens = checker.tokens();
@@ -77,7 +76,6 @@ pub(crate) fn needless_else(checker: &Checker, stmt: AnyNodeWithOrElse) {
         .set_fix(fix);
 }
 
-/// Whether `body` contains only one `pass` or `...` statement.
 fn body_is_no_op(body: &[Stmt]) -> bool {
     match body {
         [Stmt::Pass(_)] => true,
@@ -110,15 +108,15 @@ fn else_contains_comments(
         || else_branch_has_trailing_comment(else_last_stmt, else_full_end, checker)
 }
 
-/// Returns `true` if the `else` clause header has a leading own-line comment.
-///
-/// ```python
-/// if ...:
-///     ...
-/// # some comment
-/// else:
-///     pass
-/// ```
+#[doc = " Returns `true` if the `else` clause header has a leading own-line comment."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " if ...:"]
+#[doc = "     ..."]
+#[doc = " # some comment"]
+#[doc = " else:"]
+#[doc = "     pass"]
+#[doc = " ```"]
 fn else_branch_has_preceding_comment(
     preceding_stmt: &Stmt,
     else_range: TextRange,
@@ -149,15 +147,15 @@ fn else_branch_has_preceding_comment(
     false
 }
 
-/// Returns `true` if the `else` branch has a trailing own line comment:
-///
-/// ```python
-/// if ...:
-///     ...
-/// else:
-///     pass
-///     # some comment
-/// ```
+#[doc = " Returns `true` if the `else` branch has a trailing own line comment:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " if ...:"]
+#[doc = "     ..."]
+#[doc = " else:"]
+#[doc = "     pass"]
+#[doc = "     # some comment"]
+#[doc = " ```"]
 fn else_branch_has_trailing_comment(
     last_else_stmt: &Stmt,
     else_full_end: TextSize,
@@ -202,7 +200,6 @@ pub(crate) enum AnyNodeWithOrElse<'a> {
 }
 
 impl<'a> AnyNodeWithOrElse<'a> {
-    /// Returns the range from the `else` keyword to the last statement in its block.
     fn else_range(self, tokens: &Tokens) -> Option<TextRange> {
         match self {
             Self::For(_) | Self::While(_) | Self::Try(_) => {
@@ -229,7 +226,6 @@ impl<'a> AnyNodeWithOrElse<'a> {
         }
     }
 
-    /// Returns the suite before the else block.
     fn body_before_else(self) -> &'a [Stmt] {
         match self {
             Self::Try(StmtTry { body, handlers, .. }) => handlers
@@ -253,8 +249,6 @@ impl<'a> AnyNodeWithOrElse<'a> {
         }
     }
 
-    /// Returns the `else` suite.
-    /// Defaults to an empty suite if the statement has no `else` block.
     fn else_body(self) -> &'a [Stmt] {
         match self {
             Self::While(StmtWhile { orelse, .. })

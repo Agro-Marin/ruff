@@ -8,30 +8,30 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for HTTPS requests that disable SSL certificate checks.
-///
-/// ## Why is this bad?
-/// If SSL certificates are not verified, an attacker could perform a "man in
-/// the middle" attack by intercepting and modifying traffic between the client
-/// and server.
-///
-/// ## Example
-/// ```python
-/// import requests
-///
-/// requests.get("https://www.example.com", verify=False)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import requests
-///
-/// requests.get("https://www.example.com")  # By default, `verify=True`.
-/// ```
-///
-/// ## References
-/// - [Common Weakness Enumeration: CWE-295](https://cwe.mitre.org/data/definitions/295.html)
+#[doc = r#"## What it does
+Checks for HTTPS requests that disable SSL certificate checks.
+
+## Why is this bad?
+If SSL certificates are not verified, an attacker could perform a "man in
+the middle" attack by intercepting and modifying traffic between the client
+and server.
+
+## Example
+```python
+import requests
+
+requests.get("https://www.example.com", verify=False)
+```
+
+Use instead:
+```python
+import requests
+
+requests.get("https://www.example.com")  # By default, `verify=True`.
+```
+
+## References
+- [Common Weakness Enumeration: CWE-295](https://cwe.mitre.org/data/definitions/295.html)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.213", category = Category::Security)]
 pub(crate) struct RequestWithNoCertValidation {
@@ -48,7 +48,6 @@ impl Violation for RequestWithNoCertValidation {
     }
 }
 
-/// S501
 pub(crate) fn request_with_no_cert_validation(
     checker: &Checker,
     call: &ast::ExprCall,

@@ -9,32 +9,32 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for uses of `logging.exception()` with `exc_info` set to `False`.
-///
-/// ## Why is this bad?
-/// The `logging.exception()` method captures the exception automatically, but
-/// accepts an optional `exc_info` argument to override this behavior. Setting
-/// `exc_info` to `False` disables the automatic capture of the exception and
-/// stack trace.
-///
-/// Instead of setting `exc_info` to `False`, prefer `logging.error()`, which
-/// has equivalent behavior to `logging.exception()` with `exc_info` set to
-/// `False`, but is clearer in intent.
-///
-/// ## Example
-/// ```python
-/// logging.exception("...", exc_info=False)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// logging.error("...")
-/// ```
-///
-/// ## Options
-///
-/// - `lint.logger-objects`
+#[doc = r#"## What it does
+Checks for uses of `logging.exception()` with `exc_info` set to `False`.
+
+## Why is this bad?
+The `logging.exception()` method captures the exception automatically, but
+accepts an optional `exc_info` argument to override this behavior. Setting
+`exc_info` to `False` disables the automatic capture of the exception and
+stack trace.
+
+Instead of setting `exc_info` to `False`, prefer `logging.error()`, which
+has equivalent behavior to `logging.exception()` with `exc_info` set to
+`False`, but is clearer in intent.
+
+## Example
+```python
+logging.exception("...", exc_info=False)
+```
+
+Use instead:
+```python
+logging.error("...")
+```
+
+## Options
+
+- `lint.logger-objects`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.2.0", category = Category::Pedantic)]
 pub(crate) struct ExceptionWithoutExcInfo;
@@ -46,7 +46,6 @@ impl Violation for ExceptionWithoutExcInfo {
     }
 }
 
-/// LOG007
 pub(crate) fn exception_without_exc_info(checker: &Checker, call: &ExprCall) {
     match call.func.as_ref() {
         Expr::Attribute(ast::ExprAttribute { attr, .. }) => {

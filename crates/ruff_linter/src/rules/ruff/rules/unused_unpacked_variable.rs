@@ -7,45 +7,45 @@ use crate::codes::Category;
 use crate::renamer::ShadowedKind;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for the presence of unused variables in unpacked assignments.
-///
-/// ## Why is this bad?
-/// A variable that is defined but never used can confuse readers.
-///
-/// If a variable is intentionally defined-but-not-used, it should be
-/// prefixed with an underscore, or some other value that adheres to the
-/// [`lint.dummy-variable-rgx`] pattern.
-///
-/// ## Example
-///
-/// ```python
-/// def get_pair():
-///     return 1, 2
-///
-///
-/// def foo():
-///     x, y = get_pair()
-///     return x
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// def foo():
-///     x, _ = get_pair()
-///     return x
-/// ```
-///
-/// ## See also
-///
-/// This rule applies only to unpacked assignments. For regular assignments, see
-/// [`unused-variable`][F841].
-///
-/// ## Options
-/// - `lint.dummy-variable-rgx`
-///
-/// [F841]: https://docs.astral.sh/ruff/rules/unused-variable/
+#[doc = r#"## What it does
+Checks for the presence of unused variables in unpacked assignments.
+
+## Why is this bad?
+A variable that is defined but never used can confuse readers.
+
+If a variable is intentionally defined-but-not-used, it should be
+prefixed with an underscore, or some other value that adheres to the
+[`lint.dummy-variable-rgx`] pattern.
+
+## Example
+
+```python
+def get_pair():
+    return 1, 2
+
+
+def foo():
+    x, y = get_pair()
+    return x
+```
+
+Use instead:
+
+```python
+def foo():
+    x, _ = get_pair()
+    return x
+```
+
+## See also
+
+This rule applies only to unpacked assignments. For regular assignments, see
+[`unused-variable`][F841].
+
+## Options
+- `lint.dummy-variable-rgx`
+
+[F841]: https://docs.astral.sh/ruff/rules/unused-variable/"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.13.0", category = Category::Suspicious)]
 pub(crate) struct UnusedUnpackedVariable {
@@ -66,7 +66,6 @@ impl Violation for UnusedUnpackedVariable {
     }
 }
 
-/// Generate a [`Edit`] to remove an unused variable assignment to a [`Binding`].
 fn remove_unused_variable(binding: &Binding, checker: &Checker) -> Option<Fix> {
     let node_id = binding.source?;
     let isolation = Checker::isolation(checker.semantic().parent_statement_id(node_id));
@@ -87,7 +86,6 @@ fn remove_unused_variable(binding: &Binding, checker: &Checker) -> Option<Fix> {
     None
 }
 
-/// RUF059
 pub(crate) fn unused_unpacked_variable(checker: &Checker, name: &str, binding: &Binding) {
     if !binding.is_unpacked_assignment() {
         return;

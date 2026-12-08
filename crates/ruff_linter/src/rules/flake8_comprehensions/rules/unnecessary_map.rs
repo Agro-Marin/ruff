@@ -14,62 +14,62 @@ use crate::codes::Category;
 use crate::rules::flake8_comprehensions::fixes;
 use crate::{FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for unnecessary `map()` calls with lambda functions.
-///
-/// ## Why is this bad?
-/// Using `map(func, iterable)` when `func` is a lambda is slower than
-/// using a generator expression or a comprehension, as the latter approach
-/// avoids the function call overhead, in addition to being more readable.
-///
-/// This rule also applies to `map()` calls within `list()`, `set()`, and
-/// `dict()` calls. For example:
-///
-/// - Instead of `list(map(lambda num: num * 2, nums))`, use
-///   `[num * 2 for num in nums]`.
-/// - Instead of `set(map(lambda num: num % 2 == 0, nums))`, use
-///   `{num % 2 == 0 for num in nums}`.
-/// - Instead of `dict(map(lambda v: (v, v ** 2), values))`, use
-///   `{v: v ** 2 for v in values}`.
-///
-/// ## Example
-/// ```python
-/// map(lambda x: x + 1, iterable)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// (x + 1 for x in iterable)
-/// ```
-///
-/// ## Known problems
-/// A `map` object and a generator expression are not interchangeable when the
-/// mapped expression raises. Once an exception propagates out of a generator,
-/// the generator is closed, so every later `next()` call raises
-/// `StopIteration`. A `map` object is not closed, so iteration can resume after
-/// the error:
-///
-/// ```python
-/// values = ["0", "x", "2"]
-///
-/// m = map(lambda v: int(v), values)
-/// next(m)  # 0
-/// next(m)  # raises ValueError
-/// next(m)  # 2
-///
-/// g = (int(v) for v in values)
-/// next(g)  # 0
-/// next(g)  # raises ValueError
-/// next(g)  # raises StopIteration
-/// ```
-///
-/// Ruff cannot tell whether a caller relies on this difference, so the
-/// diagnostic is still reported in such cases.
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe because it can change how errors propagate
-/// out of the resulting iterator, as described above. It may also drop comments
-/// when rewriting the call.
+#[doc = r#"## What it does
+Checks for unnecessary `map()` calls with lambda functions.
+
+## Why is this bad?
+Using `map(func, iterable)` when `func` is a lambda is slower than
+using a generator expression or a comprehension, as the latter approach
+avoids the function call overhead, in addition to being more readable.
+
+This rule also applies to `map()` calls within `list()`, `set()`, and
+`dict()` calls. For example:
+
+- Instead of `list(map(lambda num: num * 2, nums))`, use
+  `[num * 2 for num in nums]`.
+- Instead of `set(map(lambda num: num % 2 == 0, nums))`, use
+  `{num % 2 == 0 for num in nums}`.
+- Instead of `dict(map(lambda v: (v, v ** 2), values))`, use
+  `{v: v ** 2 for v in values}`.
+
+## Example
+```python
+map(lambda x: x + 1, iterable)
+```
+
+Use instead:
+```python
+(x + 1 for x in iterable)
+```
+
+## Known problems
+A `map` object and a generator expression are not interchangeable when the
+mapped expression raises. Once an exception propagates out of a generator,
+the generator is closed, so every later `next()` call raises
+`StopIteration`. A `map` object is not closed, so iteration can resume after
+the error:
+
+```python
+values = ["0", "x", "2"]
+
+m = map(lambda v: int(v), values)
+next(m)  # 0
+next(m)  # raises ValueError
+next(m)  # 2
+
+g = (int(v) for v in values)
+next(g)  # 0
+next(g)  # raises ValueError
+next(g)  # raises StopIteration
+```
+
+Ruff cannot tell whether a caller relies on this difference, so the
+diagnostic is still reported in such cases.
+
+## Fix safety
+This rule's fix is marked as unsafe because it can change how errors propagate
+out of the resulting iterator, as described above. It may also drop comments
+when rewriting the call."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.74", category = Category::Complexity)]
 pub(crate) struct UnnecessaryMap {
@@ -91,7 +91,6 @@ impl Violation for UnnecessaryMap {
     }
 }
 
-/// C417
 pub(crate) fn unnecessary_map(checker: &Checker, call: &ast::ExprCall) {
     let semantic = checker.semantic();
     let (func, arguments) = (&call.func, &call.arguments);
@@ -212,18 +211,12 @@ fn map_lambda_and_iterables<'a>(
     Some((lambda, iterables))
 }
 
-/// Returns true if the expression tree contains a `yield` or `yield from` expression.
 fn lambda_contains_yield(expr: &Expr) -> bool {
     any_over_expr(expr, |expr| {
         matches!(expr, Expr::Yield(_) | Expr::YieldFrom(_))
     })
 }
 
-/// A lambda as the first argument to `map()` has the "expected" arity when:
-///
-/// * It has exactly one parameter
-/// * That parameter is not variadic
-/// * That parameter does not have a default value
 fn lambda_has_expected_arity(lambda: &ExprLambda) -> bool {
     let Some(parameters) = lambda.parameters.as_deref() else {
         return false;
@@ -278,23 +271,6 @@ impl fmt::Display for ObjectType {
     }
 }
 
-/// Returns `true` if the lambda defined by the given parameters and body contains any names that
-/// are late-bound within nested lambdas.
-///
-/// For example, given:
-///
-/// ```python
-/// map(lambda x: lambda: x, range(4))  # (0, 1, 2, 3)
-/// ```
-///
-/// The `x` in the inner lambda is "late-bound". Specifically, rewriting the above as:
-///
-/// ```python
-/// (lambda: x for x in range(4))  # (3, 3, 3, 3)
-/// ```
-///
-/// Would yield an incorrect result, as the `x` in the inner lambda would be bound to the last
-/// value of `x` in the comprehension.
 fn late_binding(parameters: &Parameters, body: &Expr) -> bool {
     let mut visitor = LateBindingVisitor::new(parameters);
     visitor.visit_expr(body);
@@ -303,11 +279,8 @@ fn late_binding(parameters: &Parameters, body: &Expr) -> bool {
 
 #[derive(Debug)]
 struct LateBindingVisitor<'a> {
-    /// The arguments to the current lambda.
     parameters: &'a Parameters,
-    /// The arguments to any lambdas within the current lambda body.
     lambdas: Vec<Option<&'a Parameters>>,
-    /// Whether any names within the current lambda body are late-bound within nested lambdas.
     late_bound: bool,
 }
 

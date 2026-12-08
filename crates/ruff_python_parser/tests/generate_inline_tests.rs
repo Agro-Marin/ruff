@@ -1,10 +1,3 @@
-//! This module takes specially formatted comments from `ruff_python_parser` code
-//! and turns them into test fixtures. The code is derived from `rust-analyzer`
-//! and `biome`.
-//!
-//! References:
-//! - <https://github.com/rust-lang/rust-analyzer/blob/e4a405f877efd820bef9c0e77a02494e47c17512/crates/parser/src/tests/sourcegen_inline_tests.rs>
-//! - <https://github.com/biomejs/biome/blob/b9f8ffea9967b098ec4c8bf74fa96826a879f043/xtask/codegen/src/parser_tests.rs>
 use std::collections::HashMap;
 use std::fmt;
 use std::fs;
@@ -186,12 +179,6 @@ enum TestKind {
     Err,
 }
 
-/// A test of the following form:
-///
-/// ```text
-/// // (test_ok|test_err) name
-/// // <code>
-/// ```
 #[derive(Debug)]
 struct Test {
     name: String,
@@ -205,7 +192,6 @@ impl Test {
     }
 }
 
-/// Collect the tests from the given source text.
 fn collect_tests(text: &str) -> Vec<Test> {
     let mut tests = Vec::new();
 
@@ -254,10 +240,6 @@ impl DerefMut for CommentBlock {
     }
 }
 
-/// Extract the comment blocks from the given source text.
-///
-/// A comment block is a sequence of lines that start with `// ` and are separated
-/// by an empty line. An empty comment line (`//`) is also part of the block.
 fn extract_comment_blocks(text: &str) -> Vec<CommentBlock> {
     const COMMENT_PREFIX: &str = "// ";
     const COMMENT_PREFIX_LEN: usize = COMMENT_PREFIX.len();
@@ -285,7 +267,6 @@ fn extract_comment_blocks(text: &str) -> Vec<CommentBlock> {
     comment_blocks
 }
 
-/// Returns the existing tests in the given directory.
 fn existing_tests(dir: &Path) -> Result<HashMap<String, PathBuf>> {
     let mut tests = HashMap::new();
 

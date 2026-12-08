@@ -13,50 +13,50 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{Applicability, Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-///
-/// Checks for uses of the `re` module that can be replaced with builtin `str` methods.
-///
-/// ## Why is this bad?
-///
-/// Performing checks on strings directly can make the code simpler, may require
-/// less escaping, and will often be faster.
-///
-/// ## Example
-///
-/// ```python
-/// re.sub("abc", "", s)
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// s.replace("abc", "")
-/// ```
-///
-/// ## Details
-///
-/// The rule reports the following calls when the first argument to the call is
-/// a plain string literal, and no additional flags are passed:
-///
-/// - `re.sub`
-/// - `re.match`
-/// - `re.prefixmatch`
-/// - `re.search`
-/// - `re.fullmatch`
-/// - `re.split`
-///
-/// For `re.sub`, the `repl` (replacement) argument must also be a string literal,
-/// not a function. For `re.match`, `re.prefixmatch`, `re.search`, and `re.fullmatch`,
-/// the return value must also be used only for its truth value.
-///
-/// ## Fix safety
-///
-/// This rule's fix is marked as unsafe if the affected expression contains comments. Otherwise,
-/// the fix can be applied safely.
-///
-/// ## References
-/// - [Python Regular Expression HOWTO: Common Problems - Use String Methods](https://docs.python.org/3/howto/regex.html#use-string-methods)
+#[doc = r#"## What it does
+
+Checks for uses of the `re` module that can be replaced with builtin `str` methods.
+
+## Why is this bad?
+
+Performing checks on strings directly can make the code simpler, may require
+less escaping, and will often be faster.
+
+## Example
+
+```python
+re.sub("abc", "", s)
+```
+
+Use instead:
+
+```python
+s.replace("abc", "")
+```
+
+## Details
+
+The rule reports the following calls when the first argument to the call is
+a plain string literal, and no additional flags are passed:
+
+- `re.sub`
+- `re.match`
+- `re.prefixmatch`
+- `re.search`
+- `re.fullmatch`
+- `re.split`
+
+For `re.sub`, the `repl` (replacement) argument must also be a string literal,
+not a function. For `re.match`, `re.prefixmatch`, `re.search`, and `re.fullmatch`,
+the return value must also be used only for its truth value.
+
+## Fix safety
+
+This rule's fix is marked as unsafe if the affected expression contains comments. Otherwise,
+the fix can be applied safely.
+
+## References
+- [Python Regular Expression HOWTO: Common Problems - Use String Methods](https://docs.python.org/3/howto/regex.html#use-string-methods)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.8.1", category = Category::Complexity)]
 pub(crate) struct UnnecessaryRegularExpression {
@@ -79,7 +79,6 @@ impl Violation for UnnecessaryRegularExpression {
 const METACHARACTERS: [char; 12] = ['.', '^', '$', '*', '+', '?', '{', '[', '\\', '|', '(', ')'];
 const ESCAPABLE_SINGLE_CHARACTERS: &str = "abfnrtv";
 
-/// RUF055
 pub(crate) fn unnecessary_regular_expression(
     checker: &Checker,
     call: &ExprCall,
@@ -141,7 +140,6 @@ pub(crate) fn unnecessary_regular_expression(
     }
 }
 
-/// The `re` functions supported by this rule.
 #[derive(Debug)]
 enum ReFuncKind<'a> {
     Sub { repl: Option<&'a Expr> },
@@ -249,11 +247,11 @@ impl<'a> ReFunc<'a> {
         }
     }
 
-    /// Get replacement for the call or parent expression.
-    ///
-    /// Examples:
-    ///     `re.search("abc", s) is None` => `"abc" not in s`
-    ///     `re.search("abc", s)` => `"abc" in s`
+    #[doc = " Get replacement for the call or parent expression."]
+    #[doc = ""]
+    #[doc = " Examples:"]
+    #[doc = "     `re.search(\"abc\", s) is None` => `\"abc\" not in s`"]
+    #[doc = "     `re.search(\"abc\", s)` => `\"abc\" in s`"]
     fn replacement(&self) -> Option<Expr> {
         match (&self.kind, &self.comparison_to_none) {
             (ReFuncKind::Sub { repl }, _) => repl
@@ -292,7 +290,6 @@ impl<'a> ReFunc<'a> {
         }
     }
 
-    /// Return a new compare expr of the form `left op right`
     fn compare_expr(left: &Expr, op: CmpOp, right: &Expr) -> Expr {
         Expr::Compare(ExprCompare {
             ops: [op].into(),
@@ -302,8 +299,6 @@ impl<'a> ReFunc<'a> {
         })
     }
 
-    /// Return a new method call expression on `self.string` with `args` like
-    /// `self.string.method(args...)`
     fn method_expr(&self, method: &str, args: Vec<Expr>) -> Expr {
         let method = Expr::Attribute(ExprAttribute {
             value: Box::new(self.string.clone()),
@@ -326,7 +321,6 @@ impl<'a> ReFunc<'a> {
     }
 }
 
-/// A literal that can be either a string or a bytes literal.
 enum Literal<'a> {
     Str(&'a ExprStringLiteral),
     Bytes(&'a ExprBytesLiteral),
@@ -341,7 +335,6 @@ impl Literal<'_> {
     }
 }
 
-/// Try to resolve `name` to either a string or bytes literal in `semantic`.
 fn resolve_literal<'a>(name: &'a Expr, semantic: &'a SemanticModel) -> Option<Literal<'a>> {
     if let Some(str_lit) = resolve_string_literal(name, semantic) {
         return Some(Literal::Str(str_lit));
@@ -352,7 +345,6 @@ fn resolve_literal<'a>(name: &'a Expr, semantic: &'a SemanticModel) -> Option<Li
     None
 }
 
-/// Try to resolve `name` to an [`ExprBytesLiteral`] in `semantic`.
 fn resolve_bytes_literal<'a>(
     name: &'a Expr,
     semantic: &'a SemanticModel,
@@ -372,7 +364,6 @@ fn resolve_bytes_literal<'a>(
     None
 }
 
-/// Try to resolve `name` to an [`ExprStringLiteral`] in `semantic`.
 fn resolve_string_literal<'a>(
     name: &'a Expr,
     semantic: &'a SemanticModel,
@@ -398,8 +389,6 @@ enum ComparisonToNone {
     IsNot,
 }
 
-/// If the regex call is compared to `None`, return the comparison and its range.
-///    Example: `re.search("abc", s) is None`
 fn get_comparison_to_none(semantic: &SemanticModel) -> Option<(ComparisonToNone, TextRange)> {
     let compare = semantic.current_expression_parent()?.as_compare_expr()?;
     let (_, op, Expr::NoneLiteral(_)) = compare.as_single()? else {

@@ -15,40 +15,40 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{Edit, Fix};
 
-/// ## What it does
-/// Checks for `startswith` or `endswith` calls on the same value with
-/// different prefixes or suffixes.
-///
-/// ## Why is this bad?
-/// The `startswith` and `endswith` methods accept tuples of prefixes or
-/// suffixes respectively. Passing a tuple of prefixes or suffixes is more
-/// efficient and readable than calling the method multiple times.
-///
-/// ## Example
-/// ```python
-/// msg = "Hello, world!"
-/// if msg.startswith("Hello") or msg.startswith("Hi"):
-///     print("Greetings!")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// msg = "Hello, world!"
-/// if msg.startswith(("Hello", "Hi")):
-///     print("Greetings!")
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is unsafe, as in some cases, it will be unable to determine
-/// whether the argument to an existing `.startswith` or `.endswith` call is a
-/// tuple. For example, given `msg.startswith(x) or msg.startswith(y)`, if `x`
-/// or `y` is a tuple, and the semantic model is unable to detect it as such,
-/// the rule will suggest `msg.startswith((x, y))`, which will error at
-/// runtime.
-///
-/// ## References
-/// - [Python documentation: `str.startswith`](https://docs.python.org/3/library/stdtypes.html#str.startswith)
-/// - [Python documentation: `str.endswith`](https://docs.python.org/3/library/stdtypes.html#str.endswith)
+#[doc = r#"## What it does
+Checks for `startswith` or `endswith` calls on the same value with
+different prefixes or suffixes.
+
+## Why is this bad?
+The `startswith` and `endswith` methods accept tuples of prefixes or
+suffixes respectively. Passing a tuple of prefixes or suffixes is more
+efficient and readable than calling the method multiple times.
+
+## Example
+```python
+msg = "Hello, world!"
+if msg.startswith("Hello") or msg.startswith("Hi"):
+    print("Greetings!")
+```
+
+Use instead:
+```python
+msg = "Hello, world!"
+if msg.startswith(("Hello", "Hi")):
+    print("Greetings!")
+```
+
+## Fix safety
+This rule's fix is unsafe, as in some cases, it will be unable to determine
+whether the argument to an existing `.startswith` or `.endswith` call is a
+tuple. For example, given `msg.startswith(x) or msg.startswith(y)`, if `x`
+or `y` is a tuple, and the semantic model is unable to detect it as such,
+the rule will suggest `msg.startswith((x, y))`, which will error at
+runtime.
+
+## References
+- [Python documentation: `str.startswith`](https://docs.python.org/3/library/stdtypes.html#str.startswith)
+- [Python documentation: `str.endswith`](https://docs.python.org/3/library/stdtypes.html#str.endswith)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.243", category = Category::Complexity)]
 pub(crate) struct MultipleStartsEndsWith {
@@ -68,7 +68,6 @@ impl AlwaysFixableViolation for MultipleStartsEndsWith {
     }
 }
 
-/// PIE810
 pub(crate) fn multiple_starts_ends_with(checker: &Checker, expr: &Expr) {
     let Expr::BoolOp(ast::ExprBoolOp {
         op: BoolOp::Or,
@@ -231,7 +230,6 @@ pub(crate) fn multiple_starts_ends_with(checker: &Checker, expr: &Expr) {
     }
 }
 
-/// Returns `true` if the expression definitively resolves to a tuple (e.g., `x` in `x = (1, 2)`).
 fn is_bound_to_tuple(arg: &Expr, semantic: &SemanticModel) -> bool {
     let Expr::Name(ast::ExprName { id, .. }) = arg else {
         return false;

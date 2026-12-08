@@ -8,31 +8,31 @@ use crate::codes::Category;
 use crate::rules::pyupgrade::rules::is_import_required_by_isort;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for submodule imports that are aliased to the submodule name.
-///
-/// ## Why is this bad?
-/// Using the `from` keyword to import the submodule is more concise and
-/// readable.
-///
-/// ## Example
-/// ```python
-/// import concurrent.futures as futures
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from concurrent import futures
-/// ```
-///
-/// ## Options
-///
-/// This rule will not trigger on imports required by the `isort` configuration.
-///
-/// - `lint.isort.required-imports`
-///
-/// ## References
-/// - [Python documentation: Submodules](https://docs.python.org/3/reference/import.html#submodules)
+#[doc = r#"## What it does
+Checks for submodule imports that are aliased to the submodule name.
+
+## Why is this bad?
+Using the `from` keyword to import the submodule is more concise and
+readable.
+
+## Example
+```python
+import concurrent.futures as futures
+```
+
+Use instead:
+```python
+from concurrent import futures
+```
+
+## Options
+
+This rule will not trigger on imports required by the `isort` configuration.
+
+- `lint.isort.required-imports`
+
+## References
+- [Python documentation: Submodules](https://docs.python.org/3/reference/import.html#submodules)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.155", category = Category::Complexity)]
 pub(crate) struct ManualFromImport {
@@ -55,7 +55,6 @@ impl Violation for ManualFromImport {
     }
 }
 
-/// PLR0402
 pub(crate) fn manual_from_import(checker: &Checker, stmt: &Stmt, alias: &Alias, names: &[Alias]) {
     let Some(asname) = &alias.asname else {
         return;

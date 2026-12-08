@@ -4,7 +4,6 @@ use ruff_text_size::{Ranged, TextRange, TextSize};
 
 use crate::Stmt;
 
-/// Extract the leading indentation from a line.
 #[inline]
 pub fn indentation<'a, T>(source: &'a str, located: &T) -> Option<&'a str>
 where
@@ -13,7 +12,6 @@ where
     indentation_at_offset(located.start(), source)
 }
 
-/// Return the end offset at which the empty lines following a statement.
 pub fn trailing_lines_end(stmt: &Stmt, source: &str) -> TextSize {
     let line_end = source.full_line_end(stmt.end());
     UniversalNewlineIterator::with_offset(&source[line_end.to_usize()..], line_end)
@@ -22,7 +20,6 @@ pub fn trailing_lines_end(stmt: &Stmt, source: &str) -> TextSize {
         .map_or(line_end, |line| line.full_end())
 }
 
-/// If a [`Ranged`] has a trailing comment, return the index of the hash.
 pub fn trailing_comment_start_offset<T>(located: &T, source: &str) -> Option<TextSize>
 where
     T: Ranged,

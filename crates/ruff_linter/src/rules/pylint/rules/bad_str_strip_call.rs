@@ -13,41 +13,41 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use ruff_python_ast::PythonVersion;
 
-/// ## What it does
-/// Checks duplicate characters in `str.strip` calls.
-///
-/// ## Why is this bad?
-/// All characters in `str.strip` calls are removed from both the leading and
-/// trailing ends of the string. Including duplicate characters in the call
-/// is redundant and often indicative of a mistake.
-///
-/// In Python 3.9 and later, you can use `str.removeprefix` and
-/// `str.removesuffix` to remove an exact prefix or suffix from a string,
-/// respectively, which should be preferred when possible.
-///
-/// ## Example
-/// ```python
-/// # Evaluates to "foo".
-/// "bar foo baz".strip("bar baz ")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// # Evaluates to "foo".
-/// "bar foo baz".strip("abrz ")  # "foo"
-/// ```
-///
-/// Or:
-/// ```python
-/// # Evaluates to "foo".
-/// "bar foo baz".removeprefix("bar ").removesuffix(" baz")
-/// ```
-///
-/// ## Options
-/// - `target-version`
-///
-/// ## References
-/// - [Python documentation: `str.strip`](https://docs.python.org/3/library/stdtypes.html#str.strip)
+#[doc = r#"## What it does
+Checks duplicate characters in `str.strip` calls.
+
+## Why is this bad?
+All characters in `str.strip` calls are removed from both the leading and
+trailing ends of the string. Including duplicate characters in the call
+is redundant and often indicative of a mistake.
+
+In Python 3.9 and later, you can use `str.removeprefix` and
+`str.removesuffix` to remove an exact prefix or suffix from a string,
+respectively, which should be preferred when possible.
+
+## Example
+```python
+# Evaluates to "foo".
+"bar foo baz".strip("bar baz ")
+```
+
+Use instead:
+```python
+# Evaluates to "foo".
+"bar foo baz".strip("abrz ")  # "foo"
+```
+
+Or:
+```python
+# Evaluates to "foo".
+"bar foo baz".removeprefix("bar ").removesuffix(" baz")
+```
+
+## Options
+- `target-version`
+
+## References
+- [Python documentation: `str.strip`](https://docs.python.org/3/library/stdtypes.html#str.strip)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.242", category = Category::Correctness)]
 pub(crate) struct BadStrStripCall {
@@ -160,14 +160,12 @@ fn bytes_has_duplicate_char(bytes: &ast::BytesLiteralValue) -> bool {
     has_duplicate(bytes.bytes().map(char::from))
 }
 
-/// Return true if a string or byte sequence has a duplicate.
 fn has_duplicate(mut chars: impl Iterator<Item = char>) -> bool {
     let mut seen = FxHashSet::default();
 
     chars.any(|char| !seen.insert(char))
 }
 
-/// PLE1310
 pub(crate) fn bad_str_strip_call(checker: &Checker, call: &ast::ExprCall) {
     let (func, arguments) = (&call.func, &call.arguments);
 

@@ -28,55 +28,6 @@ use crate::types::{
 use ty_python_core::Truthiness;
 
 impl<'db> Type<'db> {
-    /// Upcast `self` to a type that conservatively describes its possible runtime objects in an
-    /// identity comparison.
-    ///
-    /// Python's [`is` operator][is operator] tests whether two expressions refer to the same
-    /// object. An object's identity is distinct from its type and value, as described in
-    /// [Python's data model][object identity].
-    /// We cannot inspect object identities during static analysis, but the operands' types can
-    /// tell us whether they could refer to the same object. For example, two variables of type
-    /// `Literal[1]` [might refer to the same integer object][literal identity];
-    /// variables of types `Literal[1]` and `Literal[2]` cannot, because one integer object cannot
-    /// have both values.
-    ///
-    /// A `NewType` constructor returns its argument unchanged, so its tag can differ between two
-    /// views of the same runtime object at the same runtime memory address. We therefore upcast a
-    /// `NewType` to its concrete base.
-    ///
-    /// By contrast, we preserve invariant generic arguments because the same mutable object cannot
-    /// satisfy incompatible commitments such as `list[int]` and `list[str]` without some other
-    /// code already being unsound.
-    ///
-    /// Function signature substitutions can likewise differ between views of the same function,
-    /// bound method, property, or saved function wrapper. We therefore use the underlying function
-    /// literal without substituted signatures for identity. A [bound method][instance methods]
-    /// holds a reference to its underlying function (`__func__`) and its receiver (`__self__`).
-    /// The receiver can have different static tags across views; we upcast its type for the
-    /// comparison while keeping the method's specialized signature for calls. And a precise
-    /// `functools.partial` stores a specialized callable signature, but its wrapped function
-    /// remains the same object across specializations.
-    ///
-    /// We preserve negations that restrict the runtime memory addresses the object could possibly
-    /// occupy (negations relating to runtime class or runtime value), such as `~None`, `~SomeClass`,
-    /// and `~Literal[1]`. A `NewType` tag, function signature, type-variable selection, type-guard
-    /// proof, or literal-string origin can differ between views of the same memory address, however,
-    /// so these negations are discarded. String literals require special handling due to the
-    /// `LiteralString` type: a negated string literal excludes its runtime value only when another
-    /// constraint already establishes that the string has literal origin.
-    ///
-    /// A type variable can also hide a `NewType` tag: even a variable bounded by `int` can be
-    /// instantiated as an integer `NewType`. We therefore expand `TypeVar`s to their upcast bounds
-    /// or constraints instead of transferring that potentially tagged relationship.
-    ///
-    /// We use this upcast both to decide whether identity is possible and to narrow the other
-    /// operand when it succeeds. Each operand retains its own existing tags, substituted
-    /// signatures, and type-variable relationships when the resulting constraint is applied.
-    ///
-    /// [is operator]: https://docs.python.org/3/reference/expressions.html#identity-comparisons
-    /// [object identity]: https://docs.python.org/3/reference/datamodel.html#objects-values-and-types
-    /// [literal identity]: https://docs.python.org/3/reference/expressions.html#literals-and-object-identity
-    /// [instance methods]: https://docs.python.org/3/reference/datamodel.html#instance-methods
     pub(crate) fn identity_comparison_type(
         self,
         db: &'db dyn Db,
@@ -84,76 +35,76 @@ impl<'db> Type<'db> {
     ) -> Type<'db> {
         struct IdentityComparisonUpcasting;
 
-        /// Whether a negated type can still rule out identity with another variable.
-        ///
-        /// Two variables with different static types can refer to one object at the same runtime
-        /// memory address. Upcasting positive types accounts for this, but a negation such as
-        /// `~T` can only be kept if it also rules out the object at that address. A `NewType`
-        /// constructor returns its argument unchanged despite giving the result a new static type:
-        ///
-        /// ```python
-        /// from typing import NewType, reveal_type
-        ///
-        /// UserId = NewType("UserId", int)
-        ///
-        /// def compare(not_user_id: ~UserId, not_int: ~int, tagged: UserId) -> None:
-        ///     reveal_type(not_user_id is tagged)  # bool
-        ///     reveal_type(not_int is tagged)  # Literal[False]
-        /// ```
-        ///
-        /// `~UserId` only rules out the `NewType` tag; `~int` rules out all runtime instances of
-        /// `int`, including those returned by `UserId`. String literals require special handling
-        /// due to the `LiteralString` type: negating a string literal also depends on whether
-        /// literal-string origin is known.
-        ///
-        /// The variants are ordered from most to least reusable so `max` can combine their
-        /// requirements for compound types.
+        #[doc = " Whether a negated type can still rule out identity with another variable."]
+        #[doc = ""]
+        #[doc = " Two variables with different static types can refer to one object at the same runtime"]
+        #[doc = " memory address. Upcasting positive types accounts for this, but a negation such as"]
+        #[doc = " `~T` can only be kept if it also rules out the object at that address. A `NewType`"]
+        #[doc = " constructor returns its argument unchanged despite giving the result a new static type:"]
+        #[doc = ""]
+        #[doc = " ```python"]
+        #[doc = " from typing import NewType, reveal_type"]
+        #[doc = ""]
+        #[doc = " UserId = NewType(\"UserId\", int)"]
+        #[doc = ""]
+        #[doc = " def compare(not_user_id: ~UserId, not_int: ~int, tagged: UserId) -> None:"]
+        #[doc = "     reveal_type(not_user_id is tagged)  # bool"]
+        #[doc = "     reveal_type(not_int is tagged)  # Literal[False]"]
+        #[doc = " ```"]
+        #[doc = ""]
+        #[doc = " `~UserId` only rules out the `NewType` tag; `~int` rules out all runtime instances of"]
+        #[doc = " `int`, including those returned by `UserId`. String literals require special handling"]
+        #[doc = " due to the `LiteralString` type: negating a string literal also depends on whether"]
+        #[doc = " literal-string origin is known."]
+        #[doc = ""]
+        #[doc = " The variants are ordered from most to least reusable so `max` can combine their"]
+        #[doc = " requirements for compound types."]
         #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
         enum NegativeRetention {
-            /// The negation describes a runtime class or value, e.g. `~int` or `~Literal[2]`:
-            /// the first excludes all instances of `int`, while the second rules out all objects
-            /// whose `__class__` is exactly `int` which compare equal to `2`:
-            ///
-            /// ```python
-            /// from typing import NewType, reveal_type
-            /// from ty_extensions import Not
-            ///
-            /// UserId = NewType("UserId", int)
-            ///
-            /// def compare(value: Not[int], tagged: UserId) -> None:
-            ///     reveal_type(value is tagged)  # Literal[False]
-            /// ```
+            #[doc = " The negation describes a runtime class or value, e.g. `~int` or `~Literal[2]`:"]
+            #[doc = " the first excludes all instances of `int`, while the second rules out all objects"]
+            #[doc = " whose `__class__` is exactly `int` which compare equal to `2`:"]
+            #[doc = ""]
+            #[doc = " ```python"]
+            #[doc = " from typing import NewType, reveal_type"]
+            #[doc = " from ty_extensions import Not"]
+            #[doc = ""]
+            #[doc = " UserId = NewType(\"UserId\", int)"]
+            #[doc = ""]
+            #[doc = " def compare(value: Not[int], tagged: UserId) -> None:"]
+            #[doc = "     reveal_type(value is tagged)  # Literal[False]"]
+            #[doc = " ```"]
             Stable,
 
-            /// A negation such as `~Literal["hello"]` only rules out the runtime string when the
-            /// containing intersection also establishes literal-string origin:
-            ///
-            /// ```python
-            /// from typing import Literal, reveal_type
-            /// from typing_extensions import LiteralString
-            /// from ty_extensions import Intersection, Not
-            ///
-            /// def without_origin(value: Not[Literal["hello"]]) -> None:
-            ///     reveal_type(value is "hello")  # bool
-            ///
-            /// def with_origin(value: Intersection[LiteralString, Not[Literal["hello"]]]) -> None:
-            ///     reveal_type(value is "hello")  # Literal[False]
-            /// ```
+            #[doc = " A negation such as `~Literal[\"hello\"]` only rules out the runtime string when the"]
+            #[doc = " containing intersection also establishes literal-string origin:"]
+            #[doc = ""]
+            #[doc = " ```python"]
+            #[doc = " from typing import Literal, reveal_type"]
+            #[doc = " from typing_extensions import LiteralString"]
+            #[doc = " from ty_extensions import Intersection, Not"]
+            #[doc = ""]
+            #[doc = " def without_origin(value: Not[Literal[\"hello\"]]) -> None:"]
+            #[doc = "     reveal_type(value is \"hello\")  # bool"]
+            #[doc = ""]
+            #[doc = " def with_origin(value: Intersection[LiteralString, Not[Literal[\"hello\"]]]) -> None:"]
+            #[doc = "     reveal_type(value is \"hello\")  # Literal[False]"]
+            #[doc = " ```"]
             RequiresLiteralStringOrigin,
 
-            /// The negation can describe another static view of the same object. A `NewType`
-            /// constructor returns its integer argument unchanged, so excluding its tag does not
-            /// exclude the integer at runtime:
-            ///
-            /// ```python
-            /// from typing import NewType, reveal_type
-            /// from ty_extensions import Not
-            ///
-            /// UserId = NewType("UserId", int)
-            ///
-            /// def compare(value: Not[UserId], tagged: UserId) -> None:
-            ///     reveal_type(value is tagged)  # bool
-            /// ```
+            #[doc = " The negation can describe another static view of the same object. A `NewType`"]
+            #[doc = " constructor returns its integer argument unchanged, so excluding its tag does not"]
+            #[doc = " exclude the integer at runtime:"]
+            #[doc = ""]
+            #[doc = " ```python"]
+            #[doc = " from typing import NewType, reveal_type"]
+            #[doc = " from ty_extensions import Not"]
+            #[doc = ""]
+            #[doc = " UserId = NewType(\"UserId\", int)"]
+            #[doc = ""]
+            #[doc = " def compare(value: Not[UserId], tagged: UserId) -> None:"]
+            #[doc = "     reveal_type(value is tagged)  # bool"]
+            #[doc = " ```"]
             Unstable,
         }
 
@@ -167,22 +118,22 @@ impl<'db> Type<'db> {
             }
         }
 
-        /// The type to use for identity checks, together with whether negating the original type
-        /// still rules out the same runtime object. A `NewType` constructor returns its argument
-        /// unchanged, so both an `int` and a `UserId` variable can refer to that integer:
-        ///
-        /// ```python
-        /// from typing import NewType, reveal_type
-        ///
-        /// UserId = NewType("UserId", int)
-        ///
-        /// def compare(plain: int, excluded: ~UserId, tagged: UserId) -> None:
-        ///     reveal_type(plain is tagged)  # bool
-        ///     reveal_type(excluded is tagged)  # bool
-        /// ```
-        ///
-        /// Upcasting `UserId` produces `int` for the positive comparison; `~UserId` cannot be
-        /// retained because it excludes no integer objects at runtime.
+        #[doc = " The type to use for identity checks, together with whether negating the original type"]
+        #[doc = " still rules out the same runtime object. A `NewType` constructor returns its argument"]
+        #[doc = " unchanged, so both an `int` and a `UserId` variable can refer to that integer:"]
+        #[doc = ""]
+        #[doc = " ```python"]
+        #[doc = " from typing import NewType, reveal_type"]
+        #[doc = ""]
+        #[doc = " UserId = NewType(\"UserId\", int)"]
+        #[doc = ""]
+        #[doc = " def compare(plain: int, excluded: ~UserId, tagged: UserId) -> None:"]
+        #[doc = "     reveal_type(plain is tagged)  # bool"]
+        #[doc = "     reveal_type(excluded is tagged)  # bool"]
+        #[doc = " ```"]
+        #[doc = ""]
+        #[doc = " Upcasting `UserId` produces `int` for the positive comparison; `~UserId` cannot be"]
+        #[doc = " retained because it excludes no integer objects at runtime."]
         #[derive(Clone, Copy, Debug)]
         struct UpcastResult<'db> {
             ty: Type<'db>,
@@ -206,12 +157,6 @@ impl<'db> Type<'db> {
             }
         }
 
-        /// A visitor which caches both parts of an upcast while traversing aliases,
-        /// receivers, and accessors.
-        ///
-        /// [`TypeTransformer`] returns the original type on a recursive revisit; if
-        /// no negation rule has been computed for that type, its negation cannot
-        /// be retained.
         #[derive(Default)]
         struct UpcastingVisitor<'db> {
             types: TypeTransformer<'db, IdentityComparisonUpcasting>,
@@ -546,7 +491,6 @@ impl<'db> Type<'db> {
         upcast(db, env, self, &UpcastingVisitor::default()).ty
     }
 
-    /// Return whether values of these types always, never, or possibly identify the same object.
     pub(crate) fn identity_comparison_truthiness(
         self,
         db: &'db dyn Db,
@@ -594,14 +538,12 @@ impl<'db> Type<'db> {
     }
 }
 
-/// Whether the intersection type is on the left or right side of the comparison.
 #[derive(Debug, Clone, Copy)]
 enum IntersectionOn {
     Left,
     Right,
 }
 
-/// A [`CycleDetector`] that is used in [`infer_binary_type_comparison`].
 type BinaryComparisonVisitor<'db> = CycleDetector<
     'db,
     ast::CmpOp,
@@ -716,17 +658,6 @@ impl From<NonIdentityOperator> for ast::CmpOp {
     }
 }
 
-/// Context for a failed comparison operation.
-///
-/// `left_ty` and `right_ty` are the "low-level" types
-/// that cannot be compared using `op`. For example,
-/// when evaluating `(1, "foo") < (2, 3)`, the "high-level"
-/// types of the operands are `tuple[Literal[1], Literal["foo"]]`
-/// and `tuple[Literal[2], Literal[3]]`. Those aren't captured
-/// in this struct, but the "low-level" types that mean that
-/// the high-level types cannot be compared *are* captured in
-/// this struct. In this case, those would be `Literal["foo"]`
-/// and `Literal[3]`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct UnsupportedComparisonError<'db> {
     pub(crate) op: ast::CmpOp,
@@ -734,8 +665,6 @@ pub(crate) struct UnsupportedComparisonError<'db> {
     pub(crate) right_ty: Type<'db>,
 }
 
-/// Refine membership using the contents of an immediately consumed container display.
-/// For sets, assume equality is an equivalence relation and equal objects have equal hashes.
 pub(super) fn infer_literal_membership_comparison<'db>(
     context: &InferContext<'db, '_>,
     left: Type<'db>,
@@ -755,8 +684,6 @@ pub(super) fn infer_literal_membership_comparison<'db>(
     Some(Type::from_truthiness(db, env, truthiness))
 }
 
-/// Evaluate membership using the supplied element types and identity-or-equality semantics.
-/// An ambiguous comparison does not prevent a later element from proving membership.
 fn fixed_membership_truthiness<'db>(
     context: &InferContext<'db, '_>,
     needle: Type<'db>,
@@ -779,12 +706,6 @@ fn fixed_membership_truthiness<'db>(
     truthiness
 }
 
-/// Infers the type of a binary comparison (e.g. 'left == right'). See
-/// `TypeInferenceBuilder::infer_compare_expression` for the higher level logic dealing with
-/// multi-comparison expressions.
-///
-/// If the operation is not supported, return an error (we need upstream context to emit a
-/// diagnostic).
 pub(super) fn infer_binary_type_comparison<'db>(
     context: &InferContext<'db, '_>,
     left: Type<'db>,
@@ -1463,10 +1384,6 @@ fn infer_binary_intersection_type_comparison<'db>(
     }
 }
 
-/// Rich comparison in Python are the operators `==`, `!=`, `<`, `<=`, `>`, and `>=`. Their
-/// behaviour can be edited for classes by implementing corresponding dunder methods.
-/// This function performs rich comparison between two types and returns the resulting type.
-/// see `<https://docs.python.org/3/reference/datamodel.html#object.__lt__>`
 fn infer_rich_comparison<'db>(
     context: &InferContext<'db, '_>,
     left: Type<'db>,
@@ -1501,10 +1418,6 @@ fn infer_rich_comparison<'db>(
     })
 }
 
-/// Performs a membership test (`in` and `not in`) between two instances and returns the resulting type, or `None` if the test is unsupported.
-/// The behavior can be customized in Python by implementing `__contains__`, `__iter__`, or `__getitem__` methods.
-/// See `<https://docs.python.org/3/reference/datamodel.html#object.__contains__>`
-/// and `<https://docs.python.org/3/reference/expressions.html#membership-test-details>`
 fn infer_membership_test_comparison<'db>(
     context: &InferContext<'db, '_>,
     left: Type<'db>,
@@ -1562,11 +1475,6 @@ fn infer_membership_test_comparison<'db>(
         })
 }
 
-/// Simulates rich comparison between tuples and returns the inferred result.
-/// This performs a lexicographic comparison, returning a union of all possible return types that could result from the comparison.
-///
-/// basically it's based on cpython's `tuple_richcompare`
-/// see `<https://github.com/python/cpython/blob/9d6366b60d01305fc5e45100e0cd13e358aa397d/Objects/tupleobject.c#L637>`
 fn infer_tuple_rich_comparison<'db>(
     context: &InferContext<'db, '_>,
     left: &TupleSpec<'db>,

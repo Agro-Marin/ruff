@@ -318,8 +318,6 @@ fn notebook_organize_imports(snapshot: &DocumentSnapshot) -> crate::Result<CodeA
     }))
 }
 
-/// If `action_filter` is `None`, this returns [`SupportedCodeActionKind::all()`]. Otherwise,
-/// the list is filtered.
 fn supported_code_actions(
     action_filter: Option<Vec<CodeActionKind>>,
 ) -> FxHashSet<SupportedCodeAction> {

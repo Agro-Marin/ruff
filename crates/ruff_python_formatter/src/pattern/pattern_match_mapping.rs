@@ -88,7 +88,6 @@ impl NeedsParentheses for PatternMatchMapping {
     }
 }
 
-/// A struct to format the `rest` element of a [`PatternMatchMapping`] (e.g., `{**rest}`).
 #[derive(Debug)]
 struct RestPattern<'a> {
     identifier: &'a Identifier,
@@ -114,7 +113,6 @@ impl Format<PyFormatContext<'_>> for RestPattern<'_> {
     }
 }
 
-/// A struct to format a key-pattern pair of a [`PatternMatchMapping`] (e.g., `{key: pattern}`).
 #[derive(Debug)]
 struct KeyPatternPair<'a> {
     key: &'a Expr,
@@ -141,8 +139,6 @@ impl Format<PyFormatContext<'_>> for KeyPatternPair<'_> {
     }
 }
 
-/// Given a [`PatternMatchMapping`], finds the range of the `**` element in the `rest` pattern,
-/// if it exists.
 fn find_double_star(pattern: &PatternMatchMapping, source: &str) -> Option<(TextRange, TextRange)> {
     let PatternMatchMapping {
         keys: _,

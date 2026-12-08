@@ -1,91 +1,91 @@
-//! Types for extracting and representing comments of a syntax tree.
-//!
-//! Most programming languages support comments allowing programmers to document their programs.
-//! Comments are different from other syntax because programming languages allow comments in almost any position,
-//! giving programmers great flexibility on where they can write comments:
-//!
-//! ```javascript
-//! /**
-//!  * Documentation comment
-//!  */
-//! async /* comment */ function Test () // line comment
-//! {/*inline*/}
-//! ```
-//!
-//! This flexibility makes formatting comments challenging because:
-//! * The formatter must consistently place comments so that re-formatting the output yields the same result,
-//!   and does not create invalid syntax (line comments).
-//! * It is essential that formatters place comments close to the syntax the programmer intended to document.
-//!   However, the lack of rules regarding where comments are allowed and what syntax they document requires
-//!   the use of heuristics to infer the documented syntax.
-//!
-//! This module tries to strike a balance between placing comments as closely as possible to their source location
-//! and reducing the complexity of formatting comments. It does so by associating comments per node rather than a token.
-//! This greatly reduces the combinations of possible comment positions, but turns out to be, in practice,
-//! sufficiently precise to keep comments close to their source location.
-//!
-//! Luckily, Python doesn't support inline comments, which simplifying the problem significantly.
-//!
-//! ## Node comments
-//!
-//! Comments are associated per node but get further distinguished on their location related to that node:
-//!
-//! ### Leading Comments
-//!
-//! A comment at the start of a node
-//!
-//! ```python
-//! # Leading comment of the statement
-//! print("test");
-//!
-//! [   # Leading comment of a
-//!     a
-//! ];
-//! ```
-//!
-//! ### Dangling Comments
-//!
-//! A comment that is neither at the start nor the end of a node.
-//!
-//! ```python
-//! [
-//!     # I'm between two brackets. There are no nodes
-//! ];
-//! ```
-//!
-//! ### Trailing Comments
-//!
-//! A comment at the end of a node.
-//!
-//! ```python
-//! [
-//!     a, # trailing comment of a
-//!     b, c
-//! ];
-//! ```
-//!
-//! ## Limitations
-//! Limiting the placement of comments to leading, dangling, or trailing node comments reduces complexity inside the formatter but means,
-//! that the formatter's possibility of where comments can be formatted depends on the AST structure.
-//!
-//! For example, *`RustPython`* doesn't create a node for the `/` operator separating positional only arguments from the other arguments.
-//!
-//! ```python
-//! def test(
-//!     a,
-//!     /, # The following arguments are positional or named arguments
-//!     b
-//! ):
-//!     pass
-//! ```
-//!
-//! Because *`RustPython`* doesn't create a Node for the `/` argument, it is impossible to associate any
-//! comments with it. Meaning, the default behaviour is to associate the `# The following ...` comment
-//! with the `b` argument, which is incorrect. This limitation can be worked around by implementing
-//! a custom rule to associate comments for `/` as *dangling comments* of the `Arguments` node and then
-//! implement custom formatting inside of the arguments formatter.
-//!
-//! It is possible to add an additional optional label to [`SourceComment`] If ever the need arises to distinguish two *dangling comments* in the formatting logic,
+#![doc = " Types for extracting and representing comments of a syntax tree."]
+#![doc = ""]
+#![doc = " Most programming languages support comments allowing programmers to document their programs."]
+#![doc = " Comments are different from other syntax because programming languages allow comments in almost any position,"]
+#![doc = " giving programmers great flexibility on where they can write comments:"]
+#![doc = ""]
+#![doc = " ```javascript"]
+#![doc = " /**"]
+#![doc = "  * Documentation comment"]
+#![doc = "  */"]
+#![doc = " async /* comment */ function Test () // line comment"]
+#![doc = " {/*inline*/}"]
+#![doc = " ```"]
+#![doc = ""]
+#![doc = " This flexibility makes formatting comments challenging because:"]
+#![doc = " * The formatter must consistently place comments so that re-formatting the output yields the same result,"]
+#![doc = "   and does not create invalid syntax (line comments)."]
+#![doc = " * It is essential that formatters place comments close to the syntax the programmer intended to document."]
+#![doc = "   However, the lack of rules regarding where comments are allowed and what syntax they document requires"]
+#![doc = "   the use of heuristics to infer the documented syntax."]
+#![doc = ""]
+#![doc = " This module tries to strike a balance between placing comments as closely as possible to their source location"]
+#![doc = " and reducing the complexity of formatting comments. It does so by associating comments per node rather than a token."]
+#![doc = " This greatly reduces the combinations of possible comment positions, but turns out to be, in practice,"]
+#![doc = " sufficiently precise to keep comments close to their source location."]
+#![doc = ""]
+#![doc = " Luckily, Python doesn't support inline comments, which simplifying the problem significantly."]
+#![doc = ""]
+#![doc = " ## Node comments"]
+#![doc = ""]
+#![doc = " Comments are associated per node but get further distinguished on their location related to that node:"]
+#![doc = ""]
+#![doc = " ### Leading Comments"]
+#![doc = ""]
+#![doc = " A comment at the start of a node"]
+#![doc = ""]
+#![doc = " ```python"]
+#![doc = " # Leading comment of the statement"]
+#![doc = " print(\"test\");"]
+#![doc = ""]
+#![doc = " [   # Leading comment of a"]
+#![doc = "     a"]
+#![doc = " ];"]
+#![doc = " ```"]
+#![doc = ""]
+#![doc = " ### Dangling Comments"]
+#![doc = ""]
+#![doc = " A comment that is neither at the start nor the end of a node."]
+#![doc = ""]
+#![doc = " ```python"]
+#![doc = " ["]
+#![doc = "     # I'm between two brackets. There are no nodes"]
+#![doc = " ];"]
+#![doc = " ```"]
+#![doc = ""]
+#![doc = " ### Trailing Comments"]
+#![doc = ""]
+#![doc = " A comment at the end of a node."]
+#![doc = ""]
+#![doc = " ```python"]
+#![doc = " ["]
+#![doc = "     a, # trailing comment of a"]
+#![doc = "     b, c"]
+#![doc = " ];"]
+#![doc = " ```"]
+#![doc = ""]
+#![doc = " ## Limitations"]
+#![doc = " Limiting the placement of comments to leading, dangling, or trailing node comments reduces complexity inside the formatter but means,"]
+#![doc = " that the formatter's possibility of where comments can be formatted depends on the AST structure."]
+#![doc = ""]
+#![doc = " For example, *`RustPython`* doesn't create a node for the `/` operator separating positional only arguments from the other arguments."]
+#![doc = ""]
+#![doc = " ```python"]
+#![doc = " def test("]
+#![doc = "     a,"]
+#![doc = "     /, # The following arguments are positional or named arguments"]
+#![doc = "     b"]
+#![doc = " ):"]
+#![doc = "     pass"]
+#![doc = " ```"]
+#![doc = ""]
+#![doc = " Because *`RustPython`* doesn't create a Node for the `/` argument, it is impossible to associate any"]
+#![doc = " comments with it. Meaning, the default behaviour is to associate the `# The following ...` comment"]
+#![doc = " with the `b` argument, which is incorrect. This limitation can be worked around by implementing"]
+#![doc = " a custom rule to associate comments for `/` as *dangling comments* of the `Arguments` node and then"]
+#![doc = " implement custom formatting inside of the arguments formatter."]
+#![doc = ""]
+#![doc = " It is possible to add an additional optional label to [`SourceComment`] If ever the need arises to distinguish two *dangling comments* in the formatting logic,"]
 
 use std::cell::Cell;
 use std::fmt::Debug;
@@ -113,12 +113,9 @@ mod node_key;
 mod placement;
 mod visitor;
 
-/// A comment in the source document.
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub(crate) struct SourceComment {
-    /// The location of the comment in the source document.
     slice: SourceCodeSlice,
-    /// Whether the comment has been formatted or not.
     formatted: Cell<bool>,
     line_position: CommentLinePosition,
 }
@@ -132,8 +129,6 @@ impl SourceComment {
         }
     }
 
-    /// Returns the location of the comment in the original source code.
-    /// Allows retrieving the text of the comment.
     pub(crate) const fn slice(&self) -> &SourceCodeSlice {
         &self.slice
     }
@@ -142,17 +137,14 @@ impl SourceComment {
         self.line_position
     }
 
-    /// Marks the comment as formatted
     pub(crate) fn mark_formatted(&self) {
         self.formatted.set(true);
     }
 
-    /// Marks the comment as not-formatted
     pub(crate) fn mark_unformatted(&self) {
         self.formatted.set(false);
     }
 
-    /// If the comment has already been formatted
     pub(crate) fn is_formatted(&self) -> bool {
         self.formatted.get()
     }
@@ -161,7 +153,6 @@ impl SourceComment {
         !self.is_formatted()
     }
 
-    /// Returns a nice debug representation that prints the source code for every comment (and not just the range).
     fn debug<'a>(&'a self, source_code: SourceCode<'a>) -> DebugComment<'a> {
         DebugComment::new(self, source_code)
     }
@@ -188,33 +179,30 @@ impl Ranged for SourceComment {
 
 type CommentsMap<'a> = MultiMap<NodeRefEqualityKey<'a>, SourceComment>;
 
-/// The comments of a syntax tree stored by node.
-///
-/// Cloning `comments` is cheap as it only involves bumping a reference counter.
 #[derive(Debug, Clone)]
 pub(crate) struct Comments<'a> {
-    /// The implementation uses an [Rc] so that [Comments] has a lifetime independent from the [`crate::Formatter`].
-    /// Independent lifetimes are necessary to support the use case where a (formattable object)[`crate::Format`]
-    /// iterates over all comments, and writes them into the [`crate::Formatter`] (mutably borrowing the [`crate::Formatter`] and in turn its context).
-    ///
-    /// ```block
-    /// for leading in f.context().comments().leading_comments(node) {
-    ///     ^
-    ///     |- Borrows comments
-    ///   write!(f, [comment(leading.piece.text())])?;
-    ///          ^
-    ///          |- Mutably borrows the formatter, state, context, and comments (if comments aren't cloned)
-    /// }
-    /// ```
-    ///
-    /// The use of an `Rc` solves this problem because we can cheaply clone `comments` before iterating.
-    ///
-    /// ```block
-    /// let comments = f.context().comments().clone();
-    /// for leading in comments.leading_comments(node) {
-    ///     write!(f, [comment(leading.piece.text())])?;
-    /// }
-    /// ```
+    #[doc = " The implementation uses an [Rc] so that [Comments] has a lifetime independent from the [`crate::Formatter`]."]
+    #[doc = " Independent lifetimes are necessary to support the use case where a (formattable object)[`crate::Format`]"]
+    #[doc = " iterates over all comments, and writes them into the [`crate::Formatter`] (mutably borrowing the [`crate::Formatter`] and in turn its context)."]
+    #[doc = ""]
+    #[doc = " ```block"]
+    #[doc = " for leading in f.context().comments().leading_comments(node) {"]
+    #[doc = "     ^"]
+    #[doc = "     |- Borrows comments"]
+    #[doc = "   write!(f, [comment(leading.piece.text())])?;"]
+    #[doc = "          ^"]
+    #[doc = "          |- Mutably borrows the formatter, state, context, and comments (if comments aren't cloned)"]
+    #[doc = " }"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " The use of an `Rc` solves this problem because we can cheaply clone `comments` before iterating."]
+    #[doc = ""]
+    #[doc = " ```block"]
+    #[doc = " let comments = f.context().comments().clone();"]
+    #[doc = " for leading in comments.leading_comments(node) {"]
+    #[doc = "     write!(f, [comment(leading.piece.text())])?;"]
+    #[doc = " }"]
+    #[doc = " ```"]
     data: Rc<CommentsData<'a>>,
 }
 
@@ -228,13 +216,11 @@ impl<'a> Comments<'a> {
         }
     }
 
-    /// Creates an empty comment map for tests.
     #[cfg(test)]
     pub(crate) fn empty() -> Self {
         Self::new(CommentsMap::default())
     }
 
-    /// Extracts the comments from the AST.
     pub(crate) fn from_ast(
         root: impl Into<AnyNodeRef<'a>>,
         source_code: SourceCode<'a>,
@@ -259,10 +245,6 @@ impl<'a> Comments<'a> {
         collect_comments(root.into(), source_code, trivia)
     }
 
-    /// Returns whether this node might have leading, dangling, or trailing comments.
-    ///
-    /// A false result guarantees that the node has none. A true result can also
-    /// mean another node with comments set the same bit in the filter.
     #[inline]
     pub(crate) fn may_have_comment(&self, node: impl Into<AnyNodeRef<'a>>) -> bool {
         self.data.bloom_filter.might_contain(node.into())
@@ -275,7 +257,6 @@ impl<'a> Comments<'a> {
             .then(|| NodeRefEqualityKey::from_ref(node))
     }
 
-    /// Returns `true` if the given `node` has any comments.
     #[inline]
     pub(crate) fn has<T>(&self, node: T) -> bool
     where
@@ -285,7 +266,6 @@ impl<'a> Comments<'a> {
             .is_some_and(|key| self.data.comments.has(&key))
     }
 
-    /// Returns `true` if the given `node` has any [leading comments](self#leading-comments).
     #[inline]
     pub(crate) fn has_leading<T>(&self, node: T) -> bool
     where
@@ -294,7 +274,6 @@ impl<'a> Comments<'a> {
         !self.leading(node).is_empty()
     }
 
-    /// Returns the `node`'s [leading comments](self#leading-comments).
     #[inline]
     pub(crate) fn leading<T>(&self, node: T) -> &[SourceComment]
     where
@@ -304,7 +283,6 @@ impl<'a> Comments<'a> {
             .map_or(&[], |key| self.data.comments.leading(&key))
     }
 
-    /// Returns `true` if node has any [dangling comments](self#dangling-comments).
     pub(crate) fn has_dangling<T>(&self, node: T) -> bool
     where
         T: Into<AnyNodeRef<'a>>,
@@ -312,7 +290,6 @@ impl<'a> Comments<'a> {
         !self.dangling(node).is_empty()
     }
 
-    /// Returns the [dangling comments](self#dangling-comments) of `node`
     pub(crate) fn dangling<T>(&self, node: T) -> &[SourceComment]
     where
         T: Into<AnyNodeRef<'a>>,
@@ -321,7 +298,6 @@ impl<'a> Comments<'a> {
             .map_or(&[], |key| self.data.comments.dangling(&key))
     }
 
-    /// Returns the `node`'s [trailing comments](self#trailing-comments).
     #[inline]
     pub(crate) fn trailing<T>(&self, node: T) -> &[SourceComment]
     where
@@ -331,7 +307,6 @@ impl<'a> Comments<'a> {
             .map_or(&[], |key| self.data.comments.trailing(&key))
     }
 
-    /// Returns `true` if the given `node` has any [trailing comments](self#trailing-comments).
     #[inline]
     pub(crate) fn has_trailing<T>(&self, node: T) -> bool
     where
@@ -340,7 +315,6 @@ impl<'a> Comments<'a> {
         !self.trailing(node).is_empty()
     }
 
-    /// Returns `true` if the given `node` has any [trailing own line comments](self#trailing-comments).
     #[inline]
     pub(crate) fn has_trailing_own_line<T>(&self, node: T) -> bool
     where
@@ -351,7 +325,6 @@ impl<'a> Comments<'a> {
             .any(|comment| comment.line_position().is_own_line())
     }
 
-    /// Returns an iterator over the [leading](self#leading-comments) and [trailing comments](self#trailing-comments) of `node`.
     pub(crate) fn leading_trailing<T>(&self, node: T) -> impl Iterator<Item = &SourceComment>
     where
         T: Into<AnyNodeRef<'a>>,
@@ -360,7 +333,6 @@ impl<'a> Comments<'a> {
         comments.leading.iter().chain(comments.trailing)
     }
 
-    /// Returns an iterator over the [leading](self#leading-comments), [dangling](self#dangling-comments), and [trailing](self#trailing) comments of `node`.
     pub(crate) fn leading_dangling_trailing<T>(
         &self,
         node: T,
@@ -404,11 +376,6 @@ impl<'a> Comments<'a> {
     #[cfg(not(debug_assertions))]
     pub(crate) fn mark_verbatim_node_comments_formatted(&self, _node: AnyNodeRef) {}
 
-    /// Marks the comments of a node printed in verbatim (suppressed) as formatted.
-    ///
-    /// Marks the dangling comments and the comments of all descendants as formatted.
-    /// The leading and trailing comments are not marked as formatted because they are formatted
-    /// normally if `node` is the first or last node of a suppression range.
     #[cfg(debug_assertions)]
     pub(crate) fn mark_verbatim_node_comments_formatted(&self, node: AnyNodeRef) {
         use ruff_python_ast::visitor::source_order::{SourceOrderVisitor, TraversalSignal};
@@ -432,12 +399,10 @@ impl<'a> Comments<'a> {
         node.visit_source_order(&mut MarkVerbatimCommentsAsFormattedVisitor(self));
     }
 
-    /// Returns an object that implements [Debug] for nicely printing the [`Comments`].
     pub(crate) fn debug(&'a self, source_code: SourceCode<'a>) -> DebugComments<'a> {
         DebugComments::new(&self.data.comments, source_code)
     }
 
-    /// Returns true if the node itself or any of its descendants have comments.
     pub(crate) fn contains_comments(&self, node: AnyNodeRef) -> bool {
         use ruff_python_ast::visitor::source_order::{SourceOrderVisitor, TraversalSignal};
 
@@ -476,19 +441,16 @@ impl<'a> Comments<'a> {
 pub(crate) type LeadingDanglingTrailingComments<'a> = LeadingDanglingTrailing<'a, SourceComment>;
 
 impl LeadingDanglingTrailingComments<'_> {
-    /// Returns `true` if the struct has any [leading comments](self#leading-comments).
     #[inline]
     pub(crate) fn has_leading(&self) -> bool {
         !self.leading.is_empty()
     }
 
-    /// Returns `true` if the struct has any [trailing comments](self#trailing-comments).
     #[inline]
     pub(crate) fn has_trailing(&self) -> bool {
         !self.trailing.is_empty()
     }
 
-    /// Returns `true` if the struct has any [trailing own line comments](self#trailing-comments).
     #[inline]
     pub(crate) fn has_trailing_own_line(&self) -> bool {
         self.trailing
@@ -503,8 +465,6 @@ struct CommentsData<'a> {
     comments: CommentsMap<'a>,
 }
 
-/// A single-hash Bloom filter over the addresses of nodes with comments.
-/// Different nodes can set the same bit, so a hit still needs an exact lookup.
 #[derive(Debug, Default)]
 struct CommentNodeFilter([u64; 32]);
 

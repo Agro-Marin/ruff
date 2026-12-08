@@ -10,37 +10,37 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for enums that contain duplicate values.
-///
-/// ## Why is this bad?
-/// Enum values should be unique. Non-unique values are redundant and likely a
-/// mistake.
-///
-/// ## Example
-/// ```python
-/// from enum import Enum
-///
-///
-/// class Foo(Enum):
-///     A = 1
-///     B = 2
-///     C = 1
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from enum import Enum
-///
-///
-/// class Foo(Enum):
-///     A = 1
-///     B = 2
-///     C = 3
-/// ```
-///
-/// ## References
-/// - [Python documentation: `enum.Enum`](https://docs.python.org/3/library/enum.html#enum.Enum)
+#[doc = r#"## What it does
+Checks for enums that contain duplicate values.
+
+## Why is this bad?
+Enum values should be unique. Non-unique values are redundant and likely a
+mistake.
+
+## Example
+```python
+from enum import Enum
+
+
+class Foo(Enum):
+    A = 1
+    B = 2
+    C = 1
+```
+
+Use instead:
+```python
+from enum import Enum
+
+
+class Foo(Enum):
+    A = 1
+    B = 2
+    C = 3
+```
+
+## References
+- [Python documentation: `enum.Enum`](https://docs.python.org/3/library/enum.html#enum.Enum)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.224", category = Category::Suspicious)]
 pub(crate) struct NonUniqueEnums {
@@ -55,7 +55,6 @@ impl Violation for NonUniqueEnums {
     }
 }
 
-/// PIE796
 pub(crate) fn non_unique_enums(checker: &Checker, parent: &Stmt, body: &[Stmt]) {
     let semantic = checker.semantic();
 
@@ -107,8 +106,6 @@ fn is_call_to_enum_auto(semantic: &SemanticModel, expr: &Expr) -> bool {
         .is_some_and(|call| semantic.matches_qualified_name(&call.func, &["enum", "auto"]))
 }
 
-/// Whether the value is a bare ellipsis literal (`A = ...`)
-/// or a casted one (`A = cast(SomeType, ...)`).
 fn member_has_unknown_value(semantic: &SemanticModel, expr: &Expr) -> bool {
     match expr {
         Expr::EllipsisLiteral(_) => true,

@@ -5,7 +5,6 @@ use ruff_text_size::{Ranged, TextRange};
 
 use crate::{ElifElseClause, Expr, Stmt, StmtIf};
 
-/// Return the `Range` of the first `Elif` or `Else` token in an `If` statement.
 pub fn elif_else_range(clause: &ElifElseClause, contents: &str) -> Option<TextRange> {
     let token = SimpleTokenizer::new(contents, clause.range)
         .skip_trivia()

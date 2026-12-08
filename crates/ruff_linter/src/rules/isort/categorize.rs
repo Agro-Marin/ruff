@@ -156,16 +156,6 @@ fn same_package(package: Option<PackageRoot<'_>>, module_base: &str) -> bool {
         .is_some_and(|package| package.ends_with(module_base))
 }
 
-/// Returns the source path with respect to which the module `name`
-/// should be considered first party, or `None` if no path is found.
-///
-/// # Examples
-///
-/// - The module named `foo` will match `[SRC]` if `[SRC]/foo` is a directory
-///
-/// - The module named `foo.baz` will match `[SRC]` only if `[SRC]/foo/baz`
-///   is a directory, or `[SRC]/foo/baz.py` exists,
-///   or `[SRC]/foo/baz.pyi` exists.
 fn match_sources<'a>(paths: &'a [PathBuf], name: &str) -> Option<&'a Path> {
     let relative_path: PathBuf = name.split('.').collect();
     relative_path.components().next()?;
@@ -294,9 +284,7 @@ pub(crate) fn categorize_imports<'a>(
 
 #[derive(Debug, Clone, Default, CacheKey)]
 pub struct KnownModules {
-    /// A map of known modules to their section.
     known: Vec<(IdentifierPattern, ImportSection)>,
-    /// Whether any of the known modules are submodules (e.g., `foo.bar`, as opposed to `foo`).
     has_submodules: bool,
 }
 
@@ -357,8 +345,6 @@ impl KnownModules {
         }
     }
 
-    /// Return the [`ImportSection`] for a given module, if it's been categorized as a known module
-    /// by the user.
     fn categorize(&self, module_name: &str) -> Option<(&ImportSection, Reason<'_>)> {
         if self.has_submodules {
             for i in module_name
@@ -424,7 +410,6 @@ mod tests {
     use std::path::{Path, PathBuf};
     use tempfile::tempdir;
 
-    /// Helper function to create a file with parent directories
     fn create_file<P: AsRef<Path>>(path: P) {
         let path = path.as_ref();
         if let Some(parent) = path.parent() {
@@ -433,19 +418,18 @@ mod tests {
         fs::write(path, "").unwrap();
     }
 
-    /// Helper function to create a directory and all parent directories
     fn create_dir<P: AsRef<Path>>(path: P) {
         fs::create_dir_all(path).unwrap();
     }
 
-    /// Tests a traditional Python package layout:
-    /// ```
-    /// project/
-    /// └── mypackage/
-    ///     ├── __init__.py
-    ///     ├── module1.py
-    ///     └── module2.py
-    /// ```
+    #[doc = " Tests a traditional Python package layout:"]
+    #[doc = " ```"]
+    #[doc = " project/"]
+    #[doc = " └── mypackage/"]
+    #[doc = "     ├── __init__.py"]
+    #[doc = "     ├── module1.py"]
+    #[doc = "     └── module2.py"]
+    #[doc = " ```"]
     #[test]
     fn test_traditional_layout() {
         let temp_dir = tempdir().unwrap();
@@ -471,14 +455,14 @@ mod tests {
         assert_eq!(match_sources(&paths, "mypackage.nonexistent",), None);
     }
 
-    /// Tests a src-based Python package layout:
-    /// ```
-    /// project/
-    /// └── src/
-    ///     └── mypackage/
-    ///         ├── __init__.py
-    ///         └── module1.py
-    /// ```
+    #[doc = " Tests a src-based Python package layout:"]
+    #[doc = " ```"]
+    #[doc = " project/"]
+    #[doc = " └── src/"]
+    #[doc = "     └── mypackage/"]
+    #[doc = "         ├── __init__.py"]
+    #[doc = "         └── module1.py"]
+    #[doc = " ```"]
     #[test]
     fn test_src_layout() {
         let temp_dir = tempdir().unwrap();
@@ -499,16 +483,16 @@ mod tests {
         assert_eq!(match_sources(&paths, "mypackage.nonexistent"), None);
     }
 
-    /// Tests a nested package layout:
-    /// ```
-    /// project/
-    /// └── mypackage/
-    ///     ├── __init__.py
-    ///     ├── module1.py
-    ///     └── subpackage/
-    ///         ├── __init__.py
-    ///         └── module2.py
-    /// ```
+    #[doc = " Tests a nested package layout:"]
+    #[doc = " ```"]
+    #[doc = " project/"]
+    #[doc = " └── mypackage/"]
+    #[doc = "     ├── __init__.py"]
+    #[doc = "     ├── module1.py"]
+    #[doc = "     └── subpackage/"]
+    #[doc = "         ├── __init__.py"]
+    #[doc = "         └── module2.py"]
+    #[doc = " ```"]
     #[test]
     fn test_nested_packages() {
         let temp_dir = tempdir().unwrap();
@@ -533,14 +517,14 @@ mod tests {
         );
     }
 
-    /// Tests a namespace package layout (PEP 420):
-    /// ```
-    /// project/
-    /// └── namespace/        # No __init__.py (namespace package)
-    ///     └── package1/
-    ///         ├── __init__.py
-    ///         └── module1.py
-    /// ```
+    #[doc = " Tests a namespace package layout (PEP 420):"]
+    #[doc = " ```"]
+    #[doc = " project/"]
+    #[doc = " └── namespace/        # No __init__.py (namespace package)"]
+    #[doc = "     └── package1/"]
+    #[doc = "         ├── __init__.py"]
+    #[doc = "         └── module1.py"]
+    #[doc = " ```"]
     #[test]
     fn test_namespace_packages() {
         let temp_dir = tempdir().unwrap();
@@ -564,13 +548,13 @@ mod tests {
         assert_eq!(match_sources(&paths, "namespace.package2.module1"), None);
     }
 
-    /// Tests a package with type stubs (.pyi files):
-    /// ```
-    /// project/
-    /// └── mypackage/
-    ///     ├── __init__.py
-    ///     └── module1.pyi   # Only .pyi file, no .py
-    /// ```
+    #[doc = " Tests a package with type stubs (.pyi files):"]
+    #[doc = " ```"]
+    #[doc = " project/"]
+    #[doc = " └── mypackage/"]
+    #[doc = "     ├── __init__.py"]
+    #[doc = "     └── module1.pyi   # Only .pyi file, no .py"]
+    #[doc = " ```"]
     #[test]
     fn test_type_stubs() {
         let temp_dir = tempdir().unwrap();
@@ -588,16 +572,16 @@ mod tests {
         );
     }
 
-    /// Tests a package with both a module and a directory having the same name:
-    /// ```
-    /// project/
-    /// └── mypackage/
-    ///     ├── __init__.py
-    ///     ├── feature.py      # Module with same name as directory
-    ///     └── feature/        # Directory with same name as module
-    ///         ├── __init__.py
-    ///         └── submodule.py
-    /// ```
+    #[doc = " Tests a package with both a module and a directory having the same name:"]
+    #[doc = " ```"]
+    #[doc = " project/"]
+    #[doc = " └── mypackage/"]
+    #[doc = "     ├── __init__.py"]
+    #[doc = "     ├── feature.py      # Module with same name as directory"]
+    #[doc = "     └── feature/        # Directory with same name as module"]
+    #[doc = "         ├── __init__.py"]
+    #[doc = "         └── submodule.py"]
+    #[doc = " ```"]
     #[test]
     fn test_same_name_module_and_directory() {
         let temp_dir = tempdir().unwrap();
@@ -622,18 +606,18 @@ mod tests {
         );
     }
 
-    /// Tests multiple source directories with different packages:
-    /// ```
-    /// project1/
-    /// └── package1/
-    ///     ├── __init__.py
-    ///     └── module1.py
-    ///
-    /// project2/
-    /// └── package2/
-    ///     ├── __init__.py
-    ///     └── module2.py
-    /// ```
+    #[doc = " Tests multiple source directories with different packages:"]
+    #[doc = " ```"]
+    #[doc = " project1/"]
+    #[doc = " └── package1/"]
+    #[doc = "     ├── __init__.py"]
+    #[doc = "     └── module1.py"]
+    #[doc = ""]
+    #[doc = " project2/"]
+    #[doc = " └── package2/"]
+    #[doc = "     ├── __init__.py"]
+    #[doc = "     └── module2.py"]
+    #[doc = " ```"]
     #[test]
     fn test_multiple_source_paths() {
         let temp_dir = tempdir().unwrap();
@@ -668,15 +652,15 @@ mod tests {
         );
     }
 
-    /// Tests behavior with an empty module name
-    /// ```
-    /// project/
-    /// └── mypackage/
-    /// ```
-    ///
-    /// In theory this should never happen since we expect
-    /// module names to have been normalized by the time we
-    /// call `match_sources`.
+    #[doc = " Tests behavior with an empty module name"]
+    #[doc = " ```"]
+    #[doc = " project/"]
+    #[doc = " └── mypackage/"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " In theory this should never happen since we expect"]
+    #[doc = " module names to have been normalized by the time we"]
+    #[doc = " call `match_sources`."]
     #[test]
     fn test_empty_module_name() {
         let temp_dir = tempdir().unwrap();
@@ -689,7 +673,6 @@ mod tests {
         assert_eq!(match_sources(&paths, ""), None);
     }
 
-    /// Tests behavior with an empty list of source paths
     #[test]
     fn test_empty_paths() {
         let paths: Vec<PathBuf> = vec![];

@@ -1,5 +1,3 @@
-//! Generate Markdown documentation for applicable rules.
-
 use std::collections::{BTreeMap, HashSet};
 use std::fmt::Write as _;
 use std::fs;
@@ -39,7 +37,7 @@ pub(crate) fn rule_redirects() -> BTreeMap<String, String> {
 
 #[derive(clap::Args)]
 pub(crate) struct Args {
-    /// Write the generated docs to stdout (rather than to the filesystem).
+    #[doc = " Write the generated docs to stdout (rather than to the filesystem)."]
     #[arg(long)]
     pub(crate) dry_run: bool,
 }

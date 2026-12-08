@@ -7,7 +7,6 @@ use ruff_python_ast::{self as ast, Expr, Stmt};
 use ruff_python_trivia::SimpleTokenizer;
 use ruff_text_size::{Ranged, TextSize};
 
-/// A test file: a path part named `tests`, or one starting with `test_`.
 pub(crate) fn is_test_path(path: &Path) -> bool {
     path.components().any(|component| {
         let part = component.as_os_str().to_string_lossy();
@@ -15,7 +14,6 @@ pub(crate) fn is_test_path(path: &Path) -> bool {
     })
 }
 
-/// A file of an Odoo addon: some ancestor directory holds a `__manifest__.py`.
 pub(crate) fn in_addon(path: &Path) -> bool {
     static ADDON_DIRS: LazyLock<Mutex<HashMap<PathBuf, bool>>> =
         LazyLock::new(|| Mutex::new(HashMap::new()));
@@ -47,19 +45,14 @@ pub(crate) fn in_addon(path: &Path) -> bool {
     false
 }
 
-/// Where a function's `def` (or `async def`) keyword starts: the position Python
-/// gives a function, after its decorators.
 pub(crate) fn def_start(function: &ast::StmtFunctionDef, source: &str) -> TextSize {
     header_start(&function.decorator_list, function.start(), source)
 }
 
-/// Where a class's `class` keyword starts, after its decorators.
 pub(crate) fn class_start(class: &ast::StmtClassDef, source: &str) -> TextSize {
     header_start(&class.decorator_list, class.start(), source)
 }
 
-/// The first token after a definition's decorators: ruff's range of a decorated
-/// definition starts at its first `@`, Python's at the keyword.
 fn header_start(decorators: &[ast::Decorator], start: TextSize, source: &str) -> TextSize {
     let Some(last) = decorators.last() else {
         return start;
@@ -70,7 +63,6 @@ fn header_start(decorators: &[ast::Decorator], start: TextSize, source: &str) ->
         .map_or(start, |token| token.start())
 }
 
-/// The last name of a callee: `route` for both `http.route` and `route`.
 pub(crate) fn callee_name(func: &Expr) -> &str {
     match func {
         Expr::Attribute(attribute) => attribute.attr.as_str(),
@@ -79,7 +71,6 @@ pub(crate) fn callee_name(func: &Expr) -> &str {
     }
 }
 
-/// The first decorator that calls something whose name ends with `route`.
 pub(crate) fn route_decorator(function: &ast::StmtFunctionDef) -> Option<&ast::ExprCall> {
     function
         .decorator_list
@@ -90,8 +81,6 @@ pub(crate) fn route_decorator(function: &ast::StmtFunctionDef) -> Option<&ast::E
         })
 }
 
-/// The `return` statements of a function body, not those of the functions it
-/// defines.
 pub(crate) fn returns(function: &ast::StmtFunctionDef) -> Vec<&ast::StmtReturn> {
     #[derive(Default)]
     struct Returns<'a> {
@@ -113,8 +102,6 @@ pub(crate) fn returns(function: &ast::StmtFunctionDef) -> Vec<&ast::StmtReturn> 
     visitor.found
 }
 
-/// Python's `str.isupper()`: at least one cased character, and every cased
-/// character upper case.
 pub(crate) fn is_upper(name: &str) -> bool {
     let mut cased = name
         .chars()
@@ -123,7 +110,6 @@ pub(crate) fn is_upper(name: &str) -> bool {
     cased.peek().is_some() && cased.all(char::is_uppercase)
 }
 
-/// A side of a comparison that holds no secret: a literal, or a named constant.
 pub(crate) fn is_constant_side(expr: &Expr) -> bool {
     expr.is_literal_expr() || matches!(expr, Expr::Name(name) if is_upper(name.id.as_str()))
 }

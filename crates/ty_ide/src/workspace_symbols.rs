@@ -3,8 +3,6 @@ use rayon::prelude::*;
 use ruff_db::files::File;
 use ty_project::{Db, parallel::ParallelIteratorExt};
 
-/// Get all workspace symbols matching the query string.
-/// Returns symbols from all files in the workspace, filtered by the query.
 pub fn workspace_symbols(db: &dyn Db, query: &str) -> Vec<WorkspaceSymbolInfo> {
     if query.is_empty() {
         return Vec::new();
@@ -40,12 +38,9 @@ pub fn workspace_symbols(db: &dyn Db, query: &str) -> Vec<WorkspaceSymbolInfo> {
         .collect()
 }
 
-/// A symbol found in the workspace, including the file it was found in.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorkspaceSymbolInfo {
-    /// The symbol information
     pub symbol: SymbolInfo<'static>,
-    /// The file containing the symbol
     pub file: File,
 }
 

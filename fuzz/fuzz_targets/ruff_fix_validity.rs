@@ -1,6 +1,3 @@
-//! Fuzzer harness which actively tries to find testcases that cause Ruff to introduce errors into
-//! the resulting file.
-
 #![no_main]
 
 use libfuzzer_sys::{Corpus, fuzz_target};

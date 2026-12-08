@@ -25,27 +25,18 @@ use crate::types::{
 };
 use ty_python_core::definition::Definition;
 
-/// The shape of a `TypedDict` constructor call that affects how we prepare it for inference.
 #[derive(Debug, Clone, Copy)]
 enum TypedDictConstructorForm<'expr> {
-    /// // Ex) `TD(x=1)`
     KeywordOnly,
-    /// // Ex) `TD({"x": 1})`
     LiteralOnly(&'expr ast::Expr),
-    /// // Ex) `TD(other)`
     SinglePositional(&'expr ast::Expr),
-    /// // Ex) `TD({"x": 1}, y=2)`
     MixedLiteralAndKeywords(&'expr ast::ExprDict),
-    /// // Ex) `TD(other, y=2)`
     MixedPositionalAndKeywords,
-    /// // Ex) `TD(*args)` or `TD(*args, y=2)`
     VariadicPositional,
-    /// // Ex) `TD(arg1, arg2)`
     MultiplePositionalArguments,
 }
 
 impl<'expr> TypedDictConstructorForm<'expr> {
-    /// Return the constructor form for `arguments`.
     fn from_arguments(arguments: &'expr ast::Arguments) -> Self {
         let [argument] = &arguments.args[..] else {
             return if arguments.args.is_empty() {
@@ -66,10 +57,6 @@ impl<'expr> TypedDictConstructorForm<'expr> {
 }
 
 impl<'db> TypeInferenceBuilder<'db, '_> {
-    /// Infer a `TypedDict(name, fields)` call expression.
-    ///
-    /// This method *does not* call `infer_expression` on the object being called;
-    /// it is assumed that the type for this AST node has already been inferred before this method is called.
     pub(super) fn infer_typeddict_call_expression(
         &mut self,
         call_expr: &ast::ExprCall,
@@ -402,15 +389,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         .map(|_| Type::TypedDict(typed_dict))
     }
 
-    /// Infers and validates a `TypedDict` constructor through one call-binding pipeline.
-    ///
-    /// Bare generic constructors infer from direct keyword arguments. Other forms use the existing
-    /// field-directed validation and bind against the class's default specialization:
-    ///
-    /// ```python
-    /// Box(value=1)        # Box[int]
-    /// Box({"value": 1})   # Box[Unknown]
-    /// ```
     pub(super) fn infer_typed_dict_constructor<'expr>(
         &mut self,
         callable_type: Type<'db>,
@@ -508,17 +486,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         })
     }
 
-    /// Returns whether constructor arguments can safely constrain a generic `TypedDict`.
-    ///
-    /// Mapping arguments, unresolved nested `TypedDict` fields, and gradual expected types remain
-    /// on the field-directed path so sibling arguments cannot force an unsound specialization:
-    ///
-    /// ```python
-    /// Outer(inner=Inner(value=1), marker="x")  # Outer[Unknown]
-    /// ```
-    ///
-    /// TODO: Remove this gate once ordinary generic call inference can safely handle mapping
-    /// arguments, nested `TypedDict` fields, and unresolved contextual type arguments.
     fn can_infer_generic_typed_dict_constructor(
         &self,
         class: ClassType<'db>,
@@ -571,13 +538,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
             })
     }
 
-    /// Prepare a `TypedDict` constructor call before general argument inference.
-    ///
-    /// This gives constructor values the declared field type as context, then validates the full
-    /// call once when needed. A lone positional dict literal is inferred as a `TypedDict`
-    /// expression directly, while mixed dict-literal and keyword calls infer the nested key and
-    /// value expressions without re-inferring the outer dict literal later during argument
-    /// binding.
     fn prepare_typed_dict_constructor<'expr>(
         &mut self,
         typed_dict: TypedDictType<'db>,
@@ -642,11 +602,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         );
     }
 
-    /// Infer keyword argument values for a `TypedDict` constructor.
-    ///
-    /// Named keywords are inferred against the declared type of the matching `TypedDict` field.
-    /// Unpacked `**kwargs` and unknown keys fall back to default inference because they do not
-    /// map to a single field declaration at this stage.
     pub(super) fn infer_typed_dict_constructor_keyword_values(
         &mut self,
         typed_dict: TypedDictType<'db>,
@@ -663,12 +618,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         }
     }
 
-    /// Infer the key and value expressions of a positional dict literal passed to a
-    /// `TypedDict` constructor alongside keyword arguments.
-    ///
-    /// The outer dict literal is intentionally left uninferred for later call binding; this helper only
-    /// pre-infers its nested expressions so full constructor validation can still combine keys
-    /// from the dict literal and keyword arguments without double-inferring the dict itself.
     fn infer_typed_dict_constructor_dict_literal_values(
         &mut self,
         typed_dict: TypedDictType<'db>,
@@ -701,17 +650,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         }
     }
 
-    /// Infer the `TypedDictSchema` for an "inlined"/"dangling" functional `TypedDict` definition,
-    /// such as `class Foo(TypedDict("Bar", {"x": int})): ...`.
-    ///
-    /// Note that, as of 2026-03-29, support for these is not mandated by the spec, and they are not
-    /// supported by pyrefly or zuban. However, they are supported by pyright and mypy. We also
-    /// support inline schemas for `NamedTuple`s, so it makes sense to do the same for `TypedDict`s
-    /// out of consistency.
-    ///
-    /// This method uses `self.expression_type()` for all non-type expressions: it is assumed that
-    /// all non-type expressions have already been inferred by a call to `self.validate_fields_arg()`,
-    /// which is called before this method in the inference process.
     fn infer_dangling_typeddict_spec(
         &mut self,
         fields_arg: &ast::Expr,
@@ -759,15 +697,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         schema
     }
 
-    /// Infer field types for functional `TypedDict` assignments in deferred phase, for example:
-    ///
-    /// ```python
-    /// TD = TypedDict("TD", {"x": "TD | None"}, total=False)
-    /// ```
-    ///
-    /// This is called during `infer_deferred_types` to infer field types after the `TypedDict`
-    /// definition is complete. This enables support for recursive `TypedDict`s where field types
-    /// may reference the `TypedDict` being defined.
     pub(super) fn infer_functional_typeddict_deferred(&mut self, arguments: &ast::Arguments) {
         if let Some(ast::Expr::Dict(dict_expr)) = arguments.args.get(1) {
             for ast::DictItem { key, value } in dict_expr {
@@ -820,10 +749,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         annotation
     }
 
-    /// Infer all non-type expressions in the `fields` argument of a functional `TypedDict` definition,
-    /// and emit diagnostics for invalid field keys. Type expressions are not inferred during this pass,
-    /// because it must be deferred for` TypedDict` definitions that may hold recursive references to
-    /// themselves.
     fn validate_fields_arg(&mut self, fields_arg: &ast::Expr) {
         let db = self.db();
         if let ast::Expr::Dict(dict_expr) = fields_arg {

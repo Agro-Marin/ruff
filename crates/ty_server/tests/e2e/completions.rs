@@ -5,7 +5,6 @@ use ty_server::ClientOptions;
 
 use crate::TestServerBuilder;
 
-/// Tests that auto-import is enabled by default.
 #[test]
 fn default_auto_import() -> Result<()> {
     let workspace_root = SystemPath::new("src");
@@ -54,7 +53,6 @@ walktr
     Ok(())
 }
 
-/// Tests that disabling auto-import works.
 #[test]
 fn disable_auto_import() -> Result<()> {
     let workspace_root = SystemPath::new("src");
@@ -191,9 +189,6 @@ complete_parenth
     Ok(())
 }
 
-/// Tests that the signature-help command is omitted when the client has not
-/// advertised support for it (for example, editors that would surface an
-/// "unsupported command" error).
 #[test]
 fn complete_function_parentheses_without_command_support() -> Result<()> {
     let workspace_root = SystemPath::new("src");
@@ -339,10 +334,6 @@ is_typedd
     Ok(())
 }
 
-/// Tests that auto-import completions show the fully
-/// qualified form when it will insert it for you. Also,
-/// that an `import` won't be shown when it won't
-/// actually be inserted.
 #[test]
 fn auto_import_shows_qualification() -> Result<()> {
     let workspace_root = SystemPath::new("src");
@@ -510,9 +501,6 @@ TypedDi<CURSOR>
     Ok(())
 }
 
-/// Tests that auto-import completions show the fully
-/// qualified form when it will insert it for you *and*
-/// will also show the import when it will be inserted.
 #[test]
 fn auto_import_shows_qualification_and_import() -> Result<()> {
     let workspace_root = SystemPath::new("src");
@@ -708,8 +696,6 @@ TypedDi<CURSOR>
     Ok(())
 }
 
-/// Tests that completions for function arguments will
-/// show a `=` suffix.
 #[test]
 fn function_parameter_shows_equals_suffix() -> Result<()> {
     let workspace_root = SystemPath::new("src");
@@ -775,11 +761,6 @@ re.match('', '', fla<CURSOR>
     Ok(())
 }
 
-/// Tests the LSP-facing shape for string-literal completions with an already-typed prefix.
-///
-/// The server intentionally returns the full completion in `insertText`. Without an explicit
-/// `textEdit`, LSP clients are allowed to interpret that insert text relative to the current
-/// word; for example, VS Code applies `insertText: "apple"` at `app|` as the suffix `le`.
 #[test]
 fn string_literal_completion_uses_full_lsp_insert_text() -> Result<()> {
     let workspace_root = SystemPath::new("src");

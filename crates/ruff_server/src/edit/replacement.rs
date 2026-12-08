@@ -7,8 +7,6 @@ pub(crate) struct Replacement {
 }
 
 impl Replacement {
-    /// Creates a [`Replacement`] that describes the `source_range` of `source` to replace
-    /// with `modified` sliced by `modified_range`.
     pub(crate) fn between(
         source: &str,
         source_line_starts: &[TextSize],

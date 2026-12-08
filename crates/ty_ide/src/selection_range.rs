@@ -5,8 +5,6 @@ use ruff_text_size::{Ranged, TextRange, TextSize};
 
 use crate::Db;
 
-/// Returns a list of nested selection ranges, where each range contains the next one.
-/// The first range in the list is the largest range containing the cursor position.
 pub fn selection_range(db: &dyn Db, file: PythonFile<'_>, offset: TextSize) -> Vec<TextRange> {
     let parsed = parsed_module(db, file).load(db);
     let range = TextRange::empty(offset);
@@ -29,8 +27,6 @@ pub fn selection_range(db: &dyn Db, file: PythonFile<'_>, offset: TextSize) -> V
     ranges
 }
 
-/// Determines if a node should be included in the selection range hierarchy.
-/// This filters out intermediate nodes that don't provide meaningful selections.
 fn should_include_in_selection(node: ruff_python_ast::AnyNodeRef) -> bool {
     use ruff_python_ast::AnyNodeRef;
 
@@ -41,7 +37,6 @@ fn should_include_in_selection(node: ruff_python_ast::AnyNodeRef) -> bool {
     }
 }
 
-/// Determines the content range of a valid string or byte literal if it's non-empty.
 fn literal_content_range(node: ruff_python_ast::AnyNodeRef, offset: TextSize) -> Option<TextRange> {
     use ruff_python_ast::AnyNodeRef;
     let range = match node {
@@ -61,7 +56,6 @@ mod tests {
     use ruff_db::files::FileRange;
     use ruff_text_size::Ranged;
 
-    /// Test selection range on a simple expression
     #[test]
     fn selection_range_simple_expression() {
         let test = CursorTest::builder()
@@ -101,7 +95,6 @@ x = 1 + <CURSOR>2
         ");
     }
 
-    /// Test selection range on a function call
     #[test]
     fn selection_range_function_call() {
         let test = CursorTest::builder()
@@ -147,7 +140,6 @@ print(\"he<CURSOR>llo\")
         "#);
     }
 
-    /// Test selection range when the cursor is in a string literal prefix
     #[test]
     fn selection_range_string_literal_prefix() {
         let test = CursorTest::builder()
@@ -175,7 +167,6 @@ r<CURSOR>"hello"
         "#);
     }
 
-    /// Test selection range on a string literal created during parser recovery
     #[test]
     fn selection_range_recovered_invalid_string_literal() {
         let test = CursorTest::builder()
@@ -197,7 +188,6 @@ r<CURSOR>"hello"
         "#);
     }
 
-    /// Test selection range on a function definition
     #[test]
     fn selection_range_function_definition() {
         let test = CursorTest::builder()
@@ -234,7 +224,6 @@ def my_<CURSOR>function():
         ");
     }
 
-    /// Test selection range on a class definition
     #[test]
     fn selection_range_class_definition() {
         let test = CursorTest::builder()
@@ -274,7 +263,6 @@ class My<CURSOR>Class:
         ");
     }
 
-    /// Test selection range on a deeply nested expression with comprehension, lambda, and subscript
     #[test]
     fn selection_range_deeply_nested_expression() {
         let test = CursorTest::builder()
@@ -338,7 +326,6 @@ result = [(lambda x: x[key.<CURSOR>attr])(item) for item in data if item is not 
         ");
     }
 
-    /// Test selection range on an empty string literal
     #[test]
     fn selection_range_empty_string_literal() {
         let test = CursorTest::builder()
@@ -366,7 +353,6 @@ result = [(lambda x: x[key.<CURSOR>attr])(item) for item in data if item is not 
         "#);
     }
 
-    /// Test selection range on a bytes literal
     #[test]
     fn selection_range_bytes_literal() {
         let test = CursorTest::builder()
@@ -400,7 +386,6 @@ b"he<CURSOR>llo"
         "#);
     }
 
-    /// Test selection range on an invalid bytes literal
     #[test]
     fn selection_range_invalid_bytes_literal() {
         let test = CursorTest::builder()

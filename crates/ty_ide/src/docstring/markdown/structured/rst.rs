@@ -5,8 +5,6 @@ use crate::docstring::document::rst;
 
 use super::{Section, SectionItem, SectionKind};
 
-/// Returns the portions of the docstring that describe canonical docstring data
-/// (e.g., parameters, return value, etc.).
 pub(super) fn structured_sections(source: &str) -> Vec<Section> {
     let mut sections = Vec::new();
 
@@ -23,7 +21,6 @@ pub(super) fn structured_sections(source: &str) -> Vec<Section> {
     sections
 }
 
-/// Validates a reST field list and stores cross-field metadata needed while rendering.
 struct RenderPlan<'a> {
     fields: &'a [rst::Field],
     parameter_types: SupplementalTypeFields<'a>,
@@ -33,12 +30,6 @@ struct RenderPlan<'a> {
 }
 
 impl<'a> RenderPlan<'a> {
-    /// Validates `fields` and builds a plan for structured rendering.
-    ///
-    /// This factory conservatively returns `None` when we aren't certain that
-    /// we can interpret the field list correctly. This indicates to the caller
-    /// that the field list should be left raw rather than replaced with
-    /// Markdown.
     fn from_fields(fields: &'a [rst::Field]) -> Option<Self> {
         let mut has_returns = false;
         let mut parameter_types = SupplementalTypeFields::default();
@@ -166,10 +157,6 @@ impl<'a> RenderPlan<'a> {
     }
 }
 
-/// Tracks `:type name:` fields that supplement matching value fields.
-///
-/// A separate type field is usable only when the corresponding value field
-/// exists and did not already include an inline type.
 #[derive(Default)]
 struct SupplementalTypeFields<'a> {
     types: FxHashMap<&'a str, &'a str>,
@@ -177,27 +164,6 @@ struct SupplementalTypeFields<'a> {
 }
 
 impl<'a> SupplementalTypeFields<'a> {
-    /// Returns the type to render for a value field.
-    ///
-    /// reST allows types inline on the value field:
-    ///
-    /// ```python
-    /// """
-    /// :param str value: The value.
-    /// """
-    /// ```
-    ///
-    /// It also allows types in separate supplemental fields:
-    ///
-    /// ```python
-    /// """
-    /// :param value: The value.
-    /// :type value: str
-    /// """
-    /// ```
-    ///
-    /// Inline types win; supplemental types are only used for matching fields
-    /// without inline types.
     fn type_for_value_field(&self, name: &str, inline_ty: Option<&'a str>) -> Option<&'a str> {
         inline_ty.or_else(|| self.types.get(name).copied())
     }

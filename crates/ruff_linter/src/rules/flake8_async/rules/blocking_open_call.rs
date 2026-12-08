@@ -7,33 +7,33 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks that async functions do not open files with blocking methods like `open`.
-///
-/// ## Why is this bad?
-/// Blocking an async function via a blocking call will block the entire
-/// event loop, preventing it from executing other tasks while waiting for the
-/// call to complete, negating the benefits of asynchronous programming.
-///
-/// Instead of making a blocking call, use an equivalent asynchronous library
-/// or function.
-///
-/// ## Example
-/// ```python
-/// async def foo():
-///     with open("bar.txt") as f:
-///         contents = f.read()
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import anyio
-///
-///
-/// async def foo():
-///     async with await anyio.open_file("bar.txt") as f:
-///         contents = await f.read()
-/// ```
+#[doc = r#"## What it does
+Checks that async functions do not open files with blocking methods like `open`.
+
+## Why is this bad?
+Blocking an async function via a blocking call will block the entire
+event loop, preventing it from executing other tasks while waiting for the
+call to complete, negating the benefits of asynchronous programming.
+
+Instead of making a blocking call, use an equivalent asynchronous library
+or function.
+
+## Example
+```python
+async def foo():
+    with open("bar.txt") as f:
+        contents = f.read()
+```
+
+Use instead:
+```python
+import anyio
+
+
+async def foo():
+    async with await anyio.open_file("bar.txt") as f:
+        contents = await f.read()
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.5.0", category = Category::Suspicious)]
 pub(crate) struct BlockingOpenCallInAsyncFunction;
@@ -45,7 +45,6 @@ impl Violation for BlockingOpenCallInAsyncFunction {
     }
 }
 
-/// ASYNC230
 pub(crate) fn blocking_open_call(checker: &Checker, call: &ast::ExprCall) {
     if !checker.semantic().in_async_context() {
         return;
@@ -58,7 +57,6 @@ pub(crate) fn blocking_open_call(checker: &Checker, call: &ast::ExprCall) {
     }
 }
 
-/// Returns `true` if the expression resolves to a blocking open call, like `open` or `Path().open()`.
 fn is_open_call(func: &Expr, semantic: &SemanticModel) -> bool {
     semantic
         .resolve_qualified_name(func)
@@ -70,7 +68,6 @@ fn is_open_call(func: &Expr, semantic: &SemanticModel) -> bool {
         })
 }
 
-/// Returns `true` if an expression resolves to a call to `pathlib.Path.open`.
 pub(crate) fn is_open_call_from_pathlib(func: &Expr, semantic: &SemanticModel) -> bool {
     let Expr::Attribute(ast::ExprAttribute { attr, value, .. }) = func else {
         return false;

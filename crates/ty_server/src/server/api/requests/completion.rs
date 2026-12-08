@@ -175,14 +175,6 @@ impl RetriableRequestHandler for CompletionRequestHandler {
     const RETRY_ON_CANCELLATION: bool = true;
 }
 
-/// Maps an editor-neutral completion intent to the concrete LSP command the
-/// client should run after applying the completion.
-///
-/// The intent itself is decided in `ty_ide`; this is the single place that knows
-/// any editor-specific command identifiers.
-///
-/// Returns `None` when the client has not advertised support for the command,
-/// so that clients without a handler never receive one.
 fn to_lsp_command(
     command: CompletionCommand,
     client_capabilities: ResolvedClientCapabilities,

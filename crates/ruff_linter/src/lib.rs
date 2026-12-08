@@ -1,10 +1,3 @@
-//! This is the library for the [Ruff] Python linter.
-//!
-//! **The API is currently completely unstable**
-//! and subject to change drastically.
-//!
-//! [Ruff]: https://github.com/astral-sh/ruff
-
 pub use locator::Locator;
 pub use noqa::{SuppressionKind, generate_suppression_edits};
 #[cfg(feature = "clap")]
@@ -68,7 +61,6 @@ mod tests {
     use crate::source_kind::SourceKind;
     use crate::test::{print_messages, test_contents};
 
-    /// Test for ad-hoc debugging.
     #[test]
     #[ignore]
     fn linter_quick_test() {

@@ -13,40 +13,40 @@ use crate::rules::perflint::helpers::{comment_strings_in_range, statement_deleti
 use crate::rules::refurb::helpers::{IterLocation, parenthesize_loop_iter_if_necessary};
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for `for` loops that can be replaced by a dictionary comprehension.
-///
-/// ## Why is this bad?
-/// When creating or extending a dictionary in a for-loop, prefer a dictionary
-/// comprehension. Comprehensions are more readable and more performant.
-///
-/// For example, when comparing `{x: x for x in list(range(1000))}` to the `for`
-/// loop version, the comprehension is ~10% faster on Python 3.11.
-///
-/// Note that, as with all `perflint` rules, this is only intended as a
-/// micro-optimization, and will have a negligible impact on performance in
-/// most cases.
-///
-/// ## Example
-/// ```python
-/// pairs = (("a", 1), ("b", 2))
-/// result = {}
-/// for x, y in pairs:
-///     if y % 2:
-///         result[x] = y
-/// ```
-///
-/// Use instead:
-/// ```python
-/// pairs = (("a", 1), ("b", 2))
-/// result = {x: y for x, y in pairs if y % 2}
-/// ```
-///
-/// If you're appending to an existing dictionary, use the `update` method instead:
-/// ```python
-/// pairs = (("a", 1), ("b", 2))
-/// result.update({x: y for x, y in pairs if y % 2})
-/// ```
+#[doc = r#"## What it does
+Checks for `for` loops that can be replaced by a dictionary comprehension.
+
+## Why is this bad?
+When creating or extending a dictionary in a for-loop, prefer a dictionary
+comprehension. Comprehensions are more readable and more performant.
+
+For example, when comparing `{x: x for x in list(range(1000))}` to the `for`
+loop version, the comprehension is ~10% faster on Python 3.11.
+
+Note that, as with all `perflint` rules, this is only intended as a
+micro-optimization, and will have a negligible impact on performance in
+most cases.
+
+## Example
+```python
+pairs = (("a", 1), ("b", 2))
+result = {}
+for x, y in pairs:
+    if y % 2:
+        result[x] = y
+```
+
+Use instead:
+```python
+pairs = (("a", 1), ("b", 2))
+result = {x: y for x, y in pairs if y % 2}
+```
+
+If you're appending to an existing dictionary, use the `update` method instead:
+```python
+pairs = (("a", 1), ("b", 2))
+result.update({x: y for x, y in pairs if y % 2})
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.5.0", category = Category::Pedantic)]
 pub(crate) struct ManualDictComprehension {
@@ -83,7 +83,6 @@ impl Violation for ManualDictComprehension {
     }
 }
 
-/// PERF403
 pub(crate) fn manual_dict_comprehension(checker: &Checker, for_stmt: &ast::StmtFor) {
     let ast::StmtFor {
         body, target, iter, ..

@@ -12,36 +12,36 @@ use crate::rules::ruff::rules::unnecessary_round::{
 };
 use crate::{AlwaysFixableViolation, Applicability, Edit, Fix};
 
-/// ## What it does
-/// Checks for `int` conversions of values that are already integers.
-///
-/// ## Why is this bad?
-/// Such a conversion is unnecessary.
-///
-/// ## Known problems
-/// This rule may produce false positives for `round`, `math.ceil`, `math.floor`,
-/// and `math.trunc` calls when values override the `__round__`, `__ceil__`, `__floor__`,
-/// or `__trunc__` operators such that they don't return an integer.
-///
-/// ## Example
-///
-/// ```python
-/// int(len([]))
-/// int(round(foo, None))
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// len([])
-/// round(foo)
-/// ```
-///
-/// ## Fix safety
-/// The fix for `round`, `math.ceil`, `math.floor`, and `math.truncate` is unsafe
-/// because removing the `int` conversion can change the semantics for values
-/// overriding the `__round__`, `__ceil__`, `__floor__`, or `__trunc__` dunder methods
-/// such that they don't return an integer.
+#[doc = r#"## What it does
+Checks for `int` conversions of values that are already integers.
+
+## Why is this bad?
+Such a conversion is unnecessary.
+
+## Known problems
+This rule may produce false positives for `round`, `math.ceil`, `math.floor`,
+and `math.trunc` calls when values override the `__round__`, `__ceil__`, `__floor__`,
+or `__trunc__` operators such that they don't return an integer.
+
+## Example
+
+```python
+int(len([]))
+int(round(foo, None))
+```
+
+Use instead:
+
+```python
+len([])
+round(foo)
+```
+
+## Fix safety
+The fix for `round`, `math.ceil`, `math.floor`, and `math.truncate` is unsafe
+because removing the `int` conversion can change the semantics for values
+overriding the `__round__`, `__ceil__`, `__floor__`, or `__trunc__` dunder methods
+such that they don't return an integer."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.10.0", category = Category::Complexity)]
 pub(crate) struct UnnecessaryCastToInt;
@@ -57,7 +57,6 @@ impl AlwaysFixableViolation for UnnecessaryCastToInt {
     }
 }
 
-/// RUF046
 pub(crate) fn unnecessary_cast_to_int(checker: &Checker, call: &ExprCall) {
     let Some(argument) = single_argument_to_int_call(call, checker.semantic()) else {
         return;
@@ -110,8 +109,6 @@ pub(crate) fn unnecessary_cast_to_int(checker: &Checker, call: &ExprCall) {
         .set_fix(fix);
 }
 
-/// Returns `Some` if `call` in `int(call(...))` is a method that returns an `int`
-/// and `None` otherwise.
 fn call_applicability(checker: &Checker, inner_call: &ExprCall) -> Option<Applicability> {
     let (func, arguments) = (&inner_call.func, &inner_call.arguments);
 
@@ -155,9 +152,6 @@ fn single_argument_to_int_call<'a>(
     Some(argument)
 }
 
-/// Determines the [`Applicability`] for a `round(..)` call.
-///
-/// The Applicability depends on the `ndigits` and the number argument.
 fn round_applicability(arguments: &Arguments, semantic: &SemanticModel) -> Option<Applicability> {
     let (_rounded, rounded_value, ndigits_value) = rounded_and_ndigits(arguments, semantic)?;
 

@@ -8,49 +8,49 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for assignment of `self` and `cls` in instance and class methods respectively.
-///
-/// This check also applies to `__new__` even though this is technically
-/// a static method.
-///
-/// ## Why is this bad?
-/// The identifiers `self` and `cls` are conventional in Python for the first parameter of instance
-/// methods and class methods, respectively. Assigning new values to these variables can be
-/// confusing for others reading your code; using a different variable name can lead to clearer
-/// code.
-///
-/// ## Example
-///
-/// ```python
-/// class Version:
-///     def add(self, other):
-///         self = self + other
-///         return self
-///
-///     @classmethod
-///     def superclass(cls):
-///         cls = cls.__mro__[-1]
-///         return cls
-/// ```
-///
-/// Use instead:
-/// ```python
-/// class Version:
-///     def add(self, other):
-///         new_version = self + other
-///         return new_version
-///
-///     @classmethod
-///     def superclass(cls):
-///         supercls = cls.__mro__[-1]
-///         return supercls
-/// ```
-///
-/// ## Options
-///
-/// - `lint.pep8-naming.classmethod-decorators`
-/// - `lint.pep8-naming.staticmethod-decorators`
+#[doc = r#"## What it does
+Checks for assignment of `self` and `cls` in instance and class methods respectively.
+
+This check also applies to `__new__` even though this is technically
+a static method.
+
+## Why is this bad?
+The identifiers `self` and `cls` are conventional in Python for the first parameter of instance
+methods and class methods, respectively. Assigning new values to these variables can be
+confusing for others reading your code; using a different variable name can lead to clearer
+code.
+
+## Example
+
+```python
+class Version:
+    def add(self, other):
+        self = self + other
+        return self
+
+    @classmethod
+    def superclass(cls):
+        cls = cls.__mro__[-1]
+        return cls
+```
+
+Use instead:
+```python
+class Version:
+    def add(self, other):
+        new_version = self + other
+        return new_version
+
+    @classmethod
+    def superclass(cls):
+        supercls = cls.__mro__[-1]
+        return supercls
+```
+
+## Options
+
+- `lint.pep8-naming.classmethod-decorators`
+- `lint.pep8-naming.staticmethod-decorators`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.6.0", category = Category::Suspicious)]
 pub(crate) struct SelfOrClsAssignment {
@@ -73,7 +73,6 @@ impl Violation for SelfOrClsAssignment {
     }
 }
 
-/// PLW0642
 pub(crate) fn self_or_cls_assignment(checker: &Checker, target: &Expr) {
     let ScopeKind::Function(ast::StmtFunctionDef {
         name,

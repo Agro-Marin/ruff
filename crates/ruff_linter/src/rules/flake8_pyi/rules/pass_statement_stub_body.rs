@@ -6,25 +6,25 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for `pass` statements in empty stub bodies.
-///
-/// ## Why is this bad?
-/// For stylistic consistency, `...` should always be used rather than `pass`
-/// in stub files.
-///
-/// ## Example
-/// ```pyi
-/// def foo(bar: int) -> list[int]: pass
-/// ```
-///
-/// Use instead:
-/// ```pyi
-/// def foo(bar: int) -> list[int]: ...
-/// ```
-///
-/// ## References
-/// - [Typing documentation - Writing and Maintaining Stub Files](https://typing.python.org/en/latest/guides/writing_stubs.html)
+#[doc = r#"## What it does
+Checks for `pass` statements in empty stub bodies.
+
+## Why is this bad?
+For stylistic consistency, `...` should always be used rather than `pass`
+in stub files.
+
+## Example
+```pyi
+def foo(bar: int) -> list[int]: pass
+```
+
+Use instead:
+```pyi
+def foo(bar: int) -> list[int]: ...
+```
+
+## References
+- [Typing documentation - Writing and Maintaining Stub Files](https://typing.python.org/en/latest/guides/writing_stubs.html)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.253", category = Category::Style)]
 pub(crate) struct PassStatementStubBody;
@@ -40,7 +40,6 @@ impl AlwaysFixableViolation for PassStatementStubBody {
     }
 }
 
-/// PYI009
 pub(crate) fn pass_statement_stub_body(checker: &Checker, body: &[Stmt]) {
     let [Stmt::Pass(pass)] = body else {
         return;

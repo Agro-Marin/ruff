@@ -10,7 +10,6 @@ use ruff_workspace::resolver::{ResolvedFile, RootSettings, project_files_in_path
 
 use crate::args::ConfigArguments;
 
-/// Show the list of files to be checked based on current settings.
 pub(crate) fn show_files(
     files: &[PathBuf],
     root_settings: &RootSettings,

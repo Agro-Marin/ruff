@@ -16,43 +16,43 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{Applicability, Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for redundant `Literal[None]` annotations.
-///
-/// ## Why is this bad?
-/// While `Literal[None]` is a valid type annotation, it is semantically equivalent to `None`.
-/// Prefer `None` over `Literal[None]` for both consistency and readability.
-///
-/// ## Example
-/// ```python
-/// from typing import Literal
-///
-/// Literal[None]
-/// Literal[1, 2, 3, "foo", 5, None]
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from typing import Literal
-///
-/// None
-/// Literal[1, 2, 3, "foo", 5] | None
-/// ```
-///
-/// ## Fix safety and availability
-/// In Python files, this rule's fix is marked as unsafe because replacing
-/// `Literal[...]` can change runtime-visible annotation objects, such as the
-/// result of `typing.get_args`.
-///
-/// In stub files, the fix is marked as safe unless the literal contains comments.
-///
-/// There is currently no fix available when applying the fix would lead to
-/// a `TypeError` from an expression of the form `None | None` or when we
-/// are unable to import the symbol `typing.Optional` and the Python version
-/// is 3.9 or below.
-///
-/// ## References
-/// - [Typing documentation: Legal parameters for `Literal` at type check time](https://typing.python.org/en/latest/spec/literal.html#legal-parameters-for-literal-at-type-check-time)
+#[doc = r#"## What it does
+Checks for redundant `Literal[None]` annotations.
+
+## Why is this bad?
+While `Literal[None]` is a valid type annotation, it is semantically equivalent to `None`.
+Prefer `None` over `Literal[None]` for both consistency and readability.
+
+## Example
+```python
+from typing import Literal
+
+Literal[None]
+Literal[1, 2, 3, "foo", 5, None]
+```
+
+Use instead:
+```python
+from typing import Literal
+
+None
+Literal[1, 2, 3, "foo", 5] | None
+```
+
+## Fix safety and availability
+In Python files, this rule's fix is marked as unsafe because replacing
+`Literal[...]` can change runtime-visible annotation objects, such as the
+result of `typing.get_args`.
+
+In stub files, the fix is marked as safe unless the literal contains comments.
+
+There is currently no fix available when applying the fix would lead to
+a `TypeError` from an expression of the form `None | None` or when we
+are unable to import the symbol `typing.Optional` and the Python version
+is 3.9 or below.
+
+## References
+- [Typing documentation: Legal parameters for `Literal` at type check time](https://typing.python.org/en/latest/spec/literal.html#legal-parameters-for-literal-at-type-check-time)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.13.0", category = Category::Style)]
 pub(crate) struct RedundantNoneLiteral {
@@ -84,7 +84,6 @@ impl Violation for RedundantNoneLiteral {
     }
 }
 
-/// PYI061
 pub(crate) fn redundant_none_literal<'a>(checker: &Checker, literal_expr: &'a Expr) {
     let semantic = checker.semantic();
 
@@ -143,15 +142,6 @@ pub(crate) fn redundant_none_literal<'a>(checker: &Checker, literal_expr: &'a Ex
     }
 }
 
-/// If possible, return a [`Fix`] for a violation of this rule.
-///
-/// Avoid producing code that would raise an exception when
-/// `Literal[None] | None` would be fixed to `None | None`.
-/// Instead, do not provide a fix. We don't need to worry about unions
-/// that use [`typing.Union`], as `Union[None, None]` is valid Python.
-/// See <https://github.com/astral-sh/ruff/issues/14567>.
-///
-/// [`typing.Union`]: https://docs.python.org/3/library/typing.html#typing.Union
 fn create_fix(
     checker: &Checker,
     literal_expr: &Expr,
@@ -269,9 +259,6 @@ enum UnionKind {
     BitOr,
 }
 
-/// Check if the union expression needs parentheses to preserve operator precedence.
-/// This is needed when the union is part of a larger expression where the `|` operator
-/// has lower precedence than the surrounding operations (like attribute access).
 fn needs_parentheses_for_precedence(
     semantic: &ruff_python_semantic::SemanticModel,
     literal_expr: &Expr,

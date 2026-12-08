@@ -12,30 +12,30 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{Applicability, Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for duplicate union members.
-///
-/// ## Why is this bad?
-/// Duplicate union members are redundant and should be removed.
-///
-/// ## Example
-/// ```python
-/// foo: str | str
-/// ```
-///
-/// Use instead:
-/// ```python
-/// foo: str
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as safe unless the union contains comments.
-///
-/// For nested union, the fix will flatten type expressions into a single
-/// top-level union.
-///
-/// ## References
-/// - [Python documentation: `typing.Union`](https://docs.python.org/3/library/typing.html#typing.Union)
+#[doc = r#"## What it does
+Checks for duplicate union members.
+
+## Why is this bad?
+Duplicate union members are redundant and should be removed.
+
+## Example
+```python
+foo: str | str
+```
+
+Use instead:
+```python
+foo: str
+```
+
+## Fix safety
+This rule's fix is marked as safe unless the union contains comments.
+
+For nested union, the fix will flatten type expressions into a single
+top-level union.
+
+## References
+- [Python documentation: `typing.Union`](https://docs.python.org/3/library/typing.html#typing.Union)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.262", category = Category::Correctness)]
 pub(crate) struct DuplicateUnionMember {
@@ -58,7 +58,6 @@ impl Violation for DuplicateUnionMember {
     }
 }
 
-/// PYI016
 pub(crate) fn duplicate_union_member<'a>(checker: &Checker, expr: &'a Expr) {
     let mut seen_nodes: HashSet<ComparableExpr<'_>, _> = FxHashSet::default();
     let mut unique_nodes: Vec<&Expr> = Vec::new();
@@ -145,13 +144,10 @@ pub(crate) fn duplicate_union_member<'a>(checker: &Checker, expr: &'a Expr) {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum UnionKind {
-    /// E.g., `typing.Union[int, str]`
     TypingUnion,
-    /// E.g., `int | str`
     PEP604,
 }
 
-/// Generate a [`Fix`] for two or more type expressions, e.g. `int | float | complex`.
 fn generate_pep604_fix(
     checker: &Checker,
     nodes: Vec<&Expr>,

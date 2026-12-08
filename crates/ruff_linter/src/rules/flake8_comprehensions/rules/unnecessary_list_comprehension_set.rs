@@ -11,26 +11,26 @@ use crate::{AlwaysFixableViolation, Edit, Fix};
 
 use crate::rules::flake8_comprehensions::helpers;
 
-/// ## What it does
-/// Checks for unnecessary list comprehensions.
-///
-/// ## Why is this bad?
-/// It's unnecessary to use a list comprehension inside a call to `set()`,
-/// since there is an equivalent comprehension for this type.
-///
-/// ## Example
-/// ```python
-/// set([f(x) for x in foo])
-/// ```
-///
-/// Use instead:
-/// ```python
-/// {f(x) for x in foo}
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe, as it may occasionally drop comments
-/// when rewriting the call. In most cases, though, comments will be preserved.
+#[doc = r#"## What it does
+Checks for unnecessary list comprehensions.
+
+## Why is this bad?
+It's unnecessary to use a list comprehension inside a call to `set()`,
+since there is an equivalent comprehension for this type.
+
+## Example
+```python
+set([f(x) for x in foo])
+```
+
+Use instead:
+```python
+{f(x) for x in foo}
+```
+
+## Fix safety
+This rule's fix is marked as unsafe, as it may occasionally drop comments
+when rewriting the call. In most cases, though, comments will be preserved."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.58", category = Category::Complexity)]
 pub(crate) struct UnnecessaryListComprehensionSet;
@@ -46,7 +46,6 @@ impl AlwaysFixableViolation for UnnecessaryListComprehensionSet {
     }
 }
 
-/// C403 (`set([...])`)
 pub(crate) fn unnecessary_list_comprehension_set(checker: &Checker, call: &ast::ExprCall) {
     let Some(argument) = helpers::exactly_one_argument_with_matching_function(
         "set",

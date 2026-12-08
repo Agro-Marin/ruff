@@ -6,29 +6,29 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for functions in stub (`.pyi`) files that contain multiple
-/// statements.
-///
-/// ## Why is this bad?
-/// Stub files are never executed, and are only intended to define type hints.
-/// As such, functions in stub files should not contain functional code, and
-/// should instead contain only a single statement (e.g., `...`).
-///
-/// ## Example
-///
-/// ```pyi
-/// def function():
-///     x = 1
-///     y = 2
-///     return x + y
-/// ```
-///
-/// Use instead:
-///
-/// ```pyi
-/// def function(): ...
-/// ```
+#[doc = r#"## What it does
+Checks for functions in stub (`.pyi`) files that contain multiple
+statements.
+
+## Why is this bad?
+Stub files are never executed, and are only intended to define type hints.
+As such, functions in stub files should not contain functional code, and
+should instead contain only a single statement (e.g., `...`).
+
+## Example
+
+```pyi
+def function():
+    x = 1
+    y = 2
+    return x + y
+```
+
+Use instead:
+
+```pyi
+def function(): ...
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.271", category = Category::Correctness)]
 pub(crate) struct StubBodyMultipleStatements;
@@ -40,7 +40,6 @@ impl Violation for StubBodyMultipleStatements {
     }
 }
 
-/// PYI048
 pub(crate) fn stub_body_multiple_statements(checker: &Checker, stmt: &Stmt, body: &[Stmt]) {
     if body.len() > 1 {
         checker.report_diagnostic(StubBodyMultipleStatements, stmt.identifier());

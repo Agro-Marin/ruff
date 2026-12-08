@@ -17,7 +17,6 @@ use crate::commands::format::{
 };
 use crate::stdin::{parrot_stdin, read_from_stdin};
 
-/// Run the formatter over a single file, read from `stdin`.
 pub(crate) fn format_stdin(
     cli: &FormatArguments,
     config_arguments: &ConfigArguments,
@@ -77,7 +76,6 @@ pub(crate) fn format_stdin(
     }
 }
 
-/// Format source code read from `stdin`.
 fn format_source_code(
     path: Option<&Path>,
     range: Option<FormatRange>,

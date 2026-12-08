@@ -77,7 +77,6 @@ type FxOrderSet<V> = ordermap::set::OrderSet<V, BuildHasherDefault<FxHasher>>;
 type FxIndexMap<K, V> = indexmap::IndexMap<K, V, BuildHasherDefault<FxHasher>>;
 type FxIndexSet<V> = indexmap::IndexSet<V, BuildHasherDefault<FxHasher>>;
 
-/// Returns the default registry with all known semantic lints.
 pub fn default_lint_registry() -> &'static LintRegistry {
     static REGISTRY: std::sync::LazyLock<LintRegistry> = std::sync::LazyLock::new(|| {
         let mut registry = LintRegistryBuilder::default();
@@ -88,7 +87,6 @@ pub fn default_lint_registry() -> &'static LintRegistry {
     &REGISTRY
 }
 
-/// Register all known semantic lints.
 pub fn register_lints(registry: &mut LintRegistryBuilder) {
     types::register_lints(registry);
     registry.register_lint(&UNUSED_IGNORE_COMMENT);
@@ -101,22 +99,12 @@ pub fn register_lints(registry: &mut LintRegistryBuilder) {
 
 #[derive(Debug, Clone, PartialEq, Eq, get_size2::GetSize)]
 pub struct AnalysisSettings {
-    /// Whether to infer return types for functions without return annotations.
     pub return_type_inference: ReturnTypeInference,
 
-    /// Whether narrowing with generic classes uses the top materialization.
     pub strict_generic_narrowing: bool,
 
-    /// Whether ty should use conservative equality and inequality semantics.
     pub strict_equality_semantics: bool,
 
-    /// Whether errors can be suppressed with `type: ignore` comments.
-    ///
-    /// If set to false, ty won't:
-    ///
-    /// * allow suppressing errors with `type: ignore` comments
-    /// * report unused `type: ignore` comments
-    /// * report invalid `type: ignore` comments
     pub respect_type_ignore_comments: bool,
 
     pub allowed_unresolved_imports: ModuleGlobSet,
@@ -137,17 +125,17 @@ impl Default for AnalysisSettings {
     }
 }
 
-/// Controls return type inference for functions without explicit return annotations.
+#[doc = " Controls return type inference for functions without explicit return annotations."]
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, get_size2::GetSize)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub enum ReturnTypeInference {
-    /// Do not infer return types from function bodies. Unannotated functions
-    /// will have an inferred return type of `Unknown`.
+    #[doc = " Do not infer return types from function bodies. Unannotated functions"]
+    #[doc = " will have an inferred return type of `Unknown`."]
     #[default]
     Never,
-    /// Infer return types for unannotated functions and methods.
+    #[doc = " Infer return types for unannotated functions and methods."]
     Always,
 }
 
@@ -161,14 +149,6 @@ impl ty_combine::Combine for ReturnTypeInference {
     fn combine_with(&mut self, _other: Self) {}
 }
 
-/// Returns all attribute assignments (and their method scope IDs) with a symbol name matching
-/// the one given for a specific class body scope.
-///
-/// Loop headers are excluded: rebinding an attribute's receiver can create a loop header for the
-/// attribute without assigning to the attribute itself.
-///
-/// Only call this when doing type inference on the same file as `class_body_scope`, otherwise it
-/// introduces a direct dependency on that file's AST.
 pub(crate) fn attribute_assignments<'db, 's>(
     db: &'db dyn Db,
     class_body_scope: ScopeId<'db>,
@@ -196,11 +176,6 @@ pub(crate) fn attribute_assignments<'db, 's>(
     })
 }
 
-/// Returns all attribute declarations (and their method scope IDs) with a symbol name matching
-/// the one given for a specific class body scope.
-///
-/// Only call this when doing type inference on the same file as `class_body_scope`, otherwise it
-/// introduces a direct dependency on that file's AST.
 pub(crate) fn attribute_declarations<'db, 's>(
     db: &'db dyn Db,
     class_body_scope: ScopeId<'db>,
@@ -219,7 +194,6 @@ pub(crate) fn attribute_declarations<'db, 's>(
     })
 }
 
-/// Get the module-level docstring for the given file.
 pub(crate) fn module_docstring(db: &dyn Db, file: PythonFile<'_>) -> Option<String> {
     let module = parsed_module(db, file).load(db);
     docstring_from_body(module.suite())
@@ -292,9 +266,4 @@ impl IOErrorDiagnostic {
     }
 }
 
-/// Many type-inference queries union together results from previous iterations to
-/// ensure convergence. However, the first couple iterations are often prone to get
-/// values that will soon converge, but where unioning in the early value causes an
-/// unrecoverable loss of precision. This constant controls how many iterations
-/// are considered likely to produce "tainted" results that should be discarded.
 const TAINTED_CYCLES: u32 = 3;

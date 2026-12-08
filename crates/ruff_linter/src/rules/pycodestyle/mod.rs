@@ -1,4 +1,3 @@
-//! Rules from [pycodestyle](https://pypi.org/project/pycodestyle/).
 pub(crate) mod rules;
 pub mod settings;
 
@@ -208,7 +207,6 @@ mod tests {
         Ok(())
     }
 
-    /// Tests the compatibility of E2 rules (E202, E225 and E275) on syntactically incorrect code.
     #[test]
     fn white_space_syntax_error_compatibility() -> Result<()> {
         let diagnostics = test_path(
@@ -267,7 +265,6 @@ mod tests {
         Ok(())
     }
 
-    /// Tests the compatibility of the blank line top level rule and isort.
     #[test_case(-1, 0)]
     #[test_case(1, 1)]
     #[test_case(0, 0)]
@@ -297,7 +294,6 @@ mod tests {
         Ok(())
     }
 
-    /// Tests the compatibility of the blank line too many lines and isort.
     #[test_case(-1, 0)]
     #[test_case(1, 1)]
     #[test_case(0, 0)]

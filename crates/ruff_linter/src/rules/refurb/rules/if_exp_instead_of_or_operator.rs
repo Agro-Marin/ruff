@@ -13,35 +13,35 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{Applicability, Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for ternary `if` expressions that can be replaced with the `or`
-/// operator.
-///
-/// ## Why is this bad?
-/// Ternary `if` expressions are more verbose than `or` expressions while
-/// providing the same functionality.
-///
-/// ## Example
-/// ```python
-/// x, y = 1, 2
-///
-/// z = x if x else y
-/// ```
-///
-/// Use instead:
-/// ```python
-/// x, y = 1, 2
-///
-/// z = x or y
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe in the event that the body of the
-/// `if` expression contains side effects or comments.
-///
-/// For example, `foo` will be called twice in `foo() if foo() else bar()`
-/// (assuming `foo()` returns a truthy value), but only once in
-/// `foo() or bar()`.
+#[doc = r#"## What it does
+Checks for ternary `if` expressions that can be replaced with the `or`
+operator.
+
+## Why is this bad?
+Ternary `if` expressions are more verbose than `or` expressions while
+providing the same functionality.
+
+## Example
+```python
+x, y = 1, 2
+
+z = x if x else y
+```
+
+Use instead:
+```python
+x, y = 1, 2
+
+z = x or y
+```
+
+## Fix safety
+This rule's fix is marked as unsafe in the event that the body of the
+`if` expression contains side effects or comments.
+
+For example, `foo` will be called twice in `foo() if foo() else bar()`
+(assuming `foo()` returns a truthy value), but only once in
+`foo() or bar()`."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.15.0", category = Category::Complexity)]
 pub(crate) struct IfExpInsteadOfOrOperator;
@@ -59,7 +59,6 @@ impl Violation for IfExpInsteadOfOrOperator {
     }
 }
 
-/// FURB110
 pub(crate) fn if_exp_instead_of_or_operator(checker: &Checker, if_expr: &ast::ExprIf) {
     let ast::ExprIf {
         test,
@@ -94,13 +93,6 @@ pub(crate) fn if_exp_instead_of_or_operator(checker: &Checker, if_expr: &ast::Ex
     ));
 }
 
-/// Parenthesize an expression for use in an `or` operator (e.g., parenthesize `x` in `x or y`),
-/// if it's required to maintain the correct order of operations.
-///
-/// If the expression is already parenthesized, it will be returned as-is regardless of whether
-/// the parentheses are required.
-///
-/// See: <https://docs.python.org/3/reference/expressions.html#operator-precedence>
 fn parenthesize_test<'a>(
     expr: &Expr,
     if_expr: &ast::ExprIf,

@@ -10,29 +10,29 @@ use crate::{AlwaysFixableViolation, Edit, Fix};
 
 use crate::rules::flake8_quotes::helpers::{contains_escaped_quote, raw_contents, unescape_string};
 
-/// ## What it does
-/// Checks for strings that include unnecessarily escaped quotes.
-///
-/// ## Why is this bad?
-/// If a string contains an escaped quote that doesn't match the quote
-/// character used for the string, it's unnecessary and can be removed.
-///
-/// ## Example
-/// ```python
-/// foo = "bar\'s"
-/// ```
-///
-/// Use instead:
-/// ```python
-/// foo = "bar's"
-/// ```
-///
-/// ## Formatter compatibility
-/// We recommend against using this rule alongside the [formatter]. The
-/// formatter automatically removes unnecessary escapes, making the rule
-/// redundant.
-///
-/// [formatter]: https://docs.astral.sh/ruff/formatter
+#[doc = r#"## What it does
+Checks for strings that include unnecessarily escaped quotes.
+
+## Why is this bad?
+If a string contains an escaped quote that doesn't match the quote
+character used for the string, it's unnecessary and can be removed.
+
+## Example
+```python
+foo = "bar\'s"
+```
+
+Use instead:
+```python
+foo = "bar's"
+```
+
+## Formatter compatibility
+We recommend against using this rule alongside the [formatter]. The
+formatter automatically removes unnecessary escapes, making the rule
+redundant.
+
+[formatter]: https://docs.astral.sh/ruff/formatter"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.2.0", category = Category::Formatting)]
 pub(crate) struct UnnecessaryEscapedQuote;
@@ -48,7 +48,6 @@ impl AlwaysFixableViolation for UnnecessaryEscapedQuote {
     }
 }
 
-/// Q004
 pub(crate) fn unnecessary_escaped_quote(checker: &Checker, string_like: StringLike) {
     if checker.semantic().in_pep_257_docstring() {
         return;
@@ -86,11 +85,6 @@ pub(crate) fn unnecessary_escaped_quote(checker: &Checker, string_like: StringLi
     }
 }
 
-/// Checks for unnecessary escaped quotes in a string or bytes literal.
-///
-/// # Panics
-///
-/// If the string kind is an f-string.
 fn check_string_or_bytes(checker: &Checker, range: TextRange, flags: AnyStringFlags) {
     assert!(!flags.is_interpolated_string());
 
@@ -115,7 +109,6 @@ fn check_string_or_bytes(checker: &Checker, range: TextRange, flags: AnyStringFl
     )));
 }
 
-/// Checks for unnecessary escaped quotes in an f-string or t-string.
 fn check_interpolated_string(
     checker: &Checker,
     flags: AnyStringFlags,

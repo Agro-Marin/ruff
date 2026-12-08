@@ -10,25 +10,25 @@ use crate::checkers::ast::LintContext;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for unnecessary UTF-8 encoding declarations.
-///
-/// ## Why is this bad?
-/// [PEP 3120] makes UTF-8 the default encoding, so a UTF-8 encoding
-/// declaration is unnecessary.
-///
-/// ## Example
-/// ```python
-/// # -*- coding: utf-8 -*-
-/// print("Hello, world!")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// print("Hello, world!")
-/// ```
-///
-/// [PEP 3120]: https://peps.python.org/pep-3120/
+#[doc = r#"## What it does
+Checks for unnecessary UTF-8 encoding declarations.
+
+## Why is this bad?
+[PEP 3120] makes UTF-8 the default encoding, so a UTF-8 encoding
+declaration is unnecessary.
+
+## Example
+```python
+# -*- coding: utf-8 -*-
+print("Hello, world!")
+```
+
+Use instead:
+```python
+print("Hello, world!")
+```
+
+[PEP 3120]: https://peps.python.org/pep-3120/"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.155", category = Category::Complexity)]
 pub(crate) struct UTF8EncodingDeclaration;
@@ -44,7 +44,6 @@ impl AlwaysFixableViolation for UTF8EncodingDeclaration {
     }
 }
 
-/// Extract the encoding name from a physical line using the PEP 263 grammar.
 fn declared_encoding(line: &str) -> Option<&str> {
     let comment = line
         .trim_start_matches([' ', '\t', '\x0c'])
@@ -63,11 +62,8 @@ fn declared_encoding(line: &str) -> Option<&str> {
 
 #[derive(Debug)]
 enum CodingComment {
-    /// A UTF-8 encoding declaration.
     UTF8(CodingCommentRange),
-    /// A declaration for any non utf8 encoding
     OtherEncoding,
-    /// Any other comment
     NoEncoding,
 }
 
@@ -77,7 +73,6 @@ struct CodingCommentRange {
     line: TextRange,
 }
 
-/// UP009
 pub(crate) fn unnecessary_coding_comment(
     context: &LintContext,
     locator: &Locator,
@@ -120,8 +115,6 @@ pub(crate) fn unnecessary_coding_comment(
 }
 
 struct CodingCommentIterator<'a> {
-    /// End offset of the last comment trivia or `None` if there
-    /// was any non-comment comment since the iterator started (e.g. a print statement)
     last_trivia_end: Option<TextSize>,
     locator: &'a Locator<'a>,
     comments: std::slice::Iter<'a, TextRange>,

@@ -1,9 +1,6 @@
-//! Extract docstrings from an AST.
-
 use ruff_python_ast::{self as ast, Stmt};
 use ruff_python_semantic::{Definition, DefinitionId, Definitions, Member, MemberKind};
 
-/// Extract a docstring from a function or class body.
 pub(crate) fn docstring_from(suite: &[Stmt]) -> Option<&ast::ExprStringLiteral> {
     let stmt = suite.first()?;
     let Stmt::Expr(ast::StmtExpr {
@@ -17,7 +14,6 @@ pub(crate) fn docstring_from(suite: &[Stmt]) -> Option<&ast::ExprStringLiteral> 
     value.as_string_literal_expr()
 }
 
-/// Extract a docstring from a `Definition`.
 pub(crate) fn extract_docstring<'a>(
     definition: &'a Definition<'a>,
 ) -> Option<&'a ast::ExprStringLiteral> {
@@ -33,7 +29,6 @@ pub(crate) enum ExtractionTarget<'a> {
     Function(&'a ast::StmtFunctionDef),
 }
 
-/// Extract a `Definition` from the AST node defined by a `Stmt`.
 pub(crate) fn extract_definition<'a>(
     target: ExtractionTarget<'a>,
     parent: DefinitionId,

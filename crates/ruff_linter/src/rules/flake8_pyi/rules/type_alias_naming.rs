@@ -6,26 +6,26 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for type aliases that do not use the CamelCase naming convention.
-///
-/// ## Why is this bad?
-/// It's conventional to use the CamelCase naming convention for type aliases,
-/// to distinguish them from other variables.
-///
-/// ## Example
-/// ```pyi
-/// from typing import TypeAlias
-///
-/// type_alias_name: TypeAlias = int
-/// ```
-///
-/// Use instead:
-/// ```pyi
-/// from typing import TypeAlias
-///
-/// TypeAliasName: TypeAlias = int
-/// ```
+#[doc = r#"## What it does
+Checks for type aliases that do not use the CamelCase naming convention.
+
+## Why is this bad?
+It's conventional to use the CamelCase naming convention for type aliases,
+to distinguish them from other variables.
+
+## Example
+```pyi
+from typing import TypeAlias
+
+type_alias_name: TypeAlias = int
+```
+
+Use instead:
+```pyi
+from typing import TypeAlias
+
+TypeAliasName: TypeAlias = int
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.265", category = Category::Style)]
 pub(crate) struct SnakeCaseTypeAlias {
@@ -40,32 +40,32 @@ impl Violation for SnakeCaseTypeAlias {
     }
 }
 
-/// ## What it does
-/// Checks for private type alias definitions suffixed with 'T'.
-///
-/// ## Why is this bad?
-/// It's conventional to use the 'T' suffix for type variables; the use of
-/// such a suffix implies that the object is a `TypeVar`.
-///
-/// Adding the 'T' suffix to a non-`TypeVar`, it can be misleading and should
-/// be avoided.
-///
-/// ## Example
-/// ```pyi
-/// from typing import TypeAlias
-///
-/// _MyTypeT: TypeAlias = int
-/// ```
-///
-/// Use instead:
-/// ```pyi
-/// from typing import TypeAlias
-///
-/// _MyType: TypeAlias = int
-/// ```
-///
-/// ## References
-/// - [PEP 484: Type Aliases](https://peps.python.org/pep-0484/#type-aliases)
+#[doc = r#"## What it does
+Checks for private type alias definitions suffixed with 'T'.
+
+## Why is this bad?
+It's conventional to use the 'T' suffix for type variables; the use of
+such a suffix implies that the object is a `TypeVar`.
+
+Adding the 'T' suffix to a non-`TypeVar`, it can be misleading and should
+be avoided.
+
+## Example
+```pyi
+from typing import TypeAlias
+
+_MyTypeT: TypeAlias = int
+```
+
+Use instead:
+```pyi
+from typing import TypeAlias
+
+_MyType: TypeAlias = int
+```
+
+## References
+- [PEP 484: Type Aliases](https://peps.python.org/pep-0484/#type-aliases)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.265", category = Category::Style)]
 pub(crate) struct TSuffixedTypeAlias {
@@ -82,8 +82,6 @@ impl Violation for TSuffixedTypeAlias {
     }
 }
 
-/// Return `true` if the given name is a `snake_case` type alias. In this context, we match against
-/// any name that begins with an optional underscore, followed by at least one lowercase letter.
 fn is_snake_case_type_alias(name: &str) -> bool {
     let mut chars = name.chars();
     matches!(
@@ -92,9 +90,6 @@ fn is_snake_case_type_alias(name: &str) -> bool {
     )
 }
 
-/// Return `true` if the given name is a T-suffixed type alias. In this context, we match against
-/// any name that begins with an underscore, and ends in a lowercase letter, followed by `T`,
-/// followed by an optional digit.
 fn is_t_suffixed_type_alias(name: &str) -> bool {
     if !name.starts_with('_') {
         return false;
@@ -107,7 +102,6 @@ fn is_t_suffixed_type_alias(name: &str) -> bool {
     )
 }
 
-/// PYI042
 pub(crate) fn snake_case_type_alias(checker: &Checker, target: &Expr) {
     if let Expr::Name(ast::ExprName { id, range, .. }) = target {
         if !is_snake_case_type_alias(id) {
@@ -123,7 +117,6 @@ pub(crate) fn snake_case_type_alias(checker: &Checker, target: &Expr) {
     }
 }
 
-/// PYI043
 pub(crate) fn t_suffixed_type_alias(checker: &Checker, target: &Expr) {
     if let Expr::Name(ast::ExprName { id, range, .. }) = target {
         if !is_t_suffixed_type_alias(id) {

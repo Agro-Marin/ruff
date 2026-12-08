@@ -36,10 +36,6 @@ pub trait Db: SemanticDb {
     fn dyn_clone(&self) -> Box<dyn Db>;
 }
 
-/// Returns the program to use for `file`.
-///
-/// Scripts use their own program, and project files use the project program. For third-party files,
-/// this chooses the most likely program.
 fn program_file(db: &dyn Db, file: File) -> ProgramFile<'_> {
     if let Some(script) = Script::for_file(db, file) {
         return script.program(db).program_file(db, file);
@@ -80,8 +76,6 @@ fn program_for_dependency<'db>(db: &'db dyn Db, path: &SystemPath) -> Option<Pro
         })
 }
 
-/// Tracked so that a change to the open-file set only invalidates queries
-/// for files whose open state actually changed.
 #[salsa::tracked(heap_size=ruff_memory_usage::heap_size, returns(copy))]
 fn is_open_file_impl(db: &dyn Db, file: File) -> bool {
     db.project().open_files(db).contains(&file)
@@ -100,7 +94,6 @@ pub struct ProjectDatabase {
 }
 
 impl ProjectDatabase {
-    /// Creates a new database, returning an error if the project metadata is misconfigured.
     pub fn fallible<S>(project_metadata: ProjectMetadata, system: S) -> anyhow::Result<Self>
     where
         S: System + 'static + Send + Sync + RefUnwindSafe,
@@ -108,7 +101,6 @@ impl ProjectDatabase {
         Self::new(project_metadata, system, &FallibleStrategy)
     }
 
-    /// Creates a new database, substituting default values for any misconfigured settings.
     pub fn use_defaults<S>(project_metadata: ProjectMetadata, system: S) -> Self
     where
         S: System + 'static + Send + Sync + RefUnwindSafe,
@@ -117,27 +109,16 @@ impl ProjectDatabase {
         db
     }
 
-    /// Permanently freezes the most heavily read inputs that are immutable during a one-shot check.
-    ///
-    /// This is intentionally not exhaustive. It includes the program, the most heavily
-    /// read immutable [`Project`] inputs, and every field on files created after this call. Existing
-    /// files retain their durability. This must not be used by incremental consumers or checks that
-    /// apply fixes.
-    ///
-    /// Initial script synchronization only updates `ScriptEnvironment` inputs, which remain mutable.
     pub fn freeze(&mut self) {
         self.project().freeze(self);
         self.files.freeze();
     }
 
-    /// Permanently marks the project as never having open files.
     pub fn freeze_open_files(&mut self) {
         let project = self.project();
         project.freeze_open_files(self);
     }
 
-    /// Skips dropping cached Salsa data when the CLI is about to exit. The remaining fields
-    /// drop normally so the uv worker pool receives its shutdown signal.
     pub fn forget_storage_on_exit(self) {
         std::mem::forget(self.storage);
     }
@@ -199,49 +180,25 @@ impl ProjectDatabase {
         Ok(db)
     }
 
-    /// Checks the files in the project and its dependencies as per the project's check mode.
-    ///
-    /// Uses current settings and environments without starting or waiting for uv. Returns no
-    /// diagnostics for a script while its initial environment synchronization is pending.
-    ///
-    /// Use [`set_check_mode`] to update the check mode.
-    ///
-    /// [`set_check_mode`]: ProjectDatabase::set_check_mode
     pub fn check(&self) -> Vec<Diagnostic> {
         let mut collector = CollectReporter::default();
         self.project().check(self, &mut collector);
         collector.into_sorted(self)
     }
 
-    /// Checks the files in the project and its dependencies, using the given reporter.
-    ///
-    /// Uses the same environment synchronization behavior as [`check`](Self::check).
-    ///
-    /// Use [`set_check_mode`] to update the check mode.
-    ///
-    /// [`set_check_mode`]: ProjectDatabase::set_check_mode
     pub fn check_with_reporter(&self, reporter: &mut dyn ProgressReporter) {
         self.project().check(self, reporter);
     }
 
-    /// Checks `file` using its current settings and available environment.
-    /// Reports no diagnostics for a script while its first uv sync is pending.
-    ///
-    /// Uses the same environment synchronization behavior as [`check`](Self::check).
     #[tracing::instrument(level = "debug", skip(self))]
     pub fn check_file(&self, file: File) -> Vec<Diagnostic> {
         crate::check_file(self, file)
     }
 
-    /// Returns a program whose configured search paths contain `path`.
-    ///
-    /// Prefers the project environment, then existing script environments. This does not require
-    /// the file to exist or to have been imported, and does not synchronize environments.
     pub fn program_for_dependency(&self, path: &SystemPath) -> Option<Program<'_>> {
         program_for_dependency(self, path)
     }
 
-    /// Set the check mode for the project.
     pub fn set_check_mode(&mut self, mode: CheckMode) {
         if self.project().check_mode(self) != mode {
             tracing::debug!("Updating project to check {mode}");
@@ -249,9 +206,6 @@ impl ProjectDatabase {
         }
     }
 
-    /// Returns a mutable reference to the system.
-    ///
-    /// WARNING: Triggers a new revision, canceling other database handles. This can lead to deadlock.
     pub fn system_mut(&mut self) -> &mut dyn System {
         self.trigger_cancellation();
 
@@ -260,11 +214,6 @@ impl ProjectDatabase {
         )
     }
 
-    /// Returns a [`SalsaMemoryDump`] that can be used to dump Salsa memory usage information
-    /// to the CLI after a typechecker run.
-    ///
-    /// Triggers cancellation and waits for all other database handles to be dropped.
-    /// This can deadlock if the current thread owns another handle.
     pub fn salsa_memory_dump(&mut self) -> SalsaMemoryDump {
         let memory_usage = ruff_memory_usage::attach_tracker(StandardTracker::new(), || {
             <dyn salsa::Database>::memory_usage(self)
@@ -345,12 +294,8 @@ impl std::fmt::Debug for ProjectDatabase {
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, get_size2::GetSize)]
 #[cfg_attr(test, derive(serde::Serialize))]
 pub enum CheckMode {
-    /// Checks the open files in the project.
     OpenFiles,
 
-    /// Checks all files in the project, ignoring the open file set.
-    ///
-    /// This includes virtual files, such as those opened in an editor.
     #[default]
     AllFiles,
 }
@@ -364,7 +309,6 @@ impl fmt::Display for CheckMode {
     }
 }
 
-/// Stores memory usage information.
 pub struct SalsaMemoryDump {
     total_fields: usize,
     total_metadata: usize,
@@ -380,7 +324,6 @@ fn bytes_to_mb(total: usize) -> f64 {
 }
 
 impl SalsaMemoryDump {
-    /// Returns a short report that provides total memory usage information.
     pub fn display_short(self) -> impl fmt::Display {
         std::fmt::from_fn(move |f| {
             let SalsaMemoryDump {
@@ -426,8 +369,6 @@ impl SalsaMemoryDump {
         })
     }
 
-    /// Returns a short report that provides fine-grained memory usage information per
-    /// Salsa ingredient.
     pub fn display_full(self) -> impl fmt::Display {
         std::fmt::from_fn(move |f| {
             let SalsaMemoryDump {
@@ -502,7 +443,6 @@ impl SalsaMemoryDump {
         })
     }
 
-    /// Serializes the memory dump to JSON.
     pub fn to_json(&self) -> String {
         #[derive(serde::Serialize)]
         struct MemoryReport {
@@ -811,7 +751,6 @@ pub(crate) mod testing {
             ProgramEnvironment::from_program(self.project().program(self))
         }
 
-        /// Takes the salsa events.
         pub fn take_salsa_events(&mut self) -> Vec<salsa::Event> {
             let mut events = self.events.lock().unwrap();
 

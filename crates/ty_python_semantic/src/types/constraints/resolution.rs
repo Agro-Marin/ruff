@@ -1,5 +1,3 @@
-//! Resolve dependencies between the selected bindings of one solution alternative.
-
 use std::cell::{Cell, RefCell};
 
 use rustc_hash::FxHashMap;
@@ -18,19 +16,12 @@ use crate::types::{
 };
 use crate::{Db, FxOrderMap, ProgramEnvironment};
 
-/// Whether a selected type is independent of the other inferable variables in its alternative.
-///
-/// This does not describe budget completeness or apply defaults to variables without evidence.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) enum SolutionType<'db> {
     Resolved(Type<'db>),
-    /// The original selected type, retained when dependencies are missing, cyclic, or cannot be
-    /// substituted through a type form that preserves captured references.
     Unresolved(Type<'db>),
 }
 
-/// Resolves only dependencies with selected, acyclic solutions. The result has the same order as
-/// `solution`; references outside `inferable` retain their original bound-variable identity.
 pub(crate) fn resolve_solution<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -119,7 +110,6 @@ impl<'db> Resolver<'_, 'db> {
 
 struct VisitDependencies;
 
-/// Visits occurrences of inferable variables, leaving their declarations' bounds and defaults alone.
 struct Dependencies<'a, 'db> {
     env: &'a ProgramEnvironment<'db>,
     inferable: TypeVarSet<'db>,

@@ -24,14 +24,6 @@ use ty_python_core::{
     SemanticIndex, definition::Definition, place::ScopedPlaceId, scope::NodeWithScopeKind,
 };
 
-/// Check the overloaded functions in this scope.
-///
-/// This only checks the overloaded functions that are:
-/// 1. Visible publicly at the end of this scope
-/// 2. Or, defined and called in this scope
-///
-/// For (1), this has the consequence of not checking an overloaded function that is being
-/// shadowed by another function with the same name in this scope.
 pub(crate) fn check_overloaded_function<'db>(
     context: &InferContext<'db, '_>,
     ty: Type<'db>,
@@ -282,12 +274,6 @@ pub(crate) fn check_overloaded_function<'db>(
     }
 }
 
-/// Check non-generic overload signatures against their implementation.
-///
-/// This is the first, deliberately narrow pass at overload implementation consistency. Signature
-/// compatibility is checked only when the overloads and implementation are all non-generic;
-/// generic signatures require careful treatment of type-variable domains. Each callable
-/// alternative of the implementation must contain a signature consistent with each overload.
 fn check_non_generic_overload_implementation_consistency<'db>(
     context: &InferContext<'db, '_>,
     overloads: &'db [OverloadLiteral<'db>],
@@ -431,35 +417,11 @@ fn check_non_generic_overload_implementation_consistency<'db>(
     }
 }
 
-/// A decorator that is applied inconsistently across an overload set.
 struct BindingDecoratorInconsistency<'db, 'a> {
-    /// The user-facing name of the decorator, without the leading `@`.
     decorator_name: &'static str,
-    /// The overloads or implementation that are missing this decorator.
     missing: Vec<&'a OverloadLiteral<'db>>,
 }
 
-/// Finds binding-affecting decorator inconsistencies across an overload set.
-///
-/// `@classmethod` and `@staticmethod` affect the callable shape used for overload
-/// implementation consistency checks. This returns a value for each decorator that appears on at
-/// least one overload or implementation, but is missing from another.
-///
-/// For example, given:
-///
-/// ```py
-/// @overload
-/// @staticmethod
-/// def f(x: int) -> int: ...
-///
-/// @overload
-/// def f(x: str) -> str: ...
-///
-/// def f(x: int | str) -> int | str: ...
-/// ```
-///
-/// this returns one `staticmethod` inconsistency whose `missing` entries are the second overload
-/// and the implementation.
 fn binding_decorator_inconsistencies<'db, 'a>(
     db: &dyn Db,
     overloads: &'a [OverloadLiteral<'db>],

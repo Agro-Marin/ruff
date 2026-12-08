@@ -1,37 +1,3 @@
-/*!
-This module principally provides several routines for resolving a particular module
-name to a `Module`:
-
-* [`file_to_module`][]: resolves the module `.<self>` (often as the first step in resolving `.`)
-* [`stub_file_to_real_module`][]: resolves the runtime module corresponding to a stub file
-* [`resolve_module`][]: resolves an absolute module name
-
-You may notice that we actually provide `resolve_(real)_(shadowable)_module_(confident)`.
-You almost certainly just want [`resolve_module`][]. The other variations represent
-restrictions to answer specific kinds of questions, usually to empower IDE features.
-
-* The `real` variation disallows all stub files, including the vendored typeshed.
-  This enables the goto-definition ("real") vs goto-declaration ("stub or real") distinction.
-
-* The `confident` variation disallows "desperate resolution", which is a fallback
-  mode where we start trying to use ancestor directories of the importing file
-  as search-paths, but only if we failed to resolve it with the normal search-paths.
-  This is mostly just a convenience for cases where we don't want to try to define
-  the importing file (resolving a `KnownModule` and tests).
-
-* The `shadowable` variation disables some guards that prevents third-party code
-  from shadowing any vendored non-stdlib `KnownModule`. In particular `typing_extensions`,
-  which we vendor and heavily assume the contents of (and so don't ever want to shadow).
-  This enables checking if the user *actually* has `typing_extensions` installed,
-  in which case it's ok to suggest it in features like auto-imports.
-
-There is some awkwardness to the structure of the code to specifically enable caching
-of queries, as module resolution happens a lot and involves a lot of disk access.
-
-For implementors, see `import-resolution-diagram.svg` for a flow diagram that
-specifies ty's implementation of Python's import resolution algorithm.
-*/
-
 mod search;
 
 use std::borrow::Cow;
@@ -61,7 +27,6 @@ use crate::{ResolverEnvironment, ResolverFile, SearchPathSettings, SearchPathSet
 use self::search::ModuleSearchCursor;
 pub(crate) use self::search::{list_all_modules, list_root_modules, list_submodules};
 
-/// Resolves a module name to a module.
 pub fn resolve_module<'db>(
     db: &'db dyn Db,
     importing_file: ImportingFile<'db>,
@@ -79,9 +44,6 @@ pub fn resolve_module<'db>(
         .or_else(|| desperately_resolve_module(db, importing_file.file(db), interned_name))
 }
 
-/// Resolves the module referenced by a `from` import statement.
-///
-/// Returns `None` if the statement does not name a valid module or the module cannot be resolved.
 pub fn resolve_module_for_import_from<'db>(
     db: &'db dyn Db,
     importing_file: ImportingFile<'db>,
@@ -91,10 +53,6 @@ pub fn resolve_module_for_import_from<'db>(
     resolve_module(db, importing_file, &module_name)
 }
 
-/// Resolves a module name to a module, without desperate resolution available.
-///
-/// This is appropriate for resolving a `KnownModule`, or cases where for whatever reason
-/// we don't have a well-defined importing file.
 pub fn resolve_module_confident<'db>(
     db: &'db dyn Db,
     resolver_environment: ResolverEnvironment<'db>,
@@ -110,7 +68,6 @@ pub fn resolve_module_confident<'db>(
     resolve_module_query(db, interned_name)
 }
 
-/// Finds the local directories supplying a package through configured search paths.
 pub(crate) fn package_directories<'db>(
     db: &'db dyn Db,
     module: Module<'db>,
@@ -151,7 +108,6 @@ pub(crate) fn package_directories<'db>(
     directories
 }
 
-/// Resolves a module name to a module (stubs not allowed).
 pub fn resolve_real_module<'db>(
     db: &'db dyn Db,
     importing_file: ImportingFile<'db>,
@@ -169,10 +125,6 @@ pub fn resolve_real_module<'db>(
         .or_else(|| desperately_resolve_module(db, importing_file.file(db), interned_name))
 }
 
-/// Resolves a module name to a module, without desperate resolution available (stubs not allowed).
-///
-/// This is appropriate for resolving a `KnownModule`, or cases where for whatever reason
-/// we don't have a well-defined importing file.
 pub fn resolve_real_module_confident<'db>(
     db: &'db dyn Db,
     resolver_environment: ResolverEnvironment<'db>,
@@ -188,17 +140,6 @@ pub fn resolve_real_module_confident<'db>(
     resolve_module_query(db, interned_name)
 }
 
-/// Resolves a module name to a module (stubs not allowed, some shadowing is
-/// allowed).
-///
-/// In particular, this allows `typing_extensions` to be shadowed by a
-/// non-standard library module. This is useful in the context of the LSP
-/// where we don't want to pretend as if these modules are always available at
-/// runtime.
-///
-/// This should generally only be used within the context of the LSP. Using it
-/// within ty proper risks being unable to resolve builtin modules since they
-/// are involved in an import cycle with `builtins`.
 pub fn resolve_real_shadowable_module<'db>(
     db: &'db dyn Db,
     importing_file: ImportingFile<'db>,
@@ -216,28 +157,12 @@ pub fn resolve_real_shadowable_module<'db>(
         .or_else(|| desperately_resolve_module(db, importing_file.file(db), interned_name))
 }
 
-/// Selects typing or runtime module-resolution semantics.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, get_size2::GetSize)]
 pub enum ModuleResolveMode {
-    /// Resolve modules for type checking, preferring stubs over runtime implementations.
-    ///
-    /// This is the "normal" mode almost everything uses, as type checkers are in fact supposed
-    /// to *prefer* stubs over the actual implementations.
     Typing,
 
-    /// Resolve modules to their runtime implementations without considering stubs.
-    ///
-    /// This is the "goto definition" mode, where we need to ignore the typing spec and find actual
-    /// implementations. When querying searchpaths this also notably replaces typeshed with
-    /// the "real" stdlib.
     Runtime,
 
-    /// Like [`ModuleResolveMode::Runtime`], but permits some modules to be shadowed.
-    ///
-    /// In particular, this allows `typing_extensions` to be shadowed by a
-    /// non-standard library module. This is useful in the context of the LSP
-    /// where we don't want to pretend as if these modules are always available
-    /// at runtime.
     RuntimeSomeShadowingAllowed,
 }
 
@@ -255,19 +180,6 @@ impl ModuleResolveMode {
         matches!(self, Self::Typing)
     }
 
-    /// Returns `true` if the module name refers to a standard library module
-    /// which can't be shadowed by a first-party module.
-    ///
-    /// This includes "builtin" modules, which can never be shadowed at runtime
-    /// either. Additionally, certain other modules that are involved in an
-    /// import cycle with `builtins` (`types`, `typing_extensions`, etc.) are
-    /// also considered non-shadowable, unless the module resolution mode
-    /// specifically opts into allowing some of them to be shadowed. This
-    /// latter set of modules cannot be allowed to be shadowed by first-party
-    /// or "extra-path" modules in ty proper, or we risk panics in unexpected
-    /// places due to being unable to resolve builtin symbols. This is similar
-    /// behaviour to other type checkers such as mypy:
-    /// <https://github.com/python/mypy/blob/3807423e9d98e678bf16b13ec8b4f909fe181908/mypy/build.py#L104-L117>
     fn is_non_shadowable(self, minor_version: u8, module_name: &str) -> bool {
         if ruff_python_stdlib::sys::is_builtin_module(minor_version, module_name) {
             return true;
@@ -285,10 +197,6 @@ impl ModuleResolveMode {
     }
 }
 
-/// Salsa query that resolves an interned [`ModuleNameIngredient`] to a module.
-///
-/// This query should not be called directly. Instead, use [`resolve_module`]. It only exists
-/// because Salsa requires the module name to be an ingredient.
 #[salsa::tracked(returns(copy), heap_size=ruff_memory_usage::heap_size)]
 fn resolve_module_query<'db>(
     db: &'db dyn Db,
@@ -310,18 +218,6 @@ fn resolve_module_query<'db>(
         .map(|candidate| candidate.into_module(db, resolver_environment, name))
 }
 
-/// Like `resolve_module_query` but for cases where it failed to resolve the module
-/// and we are now Getting Desperate and willing to try the ancestor directories of
-/// the `importing_file` as potential temporary search paths that are private
-/// to this import.
-///
-/// The reason this is split out is because in 99.9% of cases `resolve_module_query`
-/// will find the right answer (or no valid answer exists), and we want it to be
-/// aggressively cached. Including the `importing_file` as part of that query would
-/// trash the caching of import resolution between files.
-///
-/// Cache desperate resolution because repeated unresolved imports in a project can otherwise
-/// re-walk the same importing-file-relative search paths many times.
 #[salsa::tracked(returns(copy))]
 fn desperately_resolve_module<'db>(
     db: &'db dyn Db,
@@ -353,9 +249,6 @@ fn desperately_resolve_module<'db>(
         .map(|candidate| candidate.into_module(db, resolver_environment, name))
 }
 
-/// Resolves the module for the given path.
-///
-/// Returns `None` if the path is not a module locatable via any of the known search paths.
 #[allow(unused)]
 pub(crate) fn path_to_module<'db>(
     db: &'db dyn Db,
@@ -366,14 +259,6 @@ pub(crate) fn path_to_module<'db>(
     file_to_module(db, ResolverFile::new(db, file, resolver_environment))
 }
 
-/// Resolves the module for the file with the given id.
-///
-/// Returns `None` if the file is not a module locatable via any of the known search paths.
-///
-/// This function can be understood as essentially resolving `import .<self>` in the file itself,
-/// and indeed, one of its primary jobs is resolving `.<self>` to derive the module name of `.`.
-/// This intuition is particularly useful for understanding why it's correct that we pass
-/// the file itself as `importing_file` to various subroutines.
 #[salsa::tracked(returns(copy), heap_size=ruff_memory_usage::heap_size)]
 pub fn file_to_module<'db>(
     db: &'db dyn Db,
@@ -401,9 +286,6 @@ pub fn file_to_module<'db>(
     })
 }
 
-/// Resolves the runtime module corresponding to a stub file.
-///
-/// Modules that are only available as stubs, including built-in modules, return `None`.
 pub fn stub_file_to_real_module<'db>(
     db: &'db dyn Db,
     resolver_file: ResolverFile<'db>,
@@ -491,8 +373,6 @@ struct StubPackageIndex {
 }
 
 impl StubPackageIndex {
-    /// Indexes search paths that may contain a stub package, preserving their position relative to
-    /// the standard library.
     fn from_search_paths<'a>(
         db: &dyn Db,
         search_paths: impl Iterator<Item = &'a SearchPath>,
@@ -515,7 +395,6 @@ impl StubPackageIndex {
         }
     }
 
-    /// Returns all indexed paths in normal typing-resolution order.
     fn all(&self) -> StubPackagePaths<'_> {
         StubPackagePaths {
             before_stdlib: self.before_stdlib(),
@@ -523,12 +402,6 @@ impl StubPackageIndex {
         }
     }
 
-    /// Splits the indexed stub package paths into extra paths and remaining paths.
-    ///
-    /// The first-phase stub override search uses the extra paths. The second phase combines
-    /// candidates from the remaining paths with those already discovered in extra paths.
-    ///
-    /// Extra paths all precede stdlib. The remaining paths retain their positions relative to stdlib.
     fn split_by_extra_paths(&self) -> (StubPackagePaths<'_>, StubPackagePaths<'_>) {
         let before_stdlib = self.before_stdlib();
         let (extra, remaining) =
@@ -546,19 +419,15 @@ impl StubPackageIndex {
         )
     }
 
-    /// Returns indexed paths that precede stdlib in normal typing resolution.
     fn before_stdlib(&self) -> &[SearchPath] {
         &self.paths[..self.stdlib_offset]
     }
 
-    /// Returns indexed paths that follow stdlib in normal typing resolution.
     fn after_stdlib(&self) -> &[SearchPath] {
         &self.paths[self.stdlib_offset..]
     }
 }
 
-/// Returns an index of search paths that may contain a top-level stub package, preserving their
-/// resolution order relative to stdlib.
 #[salsa::tracked(returns(ref), heap_size=ruff_memory_usage::heap_size)]
 fn stub_package_index(
     db: &dyn Db,
@@ -579,15 +448,6 @@ fn search_path_may_contain_stub_package(db: &dyn Db, search_path: &SearchPath) -
         .is_ok_and(|listing| listing.iter().any(|(name, _)| name.ends_with("-stubs")))
 }
 
-/// Get the search-paths for desperate resolution of absolute imports in this file.
-///
-/// Currently this is "all ancestor directories that don't contain an `__init__.py(i)`"
-/// (from closest-to-importing-file to farthest).
-///
-/// (For paranoia purposes, all relative desperate search-paths are also absolute
-/// valid desperate search-paths, but don't worry about that.)
-///
-/// We exclude `__init__.py(i)` dirs to avoid truncating packages.
 #[salsa::tracked(returns(as_deref), heap_size=ruff_memory_usage::heap_size)]
 fn absolute_desperate_search_paths(
     db: &dyn Db,
@@ -633,20 +493,6 @@ fn absolute_desperate_search_paths(
     }
 }
 
-/// Get the search-paths for desperate resolution of relative imports in this file.
-///
-/// Currently this is "the closest ancestor dir that contains a pyproject.toml (or ty.toml)",
-/// which is a completely arbitrary decision. However it's fairly important that relative
-/// desperate search-paths pick a single "best" answer because every one is *valid* but one
-/// that's too long or too short may cause problems.
-///
-/// For now this works well in common cases where we have some larger workspace that contains
-/// one or more python projects in sub-directories, and those python projects assume that
-/// absolute imports resolve relative to the pyproject.toml they live under.
-///
-/// Being so strict minimizes concerns about this going off a lot and doing random
-/// chaotic things. In particular, all files under a given pyproject.toml will currently
-/// agree on this being their desperate search-path, which is really nice.
 #[salsa::tracked(returns(clone), heap_size=ruff_memory_usage::heap_size)]
 fn relative_desperate_search_paths(
     db: &dyn Db,
@@ -685,26 +531,12 @@ fn relative_desperate_search_paths(
 }
 #[derive(Clone, PartialEq, Eq, Hash, get_size2::GetSize)]
 pub struct SearchPaths {
-    /// Search paths that have been statically determined purely from reading
-    /// ty's configuration settings. These shouldn't ever change unless the
-    /// config settings themselves change.
     static_paths: Vec<SearchPath>,
 
-    /// Path to typeshed, which should come immediately after static paths.
-    ///
-    /// This can currently only be None if the `SystemPath` this points to is already in `static_paths`.
     stdlib_path: Option<SearchPath>,
 
-    /// Path to the real stdlib, this replaces typeshed (`stdlib_path`) for goto-definition searches
-    /// ([`ModuleResolveMode::Runtime`]).
     real_stdlib_path: Option<SearchPath>,
 
-    /// site-packages paths are not included in the above fields:
-    /// if there are multiple site-packages paths, editable installations can appear
-    /// *between* the site-packages paths on `sys.path` at runtime.
-    /// That means we can't know where a second or third `site-packages` path should sit
-    /// in terms of module-resolution priority until we've discovered the editable installs
-    /// for the first `site-packages` path
     site_packages: Vec<SearchPath>,
 
     typeshed_versions: TypeshedVersions,
@@ -730,12 +562,6 @@ impl fmt::Debug for SearchPaths {
 }
 
 impl SearchPaths {
-    /// Validate and normalize the raw settings given by the user
-    /// into settings we can use for module resolution
-    ///
-    /// This method also implements the typing spec's [module resolution order].
-    ///
-    /// [module resolution order]: https://typing.python.org/en/latest/spec/distributing.html#import-resolution-ordering
     pub(crate) fn from_settings<Strategy: MisconfigurationStrategy>(
         settings: &SearchPathSettings,
         system: &dyn System,
@@ -878,9 +704,6 @@ impl SearchPaths {
         })
     }
 
-    /// Returns a new `SearchPaths` with no search paths configured.
-    ///
-    /// The vendored standard library remains available.
     pub fn empty(vendored: &VendoredFileSystem) -> Self {
         Self {
             static_paths: vec![],
@@ -891,7 +714,6 @@ impl SearchPaths {
         }
     }
 
-    /// Returns the configured roots for first-party modules.
     pub fn first_party_roots(&self) -> impl Iterator<Item = &SystemPath> {
         self.static_paths
             .iter()
@@ -899,7 +721,6 @@ impl SearchPaths {
             .filter_map(SearchPath::as_system_path)
     }
 
-    /// Registers file roots for all non-dynamically discovered search paths.
     pub fn try_register_static_roots(&self, db: &dyn Db) {
         let files = db.files();
         for path in self
@@ -936,11 +757,6 @@ impl SearchPaths {
     }
 }
 
-/// Returns the validated roots listed in the environment's `.pth` files.
-///
-/// Unlike [`search_paths`], this includes editable roots that are also first-party search paths.
-/// Those `.pth` entries still identify installed source trees, even though adding their paths to
-/// module resolution a second time would be redundant.
 pub fn editable_search_paths<'db>(
     db: &'db dyn Db,
     environment: ResolverEnvironment<'db>,
@@ -957,7 +773,6 @@ struct SitePackagesEditables {
     editables: Box<[SearchPath]>,
 }
 
-/// Discover editable roots without discarding entries that overlap static search paths.
 #[salsa::tracked(returns(deref), heap_size=ruff_memory_usage::heap_size)]
 fn site_packages_editables<'db>(
     db: &'db dyn Db,
@@ -1040,14 +855,6 @@ fn site_packages_editables<'db>(
     paths.into_boxed_slice()
 }
 
-/// Collect all dynamic search paths. For each `site-packages` path:
-/// - Collect that `site-packages` path
-/// - Collect any search paths listed in `.pth` files in that `site-packages` directory
-///   due to editable installations of third-party packages.
-///
-/// The editable-install search paths for the first `site-packages` directory
-/// should come between the two `site-packages` directories when it comes to
-/// module-resolution priority.
 #[salsa::tracked(returns(deref), heap_size=ruff_memory_usage::heap_size)]
 pub(crate) fn dynamic_resolution_paths<'db>(
     db: &'db dyn Db,
@@ -1107,13 +914,6 @@ pub(crate) fn dynamic_resolution_paths<'db>(
     dynamic_paths.into_boxed_slice()
 }
 
-/// Iterate over the available module-resolution search paths,
-/// following the invariants maintained by [`sys.path` at runtime]:
-/// "No item is added to `sys.path` more than once."
-/// Dynamic search paths (required for editable installs into `site-packages`)
-/// are only calculated lazily.
-///
-/// [`sys.path` at runtime]: https://docs.python.org/3/library/site.html#module-site
 pub struct SearchPathIterator<'db> {
     db: &'db dyn Db,
     static_paths: std::slice::Iter<'db, SearchPath>,
@@ -1147,10 +947,6 @@ impl<'db> Iterator for SearchPathIterator<'db> {
 
 impl FusedIterator for SearchPathIterator<'_> {}
 
-/// A thin wrapper around a module name, resolution mode, and resolver environment to make them a Salsa
-/// ingredient.
-///
-/// This is needed because Salsa requires that all query arguments are salsa ingredients.
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 struct ModuleNameIngredient<'db> {
     #[returns(ref)]
@@ -1161,8 +957,6 @@ struct ModuleNameIngredient<'db> {
     pub(super) resolver_environment: ResolverEnvironment<'db>,
 }
 
-/// Given a module name and a list of search paths in which to lookup modules,
-/// attempt to resolve the module name
 fn resolve_name<'db>(
     db: &'db dyn Db,
     resolver_environment: ResolverEnvironment<'db>,
@@ -1173,10 +967,6 @@ fn resolve_name<'db>(
     ModuleSearchCursor::with_configured_search_paths(&context).resolve_name(name)
 }
 
-/// Like `resolve_name` but for cases where it failed to resolve the module
-/// and we are now Getting Desperate and willing to try the ancestor directories of
-/// the `importing_file` as potential temporary search paths that are private
-/// to this import.
 fn desperately_resolve_name<'db>(
     db: &'db dyn Db,
     importing_file: File,
@@ -1199,33 +989,19 @@ enum ResolvedModule {
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 enum ComponentFileFilter {
-    /// Prefer `.pyi` over `.py` in typing mode, or only accept `.py` in runtime mode.
     ByMode,
 
-    /// Only accept a `.pyi` file.
     StubOnly,
 }
 
-/// Where a module resolution candidate originated.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, get_size2::GetSize)]
 enum CandidateOrigin {
-    /// A PEP 561 stub-only package named `<package>-stubs`.
-    ///
-    /// Stub packages take precedence over candidates for `<package>` regardless of where those
-    /// candidates appear in the search-path order.
     StubPackage,
 
-    /// A candidate whose precedence is determined by search-path order.
-    ///
-    /// This includes `.pyi` and `.py` packages and modules from extra paths, first-party code,
-    /// editable installs, site-packages, and the standard library.
     SearchPath,
 }
 
 impl CandidateOrigin {
-    /// Returns the candidate's precedence tier in the typing specification's module-resolution order.
-    ///
-    /// The resolver's stable sort preserves search-path order between candidates in the same tier.
     fn sort_key(self) -> impl Ord {
         match self {
             Self::StubPackage => 0,
@@ -1362,14 +1138,6 @@ fn resolve_stub_package_in_search_path<'db>(
     }
 }
 
-/// Orders candidates for the same module name by precedence and removes shadowed namespace packages.
-///
-/// Regular packages and file modules shadow namespace packages, including legacy namespaces.
-/// While resolving descendants, stub packages retain ordinary namespace candidates as fallbacks,
-/// and partial namespace stubs remain available alongside ordinary concrete candidates. Within
-/// each precedence tier, concrete candidates still shadow namespace packages. At the final
-/// component, any concrete candidate shadows namespaces. Candidates within the same precedence
-/// tier retain their search-path order.
 fn normalize_candidates<'db>(
     context: &ResolverContext,
     mut candidates: ResolvedNames<'db>,
@@ -1427,7 +1195,6 @@ fn normalize_candidates<'db>(
     candidates
 }
 
-/// Resolves one component relative to the candidate's current package.
 fn resolve_component<'db>(
     context: &ResolverContext<'db>,
     candidate: &mut ModuleResolutionCandidate<'db>,
@@ -1506,33 +1273,6 @@ fn resolve_file_module_with_filter(
     stub_file.or_else(|| directory.resolve_file(resolver_state, &format_compact!("{name}.py")))
 }
 
-/// Determines whether a package is a legacy namespace package.
-///
-/// Before PEP 420 introduced implicit namespace packages, the ecosystem developed
-/// its own form of namespace packages. These legacy namespace packages continue to persist
-/// in modern codebases because they work with ancient Pythons and if it ain't broke, don't fix it.
-///
-/// A legacy namespace package is distinguished by having an `__init__.py` that contains an
-/// expression to the effect of:
-///
-/// ```python
-/// __path__ = __import__("pkgutil").extend_path(__path__, __name__)
-/// ```
-///
-/// The resulting package simultaneously has properties of both regular packages and namespace ones:
-///
-/// * Like regular packages, `__init__.py` is defined and can contain items other than submodules
-/// * Like implicit namespace packages, multiple copies of the package may exist with different
-///   submodules, and they will be merged into one namespace at runtime by the interpreter
-///
-/// Now, you may rightly wonder: "What if the `__init__.py` files have different contents?"
-/// The apparent official answer is: "Don't do that!"
-/// And the reality is: "Of course people do that!"
-///
-/// In practice we think it's fine to, just like with regular packages, use the first one
-/// we find on the search paths. To the extent that the different copies "need" to have the same
-/// contents, they all "need" to have the legacy namespace idiom (we do nothing to enforce that,
-/// we will just get confused if you mess it up).
 fn is_legacy_namespace_package(
     package_path: &ModulePath,
     context: &ResolverContext,
@@ -1559,18 +1299,6 @@ fn is_legacy_namespace_package(
     )
 }
 
-/// Recognizes these top-level legacy namespace declarations.
-/// ```python
-/// __path__ = pkgutil.extend_path(__path__, __name__)
-/// ```
-/// or
-/// ```python
-/// __path__ = __import__("pkgutil").extend_path(__path__, __name__)
-/// ```
-/// or
-/// ```python
-/// __import__('pkg_resources').declare_namespace(__name__)
-/// ```
 #[salsa::tracked(returns(copy))]
 fn has_legacy_namespace_declaration(db: &dyn Db, init: PythonFile<'_>) -> bool {
     let parsed = ruff_db::parsed::parsed_module(db, init);
@@ -1581,8 +1309,6 @@ fn has_legacy_namespace_declaration(db: &dyn Db, init: PythonFile<'_>) -> bool {
     })
 }
 
-/// Check for `__path__ = pkgutil.extend_path(__path__, __name__)` or
-/// `__path__ = __import__("pkgutil").extend_path(__path__, __name__)`
 fn is_pkgutil_extend_path(targets: &[ast::Expr], value: &ast::Expr) -> bool {
     let [ast::Expr::Name(maybe_path)] = targets else {
         return false;
@@ -1658,7 +1384,6 @@ fn is_pkgutil_extend_path(targets: &[ast::Expr], value: &ast::Expr) -> bool {
     path.id() == "__path__" && name.id() == "__name__"
 }
 
-/// Check for `__import__('pkg_resources').declare_namespace(__name__)`
 fn is_pkg_resources_declare_namespace(value: &ast::Expr) -> bool {
     let ast::Expr::Call(ast::ExprCall {
         func,
@@ -1715,27 +1440,14 @@ fn is_pkg_resources_declare_namespace(value: &ast::Expr) -> bool {
     name_arg.id() == "__name__"
 }
 
-/// Info about the `py.typed` file for this package
 #[derive(Copy, Clone, Eq, PartialEq, Debug, get_size2::GetSize)]
 pub(crate) enum PyTyped {
-    /// No `py.typed` was found
     Untyped,
-    /// A `py.typed` was found containing "partial"
     Partial,
-    /// A `py.typed` was found (not partial)
     Full,
 }
 
 impl PyTyped {
-    /// Inherit py.typed info from the parent package
-    ///
-    /// > This marker applies recursively: if a top-level package includes it,
-    /// > all its sub-packages MUST support type checking as well.
-    ///
-    /// This implementation implies that once a `py.typed` is specified
-    /// all child packages inherit it, so they can never become Untyped.
-    /// However they can override whether that's Full or Partial by
-    /// redeclaring a `py.typed` file of their own.
     fn inherit_parent(self, parent: Self) -> Self {
         if self == Self::Untyped { parent } else { self }
     }
@@ -2065,12 +1777,6 @@ mod tests {
         );
     }
 
-    /// Tests precedence when there is a package and a sibling stub file.
-    ///
-    /// NOTE: I am unsure if this is correct. I wrote this test to match
-    /// behavior while implementing "list modules." Notably, in this case, the
-    /// regular source file gets priority. But in `stubs_over_module_source`
-    /// above, the stub file gets priority.
     #[test]
     fn stubs_over_package_source() {
         let TestCase { db, src, .. } = TestCaseBuilder::new()
@@ -3398,7 +3104,6 @@ not_a_directory
     }
 
     impl TestDb {
-        /// Asserts that the named module has the expected package directories in search order.
         #[track_caller]
         fn assert_package_directories(
             &self,
@@ -3417,7 +3122,6 @@ not_a_directory
             assert_eq!(actual, expected, "package directories for {name}");
         }
 
-        /// Asserts that the named module's defining file matches the expected filesystem path.
         #[track_caller]
         fn assert_module_file(&self, name: &str, mode: ModuleResolveMode, expected: &str) {
             let actual = module_for_mode(self, name, mode)

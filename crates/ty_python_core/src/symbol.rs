@@ -8,12 +8,10 @@ use std::ops::{Deref, DerefMut};
 
 const LINEAR_SEARCH_THRESHOLD: usize = 16;
 
-/// Uniquely identifies a symbol in a given scope.
 #[newtype_index]
 #[derive(Ord, PartialOrd, get_size2::GetSize)]
 pub struct ScopedSymbolId;
 
-/// A symbol in a given scope.
 #[derive(Debug, Clone, PartialEq, Eq, get_size2::GetSize)]
 pub struct Symbol {
     name: Name,
@@ -27,10 +25,10 @@ impl std::fmt::Display for Symbol {
 }
 
 bitflags! {
-    /// Flags that can be queried to obtain information about a symbol in a given scope.
-    ///
-    /// See the doc-comment at the top of [`super::use_def`] for explanations of what it
-    /// means for a symbol to be *bound* as opposed to *declared*.
+    #[doc = " Flags that can be queried to obtain information about a symbol in a given scope."]
+    #[doc = ""]
+    #[doc = " See the doc-comment at the top of [`super::use_def`] for explanations of what it"]
+    #[doc = " means for a symbol to be *bound* as opposed to *declared*."]
     #[derive(Copy, Clone, Debug, Eq, PartialEq)]
     struct SymbolFlags: u8 {
         const IS_USED               = 1 << 0;
@@ -38,7 +36,7 @@ bitflags! {
         const IS_DECLARED           = 1 << 2;
         const MARKED_GLOBAL         = 1 << 3;
         const MARKED_NONLOCAL       = 1 << 4;
-        /// true if the symbol is assigned more than once, or if it is assigned even though it is already in use
+        #[doc = " true if the symbol is assigned more than once, or if it is assigned even though it is already in use"]
         const IS_REASSIGNED         = 1 << 5;
         const IS_PARAMETER          = 1 << 6;
         const HAS_SCOPE_DECLARATION = 1 << 7;
@@ -59,64 +57,58 @@ impl Symbol {
         &self.name
     }
 
-    /// Is the symbol used in its containing scope?
     pub fn is_used(&self) -> bool {
         self.flags.contains(SymbolFlags::IS_USED)
     }
 
-    /// Is the symbol given a value in its containing scope?
     pub const fn is_bound(&self) -> bool {
         self.flags.contains(SymbolFlags::IS_BOUND)
     }
 
-    /// Is the symbol declared in its containing scope?
     pub fn is_declared(&self) -> bool {
         self.flags.contains(SymbolFlags::IS_DECLARED)
     }
 
-    /// Is the symbol `global` its containing scope?
     pub fn is_global(&self) -> bool {
         self.flags.contains(SymbolFlags::MARKED_GLOBAL)
     }
 
-    /// Is the symbol `nonlocal` its containing scope?
     pub fn is_nonlocal(&self) -> bool {
         self.flags.contains(SymbolFlags::MARKED_NONLOCAL)
     }
 
-    /// Returns whether a `global` or `nonlocal` statement makes this symbol refer to another scope.
     pub fn has_scope_declaration(&self) -> bool {
         self.flags.contains(SymbolFlags::HAS_SCOPE_DECLARATION)
     }
 
-    /// Is the symbol defined in this scope, vs referring to some enclosing scope?
-    ///
-    /// There are three common cases where a name refers to an enclosing scope:
-    ///
-    /// 1. explicit `global` variables
-    /// 2. explicit `nonlocal` variables
-    /// 3. "free" variables, which are used in a scope where they're neither bound nor declared
-    ///
-    /// Note that even if `is_local` is false, that doesn't necessarily mean there's an enclosing
-    /// scope that resolves the reference. The symbol could be a built-in like `print`, or a name
-    /// error at runtime, or a global variable added dynamically with e.g. `globals()`.
-    ///
-    /// XXX: There's a fourth case that we don't (can't) handle here. A variable that's bound or
-    /// declared (anywhere) in a class body, but used before it's bound (at runtime), resolves
-    /// (unbelievably) to the global scope. For example:
-    /// ```py
-    /// x = 42
-    /// def f():
-    ///     x = 43
-    ///     class Foo:
-    ///         print(x)  # 42 (never 43)
-    ///         if secrets.randbelow(2):
-    ///             x = 44
-    ///         print(x)  # 42 or 44
-    /// ```
-    /// In cases like this, the resolution isn't known until runtime, and in fact it varies from
-    /// one use to the next. The semantic index alone can't resolve this, and instead it's a
-    /// special case in type inference (see `infer_place_load`).
+    #[doc = " Is the symbol defined in this scope, vs referring to some enclosing scope?"]
+    #[doc = ""]
+    #[doc = " There are three common cases where a name refers to an enclosing scope:"]
+    #[doc = ""]
+    #[doc = " 1. explicit `global` variables"]
+    #[doc = " 2. explicit `nonlocal` variables"]
+    #[doc = " 3. \"free\" variables, which are used in a scope where they're neither bound nor declared"]
+    #[doc = ""]
+    #[doc = " Note that even if `is_local` is false, that doesn't necessarily mean there's an enclosing"]
+    #[doc = " scope that resolves the reference. The symbol could be a built-in like `print`, or a name"]
+    #[doc = " error at runtime, or a global variable added dynamically with e.g. `globals()`."]
+    #[doc = ""]
+    #[doc = " XXX: There's a fourth case that we don't (can't) handle here. A variable that's bound or"]
+    #[doc = " declared (anywhere) in a class body, but used before it's bound (at runtime), resolves"]
+    #[doc = " (unbelievably) to the global scope. For example:"]
+    #[doc = " ```py"]
+    #[doc = " x = 42"]
+    #[doc = " def f():"]
+    #[doc = "     x = 43"]
+    #[doc = "     class Foo:"]
+    #[doc = "         print(x)  # 42 (never 43)"]
+    #[doc = "         if secrets.randbelow(2):"]
+    #[doc = "             x = 44"]
+    #[doc = "         print(x)  # 42 or 44"]
+    #[doc = " ```"]
+    #[doc = " In cases like this, the resolution isn't known until runtime, and in fact it varies from"]
+    #[doc = " one use to the next. The semantic index alone can't resolve this, and instead it's a"]
+    #[doc = " special case in type inference (see `infer_place_load`)."]
     pub fn is_local(&self) -> bool {
         !self.is_global() && !self.is_nonlocal() && (self.is_bound() || self.is_declared())
     }
@@ -166,9 +158,6 @@ impl Symbol {
     }
 }
 
-/// Map from symbol name to its ID.
-///
-/// Uses a hash table to avoid storing the name twice.
 #[derive(Debug, Default, get_size2::GetSize)]
 struct SymbolReverseTable(hashbrown::HashTable<ScopedSymbolId>);
 
@@ -207,36 +196,23 @@ impl SymbolReverseTable {
     }
 }
 
-/// The symbols of a given scope.
-///
-/// Allows lookup by name and a symbol's ID.
 #[derive(Default, get_size2::GetSize)]
 pub(super) struct SymbolTable {
     symbols: IndexVec<ScopedSymbolId, Symbol>,
-    /// Reverse lookup retained only when linear search would be expensive.
     reverse: Option<Box<SymbolReverseTable>>,
 }
 
 impl SymbolTable {
-    /// Look up a symbol by its ID.
-    ///
-    /// ## Panics
-    /// If the ID is not valid for this symbol table.
     #[track_caller]
     pub(crate) fn symbol(&self, id: ScopedSymbolId) -> &Symbol {
         &self.symbols[id]
     }
 
-    /// Look up a symbol by its ID, mutably.
-    ///
-    /// ## Panics
-    /// If the ID is not valid for this symbol table.
     #[track_caller]
     pub(crate) fn symbol_mut(&mut self, id: ScopedSymbolId) -> &mut Symbol {
         &mut self.symbols[id]
     }
 
-    /// Look up the ID of a symbol by its name.
     pub(crate) fn symbol_id(&self, name: &str) -> Option<ScopedSymbolId> {
         if let Some(reverse) = self.reverse.as_deref() {
             return reverse.symbol_id(&self.symbols, name);
@@ -247,7 +223,6 @@ impl SymbolTable {
             .find_map(|(id, symbol)| (symbol.name == name).then_some(id))
     }
 
-    /// Iterate over the symbols in this symbol table.
     pub(crate) fn iter(&self) -> std::slice::Iter<'_, Symbol> {
         self.symbols.iter()
     }
@@ -278,7 +253,6 @@ impl SymbolTableBuilder {
         self.reverse.symbol_id(&self.table.symbols, name)
     }
 
-    /// Add a new symbol to this scope or update the flags if a symbol with the same name already exists.
     pub(super) fn add(&mut self, symbol: Symbol) -> (ScopedSymbolId, bool) {
         let entry = self.reverse.entry(&self.table.symbols, &symbol);
 

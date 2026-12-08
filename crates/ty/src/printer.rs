@@ -19,7 +19,6 @@ impl Printer {
         }
     }
 
-    /// Return the [`ProgressDrawTarget`] for this printer.
     pub(crate) fn progress_target(self) -> ProgressDrawTarget {
         if self.no_progress {
             return ProgressDrawTarget::hidden();
@@ -34,10 +33,6 @@ impl Printer {
         }
     }
 
-    /// Return the [`Stdout`] stream for important messages.
-    ///
-    /// Unlike [`Self::stdout_general`], the returned stream will be enabled when
-    /// [`VerbosityLevel::Quiet`] is used.
     fn stdout_important(self) -> Stdout {
         match self.verbosity {
             VerbosityLevel::Silent => Stdout::disabled(),
@@ -49,9 +44,6 @@ impl Printer {
         }
     }
 
-    /// Return the [`Stdout`] stream for general messages.
-    ///
-    /// The returned stream will be disabled when [`VerbosityLevel::Quiet`] is used.
     fn stdout_general(self) -> Stdout {
         match self.verbosity {
             VerbosityLevel::Silent => Stdout::disabled(),
@@ -63,38 +55,18 @@ impl Printer {
         }
     }
 
-    /// Return the [`Stdout`] stream for a summary message that was explicitly requested by the
-    /// user.
-    ///
-    /// For example, in `ty version` the user has requested the version information and we should
-    /// display it even if [`VerbosityLevel::Quiet`] is used. Or, in `ty check`, if the
-    /// `TY_MEMORY_REPORT` variable has been set, we should display the memory report because the
-    /// user has opted-in to display.
     pub(crate) fn stream_for_requested_summary(self) -> Stdout {
         self.stdout_important()
     }
 
-    /// Return the [`Stdout`] stream for a summary message on failure.
-    ///
-    /// For example, in `ty check`, this would be used for the message indicating the number of
-    /// diagnostics found. The failure summary should capture information that is not reflected in
-    /// the exit code.
     pub(crate) fn stream_for_failure_summary(self) -> Stdout {
         self.stdout_important()
     }
 
-    /// Return the [`Stdout`] stream for a summary message on success.
-    ///
-    /// For example, in `ty check`, this would be used for the message indicating that no diagnostic
-    /// were found. The success summary does not capture important information for users that have
-    /// opted-in to [`VerbosityLevel::Quiet`].
     pub(crate) fn stream_for_success_summary(self) -> Stdout {
         self.stdout_general()
     }
 
-    /// Return the [`Stdout`] stream for detailed messages.
-    ///
-    /// For example, in `ty check`, this would be used for the diagnostic output.
     pub(crate) fn stream_for_details(self) -> Stdout {
         self.stdout_general()
     }

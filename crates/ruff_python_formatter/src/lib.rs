@@ -46,10 +46,8 @@ pub(crate) mod string;
 pub(crate) mod type_param;
 mod verbatim;
 
-/// 'ast is the lifetime of the source code (input), 'buf is the lifetime of the buffer (output)
 pub(crate) type PyFormatter<'ast, 'buf, 'state> = Formatter<'buf, 'state, PyFormatContext<'ast>>;
 
-/// Rule for formatting a Python AST node.
 pub(crate) trait FormatNodeRule<N>
 where
     N: Ranged,
@@ -94,7 +92,6 @@ where
         )
     }
 
-    /// Formats the node's fields.
     fn fmt_fields(&self, item: &N, f: &mut PyFormatter) -> FormatResult<()>;
 }
 
@@ -202,7 +199,6 @@ pub fn formatted_file(db: &dyn Db, file: File) -> Result<Option<String>, FormatM
     }
 }
 
-/// Public function for generating a printable string of the debug comments.
 pub fn pretty_comments(module: &Mod, trivia: &TriviaRanges, source: &str) -> String {
     let source_code = SourceCode::new(source);
     let comments = Comments::from_ast(module, source_code, trivia);
@@ -224,7 +220,6 @@ mod tests {
 
     use crate::{PyFormatOptions, format_module_ast, format_module_source, format_range};
 
-    /// Very basic test intentionally kept very similar to the CLI
     #[test]
     fn basic() -> Result<()> {
         let input = r"
@@ -245,7 +240,6 @@ if True:
         Ok(())
     }
 
-    /// Use this test to debug the formatting of some snipped
     #[ignore]
     #[test]
     fn quick_test() {
@@ -276,7 +270,6 @@ class A: ...
         );
     }
 
-    /// Use this test to quickly debug some formatting issue.
     #[ignore]
     #[test]
     fn range_formatting_quick_test() {

@@ -7,40 +7,40 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::pylint::helpers::in_dunder_method;
 
-/// ## What it does
-/// Checks for bare `raise` statements outside of exception handlers.
-///
-/// ## Why is this bad?
-/// A bare `raise` statement without an exception object will re-raise the last
-/// exception that was active in the current scope, and is typically used
-/// within an exception handler to re-raise the caught exception.
-///
-/// If a bare `raise` is used outside of an exception handler, it will generate
-/// an error due to the lack of an active exception.
-///
-/// Note that a bare `raise` within a  `finally` block will work in some cases
-/// (namely, when the exception is raised within the `try` block), but should
-/// be avoided as it can lead to confusing behavior.
-///
-/// ## Example
-/// ```python
-/// from typing import Any
-///
-///
-/// def is_some(obj: Any) -> bool:
-///     if obj is None:
-///         raise
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from typing import Any
-///
-///
-/// def is_some(obj: Any) -> bool:
-///     if obj is None:
-///         raise ValueError("`obj` cannot be `None`")
-/// ```
+#[doc = r#"## What it does
+Checks for bare `raise` statements outside of exception handlers.
+
+## Why is this bad?
+A bare `raise` statement without an exception object will re-raise the last
+exception that was active in the current scope, and is typically used
+within an exception handler to re-raise the caught exception.
+
+If a bare `raise` is used outside of an exception handler, it will generate
+an error due to the lack of an active exception.
+
+Note that a bare `raise` within a  `finally` block will work in some cases
+(namely, when the exception is raised within the `try` block), but should
+be avoided as it can lead to confusing behavior.
+
+## Example
+```python
+from typing import Any
+
+
+def is_some(obj: Any) -> bool:
+    if obj is None:
+        raise
+```
+
+Use instead:
+```python
+from typing import Any
+
+
+def is_some(obj: Any) -> bool:
+    if obj is None:
+        raise ValueError("`obj` cannot be `None`")
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.5.0", category = Category::Suspicious)]
 pub(crate) struct MisplacedBareRaise;
@@ -52,7 +52,6 @@ impl Violation for MisplacedBareRaise {
     }
 }
 
-/// PLE0704
 pub(crate) fn misplaced_bare_raise(checker: &Checker, raise: &ast::StmtRaise) {
     if raise.exc.is_some() {
         return;

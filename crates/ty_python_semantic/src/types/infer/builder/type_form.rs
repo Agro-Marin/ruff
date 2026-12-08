@@ -5,14 +5,6 @@ use crate::types::diagnostic::INVALID_TYPE_FORM;
 use crate::types::{CycleDetector, KnownClass, Type, TypeContext, TypeFormType};
 
 impl<'db> TypeInferenceBuilder<'db, '_> {
-    /// In a `TypeForm` context, keep the ordinary value interpretation if it is
-    /// already acceptable.
-    ///
-    /// For example, `value` in `x: TypeForm[str] = value` might already have type
-    /// `TypeForm[str]`, and `1` in `x: TypeForm[str] | int = 1` satisfies the
-    /// ordinary `int` arm. In those cases, use ordinary expression inference.
-    /// Otherwise, reinterpret the expression as a type expression, as in
-    /// `x: TypeForm[int | str] = int | str`, and wrap it in `TypeForm[...]`.
     pub(super) fn infer_type_form_contextual_expression(
         &mut self,
         expression: &ast::Expr,

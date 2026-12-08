@@ -76,33 +76,20 @@ impl TypeOrigin {
     }
 }
 
-/// How a place's raw type should be adjusted when accessed publicly.
-///
-/// For undeclared public symbols (e.g., class attributes without type annotations),
-/// we store the raw inferred type and lazily apply the public-type policy when
-/// converting the place into a public lookup result.
 #[derive(Debug, Clone, Copy, Hash, PartialEq, Eq, Default, get_size2::GetSize)]
 pub(crate) enum PublicTypePolicy {
-    /// Public lookup should expose the raw stored type.
     #[default]
     Raw,
-    /// Public lookup should expose the promoted stored type.
     Promote,
 }
 
-/// The source definition provenance for a place.
 #[derive(
     Debug, Clone, Copy, Default, Hash, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue,
 )]
 pub(crate) enum Provenance<'db> {
-    /// No source definition is known.
     #[default]
     Unknown,
-    /// Exactly one source definition is known.
     SingleDefinition(Definition<'db>),
-    /// Multiple distinct source definitions contribute to the place. Instead of storing all of
-    /// them, or selecting one arbitrarily, we currently discard provenance information in this
-    /// case.
     MultipleDefinitions,
 }
 
@@ -111,7 +98,6 @@ impl<'db> Provenance<'db> {
         definition.map_or(Self::Unknown, Self::SingleDefinition)
     }
 
-    /// Merge the provenance from two places.
     pub(crate) fn or(self, other: Self) -> Self {
         match (self, other) {
             (Self::Unknown, provenance) | (provenance, Self::Unknown) => provenance,
@@ -131,7 +117,6 @@ impl<'db> Provenance<'db> {
     }
 }
 
-/// A defined place with its raw type, origin, definedness, public-type policy, and provenance.
 #[derive(Debug, Clone, Copy, Hash, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) struct DefinedPlace<'db, T = Type<'db>> {
     pub(crate) ty: T,
@@ -201,35 +186,35 @@ impl<'db> DefinedPlace<'db> {
     }
 }
 
-/// The result of a place lookup, which can either be a (possibly undefined) type
-/// or a completely undefined place.
-///
-/// If a place has both a binding and a declaration, the result of the binding is used.
-///
-/// Consider this example:
-/// ```py
-/// bound = 1
-/// declared: int
-///
-/// if flag:
-///     possibly_unbound = 2
-///     possibly_undeclared: int
-///
-/// if flag:
-///     bound_or_declared = 1
-/// else:
-///     bound_or_declared: int
-/// ```
-///
-/// If we look up places in this scope, we would get the following results:
-/// ```rs
-/// bound:               Place::Defined(DefinedPlace { ty: Literal[1], origin: TypeOrigin::Inferred, definedness: Definedness::AlwaysDefined, .. }),
-/// declared:            Place::Defined(DefinedPlace { ty: int, origin: TypeOrigin::Declared, definedness: Definedness::AlwaysDefined, .. }),
-/// possibly_unbound:    Place::Defined(DefinedPlace { ty: Literal[2], origin: TypeOrigin::Inferred, definedness: Definedness::PossiblyUndefined, .. }),
-/// possibly_undeclared: Place::Defined(DefinedPlace { ty: int, origin: TypeOrigin::Declared, definedness: Definedness::PossiblyUndefined, .. }),
-/// bound_or_declared:   Place::Defined(DefinedPlace { ty: Literal[1], origin: TypeOrigin::Inferred, definedness: Definedness::PossiblyUndefined, .. }),
-/// non_existent:        Place::Undefined,
-/// ```
+#[doc = " The result of a place lookup, which can either be a (possibly undefined) type"]
+#[doc = " or a completely undefined place."]
+#[doc = ""]
+#[doc = " If a place has both a binding and a declaration, the result of the binding is used."]
+#[doc = ""]
+#[doc = " Consider this example:"]
+#[doc = " ```py"]
+#[doc = " bound = 1"]
+#[doc = " declared: int"]
+#[doc = ""]
+#[doc = " if flag:"]
+#[doc = "     possibly_unbound = 2"]
+#[doc = "     possibly_undeclared: int"]
+#[doc = ""]
+#[doc = " if flag:"]
+#[doc = "     bound_or_declared = 1"]
+#[doc = " else:"]
+#[doc = "     bound_or_declared: int"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " If we look up places in this scope, we would get the following results:"]
+#[doc = " ```rs"]
+#[doc = " bound:               Place::Defined(DefinedPlace { ty: Literal[1], origin: TypeOrigin::Inferred, definedness: Definedness::AlwaysDefined, .. }),"]
+#[doc = " declared:            Place::Defined(DefinedPlace { ty: int, origin: TypeOrigin::Declared, definedness: Definedness::AlwaysDefined, .. }),"]
+#[doc = " possibly_unbound:    Place::Defined(DefinedPlace { ty: Literal[2], origin: TypeOrigin::Inferred, definedness: Definedness::PossiblyUndefined, .. }),"]
+#[doc = " possibly_undeclared: Place::Defined(DefinedPlace { ty: int, origin: TypeOrigin::Declared, definedness: Definedness::PossiblyUndefined, .. }),"]
+#[doc = " bound_or_declared:   Place::Defined(DefinedPlace { ty: Literal[1], origin: TypeOrigin::Inferred, definedness: Definedness::PossiblyUndefined, .. }),"]
+#[doc = " non_existent:        Place::Undefined,"]
+#[doc = " ```"]
 #[derive(
     Debug, Clone, Copy, Default, Hash, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue,
 )]
@@ -240,17 +225,14 @@ pub(crate) enum Place<'db> {
 }
 
 impl<'db> Place<'db> {
-    /// Constructor that creates a [`Place`] with type origin [`TypeOrigin::Inferred`] and definedness [`Definedness::AlwaysDefined`].
     pub(crate) fn bound(ty: impl Into<Type<'db>>) -> Self {
         Place::Defined(DefinedPlace::new(ty.into()))
     }
 
-    /// Constructor that creates a [`Place`] with type origin [`TypeOrigin::Declared`] and definedness [`Definedness::AlwaysDefined`].
     pub(crate) fn declared(ty: impl Into<Type<'db>>) -> Self {
         Place::Defined(DefinedPlace::new(ty.into()).with_origin(TypeOrigin::Declared))
     }
 
-    /// Returns this place with the given definition attached. A no-op for [`Place::Undefined`].
     #[must_use]
     pub(crate) fn with_definition(self, definition: Definition<'db>) -> Self {
         match self {
@@ -259,7 +241,6 @@ impl<'db> Place<'db> {
         }
     }
 
-    /// Returns this place with the given provenance attached. A no-op for [`Place::Undefined`].
     #[must_use]
     pub(crate) fn with_provenance(self, provenance: Provenance<'db>) -> Self {
         match self {
@@ -285,10 +266,6 @@ impl<'db> Place<'db> {
         matches!(self, Place::Undefined)
     }
 
-    /// Returns the type of the place, ignoring possible undefinedness.
-    ///
-    /// If the place is *definitely* undefined, this function will return `None`. Otherwise,
-    /// if there is at least one control-flow path where the place is defined, return the type.
     pub(crate) fn ignore_possibly_undefined(&self) -> Option<Type<'db>> {
         match self {
             Place::Defined(defined) => Some(defined.ty),
@@ -296,9 +273,6 @@ impl<'db> Place<'db> {
         }
     }
 
-    /// Returns the raw stored type of the place.
-    ///
-    /// Any public-type adjustment is applied lazily when converting to `LookupResult`.
     pub(crate) fn raw_type(&self) -> Option<Type<'db>> {
         match self {
             Place::Defined(defined) => Some(defined.ty),
@@ -324,7 +298,6 @@ impl<'db> Place<'db> {
         }
     }
 
-    /// Set the public-type policy for this place.
     #[must_use]
     fn with_public_type_policy(self, new_public_type_policy: PublicTypePolicy) -> Place<'db> {
         match self {
@@ -343,9 +316,6 @@ impl<'db> Place<'db> {
         }
     }
 
-    /// Try to call `__get__(None, owner)` on the type of this place (not on the meta type).
-    /// If it succeeds, return the `__get__` return type. Otherwise, returns the original place.
-    /// This is used to resolve (potential) descriptor attributes.
     pub(crate) fn try_call_dunder_get(
         self,
         db: &'db dyn Db,
@@ -425,7 +395,6 @@ impl<'db> From<LookupResult<'db>> for PlaceAndQualifiers<'db> {
     }
 }
 
-/// Possible ways in which a place lookup can (possibly or definitely) fail.
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub(crate) enum LookupError<'db> {
     Undefined(TypeQualifiers),
@@ -433,7 +402,6 @@ pub(crate) enum LookupError<'db> {
 }
 
 impl<'db> LookupError<'db> {
-    /// Fallback (wholly or partially) to `fallback` to create a new [`LookupResult`].
     pub(crate) fn or_fall_back_to(
         self,
         db: &'db dyn Db,
@@ -464,15 +432,8 @@ impl<'db> LookupError<'db> {
     }
 }
 
-/// A [`Result`] type in which the `Ok` variant represents a definitely bound place
-/// and the `Err` variant represents a place that is either definitely or possibly unbound.
-///
-/// Note that this type is exactly isomorphic to [`Place`].
-/// In the future, we could possibly consider removing `Place` and using this type everywhere instead.
 pub(crate) type LookupResult<'db> = Result<TypeAndQualifiers<'db>, LookupError<'db>>;
 
-/// Infer the public type of a symbol (its type as seen from outside its scope) in the given
-/// `scope`.
 #[allow(unused)]
 pub(crate) fn symbol<'db>(
     db: &'db dyn Db,
@@ -489,14 +450,6 @@ pub(crate) fn symbol<'db>(
     )
 }
 
-/// Infers the public type of an explicit module-global symbol as seen from within the same file.
-///
-/// Note that all global scopes also include various "implicit globals" such as `__name__`,
-/// `__doc__` and `__file__`. This function **does not** consider those symbols; it will return
-/// `Place::Undefined` for them. Use the (currently test-only) `global_symbol` query to also include
-/// those additional symbols.
-///
-/// Use [`imported_symbol`] to perform the lookup as seen from outside the file (e.g. via imports).
 pub(crate) fn explicit_global_symbol<'db>(
     db: &'db dyn Db,
     file: ProgramFile<'db>,
@@ -511,13 +464,6 @@ pub(crate) fn explicit_global_symbol<'db>(
     )
 }
 
-/// Infers the public type of an explicit module-global symbol as seen from within the same file.
-///
-/// Unlike [`explicit_global_symbol`], this function also considers various "implicit globals"
-/// such as `__name__`, `__doc__` and `__file__`. These are looked up as attributes on `types.ModuleType`
-/// rather than being looked up as symbols explicitly defined/declared in the global scope.
-///
-/// Use [`imported_symbol`] to perform the lookup as seen from outside the file (e.g. via imports).
 #[allow(unused)]
 pub(crate) fn global_symbol<'db>(
     db: &'db dyn Db,
@@ -530,12 +476,6 @@ pub(crate) fn global_symbol<'db>(
     })
 }
 
-/// Infers the public type of an imported symbol.
-///
-/// If `requires_explicit_reexport` is [`None`], it will be inferred from the file's source type.
-/// For stub files, explicit re-export will be required, while for non-stub files, it will not.
-///
-/// `None` should be passed for the `file` parameter if looking up a symbol on a namespace package.
 pub(crate) fn imported_symbol<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -582,13 +522,6 @@ pub(crate) fn imported_symbol<'db>(
     })
 }
 
-/// Lookup the type of `symbol` in the builtins namespace.
-///
-/// Returns `Place::Undefined` if the `builtins` module isn't available for some reason.
-///
-/// Note that this function is only intended for use in the context of the builtins *namespace*
-/// and should not be used when a symbol is being explicitly imported from the `builtins` module
-/// (e.g. `from builtins import int`).
 pub(crate) fn builtins_symbol<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -598,18 +531,6 @@ pub(crate) fn builtins_symbol<'db>(
         .map_or_default(|(_, symbol)| symbol)
 }
 
-/// Looks up `symbol` for implicit builtin fallback.
-///
-/// Private type-checking-only definitions are implementation details, but private runtime
-/// definitions from either the standard or project-level builtins remain available.
-///
-/// ```python
-/// # builtins.pyi
-/// _T = TypeVar("_T")  # Not available as an implicit builtin.
-///
-/// # __builtins__.pyi
-/// _custom: int  # Available as an implicit builtin.
-/// ```
 pub(crate) fn implicit_builtins_symbol<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -619,10 +540,6 @@ pub(crate) fn implicit_builtins_symbol<'db>(
         .map_or_default(|(_, symbol)| symbol)
 }
 
-/// Returns the module scope that supplies `symbol` through implicit builtin fallback.
-///
-/// Uses the same visibility rules as [`implicit_builtins_symbol`] so IDE definition lookup cannot
-/// resolve a private typing-only helper that type inference considers undefined.
 pub(crate) fn implicit_builtins_symbol_scope<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -637,10 +554,6 @@ enum BuiltinVisibility {
     RuntimeOnly,
 }
 
-/// Resolves project-level builtins before standard builtins and optionally hides typing-only names.
-///
-/// Returns the supplying module's scope together with the symbol so inference and IDE lookups can
-/// share the same resolution and visibility policy.
 fn builtins_symbol_impl<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -686,9 +599,6 @@ fn builtins_symbol_impl<'db>(
     })
 }
 
-/// Lookup the type of `symbol` in a given known module.
-///
-/// Returns `Place::Undefined` if the given known module cannot be resolved for some reason.
 pub(crate) fn known_module_symbol<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -703,9 +613,6 @@ pub(crate) fn known_module_symbol<'db>(
         .unwrap_or_default()
 }
 
-/// Lookup the type of `symbol` in the `typing` module namespace.
-///
-/// Returns `Place::Undefined` if the `typing` module isn't available for some reason.
 #[inline]
 #[cfg(test)]
 pub(crate) fn typing_symbol<'db>(
@@ -716,9 +623,6 @@ pub(crate) fn typing_symbol<'db>(
     known_module_symbol(db, env, KnownModule::Typing, symbol)
 }
 
-/// Lookup the type of `symbol` in the `typing_extensions` module namespace.
-///
-/// Returns `Place::Undefined` if the `typing_extensions` module isn't available for some reason.
 #[inline]
 pub(crate) fn typing_extensions_symbol<'db>(
     db: &'db dyn Db,
@@ -728,9 +632,6 @@ pub(crate) fn typing_extensions_symbol<'db>(
     known_module_symbol(db, env, KnownModule::TypingExtensions, symbol)
 }
 
-/// Get the `builtins` module scope.
-///
-/// Can return `None` if a custom typeshed is used that is missing `builtins.pyi`.
 pub(crate) fn builtins_module_scope<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -738,9 +639,6 @@ pub(crate) fn builtins_module_scope<'db>(
     core_module_scope(db, env, KnownModule::Builtins)
 }
 
-/// Get the scope of a core stdlib module.
-///
-/// Can return `None` if a custom typeshed is used that is missing the core module in question.
 fn core_module_scope<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -754,10 +652,6 @@ fn core_module_scope<'db>(
     ))
 }
 
-/// Infer the combined type from an iterator of bindings, and return it
-/// together with boundness information in a [`Place`].
-///
-/// The type will be a union if there are multiple bindings with different types.
 pub(super) fn place_from_bindings<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -787,7 +681,6 @@ pub(super) fn place_from_bindings_with_reachability_cache<'db>(
     )
 }
 
-/// Check whether a member prefix has a binding without inferring its value when possible.
 pub(crate) fn has_bound_prefix<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -814,14 +707,6 @@ pub(crate) fn has_bound_prefix<'db>(
         .is_undefined()
 }
 
-/// Build a declared type from a [`DeclarationsIterator`].
-///
-/// If there is only one declaration, or all declarations declare the same type, returns
-/// `Ok(..)`. If there are conflicting declarations, returns an `Err(..)` variant with
-/// a union of the declared types as well as a list of all conflicting types.
-///
-/// This function also returns declaredness information (see [`Place`]) and a set of
-/// [`TypeQualifiers`] that have been specified on the declaration(s).
 pub(crate) fn place_from_declarations<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -850,18 +735,12 @@ type DeclaredTypeAndConflictingTypes<'db> = (
     Option<Box<indexmap::set::Slice<Type<'db>>>>,
 );
 
-/// The result of looking up a declared type from declarations; see [`place_from_declarations`].
 #[derive(Debug, Default)]
 pub(crate) struct PlaceFromDeclarationsResult<'db> {
-    /// A reachable declaration can supply qualifiers without specifying a type.
     place: Option<DefinedPlace<'db, Option<Type<'db>>>>,
     qualifiers: TypeQualifiers,
     conflicting_types: Option<Box<indexmap::set::Slice<Type<'db>>>>,
-    /// At least one reachable declaration supplies qualifiers without a type, even if other
-    /// declarations of the same place specify a type.
     pub(crate) has_qualifier_only_declaration: bool,
-    /// Contains the first reachable declaration for this place, if any.
-    /// This field is used for backreferences in diagnostics.
     pub(crate) first_declaration: Option<Definition<'db>>,
 }
 
@@ -874,7 +753,6 @@ impl<'db> PlaceFromDeclarationsResult<'db> {
         self.place.is_some_and(|place| place.ty.is_none())
     }
 
-    /// Add any reachable imported `Final` qualifier without establishing a declared type.
     #[must_use]
     pub(crate) fn with_imported_final(
         self,
@@ -892,8 +770,6 @@ impl<'db> PlaceFromDeclarationsResult<'db> {
         )
     }
 
-    /// Also use an imported `Final`'s source type to constrain an assignment when the target has
-    /// no declared type. An existing annotation always takes precedence over that source type.
     #[must_use]
     pub(crate) fn with_imported_final_for_assignment(
         self,
@@ -912,8 +788,6 @@ impl<'db> PlaceFromDeclarationsResult<'db> {
         )
     }
 
-    /// This can be called cross-module, so resolve imports through semantic queries without
-    /// reading AST nodes from the file containing the candidate definitions.
     fn with_imported_final_impl(
         mut self,
         db: &'db dyn Db,
@@ -1027,20 +901,20 @@ impl<'db> PlaceFromDeclarationsResult<'db> {
     }
 }
 
-/// A type with declaredness information, and a set of type qualifiers.
-///
-/// This is used to represent the result of looking up the declared type. Consider this
-/// example:
-/// ```py
-/// class C:
-///     if flag:
-///         variable: ClassVar[int]
-/// ```
-/// If we look up the declared type of `variable` in the scope of class `C`, we will get
-/// the type `int`, a "declaredness" of [`Definedness::PossiblyUndefined`], and the information
-/// that this comes with a [`CLASS_VAR`] type qualifier.
-///
-/// [`CLASS_VAR`]: crate::types::TypeQualifiers::CLASS_VAR
+#[doc = " A type with declaredness information, and a set of type qualifiers."]
+#[doc = ""]
+#[doc = " This is used to represent the result of looking up the declared type. Consider this"]
+#[doc = " example:"]
+#[doc = " ```py"]
+#[doc = " class C:"]
+#[doc = "     if flag:"]
+#[doc = "         variable: ClassVar[int]"]
+#[doc = " ```"]
+#[doc = " If we look up the declared type of `variable` in the scope of class `C`, we will get"]
+#[doc = " the type `int`, a \"declaredness\" of [`Definedness::PossiblyUndefined`], and the information"]
+#[doc = " that this comes with a [`CLASS_VAR`] type qualifier."]
+#[doc = ""]
+#[doc = " [`CLASS_VAR`]: crate::types::TypeQualifiers::CLASS_VAR"]
 #[derive(
     Debug, Clone, Default, Copy, Hash, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue,
 )]
@@ -1062,27 +936,22 @@ impl<'db> PlaceAndQualifiers<'db> {
         self.place.ignore_possibly_undefined()
     }
 
-    /// Returns `true` if the place has a `ClassVar` type qualifier.
     pub(crate) fn is_class_var(&self) -> bool {
         self.qualifiers.contains(TypeQualifiers::CLASS_VAR)
     }
 
-    /// Returns `true` if the place has a `InitVar` type qualifier.
     pub(crate) fn is_init_var(&self) -> bool {
         self.qualifiers.contains(TypeQualifiers::INIT_VAR)
     }
 
-    /// Returns `true` if the place has a `Required` type qualifier.
     pub(crate) fn is_required(&self) -> bool {
         self.qualifiers.contains(TypeQualifiers::REQUIRED)
     }
 
-    /// Returns `true` if the place has a `NotRequired` type qualifier.
     pub(crate) fn is_not_required(&self) -> bool {
         self.qualifiers.contains(TypeQualifiers::NOT_REQUIRED)
     }
 
-    /// Returns `true` if the place has a `ReadOnly` qualifier or is a nested class.
     pub(crate) fn is_read_only(&self) -> bool {
         self.qualifiers
             .intersects(TypeQualifiers::READ_ONLY | TypeQualifiers::NESTED_CLASS)
@@ -1099,12 +968,6 @@ impl<'db> PlaceAndQualifiers<'db> {
         }
     }
 
-    /// Transform place and qualifiers into a [`LookupResult`],
-    /// a [`Result`] type in which the `Ok` variant represents a definitely defined place
-    /// and the `Err` variant represents a place that is either definitely or possibly undefined.
-    ///
-    /// For places whose public type differs from their raw stored type, this applies the
-    /// public-type policy lazily during lookup.
     pub(crate) fn into_lookup_result(
         self,
         db: &'db dyn Db,
@@ -1132,12 +995,6 @@ impl<'db> PlaceAndQualifiers<'db> {
         }
     }
 
-    /// Safely unwrap the place and the qualifiers into a [`TypeAndQualifiers`].
-    ///
-    /// If the place is definitely unbound or possibly unbound, it will be transformed into a
-    /// [`LookupError`] and `diagnostic_fn` will be applied to the error value before returning
-    /// the result of `diagnostic_fn` (which will be a [`TypeAndQualifiers`]). This allows the caller
-    /// to ensure that a diagnostic is emitted if the place is possibly or definitely unbound.
     pub(crate) fn unwrap_with_diagnostic(
         self,
         db: &'db dyn Db,
@@ -1148,16 +1005,6 @@ impl<'db> PlaceAndQualifiers<'db> {
             .unwrap_or_else(diagnostic_fn)
     }
 
-    /// Fallback (partially or fully) to another place if `self` is partially or fully unbound.
-    ///
-    /// 1. If `self` is definitely bound, return `self` without evaluating `fallback_fn()`.
-    /// 2. Else, evaluate `fallback_fn()`:
-    ///    1. If `self` is definitely unbound, return the result of `fallback_fn()`.
-    ///    2. Else, if `fallback` is definitely unbound, return `self`.
-    ///    3. Else, if `self` is possibly unbound and `fallback` is definitely bound,
-    ///       return `Place(<union of self-type and fallback-type>, Definedness::AlwaysDefined)`
-    ///    4. Else, if `self` is possibly unbound and `fallback` is possibly unbound,
-    ///       return `Place(<union of self-type and fallback-type>, Definedness::PossiblyUndefined)`
     #[must_use]
     pub(crate) fn or_fall_back_to(
         self,
@@ -1443,7 +1290,6 @@ impl<'db> DeclarationsBoundnessEvaluator<'_, 'db> {
     }
 }
 
-/// Implementation of [`symbol`].
 fn symbol_impl<'db>(
     db: &'db dyn Db,
     scope: ScopeId<'db>,
@@ -1498,7 +1344,6 @@ fn symbol_impl<'db>(
         })
 }
 
-/// Pre-computed reachability analysis for loop-back bindings in a loop header.
 #[salsa::tracked(
     returns(clone),
     cycle_initial=|db, _, definition: Definition<'db>| {
@@ -1611,15 +1456,10 @@ fn loop_header_reachability_impl<'db>(
     }
 }
 
-/// Result of [`loop_header_reachability`]: pre-computed reachability info for loop-back bindings.
 #[derive(Debug, Clone, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) struct LoopHeaderReachability<'db> {
-    /// Reachability of deletions, including those carried by nested loop headers.
     pub(crate) deleted_reachability: Truthiness,
-    /// Constraints established after a deletion, member invalidation, or discarded key assignment.
-    /// These still narrow the fallback type of the member on the next iteration.
     pub(crate) deleted_narrowing_constraints: Box<[ScopedNarrowingConstraint]>,
-    /// Reachable loop-back bindings whose values contribute to inferred types.
     pub(crate) reachable_bindings: FxIndexSet<ReachableLoopBinding<'db>>,
 }
 
@@ -1655,18 +1495,12 @@ impl<'db> LoopHeaderReachability<'db> {
     }
 }
 
-/// A single reachable loop-back binding with its narrowing constraint.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) struct ReachableLoopBinding<'db> {
     pub(crate) definition: Definition<'db>,
     pub(crate) narrowing_constraint: ScopedNarrowingConstraint,
 }
 
-/// Implementation of [`place_from_bindings`].
-///
-/// ## Implementation Note
-/// This function gets called cross-module. It, therefore, shouldn't
-/// access any AST nodes from the file containing the declarations.
 fn place_from_bindings_impl<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1859,12 +1693,6 @@ pub(super) struct PlaceWithDefinition<'db> {
     pub(super) first_definition: Option<Definition<'db>>,
 }
 
-/// Accumulates types from multiple bindings or declarations, and eventually builds a
-/// union type from them.
-///
-/// `@overload`ed function literal types are discarded if they are definitely followed
-/// by their implementation. This is to ensure that we do not merge all of them into the
-/// union type. The last one will include the other overloads already.
 struct PublicTypeBuilder<'db> {
     db: &'db dyn Db,
     queue: Option<Type<'db>>,
@@ -1939,8 +1767,6 @@ impl<'db> PublicTypeBuilder<'db> {
     }
 }
 
-/// Accumulates multiple (potentially conflicting) declared types and type qualifiers,
-/// and eventually builds a union from them.
 #[derive(Default)]
 struct DeclaredTypeBuilder<'db> {
     inner: Option<PublicTypeBuilder<'db>>,
@@ -1992,11 +1818,6 @@ impl<'db> DeclaredTypeBuilder<'db> {
     }
 }
 
-/// Implementation of [`place_from_declarations`].
-///
-/// ## Implementation Note
-/// This function gets called cross-module. It, therefore, shouldn't
-/// access any AST nodes from the file containing the declarations.
 fn place_from_declarations_impl<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -2148,10 +1969,6 @@ pub(crate) mod implicit_globals {
 
     use super::{DefinedPlace, Place, core_module_scope, is_reexported, place_from_declarations};
 
-    /// Returns the body scope when all reachable, exported definitions of `name`
-    /// in a vendored module are the same direct class definition.
-    ///
-    /// This can be used as a fast-path to avoid query cycles.
     fn try_vendored_class_scope<'db>(
         db: &'db dyn Db,
         module_scope: ScopeId<'db>,
@@ -2195,7 +2012,6 @@ pub(crate) mod implicit_globals {
         body_scope
     }
 
-    /// Return the body scope of the canonical `types.ModuleType` class.
     fn module_type_body_scope<'db>(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -2243,20 +2059,6 @@ pub(crate) mod implicit_globals {
         .ignore_conflicting_declarations()
     }
 
-    /// Looks up the type of an "implicit global symbol". Returns [`Place::Undefined`] if
-    /// `name` is not present as an implicit symbol in module-global namespaces.
-    ///
-    /// Implicit global symbols are symbols such as `__doc__`, `__name__`, and `__file__`
-    /// that are implicitly defined in every module's global scope. Because their type is
-    /// always the same, we simply look these up as instance attributes on `types.ModuleType`.
-    ///
-    /// Note that this function should only be used as a fallback if a symbol is being looked
-    /// up in the global scope **from within the same file**. If the symbol is being looked up
-    /// from outside the file (e.g. via imports), use [`super::imported_symbol`] (or fallback logic
-    /// like the logic used in that function) instead. The reason is that this function returns
-    /// [`Place::Undefined`] for `__init__` and `__dict__` (which cannot be found in globals if
-    /// the lookup is being done from the same file) -- but these symbols *are* available in the
-    /// global scope if they're being imported **from a different file**.
     pub(crate) fn module_type_implicit_global_symbol<'db>(
         db: &'db dyn Db,
         file: ProgramFile<'db>,
@@ -2322,23 +2124,6 @@ pub(crate) mod implicit_globals {
         }
     }
 
-    /// An internal micro-optimisation for `module_type_implicit_global_symbol`.
-    ///
-    /// This function returns a list of the symbols that typeshed declares in the
-    /// body scope of the stub for the class `types.ModuleType`.
-    ///
-    /// The returned list excludes the attributes `__dict__` and `__init__`. These are very
-    /// special members that can be accessed as attributes on the module when imported,
-    /// but cannot be accessed as globals *inside* the module.
-    ///
-    /// The list also excludes `__getattr__`. `__getattr__` is even more special: it doesn't
-    /// exist at runtime, but typeshed includes it to reduce false positives associated with
-    /// functions that dynamically import modules and return `Instance(types.ModuleType)`.
-    /// We should ignore it for any known module-literal type.
-    ///
-    /// Conceptually this function could be a `Set` rather than a list,
-    /// but the number of symbols declared in this scope is likely to be very small,
-    /// so the cost of hashing the names is likely to be more expensive than it's worth.
     fn module_type_symbols_from_scope(
         db: &dyn Db,
         module_type_scope: ScopeId<'_>,
@@ -2382,11 +2167,6 @@ pub(crate) mod implicit_globals {
         module_type_symbols_from_scope(db, module_type_scope)
     }
 
-    /// Returns an iterator over all implicit module global symbols and their types.
-    ///
-    /// This is used for completions in the global scope of a module. It returns
-    /// the correct types for special-cased symbols like `__file__` (which is `str`
-    /// for the current module, not `str | None`).
     pub(crate) fn all_implicit_module_globals<'db>(
         db: &'db dyn Db,
         file: ProgramFile<'db>,
@@ -2427,14 +2207,6 @@ pub(crate) mod implicit_globals {
     }
 }
 
-/// Looks up the type of an "implicit class body symbol". Returns [`Place::Undefined`] if
-/// `name` is not present as an implicit symbol in class bodies.
-///
-/// Implicit class body symbols are symbols such as `__qualname__`, `__module__`, `__doc__`,
-/// and `__firstlineno__` that Python implicitly makes available inside a class body during
-/// class creation.
-///
-/// See <https://docs.python.org/3/reference/datamodel.html#creating-the-class-object>
 pub(crate) fn class_body_implicit_symbol<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -2469,25 +2241,22 @@ impl RequiresExplicitReExport {
     }
 }
 
-/// Specifies which definitions should be considered when looking up a place.
-///
-/// In the example below, the `EndOfScope` variant would consider the `x = 2` and `x = 3` definitions,
-/// while the `AllReachable` variant would also consider the `x = 1` definition.
-/// ```py
-/// def _():
-///     x = 1
-///
-///     x = 2
-///
-///     if flag():
-///         x = 3
-/// ```
+#[doc = " Specifies which definitions should be considered when looking up a place."]
+#[doc = ""]
+#[doc = " In the example below, the `EndOfScope` variant would consider the `x = 2` and `x = 3` definitions,"]
+#[doc = " while the `AllReachable` variant would also consider the `x = 1` definition."]
+#[doc = " ```py"]
+#[doc = " def _():"]
+#[doc = "     x = 1"]
+#[doc = ""]
+#[doc = "     x = 2"]
+#[doc = ""]
+#[doc = "     if flag():"]
+#[doc = "         x = 3"]
+#[doc = " ```"]
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum ConsideredDefinitions {
-    /// Consider only the definitions that are "live" at the end of the scope, i.e. those
-    /// that have not been shadowed or deleted.
     EndOfScope,
-    /// Consider all definitions that are reachable from the start of the scope.
     AllReachable,
 }
 

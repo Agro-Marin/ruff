@@ -228,21 +228,21 @@ enum WorkspaceExclusion {
     ExtendExclude,
 }
 
-/// Creates a test server for the following temporary workspace:
-///
-/// ```text
-/// <temp_dir>/
-/// ├── .ruff.toml              # exclude or extend-exclude = ["sub"]
-/// ├── test.py
-/// ├── sub/
-/// │   ├── .ruff.toml          # extend-exclude = ["foo"]
-/// │   │                       # format.quote-style = "single"
-/// │   ├── test.py
-/// │   └── foo/
-/// │       └── test.py
-/// └── unrelated/
-///     └── test.py
-/// ```
+#[doc = " Creates a test server for the following temporary workspace:"]
+#[doc = ""]
+#[doc = " ```text"]
+#[doc = " <temp_dir>/"]
+#[doc = " ├── .ruff.toml              # exclude or extend-exclude = [\"sub\"]"]
+#[doc = " ├── test.py"]
+#[doc = " ├── sub/"]
+#[doc = " │   ├── .ruff.toml          # extend-exclude = [\"foo\"]"]
+#[doc = " │   │                       # format.quote-style = \"single\""]
+#[doc = " │   ├── test.py"]
+#[doc = " │   └── foo/"]
+#[doc = " │       └── test.py"]
+#[doc = " └── unrelated/"]
+#[doc = "     └── test.py"]
+#[doc = " ```"]
 fn nested_workspace_server(
     workspaces: &[&str],
     exclusion: WorkspaceExclusion,

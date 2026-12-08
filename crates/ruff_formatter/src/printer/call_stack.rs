@@ -18,12 +18,6 @@ pub(super) struct StackFrame {
     args: PrintElementArgs,
 }
 
-/// Stores arguments passed to `print_element` call, holding the state specific to printing an element.
-/// E.g. the `indent` depends on the token the Printer's currently processing. That's why
-/// it must be stored outside of the [`PrinterState`] that stores the state common to all elements.
-///
-/// The state is passed by value, which is why it's important that it isn't storing any heavy
-/// data structures. Such structures should be stored on the [`PrinterState`] instead.
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 pub(super) struct PrintElementArgs {
     indent: Indentation,
@@ -92,10 +86,6 @@ impl Default for PrintElementArgs {
     }
 }
 
-/// Call stack that stores the [`PrintElementCallArgs`].
-///
-/// New [`PrintElementCallArgs`] are pushed onto the stack for every [`start`](Tag::is_start) [`Tag`](FormatElement::Tag)
-/// and popped when reaching the corresponding [`end`](Tag::is_end) [`Tag`](FormatElement::Tag).
 pub(super) trait CallStack {
     type Stack: Stack<StackFrame> + Debug;
 
@@ -103,10 +93,6 @@ pub(super) trait CallStack {
 
     fn stack_mut(&mut self) -> &mut Self::Stack;
 
-    /// Pops the call arguments at the top and asserts that they correspond to a start tag of `kind`.
-    ///
-    /// Returns `Ok` with the arguments if the kind of the top stack frame matches `kind`, otherwise
-    /// returns `Err`.
     fn pop(&mut self, kind: TagKind) -> PrintResult<PrintElementArgs> {
         let last = self.stack_mut().pop();
 
@@ -154,7 +140,6 @@ pub(super) trait CallStack {
         }
     }
 
-    /// Returns the [`PrintElementArgs`] for the current stack frame.
     fn top(&self) -> PrintElementArgs {
         self.stack()
             .top()
@@ -162,7 +147,6 @@ pub(super) trait CallStack {
             .args
     }
 
-    /// Returns the [`TagKind`] of the current stack frame or [None] if this is the root stack frame.
     fn top_kind(&self) -> Option<TagKind> {
         match self
             .stack()
@@ -175,7 +159,6 @@ pub(super) trait CallStack {
         }
     }
 
-    /// Creates a new stack frame for a [`FormatElement::Tag`] of `kind` with `args` as the call arguments.
     fn push(&mut self, kind: TagKind, args: PrintElementArgs) {
         self.stack_mut().push(StackFrame {
             kind: StackFrameKind::Tag(kind),
@@ -184,7 +167,6 @@ pub(super) trait CallStack {
     }
 }
 
-/// Call stack used for printing the [`FormatElement`]s
 #[derive(Debug, Clone)]
 pub(super) struct PrintCallStack(Vec<StackFrame>);
 
@@ -209,9 +191,6 @@ impl CallStack for PrintCallStack {
     }
 }
 
-/// Call stack used for measuring if some content fits on the line.
-///
-/// The stack is a view on top of the [`PrintCallStack`] because the stack frames are still necessary for printing.
 #[must_use]
 pub(super) struct FitsCallStack<'print> {
     stack: StackedStack<'print, StackFrame>,

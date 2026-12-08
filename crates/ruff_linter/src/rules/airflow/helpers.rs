@@ -16,7 +16,6 @@ use ruff_python_semantic::{MemberNameImport, NameImport};
 use ruff_text_size::Ranged;
 use ruff_text_size::TextRange;
 
-/// Warning message for internal modules that are not part of the public API.
 pub(crate) const INTERNAL_MODULE_WARNING: &str = "This is an internal module which is not suggested to be used and is subject to change without notice.";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -63,7 +62,6 @@ pub(crate) enum ProviderReplacement {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum FunctionSignatureChange {
-    /// Carries a message describing the function signature change.
     Message(&'static str),
 }
 
@@ -120,9 +118,6 @@ pub(crate) fn is_guarded_by_try_except(
     }
 }
 
-/// Given an [`ast::StmtTry`] node, does the `try` branch of that node
-/// contain any [`ast::ExprAttribute`] nodes that indicate the airflow
-/// member is being accessed from the non-deprecated location?
 fn try_block_contains_undeprecated_attribute(
     try_node: &StmtTry,
     module: &str,
@@ -142,27 +137,12 @@ fn try_block_contains_undeprecated_attribute(
     attribute_searcher.found_attribute
 }
 
-/// Given an [`ast::StmtTry`] node, does the `try` branch of that node
-/// contain any [`ast::StmtImportFrom`] nodes that indicate the airflow
-/// member is being imported from the non-deprecated location?
 fn try_block_contains_undeprecated_import(try_node: &StmtTry, module: &str, name: &str) -> bool {
     let mut import_searcher = ImportSearcher::new(module, name);
     import_searcher.visit_body(&try_node.body);
     import_searcher.found_import
 }
 
-/// Check whether the segments corresponding to the fully qualified name points to a symbol that's
-/// either a builtin or coming from one of the providers in Airflow.
-///
-/// The pattern it looks for are:
-/// - `airflow.providers.**.<module>.**.*<symbol_suffix>` for providers
-/// - `airflow.<module>.**.*<symbol_suffix>` for builtins
-///
-/// where `**` is one or more segments separated by a dot, and `*` is one or more characters.
-///
-/// Examples for the above patterns:
-/// - `airflow.providers.google.cloud.secrets.secret_manager.CloudSecretManagerBackend` (provider)
-/// - `airflow.secrets.base_secrets.BaseSecretsBackend` (builtin)
 pub(crate) fn is_airflow_builtin_or_provider(
     segments: &[&str],
     module: &str,
@@ -191,7 +171,6 @@ pub(crate) fn is_airflow_builtin_or_provider(
     }
 }
 
-/// Return the [`ast::ExprName`] at the head of the expression, if any.
 fn match_head(value: &Expr) -> Option<&ExprName> {
     match value {
         Expr::Attribute(ExprAttribute { value, .. }) => value.as_name_expr(),
@@ -200,9 +179,6 @@ fn match_head(value: &Expr) -> Option<&ExprName> {
     }
 }
 
-/// Return the [`Fix`] that imports the new name and updates where the import is referenced.
-/// This is used for cases that member name has changed.
-/// (e.g., `airflow.datasets.Dataset` to `airflow.sdk.Asset`)
 pub(crate) fn generate_import_edit(
     expr: &Expr,
     checker: &Checker,
@@ -222,9 +198,6 @@ pub(crate) fn generate_import_edit(
     Some(Fix::safe_edits(import_edit, [replacement_edit]))
 }
 
-/// Return the [`Fix`] that remove the original import and import the same name with new path.
-/// This is used for cases that member name has not changed.
-/// (e.g., `airflow.operators.pig_operator.PigOperator` to `airflow.providers.apache.pig.hooks.pig.PigCliHook`)
 pub(crate) fn generate_remove_and_runtime_import_edit(
     expr: &Expr,
     checker: &Checker,
@@ -264,8 +237,6 @@ pub(crate) fn generate_remove_and_runtime_import_edit(
     Some(Fix::unsafe_edits(remove_edit, [import_edit]))
 }
 
-/// This is a helper function to check if the given function definition is a method
-/// that inherits from a base class.
 pub(crate) fn is_method_in_subclass<F>(
     function_def: &StmtFunctionDef,
     semantic: &SemanticModel,
@@ -286,8 +257,6 @@ where
     any_qualified_base_class(class_def, semantic, &is_base_class)
 }
 
-/// Returns `true` if the current statement hierarchy has a function that's decorated with
-/// `@airflow.decorators.task` or `@airflow.sdk.task`.
 pub(crate) fn in_airflow_task_function(semantic: &SemanticModel) -> bool {
     semantic
         .current_statements()
@@ -295,9 +264,6 @@ pub(crate) fn in_airflow_task_function(semantic: &SemanticModel) -> bool {
         .is_some_and(|function_def| is_airflow_task(function_def, semantic))
 }
 
-/// Returns `true` if the given function is decorated with `@airflow.decorators.task`
-/// (or `@airflow.sdk.task`), including variant forms like `@task.branch` and
-/// `@task.short_circuit`.
 pub(crate) fn is_airflow_task(function_def: &StmtFunctionDef, semantic: &SemanticModel) -> bool {
     function_def.decorator_list.iter().any(|decorator| {
         let expr = map_callable(&decorator.expression);
@@ -319,8 +285,6 @@ pub(crate) fn is_airflow_task(function_def: &StmtFunctionDef, semantic: &Semanti
     })
 }
 
-/// Returns `true` if the given function is decorated with a specific `@task.<variant>`
-/// form (e.g., `@task.branch` or `@task.short_circuit`).
 pub(crate) fn is_airflow_task_variant(
     function_def: &StmtFunctionDef,
     semantic: &SemanticModel,

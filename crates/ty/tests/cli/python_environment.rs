@@ -3,8 +3,6 @@ use ruff_python_ast::PythonVersion;
 
 use crate::CliTest;
 
-/// Specifying an option on the CLI should take precedence over the same setting in the
-/// project's configuration. Here, this is tested for the Python version.
 #[test]
 fn config_override_python_version() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -59,7 +57,6 @@ fn config_override_python_version() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Same as above, but for the Python platform.
 #[test]
 fn config_override_python_platform() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -173,9 +170,6 @@ fn config_file_annotation_showing_where_python_version_set_typing_error() -> any
     Ok(())
 }
 
-/// If `.` and `./src` are both registered as first-party search paths,
-/// the `./src` directory should take precedence for module resolution,
-/// because it is relative to `.`.
 #[test]
 fn src_subdirectory_takes_precedence_over_repo_root() -> anyhow::Result<()> {
     let case = CliTest::with_files([(
@@ -201,10 +195,6 @@ fn src_subdirectory_takes_precedence_over_repo_root() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// If there is an `src/__init__.py(i)` file, don't add `./src` as a root.
-/// This is an antipattern (you're meant to have a top-level package directory
-/// *inside* `src/`), but it's a mistake that a surprising number of people make,
-/// and the diagnostic issued by ty is confusing if imports don't work.
 #[test]
 fn src_subdirectory_not_added_as_root_if_src_package_exists() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -225,17 +215,6 @@ fn src_subdirectory_not_added_as_root_if_src_package_exists() -> anyhow::Result<
     Ok(())
 }
 
-/// This tests that, even if no Python *version* has been specified on the CLI or in a config file,
-/// ty is still able to infer the Python version from a `--python` argument on the CLI,
-/// *even if* the `--python` argument points to a system installation.
-///
-/// We currently cannot infer the Python version from a system installation on Windows:
-/// on Windows, we can only infer the Python version from a virtual environment.
-/// This is because we use the layout of the Python installation to infer the Python version:
-/// on Unix, the `site-packages` directory of an installation will be located at
-/// `<sys.prefix>/lib/pythonX.Y/site-packages`. On Windows, however, the `site-packages`
-/// directory will be located at `<sys.prefix>/Lib/site-packages`, which doesn't give us the
-/// same information.
 #[cfg(not(windows))]
 #[test]
 fn python_version_inferred_from_system_installation() -> anyhow::Result<()> {
@@ -320,11 +299,6 @@ fn python_version_inferred_from_system_installation() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// This attempts to simulate the tangled web of symlinks that a homebrew install has
-/// which can easily confuse us if we're ever told to use it.
-///
-/// The main thing this is regression-testing is a panic in one *extremely* specific case
-/// that you have to try really hard to hit (but vscode, hilariously, did hit).
 #[cfg(unix)]
 #[test]
 fn python_argument_trapped_in_a_symlink_factory() -> anyhow::Result<()> {
@@ -504,10 +478,6 @@ import colorama
     Ok(())
 }
 
-/// On Unix systems, it's common for a Python installation at `.venv/bin/python` to only be a symlink
-/// to a system Python installation. We must be careful not to resolve the symlink too soon!
-/// If we do, we will incorrectly add the system installation's `site-packages` as a search path,
-/// when we should be adding the virtual environment's `site-packages` directory as a search path instead.
 #[cfg(unix)]
 #[test]
 fn python_argument_points_to_symlinked_executable() -> anyhow::Result<()> {
@@ -557,20 +527,6 @@ import bar",
     Ok(())
 }
 
-/// On Unix systems, a virtual environment can come with multiple `site-packages` directories:
-/// one at `<sys.prefix>/lib/pythonX.Y/site-packages` and one at
-/// `<sys.prefix>/lib64/pythonX.Y/site-packages`. According to [the stdlib docs], the `lib64`
-/// is not *meant* to have any Python files in it (only C extensions and similar). Empirically,
-/// however, it sometimes does indeed have Python files in it: popular tools such as poetry
-/// appear to sometimes install Python packages into the `lib64` site-packages directory even
-/// though they probably shouldn't. We therefore check for both a `lib64` and a `lib` directory,
-/// and add them both as search paths if they both exist.
-///
-/// See:
-/// - <https://github.com/astral-sh/ty/issues/1043>
-/// - <https://github.com/astral-sh/ty/issues/257>.
-///
-/// [the stdlib docs]: https://docs.python.org/3/library/sys.html#sys.platlibdir
 #[cfg(unix)]
 #[test]
 fn lib64_site_packages_directory_on_unix() -> anyhow::Result<()> {
@@ -1315,72 +1271,72 @@ fn write_conda_interpreters(case: &CliTest) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The `site-packages` directory is used by ty for external imports.
-/// ty does the following checks to discover the `site-packages` directory in the order:
-/// 1) If the `VIRTUAL_ENV` environment variable is set to a non-empty value
-/// 2) If `CONDA_PREFIX` points to a child environment (e.g. its directory name matches
-///    `CONDA_DEFAULT_ENV`)
-/// 3) If a `.venv` directory exists at the project root
-/// 4) If `CONDA_PREFIX` points to the base environment (e.g. `_CONDA_ROOT` == `CONDA_PREFIX`)
-///
-/// A Conda environment is considered only if it contains a Python interpreter.
-/// This test (and the next one) is aiming at validating the logic around these cases.
-///
-/// To do this we create a program that has these 4 imports:
-///
-/// ```python
-/// from package1 import ActiveVenv
-/// from package1 import ChildConda
-/// from package1 import WorkingVenv
-/// from package1 import BaseConda
-/// ```
-///
-/// We then create 4 different copies of package1. Each copy defines all of these
-/// classes... except the one that describes it. Therefore we know we got e.g.
-/// the working venv if we get a diagnostic like this:
-///
-/// ```text
-/// Unresolved import
-/// 4 | from package1 import WorkingVenv
-///   |                      ^^^^^^^^^^^
-/// ```
-///
-/// This test uses a directory structure as follows:
-///
-/// ├── project
-/// │   ├── test.py
-/// │   └── .venv
-/// │       ├── pyvenv.cfg
-/// │       └── lib
-/// │           └── python3.13
-/// │               └── site-packages
-/// │                   └── package1
-/// │                       └── __init__.py
-/// ├── myvenv
-/// │   ├── pyvenv.cfg
-/// │   └── lib
-/// │       └── python3.13
-/// │           └── site-packages
-/// │               └── package1
-/// │                   └── __init__.py
-/// └── conda
-///     ├── bin/python
-///     ├── lib
-///     │   └── python3.13
-///     │       └── site-packages
-///     │           └── package1
-///     │               └── __init__.py
-///     └── envs
-///         └── conda-env
-///             ├── bin/python
-///             └── lib
-///                 └── python3.13
-///                     └── site-packages
-///                         └── package1
-///                             └── __init__.py
-///
-/// test.py imports package1
-/// And the command is run in the `project` directory.
+#[doc = " The `site-packages` directory is used by ty for external imports."]
+#[doc = " ty does the following checks to discover the `site-packages` directory in the order:"]
+#[doc = " 1) If the `VIRTUAL_ENV` environment variable is set to a non-empty value"]
+#[doc = " 2) If `CONDA_PREFIX` points to a child environment (e.g. its directory name matches"]
+#[doc = "    `CONDA_DEFAULT_ENV`)"]
+#[doc = " 3) If a `.venv` directory exists at the project root"]
+#[doc = " 4) If `CONDA_PREFIX` points to the base environment (e.g. `_CONDA_ROOT` == `CONDA_PREFIX`)"]
+#[doc = ""]
+#[doc = " A Conda environment is considered only if it contains a Python interpreter."]
+#[doc = " This test (and the next one) is aiming at validating the logic around these cases."]
+#[doc = ""]
+#[doc = " To do this we create a program that has these 4 imports:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " from package1 import ActiveVenv"]
+#[doc = " from package1 import ChildConda"]
+#[doc = " from package1 import WorkingVenv"]
+#[doc = " from package1 import BaseConda"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " We then create 4 different copies of package1. Each copy defines all of these"]
+#[doc = " classes... except the one that describes it. Therefore we know we got e.g."]
+#[doc = " the working venv if we get a diagnostic like this:"]
+#[doc = ""]
+#[doc = " ```text"]
+#[doc = " Unresolved import"]
+#[doc = " 4 | from package1 import WorkingVenv"]
+#[doc = "   |                      ^^^^^^^^^^^"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " This test uses a directory structure as follows:"]
+#[doc = ""]
+#[doc = " ├── project"]
+#[doc = " │   ├── test.py"]
+#[doc = " │   └── .venv"]
+#[doc = " │       ├── pyvenv.cfg"]
+#[doc = " │       └── lib"]
+#[doc = " │           └── python3.13"]
+#[doc = " │               └── site-packages"]
+#[doc = " │                   └── package1"]
+#[doc = " │                       └── __init__.py"]
+#[doc = " ├── myvenv"]
+#[doc = " │   ├── pyvenv.cfg"]
+#[doc = " │   └── lib"]
+#[doc = " │       └── python3.13"]
+#[doc = " │           └── site-packages"]
+#[doc = " │               └── package1"]
+#[doc = " │                   └── __init__.py"]
+#[doc = " └── conda"]
+#[doc = "     ├── bin/python"]
+#[doc = "     ├── lib"]
+#[doc = "     │   └── python3.13"]
+#[doc = "     │       └── site-packages"]
+#[doc = "     │           └── package1"]
+#[doc = "     │               └── __init__.py"]
+#[doc = "     └── envs"]
+#[doc = "         └── conda-env"]
+#[doc = "             ├── bin/python"]
+#[doc = "             └── lib"]
+#[doc = "                 └── python3.13"]
+#[doc = "                     └── site-packages"]
+#[doc = "                         └── package1"]
+#[doc = "                             └── __init__.py"]
+#[doc = ""]
+#[doc = " test.py imports package1"]
+#[doc = " And the command is run in the `project` directory."]
 #[test]
 fn check_venv_resolution_with_working_venv() -> anyhow::Result<()> {
     let child_conda_package1_path = if cfg!(windows) {
@@ -1628,9 +1584,6 @@ home = ./
     Ok(())
 }
 
-/// The exact same test as above, but without a working venv
-///
-/// In this case the Base Conda should be a possible outcome.
 #[test]
 fn check_venv_resolution_without_working_venv() -> anyhow::Result<()> {
     let child_conda_package1_path = if cfg!(windows) {
@@ -1937,9 +1890,6 @@ fn default_root_project_name_folder() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// This is the "flat layout", but it looks *nearly* like the "src variant" layout.
-/// If `psycopg/__init__.py` didn't exist, we'd add `psycopg/` as a search path --
-/// but because it *does*, we can see that this is clearly meant to be the flat layout.
 #[test]
 fn default_root_flat_layout_variant() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -2023,7 +1973,6 @@ fn default_root_tests_folder() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// If `tests/__init__.py` is present, it is considered a package and `tests` is not added to `sys.path`.
 #[test]
 fn default_root_tests_package() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -2092,7 +2041,6 @@ fn default_root_python_folder() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// If `python/__init__.py` is present, it is considered a package and `python` is not added to search paths.
 #[test]
 fn default_root_python_package() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -2133,7 +2081,6 @@ fn default_root_python_package() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Similarly, if `python/__init__.pyi` is present, it is considered a package and `python` is not added to search paths.
 #[test]
 fn default_root_python_package_pyi() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -2287,7 +2234,6 @@ fn pythonpath_multiple_dirs_is_respected() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Test behavior when `VIRTUAL_ENV` is set but points to a non-existent path.
 #[test]
 fn missing_virtual_env() -> anyhow::Result<()> {
     let working_venv_package1_path = if cfg!(windows) {

@@ -12,64 +12,64 @@ use crate::codes::Category;
 use crate::fix::edits::{Parentheses, remove_argument};
 use crate::{Applicability, Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for unnecessary `dict` kwargs.
-///
-/// ## Why is this bad?
-/// If the `dict` keys are valid identifiers, they can be passed as keyword
-/// arguments directly, without constructing unnecessary dictionary.
-/// This also makes code more type-safe as type checkers often cannot
-/// precisely verify dynamic keyword arguments.
-///
-/// ## Example
-///
-/// ```python
-/// def foo(bar):
-///     return bar + 1
-///
-///
-/// print(foo(**{"bar": 2}))  # prints 3
-///
-/// # No typing errors, but results in an exception at runtime.
-/// print(foo(**{"bar": 2, "baz": 3}))
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// def foo(bar):
-///     return bar + 1
-///
-///
-/// print(foo(bar=2))  # prints 3
-///
-/// # Typing error detected: No parameter named "baz".
-/// print(foo(bar=2, baz=3))
-/// ```
-///
-/// ## Fix safety
-///
-/// This rule's fix is marked as unsafe for dictionaries with comments interleaved between
-/// the items, as comments may be removed.
-///
-/// For example, the fix would be marked as unsafe in the following case:
-///
-/// ```python
-/// foo(
-///     **{
-///         # comment
-///         "x": 1.0,
-///         # comment
-///         "y": 2.0,
-///     }
-/// )
-/// ```
-///
-/// as this is converted to `foo(x=1.0, y=2.0)` without any of the comments.
-///
-/// ## References
-/// - [Python documentation: Dictionary displays](https://docs.python.org/3/reference/expressions.html#dictionary-displays)
-/// - [Python documentation: Calls](https://docs.python.org/3/reference/expressions.html#calls)
+#[doc = r#"## What it does
+Checks for unnecessary `dict` kwargs.
+
+## Why is this bad?
+If the `dict` keys are valid identifiers, they can be passed as keyword
+arguments directly, without constructing unnecessary dictionary.
+This also makes code more type-safe as type checkers often cannot
+precisely verify dynamic keyword arguments.
+
+## Example
+
+```python
+def foo(bar):
+    return bar + 1
+
+
+print(foo(**{"bar": 2}))  # prints 3
+
+# No typing errors, but results in an exception at runtime.
+print(foo(**{"bar": 2, "baz": 3}))
+```
+
+Use instead:
+
+```python
+def foo(bar):
+    return bar + 1
+
+
+print(foo(bar=2))  # prints 3
+
+# Typing error detected: No parameter named "baz".
+print(foo(bar=2, baz=3))
+```
+
+## Fix safety
+
+This rule's fix is marked as unsafe for dictionaries with comments interleaved between
+the items, as comments may be removed.
+
+For example, the fix would be marked as unsafe in the following case:
+
+```python
+foo(
+    **{
+        # comment
+        "x": 1.0,
+        # comment
+        "y": 2.0,
+    }
+)
+```
+
+as this is converted to `foo(x=1.0, y=2.0)` without any of the comments.
+
+## References
+- [Python documentation: Dictionary displays](https://docs.python.org/3/reference/expressions.html#dictionary-displays)
+- [Python documentation: Calls](https://docs.python.org/3/reference/expressions.html#calls)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.231", category = Category::Style)]
 pub(crate) struct UnnecessaryDictKwargs;
@@ -87,7 +87,6 @@ impl Violation for UnnecessaryDictKwargs {
     }
 }
 
-/// PIE804
 pub(crate) fn unnecessary_dict_kwargs(checker: &Checker, call: &ast::ExprCall) {
     let mut duplicate_keywords = None;
     for keyword in &*call.arguments.keywords {
@@ -176,8 +175,6 @@ pub(crate) fn unnecessary_dict_kwargs(checker: &Checker, call: &ast::ExprCall) {
     }
 }
 
-/// Determine the set of keywords that appear in multiple positions (either directly, as in
-/// `func(x=1)`, or indirectly, as in `func(**{"x": 1})`).
 fn duplicates(call: &ast::ExprCall) -> FxHashSet<&str> {
     let mut seen =
         FxHashSet::with_capacity_and_hasher(call.arguments.keywords.len(), FxBuildHasher);
@@ -201,7 +198,6 @@ fn duplicates(call: &ast::ExprCall) -> FxHashSet<&str> {
     duplicates
 }
 
-/// Return `Some` if a key is a valid keyword argument name, or `None` otherwise.
 fn as_kwarg(key: &Expr) -> Option<&str> {
     if let Expr::StringLiteral(ast::ExprStringLiteral { value, .. }) = key {
         if is_identifier(value.to_str()) {

@@ -21,7 +21,6 @@ use crate::rules::{
 };
 use ruff_python_ast::PythonVersion;
 
-/// Run lint rules over an [`Expr`] syntax node.
 pub(crate) fn expression(expr: &Expr, checker: &Checker) {
     match expr {
         Expr::Subscript(subscript @ ast::ExprSubscript { value, slice, .. }) => {
@@ -1719,8 +1718,6 @@ pub(crate) fn expression(expr: &Expr, checker: &Checker) {
     }
 }
 
-/// Run rules that need the qualified name of the function being called.
-/// Include each rule in the initial check so it also runs when enabled on its own.
 fn call_with_qualified_name(checker: &Checker, call: &ast::ExprCall) {
     const QUALIFIED_CALL_RULES: RuleSet = RuleSet::from_rules(&[
         Rule::RedundantOpenModes,

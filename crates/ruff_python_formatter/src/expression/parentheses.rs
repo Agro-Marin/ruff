@@ -9,27 +9,18 @@ use crate::comments::{
 use crate::context::{NodeLevel, WithNodeLevel};
 use crate::prelude::*;
 
-/// From the perspective of the expression, under which circumstances does it need parentheses
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub(crate) enum OptionalParentheses {
-    /// Add parentheses if the expression expands over multiple lines
     Multiline,
 
-    /// Always set parentheses regardless if the expression breaks or if they are
-    /// present in the source.
     Always,
 
-    /// Add parentheses if it helps to make this expression fit. Otherwise never add parentheses.
-    /// This mode should only be used for expressions that don't have their own split points to the left, e.g. identifiers,
-    /// or constants, calls starting with an identifier, etc.
     BestFit,
 
-    /// Never add parentheses. Use it for expressions that have their own parentheses or if the expression body always spans multiple lines (multiline strings).
     Never,
 }
 
 pub(crate) trait NeedsParentheses {
-    /// Determines if this object needs optional parentheses or if it is safe to omit the parentheses.
     fn needs_parentheses(
         &self,
         parent: AnyNodeRef,
@@ -37,8 +28,6 @@ pub(crate) trait NeedsParentheses {
     ) -> OptionalParentheses;
 }
 
-/// Returns `true` if `expr_range` identifies a type annotation child of `parent`,
-/// i.e. the annotation of a `StmtAnnAssign` or the return annotation of a `StmtFunctionDef`.
 pub(crate) fn is_type_annotation_of(expr_range: TextRange, parent: AnyNodeRef) -> bool {
     match parent {
         AnyNodeRef::StmtAnnAssign(stmt) => stmt.annotation.range() == expr_range,
@@ -50,34 +39,16 @@ pub(crate) fn is_type_annotation_of(expr_range: TextRange, parent: AnyNodeRef) -
     }
 }
 
-/// From the perspective of the parent statement or expression, when should the child expression
-/// get parentheses?
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub(crate) enum Parenthesize {
-    /// Parenthesizes the expression if it doesn't fit on a line OR if the expression is parenthesized in the source code.
     Optional,
 
-    /// Parenthesizes the expression only if it doesn't fit on a line.
     IfBreaks,
 
-    /// Only adds parentheses if the expression has leading or trailing comments.
-    /// Adding parentheses is desired to prevent the comments from wandering.
     IfRequired,
 
-    /// Same as [`Self::IfBreaks`] except that it uses
-    /// [`parenthesize_if_expands`](crate::builders::parenthesize_if_expands) for expressions with
-    /// the layout [`OptionalParentheses::BestFit`] which is used by non-splittable expressions like
-    /// literals, name, and strings.
-    ///
-    /// Use this layout over `IfBreaks` when there's a sequence of `maybe_parenthesize_expression`
-    /// in a single logical-line and you want to break from right-to-left. Use `IfBreaks` for the
-    /// first expression and `IfBreaksParenthesized` for the rest.
     IfBreaksParenthesized,
 
-    /// Same as [`Self::IfBreaksParenthesized`] but uses
-    /// [`parenthesize_if_expands`](crate::builders::parenthesize_if_expands) for nested
-    /// [`maybe_parenthesized_expression`](crate::expression::maybe_parenthesize_expression) calls
-    /// unlike other layouts that always omit parentheses when outer parentheses are present.
     IfBreaksParenthesizedNested,
 }
 
@@ -87,25 +58,16 @@ impl Parenthesize {
     }
 }
 
-/// Whether it is necessary to add parentheses around an expression.
-/// This is different from [`Parenthesize`] in that it is the resolved representation: It takes into account
-/// whether there are parentheses in the source code or not.
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Default)]
 pub enum Parentheses {
     #[default]
     Preserve,
 
-    /// Always set parentheses regardless if the expression breaks or if they were
-    /// present in the source.
     Always,
 
-    /// Never add parentheses
     Never,
 }
 
-/// Formats `content` enclosed by the `left` and `right` parentheses. The implementation also ensures
-/// that expanding the parenthesized expression (or any of its children) doesn't enforce the
-/// optional parentheses around the outer-most expression to materialize.
 pub(crate) fn parenthesized<'content, 'ast, Content>(
     left: &'static str,
     content: &'content Content,
@@ -132,15 +94,15 @@ pub(crate) struct FormatParenthesized<'content, 'ast> {
 }
 
 impl<'content, 'ast> FormatParenthesized<'content, 'ast> {
-    /// Inserts any dangling comments that should be placed immediately after the open parenthesis.
-    /// For example:
-    /// ```python
-    /// [  # comment
-    ///     1,
-    ///     2,
-    ///     3,
-    /// ]
-    /// ```
+    #[doc = " Inserts any dangling comments that should be placed immediately after the open parenthesis."]
+    #[doc = " For example:"]
+    #[doc = " ```python"]
+    #[doc = " [  # comment"]
+    #[doc = "     1,"]
+    #[doc = "     2,"]
+    #[doc = "     3,"]
+    #[doc = " ]"]
+    #[doc = " ```"]
     pub(crate) fn with_dangling_comments(
         self,
         comments: &'content [SourceComment],
@@ -148,7 +110,6 @@ impl<'content, 'ast> FormatParenthesized<'content, 'ast> {
         FormatParenthesized { comments, ..self }
     }
 
-    /// Whether to indent the content within the parentheses.
     pub(crate) fn with_hugging(self, hug: bool) -> FormatParenthesized<'content, 'ast> {
         FormatParenthesized { hug, ..self }
     }
@@ -193,8 +154,6 @@ impl<'ast> Format<PyFormatContext<'ast>> for FormatParenthesized<'_, 'ast> {
     }
 }
 
-/// Wraps an expression in parentheses only if it still does not fit after expanding all expressions that start or end with
-/// a parentheses (`()`, `[]`, `{}`).
 pub(crate) fn optional_parentheses<'content, 'ast, Content>(
     content: &'content Content,
 ) -> FormatOptionalParentheses<'content, 'ast>
@@ -232,14 +191,10 @@ impl<'ast> Format<PyFormatContext<'ast>> for FormatOptionalParentheses<'_, 'ast>
     }
 }
 
-/// Creates a [`soft_line_break`] if the expression is enclosed by (optional) parentheses (`()`, `[]`, or `{}`).
-/// Prints nothing if the expression is not parenthesized.
 pub(crate) const fn in_parentheses_only_soft_line_break() -> InParenthesesOnlyLineBreak {
     InParenthesesOnlyLineBreak::SoftLineBreak
 }
 
-/// Creates a [`soft_line_break_or_space`] if the expression is enclosed by (optional) parentheses (`()`, `[]`, or `{}`).
-/// Prints a [`space`] if the expression is not parenthesized.
 pub(crate) const fn in_parentheses_only_soft_line_break_or_space() -> InParenthesesOnlyLineBreak {
     InParenthesesOnlyLineBreak::SoftLineBreakOrSpace
 }
@@ -282,8 +237,6 @@ impl<'ast> Format<PyFormatContext<'ast>> for InParenthesesOnlyLineBreak {
     }
 }
 
-/// Makes `content` a group, but only if the outer expression is parenthesized (a list, parenthesized expression, dict, ...)
-/// or if the expression gets parenthesized because it expands over multiple lines.
 pub(crate) fn in_parentheses_only_group<'content, 'ast, Content>(
     content: &'content Content,
 ) -> FormatInParenthesesOnlyGroup<'content, 'ast>
@@ -336,8 +289,6 @@ pub(super) fn write_in_parentheses_only_group_end_tag(f: &mut PyFormatter) {
     }
 }
 
-/// Shows prints `content` only if the expression is enclosed by (optional) parentheses (`()`, `[]`, or `{}`)
-/// and splits across multiple lines.
 pub(super) fn in_parentheses_only_if_group_breaks<'a, T>(
     content: T,
 ) -> impl Format<PyFormatContext<'a>>
@@ -355,17 +306,17 @@ where
     })
 }
 
-/// Format comments inside empty parentheses, brackets or curly braces.
-///
-/// Empty `()`, `[]` and `{}` are special because there can be dangling comments, and they can be in
-/// two positions:
-/// ```python
-/// x = [  # end-of-line
-///     # own line
-/// ]
-/// ```
-/// These comments are dangling because they can't be assigned to any element inside as they would
-/// in all other cases.
+#[doc = " Format comments inside empty parentheses, brackets or curly braces."]
+#[doc = ""]
+#[doc = " Empty `()`, `[]` and `{}` are special because there can be dangling comments, and they can be in"]
+#[doc = " two positions:"]
+#[doc = " ```python"]
+#[doc = " x = [  # end-of-line"]
+#[doc = "     # own line"]
+#[doc = " ]"]
+#[doc = " ```"]
+#[doc = " These comments are dangling because they can't be assigned to any element inside as they would"]
+#[doc = " in all other cases."]
 pub(crate) fn empty_parenthesized<'content>(
     left: &'static str,
     comments: &'content [SourceComment],

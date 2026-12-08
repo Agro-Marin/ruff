@@ -1,5 +1,3 @@
-//! Compatibility of the values read from and written to inherited attributes.
-
 use std::cell::{LazyCell, OnceCell};
 
 use ruff_db::diagnostic::Annotation;
@@ -29,14 +27,8 @@ use crate::{
     },
 };
 
-/// The operations promised by one attribute declaration.
-///
-/// A descriptor can accept a different type from the one it returns. Ordinary mutable
-/// attributes use the same type for both operations, making their types invariant.
 struct AttributeContract<'db> {
-    /// A descriptor whose getter rejects the receiver provides no read on that receiver.
     instance_read: Option<Type<'db>>,
-    /// A `ClassVar` also promises reads through the class, where `__get__` receives `None`.
     class_read: Option<Type<'db>>,
     write: Option<Type<'db>>,
     is_property: bool,
@@ -52,14 +44,11 @@ enum AttributeMethodKind {
     Other,
 }
 
-/// An unannotated default without an inherited declaration can still provide a call
-/// signature that an overriding method needs to preserve.
 enum MemberContract<'db, A> {
     Attribute(A),
     Inferred(Type<'db>),
 }
 
-/// The declaration selected from one owner, before binding descriptor access or `Self`.
 struct UnboundAttribute<'db> {
     literal: StaticClassLiteral<'db>,
     ty: Type<'db>,
@@ -69,42 +58,37 @@ struct UnboundAttribute<'db> {
     is_method: bool,
 }
 
-/// Selects the declaration that supplies an attribute's override contract.
-///
-/// A class default can retain an inherited annotation while a receiver annotation
-/// introduces a different type. Check each definition separately, then preserve the
-/// receiver declaration when checking explicit overrides in further subclasses:
-///
-/// ```python
-/// class Base:
-///     value: int
-///
-/// class Parent(Base):
-///     value = 0
-///
-///     def __init__(self) -> None:
-///         self.value: str = ""
-///
-/// class Child(Parent):
-///     value: str
-/// ```
-///
-/// `ClassBody` uses the inherited `int` contract for `Parent.value`. `Receiver`
-/// checks its explicit `str` annotation and reports the incompatible override.
-/// `Inherited` retains that `str` declaration when checking `Child`, so repeating
-/// the annotation does not report the parent's conflict again.
+#[doc = " Selects the declaration that supplies an attribute's override contract."]
+#[doc = ""]
+#[doc = " A class default can retain an inherited annotation while a receiver annotation"]
+#[doc = " introduces a different type. Check each definition separately, then preserve the"]
+#[doc = " receiver declaration when checking explicit overrides in further subclasses:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " class Base:"]
+#[doc = "     value: int"]
+#[doc = ""]
+#[doc = " class Parent(Base):"]
+#[doc = "     value = 0"]
+#[doc = ""]
+#[doc = "     def __init__(self) -> None:"]
+#[doc = "         self.value: str = \"\""]
+#[doc = ""]
+#[doc = " class Child(Parent):"]
+#[doc = "     value: str"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " `ClassBody` uses the inherited `int` contract for `Parent.value`. `Receiver`"]
+#[doc = " checks its explicit `str` annotation and reports the incompatible override."]
+#[doc = " `Inherited` retains that `str` declaration when checking `Child`, so repeating"]
+#[doc = " the annotation does not report the parent's conflict again."]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 enum AttributeContractKind {
-    /// Prefer the class member, including inherited annotations on unannotated defaults.
     ClassBody,
-    /// Check a receiver annotation independently of any class default or descriptor.
     Receiver,
-    /// Prefer a receiver declaration over an ordinary default, preserving descriptor and
-    /// `ClassVar` contracts.
     Inherited,
 }
 
-/// Whether every alternative has method binding behavior rather than only a call signature.
 fn is_method_type<'db>(db: &'db dyn Db, ty: Type<'db>) -> bool {
     ty.as_union()
         .map_or(std::slice::from_ref(&ty), |union| union.elements(db))
@@ -115,26 +99,26 @@ fn is_method_type<'db>(db: &'db dyn Db, ty: Type<'db>) -> bool {
         })
 }
 
-/// Resolve an owner's declaration as seen through the receiver being checked.
-///
-/// Keep the owner's generic specialization, but bind `Self` and descriptor access to
-/// `receiver`. Looking up the name directly on the receiver would hide an overridden
-/// declaration before its contract could be compared. Fields handled by dedicated
-/// override rules return `None`.
-///
-/// `kind` selects the declaration being checked. For inherited contracts, an explicit
-/// receiver declaration takes precedence over an ordinary class default, while
-/// descriptors retain their access semantics.
-///
-/// ```python
-/// class Base:
-///     value: int
-///
-/// class Child(Base):
-///     value: str
-/// ```
-///
-/// With `owner = Base` and a `Child` receiver, the read contract remains `int`.
+#[doc = " Resolve an owner's declaration as seen through the receiver being checked."]
+#[doc = ""]
+#[doc = " Keep the owner's generic specialization, but bind `Self` and descriptor access to"]
+#[doc = " `receiver`. Looking up the name directly on the receiver would hide an overridden"]
+#[doc = " declaration before its contract could be compared. Fields handled by dedicated"]
+#[doc = " override rules return `None`."]
+#[doc = ""]
+#[doc = " `kind` selects the declaration being checked. For inherited contracts, an explicit"]
+#[doc = " receiver declaration takes precedence over an ordinary class default, while"]
+#[doc = " descriptors retain their access semantics."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " class Base:"]
+#[doc = "     value: int"]
+#[doc = ""]
+#[doc = " class Child(Base):"]
+#[doc = "     value: str"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " With `owner = Base` and a `Child` receiver, the read contract remains `int`."]
 fn member_contract<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -337,12 +321,6 @@ fn bind_attribute<'db>(
     })
 }
 
-/// Return the input type accepted by every possible descriptor or instance-storage path.
-///
-/// Union alternatives require the intersection of their accepted types. A non-data
-/// descriptor can be shadowed by instance storage; a read-only data descriptor cannot.
-/// `None` means writes are unavailable, while `Some(Unknown)` defers checks for setters
-/// whose input domain cannot yet be represented.
 fn descriptor_write_domain<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -397,7 +375,6 @@ enum AttributeViolation<'db> {
 }
 
 impl AttributeViolation<'_> {
-    /// Property violations have a dedicated rule, including incompatible writes.
     const fn rule(&self, involves_property: bool) -> &'static LintMetadata {
         match self {
             _ if involves_property => &INCOMPATIBLE_PROPERTY_OVERRIDE,
@@ -409,12 +386,6 @@ impl AttributeViolation<'_> {
     }
 }
 
-/// Find the first read or write that the overriding contract fails to preserve.
-///
-/// Both contracts are bound to the subclass receiver. `target_receiver` is the base
-/// instance used to verify that a promised write is actually supported there; rejecting
-/// an override for a write already rejected by the base would be a false positive.
-/// Read types are covariant and write types are contravariant.
 fn attribute_violation<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -515,14 +486,9 @@ fn attribute_violation<'db>(
     None
 }
 
-/// Select the checker from the members' access semantics before applying diagnostic settings.
 pub(super) enum OverrideCheck<'db> {
-    /// Compare an overriding method with an inherited callable's signature.
     Callable,
-    /// Attribute checking is complete. `None` includes compatible pairs and conflicts
-    /// already present in a base class.
     Attribute(Option<AttributeOverrideViolation<'db>>),
-    /// At least one member has no attribute contract that we can check.
     Unavailable,
 }
 
@@ -598,13 +564,6 @@ impl<'db> AttributeOverrideViolation<'db> {
     }
 }
 
-/// Classify an override and check attribute compatibility without emitting diagnostics.
-///
-/// Declared attributes compare the values exposed after descriptor access. An
-/// inferred callable default has no declared attribute contract, but an overriding
-/// method must still preserve its call signature. Methods replacing final callable
-/// attributes also retain signature checking, independently of finality diagnostics.
-/// Diagnostic settings do not affect which check applies.
 pub(super) fn check_override<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -717,22 +676,22 @@ pub(super) fn check_override<'db>(
     }))
 }
 
-/// Check receiver annotations that introduce declarations outside the class body.
-///
-/// Only explicit receiver annotations introduce a new contract; ordinary assignments
-/// use the inherited one. Check base names before inferring the receiver declarations
-/// to avoid evaluating unrelated method bodies. Class-body declarations are handled
-/// by the class-member pass, but slots and unannotated defaults do not replace a
-/// receiver declaration.
-///
-/// ```python
-/// class Base:
-///     value: int
-///
-/// class Child(Base):
-///     def __init__(self) -> None:
-///         self.value: str = ""  # Declares an incompatible override of Base.value.
-/// ```
+#[doc = " Check receiver annotations that introduce declarations outside the class body."]
+#[doc = ""]
+#[doc = " Only explicit receiver annotations introduce a new contract; ordinary assignments"]
+#[doc = " use the inherited one. Check base names before inferring the receiver declarations"]
+#[doc = " to avoid evaluating unrelated method bodies. Class-body declarations are handled"]
+#[doc = " by the class-member pass, but slots and unannotated defaults do not replace a"]
+#[doc = " receiver declaration."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " class Base:"]
+#[doc = "     value: int"]
+#[doc = ""]
+#[doc = " class Child(Base):"]
+#[doc = "     def __init__(self) -> None:"]
+#[doc = "         self.value: str = \"\"  # Declares an incompatible override of Base.value."]
+#[doc = " ```"]
 pub(super) fn check_instance_overrides<'db>(
     context: &InferContext<'db, '_>,
     class: ClassType<'db>,
@@ -806,12 +765,6 @@ pub(super) fn check_instance_overrides<'db>(
     }
 }
 
-/// Whether a parent already contains the same incompatible attribute contract.
-///
-/// Inspect every parent hierarchy, since the conflicting parent need not be first in
-/// the child's MRO. Match the selected read/write contract in the child's context, then
-/// recheck the conflict with the parent's own specializations. A parent that satisfies
-/// `Base[Any]` cannot suppress a conflict with a newly inherited `Base[int]`.
 fn already_inherited<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -847,9 +800,6 @@ fn already_inherited<'db>(
         })
 }
 
-/// Return the owner of the parent's selected attribute if that declaration already violates
-/// a specialization of `target`. These comparisons bind to the parent, so every child can
-/// reuse them. The caller still checks how the selected declaration binds to its receiver.
 #[allow(
     clippy::needless_pass_by_value,
     reason = "Salsa requires owned query keys, and lint expectations cannot observe diagnostics from the generated function"
@@ -906,20 +856,20 @@ fn conflicting_parent_member<'db>(
         .then_some(owner)
 }
 
-/// Check the selected attribute against every inherited declaration of that name.
-///
-/// Explicit overrides are checked separately. All inherited generic specializations remain
-/// target contracts, and conflicts already present in a parent hierarchy are suppressed.
-///
-/// ```python
-/// class Integer:
-///     value: int
-///
-/// class String:
-///     value: str
-///
-/// class Combined(Integer, String): ...  # Integer.value cannot satisfy String.value.
-/// ```
+#[doc = " Check the selected attribute against every inherited declaration of that name."]
+#[doc = ""]
+#[doc = " Explicit overrides are checked separately. All inherited generic specializations remain"]
+#[doc = " target contracts, and conflicts already present in a parent hierarchy are suppressed."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " class Integer:"]
+#[doc = "     value: int"]
+#[doc = ""]
+#[doc = " class String:"]
+#[doc = "     value: str"]
+#[doc = ""]
+#[doc = " class Combined(Integer, String): ...  # Integer.value cannot satisfy String.value."]
+#[doc = " ```"]
 pub(super) fn check_inherited_conflict<'db>(
     context: &InferContext<'db, '_>,
     class: StaticClassLiteral<'db>,

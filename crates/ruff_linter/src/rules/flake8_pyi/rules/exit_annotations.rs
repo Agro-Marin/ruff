@@ -15,38 +15,38 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for incorrect function signatures on `__exit__` and `__aexit__`
-/// methods.
-///
-/// ## Why is this bad?
-/// Improperly annotated `__exit__` and `__aexit__` methods can cause
-/// unexpected behavior when interacting with type checkers.
-///
-/// ## Example
-///
-/// ```pyi
-/// from types import TracebackType
-///
-/// class Foo:
-///     def __exit__(
-///         self, typ: BaseException, exc: BaseException, tb: TracebackType
-///     ) -> None: ...
-/// ```
-///
-/// Use instead:
-///
-/// ```pyi
-/// from types import TracebackType
-///
-/// class Foo:
-///     def __exit__(
-///         self,
-///         typ: type[BaseException] | None,
-///         exc: BaseException | None,
-///         tb: TracebackType | None,
-///     ) -> None: ...
-/// ```
+#[doc = r#"## What it does
+Checks for incorrect function signatures on `__exit__` and `__aexit__`
+methods.
+
+## Why is this bad?
+Improperly annotated `__exit__` and `__aexit__` methods can cause
+unexpected behavior when interacting with type checkers.
+
+## Example
+
+```pyi
+from types import TracebackType
+
+class Foo:
+    def __exit__(
+        self, typ: BaseException, exc: BaseException, tb: TracebackType
+    ) -> None: ...
+```
+
+Use instead:
+
+```pyi
+from types import TracebackType
+
+class Foo:
+    def __exit__(
+        self,
+        typ: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None: ...
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.279", category = Category::Suspicious)]
 pub(crate) struct BadExitAnnotation {
@@ -131,7 +131,6 @@ enum ErrorKind {
     UnrecognizedExitOverload,
 }
 
-/// PYI036
 pub(crate) fn bad_exit_annotation(checker: &Checker, function: &StmtFunctionDef) {
     let StmtFunctionDef {
         is_async,
@@ -206,8 +205,6 @@ pub(crate) fn bad_exit_annotation(checker: &Checker, function: &StmtFunctionDef)
     check_positional_args_for_non_overloaded_method(checker, &non_self_positional_args, func_kind);
 }
 
-/// Determine whether a "short" argument list (i.e., an argument list with less than four elements)
-/// contains a star-args argument annotated with `object`. If not, report an error.
 fn check_short_args_list(checker: &Checker, parameters: &Parameters, func_kind: FuncKind) {
     if let Some(varargs) = &parameters.vararg {
         if let Some(annotation) = varargs.annotation().filter(|ann| {
@@ -244,8 +241,6 @@ fn check_short_args_list(checker: &Checker, parameters: &Parameters, func_kind: 
     }
 }
 
-/// Determines whether the positional arguments of an `__exit__` or `__aexit__` method
-/// (that is not decorated with `@typing.overload`) are annotated correctly.
 fn check_positional_args_for_non_overloaded_method(
     checker: &Checker,
     non_self_positional_params: &[&ParameterWithDefault],
@@ -291,8 +286,6 @@ fn check_positional_args_for_non_overloaded_method(
     }
 }
 
-/// Determines whether the positional arguments of an `__exit__` or `__aexit__` method
-/// overload are annotated correctly.
 fn check_positional_args_for_overloaded_method(
     checker: &Checker,
     non_self_positional_args: &[&ParameterWithDefault],
@@ -404,7 +397,6 @@ fn check_positional_args_for_overloaded_method(
     );
 }
 
-/// Return the non-`None` annotation element of a PEP 604-style union or `Optional` annotation.
 fn non_none_annotation_element<'a>(
     annotation: &'a Expr,
     semantic: &SemanticModel,
@@ -459,7 +451,6 @@ fn non_none_annotation_element<'a>(
     None
 }
 
-/// Return `true` if the [`Expr`] is the `object` builtin or the `_typeshed.Unused` type.
 fn is_object_or_unused(expr: &Expr, semantic: &SemanticModel) -> bool {
     semantic
         .resolve_qualified_name(expr)
@@ -471,12 +462,10 @@ fn is_object_or_unused(expr: &Expr, semantic: &SemanticModel) -> bool {
         })
 }
 
-/// Return `true` if the [`Expr`] is the `types.TracebackType` type.
 fn is_traceback_type(expr: &Expr, semantic: &SemanticModel) -> bool {
     semantic.matches_qualified_name(expr, &["types", "TracebackType"])
 }
 
-/// Return `true` if the [`Expr`] is, e.g., `Type[BaseException]`.
 fn is_base_exception_type(expr: &Expr, semantic: &SemanticModel) -> bool {
     let Expr::Subscript(ExprSubscript { value, slice, .. }) = expr else {
         return false;

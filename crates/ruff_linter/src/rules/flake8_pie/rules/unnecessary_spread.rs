@@ -7,27 +7,27 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for unnecessary dictionary unpacking operators (`**`).
-///
-/// ## Why is this bad?
-/// Unpacking a dictionary into another dictionary is redundant. The unpacking
-/// operator can be removed, making the code more readable.
-///
-/// ## Example
-/// ```python
-/// foo = {"A": 1, "B": 2}
-/// bar = {**foo, **{"C": 3}}
-/// ```
-///
-/// Use instead:
-/// ```python
-/// foo = {"A": 1, "B": 2}
-/// bar = {**foo, "C": 3}
-/// ```
-///
-/// ## References
-/// - [Python documentation: Dictionary displays](https://docs.python.org/3/reference/expressions.html#dictionary-displays)
+#[doc = r#"## What it does
+Checks for unnecessary dictionary unpacking operators (`**`).
+
+## Why is this bad?
+Unpacking a dictionary into another dictionary is redundant. The unpacking
+operator can be removed, making the code more readable.
+
+## Example
+```python
+foo = {"A": 1, "B": 2}
+bar = {**foo, **{"C": 3}}
+```
+
+Use instead:
+```python
+foo = {"A": 1, "B": 2}
+bar = {**foo, "C": 3}
+```
+
+## References
+- [Python documentation: Dictionary displays](https://docs.python.org/3/reference/expressions.html#dictionary-displays)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.231", category = Category::Complexity)]
 pub(crate) struct UnnecessarySpread;
@@ -45,7 +45,6 @@ impl Violation for UnnecessarySpread {
     }
 }
 
-/// PIE800
 pub(crate) fn unnecessary_spread(checker: &Checker, dict: &ast::ExprDict) {
     let mut prev_end = dict.start() + TextSize::from(1);
     for ast::DictItem { key, value } in dict {
@@ -61,7 +60,6 @@ pub(crate) fn unnecessary_spread(checker: &Checker, dict: &ast::ExprDict) {
     }
 }
 
-/// Generate a [`Fix`] to remove an unnecessary dictionary spread.
 fn unnecessary_spread_fix(
     dict: &ast::ExprDict,
     prev_end: TextSize,

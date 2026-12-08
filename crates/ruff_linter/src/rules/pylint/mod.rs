@@ -1,4 +1,3 @@
-//! Rules from [Pylint](https://pypi.org/project/pylint/).
 pub(crate) mod helpers;
 pub(crate) mod rules;
 pub mod settings;
@@ -480,7 +479,6 @@ mod tests {
         Ok(())
     }
 
-    /// Regression test for <https://github.com/astral-sh/ruff/issues/23587>.
     #[test]
     fn conflict_with_definition_rules() -> Result<()> {
         let diagnostics = test_path(

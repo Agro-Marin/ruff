@@ -23,7 +23,6 @@ pub(super) fn is_acronym(name: &str, asname: &str) -> bool {
     name.chars().filter(|c| c.is_uppercase()).join("") == asname
 }
 
-/// Returns `true` if the statement is an assignment to a named tuple.
 pub(super) fn is_named_tuple_assignment(stmt: &Stmt, semantic: &SemanticModel) -> bool {
     let Stmt::Assign(ast::StmtAssign { value, .. }) = stmt else {
         return false;
@@ -39,7 +38,6 @@ pub(super) fn is_named_tuple_assignment(stmt: &Stmt, semantic: &SemanticModel) -
         })
 }
 
-/// Returns `true` if the statement is an assignment to a `TypedDict`.
 pub(super) fn is_typed_dict_assignment(stmt: &Stmt, semantic: &SemanticModel) -> bool {
     if !semantic.seen_typing() {
         return false;
@@ -54,7 +52,6 @@ pub(super) fn is_typed_dict_assignment(stmt: &Stmt, semantic: &SemanticModel) ->
     semantic.match_typing_expr(func, "TypedDict")
 }
 
-/// Returns `true` if the statement is an assignment to a `TypeVar` or `NewType`.
 pub(super) fn is_type_var_assignment(stmt: &Stmt, semantic: &SemanticModel) -> bool {
     if !semantic.seen_typing() {
         return false;
@@ -74,7 +71,6 @@ pub(super) fn is_type_var_assignment(stmt: &Stmt, semantic: &SemanticModel) -> b
         })
 }
 
-/// Returns `true` if the statement is an assignment to a `TypeAlias`.
 pub(super) fn is_type_alias_assignment(stmt: &Stmt, semantic: &SemanticModel) -> bool {
     match stmt {
         Stmt::AnnAssign(ast::StmtAnnAssign { annotation, .. }) => {
@@ -85,7 +81,6 @@ pub(super) fn is_type_alias_assignment(stmt: &Stmt, semantic: &SemanticModel) ->
     }
 }
 
-/// Returns `true` if the statement is an assignment to a `TypedDict`.
 pub(super) fn is_typed_dict_class(class_def: &ast::StmtClassDef, semantic: &SemanticModel) -> bool {
     if !semantic.seen_typing() {
         return false;
@@ -96,15 +91,15 @@ pub(super) fn is_typed_dict_class(class_def: &ast::StmtClassDef, semantic: &Sema
     })
 }
 
-/// Returns `true` if a statement appears to be a dynamic import of a Django model.
-///
-/// For example, in Django, it's common to use `get_model` to access a model dynamically, as in:
-/// ```python
-/// def migrate_existing_attachment_data(
-///     apps: StateApps, schema_editor: BaseDatabaseSchemaEditor
-/// ) -> None:
-///     Attachment = apps.get_model("zerver", "Attachment")
-/// ```
+#[doc = " Returns `true` if a statement appears to be a dynamic import of a Django model."]
+#[doc = ""]
+#[doc = " For example, in Django, it's common to use `get_model` to access a model dynamically, as in:"]
+#[doc = " ```python"]
+#[doc = " def migrate_existing_attachment_data("]
+#[doc = "     apps: StateApps, schema_editor: BaseDatabaseSchemaEditor"]
+#[doc = " ) -> None:"]
+#[doc = "     Attachment = apps.get_model(\"zerver\", \"Attachment\")"]
+#[doc = " ```"]
 pub(super) fn is_django_model_import(name: &str, stmt: &Stmt, semantic: &SemanticModel) -> bool {
     fn match_model_import(name: &str, expr: &Expr, semantic: &SemanticModel) -> bool {
         let Expr::Call(ast::ExprCall {

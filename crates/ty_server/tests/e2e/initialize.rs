@@ -84,7 +84,6 @@ fn single_workspace_folder() -> Result<()> {
     Ok(())
 }
 
-/// Requests received before workspace configuration must complete once initialization finishes.
 #[test]
 fn deferred_request_burst_does_not_block_responses() -> Result<()> {
     const REQUEST_COUNT: usize = 64;
@@ -119,9 +118,6 @@ fn deferred_request_burst_does_not_block_responses() -> Result<()> {
     Ok(())
 }
 
-/// Tests that the server sends a registration request for diagnostics if workspace diagnostics
-/// are enabled via initialization options and dynamic registration is enabled, even if the
-/// workspace configuration is not supported by the client.
 #[test]
 fn workspace_diagnostic_registration_without_configuration() -> Result<()> {
     let workspace_root = SystemPath::new("foo");
@@ -160,9 +156,6 @@ fn workspace_diagnostic_registration_without_configuration() -> Result<()> {
     Ok(())
 }
 
-/// Tests that the server sends a registration request for diagnostics if open files diagnostics
-/// are enabled via initialization options and dynamic registration is enabled, even if the
-/// workspace configuration is not supported by the client.
 #[test]
 fn open_files_diagnostic_registration_without_configuration() -> Result<()> {
     let workspace_root = SystemPath::new("foo");
@@ -201,8 +194,6 @@ fn open_files_diagnostic_registration_without_configuration() -> Result<()> {
     Ok(())
 }
 
-/// Tests that the server sends a registration request for diagnostics if workspace diagnostics
-/// are enabled via initialization options and dynamic registration is enabled.
 #[test]
 fn workspace_diagnostic_registration_via_initialization() -> Result<()> {
     let workspace_root = SystemPath::new("foo");
@@ -240,8 +231,6 @@ fn workspace_diagnostic_registration_via_initialization() -> Result<()> {
     Ok(())
 }
 
-/// Tests that the server sends a registration request for diagnostics if open files diagnostics
-/// are enabled via initialization options and dynamic registration is enabled.
 #[test]
 fn open_files_diagnostic_registration_via_initialization() -> Result<()> {
     let workspace_root = SystemPath::new("foo");
@@ -279,8 +268,6 @@ fn open_files_diagnostic_registration_via_initialization() -> Result<()> {
     Ok(())
 }
 
-/// Tests that the server sends a registration request for diagnostics if workspace diagnostics
-/// are enabled and dynamic registration is enabled.
 #[test]
 fn workspace_diagnostic_registration() -> Result<()> {
     let workspace_root = SystemPath::new("foo");
@@ -318,8 +305,6 @@ fn workspace_diagnostic_registration() -> Result<()> {
     Ok(())
 }
 
-/// Tests that the server sends a registration request for diagnostics if workspace diagnostics are
-/// disabled and dynamic registration is enabled.
 #[test]
 fn open_files_diagnostic_registration() -> Result<()> {
     let workspace_root = SystemPath::new("foo");
@@ -357,7 +342,6 @@ fn open_files_diagnostic_registration() -> Result<()> {
     Ok(())
 }
 
-/// Tests that the server can disable language services for a workspace via initialization options.
 #[test]
 fn disable_language_services_set_on_initialization() -> Result<()> {
     let workspace_root = SystemPath::new("src");
@@ -385,8 +369,6 @@ def foo() -> str:
     Ok(())
 }
 
-/// Tests that the server can disable language services for a workspace via workspace configuration
-/// request.
 #[test]
 fn disable_language_services_set_on_workspace() -> Result<()> {
     let workspace_root = SystemPath::new("src");
@@ -416,8 +398,6 @@ def foo() -> str:
     Ok(())
 }
 
-/// Tests that the server can disable language services for one workspace while keeping them
-/// enabled for another.
 #[test]
 #[ignore = "Requires multiple workspace support in the server and test server"]
 fn disable_language_services_for_one_workspace() -> Result<()> {
@@ -462,8 +442,6 @@ def bar() -> str:
     Ok(())
 }
 
-/// Tests that the server sends a warning notification if user provided unknown options during
-/// initialization.
 #[test]
 fn unknown_initialization_options() -> Result<()> {
     let workspace_root = SystemPath::new("foo");
@@ -487,8 +465,6 @@ fn unknown_initialization_options() -> Result<()> {
     Ok(())
 }
 
-/// Tests that the server sends a warning notification if user provided unknown options in the
-/// workspace configuration.
 #[test]
 fn unknown_options_in_workspace_configuration() -> Result<()> {
     let workspace_root = SystemPath::new("foo");
@@ -512,13 +488,6 @@ fn unknown_options_in_workspace_configuration() -> Result<()> {
     Ok(())
 }
 
-/// Tests that the server can register multiple capabilities at once.
-///
-/// This test would need to be updated when the server supports additional capabilities in the
-/// future.
-///
-/// TODO: This test currently only verifies a single capability. It should be
-/// updated with more dynamic capabilities when the server supports it.
 #[test]
 fn register_multiple_capabilities() -> Result<()> {
     let workspace_root = SystemPath::new("foo");
@@ -553,9 +522,6 @@ fn register_multiple_capabilities() -> Result<()> {
     Ok(())
 }
 
-/// Tests that the server doesn't panic when `VIRTUAL_ENV` points to a non-existent directory.
-///
-/// See: <https://github.com/astral-sh/ty/issues/2031>
 #[test]
 fn missing_virtual_env_does_not_panic() -> Result<()> {
     let workspace_root = SystemPath::new("project");

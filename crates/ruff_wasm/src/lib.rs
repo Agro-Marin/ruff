@@ -200,7 +200,6 @@ impl From<&diagnostic::DiagnosticTag> for ExpandedDiagnosticTag {
     }
 }
 
-/// Perform global constructor initialization.
 #[cfg(target_family = "wasm")]
 #[expect(unsafe_code)]
 pub fn before_main() {
@@ -224,10 +223,6 @@ pub fn run() {
     console_error_panic_hook::set_once();
 }
 
-/// Initializes the logger with the given log level.
-///
-/// ## Panics
-/// If this function is called more than once.
 #[wasm_bindgen(js_name = "initLogging")]
 pub fn init_logging(level: LogLevel) {
     console_log::init_with_level(level.into())
@@ -485,7 +480,6 @@ impl Workspace {
         Ok(comments)
     }
 
-    /// Parses the content and returns its AST
     pub fn parse(&self, contents: &str) -> Result<String, Error> {
         let parsed = parse_unchecked(contents, ParseOptions::from(Mode::Module));
 
@@ -533,10 +527,6 @@ impl<'a> ParsedModule<'a> {
 #[derive(Serialize, Deserialize, Eq, PartialEq, Debug)]
 pub struct Location {
     pub row: OneIndexed,
-    /// The character offset from the start of the line.
-    ///
-    /// The semantic of the offset depends on the [`PositionEncoding`] used when creating
-    /// the [`Workspace`].
     pub column: OneIndexed,
 }
 

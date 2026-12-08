@@ -11,26 +11,26 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::fix::snippet::SourceCodeSnippet;
 
-/// ## What it does
-/// Checks for dictionary comprehensions that use a static key, like a string
-/// literal or a variable defined outside the comprehension.
-///
-/// ## Why is this bad?
-/// Using a static key (like a string literal) in a dictionary comprehension
-/// is usually a mistake, as it will result in a dictionary with only one key,
-/// despite the comprehension iterating over multiple values.
-///
-/// ## Example
-/// ```python
-/// data = ["some", "Data"]
-/// {"key": value.upper() for value in data}
-/// ```
-///
-/// Use instead:
-/// ```python
-/// data = ["some", "Data"]
-/// {value: value.upper() for value in data}
-/// ```
+#[doc = r#"## What it does
+Checks for dictionary comprehensions that use a static key, like a string
+literal or a variable defined outside the comprehension.
+
+## Why is this bad?
+Using a static key (like a string literal) in a dictionary comprehension
+is usually a mistake, as it will result in a dictionary with only one key,
+despite the comprehension iterating over multiple values.
+
+## Example
+```python
+data = ["some", "Data"]
+{"key": value.upper() for value in data}
+```
+
+Use instead:
+```python
+data = ["some", "Data"]
+{value: value.upper() for value in data}
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.2.0", category = Category::Correctness)]
 pub(crate) struct StaticKeyDictComprehension {
@@ -48,7 +48,6 @@ impl Violation for StaticKeyDictComprehension {
     }
 }
 
-/// B035, RUF011
 pub(crate) fn static_key_dict_comprehension(checker: &Checker, dict_comp: &ast::ExprDictComp) {
     let Some(key) = dict_comp.key.as_deref() else {
         return;
@@ -72,8 +71,6 @@ pub(crate) fn static_key_dict_comprehension(checker: &Checker, dict_comp: &ast::
     }
 }
 
-/// Returns `true` if the given expression is a constant in the context of the dictionary
-/// comprehension.
 fn is_constant(key: &Expr, names: &FxHashMap<&str, &ast::ExprName>) -> bool {
     match key {
         Expr::Tuple(tuple) => tuple.iter().all(|elem| is_constant(elem, names)),

@@ -11,33 +11,33 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for a re-defined slot in a subclass.
-///
-/// ## Why is this bad?
-/// If a class defines a slot also defined in a base class, the
-/// instance variable defined by the base class slot is inaccessible
-/// (except by retrieving its descriptor directly from the base class).
-///
-/// ## Example
-/// ```python
-/// class Base:
-///     __slots__ = ("a", "b")
-///
-///
-/// class Subclass(Base):
-///     __slots__ = ("a", "d")  # slot "a" redefined
-/// ```
-///
-/// Use instead:
-/// ```python
-/// class Base:
-///     __slots__ = ("a", "b")
-///
-///
-/// class Subclass(Base):
-///     __slots__ = "d"
-/// ```
+#[doc = r#"## What it does
+Checks for a re-defined slot in a subclass.
+
+## Why is this bad?
+If a class defines a slot also defined in a base class, the
+instance variable defined by the base class slot is inaccessible
+(except by retrieving its descriptor directly from the base class).
+
+## Example
+```python
+class Base:
+    __slots__ = ("a", "b")
+
+
+class Subclass(Base):
+    __slots__ = ("a", "d")  # slot "a" redefined
+```
+
+Use instead:
+```python
+class Base:
+    __slots__ = ("a", "b")
+
+
+class Subclass(Base):
+    __slots__ = "d"
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.9.3", category = Category::Correctness)]
 pub(crate) struct RedefinedSlotsInSubclass {

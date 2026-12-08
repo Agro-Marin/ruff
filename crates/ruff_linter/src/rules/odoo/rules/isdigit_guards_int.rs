@@ -8,32 +8,32 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for `x.isdigit()` where the same function then converts `int(x)` or
-/// `int(x[i])` (or `str(x).isdigit()` guarding `int(x)`), with no `x.isascii()`
-/// beside it.
-///
-/// ## Why is this bad?
-/// `str.isdigit()` is true for 128 characters `int()` rejects: superscripts
-/// (`²`), circled and parenthesized digits (`①`, `⑴`), the rest of Unicode
-/// category No. Such a string passes the guard and `int()` raises
-/// `ValueError`: on a route, a 500 from one query parameter. `isdecimal()` is
-/// exactly the set of characters `int()` accepts, so it keeps every string that
-/// converted and refuses the others instead of raising.
-///
-/// ## Example
-/// ```python
-/// ids = [int(part) for part in raw.split(",") if part.isdigit()]
-/// ```
-///
-/// Use instead:
-/// ```python
-/// ids = [int(part) for part in raw.split(",") if part.isdecimal()]
-/// ```
-///
-/// ## Fix safety
-/// The fix is unsafe: a string of those 128 characters is refused where it used
-/// to raise, which a caller catching the `ValueError` would notice.
+#[doc = r#"## What it does
+Checks for `x.isdigit()` where the same function then converts `int(x)` or
+`int(x[i])` (or `str(x).isdigit()` guarding `int(x)`), with no `x.isascii()`
+beside it.
+
+## Why is this bad?
+`str.isdigit()` is true for 128 characters `int()` rejects: superscripts
+(`²`), circled and parenthesized digits (`①`, `⑴`), the rest of Unicode
+category No. Such a string passes the guard and `int()` raises
+`ValueError`: on a route, a 500 from one query parameter. `isdecimal()` is
+exactly the set of characters `int()` accepts, so it keeps every string that
+converted and refuses the others instead of raising.
+
+## Example
+```python
+ids = [int(part) for part in raw.split(",") if part.isdigit()]
+```
+
+Use instead:
+```python
+ids = [int(part) for part in raw.split(",") if part.isdecimal()]
+```
+
+## Fix safety
+The fix is unsafe: a string of those 128 characters is refused where it used
+to raise, which a caller catching the `ValueError` would notice."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.10", category = Category::Correctness)]
 pub(crate) struct IsdigitGuardsInt {
@@ -54,8 +54,6 @@ impl Violation for IsdigitGuardsInt {
     }
 }
 
-/// What `int()` must be handed for this guard to protect it: the receiver,
-/// and for `str(x)` or `str(x or default)`, `x`.
 fn guarded(receiver: &Expr) -> Vec<&Expr> {
     let mut values = vec![receiver];
     if let Expr::Call(call) = receiver
@@ -93,7 +91,6 @@ struct Conversions<'r> {
 }
 
 impl Conversions<'_> {
-    /// `int(x)`, or `int(x[i])`: a character or a slice of a guarded string.
     fn guards(&self, argument: &Expr) -> bool {
         let indexed = argument
             .as_subscript_expr()
@@ -124,7 +121,6 @@ impl<'a> Visitor<'a> for Conversions<'_> {
     }
 }
 
-/// E8545
 pub(crate) fn isdigit_guards_int(checker: &Checker, call: &ast::ExprCall) {
     let Some(receiver) = method_receiver(call, "isdigit") else {
         return;

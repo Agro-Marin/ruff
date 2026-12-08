@@ -5,14 +5,10 @@ use super::{File, FilePath};
 use crate::Db;
 use crate::system::{FileType, SystemPath};
 
-/// A cached snapshot of the direct children in a directory.
-///
-/// The entries are sorted by name for efficient lookups.
 #[derive(Clone, Debug, Eq, PartialEq, get_size2::GetSize)]
 pub struct DirectoryListing(Box<[(CompactString, FileType)]>);
 
 impl DirectoryListing {
-    /// Returns the type of the entry named `name`, if present.
     pub fn file_type(&self, name: &str) -> Option<FileType> {
         self.0
             .binary_search_by(|(candidate, _)| candidate.as_str().cmp(name))
@@ -20,7 +16,6 @@ impl DirectoryListing {
             .map(|index| self.0[index].1)
     }
 
-    /// Returns whether any entry name starts with `prefix`.
     pub fn contains_name_with_prefix(&self, prefix: &str) -> bool {
         let index = self
             .0
@@ -30,7 +25,6 @@ impl DirectoryListing {
             .is_some_and(|(name, _)| name.starts_with(prefix))
     }
 
-    /// Returns whether `name` resolves to a file, following symbolic links.
     pub fn entry_is_file(&self, db: &dyn Db, directory: &SystemPath, name: &str) -> bool {
         match self.file_type(name) {
             Some(FileType::File) => true,
@@ -39,7 +33,6 @@ impl DirectoryListing {
         }
     }
 
-    /// Returns whether `name` resolves to a directory, following symbolic links.
     pub fn entry_is_directory(&self, db: &dyn Db, directory: &SystemPath, name: &str) -> bool {
         match self.file_type(name) {
             Some(FileType::Directory) => true,
@@ -48,7 +41,6 @@ impl DirectoryListing {
         }
     }
 
-    /// Iterates over the entries in the directory in name order.
     pub fn iter(&self) -> impl Iterator<Item = (&str, FileType)> {
         self.0
             .iter()
@@ -73,9 +65,6 @@ impl From<std::io::Error> for DirectoryListingError {
     }
 }
 
-/// Interns a directory system path and returns a salsa `File` ingredient.
-///
-/// Returns `Err` if the path doesn't exist, isn't accessible, or if the path doesn't point to a directory.
 #[inline]
 pub fn system_path_to_directory(
     db: &dyn Db,

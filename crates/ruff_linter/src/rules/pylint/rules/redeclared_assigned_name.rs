@@ -8,32 +8,32 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for declared assignments to the same variable multiple times
-/// in the same assignment.
-///
-/// ## Why is this bad?
-/// Assigning a variable multiple times in the same assignment is redundant,
-/// as the final assignment to the variable is what the value will be.
-///
-/// ## Example
-/// ```python
-/// a, b, a = (1, 2, 3)
-/// print(a)  # 3
-/// ```
-///
-/// Use instead:
-/// ```python
-/// # this is assuming you want to assign 3 to `a`
-/// _, b, a = (1, 2, 3)
-/// print(a)  # 3
-/// ```
-///
-/// ## Options
-///
-/// The rule ignores assignments to dummy variables, as specified by:
-///
-/// - `lint.dummy-variable-rgx`
+#[doc = r#"## What it does
+Checks for declared assignments to the same variable multiple times
+in the same assignment.
+
+## Why is this bad?
+Assigning a variable multiple times in the same assignment is redundant,
+as the final assignment to the variable is what the value will be.
+
+## Example
+```python
+a, b, a = (1, 2, 3)
+print(a)  # 3
+```
+
+Use instead:
+```python
+# this is assuming you want to assign 3 to `a`
+_, b, a = (1, 2, 3)
+print(a)  # 3
+```
+
+## Options
+
+The rule ignores assignments to dummy variables, as specified by:
+
+- `lint.dummy-variable-rgx`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.5.0", category = Category::Correctness)]
 pub(crate) struct RedeclaredAssignedName {
@@ -48,7 +48,6 @@ impl Violation for RedeclaredAssignedName {
     }
 }
 
-/// PLW0128
 pub(crate) fn redeclared_assigned_name(checker: &Checker, targets: &[Expr]) {
     if matches!(targets, [Expr::Name(_)]) {
         return;

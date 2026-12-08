@@ -1,6 +1,3 @@
-//! Check for imports of or from suspicious modules.
-//!
-//! See: <https://bandit.readthedocs.io/en/latest/blacklists/blacklist_imports.html>
 use ruff_macros::{ViolationMetadata, derive_message_formats};
 use ruff_python_ast::{self as ast, Stmt};
 use ruff_text_size::Ranged;
@@ -9,22 +6,22 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for imports of the `telnetlib` module.
-///
-/// ## Why is this bad?
-/// Telnet is considered insecure. It is deprecated since version 3.11, and
-/// was removed in version 3.13. Instead, use SSH or another encrypted
-/// protocol.
-///
-/// ## Example
-/// ```python
-/// import telnetlib
-/// ```
-///
-/// ## References
-/// - [Python documentation: `telnetlib` - Telnet client](https://docs.python.org/3.12/library/telnetlib.html#module-telnetlib)
-/// - [PEP 594: `telnetlib`](https://peps.python.org/pep-0594/#telnetlib)
+#[doc = r#"## What it does
+Checks for imports of the `telnetlib` module.
+
+## Why is this bad?
+Telnet is considered insecure. It is deprecated since version 3.11, and
+was removed in version 3.13. Instead, use SSH or another encrypted
+protocol.
+
+## Example
+```python
+import telnetlib
+```
+
+## References
+- [Python documentation: `telnetlib` - Telnet client](https://docs.python.org/3.12/library/telnetlib.html#module-telnetlib)
+- [PEP 594: `telnetlib`](https://peps.python.org/pep-0594/#telnetlib)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.1.12", category = Category::Security)]
 pub(crate) struct SuspiciousTelnetlibImport;
@@ -38,20 +35,20 @@ impl Violation for SuspiciousTelnetlibImport {
     }
 }
 
-/// ## What it does
-/// Checks for imports of the `ftplib` module.
-///
-/// ## Why is this bad?
-/// FTP is considered insecure. Instead, use SSH, SFTP, SCP, or another
-/// encrypted protocol.
-///
-/// ## Example
-/// ```python
-/// import ftplib
-/// ```
-///
-/// ## References
-/// - [Python documentation: `ftplib` - FTP protocol client](https://docs.python.org/3/library/ftplib.html)
+#[doc = r#"## What it does
+Checks for imports of the `ftplib` module.
+
+## Why is this bad?
+FTP is considered insecure. Instead, use SSH, SFTP, SCP, or another
+encrypted protocol.
+
+## Example
+```python
+import ftplib
+```
+
+## References
+- [Python documentation: `ftplib` - FTP protocol client](https://docs.python.org/3/library/ftplib.html)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.1.12", category = Category::Security)]
 pub(crate) struct SuspiciousFtplibImport;
@@ -65,21 +62,21 @@ impl Violation for SuspiciousFtplibImport {
     }
 }
 
-/// ## What it does
-/// Checks for imports of the `pickle`, `cPickle`, `dill`, and `shelve` modules.
-///
-/// ## Why is this bad?
-/// It is possible to construct malicious pickle data which will execute
-/// arbitrary code during unpickling. Consider possible security implications
-/// associated with these modules.
-///
-/// ## Example
-/// ```python
-/// import pickle
-/// ```
-///
-/// ## References
-/// - [Python documentation: `pickle` — Python object serialization](https://docs.python.org/3/library/pickle.html)
+#[doc = r#"## What it does
+Checks for imports of the `pickle`, `cPickle`, `dill`, and `shelve` modules.
+
+## Why is this bad?
+It is possible to construct malicious pickle data which will execute
+arbitrary code during unpickling. Consider possible security implications
+associated with these modules.
+
+## Example
+```python
+import pickle
+```
+
+## References
+- [Python documentation: `pickle` — Python object serialization](https://docs.python.org/3/library/pickle.html)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.1.12", category = Category::Security)]
 pub(crate) struct SuspiciousPickleImport;
@@ -91,17 +88,17 @@ impl Violation for SuspiciousPickleImport {
     }
 }
 
-/// ## What it does
-/// Checks for imports of the `subprocess` module.
-///
-/// ## Why is this bad?
-/// It is possible to inject malicious commands into subprocess calls. Consider
-/// possible security implications associated with this module.
-///
-/// ## Example
-/// ```python
-/// import subprocess
-/// ```
+#[doc = r#"## What it does
+Checks for imports of the `subprocess` module.
+
+## Why is this bad?
+It is possible to inject malicious commands into subprocess calls. Consider
+possible security implications associated with this module.
+
+## Example
+```python
+import subprocess
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.1.12", category = Category::Security)]
 pub(crate) struct SuspiciousSubprocessImport;
@@ -113,19 +110,19 @@ impl Violation for SuspiciousSubprocessImport {
     }
 }
 
-/// ## What it does
-/// Checks for imports of the `xml.etree.cElementTree` and `xml.etree.ElementTree` modules
-///
-/// ## Why is this bad?
-/// Using various methods from these modules to parse untrusted XML data is
-/// known to be vulnerable to XML attacks. Replace vulnerable imports with the
-/// equivalent `defusedxml` package, or make sure `defusedxml.defuse_stdlib()` is
-/// called before parsing XML data.
-///
-/// ## Example
-/// ```python
-/// import xml.etree.cElementTree
-/// ```
+#[doc = r#"## What it does
+Checks for imports of the `xml.etree.cElementTree` and `xml.etree.ElementTree` modules
+
+## Why is this bad?
+Using various methods from these modules to parse untrusted XML data is
+known to be vulnerable to XML attacks. Replace vulnerable imports with the
+equivalent `defusedxml` package, or make sure `defusedxml.defuse_stdlib()` is
+called before parsing XML data.
+
+## Example
+```python
+import xml.etree.cElementTree
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.1.12", category = Category::Security)]
 pub(crate) struct SuspiciousXmlEtreeImport;
@@ -137,19 +134,19 @@ impl Violation for SuspiciousXmlEtreeImport {
     }
 }
 
-/// ## What it does
-/// Checks for imports of the `xml.sax` module.
-///
-/// ## Why is this bad?
-/// Using various methods from these modules to parse untrusted XML data is
-/// known to be vulnerable to XML attacks. Replace vulnerable imports with the
-/// equivalent `defusedxml` package, or make sure `defusedxml.defuse_stdlib()` is
-/// called before parsing XML data.
-///
-/// ## Example
-/// ```python
-/// import xml.sax
-/// ```
+#[doc = r#"## What it does
+Checks for imports of the `xml.sax` module.
+
+## Why is this bad?
+Using various methods from these modules to parse untrusted XML data is
+known to be vulnerable to XML attacks. Replace vulnerable imports with the
+equivalent `defusedxml` package, or make sure `defusedxml.defuse_stdlib()` is
+called before parsing XML data.
+
+## Example
+```python
+import xml.sax
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.1.12", category = Category::Security)]
 pub(crate) struct SuspiciousXmlSaxImport;
@@ -161,19 +158,19 @@ impl Violation for SuspiciousXmlSaxImport {
     }
 }
 
-/// ## What it does
-/// Checks for imports of the `xml.dom.expatbuilder` module.
-///
-/// ## Why is this bad?
-/// Using various methods from these modules to parse untrusted XML data is
-/// known to be vulnerable to XML attacks. Replace vulnerable imports with the
-/// equivalent `defusedxml` package, or make sure `defusedxml.defuse_stdlib()` is
-/// called before parsing XML data.
-///
-/// ## Example
-/// ```python
-/// import xml.dom.expatbuilder
-/// ```
+#[doc = r#"## What it does
+Checks for imports of the `xml.dom.expatbuilder` module.
+
+## Why is this bad?
+Using various methods from these modules to parse untrusted XML data is
+known to be vulnerable to XML attacks. Replace vulnerable imports with the
+equivalent `defusedxml` package, or make sure `defusedxml.defuse_stdlib()` is
+called before parsing XML data.
+
+## Example
+```python
+import xml.dom.expatbuilder
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.1.12", category = Category::Security)]
 pub(crate) struct SuspiciousXmlExpatImport;
@@ -185,19 +182,19 @@ impl Violation for SuspiciousXmlExpatImport {
     }
 }
 
-/// ## What it does
-/// Checks for imports of the `xml.dom.minidom` module.
-///
-/// ## Why is this bad?
-/// Using various methods from these modules to parse untrusted XML data is
-/// known to be vulnerable to XML attacks. Replace vulnerable imports with the
-/// equivalent `defusedxml` package, or make sure `defusedxml.defuse_stdlib()` is
-/// called before parsing XML data.
-///
-/// ## Example
-/// ```python
-/// import xml.dom.minidom
-/// ```
+#[doc = r#"## What it does
+Checks for imports of the `xml.dom.minidom` module.
+
+## Why is this bad?
+Using various methods from these modules to parse untrusted XML data is
+known to be vulnerable to XML attacks. Replace vulnerable imports with the
+equivalent `defusedxml` package, or make sure `defusedxml.defuse_stdlib()` is
+called before parsing XML data.
+
+## Example
+```python
+import xml.dom.minidom
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.1.12", category = Category::Security)]
 pub(crate) struct SuspiciousXmlMinidomImport;
@@ -209,19 +206,19 @@ impl Violation for SuspiciousXmlMinidomImport {
     }
 }
 
-/// ## What it does
-/// Checks for imports of the `xml.dom.pulldom` module.
-///
-/// ## Why is this bad?
-/// Using various methods from these modules to parse untrusted XML data is
-/// known to be vulnerable to XML attacks. Replace vulnerable imports with the
-/// equivalent `defusedxml` package, or make sure `defusedxml.defuse_stdlib()` is
-/// called before parsing XML data.
-///
-/// ## Example
-/// ```python
-/// import xml.dom.pulldom
-/// ```
+#[doc = r#"## What it does
+Checks for imports of the `xml.dom.pulldom` module.
+
+## Why is this bad?
+Using various methods from these modules to parse untrusted XML data is
+known to be vulnerable to XML attacks. Replace vulnerable imports with the
+equivalent `defusedxml` package, or make sure `defusedxml.defuse_stdlib()` is
+called before parsing XML data.
+
+## Example
+```python
+import xml.dom.pulldom
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.1.12", category = Category::Security)]
 pub(crate) struct SuspiciousXmlPulldomImport;
@@ -233,26 +230,26 @@ impl Violation for SuspiciousXmlPulldomImport {
     }
 }
 
-/// ## Removed
-/// This rule was removed as the `lxml` library has been modified to address
-/// known vulnerabilities and unsafe defaults. As such, the `defusedxml`
-/// library is no longer necessary, `defusedxml` has [deprecated] its `lxml`
-/// module.
-///
-/// ## What it does
-/// Checks for imports of the `lxml` module.
-///
-/// ## Why is this bad?
-/// Using various methods from the `lxml` module to parse untrusted XML data is
-/// known to be vulnerable to XML attacks. Replace vulnerable imports with the
-/// equivalent `defusedxml` package.
-///
-/// ## Example
-/// ```python
-/// import lxml
-/// ```
-///
-/// [deprecated]: https://github.com/tiran/defusedxml/blob/c7445887f5e1bcea470a16f61369d29870cfcfe1/README.md#defusedxmllxml
+#[doc = r#"## Removed
+This rule was removed as the `lxml` library has been modified to address
+known vulnerabilities and unsafe defaults. As such, the `defusedxml`
+library is no longer necessary, `defusedxml` has [deprecated] its `lxml`
+module.
+
+## What it does
+Checks for imports of the `lxml` module.
+
+## Why is this bad?
+Using various methods from the `lxml` module to parse untrusted XML data is
+known to be vulnerable to XML attacks. Replace vulnerable imports with the
+equivalent `defusedxml` package.
+
+## Example
+```python
+import lxml
+```
+
+[deprecated]: https://github.com/tiran/defusedxml/blob/c7445887f5e1bcea470a16f61369d29870cfcfe1/README.md#defusedxmllxml"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(removed_since = "v0.3.0", category = Category::Security)]
 pub(crate) struct SuspiciousLxmlImport;
@@ -264,19 +261,19 @@ impl Violation for SuspiciousLxmlImport {
     }
 }
 
-/// ## What it does
-/// Checks for imports of the `xmlrpc` module.
-///
-/// ## Why is this bad?
-/// XMLRPC is a particularly dangerous XML module, as it is also concerned with
-/// communicating data over a network. Use the `defused.xmlrpc.monkey_patch()`
-/// function to monkey-patch the `xmlrpclib` module and mitigate remote XML
-/// attacks.
-///
-/// ## Example
-/// ```python
-/// import xmlrpc
-/// ```
+#[doc = r#"## What it does
+Checks for imports of the `xmlrpc` module.
+
+## Why is this bad?
+XMLRPC is a particularly dangerous XML module, as it is also concerned with
+communicating data over a network. Use the `defused.xmlrpc.monkey_patch()`
+function to monkey-patch the `xmlrpclib` module and mitigate remote XML
+attacks.
+
+## Example
+```python
+import xmlrpc
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.1.12", category = Category::Security)]
 pub(crate) struct SuspiciousXmlrpcImport;
@@ -288,22 +285,22 @@ impl Violation for SuspiciousXmlrpcImport {
     }
 }
 
-/// ## What it does
-/// Checks for imports of `wsgiref.handlers.CGIHandler` and
-/// `twisted.web.twcgi.CGIScript`.
-///
-/// ## Why is this bad?
-/// httpoxy is a set of vulnerabilities that affect application code running in
-/// CGI or CGI-like environments. The use of CGI for web applications should be
-/// avoided to prevent this class of attack.
-///
-/// ## Example
-/// ```python
-/// from wsgiref.handlers import CGIHandler
-/// ```
-///
-/// ## References
-/// - [httpoxy website](https://httpoxy.org/)
+#[doc = r#"## What it does
+Checks for imports of `wsgiref.handlers.CGIHandler` and
+`twisted.web.twcgi.CGIScript`.
+
+## Why is this bad?
+httpoxy is a set of vulnerabilities that affect application code running in
+CGI or CGI-like environments. The use of CGI for web applications should be
+avoided to prevent this class of attack.
+
+## Example
+```python
+from wsgiref.handlers import CGIHandler
+```
+
+## References
+- [httpoxy website](https://httpoxy.org/)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.1.12", category = Category::Security)]
 pub(crate) struct SuspiciousHttpoxyImport;
@@ -318,21 +315,21 @@ impl Violation for SuspiciousHttpoxyImport {
     }
 }
 
-/// ## What it does
-/// Checks for imports of several unsafe cryptography modules.
-///
-/// ## Why is this bad?
-/// The `pycrypto` library is known to have a publicly disclosed buffer
-/// overflow vulnerability. It is no longer actively maintained and has been
-/// deprecated in favor of the `pyca/cryptography` library.
-///
-/// ## Example
-/// ```python
-/// import Crypto.Random
-/// ```
-///
-/// ## References
-/// - [Buffer Overflow Issue](https://github.com/pycrypto/pycrypto/issues/176)
+#[doc = r#"## What it does
+Checks for imports of several unsafe cryptography modules.
+
+## Why is this bad?
+The `pycrypto` library is known to have a publicly disclosed buffer
+overflow vulnerability. It is no longer actively maintained and has been
+deprecated in favor of the `pyca/cryptography` library.
+
+## Example
+```python
+import Crypto.Random
+```
+
+## References
+- [Buffer Overflow Issue](https://github.com/pycrypto/pycrypto/issues/176)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.1.12", category = Category::Security)]
 pub(crate) struct SuspiciousPycryptoImport;
@@ -345,20 +342,20 @@ impl Violation for SuspiciousPycryptoImport {
     }
 }
 
-/// ## What it does
-/// Checks for imports of the `pyghmi` module.
-///
-/// ## Why is this bad?
-/// `pyghmi` is an IPMI-related module, but IPMI is considered insecure.
-/// Instead, use an encrypted protocol.
-///
-/// ## Example
-/// ```python
-/// import pyghmi
-/// ```
-///
-/// ## References
-/// - [Buffer Overflow Issue](https://github.com/pycrypto/pycrypto/issues/176)
+#[doc = r#"## What it does
+Checks for imports of the `pyghmi` module.
+
+## Why is this bad?
+`pyghmi` is an IPMI-related module, but IPMI is considered insecure.
+Instead, use an encrypted protocol.
+
+## Example
+```python
+import pyghmi
+```
+
+## References
+- [Buffer Overflow Issue](https://github.com/pycrypto/pycrypto/issues/176)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.1.12", category = Category::Security)]
 pub(crate) struct SuspiciousPyghmiImport;
@@ -371,7 +368,6 @@ impl Violation for SuspiciousPyghmiImport {
     }
 }
 
-/// S401, S402, S403, S404, S405, S406, S407, S408, S409, S410, S411, S412, S413, S415
 pub(crate) fn suspicious_imports(checker: &Checker, stmt: &Stmt) {
     if checker.source_type.is_stub() {
         return;

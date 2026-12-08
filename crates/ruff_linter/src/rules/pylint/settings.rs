@@ -1,5 +1,3 @@
-//! Settings for the `pylint` plugin.
-
 use rustc_hash::FxHashSet;
 use serde::{Deserialize, Serialize};
 use std::fmt;

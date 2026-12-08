@@ -10,28 +10,28 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{Applicability, Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for the presence of multiple `type`s in a union.
-///
-/// ## Why is this bad?
-/// `type[T | S]` has identical semantics to `type[T] | type[S]` in a type
-/// annotation, but is cleaner and more concise.
-///
-/// ## Example
-/// ```pyi
-/// field: type[int] | type[float] | str
-/// ```
-///
-/// Use instead:
-/// ```pyi
-/// field: type[int | float] | str
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as safe, unless the type annotation contains comments.
-///
-/// Note that while the fix may flatten nested unions into a single top-level union,
-/// the semantics of the annotation will remain unchanged.
+#[doc = r#"## What it does
+Checks for the presence of multiple `type`s in a union.
+
+## Why is this bad?
+`type[T | S]` has identical semantics to `type[T] | type[S]` in a type
+annotation, but is cleaner and more concise.
+
+## Example
+```pyi
+field: type[int] | type[float] | str
+```
+
+Use instead:
+```pyi
+field: type[int | float] | str
+```
+
+## Fix safety
+This rule's fix is marked as safe, unless the type annotation contains comments.
+
+Note that while the fix may flatten nested unions into a single top-level union,
+the semantics of the annotation will remain unchanged."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.283", category = Category::Complexity)]
 pub(crate) struct UnnecessaryTypeUnion {
@@ -59,7 +59,6 @@ impl Violation for UnnecessaryTypeUnion {
     }
 }
 
-/// PYI055
 pub(crate) fn unnecessary_type_union<'a>(checker: &Checker, union: &'a Expr) {
     let semantic = checker.semantic();
 
@@ -221,8 +220,6 @@ pub(crate) fn unnecessary_type_union<'a>(checker: &Checker, union: &'a Expr) {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum UnionKind {
-    /// E.g., `typing.Union[int, str]`
     TypingUnion,
-    /// E.g., `int | str`
     PEP604,
 }

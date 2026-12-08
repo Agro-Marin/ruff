@@ -1,5 +1,3 @@
-//! Tests the interaction of the `lint` configuration section
-
 use std::fs;
 use std::io;
 use std::process::{Command, Stdio};
@@ -116,7 +114,6 @@ inline-quotes = "single"
     Ok(())
 }
 
-/// Tests that configurations from the top-level and `lint` section are merged together.
 #[test]
 fn mixed_levels() -> Result<()> {
     let test = CliTest::new()?;
@@ -153,7 +150,6 @@ inline-quotes = "single"
     Ok(())
 }
 
-/// Tests that options in the `lint` section have higher precedence than top-level options (because they are more specific).
 #[test]
 fn precedence() -> Result<()> {
     let test = CliTest::new()?;
@@ -261,7 +257,6 @@ OTHER = "OTHER"
     Ok(())
 }
 
-/// Regression test for <https://github.com/astral-sh/ruff/issues/20035>
 #[test]
 fn deduplicate_directory_and_explicit_file() -> Result<()> {
     let case = CliTest::new()?;
@@ -460,7 +455,6 @@ if __name__ == "__main__":
     Ok(())
 }
 
-/// Regression test for [#8858](https://github.com/astral-sh/ruff/issues/8858)
 #[test]
 fn parent_configuration_override() -> Result<()> {
     let fixture = CliTest::new()?;
@@ -2015,7 +2009,6 @@ import os
     Ok(())
 }
 
-/// Expand environment variables in `--config` paths provided via the CLI.
 #[test]
 fn config_expand() -> Result<()> {
     let fixture = CliTest::with_file(
@@ -2052,7 +2045,6 @@ def func():
     Ok(())
 }
 
-/// Per-file selects via ! negation in per-file-ignores
 #[test]
 fn negated_per_file_ignores() -> Result<()> {
     let fixture = CliTest::new()?;
@@ -2117,7 +2109,6 @@ fn negated_per_file_ignores_absolute() -> Result<()> {
     Ok(())
 }
 
-/// patterns are additive, can't use negative patterns to "un-ignore"
 #[test]
 fn negated_per_file_ignores_overlap() -> Result<()> {
     let fixture = CliTest::new()?;
@@ -2720,7 +2711,6 @@ def first_square():
     Ok(())
 }
 
-/// Regression test for <https://github.com/astral-sh/ruff/issues/2253>
 #[test]
 fn add_noqa_parent() -> Result<()> {
     let fixture = CliTest::new()?;
@@ -2886,7 +2876,6 @@ fn add_noqa_existing_ignore() -> Result<()> {
     Ok(())
 }
 
-/// Infer `3.11` from `requires-python` in `pyproject.toml`.
 #[test]
 fn requires_python() -> Result<()> {
     let fixture = CliTest::with_file(
@@ -2944,7 +2933,6 @@ select = ["UP006"]
     Ok(())
 }
 
-/// Infer `3.11` from `requires-python` in `pyproject.toml`.
 #[test]
 fn requires_python_patch() -> Result<()> {
     let fixture = CliTest::with_file(
@@ -2977,7 +2965,6 @@ select = ["UP006"]
     Ok(())
 }
 
-/// Infer `3.11` from `requires-python` in `pyproject.toml`.
 #[test]
 fn requires_python_equals() -> Result<()> {
     let fixture = CliTest::with_file(
@@ -3010,7 +2997,6 @@ select = ["UP006"]
     Ok(())
 }
 
-/// Infer `3.11` from `requires-python` in `pyproject.toml`.
 #[test]
 fn requires_python_equals_patch() -> Result<()> {
     let fixture = CliTest::with_file(
@@ -3043,11 +3029,11 @@ select = ["UP006"]
     Ok(())
 }
 
-/// ```
-/// tmp
-/// ├── pyproject.toml #<--- no `[tool.ruff]`
-/// └── test.py
-/// ```
+#[doc = " ```"]
+#[doc = " tmp"]
+#[doc = " ├── pyproject.toml #<--- no `[tool.ruff]`"]
+#[doc = " └── test.py"]
+#[doc = " ```"]
 #[test]
 fn requires_python_no_tool() -> Result<()> {
     let fixture = CliTest::new()?;
@@ -3075,11 +3061,11 @@ requires-python = ">= 3.11"
     Ok(())
 }
 
-/// ```
-/// tmp
-/// ├── pyproject.toml #<--- no `[tool.ruff]`
-/// └── test.py
-/// ```
+#[doc = " ```"]
+#[doc = " tmp"]
+#[doc = " ├── pyproject.toml #<--- no `[tool.ruff]`"]
+#[doc = " └── test.py"]
+#[doc = " ```"]
 #[test]
 fn requires_python_no_tool_preview_enabled() -> Result<()> {
     let fixture = CliTest::new()?;
@@ -3108,11 +3094,11 @@ requires-python = ">= 3.11"
     Ok(())
 }
 
-/// ```
-/// tmp
-/// ├── pyproject.toml #<--- no `[tool.ruff]`
-/// └── test.py
-/// ```
+#[doc = " ```"]
+#[doc = " tmp"]
+#[doc = " ├── pyproject.toml #<--- no `[tool.ruff]`"]
+#[doc = " └── test.py"]
+#[doc = " ```"]
 #[test]
 fn requires_python_no_tool_target_version_override() -> Result<()> {
     let fixture = CliTest::with_settings(|_, mut settings| {
@@ -3155,11 +3141,11 @@ requires-python = ">= 3.11"
     Ok(())
 }
 
-/// ```
-/// tmp
-/// ├── pyproject.toml #<--- no `[tool.ruff]`
-/// └── test.py
-/// ```
+#[doc = " ```"]
+#[doc = " tmp"]
+#[doc = " ├── pyproject.toml #<--- no `[tool.ruff]`"]
+#[doc = " └── test.py"]
+#[doc = " ```"]
 #[test]
 fn requires_python_no_tool_with_check() -> Result<()> {
     let fixture = CliTest::new()?;
@@ -3192,12 +3178,12 @@ requires-python = ">= 3.11"
     Ok(())
 }
 
-/// ```
-/// tmp
-/// ├── pyproject.toml #<-- no [tool.ruff]
-/// ├── ruff.toml #<-- no `target-version`
-/// └── test.py
-/// ```
+#[doc = " ```"]
+#[doc = " tmp"]
+#[doc = " ├── pyproject.toml #<-- no [tool.ruff]"]
+#[doc = " ├── ruff.toml #<-- no `target-version`"]
+#[doc = " └── test.py"]
+#[doc = " ```"]
 #[test]
 fn requires_python_ruff_toml_no_target_fallback() -> Result<()> {
     let fixture = CliTest::new()?;
@@ -3232,12 +3218,12 @@ from typing import Union;foo: Union[int, str] = 1
     Ok(())
 }
 
-/// ```
-/// tmp
-/// ├── pyproject.toml #<-- no [tool.ruff]
-/// ├── ruff.toml #<-- no `target-version`
-/// └── test.py
-/// ```
+#[doc = " ```"]
+#[doc = " tmp"]
+#[doc = " ├── pyproject.toml #<-- no [tool.ruff]"]
+#[doc = " ├── ruff.toml #<-- no `target-version`"]
+#[doc = " └── test.py"]
+#[doc = " ```"]
 #[test]
 fn requires_python_ruff_toml_no_target_fallback_check() -> Result<()> {
     let fixture = CliTest::new()?;
@@ -3277,13 +3263,13 @@ from typing import Union;foo: Union[int, str] = 1"#,
     Ok(())
 }
 
-/// ```
-/// tmp
-/// ├── foo
-/// │  ├── pyproject.toml #<-- no [tool.ruff], no `requires-python`
-/// │  └── test.py
-/// └── pyproject.toml #<-- no [tool.ruff], has `requires-python`
-/// ```
+#[doc = " ```"]
+#[doc = " tmp"]
+#[doc = " ├── foo"]
+#[doc = " │  ├── pyproject.toml #<-- no [tool.ruff], no `requires-python`"]
+#[doc = " │  └── test.py"]
+#[doc = " └── pyproject.toml #<-- no [tool.ruff], has `requires-python`"]
+#[doc = " ```"]
 #[test]
 fn requires_python_pyproject_toml_above() -> Result<()> {
     let fixture = CliTest::new()?;
@@ -3318,13 +3304,13 @@ from typing import Union;foo: Union[int, str] = 1
     Ok(())
 }
 
-/// ```
-/// tmp
-/// ├── foo
-/// │  ├── pyproject.toml #<-- has [tool.ruff], no `requires-python`
-/// │  └── test.py
-/// └── pyproject.toml #<-- no [tool.ruff], has `requires-python`
-/// ```
+#[doc = " ```"]
+#[doc = " tmp"]
+#[doc = " ├── foo"]
+#[doc = " │  ├── pyproject.toml #<-- has [tool.ruff], no `requires-python`"]
+#[doc = " │  └── test.py"]
+#[doc = " └── pyproject.toml #<-- no [tool.ruff], has `requires-python`"]
+#[doc = " ```"]
 #[test]
 fn requires_python_pyproject_toml_above_with_tool() -> Result<()> {
     let fixture = CliTest::new()?;
@@ -3360,13 +3346,13 @@ from typing import Union;foo: Union[int, str] = 1
     Ok(())
 }
 
-/// ```
-/// tmp
-/// ├── foo
-/// │  ├── pyproject.toml #<-- no [tool.ruff]
-/// │  └── test.py
-/// └── ruff.toml #<-- no `target-version`
-/// ```
+#[doc = " ```"]
+#[doc = " tmp"]
+#[doc = " ├── foo"]
+#[doc = " │  ├── pyproject.toml #<-- no [tool.ruff]"]
+#[doc = " │  └── test.py"]
+#[doc = " └── ruff.toml #<-- no `target-version`"]
+#[doc = " ```"]
 #[test]
 fn requires_python_ruff_toml_above() -> Result<()> {
     let fixture = CliTest::new()?;
@@ -3409,14 +3395,14 @@ from typing import Union;foo: Union[int, str] = 1
     Ok(())
 }
 
-/// ```
-/// tmp
-/// ├── pyproject.toml <-- requires >=3.10
-/// ├── ruff.toml <--- extends base
-/// ├── shared
-/// │   └── base_config.toml <-- targets 3.11
-/// └── test.py
-/// ```
+#[doc = " ```"]
+#[doc = " tmp"]
+#[doc = " ├── pyproject.toml <-- requires >=3.10"]
+#[doc = " ├── ruff.toml <--- extends base"]
+#[doc = " ├── shared"]
+#[doc = " │   └── base_config.toml <-- targets 3.11"]
+#[doc = " └── test.py"]
+#[doc = " ```"]
 #[test]
 fn requires_python_extend_from_shared_config() -> Result<()> {
     let fixture = CliTest::new()?;
@@ -3520,9 +3506,6 @@ fn checks_notebooks_in_stable() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Verify that implicit namespace packages are detected even when they are nested.
-///
-/// See: <https://github.com/astral-sh/ruff/issues/13519>
 #[test]
 fn nested_implicit_namespace_package() -> Result<()> {
     let fixture = CliTest::new()?;
@@ -3867,11 +3850,6 @@ d: Literal[None,] | Literal[None]
     ");
 }
 
-/// Test that private, old-style `TypeVar` generics
-/// 1. Get replaced with PEP 695 type parameters (UP046, UP047)
-/// 2. Get renamed to remove leading underscores (UP049)
-/// 3. Emit a warning that the standalone type variable is now unused (PYI018)
-/// 4. Remove the now-unused `Generic` import
 #[test]
 fn pep695_generic_rename() {
     assert_cmd_snapshot!(Command::new(get_cargo_bin(BIN_NAME))
@@ -3915,9 +3893,6 @@ def func(t: _T) -> _T:
     );
 }
 
-/// Test that `noqa` comments with rule codes
-/// 1. Get replaced with Ruff-specific suppression comments (RUF105)
-/// 2. Use human-readable rule names instead of codes (RUF106)
 #[test]
 fn noqa_comments_to_human_readable_ruff_ignores() -> Result<()> {
     let fixture = CliTest::new()?;
@@ -3957,9 +3932,6 @@ def foo():
     Ok(())
 }
 
-/// Test that we do not rename two different type parameters to the same name
-/// in one execution of Ruff (autofixing this to `class Foo[T, T]: ...` would
-/// introduce invalid syntax)
 #[test]
 fn type_parameter_rename_isolation() {
     assert_cmd_snapshot!(Command::new(get_cargo_bin(BIN_NAME))
@@ -3992,29 +3964,29 @@ class Foo[_T, __T]:
     );
 }
 
-/// construct a directory tree with this structure:
-/// .
-/// ├── abc
-/// │  └── __init__.py
-/// ├── collections
-/// │  ├── __init__.py
-/// │  ├── abc
-/// │  │  └── __init__.py
-/// │  └── foobar
-/// │      └── __init__.py
-/// ├── foobar
-/// │  ├── __init__.py
-/// │  ├── abc
-/// │  │  └── __init__.py
-/// │  └── collections
-/// │      ├── __init__.py
-/// │      ├── abc
-/// │      │  └── __init__.py
-/// │      └── foobar
-/// │          └── __init__.py
-/// ├── ruff.toml
-/// └── urlparse
-///     └── __init__.py
+#[doc = " construct a directory tree with this structure:"]
+#[doc = " ."]
+#[doc = " ├── abc"]
+#[doc = " │  └── __init__.py"]
+#[doc = " ├── collections"]
+#[doc = " │  ├── __init__.py"]
+#[doc = " │  ├── abc"]
+#[doc = " │  │  └── __init__.py"]
+#[doc = " │  └── foobar"]
+#[doc = " │      └── __init__.py"]
+#[doc = " ├── foobar"]
+#[doc = " │  ├── __init__.py"]
+#[doc = " │  ├── abc"]
+#[doc = " │  │  └── __init__.py"]
+#[doc = " │  └── collections"]
+#[doc = " │      ├── __init__.py"]
+#[doc = " │      ├── abc"]
+#[doc = " │      │  └── __init__.py"]
+#[doc = " │      └── foobar"]
+#[doc = " │          └── __init__.py"]
+#[doc = " ├── ruff.toml"]
+#[doc = " └── urlparse"]
+#[doc = "     └── __init__.py"]
 fn create_a005_module_structure(fixture: &CliTest) -> Result<()> {
     fixture.write_file("abc/__init__.py", "")?;
     fixture.write_file("collections/__init__.py", "")?;
@@ -4030,7 +4002,6 @@ fn create_a005_module_structure(fixture: &CliTest) -> Result<()> {
     Ok(())
 }
 
-/// Test A005 with `strict-checking = true`
 #[test]
 fn a005_module_shadowing_strict() -> Result<()> {
     let fixture = CliTest::new()?;
@@ -4058,7 +4029,6 @@ fn a005_module_shadowing_strict() -> Result<()> {
     Ok(())
 }
 
-/// Test A005 with `strict-checking = false`
 #[test]
 fn a005_module_shadowing_non_strict() -> Result<()> {
     let fixture = CliTest::new()?;
@@ -4082,10 +4052,6 @@ fn a005_module_shadowing_non_strict() -> Result<()> {
     Ok(())
 }
 
-/// Test A005 with `strict-checking` unset
-///
-/// This should match the non-strict version directly above
-/// Test A005 with `strict-checking` default (should be `false`)
 #[test]
 fn a005_module_shadowing_strict_default() -> Result<()> {
     let fixture = CliTest::new()?;
@@ -4107,7 +4073,6 @@ fn a005_module_shadowing_strict_default() -> Result<()> {
     Ok(())
 }
 
-/// Test that the linter respects per-file-target-version.
 #[test]
 fn per_file_target_version_linter() {
     assert_cmd_snapshot!(Command::new(get_cargo_bin(BIN_NAME))
@@ -4272,7 +4237,6 @@ match 2:
     );
 }
 
-/// Regression test for <https://github.com/astral-sh/ruff/issues/16417>
 #[test]
 fn cache_syntax_errors() -> Result<()> {
     let fixture = CliTest::with_file("main.py", "match 2:\n    case 1: ...")?;
@@ -4310,8 +4274,6 @@ fn cache_syntax_errors() -> Result<()> {
     Ok(())
 }
 
-/// Regression test for <https://github.com/astral-sh/ruff/issues/9381> with very helpful
-/// reproduction repo here: <https://github.com/lucasfijen/example_ruff_glob_bug>
 #[test]
 fn cookiecutter_globbing() -> Result<()> {
     let fixture = CliTest::new()?;
@@ -4359,7 +4321,6 @@ fn cookiecutter_globbing() -> Result<()> {
     Ok(())
 }
 
-/// Like the test above but exercises the non-absolute path case in `PerFile::new`
 #[test]
 fn cookiecutter_globbing_no_project_root() -> Result<()> {
     let fixture = CliTest::new()?;
@@ -4382,9 +4343,6 @@ fn cookiecutter_globbing_no_project_root() -> Result<()> {
     Ok(())
 }
 
-/// Test that semantic syntax errors (1) are emitted, (2) are not cached, (3) don't affect the
-/// reporting of normal diagnostics, and (4) are not suppressed by `select = []` (or otherwise
-/// disabling all AST-based rules).
 #[test]
 fn semantic_syntax_errors() -> Result<()> {
     let fixture = CliTest::with_file("main.py", "[(x := 1) for x in foo]")?;
@@ -4441,10 +4399,6 @@ fn semantic_syntax_errors() -> Result<()> {
     Ok(())
 }
 
-/// Regression test for <https://github.com/astral-sh/ruff/issues/17821>.
-///
-/// `lint.typing-extensions = false` with Python 3.9 should disable the PYI019 lint because it would
-/// try to import `Self` from `typing_extensions`
 #[test]
 fn combine_typing_extensions_config() {
     let contents = "
@@ -4619,8 +4573,6 @@ fn output_format_show_fixes(output_format: &str) -> Result<()> {
     Ok(())
 }
 
-/// Rule codes in `--statistics` output link to the rule documentation, as they do in the concise
-/// and full output formats.
 #[test]
 fn statistics_hyperlinks() -> Result<()> {
     let fixture = CliTest::with_settings(|_project_dir, mut settings| {
@@ -4853,7 +4805,6 @@ fn rule_panic_mixed_results_full() -> Result<()> {
     Ok(())
 }
 
-/// Test that the same rule fires across all supported extensions, but not on unsupported files
 #[test]
 fn supported_file_extensions() -> Result<()> {
     let fixture = CliTest::new()?;
@@ -4926,7 +4877,6 @@ fn supported_file_extensions() -> Result<()> {
     Ok(())
 }
 
-/// Test that the same rule fires across all supported extensions, but not on unsupported files
 #[test]
 fn supported_file_extensions_preview_enabled() -> Result<()> {
     let fixture = CliTest::new()?;

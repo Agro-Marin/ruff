@@ -196,7 +196,6 @@ impl InlayHint {
         }
     }
 
-    /// Attach the edits that turn this positional argument into a keyword argument.
     fn enable_call_argument_edit(&mut self, argument: &Expr) {
         let needs_parentheses = match argument {
             Expr::Named(_) => self.position == argument.start(),
@@ -347,28 +346,12 @@ pub fn inlay_hints(
     visitor.hints
 }
 
-/// Settings to control the behavior of inlay hints.
 #[derive(Clone, Debug)]
 pub struct InlayHintSettings {
-    /// Whether to show variable type hints.
-    ///
-    /// For example, this would enable / disable hints like the ones quoted below:
-    /// ```python
-    /// x": Literal[1]" = 1
-    /// ```
     pub variable_types: bool,
 
-    /// Whether to show call argument names.
-    ///
-    /// For example, this would enable / disable hints like the ones quoted below:
-    /// ```python
-    /// def foo(x: int): pass
-    /// foo("x="1)
-    /// ```
     pub call_argument_names: bool,
 
-    /// Whether to show inferred return types on unannotated function definitions.
-    /// Requires `analysis.return-type-inference` to be activated.
     pub return_types: bool,
 }
 
@@ -601,24 +584,12 @@ impl<'a> SourceOrderVisitor<'a> for InlayHintVisitor<'a, '_> {
     }
 }
 
-/// Whether a parameter-name hint offers an edit to pass a positional argument by keyword.
-///
-/// Given `def f(x, y): ...`, the `x=` hint in `f(1, 2)` is display-only. Inserting it would
-/// leave the positional argument `2` after the keyword argument `x=1`, which is a syntax error.
-/// Accepting the `y=` hint produces `f(1, y=2)`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ArgumentHintMode {
-    /// Show the parameter name without offering a text edit.
     DisplayOnly,
-    /// Offer a text edit that converts the positional argument to a keyword argument.
     Insertable,
 }
 
-/// Given a positional argument, check if the expression is the "same name"
-/// as the function argument itself.
-///
-/// This allows us to filter out repetitive inlay hints like `x=x`, `x=y.x`, etc.,
-/// and suppresses hints for arguments that are already explicit keyword arguments.
 fn arg_matches_name(argument: &Expr, name: &str) -> bool {
     let mut expr = argument;
     loop {
@@ -634,10 +605,6 @@ fn arg_matches_name(argument: &Expr, name: &str) -> bool {
     }
 }
 
-/// Returns `true` when `argument_name` case-insensitively matches the parameter
-/// name, or has the parameter name as a full underscore-separated prefix or
-/// suffix. The parameter name is accepted in its raw spelling; leading and
-/// trailing underscores are ignored before matching.
 fn name_matches_parameter(argument_name: &str, parameter_name: &str) -> bool {
     let argument_name = argument_name.to_lowercase();
     let parameter_name = parameter_name.trim_matches('_').to_lowercase();
@@ -651,11 +618,6 @@ fn name_matches_parameter(argument_name: &str, parameter_name: &str) -> bool {
             .is_some_and(|prefix| prefix.ends_with('_'))
 }
 
-/// Given a function call, check if the expression is the "same name"
-/// as the function being called.
-///
-/// This allows us to filter out repetitive inlay hints like `x: T = T(...)`.
-/// While still allowing non-trivial ones like `x: T[U] = T()`.
 fn call_matches_name(expr: &Expr, name: &str) -> bool {
     let Expr::Call(call) = expr else {
         return false;
@@ -668,10 +630,6 @@ fn call_matches_name(expr: &Expr, name: &str) -> bool {
     }
 }
 
-/// Given an expression that's the RHS of an assignment, would it be excessive to
-/// emit an inlay type hint for the variable assigned to it?
-///
-/// This is used to suppress inlay hints for things like `x = 1`, `x, y = (1, 2)`, etc.
 fn type_hint_is_excessive_for_expr(expr: &Expr) -> bool {
     match expr {
         Expr::Tuple(expr_tuple) => expr_tuple.elts.iter().all(type_hint_is_excessive_for_expr),
@@ -717,12 +675,9 @@ struct DynamicallyImportedMember {
 
 struct DynamicImporter<'a, 'db> {
     importer: &'a Importer<'db>,
-    /// The node used to compute members in scope (lazily).
     scope_node: AnyNodeRef<'a>,
     scope_offset: TextSize,
     members: Option<MembersInScope<'db>>,
-    /// Deduplicate imports within this hint, preserving their order. Each hint must
-    /// include its own imports because hints can be applied independently.
     dynamic_imports: FxIndexMap<DynamicallyImportedMember, ImportAction>,
 }
 
@@ -737,8 +692,6 @@ impl<'a, 'db> DynamicImporter<'a, 'db> {
         }
     }
 
-    /// Attempts to import a given symbol.
-    /// If the symbol in the text edit needs to be qualified, we return the qualified symbol text.
     fn import_symbol(
         &mut self,
         db: &'db dyn Db,
@@ -781,7 +734,6 @@ impl<'a, 'db> DynamicImporter<'a, 'db> {
         qualified_symbol_text(action).map(str::to_string)
     }
 
-    /// Builds the text edits from all collected imports.
     fn text_edits(&self) -> Vec<InlayHintTextEdit> {
         self.dynamic_imports
             .values()
@@ -797,8 +749,6 @@ impl<'a, 'db> DynamicImporter<'a, 'db> {
     }
 }
 
-/// If the import action requires qualifying the symbol (e.g. `import foo` instead of
-/// `from foo import A`), returns the qualified symbol text. Otherwise returns `None`.
 fn qualified_symbol_text(import_action: &ImportAction) -> Option<&str> {
     if import_action.import().is_some() {
         return None;
@@ -835,10 +785,6 @@ mod tests {
     use ty_python_core::semantic_index;
     use ty_python_semantic::ReturnTypeInference;
 
-    /// For a given Python function definition and a call to that function,
-    /// return the edited Python source code after inlay hints have been applied to the function call.
-    ///
-    /// For example, `apply_inlay_hints("def f(x): ...\n", "f(y := 1)")` returns `"f(x=(y := 1))"`.
     #[track_caller]
     fn apply_inlay_hints(definition: &str, call: &str) -> String {
         let mut source = format!("{definition}{call}");
@@ -1254,12 +1200,6 @@ mod tests {
     }
 
     impl InlayHintTest {
-        /// Returns the inlay hints for the given test case.
-        ///
-        /// All inlay hints are generated using the applicable settings. Use
-        /// [`inlay_hints_with_settings`] to generate hints with custom settings.
-        ///
-        /// [`inlay_hints_with_settings`]: Self::inlay_hints_with_settings
         fn inlay_hints(&mut self) -> String {
             self.inlay_hints_with_settings(&InlayHintSettings::default())
         }
@@ -1281,9 +1221,6 @@ mod tests {
             )
         }
 
-        /// Assert that `source`, with the hint edits applied, has no more parse errors and no
-        /// more semantic syntax errors than the original file. Existing errors in incomplete
-        /// code may remain.
         #[track_caller]
         fn assert_syntax_error_counts_do_not_increase(&mut self, source: &str) {
             #[track_caller]
@@ -1330,7 +1267,6 @@ Source with applied edits:
             db.memory_file_system().remove_virtual_file(path).unwrap();
         }
 
-        /// Returns the inlay hints for the given test case with custom settings.
         fn inlay_hints_with_settings(&mut self, settings: &InlayHintSettings) -> String {
             let hints = self.collect_hints(settings);
 
@@ -1432,7 +1368,6 @@ Source with applied edits:
         }
     }
 
-    /// Apply edits from right to left so each replacement leaves the remaining offsets unchanged.
     fn apply_edits<'a>(
         source: &mut String,
         edits: impl IntoIterator<Item = &'a InlayHintTextEdit>,
@@ -7954,9 +7889,6 @@ Source with applied edits:
         ");
     }
 
-    /// Tests that if we have an inlay hint containing two symbols with the same name
-    /// from unimported modules, then we add two `import <module>` statements, and
-    /// qualify both symbols (<module1.<symbol1>, <module2.<symbol1>).
     #[test]
     fn test_auto_import_same_name_different_modules_both_qualified() {
         let mut test = inlay_hint_test(
@@ -8036,11 +7968,6 @@ Source with applied edits:
         ");
     }
 
-    /// Tests that if we have an inlay hint containing two symbols with the same name
-    /// from two modules, one which is imported already via a "import from" statement,
-    /// then we still add two `import <module>` statements.
-    ///
-    /// We also show here that we don't add repeated import statements.
     #[test]
     fn test_auto_import_same_name_different_modules_one_qualified() {
         let mut test = inlay_hint_test(
@@ -8157,9 +8084,6 @@ Source with applied edits:
         ");
     }
 
-    /// Tests that if we have an inlay hint containing a symbol that is referenced
-    /// in another module, that we qualify the inlay hint symbol with the module name,
-    /// so we don't accidentally reference the in scope symbol.
     #[test]
     fn test_auto_import_symbol_in_scope_same_name() {
         let mut test = inlay_hint_test(
@@ -8305,9 +8229,6 @@ Source with applied edits:
         ");
     }
 
-    /// Regression test for astral-sh/ty#3313: applying the inlay hint on `y`
-    /// previously added `Inner` to `from module import Outer`, but `Inner` is
-    /// a nested class inside `Outer`, not a top-level symbol of `module`.
     #[test]
     fn test_auto_import_nested_class() {
         let mut test = inlay_hint_test(

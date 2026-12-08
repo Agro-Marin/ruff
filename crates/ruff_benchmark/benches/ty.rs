@@ -55,12 +55,6 @@ static TOMLLIB_FILES: [TestFile; 4] = [
     ),
 ];
 
-/// A structured set of fields we use to do diagnostic comparisons.
-///
-/// This helps assert benchmark results. Previously, we would compare
-/// the actual diagnostic output, but using `insta` inside benchmarks is
-/// problematic, and updating the strings otherwise when diagnostic rendering
-/// changes is a PITA.
 type KeyDiagnosticFields = (
     DiagnosticId,
     Option<&'static str>,
@@ -223,7 +217,6 @@ fn benchmark_micro_case(criterion: &mut Criterion, name: &str, code: &str) {
     });
 }
 
-/// Shared recursive references should reuse constructor bodies when aliases are unfolded.
 fn benchmark_mutually_recursive_aliases(criterion: &mut Criterion) {
     for (aliases, references) in [(16, 3), (8, 8)] {
         let mut code = String::from("from typing import TypeVar\nT = TypeVar('T')\n");
@@ -251,7 +244,6 @@ fn benchmark_mutually_recursive_aliases(criterion: &mut Criterion) {
     }
 }
 
-/// Dense recursive definitions should not accumulate obsolete cycle-recovery results.
 fn benchmark_dense_recursive_alias_definitions(criterion: &mut Criterion) {
     let aliases = 8;
     let mut code = String::new();
@@ -355,10 +347,6 @@ fn benchmark_tuple_implicit_instance_attributes(criterion: &mut Criterion) {
     benchmark_micro_case(criterion, "ty_micro[many_tuple_assignments]", code);
 }
 
-/// Regression benchmark for <https://github.com/astral-sh/ty/issues/4466>.
-///
-/// Uses of empty dictionaries in a nested conditional constrain their initializers. Without
-/// normalization, these constraints gain another layer of dictionary types on each cycle iteration.
 fn benchmark_recursive_collection_use_constraints(criterion: &mut Criterion) {
     let code = "
         def f(flag: bool):
@@ -531,10 +519,6 @@ fn benchmark_many_enum_members(criterion: &mut Criterion) {
     benchmark_micro_case(criterion, "ty_micro[many_enum_members]", &code);
 }
 
-/// Regression benchmark for membership narrowing over a large enum.
-///
-/// The right-hand-side union should be evaluated one listed member at a time. Evaluating it as a
-/// single union expands the complete enum once per function instead.
 fn benchmark_large_enum_membership(criterion: &mut Criterion) {
     const NUM_ENUM_MEMBERS: usize = 512;
     const NUM_FUNCTIONS: usize = 128;
@@ -572,7 +556,6 @@ fn benchmark_large_enum_membership(criterion: &mut Criterion) {
     benchmark_micro_case(criterion, "ty_micro[large_enum_membership]", &code);
 }
 
-/// Regression benchmark for <https://github.com/astral-sh/ty/issues/3830>.
 fn benchmark_narrowed_str_enum_comparison(criterion: &mut Criterion) {
     const NUM_ENUM_MEMBERS: usize = 256;
 
@@ -602,9 +585,6 @@ fn benchmark_narrowed_str_enum_comparison(criterion: &mut Criterion) {
     benchmark_micro_case(criterion, "ty_micro[narrowed_str_enum_comparison]", &code);
 }
 
-/// Regression benchmark for <https://github.com/astral-sh/ty/issues/4069>.
-///
-/// Compare a large enum with optional enum fields in a chain of conditions.
 fn benchmark_optional_str_enum_comparison(criterion: &mut Criterion) {
     const NUM_ENUM_MEMBERS: usize = 256;
 
@@ -651,7 +631,6 @@ fn benchmark_optional_str_enum_comparison(criterion: &mut Criterion) {
     benchmark_micro_case(criterion, "ty_micro[optional_str_enum_comparison]", &code);
 }
 
-/// Ensure explicit enum-literal unions are compared as value sets, not member pairs.
 fn benchmark_enum_literal_union_comparison(criterion: &mut Criterion) {
     const NUM_ENUM_MEMBERS: usize = 256;
 
@@ -717,7 +696,6 @@ fn benchmark_enum_literal_union_comparison(criterion: &mut Criterion) {
     benchmark_micro_case(criterion, "ty_micro[enum_literal_union_comparison]", &code);
 }
 
-/// Ensure the comparison profile is reused instead of scanning every member per expression.
 fn benchmark_repeated_str_enum_comparisons(criterion: &mut Criterion) {
     const NUM_ENUM_MEMBERS: usize = 1_024;
     const NUM_COMPARISONS: usize = 1_000;
@@ -757,7 +735,6 @@ fn benchmark_repeated_str_enum_comparisons(criterion: &mut Criterion) {
     benchmark_micro_case(criterion, "ty_micro[repeated_str_enum_comparisons]", &code);
 }
 
-/// Ensure comparison constraints between two large scalar enums do not compare every member pair.
 fn benchmark_cross_str_enum_comparison(criterion: &mut Criterion) {
     const NUM_ENUM_MEMBERS: usize = 256;
 
@@ -798,7 +775,6 @@ fn benchmark_cross_str_enum_comparison(criterion: &mut Criterion) {
     benchmark_micro_case(criterion, "ty_micro[cross_str_enum_comparison]", &code);
 }
 
-/// Ensure comparisons of unions spanning several scalar enum classes avoid member-pair expansion.
 fn benchmark_mixed_str_enum_comparison(criterion: &mut Criterion) {
     const NUM_ENUM_CLASSES: usize = 8;
     const NUM_ENUM_MEMBERS: usize = 32;
@@ -849,7 +825,6 @@ fn benchmark_mixed_str_enum_comparison(criterion: &mut Criterion) {
     benchmark_micro_case(criterion, "ty_micro[mixed_str_enum_comparison]", &code);
 }
 
-/// Regression benchmark for <https://github.com/astral-sh/ty/issues/4924>.
 fn benchmark_string_literal_union_comparison(criterion: &mut Criterion) {
     for num_members in [100, 200, 400] {
         let literal_members = |start| {
@@ -909,12 +884,7 @@ fn benchmark_string_literal_union_comparison(criterion: &mut Criterion) {
     }
 }
 
-/// Micro-benchmark that tests our performance when slicing and unpacking
-/// a very large tuple that has many varied literal strings inside it.
-///
-/// Adapted from <https://github.com/MMD-Blender/blender_mmd_tools/blob/6ae13d6039763b6813832622c13da464983e93b3/mmd_tools/m17n.py>
 fn benchmark_very_large_tuple(criterion: &mut Criterion) {
-    /// Number of entries in the tuple -- must be >64 to trigger the literal-promotion optimization
     const NUM_ENTRIES: usize = 65;
 
     let mut code = "
@@ -947,9 +917,6 @@ fn benchmark_very_large_tuple(criterion: &mut Criterion) {
     benchmark_micro_case(criterion, "ty_micro[very_large_tuple]", &code);
 }
 
-/// Regression benchmark for <https://github.com/astral-sh/ty/issues/4883>.
-/// Each tuple contains two elements of the same type. Comparing both pairs independently doubles
-/// the work at each level.
 fn benchmark_nested_tuple_comparison(criterion: &mut Criterion) {
     const DEPTH: usize = 12;
     let mut code = String::from("type T0 = tuple[int]\n");
@@ -1012,11 +979,6 @@ fn benchmark_many_enum_members_2(criterion: &mut Criterion) {
     benchmark_micro_case(criterion, "ty_micro[many_enum_members_2]", &code);
 }
 
-/// Regression benchmark for protocol-to-protocol non-assignability when the target protocol
-/// has one more member than the source protocol.
-///
-/// Without the member-count gate, repeated return-type checks spend time comparing every shared
-/// protocol member before eventually failing on the missing one.
 fn benchmark_many_protocol_members_mismatch(criterion: &mut Criterion) {
     const NUM_MEMBERS: usize = 800;
     const NUM_FUNCTIONS: usize = 400;
@@ -1078,10 +1040,6 @@ fn benchmark_many_protocol_members_mismatch(criterion: &mut Criterion) {
     });
 }
 
-/// Regression benchmarks for ty#4269: recursive protocol inference and assignment diagnostics.
-///
-/// Explicit receiver annotations can repeatedly expand inherited recursive protocol members
-/// during constructor inference or diagnostic collection.
 fn benchmark_inherited_recursive_protocol(criterion: &mut Criterion) {
     const NUM_METHODS: usize = 8;
 
@@ -1151,11 +1109,6 @@ fn benchmark_inherited_recursive_protocol(criterion: &mut Criterion) {
     }
 }
 
-/// Regression benchmark for <https://github.com/astral-sh/ty/issues/4961>.
-///
-/// The inner constructor call matches both arms of `V | Declaration[K, V]`. Even without an
-/// expected type for the outer call, feeding the merged binding back into the inner call can
-/// add another `Declaration` layer on every inference pass.
 fn benchmark_nested_generic_constructor_arguments(criterion: &mut Criterion) {
     for (suffix, choices) in [
         ("", "V | Declaration[K, V]"),
@@ -1184,10 +1137,6 @@ fn benchmark_nested_generic_constructor_arguments(criterion: &mut Criterion) {
     }
 }
 
-/// Regression benchmark for ty#4269: inherited receiver binding with nested type variables.
-///
-/// The nominal relation constrains `T` inside the source's union argument. Ignoring that
-/// evidence repeatedly expands the recursive overloads while binding `chain`.
 fn benchmark_nested_recursive_protocol_receiver(criterion: &mut Criterion) {
     let code = "
         from __future__ import annotations
@@ -1217,11 +1166,6 @@ fn benchmark_nested_recursive_protocol_receiver(criterion: &mut Criterion) {
     );
 }
 
-/// Regression benchmark for ty#4269: materialized recursive protocol comparisons.
-///
-/// Comparing the tuple-specific receiver with the gradual overload can repeatedly expand
-/// `child` into deeper tuple specializations. The finite `value` requirement establishes the
-/// needed constraints without that expansion.
 fn benchmark_materialized_recursive_protocol_overload(criterion: &mut Criterion) {
     let code = "
         from __future__ import annotations
@@ -1248,10 +1192,6 @@ fn benchmark_materialized_recursive_protocol_overload(criterion: &mut Criterion)
     );
 }
 
-/// Regression benchmark for subtyping between materialized recursive protocols.
-///
-/// Subtyping checks between materialized specializations of a recursive protocol should terminate even
-/// though the recursive methods repeatedly introduce type variables and nested specializations.
 fn benchmark_materialized_recursive_protocol_subtyping(criterion: &mut Criterion) {
     let code = "
         from __future__ import annotations
@@ -1280,10 +1220,6 @@ fn benchmark_materialized_recursive_protocol_subtyping(criterion: &mut Criterion
     );
 }
 
-/// Regression benchmark for <https://github.com/astral-sh/ty/issues/4629>.
-///
-/// Comparing a materialized recursive protocol to its original type can repeatedly expand
-/// the protocol's members when they contain the protocol inside a generic type.
 fn benchmark_recursive_protocol_materialization_scaling(criterion: &mut Criterion) {
     for num_methods in [24, 48, 96, 192] {
         let mut code = "
@@ -1320,11 +1256,6 @@ fn benchmark_recursive_protocol_materialization_scaling(criterion: &mut Criterio
     }
 }
 
-/// Regression benchmark for <https://github.com/astral-sh/ty/issues/5041>.
-///
-/// Applying `Top` to a nested generic isolates the cost of materialization in overloaded calls.
-/// Covariant layers reuse the top materialization. Contravariant layers alternate between top
-/// and bottom, so computing an unused top materialization can also lead to exponential work.
 fn benchmark_nested_generic_materialization(criterion: &mut Criterion) {
     for depth in [12, 20] {
         let nested = format!("{}Any{}", "Row[".repeat(depth), "]".repeat(depth));
@@ -1349,9 +1280,6 @@ fn benchmark_nested_generic_materialization(criterion: &mut Criterion) {
     }
 }
 
-/// Materializing nested callables reuses shared parameter and return types. A recursive leaf
-/// permits reuse after its cycle closes; a cycle through the whole graph also needs reuse while
-/// the cycle is still active. Both cases should avoid exponential work as the nesting grows.
 fn benchmark_recursive_callable_materialization(criterion: &mut Criterion) {
     for (leaf_depth, cycle_depth) in [(8, 8), (12, 10)] {
         for (name, depth, recursive_target, alias_prefix) in [
@@ -1386,8 +1314,6 @@ fn benchmark_recursive_callable_materialization(criterion: &mut Criterion) {
     }
 }
 
-/// Comparing a recursive protocol whose specializations grow should not repeatedly expand its
-/// members.
 fn benchmark_recursive_protocol_growing_specialization(criterion: &mut Criterion) {
     let mut code = "
         from __future__ import annotations
@@ -1421,9 +1347,6 @@ fn benchmark_recursive_protocol_growing_specialization(criterion: &mut Criterion
     );
 }
 
-/// Regression benchmark for a recursive protocol with a specialized receiver.
-///
-/// Comparing these types can repeatedly bind `read` to deeper specializations of `Node`.
 fn benchmark_recursive_protocol_specialized_receiver(criterion: &mut Criterion) {
     let code = "
         from __future__ import annotations
@@ -1446,7 +1369,6 @@ fn benchmark_recursive_protocol_specialized_receiver(criterion: &mut Criterion) 
     );
 }
 
-/// Regression benchmark for a recursively specialized context-manager yield type.
 fn benchmark_async_context_manager_recursive_protocol(criterion: &mut Criterion) {
     let code = "
         from __future__ import annotations
@@ -1470,10 +1392,6 @@ fn benchmark_async_context_manager_recursive_protocol(criterion: &mut Criterion)
     );
 }
 
-/// Regression benchmark for large calls to a gradual variadic tail.
-///
-/// Without the gradual-call shortcut, every positional argument type is folded into the same
-/// `*args` parameter type, making the call checker repeatedly grow a large union.
 fn benchmark_gradual_vararg_call(criterion: &mut Criterion) {
     const NUM_ARGUMENTS: usize = 256;
 
@@ -1503,7 +1421,6 @@ fn benchmark_gradual_vararg_call(criterion: &mut Criterion) {
     benchmark_micro_case(criterion, "ty_micro[gradual_vararg_call]", &code);
 }
 
-/// Regression benchmark for <https://github.com/astral-sh/ty/issues/4990>.
 fn benchmark_list_of_generic_callable(criterion: &mut Criterion) {
     let code = "
         type Box[T] = list[T]
@@ -1522,10 +1439,6 @@ fn benchmark_list_of_generic_callable(criterion: &mut Criterion) {
     benchmark_micro_case(criterion, "ty_micro[list_of_generic_callable]", code);
 }
 
-/// Regression benchmark for <https://github.com/astral-sh/ty/issues/4796>.
-///
-/// Capturing independently bounded generic overloads must not enumerate every combination of
-/// signatures specialized to their declared bounds.
 fn benchmark_paramspec_bounded_overloads(criterion: &mut Criterion) {
     let mut code = "
         from typing import Callable, Literal, overload
@@ -1559,10 +1472,6 @@ fn benchmark_paramspec_bounded_overloads(criterion: &mut Criterion) {
     benchmark_micro_case(criterion, "ty_micro[paramspec_bounded_overloads]", &code);
 }
 
-/// Regression benchmark for many precise arguments flowing into one variadic parameter.
-///
-/// The declared type is intentionally non-gradual, so argument checks still run. The important
-/// part is that the call checker should not repeatedly rebuild a growing union for `*args`.
 fn benchmark_vararg_parameter_type_accumulation(criterion: &mut Criterion) {
     const NUM_ARGUMENTS: usize = 256;
 
@@ -1594,10 +1503,6 @@ fn benchmark_vararg_parameter_type_accumulation(criterion: &mut Criterion) {
     );
 }
 
-/// Regression benchmark for contextual inference of `TypedDict.get` with a large literal union.
-///
-/// Passing the result to a typed function should not retry inference against each literal in the
-/// expected type: <https://github.com/astral-sh/ty/issues/4419>.
 fn benchmark_typed_dict_get_large_literal_union(criterion: &mut Criterion) {
     const NUM_LITERAL_MEMBERS: usize = 1024;
 
@@ -1707,29 +1612,29 @@ fn benchmark_literal_union_aliases(criterion: &mut Criterion) {
     );
 }
 
-/// Benchmark for narrowing a large union type through multiple match statements.
-///
-/// This is extracted from egglog-python's `pretty.py`, where a ~30-class union type
-/// (`AllDecls`) is narrowed by exhaustive match statements.
-///
-/// Sample code structure:
-/// ```python
-/// from __future__ import annotations
-/// from dataclasses import dataclass
-///
-/// @dataclass
-/// class C0:
-///     value: int
-/// ...
-///
-/// AllDecls = C0 | C1 | ...
-///
-/// def process(decl: AllDecls) -> None:
-///     match decl:
-///         case C0(): pass
-///         ...
-///         case _: pass
-/// ```
+#[doc = " Benchmark for narrowing a large union type through multiple match statements."]
+#[doc = ""]
+#[doc = " This is extracted from egglog-python's `pretty.py`, where a ~30-class union type"]
+#[doc = " (`AllDecls`) is narrowed by exhaustive match statements."]
+#[doc = ""]
+#[doc = " Sample code structure:"]
+#[doc = " ```python"]
+#[doc = " from __future__ import annotations"]
+#[doc = " from dataclasses import dataclass"]
+#[doc = ""]
+#[doc = " @dataclass"]
+#[doc = " class C0:"]
+#[doc = "     value: int"]
+#[doc = " ..."]
+#[doc = ""]
+#[doc = " AllDecls = C0 | C1 | ..."]
+#[doc = ""]
+#[doc = " def process(decl: AllDecls) -> None:"]
+#[doc = "     match decl:"]
+#[doc = "         case C0(): pass"]
+#[doc = "         ..."]
+#[doc = "         case _: pass"]
+#[doc = " ```"]
 fn benchmark_large_union_narrowing(criterion: &mut Criterion) {
     const NUM_CLASSES: usize = 30;
     const NUM_MATCH_BRANCHES: usize = 29;
@@ -1784,10 +1689,6 @@ fn benchmark_large_union_narrowing(criterion: &mut Criterion) {
     benchmark_micro_case(criterion, "ty_micro[large_union_narrowing]", &code);
 }
 
-/// Regression benchmark for <https://github.com/astral-sh/ty/issues/4815>.
-///
-/// The three OR patterns stay fixed as the subject union grows. Using `typing.Union` avoids
-/// the separate cost of inferring a long chain of `|` expressions.
 fn benchmark_class_or_pattern_captures(criterion: &mut Criterion) {
     for num_classes in [45, 90] {
         let mut code = "
@@ -1829,26 +1730,26 @@ fn benchmark_class_or_pattern_captures(criterion: &mut Criterion) {
     }
 }
 
-/// Benchmark for narrowing through a long `isinstance` elif chain.
-///
-/// This pattern is common in visitor-style dispatch code (e.g. koda-validate's
-/// `generate_schema_validator`) where a base class parameter is narrowed through
-/// many sequential `isinstance` checks.
-///
-/// Sample code structure:
-/// ```python
-/// class Base: ...
-/// class C0(Base): ...
-/// class C1(Base): ...
-/// ...
-///
-/// def f(obj: Base) -> None:
-///     if isinstance(obj, C0):
-///         pass
-///     elif isinstance(obj, C1):
-///         pass
-///     ...
-/// ```
+#[doc = " Benchmark for narrowing through a long `isinstance` elif chain."]
+#[doc = ""]
+#[doc = " This pattern is common in visitor-style dispatch code (e.g. koda-validate's"]
+#[doc = " `generate_schema_validator`) where a base class parameter is narrowed through"]
+#[doc = " many sequential `isinstance` checks."]
+#[doc = ""]
+#[doc = " Sample code structure:"]
+#[doc = " ```python"]
+#[doc = " class Base: ..."]
+#[doc = " class C0(Base): ..."]
+#[doc = " class C1(Base): ..."]
+#[doc = " ..."]
+#[doc = ""]
+#[doc = " def f(obj: Base) -> None:"]
+#[doc = "     if isinstance(obj, C0):"]
+#[doc = "         pass"]
+#[doc = "     elif isinstance(obj, C1):"]
+#[doc = "         pass"]
+#[doc = "     ..."]
+#[doc = " ```"]
 fn benchmark_large_isinstance_narrowing(criterion: &mut Criterion) {
     const NUM_CLASSES: usize = 50;
 
@@ -2064,24 +1965,24 @@ fn literal_or_pattern_reachability_code() -> String {
     code
 }
 
-/// Benchmarks `match` fallthrough over a finite `Literal` subject.
-///
-/// This generates a large version of this Python shape:
-/// ```python
-/// def check(value: Value) -> None:
-///     match value:
-///         case "f00":
-///             pass
-///         case "v01":
-///             return
-///         case "f08":
-///             pass
-///
-///     repr(value)
-/// ```
-///
-/// Some cases return and some continue after the `match`. This measures how long it takes to infer
-/// the type of `value` after many literal match cases when the subject has a finite literal type.
+#[doc = " Benchmarks `match` fallthrough over a finite `Literal` subject."]
+#[doc = ""]
+#[doc = " This generates a large version of this Python shape:"]
+#[doc = " ```python"]
+#[doc = " def check(value: Value) -> None:"]
+#[doc = "     match value:"]
+#[doc = "         case \"f00\":"]
+#[doc = "             pass"]
+#[doc = "         case \"v01\":"]
+#[doc = "             return"]
+#[doc = "         case \"f08\":"]
+#[doc = "             pass"]
+#[doc = ""]
+#[doc = "     repr(value)"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Some cases return and some continue after the `match`. This measures how long it takes to infer"]
+#[doc = " the type of `value` after many literal match cases when the subject has a finite literal type."]
 fn benchmark_literal_match_fallthrough(criterion: &mut Criterion) {
     benchmark_micro_case(
         criterion,
@@ -2090,28 +1991,28 @@ fn benchmark_literal_match_fallthrough(criterion: &mut Criterion) {
     );
 }
 
-/// Benchmarks guarded `match` fallthrough over a gradual literal subject.
-///
-/// This generates a large version of this Python shape:
-/// ```python
-/// def keep_value(value: object) -> TypeGuard[Value]:
-///     return True
-///
-/// def check(value: Value | Any) -> None:
-///     match value:
-///         case "f00" if keep_value(value):
-///             pass
-///         case "v01":
-///             return
-///         case "f08":
-///             pass
-///
-///     repr(value)
-/// ```
-///
-/// This is the same match shape, but the subject can also be `Any` and the first continuing case
-/// uses a `TypeGuard`. It measures how that guard affects the type of `value` after many match
-/// cases.
+#[doc = " Benchmarks guarded `match` fallthrough over a gradual literal subject."]
+#[doc = ""]
+#[doc = " This generates a large version of this Python shape:"]
+#[doc = " ```python"]
+#[doc = " def keep_value(value: object) -> TypeGuard[Value]:"]
+#[doc = "     return True"]
+#[doc = ""]
+#[doc = " def check(value: Value | Any) -> None:"]
+#[doc = "     match value:"]
+#[doc = "         case \"f00\" if keep_value(value):"]
+#[doc = "             pass"]
+#[doc = "         case \"v01\":"]
+#[doc = "             return"]
+#[doc = "         case \"f08\":"]
+#[doc = "             pass"]
+#[doc = ""]
+#[doc = "     repr(value)"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " This is the same match shape, but the subject can also be `Any` and the first continuing case"]
+#[doc = " uses a `TypeGuard`. It measures how that guard affects the type of `value` after many match"]
+#[doc = " cases."]
 fn benchmark_literal_match_fallthrough_guarded_any(criterion: &mut Criterion) {
     benchmark_micro_case(
         criterion,
@@ -2120,24 +2021,24 @@ fn benchmark_literal_match_fallthrough_guarded_any(criterion: &mut Criterion) {
     );
 }
 
-/// Benchmarks guarded fallthrough through many equality checks.
-///
-/// This generates a large version of this Python shape:
-/// ```python
-/// def check(value: Value | Any) -> None:
-///     if value == "f00" and keep_value(value):
-///         pass
-///     elif value == "v01":
-///         return
-///     elif value == "f08":
-///         pass
-///
-///     repr(value)
-/// ```
-///
-/// This is the guarded gradual case written with `if`/`elif` equality checks instead of `match`.
-/// Some branches return and some continue after the conditional, so the benchmark measures the
-/// type of `value` after many comparisons.
+#[doc = " Benchmarks guarded fallthrough through many equality checks."]
+#[doc = ""]
+#[doc = " This generates a large version of this Python shape:"]
+#[doc = " ```python"]
+#[doc = " def check(value: Value | Any) -> None:"]
+#[doc = "     if value == \"f00\" and keep_value(value):"]
+#[doc = "         pass"]
+#[doc = "     elif value == \"v01\":"]
+#[doc = "         return"]
+#[doc = "     elif value == \"f08\":"]
+#[doc = "         pass"]
+#[doc = ""]
+#[doc = "     repr(value)"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " This is the guarded gradual case written with `if`/`elif` equality checks instead of `match`."]
+#[doc = " Some branches return and some continue after the conditional, so the benchmark measures the"]
+#[doc = " type of `value` after many comparisons."]
 fn benchmark_literal_equality_fallthrough_guarded_any(criterion: &mut Criterion) {
     benchmark_micro_case(
         criterion,
@@ -2146,10 +2047,6 @@ fn benchmark_literal_equality_fallthrough_guarded_any(criterion: &mut Criterion)
     );
 }
 
-/// Regression benchmark for <https://github.com/astral-sh/ty/issues/4514>.
-///
-/// Each failed comparison against a union of enum members introduces two disjoint exclusions.
-/// Without simplifying their union, successive comparisons double the number of alternatives.
 fn benchmark_enum_union_equality(criterion: &mut Criterion) {
     let code = "
         from enum import Enum
@@ -2209,8 +2106,6 @@ fn benchmark_enum_union_equality(criterion: &mut Criterion) {
     benchmark_micro_case(criterion, "ty_micro[enum_union_equality]", code);
 }
 
-/// Each condition introduces alternatives with several disjoint exclusions, which must be
-/// simplified before the next condition to avoid multiplying the number of alternatives.
 fn benchmark_disjoint_membership_exclusions(criterion: &mut Criterion) {
     let code = "
         def check(value) -> None:
@@ -2262,10 +2157,6 @@ fn benchmark_disjoint_membership_exclusions(criterion: &mut Criterion) {
     benchmark_micro_case(criterion, "ty_micro[disjoint_membership_exclusions]", code);
 }
 
-/// Regression benchmark for <https://github.com/astral-sh/ty/issues/4256>.
-///
-/// Excluding rejected gradual string literals must not expand the complement of each intersection
-/// into exponentially many equivalent alternatives.
 fn benchmark_gradual_literal_union_equality(criterion: &mut Criterion) {
     let mut code = "
         from typing import Any, Literal
@@ -2296,9 +2187,6 @@ fn benchmark_gradual_literal_union_equality(criterion: &mut Criterion) {
     benchmark_micro_case(criterion, "ty_micro[gradual_literal_union_equality]", &code);
 }
 
-/// Regression benchmark for <https://github.com/astral-sh/ty/issues/4867>.
-///
-/// Excluding a union of intersections during equality narrowing can expand exponentially.
 fn benchmark_gradual_intersection_union_equality(criterion: &mut Criterion) {
     let elements = (1..=20)
         .map(|index| format!("Both[Literal[{index}]]"))
@@ -2326,10 +2214,6 @@ fn benchmark_gradual_intersection_union_equality(criterion: &mut Criterion) {
     );
 }
 
-/// Regression benchmark for <https://github.com/astral-sh/ty/issues/4541>.
-///
-/// Negating a compound gradual intersection can repeatedly introduce equivalent alternatives.
-/// Keeping the expression inline forces immediate evaluation of the negation.
 fn benchmark_gradual_intersection_negation(criterion: &mut Criterion) {
     let code = "
         from typing import Any, Callable
@@ -2350,12 +2234,6 @@ fn benchmark_gradual_intersection_negation(criterion: &mut Criterion) {
     benchmark_micro_case(criterion, "ty_micro[gradual_intersection_negation]", code);
 }
 
-/// Regression benchmark for <https://github.com/astral-sh/ty/issues/3880>.
-///
-/// Reachability analysis for a large literal OR pattern on `Any` used to rebuild the remaining
-/// subject from all preceding alternatives. Assigning to an annotation-only local forces the case
-/// predicate to be evaluated while resolving the live declaration, exposing the exponential
-/// growth.
 fn benchmark_literal_or_pattern_reachability(criterion: &mut Criterion) {
     let code = literal_or_pattern_reachability_code();
     benchmark_micro_case(
@@ -2365,9 +2243,6 @@ fn benchmark_literal_or_pattern_reachability(criterion: &mut Criterion) {
     );
 }
 
-/// Regression benchmark for <https://github.com/astral-sh/ty/issues/4893>.
-///
-/// Checking for an implicit return requires proving that the two OR patterns cover every member.
 fn benchmark_enum_or_pattern_exhaustiveness(criterion: &mut Criterion) {
     for num_members in [100, 200, 400] {
         let mut code = "from enum import StrEnum\n\nclass Status(StrEnum):\n".to_string();
@@ -2394,12 +2269,6 @@ fn benchmark_enum_or_pattern_exhaustiveness(criterion: &mut Criterion) {
     }
 }
 
-/// Regression benchmark for <https://github.com/astral-sh/ty/issues/4676>.
-///
-/// Each case matches a pair of class patterns and captures their attributes. Preserving correlations
-/// across the cases can produce many tuple alternatives with wide element unions.
-/// Generic variants also require relating specializations when narrowing the captured attributes.
-/// Eight and ten cases expose the steep growth while keeping instrumented runs short.
 fn benchmark_tuple_class_pattern_captures(criterion: &mut Criterion) {
     for (name, num_cases, generic) in [
         ("ty_micro[tuple_class_pattern_captures_8]", 8, false),
@@ -2466,7 +2335,6 @@ fn benchmark_tuple_class_pattern_captures(criterion: &mut Criterion) {
     }
 }
 
-/// Regression benchmark for <https://github.com/astral-sh/ty/issues/4596>.
 fn benchmark_nested_class_pattern_capture(criterion: &mut Criterion) {
     let code = "
         from __future__ import annotations
@@ -2511,7 +2379,6 @@ fn benchmark_nested_class_pattern_capture(criterion: &mut Criterion) {
     benchmark_micro_case(criterion, "ty_micro[nested_class_pattern_capture]", code);
 }
 
-/// Regression benchmark for exhaustiveness checks on recursive class patterns.
 fn benchmark_nested_class_pattern_exhaustiveness(criterion: &mut Criterion) {
     let code = "
         from __future__ import annotations
@@ -2543,7 +2410,6 @@ fn benchmark_nested_class_pattern_exhaustiveness(criterion: &mut Criterion) {
     );
 }
 
-/// Regression benchmark for exhaustiveness checks on recursive mapping patterns.
 fn benchmark_nested_mapping_pattern_exhaustiveness(criterion: &mut Criterion) {
     let code = "
         from __future__ import annotations
@@ -2581,12 +2447,6 @@ fn benchmark_nested_mapping_pattern_exhaustiveness(criterion: &mut Criterion) {
     );
 }
 
-/// Regression benchmark for <https://github.com/astral-sh/ty/issues/3120>.
-///
-/// Sequential (`TypeIs`) narrowing on a large `Literal` union, combined with
-/// `match`/`assert_never` on another `Literal` union, caused a combinatorial
-/// explosion when the `PredicateNode::IsNonTerminalCall` optimization was
-/// removed.
 fn benchmark_typeis_narrowing(criterion: &mut Criterion) {
     benchmark_micro_case(
         criterion,
@@ -2595,12 +2455,6 @@ fn benchmark_typeis_narrowing(criterion: &mut Criterion) {
     );
 }
 
-/// Regression benchmark for <https://github.com/astral-sh/ty/issues/3986>.
-///
-/// Non-terminal-call predicates must gate later narrowing. Keeping these scope-wide constraints in
-/// an append-only tree avoids eagerly rewriting every live place state after each call. Exercise
-/// unnarrowed, already-narrowed, and fixed-reachability bindings because each takes a different
-/// path through reachability and narrowing evaluation.
 fn benchmark_repeated_statement_calls(criterion: &mut Criterion) {
     let cases = [
         (
@@ -2695,12 +2549,6 @@ fn benchmark_repeated_statement_calls(criterion: &mut Criterion) {
     }
 }
 
-/// Exercises repeated control-flow gates with and without interleaved statement-call predicates.
-///
-/// Each suppressing context manager merges the old binding with a reassigned binding. Repeating
-/// this pattern can accumulate unnecessary narrowing gates and repeatedly evaluate the same
-/// reachability suffixes, while interleaved calls can make simple checkpoint selection miss every
-/// suppression predicate.
 fn benchmark_repeated_suppressing_context_managers(criterion: &mut Criterion) {
     let cases = [
         (
@@ -2746,11 +2594,6 @@ fn benchmark_repeated_suppressing_context_managers(criterion: &mut Criterion) {
     }
 }
 
-/// Exercises overlapping narrowing histories for repeated conditional assignments.
-///
-/// Every `isinstance` check narrows the same place, while each conditional assignment preserves
-/// the earlier binding on another path. Suppressing context managers add additional path gates to
-/// the same narrowing histories.
 fn benchmark_repeated_narrowed_assignments(criterion: &mut Criterion) {
     let cases = [
         (

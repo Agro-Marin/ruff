@@ -10,7 +10,6 @@ use ruff_python_ast as ast;
 use ruff_python_semantic::SemanticModel;
 use ruff_python_semantic::analyze::typing;
 
-/// Returns `true` if the function is a FastAPI route.
 pub(crate) fn is_fastapi_route(
     function_def: &ast::StmtFunctionDef,
     semantic: &SemanticModel,
@@ -21,7 +20,6 @@ pub(crate) fn is_fastapi_route(
         .any(|decorator| is_fastapi_route_decorator(decorator, semantic).is_some())
 }
 
-/// Returns `true` if the decorator is indicative of a FastAPI route.
 pub(crate) fn is_fastapi_route_decorator<'a>(
     decorator: &'a ast::Decorator,
     semantic: &'a SemanticModel,

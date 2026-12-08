@@ -14,37 +14,37 @@ use crate::comments::shebang::ShebangDirective;
 use crate::fs;
 use crate::package::PackageRoot;
 
-/// ## What it does
-/// Checks for packages that are missing an `__init__.py` file.
-///
-/// ## Why is this bad?
-/// Python packages are directories that contain a file named `__init__.py`.
-/// The existence of this file indicates that the directory is a Python
-/// package, and so it can be imported the same way a module can be
-/// imported.
-///
-/// Directories that lack an `__init__.py` file can still be imported, but
-/// they're indicative of a special kind of package, known as a "namespace
-/// package" (see: [PEP 420](https://peps.python.org/pep-0420/)).
-/// Namespace packages are less widely used, so a package that lacks an
-/// `__init__.py` file is typically meant to be a regular package, and
-/// the absence of the `__init__.py` file is probably an oversight.
-///
-/// ## Preview
-///
-/// In preview, the rule also checks for packages without `__init__.py` files between two regular
-/// packages, such as `bar` in the project structure below.
-///
-/// ```text
-/// foo/
-/// ├── __init__.py
-/// └── bar/
-///     └── baz/
-///         └── __init__.py
-/// ```
-///
-/// ## Options
-/// - `namespace-packages`
+#[doc = r#"## What it does
+Checks for packages that are missing an `__init__.py` file.
+
+## Why is this bad?
+Python packages are directories that contain a file named `__init__.py`.
+The existence of this file indicates that the directory is a Python
+package, and so it can be imported the same way a module can be
+imported.
+
+Directories that lack an `__init__.py` file can still be imported, but
+they're indicative of a special kind of package, known as a "namespace
+package" (see: [PEP 420](https://peps.python.org/pep-0420/)).
+Namespace packages are less widely used, so a package that lacks an
+`__init__.py` file is typically meant to be a regular package, and
+the absence of the `__init__.py` file is probably an oversight.
+
+## Preview
+
+In preview, the rule also checks for packages without `__init__.py` files between two regular
+packages, such as `bar` in the project structure below.
+
+```text
+foo/
+├── __init__.py
+└── bar/
+    └── baz/
+        └── __init__.py
+```
+
+## Options
+- `namespace-packages`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.225", category = Category::Pedantic)]
 pub(crate) struct ImplicitNamespacePackage {
@@ -71,7 +71,6 @@ impl Violation for ImplicitNamespacePackage {
     }
 }
 
-/// INP001
 #[expect(clippy::too_many_arguments)]
 pub(crate) fn implicit_namespace_package(
     path: &Path,

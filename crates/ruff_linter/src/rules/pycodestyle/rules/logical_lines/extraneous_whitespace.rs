@@ -10,27 +10,27 @@ use crate::codes::Category;
 
 use super::{LogicalLine, Whitespace};
 
-/// ## What it does
-/// Checks for the use of extraneous whitespace after "(", "[" or "{".
-///
-/// ## Why is this bad?
-/// [PEP 8] recommends the omission of whitespace in the following cases:
-/// - "Immediately inside parentheses, brackets or braces."
-/// - "Immediately before a comma, semicolon, or colon."
-///
-/// ## Example
-/// ```python
-/// spam( ham[1], {eggs: 2})
-/// spam(ham[ 1], {eggs: 2})
-/// spam(ham[1], { eggs: 2})
-/// ```
-///
-/// Use instead:
-/// ```python
-/// spam(ham[1], {eggs: 2})
-/// ```
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#pet-peeves
+#[doc = r#"## What it does
+Checks for the use of extraneous whitespace after "(", "[" or "{".
+
+## Why is this bad?
+[PEP 8] recommends the omission of whitespace in the following cases:
+- "Immediately inside parentheses, brackets or braces."
+- "Immediately before a comma, semicolon, or colon."
+
+## Example
+```python
+spam( ham[1], {eggs: 2})
+spam(ham[ 1], {eggs: 2})
+spam(ham[1], { eggs: 2})
+```
+
+Use instead:
+```python
+spam(ham[1], {eggs: 2})
+```
+
+[PEP 8]: https://peps.python.org/pep-0008/#pet-peeves"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.0.269", category = Category::Formatting)]
 pub(crate) struct WhitespaceAfterOpenBracket {
@@ -50,27 +50,27 @@ impl AlwaysFixableViolation for WhitespaceAfterOpenBracket {
     }
 }
 
-/// ## What it does
-/// Checks for the use of extraneous whitespace before ")", "]" or "}".
-///
-/// ## Why is this bad?
-/// [PEP 8] recommends the omission of whitespace in the following cases:
-/// - "Immediately inside parentheses, brackets or braces."
-/// - "Immediately before a comma, semicolon, or colon."
-///
-/// ## Example
-/// ```python
-/// spam(ham[1], {eggs: 2} )
-/// spam(ham[1 ], {eggs: 2})
-/// spam(ham[1], {eggs: 2 })
-/// ```
-///
-/// Use instead:
-/// ```python
-/// spam(ham[1], {eggs: 2})
-/// ```
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#pet-peeves
+#[doc = r#"## What it does
+Checks for the use of extraneous whitespace before ")", "]" or "}".
+
+## Why is this bad?
+[PEP 8] recommends the omission of whitespace in the following cases:
+- "Immediately inside parentheses, brackets or braces."
+- "Immediately before a comma, semicolon, or colon."
+
+## Example
+```python
+spam(ham[1], {eggs: 2} )
+spam(ham[1 ], {eggs: 2})
+spam(ham[1], {eggs: 2 })
+```
+
+Use instead:
+```python
+spam(ham[1], {eggs: 2})
+```
+
+[PEP 8]: https://peps.python.org/pep-0008/#pet-peeves"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.0.269", category = Category::Formatting)]
 pub(crate) struct WhitespaceBeforeCloseBracket {
@@ -90,25 +90,25 @@ impl AlwaysFixableViolation for WhitespaceBeforeCloseBracket {
     }
 }
 
-/// ## What it does
-/// Checks for the use of extraneous whitespace before ",", ";" or ":".
-///
-/// ## Why is this bad?
-/// [PEP 8] recommends the omission of whitespace in the following cases:
-/// - "Immediately inside parentheses, brackets or braces."
-/// - "Immediately before a comma, semicolon, or colon."
-///
-/// ## Example
-/// ```python
-/// if x == 4: print(x, y); x, y = y , x
-/// ```
-///
-/// Use instead:
-/// ```python
-/// if x == 4: print(x, y); x, y = y, x
-/// ```
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#pet-peeves
+#[doc = r#"## What it does
+Checks for the use of extraneous whitespace before ",", ";" or ":".
+
+## Why is this bad?
+[PEP 8] recommends the omission of whitespace in the following cases:
+- "Immediately inside parentheses, brackets or braces."
+- "Immediately before a comma, semicolon, or colon."
+
+## Example
+```python
+if x == 4: print(x, y); x, y = y , x
+```
+
+Use instead:
+```python
+if x == 4: print(x, y); x, y = y, x
+```
+
+[PEP 8]: https://peps.python.org/pep-0008/#pet-peeves"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.0.269", category = Category::Formatting)]
 pub(crate) struct WhitespaceBeforePunctuation {
@@ -128,7 +128,6 @@ impl AlwaysFixableViolation for WhitespaceBeforePunctuation {
     }
 }
 
-/// E201, E202, E203
 pub(crate) fn extraneous_whitespace(line: &LogicalLine, context: &LintContext) {
     let mut interpolated_strings = 0u32;
     let mut brackets = vec![];

@@ -14,12 +14,6 @@ use crate::session::DocumentSnapshot;
 use crate::session::client::Client;
 use crate::system::file_to_uri;
 
-/// Handles `textDocument/prepareCallHierarchy`.
-///
-/// The initial step of an LSP call-hierarchy session: given a cursor position,
-/// identify the function/method/class at that position and return one or more
-/// `CallHierarchyItem`s. The client then sends those items back via
-/// `callHierarchy/incomingCalls` / `callHierarchy/outgoingCalls`.
 pub(crate) struct PrepareCallHierarchyRequestHandler;
 
 impl RequestHandler for PrepareCallHierarchyRequestHandler {

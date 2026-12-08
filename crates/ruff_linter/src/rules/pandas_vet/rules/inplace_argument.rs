@@ -11,35 +11,35 @@ use crate::fix::edits::{Parentheses, remove_argument};
 use crate::{Edit, Fix, FixAvailability, Violation};
 use ruff_python_semantic::Modules;
 
-/// ## What it does
-/// Checks for `inplace=True` usages in `pandas` function and method
-/// calls.
-///
-/// ## Why is this bad?
-/// Using `inplace=True` encourages mutation rather than immutable data,
-/// which is harder to reason about and may cause bugs. It also removes the
-/// ability to use the method chaining style for `pandas` operations.
-///
-/// Further, in many cases, `inplace=True` does not provide a performance
-/// benefit, as `pandas` will often copy `DataFrames` in the background.
-///
-/// ## Example
-/// ```python
-/// import pandas as pd
-///
-/// students = pd.read_csv("students.csv")
-/// students.sort_values("name", inplace=True)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import pandas as pd
-///
-/// students = pd.read_csv("students.csv").sort_values("name")
-/// ```
-///
-/// ## References
-/// - [_Why You Should Probably Never Use pandas `inplace=True`_](https://towardsdatascience.com/why-you-should-probably-never-use-pandas-inplace-true-9f9f211849e4)
+#[doc = r#"## What it does
+Checks for `inplace=True` usages in `pandas` function and method
+calls.
+
+## Why is this bad?
+Using `inplace=True` encourages mutation rather than immutable data,
+which is harder to reason about and may cause bugs. It also removes the
+ability to use the method chaining style for `pandas` operations.
+
+Further, in many cases, `inplace=True` does not provide a performance
+benefit, as `pandas` will often copy `DataFrames` in the background.
+
+## Example
+```python
+import pandas as pd
+
+students = pd.read_csv("students.csv")
+students.sort_values("name", inplace=True)
+```
+
+Use instead:
+```python
+import pandas as pd
+
+students = pd.read_csv("students.csv").sort_values("name")
+```
+
+## References
+- [_Why You Should Probably Never Use pandas `inplace=True`_](https://towardsdatascience.com/why-you-should-probably-never-use-pandas-inplace-true-9f9f211849e4)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.188", category = Category::Pedantic)]
 pub(crate) struct PandasUseOfInplaceArgument;
@@ -57,7 +57,6 @@ impl Violation for PandasUseOfInplaceArgument {
     }
 }
 
-/// PD002
 pub(crate) fn inplace_argument(checker: &Checker, call: &ast::ExprCall) {
     if !checker.semantic().seen_module(Modules::PANDAS) {
         return;
@@ -103,8 +102,6 @@ pub(crate) fn inplace_argument(checker: &Checker, call: &ast::ExprCall) {
     }
 }
 
-/// Remove the `inplace` argument from a function call and replace it with an
-/// assignment.
 fn convert_inplace_argument_to_assignment(
     call: &ast::ExprCall,
     keyword: &Keyword,
@@ -132,10 +129,6 @@ fn convert_inplace_argument_to_assignment(
     Some(Fix::unsafe_edits(insert_assignment, [remove_argument]))
 }
 
-/// Returns `true` if the given method accepts an `inplace` argument when used on a Pandas
-/// `DataFrame`, `Series`, or `Index`.
-///
-/// See: <https://pandas.pydata.org/docs/reference/frame.html>
 fn accepts_inplace_argument(method: &str) -> bool {
     matches!(
         method,

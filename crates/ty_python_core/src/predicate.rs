@@ -1,12 +1,3 @@
-//! _Predicates_ are Python expressions whose runtime values can affect type inference.
-//!
-//! We currently use predicates in two places:
-//!
-//! - [_Narrowing constraints_][crate::narrowing_constraints] constrain the type of
-//!   a binding that is visible at a particular use.
-//! - [_Reachability constraints_][crate::reachability_constraints] determine the
-//!   static reachability of a binding, and the reachability of a statement or expression.
-
 use crate::Program;
 use ruff_db::PythonFile;
 use ruff_db::files::File;
@@ -26,10 +17,8 @@ use crate::symbol::ScopedSymbolId;
 pub struct ScopedPredicateId(u32);
 
 impl ScopedPredicateId {
-    /// A special ID that is used for an "always true" predicate.
     pub(crate) const ALWAYS_TRUE: ScopedPredicateId = ScopedPredicateId(0xffff_ffff);
 
-    /// A special ID that is used for an "always false" predicate.
     pub(crate) const ALWAYS_FALSE: ScopedPredicateId = ScopedPredicateId(0xffff_fffe);
 
     const SMALLEST_TERMINAL: ScopedPredicateId = Self::ALWAYS_FALSE;
@@ -62,9 +51,6 @@ pub(crate) struct PredicatesBuilder<'db> {
 }
 
 impl<'db> PredicatesBuilder<'db> {
-    /// Adds a predicate. Note that we do not deduplicate predicates. If you add a `Predicate`
-    /// more than once, you will get distinct `ScopedPredicateId`s for each one. (This lets you
-    /// model predicates that might evaluate to different values at different points of execution.)
     pub(crate) fn add_predicate(&mut self, predicate: Predicate<'db>) -> ScopedPredicateId {
         self.predicates.push(predicate)
     }
@@ -100,24 +86,18 @@ impl PredicateOrLiteral<'_> {
     }
 }
 
-/// A stable key for call-completion queries. Creating it while building predicates lets cached
-/// queries use its ID directly, without looking up its components in Salsa's intern table again.
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 pub struct CallableAndCallExpr<'db> {
     #[returns(copy)]
     pub callable: Expression<'db>,
     #[returns(copy)]
     pub call_expr: Expression<'db>,
-    /// Whether the call is wrapped in an `await` expression. If `true`, `call_expr` refers to the
-    /// `await` expression rather than the call itself. This is used to detect terminal `await`s of
-    /// async functions that return `Never`.
     #[returns(copy)]
     pub is_await: bool,
 }
 
 impl get_size2::GetSize for CallableAndCallExpr<'_> {}
 
-/// A call whose completion determines whether an expression statement can continue.
 #[derive(Debug)]
 pub struct StatementCall<'ast> {
     pub call: &'ast ast::ExprCall,
@@ -125,19 +105,6 @@ pub struct StatementCall<'ast> {
 }
 
 impl<'ast> StatementCall<'ast> {
-    /// Extracts a direct or awaited call for checking whether an expression statement can return.
-    ///
-    /// Callers pass the value of an expression statement, such as `sys.exit()` or `await stop()`.
-    /// The semantic-index builder uses the returned call to record a reachability constraint:
-    /// if the call returns `Never`, subsequent statements are unreachable. The
-    /// `redundant-condition-strict` rule uses the same extraction when recognizing defensive exits.
-    ///
-    /// The `is_await` flag matters for async functions returning `Never`: calling one creates a
-    /// coroutine, while awaiting it prevents execution from continuing.
-    ///
-    /// Calls inside larger expressions, such as `1 + sys.exit()`, are deliberately excluded.
-    /// Tracking their termination would require many more reachability constraints and degrade
-    /// analysis performance.
     pub fn from_expression(expression: &'ast ast::Expr) -> Option<Self> {
         match expression {
             ast::Expr::Call(call) => Some(Self {
@@ -157,81 +124,39 @@ impl<'ast> StatementCall<'ast> {
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 pub enum PredicateNode<'db> {
-    /// The truthiness of an expression in its evaluation context.
     Expression(Expression<'db>),
-    /// Whether a context manager's exit return type allows an exception to be suppressed.
-    ///
-    /// Resolved during type inference because the context manager's type is unavailable during
-    /// semantic indexing.
     ContextManagerSuppresses {
         expression: Expression<'db>,
         is_async: bool,
     },
-    /// Whether semantic evaluation rules out every normal entry into a `finally` suite.
-    ///
-    /// The continuation is captured before constructing this predicate, so its constraint cannot
-    /// depend on the predicate itself. Deferring evaluation preserves terminal cleanup paths when
-    /// a context manager's suppression behavior is unavailable during semantic indexing.
     FinallyNormalPathImpossible {
         scope: ScopeId<'db>,
         continuation: ScopedReachabilityConstraintId,
     },
-    /// These predicates are recorded for statements with call expressions. As part of
-    /// reachability constraints, they are used to determine whether control flow can
-    /// continue past this statement or not.
-    ///
-    /// The predicate evaluates to
-    /// [`crate::Truthiness::AlwaysTrue`] in the common case where a call
-    /// is inferred as returning an inhabited type: in these situations, we will
-    /// infer control flow as flowing through the call expression without
-    /// terminating. If it can be statically guaranteed that a call always
-    /// returns `Never`/`NoReturn`, however, the predicate evaluates to
-    /// [`crate::Truthiness::AlwaysFalse`], signaling that control flow
-    /// ends as a result of the call: these call expressions are terminal.
-    ///
-    /// These predicates never evaluate to
-    /// [`crate::Truthiness::Ambiguous`], even if the return type of the
-    /// call is `Unknown`/`Any`, because that would result in too many false
-    /// positives.
     IsNonTerminalCall(CallableAndCallExpr<'db>),
-    /// Whether an iterable is statically known to yield at least one item.
-    ///
-    /// Currently, this predicate is only emitted for direct `range(...)` calls. It is resolved
-    /// semantically during type checking, so calls to a shadowed `range` remain ambiguous.
     IsNonEmptyIterable(Expression<'db>),
     Pattern(PatternPredicate<'db>),
-    /// Whether control flow takes one branch of an OR pattern instead of its remaining
-    /// alternatives. The selected branch is unknown, but recording a predicate and its negation
-    /// preserves the fact that exactly one branch is taken.
     OrPatternAlternative(ScopeId<'db>),
     SubjectElementPattern(SubjectElementPatternPredicate<'db>),
     StarImportPlaceholder(StarImportPlaceholderPredicate<'db>),
 }
 
-/// A pattern predicate applied to one expression in a sequence-display subject.
-///
-/// The full pattern determines the predicate's truth value, while `target` selects the subject
-/// occurrence whose aligned pattern constraint should be applied to a binding.
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 pub struct SubjectElementPatternPredicate<'db> {
     pub pattern: PatternPredicate<'db>,
     pub target: ExpressionNodeKey,
 }
 
-/// Structural details for sequence patterns that affect narrowing and reachability.
 #[derive(Debug, Clone, Hash, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub struct SequencePatternPredicateKind<'db> {
     pub patterns: Box<[PatternPredicateKind<'db>]>,
 }
 
 impl<'db> SequencePatternPredicateKind<'db> {
-    /// Return `true` for `case [*rest]`, the only sequence pattern with no
-    /// length or element constraints.
     pub fn is_irrefutable(&self) -> bool {
         matches!(self.patterns.as_ref(), [PatternPredicateKind::Star(_)])
     }
 
-    /// Return the patterns before and after the starred element.
     pub fn split_around_star(
         &self,
     ) -> Option<(&[PatternPredicateKind<'db>], &[PatternPredicateKind<'db>])> {
@@ -244,7 +169,6 @@ impl<'db> SequencePatternPredicateKind<'db> {
     }
 }
 
-/// Structural details for a class pattern.
 #[derive(Debug, Clone, Hash, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub struct ClassPatternPredicateKind<'db> {
     pub class: Expression<'db>,
@@ -264,7 +188,6 @@ pub struct ClassPatternKeywordPredicateKind<'db> {
     pub pattern: PatternPredicateKind<'db>,
 }
 
-/// Structural details for a mapping pattern.
 #[derive(Debug, Clone, Hash, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub struct MappingPatternPredicateKind<'db> {
     pub entries: Box<[MappingPatternEntryPredicateKind<'db>]>,
@@ -283,8 +206,6 @@ pub struct MappingPatternEntryPredicateKind<'db> {
     pub pattern: PatternPredicateKind<'db>,
 }
 
-/// Pattern structure used for type narrowing, static reachability, and inferring the types of
-/// names bound by a successful match.
 #[derive(Debug, Clone, Hash, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub enum PatternPredicateKind<'db> {
     Singleton(Singleton),
@@ -314,7 +235,6 @@ pub struct PatternPredicate<'db> {
     #[returns(copy)]
     pub guard: Option<Expression<'db>>,
 
-    /// A reference to the pattern of the previous match case
     #[returns(as_deref)]
     pub previous_predicate: Option<Box<PatternPredicate<'db>>>,
 }
@@ -339,60 +259,51 @@ impl<'db> PatternPredicate<'db> {
     }
 }
 
-/// A "placeholder predicate" that is used to model the fact that the boundness of a (possible)
-/// definition or declaration caused by a `*` import cannot be fully determined until type-
-/// inference time. This is essentially the same as a standard reachability constraint, so we reuse
-/// the [`Predicate`] infrastructure to model it.
-///
-/// To illustrate, say we have a module `exporter.py` like so:
-///
-/// ```py
-/// if <condition>:
-///     class A: ...
-/// ```
-///
-/// and we have a module `importer.py` like so:
-///
-/// ```py
-/// A = 1
-///
-/// from exporter import *
-/// ```
-///
-/// Since we cannot know whether or not <condition> is true at semantic-index time, we record
-/// a definition for `A` in `importer.py` as a result of the `from exporter import *` statement,
-/// but place a predicate on it to record the fact that we don't yet know whether this definition
-/// will be visible from all control-flow paths or not. Essentially, we model `importer.py` as
-/// something similar to this:
-///
-/// ```py
-/// A = 1
-///
-/// if <star_import_placeholder_predicate>:
-///     from a import A
-/// ```
-///
-/// At type-check time, the placeholder predicate for the `A` definition is evaluated by attempting
-/// to resolve the `A` symbol in `exporter.py`'s global namespace:
-/// - If it resolves to a definitely bound symbol, then the predicate resolves to [`Truthiness::AlwaysTrue`]
-/// - If it resolves to an unbound symbol, then the predicate resolves to [`Truthiness::AlwaysFalse`]
-/// - If it resolves to a possibly bound symbol, then the predicate resolves to [`Truthiness::Ambiguous`]
-///
-/// [Truthiness]: [crate::types::Truthiness]
+#[doc = " A \"placeholder predicate\" that is used to model the fact that the boundness of a (possible)"]
+#[doc = " definition or declaration caused by a `*` import cannot be fully determined until type-"]
+#[doc = " inference time. This is essentially the same as a standard reachability constraint, so we reuse"]
+#[doc = " the [`Predicate`] infrastructure to model it."]
+#[doc = ""]
+#[doc = " To illustrate, say we have a module `exporter.py` like so:"]
+#[doc = ""]
+#[doc = " ```py"]
+#[doc = " if <condition>:"]
+#[doc = "     class A: ..."]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " and we have a module `importer.py` like so:"]
+#[doc = ""]
+#[doc = " ```py"]
+#[doc = " A = 1"]
+#[doc = ""]
+#[doc = " from exporter import *"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Since we cannot know whether or not <condition> is true at semantic-index time, we record"]
+#[doc = " a definition for `A` in `importer.py` as a result of the `from exporter import *` statement,"]
+#[doc = " but place a predicate on it to record the fact that we don't yet know whether this definition"]
+#[doc = " will be visible from all control-flow paths or not. Essentially, we model `importer.py` as"]
+#[doc = " something similar to this:"]
+#[doc = ""]
+#[doc = " ```py"]
+#[doc = " A = 1"]
+#[doc = ""]
+#[doc = " if <star_import_placeholder_predicate>:"]
+#[doc = "     from a import A"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " At type-check time, the placeholder predicate for the `A` definition is evaluated by attempting"]
+#[doc = " to resolve the `A` symbol in `exporter.py`'s global namespace:"]
+#[doc = " - If it resolves to a definitely bound symbol, then the predicate resolves to [`Truthiness::AlwaysTrue`]"]
+#[doc = " - If it resolves to an unbound symbol, then the predicate resolves to [`Truthiness::AlwaysFalse`]"]
+#[doc = " - If it resolves to a possibly bound symbol, then the predicate resolves to [`Truthiness::Ambiguous`]"]
+#[doc = ""]
+#[doc = " [Truthiness]: [crate::types::Truthiness]"]
 #[salsa::tracked(debug, heap_size=ruff_memory_usage::heap_size)]
 pub struct StarImportPlaceholderPredicate<'db> {
     #[returns(copy)]
     pub importing_file: ProgramFile<'db>,
 
-    /// Each symbol imported by a `*` import has a separate predicate associated with it:
-    /// this field identifies which symbol that is.
-    ///
-    /// Note that a [`ScopedPlaceId`] is only meaningful if you also know the scope
-    /// it is relative to. For this specific struct, however, there's no need to store a
-    /// separate field to hold the ID of the scope. `StarImportPredicate`s are only created
-    /// for valid `*`-import definitions, and valid `*`-import definitions can only ever
-    /// exist in the global scope; thus, we know that the `symbol_id` here will be relative
-    /// to the global scope of the importing file.
     #[returns(copy)]
     pub symbol_id: ScopedSymbolId,
 

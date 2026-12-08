@@ -29,22 +29,6 @@ impl<'ast> IntoFormat<PyFormatContext<'ast>> for Identifier {
     }
 }
 
-/// A formatter for a dot-delimited identifier, as seen in import statements:
-/// ```python
-/// import foo.bar
-/// from tqdm   . auto import tqdm
-/// ```
-///
-/// Dot-delimited identifiers can contain newlines via continuations (backslashes) after the
-/// dot-delimited segment, as in:
-/// ```python
-/// import foo\
-///    .bar
-/// ```
-///
-/// While identifiers can typically be formatted via verbatim source code slices, dot-delimited
-/// identifiers with newlines must be formatted via `text`. This struct implements both the fast
-/// and slow paths for such identifiers.
 #[derive(Debug)]
 pub(crate) struct DotDelimitedIdentifier<'a>(&'a Identifier);
 

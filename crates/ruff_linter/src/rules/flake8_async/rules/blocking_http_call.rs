@@ -8,36 +8,36 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks that async functions do not contain blocking HTTP calls.
-///
-/// ## Why is this bad?
-/// Blocking an async function via a blocking HTTP call will block the entire
-/// event loop, preventing it from executing other tasks while waiting for the
-/// HTTP response, negating the benefits of asynchronous programming.
-///
-/// Instead of making a blocking HTTP call, use an asynchronous HTTP client
-/// library such as `aiohttp` or `httpx`.
-///
-/// ## Example
-/// ```python
-/// import urllib
-///
-///
-/// async def fetch():
-///     urllib.request.urlopen("https://example.com/foo/bar").read()
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import aiohttp
-///
-///
-/// async def fetch():
-///     async with aiohttp.ClientSession() as session:
-///         async with session.get("https://example.com/foo/bar") as resp:
-///             ...
-/// ```
+#[doc = r#"## What it does
+Checks that async functions do not contain blocking HTTP calls.
+
+## Why is this bad?
+Blocking an async function via a blocking HTTP call will block the entire
+event loop, preventing it from executing other tasks while waiting for the
+HTTP response, negating the benefits of asynchronous programming.
+
+Instead of making a blocking HTTP call, use an asynchronous HTTP client
+library such as `aiohttp` or `httpx`.
+
+## Example
+```python
+import urllib
+
+
+async def fetch():
+    urllib.request.urlopen("https://example.com/foo/bar").read()
+```
+
+Use instead:
+```python
+import aiohttp
+
+
+async def fetch():
+    async with aiohttp.ClientSession() as session:
+        async with session.get("https://example.com/foo/bar") as resp:
+            ...
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.5.0", category = Category::Suspicious)]
 pub(crate) struct BlockingHttpCallInAsyncFunction;
@@ -70,7 +70,6 @@ fn is_blocking_http_call(qualified_name: &QualifiedName) -> bool {
     )
 }
 
-/// ASYNC210
 pub(crate) fn blocking_http_call(checker: &Checker, call: &ExprCall) {
     if checker.semantic().in_async_context() {
         if checker

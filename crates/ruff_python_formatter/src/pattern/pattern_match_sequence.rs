@@ -69,11 +69,8 @@ impl NeedsParentheses for PatternMatchSequence {
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub(crate) enum SequenceType {
-    /// A list literal, e.g., `[1, 2, 3]`.
     List,
-    /// A parenthesized tuple literal, e.g., `(1, 2, 3)`.
     Tuple,
-    /// A tuple literal without parentheses, e.g., `1, 2, 3`.
     TupleNoParens,
 }
 

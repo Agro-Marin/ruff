@@ -7,8 +7,6 @@ use ruff_text_size::Ranged;
 use crate::Locator;
 use crate::rules::isort::types::TrailingComma;
 
-/// Return `true` if a `Stmt::ImportFrom` statement ends with a magic
-/// trailing comma.
 pub(super) fn trailing_comma(stmt: &Stmt, tokens: &Tokens) -> TrailingComma {
     let mut count = 0u32;
     let mut trailing_comma = TrailingComma::Absent;
@@ -32,7 +30,6 @@ pub(super) fn trailing_comma(stmt: &Stmt, tokens: &Tokens) -> TrailingComma {
     trailing_comma
 }
 
-/// Return `true` if a [`Stmt`] is preceded by a "comment break"
 pub(super) fn has_comment_break(stmt: &Stmt, locator: &Locator) -> bool {
 
 

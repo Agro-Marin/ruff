@@ -8,65 +8,35 @@ pub use watcher::{EventHandler, Watcher, directory_watcher};
 mod project_watcher;
 mod watcher;
 
-/// Classification of a file system change event.
-///
-/// ## Renaming a path
-/// Renaming a path creates a [`ChangeEvent::Deleted`] event for the old path and/or a [`ChangeEvent::Created`] for the new location.
-/// Whether both events are created or just one of them depends from where to where the path was moved:
-///
-/// * Inside the watched directory: Both events are created.
-/// * From a watched directory to a non-watched directory: Only a [`ChangeEvent::Deleted`] event is created.
-/// * From a non-watched directory to a watched directory: Only a [`ChangeEvent::Created`] event is created.
-///
-/// ## Renaming a directory
-/// It's up to the file watcher implementation to aggregate the rename event for a directory to a single rename
-/// event instead of emitting an event for each file or subdirectory in that path.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ChangeEvent {
-    /// A new or existing file was opened in an editor.
-    ///
-    /// Refresh its metadata and add it to an existing project index if it is included.
-    /// The editor may open a file before its filesystem creation notification arrives.
     Opened(SystemPathBuf),
 
-    /// A new path was created
     Created {
         path: SystemPathBuf,
         kind: CreatedKind,
     },
 
-    /// The content or metadata of a path was changed.
     Changed {
         path: SystemPathBuf,
         kind: ChangedKind,
     },
 
-    /// A path was deleted.
     Deleted {
         path: SystemPathBuf,
         kind: DeletedKind,
     },
 
-    /// A new virtual path was created.
     CreatedVirtual(SystemVirtualPathBuf),
 
-    /// The content of a virtual path was changed.
     ChangedVirtual(SystemVirtualPathBuf),
 
-    /// A virtual path was deleted.
     DeletedVirtual(SystemVirtualPathBuf),
 
-    /// The file watcher failed to observe some changes and now is out of sync with the file system.
-    ///
-    /// This can happen if many files are changed at once. The consumer should rescan all files to catch up
-    /// with the file system.
     Rescan,
 }
 
 impl ChangeEvent {
-    /// Creates a new [`Changed`] event for the file content at the given path.
-    ///
-    /// [`Changed`]: ChangeEvent::Changed
     pub fn file_content_changed(path: SystemPathBuf) -> ChangeEvent {
         ChangeEvent::Changed {
             path,
@@ -74,12 +44,6 @@ impl ChangeEvent {
         }
     }
 
-    /// Refines ambiguous deletions using the project's cached file state.
-    ///
-    /// Created and modified paths can be classified from the filesystem, but deleted paths
-    /// no longer exist. If the cache records an existing file, classify its deletion as `File`.
-    /// Otherwise, keep `Any`: the path could have been an uncached file or a directory.
-    /// Resolve every event in a batch before updating any cached file state.
     pub(crate) fn resolve(&self, db: &dyn Db) -> Cow<'_, Self> {
         if let Self::Deleted {
             path,
@@ -130,29 +94,21 @@ impl ChangeEvent {
     }
 }
 
-/// Classification of an event that creates a new path.
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub enum CreatedKind {
-    /// A file was created.
     File,
 
-    /// A directory was created.
     Directory,
 
-    /// A file, directory, or any other kind of path was created.
     Any,
 }
 
-/// Classification of an event related to a content or metadata change.
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub enum ChangedKind {
-    /// The content of a file was changed.
     FileContent,
 
-    /// The metadata of a file was changed.
     FileMetadata,
 
-    /// Either the content or metadata of a path was changed.
     Any,
 }
 
@@ -163,7 +119,6 @@ pub enum DeletedKind {
     Any,
 }
 
-/// Best-effort classification of a path at the time a file-watcher event is handled.
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub enum ExistingPathKind {
     File,

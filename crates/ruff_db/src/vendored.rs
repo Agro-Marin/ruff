@@ -15,24 +15,6 @@ mod path;
 
 type Result<T> = io::Result<T>;
 
-/// File system that stores all content in a static zip archive
-/// bundled as part of the Ruff binary.
-///
-/// "Files" in the `VendoredFileSystem` are read-only and immutable.
-/// Directories are supported, but symlinks and hardlinks cannot exist.
-///
-/// # Path separators
-///
-/// At time of writing (2025-07-11), this implementation always uses `/` as a
-/// path separator, even in Windows environments where `\` is traditionally
-/// used as a file path separator. Namely, this is only currently used with zip
-/// files built by `crates/ty_vendored/build.rs`.
-///
-/// Callers using this may provide paths that use a `\` as a separator. It will
-/// be transparently normalized to `/`.
-///
-/// This is particularly important because the presence of a trailing separator
-/// in a zip file is conventionally used to indicate a directory entry.
 #[derive(Clone)]
 pub struct VendoredFileSystem {
     inner: Arc<VendoredZipArchive>,
@@ -91,12 +73,6 @@ impl VendoredFileSystem {
             .is_ok_and(|metadata| metadata.kind().is_file())
     }
 
-    /// Read the entire contents of the zip file at `path` into a string
-    ///
-    /// Returns an Err() if any of the following are true:
-    /// - The path does not exist in the underlying zip archive
-    /// - The path exists in the underlying zip archive, but represents a directory
-    /// - The contents of the zip file at `path` contain invalid UTF-8
     pub fn read_to_string(&self, path: impl AsRef<VendoredPath>) -> Result<String> {
         fn read_to_string(fs: &VendoredFileSystem, path: &VendoredPath) -> Result<String> {
             let mut archive = fs.archive_reader();
@@ -114,11 +90,6 @@ impl VendoredFileSystem {
         read_to_string(self, path.as_ref())
     }
 
-    /// Read the direct children of the directory
-    /// identified by `path`.
-    ///
-    /// If `path` is not a directory, then this will
-    /// return an empty iterator.
     pub fn read_directory(
         &self,
         dir: impl AsRef<VendoredPath>,
@@ -149,15 +120,6 @@ impl VendoredFileSystem {
         })
     }
 
-    /// Creates a reader with its own cursor over the shared archive data.
-    ///
-    /// `ZipArchive` stores the current seek position in its reader. Cloning it gives each operation
-    /// an independent cursor, so reads can seek and decompress files concurrently without
-    /// synchronizing access to shared reader state.
-    ///
-    /// The clone is cheap: `ZipArchive` shares its parsed central-directory metadata, while
-    /// `ArchiveData` either copies a static reference or increments an `Arc` reference count. The
-    /// ZIP bytes themselves are never copied.
     fn archive_reader(&self) -> VendoredZipArchive {
         self.inner.as_ref().clone()
     }
@@ -206,13 +168,6 @@ impl Default for VendoredFileSystem {
     }
 }
 
-/// Private struct only used in `Debug` implementations
-///
-/// This could possibly be unified with the `Metadata` struct,
-/// but that is deliberately kept small, and only exposes metadata
-/// that users of the `VendoredFileSystem` could realistically need.
-/// For debugging purposes, however, we want to have all information
-/// available.
 #[expect(unused)]
 #[derive(Debug)]
 struct ZipFileDebugInfo {
@@ -239,10 +194,8 @@ impl<'a, R: Read> From<ZipFile<'a, R>> for ZipFileDebugInfo {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum FileType {
-    /// The path exists in the zip archive and represents a vendored file
     File,
 
-    /// The path exists in the zip archive and represents a vendored directory of files
     Directory,
 }
 
@@ -317,7 +270,6 @@ impl DirectoryEntry {
     }
 }
 
-/// Immutable archive data that is cheap to clone into an independent reader.
 #[derive(Clone, Debug)]
 enum ArchiveData {
     Static(&'static [u8]),
@@ -333,7 +285,6 @@ impl AsRef<[u8]> for ArchiveData {
     }
 }
 
-/// Newtype wrapper around a ZipArchive.
 #[derive(Clone, Debug)]
 struct VendoredZipArchive(ZipArchive<io::Cursor<ArchiveData>>);
 
@@ -364,11 +315,6 @@ impl VendoredZipArchive {
     }
 }
 
-/// A path that has been normalized via the `normalize_vendored_path` function.
-///
-/// Trailing slashes are normalized away by `camino::Utf8PathBuf`s,
-/// but trailing slashes are crucial for distinguishing between
-/// files and directories inside zip archives.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct NormalizedVendoredPath<'a>(Cow<'a, str>);
 
@@ -386,24 +332,7 @@ impl NormalizedVendoredPath<'_> {
 }
 
 impl<'a> From<&'a VendoredPath> for NormalizedVendoredPath<'a> {
-    /// Normalize the path.
-    ///
-    /// The normalizations are:
-    /// - Remove `.` and `..` components
-    /// - Strip trailing slashes
-    /// - Normalize `\\` separators to `/`
-    /// - Validate that the path does not have any unsupported components
-    ///
-    /// ## Panics:
-    /// If a path with an unsupported component for vendored paths is passed.
-    /// Unsupported components are path prefixes and path root directories.
     fn from(path: &'a VendoredPath) -> Self {
-        /// Remove `.` and `..` components, and validate that unsupported components are not present.
-        ///
-        /// This inner routine also strips trailing slashes,
-        /// and normalizes paths to use Unix `/` separators.
-        /// However, it always allocates, so avoid calling it if possible.
-        /// In most cases, the path should already be normalized.
         fn normalize_unnormalized_path(path: &VendoredPath) -> String {
             let mut normalized_parts = Vec::new();
             for component in path.components() {

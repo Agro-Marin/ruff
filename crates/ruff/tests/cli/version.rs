@@ -18,9 +18,6 @@ fn version_basics() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// `--config` is a global option,
-/// so it's allowed to pass --config to subcommands such as `version`
-/// -- the flag is simply ignored
 #[test]
 fn config_option_allowed_but_ignored() -> anyhow::Result<()> {
     let test = VersionTest::with_file("ruff.toml", "")?;
@@ -75,7 +72,6 @@ fn config_option_ignored_but_validated() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// `--isolated` is also a global option,
 #[test]
 fn isolated_option_allowed() -> anyhow::Result<()> {
     let test = VersionTest::new()?;

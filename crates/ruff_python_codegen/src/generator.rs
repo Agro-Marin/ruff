@@ -1,5 +1,3 @@
-//! Generate Python source code from an abstract syntax tree (AST).
-
 use std::fmt::Write;
 use std::ops::Deref;
 
@@ -66,18 +64,12 @@ mod precedence {
 
 #[derive(Default)]
 pub enum Mode {
-    /// Ruff's default unparsing behaviour.
     #[default]
     Default,
-    /// Emits same output as [`ast.unparse`](https://docs.python.org/3/library/ast.html#ast.unparse).
     AstUnparse,
 }
 
 impl Mode {
-    /// Quote style to use.
-    ///
-    /// - [`Default`](`Mode::Default`): Output of `[AnyStringFlags.quote_style`].
-    /// - [`AstUnparse`](`Mode::AstUnparse`): Always return [`Quote::Single`].
     #[must_use]
     fn quote_style(&self, flags: impl StringFlags) -> Quote {
         match self {
@@ -88,11 +80,8 @@ impl Mode {
 }
 
 pub struct Generator<'a> {
-    /// The indentation style to use.
     indent: &'a Indentation,
-    /// The line ending to use.
     line_ending: LineEnding,
-    /// Unparsed code style. See [`Mode`] for more info.
     mode: Mode,
     buffer: String,
     indent_depth: usize,
@@ -127,20 +116,17 @@ impl<'a> Generator<'a> {
         }
     }
 
-    /// Sets the mode for code unparsing.
     #[must_use]
     pub fn with_mode(mut self, mode: Mode) -> Self {
         self.mode = mode;
         self
     }
 
-    /// Generate source code from a [`Stmt`].
     pub fn stmt(mut self, stmt: &Stmt) -> String {
         self.unparse_stmt(stmt);
         self.generate()
     }
 
-    /// Generate source code from an [`Expr`].
     pub fn expr(mut self, expr: &Expr) -> String {
         self.unparse_expr(expr, 0);
         self.generate()
@@ -1588,8 +1574,6 @@ impl<'a> Generator<'a> {
         self.unparse_interpolated_string_body(values, flags);
     }
 
-    /// Unparse `values` with [`Generator::unparse_f_string_body`], using `quote` as the preferred
-    /// surrounding quote style.
     fn unparse_interpolated_string(
         &mut self,
         values: &[ast::InterpolatedStringElement],
@@ -1648,8 +1632,6 @@ mod tests {
         generator.generate()
     }
 
-    /// Like [`round_trip`] but configure the [`Generator`] with the requested
-    /// `indentation`, `line_ending` and `unparse_mode` settings.
     fn round_trip_with(
         indentation: &Indentation,
         line_ending: LineEnding,
@@ -1938,11 +1920,6 @@ class Foo:
         assert_round_trip!(r#"f'abc{"def"}{1}'"#);
     }
 
-    /// test all of the valid string literal prefix and quote combinations from
-    /// <https://docs.python.org/3/reference/lexical_analysis.html#string-and-bytes-literals>
-    ///
-    /// Note that the numeric ids on the input/output and quote fields prevent name conflicts from
-    /// the `test_matrix` but are otherwise unnecessary
     #[test_case::test_matrix(
         [
             ("r", "r", 0),

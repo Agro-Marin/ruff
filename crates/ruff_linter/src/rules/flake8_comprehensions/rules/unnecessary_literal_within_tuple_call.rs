@@ -9,33 +9,33 @@ use crate::{Edit, Fix, FixAvailability, Violation};
 
 use crate::rules::flake8_comprehensions::helpers;
 
-/// ## What it does
-/// Checks for `tuple` calls that take unnecessary list or tuple literals as
-/// arguments.
-///
-/// ## Why is this bad?
-/// It's unnecessary to use a list or tuple literal within a `tuple()` call,
-/// since there is a literal syntax for these types.
-///
-/// If a list literal was passed, then it should be rewritten as a `tuple`
-/// literal. Otherwise, if a tuple literal was passed, then the outer call
-/// to `tuple()` should be removed.
-///
-/// ## Example
-/// ```python
-/// tuple([1, 2])
-/// tuple((1, 2))
-/// ```
-///
-/// Use instead:
-/// ```python
-/// (1, 2)
-/// (1, 2)
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe, as it may occasionally drop comments
-/// when rewriting the call. In most cases, though, comments will be preserved.
+#[doc = r#"## What it does
+Checks for `tuple` calls that take unnecessary list or tuple literals as
+arguments.
+
+## Why is this bad?
+It's unnecessary to use a list or tuple literal within a `tuple()` call,
+since there is a literal syntax for these types.
+
+If a list literal was passed, then it should be rewritten as a `tuple`
+literal. Otherwise, if a tuple literal was passed, then the outer call
+to `tuple()` should be removed.
+
+## Example
+```python
+tuple([1, 2])
+tuple((1, 2))
+```
+
+Use instead:
+```python
+(1, 2)
+(1, 2)
+```
+
+## Fix safety
+This rule's fix is marked as unsafe, as it may occasionally drop comments
+when rewriting the call. In most cases, though, comments will be preserved."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.66", category = Category::Complexity)]
 pub(crate) struct UnnecessaryLiteralWithinTupleCall {
@@ -68,7 +68,6 @@ impl Violation for UnnecessaryLiteralWithinTupleCall {
     }
 }
 
-/// C409
 pub(crate) fn unnecessary_literal_within_tuple_call(checker: &Checker, call: &ast::ExprCall) {
     if !call.arguments.keywords.is_empty() {
         return;

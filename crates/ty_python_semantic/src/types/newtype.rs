@@ -8,28 +8,11 @@ use ruff_python_ast::{self as ast};
 use rustc_hash::FxHashSet;
 use ty_python_core::definition::{Definition, DefinitionKind};
 
-/// A `typing.NewType` declaration, either from the perspective of the
-/// identity-callable-that-acts-like-a-subtype-in-type-expressions returned by the call to
-/// `typing.NewType(...)`, or from the perspective of instances of that subtype returned by the
-/// identity callable. For example:
-///
-/// ```py
-/// import typing
-/// Foo = typing.NewType("Foo", int)
-/// x = Foo(42)
-/// ```
-///
-/// The revealed types there are:
-/// - `typing.NewType`: `Type::ClassLiteral(ClassLiteral)` with `KnownClass::NewType`.
-/// - `Foo`: `Type::KnownInstance(KnownInstanceType::NewType(NewType { .. }))`
-/// - `x`: `Type::NewTypeInstance(NewType { .. })`
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 pub struct NewType<'db> {
-    /// The name of this NewType (e.g. `"Foo"`)
     #[returns(ref)]
     pub name: ast::name::Name,
 
-    /// The binding where this NewType is first created.
     #[returns(copy)]
     pub definition: Definition<'db>,
 
@@ -111,9 +94,6 @@ impl<'db> NewType<'db> {
         self.definition(db) == other.definition(db)
     }
 
-    /// Create a new `NewType` by mapping the underlying `ClassType`. This descends through any
-    /// number of nested `NewType` layers and rebuilds the whole chain. In the rare case of cyclic
-    /// `NewType`s with no underlying `ClassType`, this has no effect and does not call `f`.
     fn try_map_base_class_type(
         self,
         db: &'db dyn Db,
@@ -234,9 +214,6 @@ pub(crate) fn walk_newtype_instance_type<'db, V: visitor::TypeVisitor<'db> + ?Si
     }
 }
 
-/// Evaluate and visit the instance type of a newtype's base.
-///
-/// The caller must guard against recursive newtypes.
 pub(super) fn walk_newtype_base<'db, V: visitor::TypeVisitor<'db> + ?Sized>(
     db: &'db dyn Db,
     newtype: NewType<'db>,
@@ -246,7 +223,6 @@ pub(super) fn walk_newtype_base<'db, V: visitor::TypeVisitor<'db> + ?Sized>(
     visitor.visit_type(db, base.instance_type(db, visitor.program_environment()));
 }
 
-/// `typing.NewType` typically wraps a class type, but it can also wrap another newtype.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub enum NewTypeBase<'db> {
     ClassType(ClassType<'db>),
@@ -284,20 +260,6 @@ impl<'db> NewTypeBase<'db> {
     }
 }
 
-/// An iterator over the transitive bases of a `NewType`. In the most common case, e.g.
-/// `Foo = NewType("Foo", int)`, this yields the one `NewTypeBase::ClassType` (e.g. `int`). For
-/// newtypes that wrap other newtypes, this iterator yields the `NewTypeBase::NewType`s (not
-/// including `self`) before finally yielding the `NewTypeBase::ClassType`. In the pathological
-/// case of cyclic newtypes like `Foo = NewType("Foo", "Foo")`, this iterator yields the unique
-/// `NewTypeBase::NewType`s (not including `self`), detects the cycle, and then stops.
-///
-/// Note that this does *not* detect indirect cycles that go through a proper class, like this:
-/// ```py
-/// Foo = NewType("Foo", list["Foo"])
-/// ```
-/// As far as this iterator is concerned, that's the "common case", and it yields the one
-/// `NewTypeBase::ClassType` for `list[Foo]`. Functions like `normalize` that continue recursing
-/// over the base class need to pass down a cycle-detecting visitor as usual.
 struct NewTypeBaseIter<'db> {
     current: Option<NewType<'db>>,
     seen_before: FxHashSet<NewType<'db>>,

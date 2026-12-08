@@ -9,16 +9,16 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for `company_id` read on a tax in a `filtered` lambda over a tax
-/// field, and for a `("company_id", ...)` domain leaf against `account.tax`,
-/// `account.tax.group`, `account.tax.repartition.line` or `account.account`.
-///
-/// ## Why is this bad?
-/// These models carry `company_ids` (a many2many), not `company_id`: reading it
-/// raises `AttributeError`, and a domain leaf on it matches nothing and raises.
-/// `filtered_domain(env['account.tax']._get_domain_company_compatible(company))` selects
-/// a company's taxes.
+#[doc = r#"## What it does
+Checks for `company_id` read on a tax in a `filtered` lambda over a tax
+field, and for a `("company_id", ...)` domain leaf against `account.tax`,
+`account.tax.group`, `account.tax.repartition.line` or `account.account`.
+
+## Why is this bad?
+These models carry `company_ids` (a many2many), not `company_id`: reading it
+raises `AttributeError`, and a domain leaf on it matches nothing and raises.
+`filtered_domain(env['account.tax']._get_domain_company_compatible(company))` selects
+a company's taxes."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Correctness)]
 pub(crate) struct TaxCompanySingular {
@@ -69,7 +69,6 @@ const DOMAIN_METHODS: &[&str] = &[
     "filtered_domain",
 ];
 
-/// `for model in ("account.tax", ...)`: the models a loop variable names.
 #[derive(Default)]
 struct ModelAliases<'a> {
     aliases: FxHashMap<&'a str, FxHashSet<&'a str>>,
@@ -100,7 +99,6 @@ impl<'a> Visitor<'a> for ModelAliases<'a> {
     }
 }
 
-/// The models `<x>.env["model"]` names, through calls and attributes on it.
 fn env_models<'a>(mut expr: &'a Expr, aliases: &ModelAliases<'a>) -> Vec<&'a str> {
     loop {
         match expr {
@@ -123,7 +121,6 @@ fn env_models<'a>(mut expr: &'a Expr, aliases: &ModelAliases<'a>) -> Vec<&'a str
     }
 }
 
-/// Every `("company_id", ...)` or `["company_id", ...]` under an expression.
 #[derive(Default)]
 struct CompanyLeaves {
     found: Vec<TextRange>,
@@ -142,7 +139,6 @@ impl<'a> Visitor<'a> for CompanyLeaves {
     }
 }
 
-/// `<param>.company_id` under a lambda body.
 struct CompanyReads<'n> {
     parameter: &'n str,
     found: Vec<TextRange>,
@@ -160,7 +156,6 @@ impl<'a> Visitor<'a> for CompanyReads<'_> {
     }
 }
 
-/// `<x>.<tax field>.filtered(lambda tax, ...: ...)`.
 fn filtered_tax_lambda(call: &ast::ExprCall) -> Option<(&ast::ExprLambda, &str)> {
     let Expr::Attribute(method) = &*call.func else {
         return None;
@@ -217,7 +212,6 @@ impl<'a> Visitor<'a> for Calls<'a> {
     }
 }
 
-/// E8514
 pub(crate) fn tax_company_singular(checker: &Checker, suite: &Suite) {
     let mut aliases = ModelAliases::default();
     aliases.visit_body(suite);

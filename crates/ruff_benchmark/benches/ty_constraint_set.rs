@@ -30,11 +30,6 @@ fn setup_micro_case_venv(name: &str, dependencies: &[&str]) -> PathBuf {
     venv_path
 }
 
-/// Regression benchmark for many precise arguments constraining the same type variable.
-///
-/// The parameters are distinct to avoid exercising the `*args` parameter-type accumulator. The
-/// important part is that specialization inference should not repeatedly rebuild a growing union
-/// for `T` as each argument adds another solution.
 fn benchmark_typevar_mapping_large_accumulation(criterion: &mut Criterion) {
     const NUM_ARGUMENTS: usize = 256;
 
@@ -65,10 +60,6 @@ fn benchmark_typevar_mapping_large_accumulation(criterion: &mut Criterion) {
     });
 }
 
-/// Benchmark for many small type-variable accumulations.
-///
-/// This guards the common case where each type variable only receives a few constraints. Optimizing
-/// the large-accumulation case should not make these small generic calls slower.
 fn benchmark_typevar_mapping_small_accumulations(criterion: &mut Criterion) {
     const NUM_CALLS: usize = 256;
 
@@ -102,8 +93,6 @@ def combine[T](first: T, second: T, third: T) -> T:
     });
 }
 
-/// Quantify both satisfiable and contradictory bodies containing free variables. The satisfiable
-/// case measures the cost of checking for contradictions when projection still has work to do.
 fn benchmark_constraint_quantification(criterion: &mut Criterion) {
     const NUM_FUNCTIONS: usize = 128;
 
@@ -140,7 +129,6 @@ fn benchmark_constraint_quantification(criterion: &mut Criterion) {
     }
 }
 
-/// Compare bottom sources and top targets against distinct signatures.
 fn benchmark_bottom_and_top_signature_comparisons(criterion: &mut Criterion) {
     setup_rayon();
 
@@ -175,12 +163,6 @@ from ty_extensions import Bottom, Top
     }
 }
 
-/// Benchmarks solving many union-bearing upper bounds while inferring a generic call.
-///
-/// Each callable argument places a distinct union upper bound on `T` through callable-parameter
-/// contravariance. Fully materializing the conjunction of these bounds would require constructing
-/// the cross product of all union alternatives. Factored path bounds and bounded intersection
-/// keep the work bounded instead.
 fn benchmark_factored_upper_bounds(criterion: &mut Criterion) {
     const NUM_CLAUSES: usize = 12;
     const ALTERNATIVES_PER_CLAUSE: usize = 8;
@@ -230,7 +212,6 @@ fn benchmark_factored_upper_bounds(criterion: &mut Criterion) {
     });
 }
 
-/// Bokeh's constructor combines a large literal alias with `str` in its receiver (ty#5046).
 fn benchmark_constructor_literal_alias(criterion: &mut Criterion) {
     setup_rayon();
 
@@ -270,8 +251,6 @@ fn benchmark_constructor_literal_alias(criterion: &mut Criterion) {
     }
 }
 
-/// These constructors used to hang because recursive substitution kept reordering union
-/// members in their inferred type arguments (ty#5057).
 fn benchmark_constructor_union_specialization(criterion: &mut Criterion) {
     setup_rayon();
 
@@ -328,8 +307,6 @@ fn benchmark_constructor_union_specialization(criterion: &mut Criterion) {
     }
 }
 
-/// Rejecting `T <= int` contradicts `T <= bool`. Trying to disprove the expression on that
-/// branch can exhaust every combination of unrelated choices for `V`.
 fn benchmark_counterexample_behind_implied_bound(criterion: &mut Criterion) {
     setup_rayon();
     let choices = (0..22)
@@ -366,7 +343,6 @@ fn benchmark_counterexample_behind_implied_bound(criterion: &mut Criterion) {
     });
 }
 
-/// Guards against quadratic pruning when contravariant callbacks contribute many upper-only bounds.
 fn benchmark_many_upper_bound_callbacks(criterion: &mut Criterion) {
     const NUM_CALLBACKS: usize = 1_200;
 
@@ -401,8 +377,6 @@ fn benchmark_many_upper_bound_callbacks(criterion: &mut Criterion) {
     });
 }
 
-/// Matching a tuple against `T | tuple[T]` makes either the tuple or its element a lower bound
-/// for `T`. Both violate the declared bound, and each union member doubles the number of paths.
 fn benchmark_incompatible_lower_bound_alternatives(criterion: &mut Criterion) {
     setup_rayon();
 
@@ -438,7 +412,6 @@ def check(make: Callable[[], {union}]) -> None:
     }
 }
 
-/// A long conjunction with only two solutions fits within the traversal budget.
 fn benchmark_long_valid_bound_prefix(criterion: &mut Criterion) {
     setup_rayon();
 
@@ -912,8 +885,6 @@ fn benchmark_pydantic_core_schema_dict(criterion: &mut Criterion) {
     });
 }
 
-/// Repeated unions share source-order subtrees even after the TDD stops growing. Persisting each
-/// result must not expand those shared subtrees into exponentially many copies.
 fn benchmark_shared_source_order_compaction(criterion: &mut Criterion) {
     setup_rayon();
 

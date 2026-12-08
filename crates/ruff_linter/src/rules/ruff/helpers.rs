@@ -2,11 +2,6 @@ use ruff_python_ast::helpers::{Truthiness, map_callable, map_subscript};
 use ruff_python_ast::{self as ast, Expr, ExprCall};
 use ruff_python_semantic::{BindingKind, Modules, SemanticModel, analyze};
 
-/// Return `true` if the given [`Expr`] is a special class attribute, like `__slots__`.
-///
-/// While `__slots__` is typically defined via a tuple, Python accepts any iterable and, in
-/// particular, allows the use of a dictionary to define the attribute names (as keys) and
-/// docstrings (as values).
 pub(super) fn is_special_attribute(value: &Expr) -> bool {
     if let Expr::Name(ast::ExprName { id, .. }) = value {
         matches!(
@@ -18,12 +13,10 @@ pub(super) fn is_special_attribute(value: &Expr) -> bool {
     }
 }
 
-/// Returns `true` if the given [`Expr`] is a stdlib `dataclasses.field` call.
 fn is_stdlib_dataclass_field(func: &Expr, semantic: &SemanticModel) -> bool {
     semantic.matches_qualified_name(func, &["dataclasses", "field"])
 }
 
-/// Returns `true` if the given [`Expr`] is a call to an `attrs` field function.
 fn is_attrs_field(func: &Expr, semantic: &SemanticModel) -> bool {
     semantic
         .resolve_qualified_name(func)
@@ -36,12 +29,6 @@ fn is_attrs_field(func: &Expr, semantic: &SemanticModel) -> bool {
         })
 }
 
-/// Return `true` if `func` represents a `field()` call corresponding to the `dataclass_kind` variant passed in.
-///
-/// I.e., if `DataclassKind::Attrs` is passed in,
-/// return `true` if `func` represents a call to `attr.ib()` or `attrs.field()`;
-/// if `DataclassKind::Stdlib` is passed in,
-/// return `true` if `func` represents a call to `dataclasses.field()`.
 pub(super) fn is_dataclass_field(
     func: &Expr,
     semantic: &SemanticModel,
@@ -53,7 +40,6 @@ pub(super) fn is_dataclass_field(
     }
 }
 
-/// Returns `true` if the given [`Expr`] is a `typing.ClassVar` annotation.
 pub(super) fn is_class_var_annotation(annotation: &Expr, semantic: &SemanticModel) -> bool {
     if !semantic.seen_typing() {
         return false;
@@ -62,7 +48,6 @@ pub(super) fn is_class_var_annotation(annotation: &Expr, semantic: &SemanticMode
     semantic.match_typing_expr(map_subscript(annotation), "ClassVar")
 }
 
-/// Returns `true` if the given [`Expr`] is a `typing.Final` annotation.
 pub(super) fn is_final_annotation(annotation: &Expr, semantic: &SemanticModel) -> bool {
     if !semantic.seen_typing() {
         return false;
@@ -71,33 +56,20 @@ pub(super) fn is_final_annotation(annotation: &Expr, semantic: &SemanticModel) -
     semantic.match_typing_expr(map_subscript(annotation), "Final")
 }
 
-/// Values that [`attrs`'s `auto_attribs`][1] accept.
-///
-/// [1]: https://www.attrs.org/en/stable/api.html#attrs.define
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub(super) enum AttrsAutoAttribs {
-    /// `a: str = ...` are automatically converted to fields.
     True,
-    /// Only `attrs.field()`/`attr.ib()` calls are considered fields.
     False,
-    /// `True` if any attributes are annotated (and no unannotated `attrs.field`s are found).
-    /// `False` otherwise.
     None,
-    /// The provided value is not a literal.
     Unknown,
 }
 
-/// Enumeration of various kinds of dataclasses recognised by Ruff
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub(super) enum DataclassKind {
-    /// dataclasses created by the stdlib `dataclasses` module
     Stdlib,
-    /// dataclasses created by the third-party `attrs` library
     Attrs(AttrsAutoAttribs),
 }
 
-/// Return the kind of dataclass this class definition is (stdlib or `attrs`),
-/// or `None` if the class is not a dataclass.
 pub(super) fn dataclass_kind<'a>(
     class_def: &'a ast::StmtClassDef,
     semantic: &SemanticModel,
@@ -151,7 +123,6 @@ pub(super) fn dataclass_kind<'a>(
     None
 }
 
-/// Return true if dataclass (stdlib or `attrs`) is frozen
 pub(super) fn is_frozen_dataclass(
     dataclass_decorator: &ast::Decorator,
     semantic: &SemanticModel,
@@ -180,10 +151,6 @@ pub(super) fn is_frozen_dataclass(
     }
 }
 
-/// Returns `true` if the given class has "default copy" semantics.
-///
-/// For example, Pydantic `BaseModel` and `BaseSettings` subclasses copy attribute defaults on
-/// instance creation. As such, the use of mutable default values is safe for such classes.
 pub(super) fn has_default_copy_semantics(
     class_def: &ast::StmtClassDef,
     semantic: &SemanticModel,
@@ -208,10 +175,6 @@ pub(super) fn has_default_copy_semantics(
     })
 }
 
-/// Returns `true` if the given function is an instantiation of a class that implements the
-/// descriptor protocol.
-///
-/// See: <https://docs.python.org/3/reference/datamodel.html#descriptors>
 pub(super) fn is_descriptor_class(func: &Expr, semantic: &SemanticModel) -> bool {
     semantic.lookup_attribute(func).is_some_and(|id| {
         let BindingKind::ClassDefinition(scope_id) = semantic.binding(id).kind else {
@@ -226,8 +189,6 @@ pub(super) fn is_descriptor_class(func: &Expr, semantic: &SemanticModel) -> bool
     })
 }
 
-/// Returns `true` if the class has `ctypes.Structure` as a base
-/// and the first target is the `_fields_` attribute.
 pub(super) fn is_ctypes_structure_fields(
     class_def: &ast::StmtClassDef,
     semantic: &SemanticModel,

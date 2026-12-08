@@ -7,46 +7,46 @@ use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Fix};
 use crate::{checkers::ast::Checker, fix::edits::add_argument};
 
-/// ## What it does
-/// Checks for `warnings.warn` calls without an explicit `stacklevel` keyword
-/// argument.
-///
-/// ## Why is this bad?
-/// The `warnings.warn` method uses a `stacklevel` of 1 by default, which
-/// will output a stack frame of the line on which the "warn" method
-/// is called. Setting it to a higher number will output a stack frame
-/// from higher up the stack.
-///
-/// It's recommended to use a `stacklevel` of 2 or higher, to give the caller
-/// more context about the warning.
-///
-/// In Python 3.12 and higher, one may also use `skip_file_prefixes` to specify
-/// which file prefixes are ignored when counting the stack level. This implicitly overrides the `stacklevel` to be
-/// at least 2, according to the [Python documentation].
-/// ## Example
-/// ```python
-/// import warnings
-///
-/// warnings.warn("This is a warning")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import warnings
-///
-/// warnings.warn("This is a warning", stacklevel=2)
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe because it changes
-/// the behavior of the code. Moreover, the fix will assign
-/// a stacklevel of 2, while the user may wish to assign a
-/// higher stacklevel to address the diagnostic.
-///
-/// ## References
-/// - [Python documentation: `warnings.warn`][Python documentation]
-///
-///[Python documentation]: https://docs.python.org/3/library/warnings.html#warnings.warn
+#[doc = r#"## What it does
+Checks for `warnings.warn` calls without an explicit `stacklevel` keyword
+argument.
+
+## Why is this bad?
+The `warnings.warn` method uses a `stacklevel` of 1 by default, which
+will output a stack frame of the line on which the "warn" method
+is called. Setting it to a higher number will output a stack frame
+from higher up the stack.
+
+It's recommended to use a `stacklevel` of 2 or higher, to give the caller
+more context about the warning.
+
+In Python 3.12 and higher, one may also use `skip_file_prefixes` to specify
+which file prefixes are ignored when counting the stack level. This implicitly overrides the `stacklevel` to be
+at least 2, according to the [Python documentation].
+## Example
+```python
+import warnings
+
+warnings.warn("This is a warning")
+```
+
+Use instead:
+```python
+import warnings
+
+warnings.warn("This is a warning", stacklevel=2)
+```
+
+## Fix safety
+This rule's fix is marked as unsafe because it changes
+the behavior of the code. Moreover, the fix will assign
+a stacklevel of 2, while the user may wish to assign a
+higher stacklevel to address the diagnostic.
+
+## References
+- [Python documentation: `warnings.warn`][Python documentation]
+
+[Python documentation]: https://docs.python.org/3/library/warnings.html#warnings.warn"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.257", category = Category::Pedantic)]
 pub(crate) struct NoExplicitStacklevel;
@@ -62,7 +62,6 @@ impl AlwaysFixableViolation for NoExplicitStacklevel {
     }
 }
 
-/// B028
 pub(crate) fn no_explicit_stacklevel(
     checker: &Checker,
     call: &ast::ExprCall,
@@ -97,8 +96,6 @@ pub(crate) fn no_explicit_stacklevel(
     diagnostic.set_fix(Fix::unsafe_edit(edit));
 }
 
-/// Returns `true` if `skip_file_prefixes` is set to its non-default value.
-/// The default value of `skip_file_prefixes` is an empty tuple.
 fn is_skip_file_prefixes_param_set(arguments: &ast::Arguments) -> bool {
     arguments
         .find_keyword("skip_file_prefixes")

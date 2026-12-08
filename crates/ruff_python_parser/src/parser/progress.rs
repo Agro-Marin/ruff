@@ -4,18 +4,15 @@ use crate::parser::Parser;
 pub(super) struct TokenId(u32);
 
 impl TokenId {
-    /// Increments the value of the token ID.
     pub(super) fn increment(&mut self) {
         self.0 = self.0.wrapping_add(1);
     }
 }
 
-/// Captures the progress of the parser and allows to test if the parsing is still making progress
 #[derive(Debug, Copy, Clone, Default)]
 pub(super) struct ParserProgress(Option<TokenId>);
 
 impl ParserProgress {
-    /// Returns true if the parser has passed this position
     #[inline]
     fn has_progressed(self, p: &Parser) -> bool {
         match self.0 {
@@ -24,11 +21,6 @@ impl ParserProgress {
         }
     }
 
-    /// Asserts that the parsing is still making progress.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the parser hasn't progressed since the last call.
     #[inline]
     pub(super) fn assert_progressing(&mut self, p: &Parser) {
         assert!(

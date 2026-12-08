@@ -1,35 +1,33 @@
-//! Settings for the `flake8-type-checking` plugin.
-
 use crate::display_settings;
 use ruff_macros::CacheKey;
 use rustc_hash::FxHashMap;
 use serde::{Deserialize, Serialize};
 use std::fmt::{Display, Formatter};
 
-/// Represents the desired runtime semantics for a set of type definitions
-///
-/// Note that the order of variants is important here. `Required` has the
-/// highest precedence when calling `RuntimeSemantics::combine` on two
-/// separate targeting sources. (E.g. classes can be targeted both via
-/// their decorators, but also via their base classes, so this determines
-/// what happens when two sources disagree)
+#[doc = " Represents the desired runtime semantics for a set of type definitions"]
+#[doc = ""]
+#[doc = " Note that the order of variants is important here. `Required` has the"]
+#[doc = " highest precedence when calling `RuntimeSemantics::combine` on two"]
+#[doc = " separate targeting sources. (E.g. classes can be targeted both via"]
+#[doc = " their decorators, but also via their base classes, so this determines"]
+#[doc = " what happens when two sources disagree)"]
 #[derive(
     Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, CacheKey, Default,
 )]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub enum RuntimeSemantics {
-    /// Assume that all targeted annotations are going to be evaluated at runtime
-    /// at some point. So all referenced bindings need to be available at runtime.
+    #[doc = " Assume that all targeted annotations are going to be evaluated at runtime"]
+    #[doc = " at some point. So all referenced bindings need to be available at runtime."]
     #[default]
     Required,
-    /// Do not make any assumptions about how the targeted annotations are going
-    /// to be interacted with, assume the current execution context of any referenced
-    /// bindings is already correct.
+    #[doc = " Do not make any assumptions about how the targeted annotations are going"]
+    #[doc = " to be interacted with, assume the current execution context of any referenced"]
+    #[doc = " bindings is already correct."]
     Ambiguous,
-    /// Use the default runtime semantics of the targeted annotations, this
-    /// exists so that child configurations can revert entries the parent
-    /// configuration configured back to the default semantics.
+    #[doc = " Use the default runtime semantics of the targeted annotations, this"]
+    #[doc = " exists so that child configurations can revert entries the parent"]
+    #[doc = " configuration configured back to the default semantics."]
     #[serde(skip)]
     Default,
 }

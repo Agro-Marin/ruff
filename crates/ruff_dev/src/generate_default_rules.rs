@@ -1,5 +1,3 @@
-//! Generate a Markdown-compatible listing of Ruff's default lint rules.
-
 use std::fmt::Write;
 
 use itertools::Itertools;

@@ -12,33 +12,33 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for `__hash__` implementations that return non-integer values.
-///
-/// ## Why is this bad?
-/// The `__hash__` method should return an integer. Returning a different
-/// type may cause unexpected behavior.
-///
-/// Note: `bool` is a subclass of `int`, so it's technically valid for `__hash__` to
-/// return `True` or `False`. However, for consistency with other rules, Ruff will
-/// still emit a diagnostic when `__hash__` returns a `bool`.
-///
-/// ## Example
-/// ```python
-/// class Foo:
-///     def __hash__(self):
-///         return "2"
-/// ```
-///
-/// Use instead:
-/// ```python
-/// class Foo:
-///     def __hash__(self):
-///         return 2
-/// ```
-///
-/// ## References
-/// - [Python documentation: The `__hash__` method](https://docs.python.org/3/reference/datamodel.html#object.__hash__)
+#[doc = r#"## What it does
+Checks for `__hash__` implementations that return non-integer values.
+
+## Why is this bad?
+The `__hash__` method should return an integer. Returning a different
+type may cause unexpected behavior.
+
+Note: `bool` is a subclass of `int`, so it's technically valid for `__hash__` to
+return `True` or `False`. However, for consistency with other rules, Ruff will
+still emit a diagnostic when `__hash__` returns a `bool`.
+
+## Example
+```python
+class Foo:
+    def __hash__(self):
+        return "2"
+```
+
+Use instead:
+```python
+class Foo:
+    def __hash__(self):
+        return 2
+```
+
+## References
+- [Python documentation: The `__hash__` method](https://docs.python.org/3/reference/datamodel.html#object.__hash__)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.6.0", category = Category::Suspicious)]
 pub(crate) struct InvalidHashReturnType;
@@ -50,7 +50,6 @@ impl Violation for InvalidHashReturnType {
     }
 }
 
-/// PLE0309
 pub(crate) fn invalid_hash_return(checker: &Checker, function_def: &ast::StmtFunctionDef) {
     if function_def.name.as_str() != "__hash__" {
         return;

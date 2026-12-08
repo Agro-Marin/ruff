@@ -1,13 +1,10 @@
 use ruff_python_ast::{AnyStringFlags, StringFlags};
 use ruff_text_size::TextLen;
 
-/// Returns the raw contents of the string given the string's contents and flags.
-/// This is a string without the prefix and quotes.
 pub(super) fn raw_contents(contents: &str, flags: AnyStringFlags) -> &str {
     &contents[flags.opener_len().to_usize()..(contents.text_len() - flags.closer_len()).to_usize()]
 }
 
-/// Return `true` if the haystack contains an escaped quote.
 pub(super) fn contains_escaped_quote(haystack: &str, quote: char) -> bool {
     for index in memchr::memchr_iter(quote as u8, haystack.as_bytes()) {
         if haystack.as_bytes()[..index]
@@ -24,7 +21,6 @@ pub(super) fn contains_escaped_quote(haystack: &str, quote: char) -> bool {
     false
 }
 
-/// Return a modified version of the string with all quote escapes removed.
 pub(super) fn unescape_string(haystack: &str, quote: char) -> String {
     let mut fixed_contents = String::with_capacity(haystack.len());
 

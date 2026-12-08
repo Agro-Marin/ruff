@@ -190,7 +190,6 @@ fn check_blanket_suppressions(context: &mut CheckSuppressionsContext) {
     }
 }
 
-/// Checks for `ty: ignore` and `type: ignore[ty:<code>]` comments that reference unknown rules.
 fn check_unknown_rule(context: &mut CheckSuppressionsContext) {
     if context.is_lint_disabled(&IGNORE_COMMENT_UNKNOWN_RULE) {
         return;
@@ -301,8 +300,6 @@ impl<'a> CheckSuppressionsContext<'a> {
         self.report_unchecked(lint, range)
     }
 
-    /// Reports a diagnostic without checking if the lint at the given range is suppressed or marking
-    /// the suppression as used.
     fn report_unchecked<'ctx>(
         &'ctx self,
         lint: &'static LintMetadata,
@@ -312,10 +309,6 @@ impl<'a> CheckSuppressionsContext<'a> {
     }
 }
 
-/// A builder for constructing a diagnostic guard.
-///
-/// This type exists to separate the phases of "check if a diagnostic should
-/// be reported" and "build the actual diagnostic."
 struct SuppressionDiagnosticGuardBuilder<'ctx, 'db> {
     ctx: &'ctx CheckSuppressionsContext<'db>,
     id: DiagnosticId,
@@ -342,13 +335,6 @@ impl<'ctx, 'db> SuppressionDiagnosticGuardBuilder<'ctx, 'db> {
         })
     }
 
-    /// Create a new guard.
-    ///
-    /// This initializes a new diagnostic using the given message along with
-    /// the ID and severity used to create this builder.
-    ///
-    /// The diagnostic can be further mutated on the guard via its `DerefMut`
-    /// impl to `Diagnostic`.
     fn into_diagnostic(self, message: impl IntoDiagnosticMessage) -> DiagnosticGuard<'ctx> {
         let mut diag = Diagnostic::new(self.id, self.severity, message);
 
@@ -359,51 +345,38 @@ impl<'ctx, 'db> SuppressionDiagnosticGuardBuilder<'ctx, 'db> {
     }
 }
 
-/// The suppressions of a single file.
 #[derive(Debug, Eq, PartialEq, get_size2::GetSize)]
 pub(crate) struct Suppressions {
-    /// Suppressions that apply to the entire file.
-    ///
-    /// The suppressions are sorted by [`Suppression::comment_range`] and the [`Suppression::suppressed_range`]
-    /// spans the entire file.
     file: SmallVec<[Suppression; 1]>,
 
-    /// Suppressions that apply inline rather than to the entire file.
-    ///
-    /// Comments with multiple codes create multiple [`Suppression`]s that all share the same [`Suppression::comment_range`].
-    ///
-    /// The suppressions are indexed by [`Suppression::suppressed_range`] and retain source order.
-    /// Their range ends aren't necessarily sorted because own-line suppressions can be nested:
-    ///
-    /// ```py
-    /// # ty: ignore
-    /// value = (
-    ///     # ty: ignore
-    ///     missing
-    /// )
-    /// ```
-    ///
-    /// The outer suppression starts before the inner suppression but ends after it.
+    #[doc = " Suppressions that apply inline rather than to the entire file."]
+    #[doc = ""]
+    #[doc = " Comments with multiple codes create multiple [`Suppression`]s that all share the same [`Suppression::comment_range`]."]
+    #[doc = ""]
+    #[doc = " The suppressions are indexed by [`Suppression::suppressed_range`] and retain source order."]
+    #[doc = " Their range ends aren't necessarily sorted because own-line suppressions can be nested:"]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " # ty: ignore"]
+    #[doc = " value = ("]
+    #[doc = "     # ty: ignore"]
+    #[doc = "     missing"]
+    #[doc = " )"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " The outer suppression starts before the inner suppression but ends after it."]
     inline: IntervalIndex,
 
-    /// Suppressions with lint codes that are unknown.
     unknown: Vec<UnknownSuppression>,
 
-    /// Suppressions that are syntactically invalid.
     invalid: Vec<InvalidSuppression>,
 }
 
 impl Suppressions {
-    /// Returns the suppression that takes precedence for the diagnostic `range` and lint `id`.
-    ///
-    /// Nested suppression ranges prefer the innermost candidate. If a diagnostic spans multiple
-    /// physical lines and separate suppressions cover its opening and closing lines, the
-    /// opening-line suppression retains precedence.
     pub(crate) fn find_suppression(&self, range: TextRange, id: LintId) -> Option<&Suppression> {
         select_preferred_suppression(self.lint_suppressions(range, id), range)
     }
 
-    /// Returns applicable suppressions for `id`, with inline suppressions in reverse source order.
     fn lint_suppressions(
         &self,
         range: TextRange,
@@ -418,11 +391,6 @@ impl Suppressions {
             .filter(move |suppression| suppression.matches(id) && suppression.applies_to(range))
     }
 
-    /// Returns applicable comments whose targets allow `--add-ignore` to append a code, in
-    /// reverse source order.
-    ///
-    /// The interval index filters out blanket suppressions. Comments with multiple codes can
-    /// appear more than once, and callers must still exclude comments with trailing reasons.
     fn editable_inline_suppressions_rev(
         &self,
         range: TextRange,
@@ -442,13 +410,6 @@ impl Suppressions {
     }
 }
 
-/// Selects between applicable suppressions yielded in reverse source order.
-///
-/// Candidates covering the same endpoint are nested, so the first (innermost) candidate wins. For
-/// a diagnostic spanning multiple physical lines, however, a later candidate may cover only its
-/// closing line while a separate earlier candidate covers its opening line. The closing-line
-/// candidate wins only when its suppression range is nested within the opening-line candidate's
-/// range; otherwise the opening-line candidate retains precedence.
 fn select_preferred_suppression<'a>(
     mut candidates: impl Iterator<Item = &'a Suppression>,
     diagnostic_range: TextRange,
@@ -476,49 +437,19 @@ fn select_preferred_suppression<'a>(
     }
 }
 
-/// A `type: ignore` or `ty: ignore` suppression.
-///
-/// Suppression comments that suppress multiple codes
-/// create multiple suppressions: one for every code.
-/// They all share the same `comment_range`.
 #[derive(Clone, Debug, Eq, PartialEq, get_size2::GetSize)]
 pub(crate) struct Suppression {
     target: SuppressionTarget,
     kind: SuppressionKind,
 
-    /// The range of the code in this suppression.
-    ///
-    /// This is the same as the `comment_range` for the
-    /// targets [`SuppressionTarget::All`] and [`SuppressionTarget::Empty`].
     range: TextRange,
 
-    /// The range of the suppression comment.
-    ///
-    /// This isn't the range of the entire comment if this is a nested comment:
-    ///
-    /// ```py
-    /// a # ty: ignore # fmt: off
-    ///   ^^^^^^^^^^^^^
-    /// ```
-    ///
-    /// It doesn't include the range of the nested `# fmt: off` comment.
     comment_range: TextRange,
 
-    /// The range for which this suppression applies.
-    /// Most of the time, this is the range of the comment's line. An own-line `ty: ignore`
-    /// suppression also covers the following logical line.
-    /// However, there are few cases where the range gets expanded to
-    /// cover multiple lines:
-    /// * multiline strings: `expr + """multiline\nstring"""  # type: ignore`
-    /// * line continuations: `expr \ + "test"  # type: ignore`
     suppressed_range: TextRange,
 }
 
 impl Suppression {
-    /// Returns whether this suppression covers either endpoint of `range`.
-    ///
-    /// Requiring endpoint containment, rather than any intersection, prevents a suppression on an
-    /// inner expression from suppressing a diagnostic for an enclosing expression.
     fn applies_to(&self, range: TextRange) -> bool {
         self.suppressed_range.contains(range.start())
             || self.suppressed_range.contains_inclusive(range.end())
@@ -544,7 +475,6 @@ enum SuppressionKind {
 }
 
 impl SuppressionKind {
-    /// In a `type: ignore` comment, only codes prefixed with `ty:` belong to ty.
     fn code_prefix(self) -> &'static str {
         match self {
             Self::Ty => "",
@@ -573,24 +503,15 @@ impl fmt::Display for SuppressionKind {
     }
 }
 
-/// Unique ID for a suppression in a file.
-///
-/// ## Implementation
-/// The wrapped `TextRange` is the suppression's range.
-/// This is unique enough because it is its exact
-/// location in the source.
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, get_size2::GetSize)]
 pub(crate) struct FileSuppressionId(TextRange);
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq, get_size2::GetSize)]
 enum SuppressionTarget {
-    /// Suppress all lints
     All,
 
-    /// Suppress the lint with the given id
     Lint(LintId),
 
-    /// Suppresses no lint, e.g. `ty: ignore[]`
     Empty,
 }
 
@@ -599,11 +520,6 @@ impl SuppressionTarget {
         matches!(self, SuppressionTarget::Lint(_))
     }
 
-    /// Returns the conservative bit used to skip subtrees without this target.
-    ///
-    /// Lints are hashed into 62 buckets, with one bucket reserved for blanket suppressions and
-    /// one for editable suppressions. The interval index only traverses subtrees whose buckets
-    /// overlap the queried lint.
     fn target_mask(self) -> u64 {
         match self {
             SuppressionTarget::All => 1,
@@ -621,8 +537,6 @@ struct SuppressionsBuilder<'a> {
     lint_registry: &'a LintRegistry,
     source: &'a str,
 
-    /// Ignore comments at the top of the file before any non-trivia code apply to the entire file.
-    /// This boolean tracks if there has been any non trivia token.
     seen_non_trivia_token: bool,
 
     inline: Vec<Suppression>,
@@ -741,11 +655,6 @@ impl<'a> SuppressionsBuilder<'a> {
     }
 }
 
-/// Returns the range covered by an own-line suppression comment.
-///
-/// A suppression before a logical line covers the entire logical line. A suppression inside a
-/// multiline logical line covers the next non-comment physical line instead. This matches Ruff's
-/// own-line suppression behavior.
 fn own_line_suppression_range(range: TextRange, tokens: &Tokens) -> TextRange {
     let comment_token_start = tokens.token_range(range.start()).start();
     let (before, after) = tokens.split_at(comment_token_start);
@@ -788,13 +697,10 @@ fn own_line_suppression_range(range: TextRange, tokens: &Tokens) -> TextRange {
     TextRange::new(range.start(), end)
 }
 
-/// Suppression for an unknown lint rule.
 #[derive(Debug, PartialEq, Eq, get_size2::GetSize)]
 struct UnknownSuppression {
-    /// The range of the code.
     range: TextRange,
 
-    /// The range of the suppression comment
     comment_range: TextRange,
 
     reason: GetLintError,
@@ -806,17 +712,11 @@ struct InvalidSuppression {
     error: ParseError,
 }
 
-/// A start-sorted interval index.
-///
-/// The entries form an implicit balanced binary tree. Each entry stores the maximum interval end
-/// and target mask for its subtree, allowing queries to skip unrelated subtrees. Intervals may
-/// overlap or nest, and queries traverse them in reverse input order.
 #[derive(Debug, Eq, PartialEq, get_size2::GetSize)]
 struct IntervalIndex {
     entries: Box<[IntervalEntry]>,
 }
 
-/// An indexed value and the bounds of its implicit subtree.
 #[derive(Debug, Eq, PartialEq, get_size2::GetSize)]
 struct IntervalEntry {
     suppression: Suppression,
@@ -825,10 +725,8 @@ struct IntervalEntry {
 }
 
 impl IntervalIndex {
-    /// Marks lint-specific and empty suppressions that `--add-ignore` can consider extending.
     const EDITABLE_MASK: u64 = 1 << 63;
 
-    /// Builds an index from values sorted by interval start, retaining their input order.
     fn from_sorted(suppressions: Vec<Suppression>) -> Self {
         debug_assert!(
             suppressions.is_sorted_by_key(|suppression| suppression.suppressed_range.start())
@@ -856,7 +754,6 @@ impl IntervalIndex {
         Self { entries }
     }
 
-    /// Populates and returns the maximum end and target mask for `entries`.
     fn set_subtree_max_ends(entries: &mut [IntervalEntry]) -> (TextSize, u64) {
         let mid = entries.len() / 2;
         let (left, root_and_right) = entries.split_at_mut(mid);
@@ -876,11 +773,6 @@ impl IntervalIndex {
         (root.subtree_max_end, root.subtree_target_mask)
     }
 
-    /// Returns the indexed values that intersect `query`, in reverse input order.
-    ///
-    /// Interval endpoints are treated as inclusive so that an empty diagnostic range at an
-    /// interval boundary remains a candidate. Callers can apply stricter containment rules to the
-    /// returned values.
     fn intersecting_rev(
         &self,
         query: TextRange,

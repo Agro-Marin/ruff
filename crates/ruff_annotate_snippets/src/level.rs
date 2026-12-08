@@ -1,5 +1,3 @@
-//! [`Level`] constants for easy importing
-
 use alloc::borrow::Cow;
 
 use anstyle::Style;
@@ -8,57 +6,51 @@ use crate::renderer::stylesheet::Stylesheet;
 use crate::snippet::{ERROR_TXT, HELP_TXT, INFO_TXT, NOTE_TXT, WARNING_TXT};
 use crate::{Message, OptionCow, Title};
 
-/// Default `error:` [`Level`]
 pub const ERROR: Level<'_> = Level {
     name: None,
     level: LevelInner::Error,
 };
 
-/// Default `warning:` [`Level`]
 pub const WARNING: Level<'_> = Level {
     name: None,
     level: LevelInner::Warning,
 };
 
-/// Default `info:` [`Level`]
 pub const INFO: Level<'_> = Level {
     name: None,
     level: LevelInner::Info,
 };
 
-/// Default `note:` [`Level`]
 pub const NOTE: Level<'_> = Level {
     name: None,
     level: LevelInner::Note,
 };
 
-/// Default `help:` [`Level`]
 pub const HELP: Level<'_> = Level {
     name: None,
     level: LevelInner::Help,
 };
 
-/// Severity level for [`Title`]s and [`Message`]s
-///
-/// # Example
-///
-/// ```rust
-/// # use annotate_snippets::*;
-/// let report = &[
-///     Level::ERROR.primary_title("mismatched types").id("E0308")
-///         .element(Level::NOTE.message("expected reference")),
-///     Group::with_title(
-///         Level::HELP.secondary_title("function defined here")
-///     ),
-/// ];
-/// ```
+#[doc = " Severity level for [`Title`]s and [`Message`]s"]
+#[doc = ""]
+#[doc = " # Example"]
+#[doc = ""]
+#[doc = " ```rust"]
+#[doc = " # use annotate_snippets::*;"]
+#[doc = " let report = &["]
+#[doc = "     Level::ERROR.primary_title(\"mismatched types\").id(\"E0308\")"]
+#[doc = "         .element(Level::NOTE.message(\"expected reference\")),"]
+#[doc = "     Group::with_title("]
+#[doc = "         Level::HELP.secondary_title(\"function defined here\")"]
+#[doc = "     ),"]
+#[doc = " ];"]
+#[doc = " ```"]
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Level<'a> {
     pub(crate) name: Option<Option<Cow<'a, str>>>,
     pub(crate) level: LevelInner,
 }
 
-/// # Constructors
 impl<'a> Level<'a> {
     pub const ERROR: Level<'a> = ERROR;
     pub const WARNING: Level<'a> = WARNING;
@@ -68,17 +60,6 @@ impl<'a> Level<'a> {
 }
 
 impl<'a> Level<'a> {
-    /// For the primary, or root cause, [`Group`][crate::Group] (the first) in a [`Report`][crate::Report]
-    ///
-    /// See [`Group::with_title`][crate::Group::with_title]
-    ///
-    /// <div class="warning">
-    ///
-    /// Text passed to this function is considered "untrusted input", as such
-    /// all text is passed through a normalization function. Styled text is
-    /// not allowed to be passed to this function.
-    ///
-    /// </div>
     pub fn primary_title(self, text: impl Into<Cow<'a, str>>) -> Title<'a> {
         Title {
             level: self,
@@ -89,18 +70,6 @@ impl<'a> Level<'a> {
         }
     }
 
-    /// For any secondary, or context, [`Group`][crate::Group]s (subsequent) in a [`Report`][crate::Report]
-    ///
-    /// See [`Group::with_title`][crate::Group::with_title]
-    ///
-    /// <div class="warning">
-    ///
-    /// Text passed to this function is allowed to be styled, as such all
-    /// text is considered "trusted input" and has no normalizations applied to
-    /// it. [`normalize_untrusted_str`](crate::normalize_untrusted_str) can be
-    /// used to normalize untrusted text before it is passed to this function.
-    ///
-    /// </div>
     pub fn secondary_title(self, text: impl Into<Cow<'a, str>>) -> Title<'a> {
         Title {
             level: self,
@@ -111,16 +80,6 @@ impl<'a> Level<'a> {
         }
     }
 
-    /// A text [`Element`][crate::Element] in a [`Group`][crate::Group]
-    ///
-    /// <div class="warning">
-    ///
-    /// Text passed to this function is allowed to be styled, as such all
-    /// text is considered "trusted input" and has no normalizations applied to
-    /// it. [`normalize_untrusted_str`](crate::normalize_untrusted_str) can be
-    /// used to normalize untrusted text before it is passed to this function.
-    ///
-    /// </div>
     pub fn message(self, text: impl Into<Cow<'a, str>>) -> Message<'a> {
         Message {
             level: self,
@@ -145,24 +104,22 @@ impl<'a> Level<'a> {
     }
 }
 
-/// # Customize the `Level`
 impl<'a> Level<'a> {
-    /// Replace the name describing this [`Level`]
-    ///
-    /// <div class="warning">
-    ///
-    /// Text passed to this function is considered "untrusted input", as such
-    /// all text is passed through a normalization function. Pre-styled text is
-    /// not allowed to be passed to this function.
-    ///
-    /// </div>
-    ///
-    /// # Example
-    ///
-    /// ```rust
-    /// # #[allow(clippy::needless_doctest_main)]
+    #[doc = " Replace the name describing this [`Level`]"]
+    #[doc = ""]
+    #[doc = " <div class=\"warning\">"]
+    #[doc = ""]
+    #[doc = " Text passed to this function is considered \"untrusted input\", as such"]
+    #[doc = " all text is passed through a normalization function. Pre-styled text is"]
+    #[doc = " not allowed to be passed to this function."]
+    #[doc = ""]
+    #[doc = " </div>"]
+    #[doc = ""]
+    #[doc = " # Example"]
+    #[doc = ""]
+    #[doc = " ```rust"]
+    #[doc = " # #[allow(clippy::needless_doctest_main)]"]
     #[doc = include_str!("../examples/custom_level.rs")]
-    /// ```
     #[doc = include_str!("../examples/custom_level.svg")]
     pub fn with_name(self, name: impl Into<OptionCow<'a>>) -> Level<'a> {
         Level {
@@ -171,43 +128,43 @@ impl<'a> Level<'a> {
         }
     }
 
-    /// Do not show the [`Level`]s name
-    ///
-    /// Useful for:
-    /// - Another layer of the application will include the level (e.g. when rendering errors)
-    /// - [`Message`]s that are part of a previous [`Group`][crate::Group] [`Element`][crate::Element]s
-    ///
-    /// # Example
-    ///
-    /// ```rust
-    /// # use annotate_snippets::{Group, Snippet, AnnotationKind, Level};
-    ///let source = r#"fn main() {
-    ///     let b: &[u8] = include_str!("file.txt");    //~ ERROR mismatched types
-    ///     let s: &str = include_bytes!("file.txt");   //~ ERROR mismatched types
-    /// }"#;
-    /// let report = &[
-    ///     Level::ERROR.primary_title("mismatched types").id("E0308")
-    ///         .element(
-    ///             Snippet::source(source)
-    ///                 .path("$DIR/mismatched-types.rs")
-    ///                 .annotation(
-    ///                     AnnotationKind::Primary
-    ///                         .span(105..131)
-    ///                         .label("expected `&str`, found `&[u8; 0]`"),
-    ///                 )
-    ///                 .annotation(
-    ///                     AnnotationKind::Context
-    ///                         .span(98..102)
-    ///                         .label("expected due to this"),
-    ///                 ),
-    ///         )
-    ///         .element(
-    ///             Level::NOTE
-    ///                 .no_name()
-    ///                 .message("expected reference `&str`\nfound reference `&'static [u8; 0]`"),
-    ///         ),
-    /// ];
-    /// ```
+    #[doc = " Do not show the [`Level`]s name"]
+    #[doc = ""]
+    #[doc = " Useful for:"]
+    #[doc = " - Another layer of the application will include the level (e.g. when rendering errors)"]
+    #[doc = " - [`Message`]s that are part of a previous [`Group`][crate::Group] [`Element`][crate::Element]s"]
+    #[doc = ""]
+    #[doc = " # Example"]
+    #[doc = ""]
+    #[doc = " ```rust"]
+    #[doc = " # use annotate_snippets::{Group, Snippet, AnnotationKind, Level};"]
+    #[doc = "let source = r#\"fn main() {"]
+    #[doc = "     let b: &[u8] = include_str!(\"file.txt\");    //~ ERROR mismatched types"]
+    #[doc = "     let s: &str = include_bytes!(\"file.txt\");   //~ ERROR mismatched types"]
+    #[doc = " }\"#;"]
+    #[doc = " let report = &["]
+    #[doc = "     Level::ERROR.primary_title(\"mismatched types\").id(\"E0308\")"]
+    #[doc = "         .element("]
+    #[doc = "             Snippet::source(source)"]
+    #[doc = "                 .path(\"$DIR/mismatched-types.rs\")"]
+    #[doc = "                 .annotation("]
+    #[doc = "                     AnnotationKind::Primary"]
+    #[doc = "                         .span(105..131)"]
+    #[doc = "                         .label(\"expected `&str`, found `&[u8; 0]`\"),"]
+    #[doc = "                 )"]
+    #[doc = "                 .annotation("]
+    #[doc = "                     AnnotationKind::Context"]
+    #[doc = "                         .span(98..102)"]
+    #[doc = "                         .label(\"expected due to this\"),"]
+    #[doc = "                 ),"]
+    #[doc = "         )"]
+    #[doc = "         .element("]
+    #[doc = "             Level::NOTE"]
+    #[doc = "                 .no_name()"]
+    #[doc = "                 .message(\"expected reference `&str`\\nfound reference `&'static [u8; 0]`\"),"]
+    #[doc = "         ),"]
+    #[doc = " ];"]
+    #[doc = " ```"]
     pub fn no_name(self) -> Level<'a> {
         self.with_name(None::<&str>)
     }

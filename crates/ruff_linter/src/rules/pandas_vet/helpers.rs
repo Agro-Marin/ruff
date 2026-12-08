@@ -3,17 +3,12 @@ use ruff_python_semantic::{BindingKind, Imported, SemanticModel};
 
 #[derive(Debug)]
 pub(super) enum Resolution {
-    /// The expression resolves to an irrelevant expression type (e.g., a constant).
     IrrelevantExpression,
-    /// The expression resolves to an irrelevant binding (e.g., a function definition).
     IrrelevantBinding,
-    /// The expression resolves to a relevant local binding (e.g., a variable).
     RelevantLocal,
-    /// The expression resolves to the `pandas` module itself.
     PandasModule,
 }
 
-/// Test an [`Expr`] for relevance to Pandas-related operations.
 pub(super) fn test_expression(expr: &Expr, semantic: &SemanticModel) -> Resolution {
     match expr {
         Expr::StringLiteral(_)

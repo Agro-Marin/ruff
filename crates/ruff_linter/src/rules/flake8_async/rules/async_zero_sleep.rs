@@ -10,45 +10,45 @@ use crate::importer::ImportRequest;
 use crate::rules::flake8_async::helpers::AsyncModule;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for uses of `trio.sleep(0)` or `anyio.sleep(0)`.
-///
-/// ## Why is this bad?
-/// `trio.sleep(0)` is equivalent to calling `trio.lowlevel.checkpoint()`.
-/// However, the latter better conveys the intent of the code.
-///
-/// ## Example
-/// ```python
-/// import trio
-///
-///
-/// async def func():
-///     await trio.sleep(0)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import trio.lowlevel
-///
-///
-/// async def func():
-///     await trio.lowlevel.checkpoint()
-/// ```
-/// ## Fix safety
-/// This rule's fix is marked as unsafe if there's comments in the
-/// `trio.sleep(0)` expression, as comments may be removed.
-///
-/// For example, the fix would be marked as unsafe in the following case:
-/// ```python
-/// import trio
-///
-///
-/// async def func():
-///     await trio.sleep(  # comment
-///         # comment
-///         0
-///     )
-/// ```
+#[doc = r#"## What it does
+Checks for uses of `trio.sleep(0)` or `anyio.sleep(0)`.
+
+## Why is this bad?
+`trio.sleep(0)` is equivalent to calling `trio.lowlevel.checkpoint()`.
+However, the latter better conveys the intent of the code.
+
+## Example
+```python
+import trio
+
+
+async def func():
+    await trio.sleep(0)
+```
+
+Use instead:
+```python
+import trio.lowlevel
+
+
+async def func():
+    await trio.lowlevel.checkpoint()
+```
+## Fix safety
+This rule's fix is marked as unsafe if there's comments in the
+`trio.sleep(0)` expression, as comments may be removed.
+
+For example, the fix would be marked as unsafe in the following case:
+```python
+import trio
+
+
+async def func():
+    await trio.sleep(  # comment
+        # comment
+        0
+    )
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.5.0", category = Category::Style)]
 pub(crate) struct AsyncZeroSleep {
@@ -68,7 +68,6 @@ impl AlwaysFixableViolation for AsyncZeroSleep {
     }
 }
 
-/// ASYNC115
 pub(crate) fn async_zero_sleep(checker: &Checker, call: &ExprCall) {
     if !(checker.semantic().seen_module(Modules::TRIO)
         || checker.semantic().seen_module(Modules::ANYIO))

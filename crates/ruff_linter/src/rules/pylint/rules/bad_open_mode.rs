@@ -8,35 +8,35 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Check for an invalid `mode` argument in `open` calls.
-///
-/// ## Why is this bad?
-/// The `open` function accepts a `mode` argument that specifies how the file
-/// should be opened (e.g., read-only, write-only, append-only, etc.).
-///
-/// Python supports a variety of open modes: `r`, `w`, `a`, and `x`, to control
-/// reading, writing, appending, and creating, respectively, along with
-/// `b` (binary mode), `+` (read and write), and `U` (universal newlines),
-/// the latter of which is only valid alongside `r`. This rule detects both
-/// invalid combinations of modes and invalid characters in the mode string
-/// itself.
-///
-/// ## Example
-/// ```python
-/// with open("file", "rwx") as f:
-///     content = f.read()
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// with open("file", "r") as f:
-///     content = f.read()
-/// ```
-///
-/// ## References
-/// - [Python documentation: `open`](https://docs.python.org/3/library/functions.html#open)
+#[doc = r#"## What it does
+Check for an invalid `mode` argument in `open` calls.
+
+## Why is this bad?
+The `open` function accepts a `mode` argument that specifies how the file
+should be opened (e.g., read-only, write-only, append-only, etc.).
+
+Python supports a variety of open modes: `r`, `w`, `a`, and `x`, to control
+reading, writing, appending, and creating, respectively, along with
+`b` (binary mode), `+` (read and write), and `U` (universal newlines),
+the latter of which is only valid alongside `r`. This rule detects both
+invalid combinations of modes and invalid characters in the mode string
+itself.
+
+## Example
+```python
+with open("file", "rwx") as f:
+    content = f.read()
+```
+
+Use instead:
+
+```python
+with open("file", "r") as f:
+    content = f.read()
+```
+
+## References
+- [Python documentation: `open`](https://docs.python.org/3/library/functions.html#open)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.5.0", category = Category::Correctness)]
 pub(crate) struct BadOpenMode {
@@ -51,7 +51,6 @@ impl Violation for BadOpenMode {
     }
 }
 
-/// PLW1501
 pub(crate) fn bad_open_mode(checker: &Checker, call: &ast::ExprCall) {
     let Some(kind) = is_open(call.func.as_ref(), checker.semantic()) else {
         return;
@@ -79,13 +78,10 @@ pub(crate) fn bad_open_mode(checker: &Checker, call: &ast::ExprCall) {
 
 #[derive(Debug, Copy, Clone)]
 enum Kind {
-    /// A call to the builtin `open(...)`.
     Builtin,
-    /// A call to `pathlib.Path(...).open(...)`.
     Pathlib,
 }
 
-/// If a function is a call to `open`, returns the kind of `open` call.
 fn is_open(func: &Expr, semantic: &SemanticModel) -> Option<Kind> {
     if semantic.match_builtin_expr(func, "open") {
         return Some(Kind::Builtin);
@@ -103,7 +99,6 @@ fn is_open(func: &Expr, semantic: &SemanticModel) -> Option<Kind> {
         .then_some(Kind::Pathlib)
 }
 
-/// Returns the mode argument, if present.
 fn extract_mode(call: &ast::ExprCall, kind: Kind) -> Option<&Expr> {
     match kind {
         Kind::Builtin => call.arguments.find_argument_value("mode", 1),

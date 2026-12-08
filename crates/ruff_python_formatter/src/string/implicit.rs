@@ -26,8 +26,6 @@ use crate::string::normalize::{
 };
 use crate::string::{StringLikeExtensions, StringNormalizer, StringQuotes, normalize_string};
 
-/// Formats any implicitly concatenated string. This could be any valid combination
-/// of string, bytes, f-string, or t-string literals.
 pub(crate) struct FormatImplicitConcatenatedString<'a> {
     string: StringLike<'a>,
 }
@@ -63,7 +61,6 @@ impl Format<PyFormatContext<'_>> for FormatImplicitConcatenatedString<'_> {
     }
 }
 
-/// Formats an implicit concatenated string where parts are separated by a space or line break.
 pub(crate) struct FormatImplicitConcatenatedStringExpanded<'a> {
     string: StringLike<'a>,
     layout: ImplicitConcatenatedLayout,
@@ -115,13 +112,10 @@ impl Format<PyFormatContext<'_>> for FormatImplicitConcatenatedStringExpanded<'_
 
 #[derive(Copy, Clone, Debug)]
 pub(crate) enum ImplicitConcatenatedLayout {
-    /// The string might get joined into a single string if it fits on a single line.
     MaybeFlat,
-    /// The string will remain a multipart string.
     Multipart,
 }
 
-/// Formats an implicit concatenated string where parts are joined into a single string if possible.
 pub(crate) struct FormatImplicitConcatenatedStringFlat<'a> {
     string: StringLike<'a>,
     flags: AnyStringFlags,
@@ -129,7 +123,6 @@ pub(crate) struct FormatImplicitConcatenatedStringFlat<'a> {
 }
 
 impl<'a> FormatImplicitConcatenatedStringFlat<'a> {
-    /// Creates a new formatter. Returns `None` if the string can't be merged into a single string.
     pub(crate) fn new(string: StringLike<'a>, context: &PyFormatContext) -> Option<Self> {
         fn merge_flags(string: StringLike, context: &PyFormatContext) -> Option<AnyStringFlags> {
             if string.is_multiline(context) {

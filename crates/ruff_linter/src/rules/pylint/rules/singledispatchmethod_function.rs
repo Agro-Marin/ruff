@@ -9,38 +9,38 @@ use crate::codes::Category;
 use crate::importer::ImportRequest;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for non-method functions decorated with `@singledispatchmethod`.
-///
-/// ## Why is this bad?
-/// The `@singledispatchmethod` decorator is intended for use with methods, not
-/// functions.
-///
-/// Instead, use the `@singledispatch` decorator.
-///
-/// ## Example
-///
-/// ```python
-/// from functools import singledispatchmethod
-///
-///
-/// @singledispatchmethod
-/// def func(arg): ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// from functools import singledispatch
-///
-///
-/// @singledispatch
-/// def func(arg): ...
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe, as migrating from `@singledispatchmethod` to
-/// `@singledispatch` may change the behavior of the code.
+#[doc = r#"## What it does
+Checks for non-method functions decorated with `@singledispatchmethod`.
+
+## Why is this bad?
+The `@singledispatchmethod` decorator is intended for use with methods, not
+functions.
+
+Instead, use the `@singledispatch` decorator.
+
+## Example
+
+```python
+from functools import singledispatchmethod
+
+
+@singledispatchmethod
+def func(arg): ...
+```
+
+Use instead:
+
+```python
+from functools import singledispatch
+
+
+@singledispatch
+def func(arg): ...
+```
+
+## Fix safety
+This rule's fix is marked as unsafe, as migrating from `@singledispatchmethod` to
+`@singledispatch` may change the behavior of the code."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.6.0", category = Category::Suspicious)]
 pub(crate) struct SingledispatchmethodFunction;
@@ -58,7 +58,6 @@ impl Violation for SingledispatchmethodFunction {
     }
 }
 
-/// PLE1520
 pub(crate) fn singledispatchmethod_function(checker: &Checker, scope: &Scope) {
     let Some(func) = scope.kind.as_function() else {
         return;

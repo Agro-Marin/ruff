@@ -26,61 +26,61 @@ use crate::rules::flake8_pytest_style::helpers::{
     keyword_is_literal,
 };
 
-/// ## What it does
-/// Checks for argument-free `@pytest.fixture()` decorators with or without
-/// parentheses, depending on the [`lint.flake8-pytest-style.fixture-parentheses`]
-/// setting.
-///
-/// ## Why is this bad?
-/// If a `@pytest.fixture()` doesn't take any arguments, the parentheses are
-/// optional.
-///
-/// Either removing those unnecessary parentheses _or_ requiring them for all
-/// fixtures is fine, but it's best to be consistent. The rule defaults to
-/// removing unnecessary parentheses, to match the documentation of the
-/// official pytest projects.
-///
-/// ## Example
-///
-/// ```python
-/// import pytest
-///
-///
-/// @pytest.fixture()
-/// def my_fixture(): ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// import pytest
-///
-///
-/// @pytest.fixture
-/// def my_fixture(): ...
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe if there's comments in the
-/// `pytest.fixture` decorator.
-///
-/// For example, the fix would be marked as unsafe in the following case:
-/// ```python
-/// import pytest
-///
-///
-/// @pytest.fixture(
-///     # comment
-///     # scope = "module"
-/// )
-/// def my_fixture(): ...
-/// ```
-///
-/// ## Options
-/// - `lint.flake8-pytest-style.fixture-parentheses`
-///
-/// ## References
-/// - [`pytest` documentation: API Reference: Fixtures](https://docs.pytest.org/en/latest/reference/reference.html#fixtures-api)
+#[doc = r#"## What it does
+Checks for argument-free `@pytest.fixture()` decorators with or without
+parentheses, depending on the [`lint.flake8-pytest-style.fixture-parentheses`]
+setting.
+
+## Why is this bad?
+If a `@pytest.fixture()` doesn't take any arguments, the parentheses are
+optional.
+
+Either removing those unnecessary parentheses _or_ requiring them for all
+fixtures is fine, but it's best to be consistent. The rule defaults to
+removing unnecessary parentheses, to match the documentation of the
+official pytest projects.
+
+## Example
+
+```python
+import pytest
+
+
+@pytest.fixture()
+def my_fixture(): ...
+```
+
+Use instead:
+
+```python
+import pytest
+
+
+@pytest.fixture
+def my_fixture(): ...
+```
+
+## Fix safety
+This rule's fix is marked as unsafe if there's comments in the
+`pytest.fixture` decorator.
+
+For example, the fix would be marked as unsafe in the following case:
+```python
+import pytest
+
+
+@pytest.fixture(
+    # comment
+    # scope = "module"
+)
+def my_fixture(): ...
+```
+
+## Options
+- `lint.flake8-pytest-style.fixture-parentheses`
+
+## References
+- [`pytest` documentation: API Reference: Fixtures](https://docs.pytest.org/en/latest/reference/reference.html#fixtures-api)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.208", category = Category::Pedantic)]
 pub(crate) struct PytestFixtureIncorrectParenthesesStyle {
@@ -104,35 +104,35 @@ impl AlwaysFixableViolation for PytestFixtureIncorrectParenthesesStyle {
     }
 }
 
-/// ## What it does
-/// Checks for `pytest.fixture` calls with positional arguments.
-///
-/// ## Why is this bad?
-/// For clarity and consistency, prefer using keyword arguments to specify
-/// fixture configuration.
-///
-/// ## Example
-///
-/// ```python
-/// import pytest
-///
-///
-/// @pytest.fixture("module")
-/// def my_fixture(): ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// import pytest
-///
-///
-/// @pytest.fixture(scope="module")
-/// def my_fixture(): ...
-/// ```
-///
-/// ## References
-/// - [`pytest` documentation: `@pytest.fixture` functions](https://docs.pytest.org/en/latest/reference/reference.html#pytest-fixture)
+#[doc = r#"## What it does
+Checks for `pytest.fixture` calls with positional arguments.
+
+## Why is this bad?
+For clarity and consistency, prefer using keyword arguments to specify
+fixture configuration.
+
+## Example
+
+```python
+import pytest
+
+
+@pytest.fixture("module")
+def my_fixture(): ...
+```
+
+Use instead:
+
+```python
+import pytest
+
+
+@pytest.fixture(scope="module")
+def my_fixture(): ...
+```
+
+## References
+- [`pytest` documentation: `@pytest.fixture` functions](https://docs.pytest.org/en/latest/reference/reference.html#pytest-fixture)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.208", category = Category::Pedantic)]
 pub(crate) struct PytestFixturePositionalArgs {
@@ -147,34 +147,34 @@ impl Violation for PytestFixturePositionalArgs {
     }
 }
 
-/// ## What it does
-/// Checks for `pytest.fixture` calls with `scope="function"`.
-///
-/// ## Why is this bad?
-/// `scope="function"` can be omitted, as it is the default.
-///
-/// ## Example
-///
-/// ```python
-/// import pytest
-///
-///
-/// @pytest.fixture(scope="function")
-/// def my_fixture(): ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// import pytest
-///
-///
-/// @pytest.fixture()
-/// def my_fixture(): ...
-/// ```
-///
-/// ## References
-/// - [`pytest` documentation: `@pytest.fixture` functions](https://docs.pytest.org/en/latest/reference/reference.html#pytest-fixture)
+#[doc = r#"## What it does
+Checks for `pytest.fixture` calls with `scope="function"`.
+
+## Why is this bad?
+`scope="function"` can be omitted, as it is the default.
+
+## Example
+
+```python
+import pytest
+
+
+@pytest.fixture(scope="function")
+def my_fixture(): ...
+```
+
+Use instead:
+
+```python
+import pytest
+
+
+@pytest.fixture()
+def my_fixture(): ...
+```
+
+## References
+- [`pytest` documentation: `@pytest.fixture` functions](https://docs.pytest.org/en/latest/reference/reference.html#pytest-fixture)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.208", category = Category::Pedantic)]
 pub(crate) struct PytestExtraneousScopeFunction;
@@ -190,54 +190,54 @@ impl AlwaysFixableViolation for PytestExtraneousScopeFunction {
     }
 }
 
-/// ## Removal
-/// This rule has been removed because marking fixtures that do not return a value with an underscore
-/// isn't a practice recommended by the pytest community.
-///
-/// ## What it does
-/// Checks for `pytest` fixtures that do not return a value, but are not named
-/// with a leading underscore.
-///
-/// ## Why is this bad?
-/// By convention, fixtures that don't return a value should be named with a
-/// leading underscore, while fixtures that do return a value should not.
-///
-/// This rule ignores abstract fixtures and generators.
-///
-/// ## Example
-/// ```python
-/// import pytest
-///
-///
-/// @pytest.fixture()
-/// def patch_something(mocker):
-///     mocker.patch("module.object")
-///
-///
-/// @pytest.fixture()
-/// def use_context():
-///     with create_context():
-///         yield
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import pytest
-///
-///
-/// @pytest.fixture()
-/// def _patch_something(mocker):
-///     mocker.patch("module.object")
-///
-///
-/// @pytest.fixture()
-/// def _use_context():
-///     with create_context():
-///         yield
-/// ```
-///
-/// ## References
-/// - [`pytest` documentation: `@pytest.fixture` functions](https://docs.pytest.org/en/latest/reference/reference.html#pytest-fixture)
+#[doc = r#"## Removal
+This rule has been removed because marking fixtures that do not return a value with an underscore
+isn't a practice recommended by the pytest community.
+
+## What it does
+Checks for `pytest` fixtures that do not return a value, but are not named
+with a leading underscore.
+
+## Why is this bad?
+By convention, fixtures that don't return a value should be named with a
+leading underscore, while fixtures that do return a value should not.
+
+This rule ignores abstract fixtures and generators.
+
+## Example
+```python
+import pytest
+
+
+@pytest.fixture()
+def patch_something(mocker):
+    mocker.patch("module.object")
+
+
+@pytest.fixture()
+def use_context():
+    with create_context():
+        yield
+```
+
+Use instead:
+```python
+import pytest
+
+
+@pytest.fixture()
+def _patch_something(mocker):
+    mocker.patch("module.object")
+
+
+@pytest.fixture()
+def _use_context():
+    with create_context():
+        yield
+```
+
+## References
+- [`pytest` documentation: `@pytest.fixture` functions](https://docs.pytest.org/en/latest/reference/reference.html#pytest-fixture)"#]
 #[derive(ViolationMetadata)]
 #[deprecated(note = "PT004 has been removed")]
 #[violation_metadata(removed_since = "0.8.0", category = Category::Pedantic)]
@@ -254,56 +254,56 @@ impl Violation for PytestMissingFixtureNameUnderscore {
     }
 }
 
-/// ## Removal
-/// This rule has been removed because marking fixtures that do not return a value with an underscore
-/// isn't a practice recommended by the pytest community.
-///
-/// ## What it does
-/// Checks for `pytest` fixtures that return a value, but are named with a
-/// leading underscore.
-///
-/// ## Why is this bad?
-/// By convention, fixtures that don't return a value should be named with a
-/// leading underscore, while fixtures that do return a value should not.
-///
-/// This rule ignores abstract fixtures.
-///
-/// ## Example
-/// ```python
-/// import pytest
-///
-///
-/// @pytest.fixture()
-/// def _some_object():
-///     return SomeClass()
-///
-///
-/// @pytest.fixture()
-/// def _some_object_with_cleanup():
-///     obj = SomeClass()
-///     yield obj
-///     obj.cleanup()
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import pytest
-///
-///
-/// @pytest.fixture()
-/// def some_object():
-///     return SomeClass()
-///
-///
-/// @pytest.fixture()
-/// def some_object_with_cleanup():
-///     obj = SomeClass()
-///     yield obj
-///     obj.cleanup()
-/// ```
-///
-/// ## References
-/// - [`pytest` documentation: `@pytest.fixture` functions](https://docs.pytest.org/en/latest/reference/reference.html#pytest-fixture)
+#[doc = r#"## Removal
+This rule has been removed because marking fixtures that do not return a value with an underscore
+isn't a practice recommended by the pytest community.
+
+## What it does
+Checks for `pytest` fixtures that return a value, but are named with a
+leading underscore.
+
+## Why is this bad?
+By convention, fixtures that don't return a value should be named with a
+leading underscore, while fixtures that do return a value should not.
+
+This rule ignores abstract fixtures.
+
+## Example
+```python
+import pytest
+
+
+@pytest.fixture()
+def _some_object():
+    return SomeClass()
+
+
+@pytest.fixture()
+def _some_object_with_cleanup():
+    obj = SomeClass()
+    yield obj
+    obj.cleanup()
+```
+
+Use instead:
+```python
+import pytest
+
+
+@pytest.fixture()
+def some_object():
+    return SomeClass()
+
+
+@pytest.fixture()
+def some_object_with_cleanup():
+    obj = SomeClass()
+    yield obj
+    obj.cleanup()
+```
+
+## References
+- [`pytest` documentation: `@pytest.fixture` functions](https://docs.pytest.org/en/latest/reference/reference.html#pytest-fixture)"#]
 #[derive(ViolationMetadata)]
 #[deprecated(note = "PT005 has been removed")]
 #[violation_metadata(removed_since = "0.8.0", category = Category::Pedantic)]
@@ -320,51 +320,51 @@ impl Violation for PytestIncorrectFixtureNameUnderscore {
     }
 }
 
-/// ## What it does
-/// Checks for `pytest` test functions that should be decorated with
-/// `@pytest.mark.usefixtures`.
-///
-/// ## Why is this bad?
-/// In `pytest`, fixture injection is used to activate fixtures in a test
-/// function.
-///
-/// Fixtures can be injected either by passing them as parameters to the test
-/// function, or by using the `@pytest.mark.usefixtures` decorator.
-///
-/// If the test function depends on the fixture being activated, but does not
-/// use it in the test body or otherwise rely on its return value, prefer
-/// the `@pytest.mark.usefixtures` decorator, to make the dependency explicit
-/// and avoid the confusion caused by unused arguments.
-///
-/// ## Example
-///
-/// ```python
-/// import pytest
-///
-///
-/// @pytest.fixture
-/// def _patch_something(): ...
-///
-///
-/// def test_foo(_patch_something): ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// import pytest
-///
-///
-/// @pytest.fixture
-/// def _patch_something(): ...
-///
-///
-/// @pytest.mark.usefixtures("_patch_something")
-/// def test_foo(): ...
-/// ```
-///
-/// ## References
-/// - [`pytest` documentation: `pytest.mark.usefixtures`](https://docs.pytest.org/en/latest/reference/reference.html#pytest-mark-usefixtures)
+#[doc = r#"## What it does
+Checks for `pytest` test functions that should be decorated with
+`@pytest.mark.usefixtures`.
+
+## Why is this bad?
+In `pytest`, fixture injection is used to activate fixtures in a test
+function.
+
+Fixtures can be injected either by passing them as parameters to the test
+function, or by using the `@pytest.mark.usefixtures` decorator.
+
+If the test function depends on the fixture being activated, but does not
+use it in the test body or otherwise rely on its return value, prefer
+the `@pytest.mark.usefixtures` decorator, to make the dependency explicit
+and avoid the confusion caused by unused arguments.
+
+## Example
+
+```python
+import pytest
+
+
+@pytest.fixture
+def _patch_something(): ...
+
+
+def test_foo(_patch_something): ...
+```
+
+Use instead:
+
+```python
+import pytest
+
+
+@pytest.fixture
+def _patch_something(): ...
+
+
+@pytest.mark.usefixtures("_patch_something")
+def test_foo(): ...
+```
+
+## References
+- [`pytest` documentation: `pytest.mark.usefixtures`](https://docs.pytest.org/en/latest/reference/reference.html#pytest-mark-usefixtures)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.208", category = Category::Pedantic)]
 pub(crate) struct PytestFixtureParamWithoutValue {
@@ -382,50 +382,50 @@ impl Violation for PytestFixtureParamWithoutValue {
     }
 }
 
-/// ## What it does
-/// Checks for `pytest.yield_fixture` usage.
-///
-/// ## Why is this bad?
-/// `pytest.fixture` has supported `yield` since pytest 3.0, which left
-/// `pytest.yield_fixture` as a plain alias for it. The alias has been
-/// deprecated since pytest 6.2, now raises a `PytestRemovedIn10Warning`, and
-/// will be removed in pytest 10.
-///
-/// The two are the same function, so switching to `pytest.fixture` is a
-/// rename with no other consequence.
-///
-/// ## Example
-/// ```python
-/// import pytest
-///
-///
-/// @pytest.yield_fixture()
-/// def my_fixture():
-///     obj = SomeClass()
-///     yield obj
-///     obj.cleanup()
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import pytest
-///
-///
-/// @pytest.fixture()
-/// def my_fixture():
-///     obj = SomeClass()
-///     yield obj
-///     obj.cleanup()
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as safe, unless the decorator contains comments
-/// that the fix would remove. `pytest.yield_fixture` and `pytest.fixture` are
-/// the same function; the only behavioral difference is the deprecation
-/// warning that `pytest.yield_fixture` emits.
-///
-/// ## References
-/// - [`pytest` documentation: the `yield_fixture` function/decorator](https://docs.pytest.org/en/stable/deprecations.html#the-yield-fixture-function-decorator)
+#[doc = r#"## What it does
+Checks for `pytest.yield_fixture` usage.
+
+## Why is this bad?
+`pytest.fixture` has supported `yield` since pytest 3.0, which left
+`pytest.yield_fixture` as a plain alias for it. The alias has been
+deprecated since pytest 6.2, now raises a `PytestRemovedIn10Warning`, and
+will be removed in pytest 10.
+
+The two are the same function, so switching to `pytest.fixture` is a
+rename with no other consequence.
+
+## Example
+```python
+import pytest
+
+
+@pytest.yield_fixture()
+def my_fixture():
+    obj = SomeClass()
+    yield obj
+    obj.cleanup()
+```
+
+Use instead:
+```python
+import pytest
+
+
+@pytest.fixture()
+def my_fixture():
+    obj = SomeClass()
+    yield obj
+    obj.cleanup()
+```
+
+## Fix safety
+This rule's fix is marked as safe, unless the decorator contains comments
+that the fix would remove. `pytest.yield_fixture` and `pytest.fixture` are
+the same function; the only behavioral difference is the deprecation
+warning that `pytest.yield_fixture` emits.
+
+## References
+- [`pytest` documentation: the `yield_fixture` function/decorator](https://docs.pytest.org/en/stable/deprecations.html#the-yield-fixture-function-decorator)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.208", category = Category::Suspicious)]
 pub(crate) struct PytestDeprecatedYieldFixture;
@@ -443,55 +443,55 @@ impl Violation for PytestDeprecatedYieldFixture {
     }
 }
 
-/// ## What it does
-/// Checks for unnecessary `request.addfinalizer` usages in `pytest` fixtures.
-///
-/// ## Why is this bad?
-/// `pytest` offers two ways to perform cleanup in fixture code. The first is
-/// sequential (via the `yield` statement), the second callback-based (via
-/// `request.addfinalizer`).
-///
-/// The sequential approach is more readable and should be preferred, unless
-/// the fixture uses the "factory as fixture" pattern.
-///
-/// ## Example
-/// ```python
-/// import pytest
-///
-///
-/// @pytest.fixture()
-/// def my_fixture(request):
-///     resource = acquire_resource()
-///     request.addfinalizer(resource.release)
-///     return resource
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import pytest
-///
-///
-/// @pytest.fixture()
-/// def my_fixture():
-///     resource = acquire_resource()
-///     yield resource
-///     resource.release()
-///
-///
-/// # "factory-as-fixture" pattern
-/// @pytest.fixture()
-/// def my_factory(request):
-///     def create_resource(arg):
-///         resource = acquire_resource(arg)
-///         request.addfinalizer(resource.release)
-///         return resource
-///
-///     return create_resource
-/// ```
-///
-/// ## References
-/// - [`pytest` documentation: Adding finalizers directly](https://docs.pytest.org/en/latest/how-to/fixtures.html#adding-finalizers-directly)
-/// - [`pytest` documentation: Factories as fixtures](https://docs.pytest.org/en/latest/how-to/fixtures.html#factories-as-fixtures)
+#[doc = r#"## What it does
+Checks for unnecessary `request.addfinalizer` usages in `pytest` fixtures.
+
+## Why is this bad?
+`pytest` offers two ways to perform cleanup in fixture code. The first is
+sequential (via the `yield` statement), the second callback-based (via
+`request.addfinalizer`).
+
+The sequential approach is more readable and should be preferred, unless
+the fixture uses the "factory as fixture" pattern.
+
+## Example
+```python
+import pytest
+
+
+@pytest.fixture()
+def my_fixture(request):
+    resource = acquire_resource()
+    request.addfinalizer(resource.release)
+    return resource
+```
+
+Use instead:
+```python
+import pytest
+
+
+@pytest.fixture()
+def my_fixture():
+    resource = acquire_resource()
+    yield resource
+    resource.release()
+
+
+# "factory-as-fixture" pattern
+@pytest.fixture()
+def my_factory(request):
+    def create_resource(arg):
+        resource = acquire_resource(arg)
+        request.addfinalizer(resource.release)
+        return resource
+
+    return create_resource
+```
+
+## References
+- [`pytest` documentation: Adding finalizers directly](https://docs.pytest.org/en/latest/how-to/fixtures.html#adding-finalizers-directly)
+- [`pytest` documentation: Factories as fixtures](https://docs.pytest.org/en/latest/how-to/fixtures.html#factories-as-fixtures)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.208", category = Category::Pedantic)]
 pub(crate) struct PytestFixtureFinalizerCallback;
@@ -502,50 +502,50 @@ impl Violation for PytestFixtureFinalizerCallback {
         "Use `yield` instead of `request.addfinalizer`".to_string()
     }
 }
-/// ## What it does
-/// Checks for unnecessary `yield` expressions in `pytest` fixtures.
-///
-/// ## Why is this bad?
-/// In `pytest` fixtures, the `yield` expression should only be used for fixtures
-/// that include teardown code, to clean up the fixture after the test function
-/// has finished executing.
-///
-/// ## Example
-/// ```python
-/// import pytest
-///
-///
-/// @pytest.fixture()
-/// def my_fixture():
-///     resource = acquire_resource()
-///     yield resource
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import pytest
-///
-///
-/// @pytest.fixture()
-/// def my_fixture_with_teardown():
-///     resource = acquire_resource()
-///     yield resource
-///     resource.release()
-///
-///
-/// @pytest.fixture()
-/// def my_fixture_without_teardown():
-///     resource = acquire_resource()
-///     return resource
-/// ```
-///
-/// ## Fix safety
-///
-/// This rule's fix is always marked unsafe because removing the `yield` can change the behavior of
-/// code that relies on implicit cleanup, such as when a value is garbage-collected.
-///
-/// ## References
-/// - [`pytest` documentation: Teardown/Cleanup](https://docs.pytest.org/en/latest/how-to/fixtures.html#teardown-cleanup-aka-fixture-finalization)
+#[doc = r#"## What it does
+Checks for unnecessary `yield` expressions in `pytest` fixtures.
+
+## Why is this bad?
+In `pytest` fixtures, the `yield` expression should only be used for fixtures
+that include teardown code, to clean up the fixture after the test function
+has finished executing.
+
+## Example
+```python
+import pytest
+
+
+@pytest.fixture()
+def my_fixture():
+    resource = acquire_resource()
+    yield resource
+```
+
+Use instead:
+```python
+import pytest
+
+
+@pytest.fixture()
+def my_fixture_with_teardown():
+    resource = acquire_resource()
+    yield resource
+    resource.release()
+
+
+@pytest.fixture()
+def my_fixture_without_teardown():
+    resource = acquire_resource()
+    return resource
+```
+
+## Fix safety
+
+This rule's fix is always marked unsafe because removing the `yield` can change the behavior of
+code that relies on implicit cleanup, such as when a value is garbage-collected.
+
+## References
+- [`pytest` documentation: Teardown/Cleanup](https://docs.pytest.org/en/latest/how-to/fixtures.html#teardown-cleanup-aka-fixture-finalization)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.208", category = Category::Pedantic)]
 pub(crate) struct PytestUselessYieldFixture {
@@ -564,46 +564,46 @@ impl AlwaysFixableViolation for PytestUselessYieldFixture {
     }
 }
 
-/// ## What it does
-/// Checks for `pytest.mark.usefixtures` decorators applied to `pytest`
-/// fixtures.
-///
-/// ## Why is this bad?
-/// The `pytest.mark.usefixtures` decorator has no effect on `pytest` fixtures.
-///
-/// ## Example
-/// ```python
-/// import pytest
-///
-///
-/// @pytest.fixture()
-/// def a():
-///     pass
-///
-///
-/// @pytest.mark.usefixtures("a")
-/// @pytest.fixture()
-/// def b(a):
-///     pass
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import pytest
-///
-///
-/// @pytest.fixture()
-/// def a():
-///     pass
-///
-///
-/// @pytest.fixture()
-/// def b(a):
-///     pass
-/// ```
-///
-/// ## References
-/// - [`pytest` documentation: `pytest.mark.usefixtures`](https://docs.pytest.org/en/latest/reference/reference.html#pytest-mark-usefixtures)
+#[doc = r#"## What it does
+Checks for `pytest.mark.usefixtures` decorators applied to `pytest`
+fixtures.
+
+## Why is this bad?
+The `pytest.mark.usefixtures` decorator has no effect on `pytest` fixtures.
+
+## Example
+```python
+import pytest
+
+
+@pytest.fixture()
+def a():
+    pass
+
+
+@pytest.mark.usefixtures("a")
+@pytest.fixture()
+def b(a):
+    pass
+```
+
+Use instead:
+```python
+import pytest
+
+
+@pytest.fixture()
+def a():
+    pass
+
+
+@pytest.fixture()
+def b(a):
+    pass
+```
+
+## References
+- [`pytest` documentation: `pytest.mark.usefixtures`](https://docs.pytest.org/en/latest/reference/reference.html#pytest-mark-usefixtures)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.208", category = Category::Correctness)]
 pub(crate) struct PytestErroneousUseFixturesOnFixture;
@@ -619,35 +619,35 @@ impl AlwaysFixableViolation for PytestErroneousUseFixturesOnFixture {
     }
 }
 
-/// ## What it does
-/// Checks for unnecessary `@pytest.mark.asyncio` decorators applied to fixtures.
-///
-/// ## Why is this bad?
-/// `pytest.mark.asyncio` is unnecessary for fixtures.
-///
-/// ## Example
-/// ```python
-/// import pytest
-///
-///
-/// @pytest.mark.asyncio()
-/// @pytest.fixture()
-/// async def my_fixture():
-///     return 0
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import pytest
-///
-///
-/// @pytest.fixture()
-/// async def my_fixture():
-///     return 0
-/// ```
-///
-/// ## References
-/// - [PyPI: `pytest-asyncio`](https://pypi.org/project/pytest-asyncio/)
+#[doc = r#"## What it does
+Checks for unnecessary `@pytest.mark.asyncio` decorators applied to fixtures.
+
+## Why is this bad?
+`pytest.mark.asyncio` is unnecessary for fixtures.
+
+## Example
+```python
+import pytest
+
+
+@pytest.mark.asyncio()
+@pytest.fixture()
+async def my_fixture():
+    return 0
+```
+
+Use instead:
+```python
+import pytest
+
+
+@pytest.fixture()
+async def my_fixture():
+    return 0
+```
+
+## References
+- [PyPI: `pytest-asyncio`](https://pypi.org/project/pytest-asyncio/)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.208", category = Category::Correctness)]
 pub(crate) struct PytestUnnecessaryAsyncioMarkOnFixture;
@@ -663,7 +663,6 @@ impl AlwaysFixableViolation for PytestUnnecessaryAsyncioMarkOnFixture {
     }
 }
 
-/// Visitor that skips functions
 #[derive(Debug, Default)]
 struct SkipFunctionsVisitor<'a> {
     has_return_with_value: bool,
@@ -738,7 +737,6 @@ fn pytest_fixture_parentheses(
     diagnostic.set_fix(fix);
 }
 
-/// PT001, PT002, PT003
 fn check_fixture_decorator(checker: &Checker, func_name: &str, decorator: &Decorator) {
     match &decorator.expression {
         Expr::Call(ast::ExprCall {
@@ -820,7 +818,6 @@ fn check_fixture_decorator(checker: &Checker, func_name: &str, decorator: &Decor
     }
 }
 
-/// PT022
 fn check_fixture_returns(checker: &Checker, name: &str, body: &[Stmt], returns: Option<&Expr>) {
     let mut visitor = SkipFunctionsVisitor::default();
 
@@ -873,7 +870,6 @@ fn check_fixture_returns(checker: &Checker, name: &str, body: &[Stmt], returns: 
     }
 }
 
-/// PT019
 fn check_test_function_args(checker: &Checker, parameters: &Parameters, decorators: &[Decorator]) {
     let mut named_parametrize = FxHashSet::default();
     for decorator in decorators.iter().filter(|decorator| {
@@ -929,7 +925,6 @@ fn check_test_function_args(checker: &Checker, parameters: &Parameters, decorato
     }
 }
 
-/// PT020
 fn check_fixture_decorator_name(checker: &Checker, decorator: &Decorator) {
     if is_pytest_yield_fixture(decorator, checker.semantic()) {
         let mut diagnostic =
@@ -963,7 +958,6 @@ fn check_fixture_decorator_name(checker: &Checker, decorator: &Decorator) {
     }
 }
 
-/// PT021
 fn check_fixture_addfinalizer(checker: &Checker, parameters: &Parameters, body: &[Stmt]) {
     if !parameters.includes("request") {
         return;
@@ -980,7 +974,6 @@ fn check_fixture_addfinalizer(checker: &Checker, parameters: &Parameters, body: 
     }
 }
 
-/// PT024, PT025
 fn check_fixture_marks(checker: &Checker, decorators: &[Decorator]) {
     for (expr, marker) in get_mark_decorators(decorators, checker.semantic()) {
         if checker.is_rule_enabled(Rule::PytestUnnecessaryAsyncioMarkOnFixture) {

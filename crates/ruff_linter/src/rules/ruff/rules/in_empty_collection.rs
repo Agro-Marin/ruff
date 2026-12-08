@@ -7,24 +7,24 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for membership tests on empty collections (such as `list`, `tuple`, `set`, or `dict`).
-///
-/// ## Why is this bad?
-/// If the collection is always empty, the check is unnecessary and can be removed.
-///
-/// ## Example
-///
-/// ```python
-/// if 1 not in set():
-///     print("got it!")
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// print("got it!")
-/// ```
+#[doc = r#"## What it does
+Checks for membership tests on empty collections (such as `list`, `tuple`, `set`, or `dict`).
+
+## Why is this bad?
+If the collection is always empty, the check is unnecessary and can be removed.
+
+## Example
+
+```python
+if 1 not in set():
+    print("got it!")
+```
+
+Use instead:
+
+```python
+print("got it!")
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.15.0", category = Category::Correctness)]
 pub(crate) struct InEmptyCollection;
@@ -36,7 +36,6 @@ impl Violation for InEmptyCollection {
     }
 }
 
-/// RUF060
 pub(crate) fn in_empty_collection(checker: &Checker, compare: &ast::ExprCompare) {
     let Some((_, CmpOp::In | CmpOp::NotIn, right)) = compare.as_single() else {
         return;

@@ -19,7 +19,6 @@ use crate::settings::LinterSettings;
 
 use super::ast::LintContext;
 
-/// Return the amount of indentation, expanding tabs to the next multiple of the settings' tab size.
 pub(crate) fn expand_indent(line: &str, indent_width: IndentWidth) -> usize {
     let line = line.trim_end_matches(['\n', '\r']);
 

@@ -2,7 +2,6 @@ use insta_cmd::assert_cmd_snapshot;
 
 use crate::CliTest;
 
-/// The rule severity can be changed in the configuration file
 #[test]
 fn configuration_rule_severity() -> anyhow::Result<()> {
     let case = CliTest::with_file(
@@ -63,7 +62,6 @@ fn configuration_rule_severity() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The rule severity can be changed using `--ignore`, `--warn`, and `--error`
 #[test]
 fn cli_rule_severity() -> anyhow::Result<()> {
     let case = CliTest::with_file(
@@ -156,8 +154,6 @@ fn cli_rule_severity() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The rule severity can be changed using `--ignore`, `--warn`, and `--error` and
-/// values specified last override previous severities.
 #[test]
 fn cli_rule_severity_precedence() -> anyhow::Result<()> {
     let case = CliTest::with_file(
@@ -220,7 +216,6 @@ fn cli_rule_severity_precedence() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The canonical name wins over an alias with a conflicting level in the same table.
 #[test]
 fn configuration_conflicting_rule_alias_levels() {
     let case = CliTest::with_files([
@@ -267,7 +262,6 @@ fn configuration_conflicting_rule_alias_levels() {
     );
 }
 
-/// A rule's name and its alias can select the same level, and a separate override can change it.
 #[test]
 fn configuration_rule_alias_levels_with_override() {
     let case = CliTest::with_files([
@@ -373,7 +367,6 @@ fn shadowed_pyproject_rule_alias_conflict() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// ty warns about unknown rules specified in a configuration file
 #[test]
 fn configuration_unknown_rules() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -467,7 +460,6 @@ fn removed_rule_in_configuration_and_ignore_comment() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// ty warns about unknown rules specified in a CLI argument
 #[test]
 fn cli_unknown_rules() -> anyhow::Result<()> {
     let case = CliTest::with_file("test.py", "print(10)")?;
@@ -486,7 +478,6 @@ fn cli_unknown_rules() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Basic override functionality: override rules for specific files
 #[test]
 fn overrides_basic() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -557,7 +548,6 @@ fn overrides_basic() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Multiple overrides: later overrides take precedence
 #[test]
 fn overrides_precedence() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -614,7 +604,6 @@ fn overrides_precedence() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Multiple matching overrides inherit global options from higher-precedence layers.
 #[test]
 fn multiple_overrides_inherit_cli_rules() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -662,7 +651,6 @@ fn multiple_overrides_inherit_cli_rules() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Override with exclude patterns
 #[test]
 fn overrides_exclude() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -720,7 +708,6 @@ fn overrides_exclude() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Override without rules inherits global rules
 #[test]
 fn overrides_inherit_global() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -789,7 +776,6 @@ fn overrides_inherit_global() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// ty warns about invalid glob patterns in override include patterns
 #[test]
 fn overrides_invalid_include_glob() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -834,7 +820,6 @@ fn overrides_invalid_include_glob() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// ty warns about invalid glob patterns in override exclude patterns
 #[test]
 fn overrides_invalid_exclude_glob() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -881,7 +866,6 @@ fn overrides_invalid_exclude_glob() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// ty warns when an overrides section has neither include nor exclude
 #[test]
 fn overrides_missing_include_exclude() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -934,7 +918,6 @@ fn overrides_missing_include_exclude() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// ty warns when an overrides section has an empty include array
 #[test]
 fn overrides_empty_include() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -985,7 +968,6 @@ fn overrides_empty_include() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// ty warns when an overrides section has no actual overrides
 #[test]
 fn overrides_no_actual_overrides() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -1037,7 +1019,6 @@ fn overrides_no_actual_overrides() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// ty warns about unknown rules specified in an overrides section
 #[test]
 fn overrides_unknown_rules() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -1102,7 +1083,6 @@ fn overrides_unknown_rules() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The "all" keyword can be used to set all rules to a specific severity
 #[test]
 fn cli_all_rules_ignore() -> anyhow::Result<()> {
     let case = CliTest::with_file(
@@ -1134,7 +1114,6 @@ fn cli_all_rules_ignore() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The "all" keyword works with --warn to set all rules to warn severity
 #[test]
 fn cli_all_rules_warn() -> anyhow::Result<()> {
     let case = CliTest::with_file(
@@ -1178,7 +1157,6 @@ fn cli_all_rules_warn() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The "all" keyword can be overridden by subsequent specific rule settings
 #[test]
 fn cli_all_rules_precedence() -> anyhow::Result<()> {
     let case = CliTest::with_file(
@@ -1221,7 +1199,6 @@ fn cli_all_rules_precedence() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// A specific rule can be set first and then overridden by "all"
 #[test]
 fn cli_specific_then_all() -> anyhow::Result<()> {
     let case = CliTest::with_file(
@@ -1251,7 +1228,6 @@ fn cli_specific_then_all() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The "all" keyword works in configuration files
 #[test]
 fn configuration_all_rules() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -1295,8 +1271,6 @@ fn configuration_all_rules() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// In TOML, key order in a table is not semantically meaningful, so specific rules should
-/// still override `all` even if they sort lexicographically before `all`.
 #[test]
 fn configuration_all_rules_with_rule_sorting_before_all() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -1353,9 +1327,6 @@ fn configuration_all_rules_with_rule_sorting_before_all() -> anyhow::Result<()> 
     Ok(())
 }
 
-/// Same TOML key ordering issue, but within an override's `[rules]` table.
-/// `abstract-method-in-final-class` sorts before `all` lexicographically, but
-/// the specific rule should still take precedence over `all`.
 #[test]
 fn overrides_all_rules_with_rule_sorting_before_all() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -1415,7 +1386,6 @@ fn overrides_all_rules_with_rule_sorting_before_all() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Tests the `all` selector in an `overrides` section
 #[test]
 fn all_overrides() -> anyhow::Result<()> {
     let case = CliTest::with_files([

@@ -14,30 +14,15 @@ use ty_project::metadata::value::RelativePathBuf;
 use ty_project::{ProjectDatabase, ProjectMetadata, SemanticDb as _};
 
 mod auto_import {
-    //! Auto-import benchmarks using `ty_ide::completion`.
-    //!
-    //! The timer covers the API call and disposal of its results, without an LSP server.
-    //! Each input owns a fresh project and database, with warm filesystem caches.
-    //! Fixture generation, warm-up requests, edits, database notifications, validation,
-    //! and project/database teardown are outside the timed region.
 
     use super::*;
 
-    /// Number of leaf modules generated for each fixture.
     const LEAVES: usize = 1_000;
 
-    /// Completion prefix used by [`Fixture`] to match ten instances of a symbol of
-    /// the form `BenchmarkNeedleXXX`.
-    ///
-    /// Matching ten symbols helps limit import-edit
-    /// and ranking work that is irrelevant to testing auto-imports, and the textual
-    /// prefix avoids accidental matches from subsequence matching of digits.
     const QUERY: &str = "BenchmarkNeedle";
 
-    /// Class name introduced by the module-creation case.
     const ADDED_SYMBOL: &str = "BenchmarkNeedleAdded";
 
-    /// Python source for each leaf, with placeholders for its class name and module index.
     const LEAF_SOURCE: &str = r#"
 class {symbol}:
     value: int = {index}
@@ -50,57 +35,55 @@ def benchmark_function_{index:03}(value: int) -> int:
 BENCHMARK_CONSTANT_{index:03} = {index}
 "#;
 
-    /// Directory layouts for [`Fixture`].
     #[derive(Clone, Copy)]
     enum Layout {
-        /// Regular packages nested six levels beneath one search root.
-        /// The 1,000 leaf modules form 40 groups of 25: `group_00` contains modules 000–024,
-        /// through to `group_39` containing modules 975–999. Every package directory
-        /// contains `__init__.py`, omitted below:
-        ///
-        /// ```text
-        /// roots/root_00/benchpkg/
-        /// ├── group_00/level_0/level_1/level_2/level_3/
-        /// │   ├── module_000.py
-        /// │   ├── ...
-        /// │   └── module_024.py
-        /// ├── ...
-        /// └── group_39/level_0/level_1/level_2/level_3/
-        ///     ├── module_975.py
-        ///     ├── ...
-        ///     └── module_999.py
-        /// ```
+        #[doc = " Regular packages nested six levels beneath one search root."]
+        #[doc = " The 1,000 leaf modules form 40 groups of 25: `group_00` contains modules 000–024,"]
+        #[doc = " through to `group_39` containing modules 975–999. Every package directory"]
+        #[doc = " contains `__init__.py`, omitted below:"]
+        #[doc = ""]
+        #[doc = " ```text"]
+        #[doc = " roots/root_00/benchpkg/"]
+        #[doc = " ├── group_00/level_0/level_1/level_2/level_3/"]
+        #[doc = " │   ├── module_000.py"]
+        #[doc = " │   ├── ..."]
+        #[doc = " │   └── module_024.py"]
+        #[doc = " ├── ..."]
+        #[doc = " └── group_39/level_0/level_1/level_2/level_3/"]
+        #[doc = "     ├── module_975.py"]
+        #[doc = "     ├── ..."]
+        #[doc = "     └── module_999.py"]
+        #[doc = " ```"]
         RegularDeep,
-        /// Namespace packages nested two levels beneath 16 search roots, without initializers.
-        /// The groups cover the same batches of 25 modules as [`Layout::RegularDeep`], but each
-        /// module goes in root `index % 16`. Thus each group spans all 16 roots, and each root
-        /// contains one or two modules per group. Selected groups in the first and last roots:
-        ///
-        /// ```text
-        /// roots/
-        /// ├── root_00/benchpkg/
-        /// │   ├── group_00/
-        /// │   │   ├── module_000.py
-        /// │   │   └── module_016.py
-        /// │   ├── ...
-        /// │   └── group_39/
-        /// │       ├── module_976.py
-        /// │       └── module_992.py
-        /// ├── ...
-        /// └── root_15/benchpkg/
-        ///     ├── group_01/
-        ///     │   ├── module_031.py
-        ///     │   └── module_047.py
-        ///     ├── ...
-        ///     └── group_39/
-        ///         ├── module_975.py
-        ///         └── module_991.py
-        /// ```
+        #[doc = " Namespace packages nested two levels beneath 16 search roots, without initializers."]
+        #[doc = " The groups cover the same batches of 25 modules as [`Layout::RegularDeep`], but each"]
+        #[doc = " module goes in root `index % 16`. Thus each group spans all 16 roots, and each root"]
+        #[doc = " contains one or two modules per group. Selected groups in the first and last roots:"]
+        #[doc = ""]
+        #[doc = " ```text"]
+        #[doc = " roots/"]
+        #[doc = " ├── root_00/benchpkg/"]
+        #[doc = " │   ├── group_00/"]
+        #[doc = " │   │   ├── module_000.py"]
+        #[doc = " │   │   └── module_016.py"]
+        #[doc = " │   ├── ..."]
+        #[doc = " │   └── group_39/"]
+        #[doc = " │       ├── module_976.py"]
+        #[doc = " │       └── module_992.py"]
+        #[doc = " ├── ..."]
+        #[doc = " └── root_15/benchpkg/"]
+        #[doc = "     ├── group_01/"]
+        #[doc = "     │   ├── module_031.py"]
+        #[doc = "     │   └── module_047.py"]
+        #[doc = "     ├── ..."]
+        #[doc = "     └── group_39/"]
+        #[doc = "         ├── module_975.py"]
+        #[doc = "         └── module_991.py"]
+        #[doc = " ```"]
         NamespaceSplit,
     }
 
     impl Layout {
-        /// Returns the package depth and the number of search roots containing packages.
         fn parameters(self) -> LayoutParameters {
             match self {
                 Self::RegularDeep => LayoutParameters {
@@ -124,25 +107,11 @@ BENCHMARK_CONSTANT_{index:03} = {index}
         }
     }
 
-    /// Dimensions used to construct a [`Layout`].
     struct LayoutParameters {
-        /// Number of package directories between a search root and a leaf module.
         package_depth: usize,
-        /// Number of search roots across which leaf modules are distributed, excluding `app`.
         root_count: usize,
     }
 
-    /// A temporary project whose leaf modules are grouped in batches of 25 according to [`Layout`].
-    /// `app` and each `roots/root_NN` are import search paths.
-    ///
-    /// Each leaf defines a class, function, and constant using [`LEAF_SOURCE`]. Its
-    /// `{symbol}` placeholder becomes `BenchmarkItem000` through `BenchmarkItem989` for
-    /// the first 990 modules, and `BenchmarkNeedle990` through `BenchmarkNeedle999` for
-    /// the final ten.
-    ///
-    /// `app/main.py` contains only [`QUERY`] (`BenchmarkNeedle`), with the completion cursor
-    /// immediately after it. No imports are present, so the ten matching classes require
-    /// auto-imports.
     struct Fixture {
         project_root: SystemPathBuf,
         search_paths: Vec<SystemPathBuf>,
@@ -155,7 +124,6 @@ BENCHMARK_CONSTANT_{index:03} = {index}
     }
 
     impl Fixture {
-        /// Creates the selected layout and records its expected modules and matching symbols.
         fn new(layout: Layout) -> Self {
             let directory = tempfile::tempdir().expect("Create fixture directory");
             let project_root = SystemPathBuf::from_path_buf(
@@ -248,26 +216,20 @@ BENCHMARK_CONSTANT_{index:03} = {index}
             }
         }
 
-        /// Returns the dotted name of `benchmark_added`, a sibling of the final leaf module.
         fn added_name(&self) -> String {
             let (parent, _) = self.target.rsplit_once('.').expect("Target has a package");
             format!("{parent}.benchmark_added")
         }
 
-        /// Returns the path of `benchmark_added.py`, beside the final leaf module.
         fn added_path(&self) -> SystemPathBuf {
             self.target_directory.join("benchmark_added.py")
         }
     }
 
-    /// Selects the preparation performed before the measured completion request.
     #[derive(Clone, Copy)]
     enum Mode {
-        /// A fresh database with no previous completion request.
         FirstRequest,
-        /// Repeat the same request without changing files.
         RepeatedRequest,
-        /// Warm a request, then add a sibling of the last leaf with another matching class.
         AfterModuleCreate,
     }
 
@@ -287,7 +249,6 @@ BENCHMARK_CONSTANT_{index:03} = {index}
         Mode::AfterModuleCreate,
     ];
 
-    /// A layout and benchmark mode, displayed together in benchmark reports.
     struct Scenario {
         layout: Layout,
         mode: Mode,
@@ -299,7 +260,6 @@ BENCHMARK_CONSTANT_{index:03} = {index}
         }
     }
 
-    /// A fixture and database for one measured request.
     struct Case {
         db: ProjectDatabase,
         client: File,
@@ -308,7 +268,6 @@ BENCHMARK_CONSTANT_{index:03} = {index}
     }
 
     impl Case {
-        /// Creates a fresh fixture and database without making a completion request.
         fn new(layout: Layout) -> Self {
             let fixture = Fixture::new(layout);
             let system = TestSystem::new(OsSystem::new(&fixture.project_root));
@@ -342,7 +301,6 @@ BENCHMARK_CONSTANT_{index:03} = {index}
             }
         }
 
-        /// Prepares a fresh case for the selected mode. Call once before measuring a request.
         fn prepare(&mut self, mode: Mode) {
             match mode {
                 Mode::FirstRequest => {}
@@ -366,7 +324,6 @@ BENCHMARK_CONSTANT_{index:03} = {index}
             }
         }
 
-        /// Requests completions after `QUERY` in the client file, using default settings.
         fn completions(&self) -> Vec<Completion<'_>> {
             ty_ide::completion(
                 &self.db,
@@ -377,15 +334,6 @@ BENCHMARK_CONSTANT_{index:03} = {index}
             )
         }
 
-        /// Asserts that suggestions and enumerated modules match the fixture's expectations,
-        /// so that we can ensure that the benchmark scenario is accurate.
-        ///
-        /// For instance, a bug that caused us to skip enumeration of the `group_00` package
-        /// (see [`Layout`]) would leave all matching classes (in `group_39`) available, so
-        /// completion assertions alone would pass (and it might appear to improve performance).
-        ///
-        /// To prevent that, this method runs some basic validations of the output of our
-        /// completions and module enumeration interfaces.
         fn validate(&self) {
             self.validate_completions();
 
@@ -416,13 +364,6 @@ BENCHMARK_CONSTANT_{index:03} = {index}
             assert_eq!(actual, expected, "Fixture modules or origins differ");
         }
 
-        /// Validates that completions for each symbol match the expectations of the fixture.
-        ///
-        /// For instance, a bug could cause us to consult a stale cache after module creation
-        /// and hence return the original ten suggestions quickly (an apparent performance
-        /// improvement) but incorrectly omit `BenchmarkNeedleAdded` (see [`ADDED_SYMBOL`]).
-        ///
-        /// To prevent that this, validates that the results of completion are those that we expect.
         fn validate_completions(&self) {
             let mut expected = self.fixture.symbols.clone();
             if self.added {

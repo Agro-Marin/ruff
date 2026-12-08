@@ -1,6 +1,3 @@
-//! Generate a Markdown-compatible listing of configuration options for `pyproject.toml`.
-//!
-//! Used for <https://docs.astral.sh/ruff/settings/>.
 use itertools::Itertools;
 use std::fmt::Write;
 
@@ -158,9 +155,6 @@ fn format_tab(tab_name: &str, header: &str, content: &str) -> String {
     )
 }
 
-/// Format the TOML header for the example usage for a given option.
-///
-/// For example: `[tool.ruff.format]` or `[tool.ruff.lint.isort]`.
 fn format_header(scope: Option<&str>, parents: &[Set], configuration: ConfigurationFile) -> String {
     let tool_parent = match configuration {
         ConfigurationFile::PyprojectToml => Some("tool.ruff"),

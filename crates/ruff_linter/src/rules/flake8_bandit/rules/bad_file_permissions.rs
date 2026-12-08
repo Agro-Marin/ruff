@@ -10,38 +10,38 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::preview::is_s103_extended_dangerous_bits_enabled;
 
-/// ## What it does
-/// Checks for files with overly permissive permissions.
-///
-/// ## Why is this bad?
-/// Overly permissive file permissions may allow unintended access and
-/// arbitrary code execution.
-///
-/// ## Example
-/// ```python
-/// import os
-///
-/// os.chmod("/etc/secrets.txt", 0o666)  # rw-rw-rw-
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import os
-///
-/// os.chmod("/etc/secrets.txt", 0o600)  # rw-------
-/// ```
-///
-/// ## Preview
-/// When [preview] is enabled, the set of bits treated as dangerous matches
-/// upstream Bandit (`0o33`): `S_IWOTH`, `S_IXOTH`, `S_IWGRP`, and `S_IXGRP`.
-/// Outside preview, only `S_IWOTH` and `S_IXGRP` are flagged.
-///
-/// [preview]: https://docs.astral.sh/ruff/preview/
-///
-/// ## References
-/// - [Python documentation: `os.chmod`](https://docs.python.org/3/library/os.html#os.chmod)
-/// - [Python documentation: `stat`](https://docs.python.org/3/library/stat.html)
-/// - [Common Weakness Enumeration: CWE-732](https://cwe.mitre.org/data/definitions/732.html)
+#[doc = r#"## What it does
+Checks for files with overly permissive permissions.
+
+## Why is this bad?
+Overly permissive file permissions may allow unintended access and
+arbitrary code execution.
+
+## Example
+```python
+import os
+
+os.chmod("/etc/secrets.txt", 0o666)  # rw-rw-rw-
+```
+
+Use instead:
+```python
+import os
+
+os.chmod("/etc/secrets.txt", 0o600)  # rw-------
+```
+
+## Preview
+When [preview] is enabled, the set of bits treated as dangerous matches
+upstream Bandit (`0o33`): `S_IWOTH`, `S_IXOTH`, `S_IWGRP`, and `S_IXGRP`.
+Outside preview, only `S_IWOTH` and `S_IXGRP` are flagged.
+
+[preview]: https://docs.astral.sh/ruff/preview/
+
+## References
+- [Python documentation: `os.chmod`](https://docs.python.org/3/library/os.html#os.chmod)
+- [Python documentation: `stat`](https://docs.python.org/3/library/stat.html)
+- [Common Weakness Enumeration: CWE-732](https://cwe.mitre.org/data/definitions/732.html)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.211", category = Category::Security)]
 pub(crate) struct BadFilePermissions {
@@ -69,7 +69,6 @@ enum Reason {
     Invalid,
 }
 
-/// S103
 pub(crate) fn bad_file_permissions(
     checker: &Checker,
     call: &ast::ExprCall,
@@ -107,22 +106,10 @@ pub(crate) fn bad_file_permissions(
     }
 }
 
-/// World-writable (`S_IWOTH = 0o2`) and group-executable (`S_IXGRP = 0o10`).
 const DANGEROUS_BITS_STABLE: u64 = 0o12;
-/// Upstream Bandit's full dangerous-bit mask: `S_IWOTH | S_IXOTH | S_IWGRP | S_IXGRP`.
 const DANGEROUS_BITS_PREVIEW: u64 = 0o33;
-/// The 12 bits that make up a valid Unix permission mask: the rwx-triplets
-/// for user/group/other plus setuid, setgid, and the sticky bit.
 const VALID_BITS: u64 = 0o7777;
 
-/// Known-bits abstract value for a `u64`: `ones` are the bits that are
-/// statically known to be 1, `zeros` are the bits that are statically known
-/// to be 0. An expression whose value is entirely unknown has
-/// `ones == 0 && zeros == 0 && !oversized`.
-///
-/// The `oversized` flag indicates that the value is known to exceed `u64::MAX`
-/// (i.e., it has bits set above bit 63). This is tracked separately because we
-/// cannot represent those high bits in a `u64`.
 #[derive(Copy, Clone, PartialEq, Eq)]
 struct KnownBits {
     ones: u64,
@@ -199,9 +186,6 @@ fn py_stat(qualified_name: &QualifiedName) -> Option<u64> {
     }
 }
 
-/// Partially evaluate `expr` as a mask expression, tracking which bits are
-/// statically known to be 0 or 1. Sub-expressions that cannot be analyzed
-/// contribute no information (all bits unknown).
 fn parse_mask(expr: &Expr, semantic: &SemanticModel) -> KnownBits {
     match expr {
         Expr::NumberLiteral(ast::ExprNumberLiteral {

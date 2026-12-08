@@ -10,44 +10,12 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 static SERVER_WORK_DONE_TOKENS: AtomicUsize = AtomicUsize::new(0);
 
-/// A [work done progress][work-done-progress] that uses the client provided token if available,
-/// but falls back to a server initiated progress if supported by the client.
-///
-/// The LSP specification supports client and server initiated work done progress reporting:
-/// * Client: Many requests have a work done progress token or extend `WorkDoneProgressParams`.
-///   For those requests, a server can ask clients to start a work done progress report by
-///   setting the work done capability for that request in the server's capabilities during initialize.
-///   However, as of today (July 2025), VS code and Zed don't support client initiated work done progress
-///   tokens except for the `initialize` request (<https://github.com/microsoft/vscode-languageserver-node/issues/528>).
-/// * Server: A server can initiate a work done progress report by sending a `WorkDoneProgressCreate` request
-///   with a token, which the client can then use to report progress (except during `initialize`).
-///
-/// This work done progress supports both clients that provide a work done progress token in their requests
-/// and clients that do not. If the client does not provide a token, the server will
-/// initiate a work done progress report using a unique string token.
-///
-/// ## Server Initiated Progress
-///
-/// The implementation initiates a work done progress report lazily when no token is provided in the request.
-/// This creation happens async and the LSP specification requires that a server only
-/// sends `$/progress` notifications with that token if the create request was successful (no error):
-///
-/// > code and message set in case an exception happens during the 'window/workDoneProgress/create' request.
-/// > In case an error occurs a server must not send any progress notification
-/// > using the token provided in the WorkDoneProgressCreateParams.
-///
-/// The implementation doesn't block on the server response because it feels unfortunate to delay
-/// a client request only so that ty can show a progress bar. Therefore, the progress reporting
-/// will not be available immediately.
-///
-/// [work-done-progress]: https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#workDoneProgress
 #[derive(Clone)]
 pub(crate) struct LazyWorkDoneProgress {
     inner: Arc<Inner>,
 }
 
 impl LazyWorkDoneProgress {
-    /// Uses the supplied progress token or queues a create request for the main loop to send.
     pub(crate) fn new(
         client: &Client,
         request_token: Option<ProgressToken>,
@@ -88,9 +56,6 @@ impl LazyWorkDoneProgress {
         *finish_message = Some(message);
     }
 
-    /// Sends a progress report with the given message and optional percentage.
-    ///
-    /// Drops updates until the client acknowledges creation or whenever the writer is busy.
     pub(super) fn report_progress(&self, message: impl Display, percentage: Option<u32>) {
         let Some(token) = self.inner.token.get() else {
             return;

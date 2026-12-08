@@ -1,5 +1,3 @@
-//! Generate the environment variables reference from `ty_static::EnvVars`.
-
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
@@ -110,7 +108,6 @@ fn generate() -> String {
     output
 }
 
-/// Render an environment variable and its documentation.
 fn render(var: &str, doc: &str) -> String {
     format!("### `{var}`\n\n{doc}\n\n")
 }

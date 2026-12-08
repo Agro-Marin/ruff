@@ -8,58 +8,58 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::flake8_pytest_style::helpers::is_pytest_fixture;
 
-/// ## What it does
-/// Checks for `pytest` fixtures that set the parameter `autouse=True` in the decorator constructor.
-///
-/// ## Why is this bad?
-/// Autouse fixtures are run implicitly, which can make test behavior hard to
-/// reason about in general, but especially when defined in `conftest.py` files.
-/// Autouse fixtures in `conftest.py` files are automatically run for
-/// all tests in the directory structure, which can introduce hidden side effects,
-/// make test suites slower, and make debugging difficult.
-///
-/// Instead, prefer to explicitly request/inject fixtures in tests, test classes,
-/// or other fixtures that need them by declaring them in the function parameters.
-///
-/// ## Example
-///
-/// ```python
-/// import pytest
-///
-///
-/// @pytest.fixture(autouse=True)
-/// def my_fixture(): ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// import pytest
-///
-///
-/// @pytest.fixture()
-/// def my_fixture(): ...
-///
-///
-/// def test_foo(my_fixture): ...
-/// ```
-///
-/// ## Note
-///
-/// This is a pedantic rule that restricts a valid `pytest` pattern. If you choose to
-/// enable it, you may want to ignore it outside of `conftest.py` files,
-/// as autouse fixtures are most problematic when defined globally.
-///
-/// You can do this by configuring [`lint.per-file-ignores`][lint.per-file-ignores]:
-///
-/// ```toml
-/// [tool.ruff.lint.per-file-ignores]
-/// "!**/conftest.py" = ["pytest-fixture-autouse"]
-/// ```
-///
-/// ## References
-/// - [`pytest` documentation: Sharing fixtures across classes, modules, packages or session](https://docs.pytest.org/en/stable/how-to/fixtures.html#scope-sharing-fixtures-across-classes-modules-packages-or-session)
-/// - [`pytest` documentation: Fixtures can request other fixtures](https://docs.pytest.org/en/stable/how-to/fixtures.html#fixtures-can-request-other-fixtures)
+#[doc = r#"## What it does
+Checks for `pytest` fixtures that set the parameter `autouse=True` in the decorator constructor.
+
+## Why is this bad?
+Autouse fixtures are run implicitly, which can make test behavior hard to
+reason about in general, but especially when defined in `conftest.py` files.
+Autouse fixtures in `conftest.py` files are automatically run for
+all tests in the directory structure, which can introduce hidden side effects,
+make test suites slower, and make debugging difficult.
+
+Instead, prefer to explicitly request/inject fixtures in tests, test classes,
+or other fixtures that need them by declaring them in the function parameters.
+
+## Example
+
+```python
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def my_fixture(): ...
+```
+
+Use instead:
+
+```python
+import pytest
+
+
+@pytest.fixture()
+def my_fixture(): ...
+
+
+def test_foo(my_fixture): ...
+```
+
+## Note
+
+This is a pedantic rule that restricts a valid `pytest` pattern. If you choose to
+enable it, you may want to ignore it outside of `conftest.py` files,
+as autouse fixtures are most problematic when defined globally.
+
+You can do this by configuring [`lint.per-file-ignores`][lint.per-file-ignores]:
+
+```toml
+[tool.ruff.lint.per-file-ignores]
+"!**/conftest.py" = ["pytest-fixture-autouse"]
+```
+
+## References
+- [`pytest` documentation: Sharing fixtures across classes, modules, packages or session](https://docs.pytest.org/en/stable/how-to/fixtures.html#scope-sharing-fixtures-across-classes-modules-packages-or-session)
+- [`pytest` documentation: Fixtures can request other fixtures](https://docs.pytest.org/en/stable/how-to/fixtures.html#fixtures-can-request-other-fixtures)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.16.5", category = Category::Restriction)]
 pub(crate) struct PytestFixtureAutouse;
@@ -71,7 +71,6 @@ impl Violation for PytestFixtureAutouse {
     }
 }
 
-/// `pytest-fixture-autouse`
 pub(crate) fn pytest_fixture_autouse(checker: &Checker, decorators: &[Decorator]) {
     for decorator in decorators {
         if !is_pytest_fixture(decorator, checker) {

@@ -1,15 +1,12 @@
 
-/// Used to get an object that knows how to format this object.
 pub trait AsFormat<Context> {
     type Format<'a>: ruff_formatter::Format<Context>
     where
         Self: 'a;
 
-    /// Returns an object that is able to format this object.
     fn format(&self) -> Self::Format<'_>;
 }
 
-/// Implement [`AsFormat`] for references to types that implement [`AsFormat`].
 impl<T, C> AsFormat<C> for &T
 where
     T: AsFormat<C>,
@@ -24,19 +21,12 @@ where
     }
 }
 
-/// Used to convert this object into an object that can be formatted.
-///
-/// The difference to [`AsFormat`] is that this trait takes ownership of `self`.
 pub trait IntoFormat<Context> {
     type Format: ruff_formatter::Format<Context>;
 
     fn into_format(self) -> Self::Format;
 }
 
-/// Implement [`IntoFormat`] for [`Option`] when `T` implements [`IntoFormat`]
-///
-/// Allows to call format on optional AST fields without having to unwrap the
-/// field first.
 impl<T, Context> IntoFormat<Context> for Option<T>
 where
     T: IntoFormat<Context>,
@@ -48,7 +38,6 @@ where
     }
 }
 
-/// Implement [`IntoFormat`] for references to types that implement [`AsFormat`].
 impl<'a, T, C> IntoFormat<C> for &'a T
 where
     T: AsFormat<C>,
@@ -60,9 +49,7 @@ where
     }
 }
 
-/// Formatting specific [`Iterator`] extensions
 pub trait FormattedIterExt {
-    /// Converts every item to an object that knows how to format it.
     fn formatted<Context>(self) -> FormattedIter<Self, Self::Item, Context>
     where
         Self: Iterator + Sized,

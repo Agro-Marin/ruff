@@ -4,21 +4,12 @@ use ruff_text_size::{Ranged, TextLen, TextRange, TextSize};
 
 use crate::{Cursor, is_python_whitespace};
 
-/// Searches for the first non-trivia character after `offset`.
-///
-/// The search skips over any whitespace and comments.
-///
-/// Returns `Some` if the source code after `offset` contains any non-trivia character.///
-/// Returns `None` if the text after `offset` is empty or only contains trivia (whitespace or comments).
 pub fn first_non_trivia_token(offset: TextSize, code: &str) -> Option<SimpleToken> {
     SimpleTokenizer::starts_at(offset, code)
         .skip_trivia()
         .next()
 }
 
-/// Returns the only non-trivia, non-closing parenthesis token in `range`.
-///
-/// Includes debug assertions that the range only contains that single token.
 pub fn find_only_token_in_range(
     range: TextRange,
     token_kind: SimpleTokenKind,
@@ -37,7 +28,6 @@ pub fn find_only_token_in_range(
     token
 }
 
-/// Returns the number of newlines between `offset` and the first non whitespace character in the source code.
 pub fn lines_before(offset: TextSize, code: &str) -> u32 {
     let mut cursor = Cursor::new(&code[TextRange::up_to(offset)]);
 
@@ -63,7 +53,6 @@ pub fn lines_before(offset: TextSize, code: &str) -> u32 {
     newlines
 }
 
-/// Counts the empty lines between `offset` and the first non-whitespace character.
 pub fn lines_after(offset: TextSize, code: &str) -> u32 {
     let mut cursor = Cursor::new(&code[offset.to_usize()..]);
 
@@ -89,8 +78,6 @@ pub fn lines_after(offset: TextSize, code: &str) -> u32 {
     newlines
 }
 
-/// Counts the empty lines after `offset`, ignoring any trailing trivia: end-of-line comments,
-/// own-line comments, and any intermediary newlines.
 pub fn lines_after_ignoring_trivia(offset: TextSize, code: &str) -> u32 {
     let mut newlines = 0u32;
     for token in SimpleTokenizer::starts_at(offset, code) {
@@ -110,8 +97,6 @@ pub fn lines_after_ignoring_trivia(offset: TextSize, code: &str) -> u32 {
     newlines
 }
 
-/// Counts the empty lines after `offset`, ignoring any trailing trivia on the same line as
-/// `offset`.
 #[expect(clippy::cast_possible_truncation)]
 pub fn lines_after_ignoring_end_of_line_trivia(offset: TextSize, code: &str) -> u32 {
     // SAFETY: We don't support files greater than 4GB, so casting to u32 is safe.
@@ -202,277 +187,186 @@ impl Ranged for SimpleToken {
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
 pub enum SimpleTokenKind {
-    /// A comment, not including the trailing new line.
     Comment,
 
-    /// Sequence of ' ' or '\t'
     Whitespace,
 
-    /// Start or end of the file
     EndOfFile,
 
-    /// `\\`
     Continuation,
 
-    /// `\n` or `\r` or `\r\n`
     Newline,
 
-    /// `(`
     LParen,
 
-    /// `)`
     RParen,
 
-    /// `{`
     LBrace,
 
-    /// `}`
     RBrace,
 
-    /// `[`
     LBracket,
 
-    /// `]`
     RBracket,
 
-    /// `,`
     Comma,
 
-    /// `:`
     Colon,
 
-    /// `;`
     Semi,
 
-    /// `/`
     Slash,
 
-    /// `*`
     Star,
 
-    /// `.`
     Dot,
 
-    /// `+`
     Plus,
 
-    /// `-`
     Minus,
 
-    /// `=`
     Equals,
 
-    /// `>`
     Greater,
 
-    /// `<`
     Less,
 
-    /// `%`
     Percent,
 
-    /// `&`
     Ampersand,
 
-    /// `^`
     Circumflex,
 
-    /// `|`
     Vbar,
 
-    /// `@`
     At,
 
-    /// `~`
     Tilde,
 
-    /// `==`
     EqEqual,
 
-    /// `!=`
     NotEqual,
 
-    /// `<=`
     LessEqual,
 
-    /// `>=`
     GreaterEqual,
 
-    /// `<<`
     LeftShift,
 
-    /// `>>`
     RightShift,
 
-    /// `**`
     DoubleStar,
 
-    /// `**=`
     DoubleStarEqual,
 
-    /// `+=`
     PlusEqual,
 
-    /// `-=`
     MinusEqual,
 
-    /// `*=`
     StarEqual,
 
-    /// `/=`
     SlashEqual,
 
-    /// `%=`
     PercentEqual,
 
-    /// `&=`
     AmperEqual,
 
-    /// `|=`
     VbarEqual,
 
-    /// `^=`
     CircumflexEqual,
 
-    /// `<<=`
     LeftShiftEqual,
 
-    /// `>>=`
     RightShiftEqual,
 
-    /// `//`
     DoubleSlash,
 
-    /// `//=`
     DoubleSlashEqual,
 
-    /// `:=`
     ColonEqual,
 
-    /// `...`
     Ellipsis,
 
-    /// `@=`
     AtEqual,
 
-    /// `->`
     RArrow,
 
-    /// `and`
     And,
 
-    /// `as`
     As,
 
-    /// `assert`
     Assert,
 
-    /// `async`
     Async,
 
-    /// `await`
     Await,
 
-    /// `break`
     Break,
 
-    /// `class`
     Class,
 
-    /// `continue`
     Continue,
 
-    /// `def`
     Def,
 
-    /// `del`
     Del,
 
-    /// `elif`
     Elif,
 
-    /// `else`
     Else,
 
-    /// `except`
     Except,
 
-    /// `finally`
     Finally,
 
-    /// `for`
     For,
 
-    /// `from`
     From,
 
-    /// `global`
     Global,
 
-    /// `if`
     If,
 
-    /// `import`
     Import,
 
-    /// `in`
     In,
 
-    /// `is`
     Is,
 
-    /// `lambda`
     Lambda,
 
-    /// `nonlocal`
     Nonlocal,
 
-    /// `not`
     Not,
 
-    /// `or`
     Or,
 
-    /// `pass`
     Pass,
 
-    /// `raise`
     Raise,
 
-    /// `return`
     Return,
 
-    /// `try`
     Try,
 
-    /// `while`
     While,
 
-    /// `lazy`
     Lazy,
 
-    /// `match`
     Match,
 
-    /// `type`
     Type,
 
-    /// `case`
     Case,
 
-    /// `with`
     With,
 
-    /// `yield`
     Yield,
 
-    /// An identifier or keyword.
     Name,
 
-    /// Any other non trivia token.
     Other,
 
-    /// Returned for each character after [`SimpleTokenKind::Other`] has been returned once.
     Bogus,
 }
 
@@ -492,15 +386,8 @@ impl SimpleTokenKind {
     }
 }
 
-/// Simple zero allocation tokenizer handling most tokens.
-///
-/// The tokenizer must start at an offset that is trivia (e.g. not inside of a multiline string).
-///
-/// In case it finds something it can't parse, the tokenizer will return a
-/// [`SimpleTokenKind::Other`] and then only a final [`SimpleTokenKind::Bogus`] afterwards.
 pub struct SimpleTokenizer<'a> {
     offset: TextSize,
-    /// `true` when it is known that the current `back` line has no comment for sure.
     bogus: bool,
     source: &'a str,
     cursor: Cursor<'a>,
@@ -794,17 +681,9 @@ impl Iterator for SimpleTokenizer<'_> {
     }
 }
 
-/// Simple zero allocation backwards tokenizer for finding preceding tokens.
-///
-/// The tokenizer must start at an offset that is trivia (e.g. not inside of a multiline string).
-/// It will fail when reaching a string.
-///
-/// In case it finds something it can't parse, the tokenizer will return a
-/// [`SimpleTokenKind::Other`] and then only a final [`SimpleTokenKind::Bogus`] afterwards.
 pub struct BackwardsTokenizer<'a> {
     offset: TextSize,
     back_offset: TextSize,
-    /// Not `&CommentRanges` to avoid a circular dependency.
     comment_ranges: &'a [TextRange],
     bogus: bool,
     source: &'a str,
@@ -892,7 +771,6 @@ impl<'a> BackwardsTokenizer<'a> {
         }
     }
 
-    /// Helper to parser the previous token once we skipped all whitespace
     fn next_token_inner(&mut self, last: char) -> SimpleTokenKind {
         match last {
             c if is_identifier_continuation(c) => {

@@ -7,46 +7,46 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::flake8_async::helpers::AsyncModule;
 
-/// ## What it does
-/// Checks for the use of an async sleep function in a `while` loop.
-///
-/// ## Why is this bad?
-/// Busy-waiting for a condition in a loop forces a tradeoff between
-/// efficiency and latency: shorter sleep times improve responsiveness
-/// but waste more CPU cycles, while longer sleep times reduce CPU usage
-/// but delay reaction to state changes.
-///
-/// Waiting on an `Event` object like `asyncio.Event`, `trio.Event`, or
-/// `anyio.Event` eliminates this tradeoff, allowing immediate response
-/// with minimal wasted CPU time.
-///
-/// ## Example
-/// ```python
-/// import asyncio
-///
-/// DONE = False
-///
-///
-/// async def func():
-///     while not DONE:
-///         await asyncio.sleep(1)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import asyncio
-///
-/// DONE = asyncio.Event()
-///
-///
-/// async def func():
-///     await DONE.wait()
-/// ```
-///
-/// ## References
-/// - [`asyncio` events](https://docs.python.org/3/library/asyncio-sync.html#asyncio.Event)
-/// - [`anyio` events](https://anyio.readthedocs.io/en/latest/api.html#anyio.Event)
-/// - [`trio` events](https://trio.readthedocs.io/en/latest/reference-core.html#trio.Event)
+#[doc = r#"## What it does
+Checks for the use of an async sleep function in a `while` loop.
+
+## Why is this bad?
+Busy-waiting for a condition in a loop forces a tradeoff between
+efficiency and latency: shorter sleep times improve responsiveness
+but waste more CPU cycles, while longer sleep times reduce CPU usage
+but delay reaction to state changes.
+
+Waiting on an `Event` object like `asyncio.Event`, `trio.Event`, or
+`anyio.Event` eliminates this tradeoff, allowing immediate response
+with minimal wasted CPU time.
+
+## Example
+```python
+import asyncio
+
+DONE = False
+
+
+async def func():
+    while not DONE:
+        await asyncio.sleep(1)
+```
+
+Use instead:
+```python
+import asyncio
+
+DONE = asyncio.Event()
+
+
+async def func():
+    await DONE.wait()
+```
+
+## References
+- [`asyncio` events](https://docs.python.org/3/library/asyncio-sync.html#asyncio.Event)
+- [`anyio` events](https://anyio.readthedocs.io/en/latest/api.html#anyio.Event)
+- [`trio` events](https://trio.readthedocs.io/en/latest/reference-core.html#trio.Event)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.5.0", category = Category::Pedantic)]
 pub(crate) struct AsyncBusyWait {
@@ -61,7 +61,6 @@ impl Violation for AsyncBusyWait {
     }
 }
 
-/// ASYNC110
 pub(crate) fn async_busy_wait(checker: &Checker, while_stmt: &ast::StmtWhile) {
     let [stmt] = while_stmt.body.as_slice() else {
         return;

@@ -12,44 +12,44 @@ use crate::importer::ImportRequest;
 use crate::rules::numpy::helpers::{AttributeSearcher, ImportSearcher};
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for uses of NumPy functions and constants that were removed from
-/// the main namespace in NumPy 2.0.
-///
-/// ## Why is this bad?
-/// NumPy 2.0 includes an overhaul of NumPy's Python API, intended to remove
-/// redundant aliases and routines, and establish unambiguous mechanisms for
-/// accessing constants, dtypes, and functions.
-///
-/// As part of this overhaul, a variety of deprecated NumPy functions and
-/// constants were removed from the main namespace.
-///
-/// The majority of these functions and constants can be automatically replaced
-/// by other members of the NumPy API or by equivalents from the Python
-/// standard library. With the exception of renaming `numpy.byte_bounds` to
-/// `numpy.lib.array_utils.byte_bounds`, all such replacements are backwards
-/// compatible with earlier versions of NumPy.
-///
-/// This rule flags all uses of removed members, along with automatic fixes for
-/// any backwards-compatible replacements.
-///
-/// ## Example
-/// ```python
-/// import numpy as np
-///
-/// arr1 = [np.Infinity, np.NaN, np.nan, np.PINF, np.inf]
-/// arr2 = [np.float_(1.5), np.float64(5.1)]
-/// np.round_(arr2)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import numpy as np
-///
-/// arr1 = [np.inf, np.nan, np.nan, np.inf, np.inf]
-/// arr2 = [np.float64(1.5), np.float64(5.1)]
-/// np.round(arr2)
-/// ```
+#[doc = r#"## What it does
+Checks for uses of NumPy functions and constants that were removed from
+the main namespace in NumPy 2.0.
+
+## Why is this bad?
+NumPy 2.0 includes an overhaul of NumPy's Python API, intended to remove
+redundant aliases and routines, and establish unambiguous mechanisms for
+accessing constants, dtypes, and functions.
+
+As part of this overhaul, a variety of deprecated NumPy functions and
+constants were removed from the main namespace.
+
+The majority of these functions and constants can be automatically replaced
+by other members of the NumPy API or by equivalents from the Python
+standard library. With the exception of renaming `numpy.byte_bounds` to
+`numpy.lib.array_utils.byte_bounds`, all such replacements are backwards
+compatible with earlier versions of NumPy.
+
+This rule flags all uses of removed members, along with automatic fixes for
+any backwards-compatible replacements.
+
+## Example
+```python
+import numpy as np
+
+arr1 = [np.Infinity, np.NaN, np.nan, np.PINF, np.inf]
+arr2 = [np.float_(1.5), np.float64(5.1)]
+np.round_(arr2)
+```
+
+Use instead:
+```python
+import numpy as np
+
+arr1 = [np.inf, np.nan, np.nan, np.inf, np.inf]
+arr2 = [np.float64(1.5), np.float64(5.1)]
+np.round(arr2)
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.2.0", category = Category::Suspicious)]
 pub(crate) struct Numpy2Deprecation {
@@ -94,15 +94,12 @@ struct Replacement<'a> {
 
 #[derive(Debug)]
 enum Details<'a> {
-    /// The deprecated member can be replaced by another member in the NumPy API.
     AutoImport {
         path: &'a str,
         name: &'a str,
         compatibility: Compatibility,
     },
-    /// The deprecated member can be replaced by a member of the Python standard library.
     AutoPurePython { python_expr: &'a str },
-    /// The deprecated member can be replaced by a manual migration.
     Manual { guideline: Option<&'a str> },
 }
 
@@ -152,13 +149,10 @@ impl Details<'_> {
 
 #[derive(Debug)]
 enum Compatibility {
-    /// The changes is backwards compatible with earlier versions of NumPy.
     BackwardsCompatible,
-    /// The change is breaking in NumPy 2.0.
     Breaking,
 }
 
-/// NPY201
 pub(crate) fn numpy_2_0_deprecation(checker: &Checker, expr: &Expr) {
     let semantic = checker.semantic();
 
@@ -717,38 +711,38 @@ pub(crate) fn numpy_2_0_deprecation(checker: &Checker, expr: &Expr) {
     }
 }
 
-/// Ignore attempts to access a `numpy` member via its deprecated name
-/// if the access takes place in an `except` block that provides compatibility
-/// with older numpy versions.
-///
-/// For attribute accesses (e.g. `np.ComplexWarning`), we only ignore the violation
-/// if it's inside an `except AttributeError` block, and the member is accessed
-/// through its non-deprecated name in the associated `try` block.
-///
-/// For uses of the `numpy` member where it's simply an `ExprName` node,
-/// we check to see how the `numpy` member was bound. If it was bound via a
-/// `from numpy import foo` statement, we check to see if that import statement
-/// took place inside an `except ImportError` or `except ModuleNotFoundError` block.
-/// If so, and if the `numpy` member was imported through its non-deprecated name
-/// in the associated try block, we ignore the violation in the same way.
-///
-/// Examples:
-///
-/// ```py
-/// import numpy as np
-///
-/// try:
-///     np.all([True, True])
-/// except AttributeError:
-///     np.alltrue([True, True])  # Okay
-///
-/// try:
-///     from numpy.exceptions import ComplexWarning
-/// except ImportError:
-///     from numpy import ComplexWarning
-///
-/// x = ComplexWarning()  # Okay
-/// ```
+#[doc = " Ignore attempts to access a `numpy` member via its deprecated name"]
+#[doc = " if the access takes place in an `except` block that provides compatibility"]
+#[doc = " with older numpy versions."]
+#[doc = ""]
+#[doc = " For attribute accesses (e.g. `np.ComplexWarning`), we only ignore the violation"]
+#[doc = " if it's inside an `except AttributeError` block, and the member is accessed"]
+#[doc = " through its non-deprecated name in the associated `try` block."]
+#[doc = ""]
+#[doc = " For uses of the `numpy` member where it's simply an `ExprName` node,"]
+#[doc = " we check to see how the `numpy` member was bound. If it was bound via a"]
+#[doc = " `from numpy import foo` statement, we check to see if that import statement"]
+#[doc = " took place inside an `except ImportError` or `except ModuleNotFoundError` block."]
+#[doc = " If so, and if the `numpy` member was imported through its non-deprecated name"]
+#[doc = " in the associated try block, we ignore the violation in the same way."]
+#[doc = ""]
+#[doc = " Examples:"]
+#[doc = ""]
+#[doc = " ```py"]
+#[doc = " import numpy as np"]
+#[doc = ""]
+#[doc = " try:"]
+#[doc = "     np.all([True, True])"]
+#[doc = " except AttributeError:"]
+#[doc = "     np.alltrue([True, True])  # Okay"]
+#[doc = ""]
+#[doc = " try:"]
+#[doc = "     from numpy.exceptions import ComplexWarning"]
+#[doc = " except ImportError:"]
+#[doc = "     from numpy import ComplexWarning"]
+#[doc = ""]
+#[doc = " x = ComplexWarning()  # Okay"]
+#[doc = " ```"]
 fn is_guarded_by_try_except(
     expr: &Expr,
     replacement: &Replacement,
@@ -801,9 +795,6 @@ fn is_guarded_by_try_except(
     }
 }
 
-/// Given an [`ast::StmtTry`] node, does the `try` branch of that node
-/// contain any [`ast::ExprAttribute`] nodes that indicate the numpy
-/// member is being accessed from the non-deprecated location?
 fn try_block_contains_undeprecated_attribute(
     try_node: &ast::StmtTry,
     replacement_details: &Details,
@@ -830,9 +821,6 @@ fn try_block_contains_undeprecated_attribute(
     attribute_searcher.found_attribute
 }
 
-/// Given an [`ast::StmtTry`] node, does the `try` branch of that node
-/// contain any [`ast::StmtImportFrom`] nodes that indicate the numpy
-/// member is being imported from the non-deprecated location?
 fn try_block_contains_undeprecated_import(
     try_node: &ast::StmtTry,
     replacement_details: &Details,

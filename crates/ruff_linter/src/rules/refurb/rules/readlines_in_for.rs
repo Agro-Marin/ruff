@@ -11,43 +11,43 @@ use crate::codes::Category;
 use crate::fix::edits::pad_end;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for uses of `readlines()` when iterating over a file line-by-line.
-///
-/// ## Why is this bad?
-/// Rather than iterating over all lines in a file by calling `readlines()`,
-/// it's more convenient and performant to iterate over the file object
-/// directly.
-///
-/// ## Example
-/// ```python
-/// with open("file.txt") as fp:
-///     for line in fp.readlines():
-///         ...
-/// ```
-///
-/// Use instead:
-/// ```python
-/// with open("file.txt") as fp:
-///     for line in fp:
-///         ...
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe if there's comments in the
-/// `readlines()` call, as comments may be removed.
-///
-/// For example, the fix would be marked as unsafe in the following case:
-/// ```python
-/// with open("file.txt") as fp:
-///     for line in (  # comment
-///         fp.readlines()  # comment
-///     ):
-///         ...
-/// ```
-///
-/// ## References
-/// - [Python documentation: `io.IOBase.readlines`](https://docs.python.org/3/library/io.html#io.IOBase.readlines)
+#[doc = r#"## What it does
+Checks for uses of `readlines()` when iterating over a file line-by-line.
+
+## Why is this bad?
+Rather than iterating over all lines in a file by calling `readlines()`,
+it's more convenient and performant to iterate over the file object
+directly.
+
+## Example
+```python
+with open("file.txt") as fp:
+    for line in fp.readlines():
+        ...
+```
+
+Use instead:
+```python
+with open("file.txt") as fp:
+    for line in fp:
+        ...
+```
+
+## Fix safety
+This rule's fix is marked as unsafe if there's comments in the
+`readlines()` call, as comments may be removed.
+
+For example, the fix would be marked as unsafe in the following case:
+```python
+with open("file.txt") as fp:
+    for line in (  # comment
+        fp.readlines()  # comment
+    ):
+        ...
+```
+
+## References
+- [Python documentation: `io.IOBase.readlines`](https://docs.python.org/3/library/io.html#io.IOBase.readlines)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.5.0", category = Category::Complexity)]
 pub(crate) struct ReadlinesInFor;
@@ -63,12 +63,10 @@ impl AlwaysFixableViolation for ReadlinesInFor {
     }
 }
 
-/// FURB129
 pub(crate) fn readlines_in_for(checker: &Checker, for_stmt: &StmtFor) {
     readlines_in_iter(checker, for_stmt.iter.as_ref());
 }
 
-/// FURB129
 pub(crate) fn readlines_in_comprehension(checker: &Checker, comprehension: &Comprehension) {
     readlines_in_iter(checker, &comprehension.iter);
 }

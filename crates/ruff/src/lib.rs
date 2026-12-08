@@ -36,11 +36,8 @@ mod version;
 
 #[derive(Copy, Clone)]
 pub enum ExitStatus {
-    /// Linting was successful and there were no linting errors.
     Success,
-    /// Linting was successful but there were linting errors.
     Failure,
-    /// Linting failed.
     Error,
 }
 
@@ -60,9 +57,6 @@ enum ChangeKind {
     SourceFile,
 }
 
-/// Return the [`ChangeKind`] based on the list of modified file paths.
-///
-/// Returns `None` if no relevant changes were detected.
 fn change_detected(event: &notify::Event) -> Option<ChangeKind> {
     let mut source_file = false;
 
@@ -90,7 +84,6 @@ fn change_detected(event: &notify::Event) -> Option<ChangeKind> {
     None
 }
 
-/// Returns true if the command should read from standard input.
 fn is_stdin(files: &[PathBuf], stdin_filename: Option<&Path>) -> bool {
     if stdin_filename.is_some() {
         if let Some(file) = files.iter().find(|file| file.as_path() != Path::new("-")) {
@@ -108,7 +101,6 @@ fn is_stdin(files: &[PathBuf], stdin_filename: Option<&Path>) -> bool {
     file == Path::new("-")
 }
 
-/// Returns the default set of files if none are provided, otherwise returns provided files.
 fn resolve_default_files(files: Vec<PathBuf>, is_stdin: bool) -> Vec<PathBuf> {
     if files.is_empty() {
         if is_stdin {
@@ -153,7 +145,6 @@ pub fn run(args: Args) -> Result<ExitStatus> {
     run_command(args)
 }
 
-/// Run a CLI command without reinstalling the process-wide logger and panic hook.
 pub fn run_command(
     Args {
         command,

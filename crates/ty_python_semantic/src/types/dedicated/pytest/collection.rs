@@ -1,65 +1,65 @@
-//! Models test collection for fixture resolution, parametrization, and editor test discovery.
-//!
-//! The model applies pytest's [default naming and class rules][test-discovery] to function
-//! bindings in a file, including functions exposed through assignments and imports:
-//!
-//! - Files must be named `test_*.py` or `*_test.py`.
-//! - Modules and classes with a falsy `__test__` flag are excluded, as are abstract test classes.
-//! - Function and method names must start with `test`. Fixtures and known property descriptors are
-//!   excluded even when their names match.
-//! - Subclasses of the standard-library [`unittest.TestCase`][unittest-tests] are eligible regardless
-//!   of their class names or constructors. Their methods are classified as
-//!   [`PytestTestKind::StdlibUnittest`], allowing consumers to distinguish them from tests that
-//!   support pytest fixture injection. A `runTest` method is collected when there are no callable
-//!   methods whose names start with `test`, including inherited methods.
-//! - Classes that do not inherit from `unittest.TestCase` must have names starting with `Test` and
-//!   inherit both `__init__` and `__new__` from `object`.
-//!
-//! Test functions must be bound at module scope or in an eligible class. Test classes must be
-//! defined at module scope or nested inside an eligible class that does not inherit from
-//! `unittest.TestCase`. Definitions inside functions are excluded.
-//!
-//! For example, in `test_example.py`:
-//!
-//! ```py
-//! import unittest
-//!
-//! def test_function(): ...  # recognized as a pytest test
-//! def helper(): ...  # not recognized because the name does not start with test
-//! test_alias = helper  # recognized as a pytest test
-//!
-//! class TestGroup:
-//!     def test_method(self): ...  # recognized as a pytest test
-//!
-//! class Example(unittest.TestCase):
-//!     def test_method(self): ...  # recognized as a unittest test
-//!
-//! class Group:
-//!     def test_method(self): ...  # not recognized because the class name lacks the Test prefix
-//!
-//! class TestWithCustomInit:
-//!     def __init__(self): ...
-//!     def test_method(self): ...  # not recognized because the class defines __init__
-//! ```
-//!
-//! There are two entry points:
-//!
-//! - [`pytest_test_for_binding`] classifies one binding definition, returning `None` when it does
-//!   not satisfy the collection rules.
-//! - [`pytest_tests_in_file`] applies the same classification to bindings that are still available
-//!   at the end of their module or class scope, excluding bindings overwritten or deleted later in
-//!   that scope. It returns the collected tests in source order.
-//!
-//! Each [`PytestTest`] records the binding that exposes the test, its underlying function,
-//! collection kind, and directly enclosing class, if any. Consequently:
-//!
-//! - Inheriting a test method does not produce another result for the subclass.
-//! - A parametrized test function produces one result, regardless of how many parameter
-//!   combinations pytest would execute.
-//! - Two aliases of the same function produce separate results under their bound names.
-//!
-//! [test-discovery]: https://docs.pytest.org/en/stable/explanation/goodpractices.html#conventions-for-python-test-discovery
-//! [unittest-tests]: https://docs.pytest.org/en/stable/how-to/unittest.html
+#![doc = " Models test collection for fixture resolution, parametrization, and editor test discovery."]
+#![doc = ""]
+#![doc = " The model applies pytest's [default naming and class rules][test-discovery] to function"]
+#![doc = " bindings in a file, including functions exposed through assignments and imports:"]
+#![doc = ""]
+#![doc = " - Files must be named `test_*.py` or `*_test.py`."]
+#![doc = " - Modules and classes with a falsy `__test__` flag are excluded, as are abstract test classes."]
+#![doc = " - Function and method names must start with `test`. Fixtures and known property descriptors are"]
+#![doc = "   excluded even when their names match."]
+#![doc = " - Subclasses of the standard-library [`unittest.TestCase`][unittest-tests] are eligible regardless"]
+#![doc = "   of their class names or constructors. Their methods are classified as"]
+#![doc = "   [`PytestTestKind::StdlibUnittest`], allowing consumers to distinguish them from tests that"]
+#![doc = "   support pytest fixture injection. A `runTest` method is collected when there are no callable"]
+#![doc = "   methods whose names start with `test`, including inherited methods."]
+#![doc = " - Classes that do not inherit from `unittest.TestCase` must have names starting with `Test` and"]
+#![doc = "   inherit both `__init__` and `__new__` from `object`."]
+#![doc = ""]
+#![doc = " Test functions must be bound at module scope or in an eligible class. Test classes must be"]
+#![doc = " defined at module scope or nested inside an eligible class that does not inherit from"]
+#![doc = " `unittest.TestCase`. Definitions inside functions are excluded."]
+#![doc = ""]
+#![doc = " For example, in `test_example.py`:"]
+#![doc = ""]
+#![doc = " ```py"]
+#![doc = " import unittest"]
+#![doc = ""]
+#![doc = " def test_function(): ...  # recognized as a pytest test"]
+#![doc = " def helper(): ...  # not recognized because the name does not start with test"]
+#![doc = " test_alias = helper  # recognized as a pytest test"]
+#![doc = ""]
+#![doc = " class TestGroup:"]
+#![doc = "     def test_method(self): ...  # recognized as a pytest test"]
+#![doc = ""]
+#![doc = " class Example(unittest.TestCase):"]
+#![doc = "     def test_method(self): ...  # recognized as a unittest test"]
+#![doc = ""]
+#![doc = " class Group:"]
+#![doc = "     def test_method(self): ...  # not recognized because the class name lacks the Test prefix"]
+#![doc = ""]
+#![doc = " class TestWithCustomInit:"]
+#![doc = "     def __init__(self): ..."]
+#![doc = "     def test_method(self): ...  # not recognized because the class defines __init__"]
+#![doc = " ```"]
+#![doc = ""]
+#![doc = " There are two entry points:"]
+#![doc = ""]
+#![doc = " - [`pytest_test_for_binding`] classifies one binding definition, returning `None` when it does"]
+#![doc = "   not satisfy the collection rules."]
+#![doc = " - [`pytest_tests_in_file`] applies the same classification to bindings that are still available"]
+#![doc = "   at the end of their module or class scope, excluding bindings overwritten or deleted later in"]
+#![doc = "   that scope. It returns the collected tests in source order."]
+#![doc = ""]
+#![doc = " Each [`PytestTest`] records the binding that exposes the test, its underlying function,"]
+#![doc = " collection kind, and directly enclosing class, if any. Consequently:"]
+#![doc = ""]
+#![doc = " - Inheriting a test method does not produce another result for the subclass."]
+#![doc = " - A parametrized test function produces one result, regardless of how many parameter"]
+#![doc = "   combinations pytest would execute."]
+#![doc = " - Two aliases of the same function produce separate results under their bound names."]
+#![doc = ""]
+#![doc = " [test-discovery]: https://docs.pytest.org/en/stable/explanation/goodpractices.html#conventions-for-python-test-discovery"]
+#![doc = " [unittest-tests]: https://docs.pytest.org/en/stable/how-to/unittest.html"]
 
 use ruff_db::parsed::{ParsedModuleRef, parsed_module};
 use ruff_python_ast::StmtClassDef;
@@ -78,7 +78,6 @@ use crate::types::{
     binding_type, definition_expression_type,
 };
 
-/// Returns the tests that pytest collects from `file` under the default collection conventions.
 #[salsa::tracked(returns(deref), heap_size=ruff_memory_usage::heap_size)]
 pub fn pytest_tests_in_file<'db>(
     db: &'db dyn Db,
@@ -119,7 +118,6 @@ pub fn pytest_tests_in_file<'db>(
     tests.into_boxed_slice()
 }
 
-/// A function that pytest collects as a test.
 #[derive(Debug, Clone, Eq, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub struct PytestTest<'db> {
     binding: Definition<'db>,
@@ -129,14 +127,10 @@ pub struct PytestTest<'db> {
 }
 
 impl<'db> PytestTest<'db> {
-    /// Returns the definition that binds the test's collected name.
     pub fn binding(&self) -> Definition<'db> {
         self.binding
     }
 
-    /// Returns the eligible classes enclosing the test's binding, from innermost to outermost.
-    ///
-    /// `module` must be the current parsed module containing the test's binding.
     pub fn enclosing_classes<'ast>(
         &self,
         db: &'db dyn Db,
@@ -148,27 +142,17 @@ impl<'db> PytestTest<'db> {
             .collect()
     }
 
-    /// Returns the collection mechanism responsible for this test.
     pub(crate) fn kind(&self) -> PytestTestKind {
         self.kind
     }
 }
 
-/// The collection mechanism responsible for a test.
 #[derive(Debug, Clone, Copy, Eq, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) enum PytestTestKind {
-    /// A function or method collected according to pytest's naming and class conventions.
     Pytest,
-    /// A method collected because its class inherits from `unittest.TestCase`.
     StdlibUnittest,
 }
 
-/// Returns the pytest test exposed by `binding` under the default collection conventions.
-///
-/// The binding can be a function declaration, assignment, or import. Its name, file, and enclosing
-/// scope determine collection eligibility; the underlying function may be defined elsewhere.
-/// Returns `None` for unavailable bindings, values whose function cannot be identified, fixtures,
-/// and bindings that fail the naming or enclosing-class rules.
 #[salsa::tracked(returns(as_ref))]
 pub(crate) fn pytest_test_for_binding<'db>(
     db: &'db dyn Db,
@@ -227,7 +211,6 @@ pub(crate) fn pytest_test_for_binding<'db>(
     })
 }
 
-/// Returns whether a property decorator excludes a function from collection.
 fn is_excluded_test_function<'db>(db: &'db dyn Db, definition: Definition<'db>) -> bool {
     let DefinitionKind::Function(function) = definition.kind(db) else {
         return false;
@@ -255,14 +238,6 @@ fn is_excluded_test_function<'db>(db: &'db dyn Db, definition: Definition<'db>) 
     false
 }
 
-/// Returns the assigned target's type before assignment error recovery.
-///
-/// For `class Test: __test__ = False`, class-member lookup exposes `bool`, but reading the
-/// assignment target preserves `Literal[False]`, allowing collection to recognize the opt-out.
-///
-/// An inherited `__test__` binding may belong to another file. Tracking keeps that file's AST and
-/// semantic-index dependencies on the defining binding, so subclasses share the result and
-/// unrelated edits to the defining file need not invalidate their collection queries.
 #[salsa::tracked(returns(copy))]
 fn binding_value_type<'db>(db: &'db dyn Db, binding: Definition<'db>) -> Type<'db> {
     let module = parsed_module(db, binding.python_file(db)).load(db);
@@ -279,7 +254,6 @@ fn binding_value_type<'db>(db: &'db dyn Db, binding: Definition<'db>) -> Type<'d
     )
 }
 
-/// Uses surviving bindings' assigned values when lookup returns a declared or widened type.
 fn place_value_type<'db>(db: &'db dyn Db, place: Place<'db>) -> Option<Type<'db>> {
     let Place::Defined(place) = place else {
         return None;
@@ -298,11 +272,6 @@ fn place_value_type<'db>(db: &'db dyn Db, place: Place<'db>) -> Option<Type<'db>
     }
 }
 
-/// Returns the definition of a function that may be imported from another file.
-///
-/// This is tracked because `FunctionType::definition` reads the function's semantic index.
-/// Without this boundary, unrelated edits to that file could make importing bindings' collection
-/// queries rerun. Tracking lets Salsa stop that invalidation when the returned definition is unchanged.
 #[salsa::tracked(returns(copy))]
 fn test_function_definition<'db>(db: &'db dyn Db, function: FunctionType<'db>) -> Definition<'db> {
     function.definition(db)
@@ -334,17 +303,6 @@ fn enclosing_scope<'db>(
     }
 }
 
-/// Returns the collection kind for a class under pytest's default conventions.
-///
-/// Returns [`PytestTestKind::Pytest`] for classes whose names start with `Test` and whose
-/// constructors are inherited from `object`, or [`PytestTestKind::StdlibUnittest`] for
-/// `unittest.TestCase` subclasses. In either case, the class must be at module scope or nested in an
-/// eligible class that does not inherit from `unittest.TestCase`. Abstract classes and classes
-/// with a falsy `__test__` flag (including an inherited flag) are excluded.
-///
-/// Returns `None` when `definition` is not a class, the class fails those collection rules, or
-/// its type or constructors cannot be resolved. This does not check the module's filename or
-/// whether the class contains any test methods.
 fn pytest_test_class_kind<'db>(
     db: &'db dyn Db,
     definition: Definition<'db>,
@@ -400,7 +358,6 @@ fn pytest_test_class_kind<'db>(
     has_default_pytest_constructors(db, class).then_some(PytestTestKind::Pytest)
 }
 
-/// Returns whether `class` inherits both constructors from `object`.
 fn has_default_pytest_constructors(db: &dyn Db, class: ClassLiteral<'_>) -> bool {
     let Some(class) = class.as_static() else {
         return false;
@@ -425,7 +382,6 @@ fn has_default_pytest_constructors(db: &dyn Db, class: ClassLiteral<'_>) -> bool
     })
 }
 
-/// Returns whether the class inherits from the canonical `unittest.TestCase`.
 fn is_unittest_test_case(db: &dyn Db, class: ClassLiteral<'_>) -> bool {
     class
         .iter_mro(db)
@@ -433,7 +389,6 @@ fn is_unittest_test_case(db: &dyn Db, class: ClassLiteral<'_>) -> bool {
         .any(|ancestor| ancestor.is_known(db, KnownClass::UnittestTestCase))
 }
 
-/// Unittest uses `runTest` only when no named test methods are available, including inherited ones.
 fn has_unittest_test_methods<'db>(db: &'db dyn Db, class: ClassLiteral<'db>) -> bool {
     let env = ProgramEnvironment::from_file(class.program_file(db));
     class

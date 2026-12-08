@@ -9,43 +9,43 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for loops in which a `set` is modified during iteration.
-///
-/// ## Why is this bad?
-/// If a `set` is modified during iteration, it will cause a `RuntimeError`.
-///
-/// If you need to modify a `set` within a loop, consider iterating over a copy
-/// of the `set` instead.
-///
-/// ## Known problems
-/// This rule favors false negatives over false positives. Specifically, it
-/// will only detect variables that can be inferred to be a `set` type based on
-/// local type inference, and will only detect modifications that are made
-/// directly on the variable itself (e.g., `set.add()`), as opposed to
-/// modifications within other function calls (e.g., `some_function(set)`).
-///
-/// ## Example
-/// ```python
-/// nums = {1, 2, 3}
-/// for num in nums:
-///     nums.add(num + 5)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// nums = {1, 2, 3}
-/// for num in nums.copy():
-///     nums.add(num + 5)
-/// ```
-///
-/// ## Fix safety
-/// This fix is always unsafe because it changes the program’s behavior. Replacing the
-/// original set with a copy during iteration allows code that would previously raise a
-/// `RuntimeError` to run without error.
-///
-/// ## References
-/// - [Python documentation: `set`](https://docs.python.org/3/library/stdtypes.html#set)
+#[doc = r#"## What it does
+Checks for loops in which a `set` is modified during iteration.
+
+## Why is this bad?
+If a `set` is modified during iteration, it will cause a `RuntimeError`.
+
+If you need to modify a `set` within a loop, consider iterating over a copy
+of the `set` instead.
+
+## Known problems
+This rule favors false negatives over false positives. Specifically, it
+will only detect variables that can be inferred to be a `set` type based on
+local type inference, and will only detect modifications that are made
+directly on the variable itself (e.g., `set.add()`), as opposed to
+modifications within other function calls (e.g., `some_function(set)`).
+
+## Example
+```python
+nums = {1, 2, 3}
+for num in nums:
+    nums.add(num + 5)
+```
+
+Use instead:
+```python
+nums = {1, 2, 3}
+for num in nums.copy():
+    nums.add(num + 5)
+```
+
+## Fix safety
+This fix is always unsafe because it changes the program’s behavior. Replacing the
+original set with a copy during iteration allows code that would previously raise a
+`RuntimeError` to run without error.
+
+## References
+- [Python documentation: `set`](https://docs.python.org/3/library/stdtypes.html#set)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.3.5", category = Category::Suspicious)]
 pub(crate) struct ModifiedIteratingSet {
@@ -65,7 +65,6 @@ impl AlwaysFixableViolation for ModifiedIteratingSet {
     }
 }
 
-/// PLE4703
 pub(crate) fn modified_iterating_set(checker: &Checker, for_stmt: &StmtFor) {
     let Some(name) = for_stmt.iter.as_name_expr() else {
         return;
@@ -112,7 +111,6 @@ pub(crate) fn modified_iterating_set(checker: &Checker, for_stmt: &StmtFor) {
     }
 }
 
-/// Returns `true` if the method modifies the set.
 fn modifies_set(identifier: &str) -> bool {
     matches!(identifier, "add" | "clear" | "discard" | "pop" | "remove")
 }

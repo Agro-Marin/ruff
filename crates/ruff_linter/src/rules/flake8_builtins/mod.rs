@@ -1,4 +1,3 @@
-//! Rules from [flake8-builtins](https://pypi.org/project/flake8-builtins/).
 pub(crate) mod helpers;
 pub(crate) mod rules;
 pub mod settings;
@@ -105,7 +104,6 @@ mod tests {
         Ok(())
     }
 
-    /// Test that even with strict checking disabled, a module in `src` will trigger A005
     #[test_case(
         Rule::StdlibModuleShadowing,
         Path::new("A005/modules/utils/logging.py")
@@ -128,8 +126,6 @@ mod tests {
         Ok(())
     }
 
-    /// Test that even with strict checking disabled, a module in the `project_root` will trigger
-    /// A005
     #[test_case(
         Rule::StdlibModuleShadowing,
         Path::new("A005/modules/utils/logging.py")

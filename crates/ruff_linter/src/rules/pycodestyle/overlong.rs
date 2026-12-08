@@ -13,8 +13,6 @@ pub(super) struct Overlong {
 }
 
 impl Overlong {
-    /// Returns an [`Overlong`] if the measured line exceeds the configured line length, or `None`
-    /// otherwise.
     pub(super) fn try_from_line(
         line: &Line,
         comment_ranges: &CommentRanges,
@@ -81,31 +79,22 @@ impl Overlong {
         })
     }
 
-    /// Return the range of the overlong portion of the line.
     pub(super) const fn range(&self) -> TextRange {
         self.range
     }
 
-    /// Return the measured width of the line, without any trailing pragma comments.
     pub(super) const fn width(&self) -> usize {
         self.width
     }
 }
 
-/// A [`Line`] that may have trailing pragma comments stripped.
 #[derive(Debug)]
 enum StrippedLine<'a> {
-    /// The [`Line`] was unchanged.
     Unchanged(&'a Line<'a>),
-    /// The [`Line`] was changed such that a trailing pragma comment (e.g., `# type: ignore`) was
-    /// removed. The stored [`Line`] consists of the portion of the original line that precedes the
-    /// pragma comment.
     WithoutPragma(Line<'a>),
 }
 
 impl<'a> StrippedLine<'a> {
-    /// Strip trailing comments from a [`Line`], if the line ends with a pragma comment (like
-    /// `# type: ignore`) or, if necessary, a task comment (like `# TODO`).
     fn from_line(line: &'a Line<'a>, comment_ranges: &CommentRanges, task_tags: &[String]) -> Self {
         let [comment_range] = comment_ranges.comments_in_range(line.range()) else {
             return Self::Unchanged(line);
@@ -150,7 +139,6 @@ impl<'a> Deref for StrippedLine<'a> {
     }
 }
 
-/// Returns the width of a given string, accounting for the tab size.
 fn measure(s: &str, tab_size: IndentWidth) -> LineWidthBuilder {
     let mut width = LineWidthBuilder::new(tab_size);
     width = width.add_str(s);

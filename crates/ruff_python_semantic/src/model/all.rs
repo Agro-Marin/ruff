@@ -1,5 +1,3 @@
-//! Utilities for semantic analysis of `__all__` definitions
-
 use bitflags::bitflags;
 
 use ruff_python_ast::{self as ast, Expr, Stmt, helpers::map_subscript};
@@ -10,23 +8,19 @@ use crate::SemanticModel;
 bitflags! {
     #[derive(Default, Debug, Copy, Clone, PartialEq, Eq)]
     pub struct DunderAllFlags: u8 {
-        /// The right-hand-side assignment to __all__ uses an invalid expression (i.e., an
-        /// expression that doesn't evaluate to a container type, like `__all__ = 1`).
+        #[doc = " The right-hand-side assignment to __all__ uses an invalid expression (i.e., an"]
+        #[doc = " expression that doesn't evaluate to a container type, like `__all__ = 1`)."]
         const INVALID_FORMAT = 1 << 0;
-        /// The right-hand-side assignment to __all__ contains an invalid member (i.e., a
-        /// non-string, like `__all__ = [1]`).
+        #[doc = " The right-hand-side assignment to __all__ contains an invalid member (i.e., a"]
+        #[doc = " non-string, like `__all__ = [1]`)."]
         const INVALID_OBJECT = 1 << 1;
     }
 }
 
-/// Abstraction for a string inside an `__all__` definition,
-/// e.g. `"foo"` in `__all__ = ["foo"]`
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DunderAllName<'a> {
-    /// The value of the string inside the `__all__` definition
     name: &'a str,
 
-    /// The range of the string inside the `__all__` definition
     range: TextRange,
 }
 
@@ -42,23 +36,17 @@ impl Ranged for DunderAllName<'_> {
     }
 }
 
-/// Abstraction for a collection of names inside an `__all__` definition,
-/// e.g. `["foo", "bar"]` in `__all__ = ["foo", "bar"]`
 #[derive(Debug, Clone)]
 pub struct DunderAllDefinition<'a> {
-    /// The range of the `__all__` identifier.
     range: TextRange,
-    /// The names inside the `__all__` definition.
     names: Vec<DunderAllName<'a>>,
 }
 
 impl<'a> DunderAllDefinition<'a> {
-    /// Initialize a new [`DunderAllDefinition`] instance.
     pub fn new(range: TextRange, names: Vec<DunderAllName<'a>>) -> Self {
         Self { range, names }
     }
 
-    /// The names inside the `__all__` definition.
     pub fn names(&self) -> &[DunderAllName<'a>] {
         &self.names
     }
@@ -71,7 +59,6 @@ impl Ranged for DunderAllDefinition<'_> {
 }
 
 impl SemanticModel<'_> {
-    /// Extract the names bound to a given __all__ assignment.
     pub fn extract_dunder_all_names<'expr>(
         &self,
         stmt: &'expr Stmt,

@@ -12,29 +12,29 @@ use crate::codes::Category;
 use crate::fix::edits::{Parentheses, pad, remove_argument};
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for unnecessary calls to `encode` as UTF-8 and unnecessary explicit
-/// UTF-8 encoding arguments.
-///
-/// ## Why is this bad?
-/// UTF-8 is the default encoding in Python, so there is no need to pass an
-/// explicit UTF-8 encoding to `encode`. For ASCII literals, use a bytes literal
-/// instead; for other strings, omit the explicit encoding argument.
-///
-/// ## Example
-/// ```python
-/// "foo".encode("utf-8")
-/// "unicode text©".encode(encoding="utf-8")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// b"foo"
-/// "unicode text©".encode()
-/// ```
-///
-/// ## References
-/// - [Python documentation: `str.encode`](https://docs.python.org/3/library/stdtypes.html#str.encode)
+#[doc = r#"## What it does
+Checks for unnecessary calls to `encode` as UTF-8 and unnecessary explicit
+UTF-8 encoding arguments.
+
+## Why is this bad?
+UTF-8 is the default encoding in Python, so there is no need to pass an
+explicit UTF-8 encoding to `encode`. For ASCII literals, use a bytes literal
+instead; for other strings, omit the explicit encoding argument.
+
+## Example
+```python
+"foo".encode("utf-8")
+"unicode text©".encode(encoding="utf-8")
+```
+
+Use instead:
+```python
+b"foo"
+"unicode text©".encode()
+```
+
+## References
+- [Python documentation: `str.encode`](https://docs.python.org/3/library/stdtypes.html#str.encode)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.155", category = Category::Complexity)]
 pub(crate) struct UnnecessaryEncodeUTF8 {
@@ -93,16 +93,11 @@ fn is_utf8_encoding_arg(arg: &Expr) -> bool {
 
 #[derive(Debug)]
 enum EncodingArg<'a> {
-    /// Ex) `"".encode()`
     Empty,
-    /// Ex) `"".encode("utf-8")`
     Positional(&'a Expr),
-    /// Ex) `"".encode(encoding="utf-8")`
     Keyword(&'a Keyword),
 }
 
-/// Return the encoding argument to an `encode` call, if it can be determined to be a
-/// UTF-8-equivalent encoding.
 fn match_encoding_arg(arguments: &Arguments) -> Option<EncodingArg<'_>> {
     match (&*arguments.args, &*arguments.keywords) {
         ([], []) => return Some(EncodingArg::Empty),
@@ -120,7 +115,6 @@ fn match_encoding_arg(arguments: &Arguments) -> Option<EncodingArg<'_>> {
     None
 }
 
-/// Return a [`Fix`] replacing the call to encode with a byte string.
 fn replace_with_bytes_literal(locator: &Locator, call: &ast::ExprCall, tokens: &Tokens) -> Fix {
     let mut replacement = String::with_capacity(call.range().len().to_usize() + 1);
     let mut prev = call.start();
@@ -149,7 +143,6 @@ fn replace_with_bytes_literal(locator: &Locator, call: &ast::ExprCall, tokens: &
     ))
 }
 
-/// UP012
 pub(crate) fn unnecessary_encode_utf8(checker: &Checker, call: &ast::ExprCall) {
     let Some(variable) = match_encoded_variable(&call.func) else {
         return;
@@ -254,25 +247,6 @@ pub(crate) fn unnecessary_encode_utf8(checker: &Checker, call: &ast::ExprCall) {
         _ => {}
     }
 }
-/// In a string, there are two kinds of escape sequences: "single" and "multi".
-///
-/// A "single" escape sequence is formed if a backslash is followed by
-/// a newline, another backslash, `'`, `"`, `a`, `b`, `f`, `n`, `t`, or `v`.
-/// A "multi" escape sequence is formed if a backslash is followed by
-/// `x` and 2 hex digits, `N` and a Unicode character name enclosed in a pair of braces,
-/// `u` and 4 hex digits, `U` and 8 hex digits, or 1 to 3 oct digits.
-///
-/// Out of the aforementioned, `u`, `U` and `N` are only valid in a string.
-/// However, an octal escape `\ooo` where `ooo` is greater than 377 base 8
-/// currently raises a `SyntaxWarning` (will eventually be a `SyntaxError`)
-/// in both strings and bytes and thus is not considered `bytes`-compatible.
-///
-/// An unrecognized escape sequence is ignored, resulting in both
-/// the backslash and the following character being part of the string.
-///
-/// Reference: [Lexical analysis &sect; 2.4.1.1. Escape sequences][escape-sequences]
-///
-/// [escape-sequences]: https://docs.python.org/3/reference/lexical_analysis.html#escape-sequences
 fn string_contains_string_only_escapes(string: &StringLiteralValue, locator: &Locator) -> bool {
     for literal in string {
         let flags = literal.flags;

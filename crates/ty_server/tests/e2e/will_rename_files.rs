@@ -392,15 +392,12 @@ fn rename_edit(server: &mut TestServer, renames: &[(&str, &str)]) -> Option<Work
     server.will_rename_files(files)
 }
 
-/// An expected edit within one line, using zero-based LSP coordinates.
-/// The column range excludes its end.
 struct ExpectedEdit<'a> {
     line: u32,
     columns: std::ops::Range<u32>,
     new_text: &'a str,
 }
 
-/// Asserts the complete response, including the absence of edits for unexpected documents.
 #[track_caller]
 fn assert_edits(actual: Option<&WorkspaceEdit>, expected: &[(Uri, &[ExpectedEdit<'_>])]) {
     let changes = expected

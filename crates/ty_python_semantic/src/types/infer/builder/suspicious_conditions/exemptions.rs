@@ -1,11 +1,3 @@
-//! Redundant-condition exemptions for assertions, environment guards, and defensive exits.
-//!
-//! "Environment guards" select code for a particular Python version, platform, or type-checking
-//! context. For example, `if sys.version_info >= (3, 14)`, `if sys.platform == "win32"`,
-//! `if os.name == "posix"`, and `if TYPE_CHECKING` are all environment guards. Their outcomes
-//! may be fixed for the configured environment while still serving a purpose in code that is
-//! designed to support multiple environments.
-
 use ruff_db::parsed::parsed_module;
 use ruff_python_ast::{self as ast, helpers::any_over_expr, name::Name};
 use rustc_hash::FxHashMap;
@@ -49,95 +41,87 @@ use crate::{
 
 use super::{ConditionKind, RedundantCondition};
 
-/// The context in which a boolean test occurs.
-///
-/// This is used to help determine whether a test should be exempt from one or both
-/// redundant-condition rules. For example, the same always-true comparison can be reported in
-/// an `if` condition but exempt in an assertion.
-///
-/// [`ConditionKind`] determines the rule that will be applied if the condition is not exempted.
-/// This context determines whether the test serves a purpose that makes reporting it undesirable.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum RedundantConditionContext {
-    /// A boolean test checked without the additional exemptions represented by the other variants.
-    ///
-    /// This includes ordinary `if` conditions. For example:
-    ///
-    /// ```python
-    /// def check(value: str):
-    ///     if isinstance(value, str):  # Always true; flagged by `redundant-condition-strict`.
-    ///         print(value)
-    /// ```
-    ///
-    /// The special cases for assertions and checks that reject unexpected input are described
-    /// by [`Self::Assertion`] and [`Self::DefensiveExit`].
+    #[doc = " A boolean test checked without the additional exemptions represented by the other variants."]
+    #[doc = ""]
+    #[doc = " This includes ordinary `if` conditions. For example:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def check(value: str):"]
+    #[doc = "     if isinstance(value, str):  # Always true; flagged by `redundant-condition-strict`."]
+    #[doc = "         print(value)"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " The special cases for assertions and checks that reject unexpected input are described"]
+    #[doc = " by [`Self::Assertion`] and [`Self::DefensiveExit`]."]
     Standalone,
 
-    /// A test within an assertion, including the complete assertion and tests in call arguments.
-    ///
-    /// Tests classified as [`ConditionKind::Boolean`] or [`ConditionKind::ShortCircuit`] are exempt.
-    /// Other always-truthy or always-falsy values remain eligible for `redundant-condition`, or
-    /// `redundant-condition-strict` if classified as [`ConditionKind::ContainsWalrus`].
-    ///
-    /// ```python
-    /// def check(value: int, other: object, flag: bool):
-    ///     assert isinstance(value, int)  # Defensive runtime check; exempt.
-    ///     assert flag and (other or True)  # No diagnostic on `other or True`.
-    ///     assert other or True  # Short-circuit assertion; exempt.
-    /// ```
-    ///
-    /// An uncalled function in `assert not ready` is still reported: the function itself is an
-    /// always-truthy value even though the complete assertion always fails.
+    #[doc = " A test within an assertion, including the complete assertion and tests in call arguments."]
+    #[doc = ""]
+    #[doc = " Tests classified as [`ConditionKind::Boolean`] or [`ConditionKind::ShortCircuit`] are exempt."]
+    #[doc = " Other always-truthy or always-falsy values remain eligible for `redundant-condition`, or"]
+    #[doc = " `redundant-condition-strict` if classified as [`ConditionKind::ContainsWalrus`]."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def check(value: int, other: object, flag: bool):"]
+    #[doc = "     assert isinstance(value, int)  # Defensive runtime check; exempt."]
+    #[doc = "     assert flag and (other or True)  # No diagnostic on `other or True`."]
+    #[doc = "     assert other or True  # Short-circuit assertion; exempt."]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " An uncalled function in `assert not ready` is still reported: the function itself is an"]
+    #[doc = " always-truthy value even though the complete assertion always fails."]
     Assertion,
 
-    /// Whether the branches of an `if` or `elif` test reject unexpected input or an
-    /// unsupported operation.
-    ///
-    /// We call that rejection a "defensive exit". For example, a function might raise `TypeError`
-    /// if its argument has the wrong type. Type annotations do not enforce this at runtime, so
-    /// the check can still be useful when the function is called from untyped code. We therefore
-    /// exempt conditions in [`ConditionKind::Boolean`] and [`ConditionKind::ShortCircuit`] when
-    /// their fixed truthiness rules out taking a defensive branch.
-    ///
-    /// ```python
-    /// def check(value: int):
-    ///     # Always false according to the annotation,
-    ///     # but exempted from diagnostics due to the defensive exit in the branch body:
-    ///     if not isinstance(value, int):  
-    ///         raise TypeError("expected an integer")
-    /// ```
-    ///
-    /// The code that rejects the input can also be in an `else` branch:
-    ///
-    /// ```python
-    /// def check(value: int):
-    ///     # Always true according to the annotation,
-    ///     # but exempted from diagnostics due to the defensive exit in the `else`-branch body:
-    ///     if isinstance(value, int):  
-    ///         ...
-    ///     else:
-    ///         raise TypeError("expected an integer")
-    /// ```
-    ///
-    /// Or after an always-true final `if` or `elif` whose body ends in a recognized exit:
-    ///
-    /// ```python
-    /// def check(value: int):
-    ///     # Always true according to the annotation,
-    ///     # but exempted from diagnostics due to the defensive exit in the body
-    ///     # of the "implicit `else`" after the final `if`:
-    ///     if isinstance(value, int):  # Always true according to the annotation; exempt.
-    ///         return value
-    ///     raise TypeError("expected an integer")
-    /// ```
-    ///
-    /// [`suite_ends_with_exit`] describes the forms of rejection we recognize
-    /// with [`SuiteExitKind::Defensive`].
-    ///
-    /// Boolean operands inherit these exemptions even when the complete condition has unknown
-    /// truthiness. Negation reverses which branch their truthiness selects. Independent tests in
-    /// call arguments do not inherit the exemptions, and mistakes such as testing an uncalled
-    /// function can still be reported. Each field records whether that branch ends in a defensive exit.
+    #[doc = " Whether the branches of an `if` or `elif` test reject unexpected input or an"]
+    #[doc = " unsupported operation."]
+    #[doc = ""]
+    #[doc = " We call that rejection a \"defensive exit\". For example, a function might raise `TypeError`"]
+    #[doc = " if its argument has the wrong type. Type annotations do not enforce this at runtime, so"]
+    #[doc = " the check can still be useful when the function is called from untyped code. We therefore"]
+    #[doc = " exempt conditions in [`ConditionKind::Boolean`] and [`ConditionKind::ShortCircuit`] when"]
+    #[doc = " their fixed truthiness rules out taking a defensive branch."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def check(value: int):"]
+    #[doc = "     # Always false according to the annotation,"]
+    #[doc = "     # but exempted from diagnostics due to the defensive exit in the branch body:"]
+    #[doc = "     if not isinstance(value, int):  "]
+    #[doc = "         raise TypeError(\"expected an integer\")"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " The code that rejects the input can also be in an `else` branch:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def check(value: int):"]
+    #[doc = "     # Always true according to the annotation,"]
+    #[doc = "     # but exempted from diagnostics due to the defensive exit in the `else`-branch body:"]
+    #[doc = "     if isinstance(value, int):  "]
+    #[doc = "         ..."]
+    #[doc = "     else:"]
+    #[doc = "         raise TypeError(\"expected an integer\")"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Or after an always-true final `if` or `elif` whose body ends in a recognized exit:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def check(value: int):"]
+    #[doc = "     # Always true according to the annotation,"]
+    #[doc = "     # but exempted from diagnostics due to the defensive exit in the body"]
+    #[doc = "     # of the \"implicit `else`\" after the final `if`:"]
+    #[doc = "     if isinstance(value, int):  # Always true according to the annotation; exempt."]
+    #[doc = "         return value"]
+    #[doc = "     raise TypeError(\"expected an integer\")"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " [`suite_ends_with_exit`] describes the forms of rejection we recognize"]
+    #[doc = " with [`SuiteExitKind::Defensive`]."]
+    #[doc = ""]
+    #[doc = " Boolean operands inherit these exemptions even when the complete condition has unknown"]
+    #[doc = " truthiness. Negation reverses which branch their truthiness selects. Independent tests in"]
+    #[doc = " call arguments do not inherit the exemptions, and mistakes such as testing an uncalled"]
+    #[doc = " function can still be reported. Each field records whether that branch ends in a defensive exit."]
     DefensiveExit {
         truthy_branch: bool,
         falsy_branch: bool,
@@ -145,10 +129,6 @@ pub(super) enum RedundantConditionContext {
 }
 
 impl RedundantConditionContext {
-    /// Identify the defensive branches of an `if` or `elif` once for the complete condition.
-    ///
-    /// This depends on the surrounding statements, not on whether the condition itself has
-    /// fixed truthiness. A redundant operand can be part of an otherwise ambiguous condition.
     pub(super) fn for_if_statement(
         builder: &TypeInferenceBuilder<'_, '_>,
         body: &[ast::Stmt],
@@ -175,11 +155,6 @@ impl RedundantConditionContext {
         }
     }
 
-    /// Return `true` if a given diagnostic candidate should be exempted.
-    ///
-    /// Reasons for exemption could be that the condition serves a defensive-programming purpose,
-    /// or that the condition depends on an environment/compatibility check such as `sys.version_info`
-    /// or `sys.platform`.
     pub(super) fn exempts(
         self,
         builder: &TypeInferenceBuilder<'_, '_>,
@@ -258,22 +233,22 @@ impl RedundantConditionContext {
         }
     }
 
-    /// Reverse the defensive branches for the operand of `not`: a truthy operand makes the
-    /// containing condition false, and a falsy operand makes it true.
-    ///
-    /// For example, the body of this `if` is a defensive exit:
-    ///
-    /// ```python
-    /// def check(value: int):
-    ///     if not isinstance(value, int):
-    ///         raise TypeError("expected an integer")
-    /// ```
-    ///
-    /// The `raise` is reached when `not isinstance(value, int)` is true, which means that
-    /// `isinstance(value, int)` is false. When checking that operand, we therefore move the
-    /// defensive-exit flag from `truthy_branch` to `falsy_branch`. This preserves the exemption:
-    /// although the annotation tells us that `isinstance(value, int)` is always true, the check
-    /// still protects against unexpected input at runtime.
+    #[doc = " Reverse the defensive branches for the operand of `not`: a truthy operand makes the"]
+    #[doc = " containing condition false, and a falsy operand makes it true."]
+    #[doc = ""]
+    #[doc = " For example, the body of this `if` is a defensive exit:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def check(value: int):"]
+    #[doc = "     if not isinstance(value, int):"]
+    #[doc = "         raise TypeError(\"expected an integer\")"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " The `raise` is reached when `not isinstance(value, int)` is true, which means that"]
+    #[doc = " `isinstance(value, int)` is false. When checking that operand, we therefore move the"]
+    #[doc = " defensive-exit flag from `truthy_branch` to `falsy_branch`. This preserves the exemption:"]
+    #[doc = " although the annotation tells us that `isinstance(value, int)` is always true, the check"]
+    #[doc = " still protects against unexpected input at runtime."]
     pub(super) const fn negated(self) -> Self {
         match self {
             Self::DefensiveExit {
@@ -287,15 +262,6 @@ impl RedundantConditionContext {
         }
     }
 
-    /// Return the context for a boolean test inside another expression, such as a `not`
-    /// expression passed as a call argument.
-    ///
-    /// An [`Self::Assertion`] context also exempts boolean and integer tests within call arguments.
-    /// For example, the assertion in `assert consume(not flag)` exempts the test of `flag` if it has
-    /// a boolean or integer type.
-    ///
-    /// Tests within call arguments do not select the containing condition's branches, so they
-    /// do not inherit its [defensive-exit exemptions](Self::DefensiveExit).
     pub(super) const fn nested_test(self) -> Self {
         match self {
             Self::Assertion => self,
@@ -304,13 +270,6 @@ impl RedundantConditionContext {
     }
 }
 
-/// Return `true` if `expression` is recognized as "tainted" by being defined
-/// (directly or indirectly) with respect to `sys.version_info`, `sys.platform`, `os.name`, or
-/// `typing.TYPE_CHECKING`.
-///
-/// Follow assignments and imports so aliases inherit the same exemption as the original guard.
-///
-/// As elsewhere in ty, `TYPE_CHECKING` is recognized syntactically, without resolving its origin.
 fn is_special_cased_condition_expression<'db>(
     db: &'db dyn Db,
     file: ProgramFile<'db>,
@@ -352,9 +311,6 @@ fn is_special_cased_condition_expression<'db>(
         .contains_special_cased_condition
 }
 
-/// Resolves definitions that reach this read, falling back to member lookup for attributes without
-/// a definite assignment. The receiver type comes from the caller to avoid re-entering inference
-/// of the enclosing scope.
 pub(super) fn condition_definition_info<'db>(
     db: &'db dyn Db,
     file: ProgramFile<'db>,
@@ -369,7 +325,6 @@ pub(super) fn condition_definition_info<'db>(
     place_condition_definition_info(db, file, expression, expression_type)
 }
 
-/// Also accepts augmented-assignment targets, which have a recorded load despite their store context.
 fn place_condition_definition_info<'db>(
     db: &'db dyn Db,
     file: ProgramFile<'db>,
@@ -445,10 +400,6 @@ fn place_condition_definition_info<'db>(
     info
 }
 
-/// The information needed for condition exemptions and annotation hints.
-///
-/// Retaining only the unique definition and the provenance result lets both uses share a lookup
-/// without caching a potentially large list of bindings.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub(super) struct ConditionDefinitionInfo<'db> {
     provenance: Provenance<'db>,
@@ -465,8 +416,6 @@ impl<'db> ConditionDefinitionInfo<'db> {
         self.contains_special_cased_condition |= other.contains_special_cased_condition;
     }
 
-    /// Follow only bindings retained at the read. Keep environment-dependent alternatives even
-    /// when their predicates are false for the configured platform or Python version.
     fn from_bindings(db: &'db dyn Db, bindings: BindingWithConstraintsIterator<'_, 'db>) -> Self {
         let mut info = Self::default();
         for binding in bindings {
@@ -481,7 +430,6 @@ impl<'db> ConditionDefinitionInfo<'db> {
         info
     }
 
-    /// Summarizes resolved definitions, following assignments to establish environment provenance.
     fn from_definitions(db: &'db dyn Db, definitions: &[ResolvedDefinition<'db>]) -> Self {
         let contains_special_cased_condition = definitions
             .iter()
@@ -503,9 +451,6 @@ impl<'db> ConditionDefinitionInfo<'db> {
     }
 }
 
-/// Cache the original guards separately from the bindings selected at each read. A read inside
-/// an environment guard does not make an earlier, unconditional assignment environment-dependent.
-/// Index once per place to avoid scanning all its assignments for each condition.
 #[salsa::tracked(returns(ref), heap_size = ruff_memory_usage::heap_size)]
 fn definition_reachability<'db>(
     db: &'db dyn Db,
@@ -552,8 +497,6 @@ fn resolved_condition_definition_info<'db>(
     )
 }
 
-/// Lazy closure reads share all reachable definitions in the owning scope. Cache both the provenance
-/// traversal and boundness analysis so repeated conditions do not rescan all those bindings.
 #[salsa::tracked(
     returns(copy),
     cycle_initial = |_, _, _, _| (ConditionDefinitionInfo::default(), false),
@@ -583,10 +526,6 @@ fn owning_scope_condition_definition_info<'db>(
     (info, definitely_bound)
 }
 
-/// Caches definition information for global reads in lazy scopes.
-///
-/// Any reachable module binding can supply such a read. Repeating this lookup for every condition
-/// can be quadratic in the number of assignments, even when the per-definition traversal is cached.
 #[salsa::tracked(
     returns(copy),
     cycle_initial = |_, _, _, _| ConditionDefinitionInfo::default(),
@@ -604,11 +543,6 @@ fn name_condition_definition_info<'db>(
     )
 }
 
-/// Caches definition information for a member of an already-inferred receiver type.
-///
-/// Attribute lookup can also repeatedly collect many bindings. Include the receiver type in the
-/// key because narrowing or rebinding a receiver can change which definitions its members resolve
-/// to. Taking that type from the caller avoids re-entering inference of the use-site scope.
 #[salsa::tracked(
     returns(copy),
     cycle_initial = |_, _, _, _, _| ConditionDefinitionInfo::default(),
@@ -632,17 +566,6 @@ fn attribute_condition_definition_info<'db>(
     )
 }
 
-/// Determines whether a definition originates from an environment-dependent guard.
-///
-/// Checks both the assigned value and the predicates controlling whether the binding is reached.
-/// For example, `if sys.platform == "win32": prefix = "\n"` makes `prefix` environment-dependent
-/// even though the assigned string does not mention `sys.platform`.
-///
-/// Follows aliases recursively and recognizes stub declarations for `sys.version_info`,
-/// `sys.platform`, `os.name`, and `typing.TYPE_CHECKING`.
-///
-/// This Salsa-tracked query reads the definition's AST behind its own incremental boundary, so
-/// callers do not depend directly on another file's syntax tree. Cyclic aliases recover as `false`.
 #[salsa::tracked(
     returns(copy),
     cycle_initial = |_, _, _| false,
@@ -774,11 +697,6 @@ fn definition_contains_special_cased_condition<'db>(
     })
 }
 
-/// Summarize environment provenance for a reachability node and all its descendants.
-///
-/// Successive statements often share most of their reachability graph. Cache each node's
-/// summary so checking another definition does not traverse the shared portion again.
-/// All three branches contribute, regardless of the configured environment's truthiness.
 #[salsa::tracked(
     returns(copy),
     cycle_initial = |_, _, _, _| false,
@@ -807,12 +725,6 @@ fn reachability_contains_special_cased_condition<'db>(
             .any(|child| reachability_contains_special_cased_condition(db, scope, child))
 }
 
-/// Check whether a control-flow predicate depends on an environment guard, regardless of whether
-/// the binding is reached when the predicate is true or when it is false.
-///
-/// Predicate expressions have their own inference queries, so checking a guard does not require
-/// completing inference of the scope containing the definition. Cache the result because many
-/// definitions can share the same guard, and recover as `false` if the guard refers to the definition.
 #[salsa::tracked(
     returns(copy),
     cycle_initial = |_, _, _, _| false,

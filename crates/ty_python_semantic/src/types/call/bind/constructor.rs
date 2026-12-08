@@ -36,25 +36,10 @@ impl<'db> CallableBinding<'db> {
     }
 }
 
-/// Bindings for a constructor call.
-///
-/// The `entry` is the first-called constructor method (could be a metaclass `__call__`, a
-/// `__new__`, or an `__init__`, depending what is present on the constructed class). Its
-/// `downstream_constructor` may link to the next downstream constructor, if present (e.g.
-/// metaclass `__call__` could have `__new__` or `__init__` as downstream; `__new__` could have
-/// `__init__` as downstream; `__init__` cannot have a downstream). The downstream constructor is
-/// only checked if the upstream returns an instance of the class being constructed. (A downstream
-/// constructor may itself have a downstream constructor, in the case where metaclass `__call__`,
-/// `__new__`, and `__init__` are all present.)
 #[derive(Debug, Clone, get_size2::GetSize, salsa::SalsaValue)]
 pub(super) struct ConstructorBinding<'db> {
-    /// The `CallableBinding` for this individual constructor method.
     pub(super) entry: CallableBinding<'db>,
-    /// Context for the constructor callable: the instance type being constructed and the kind of
-    /// constructor method.
     pub(super) constructor_context: ConstructorContext<'db>,
-    /// The next downstream constructor method, if any, to be (conditionally) checked after this
-    /// one.
     pub(super) downstream_constructor: Option<Box<Bindings<'db>>>,
 }
 
@@ -190,7 +175,6 @@ impl<'db> ConstructorBinding<'db> {
         }
     }
 
-    /// Match parameters for this constructor method and downstream constructors.
     pub(super) fn match_parameters(
         &mut self,
         db: &'db dyn Db,
@@ -204,9 +188,6 @@ impl<'db> ConstructorBinding<'db> {
         }
     }
 
-    /// Check types for all bindings in this constructor.
-    ///
-    /// Provisional checks preserve downstream constructors. Final checks discard inactive ones.
     pub(super) fn check_types(
         &mut self,
         db: &'db dyn Db,
@@ -242,13 +223,6 @@ impl<'db> ConstructorBinding<'db> {
         }
     }
 
-    /// For constructors which may have downstreams (that is, metaclass `__call__` or `__new__`),
-    /// analyze their overloads to determine whether to check downstream constructors.
-    ///
-    /// We analyze overloads individually rather than just relying on the resolved return type of
-    /// the overall callable, because in multiple-matching-overload cases where the overload
-    /// resolution algorithm might just collapse to `Unknown`, we want to make a more informed
-    /// decision based on whether all overloads return instance types, or not.
     fn should_check_downstream(&self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> bool {
         let constructor_kind = self.constructor_kind();
         if constructor_kind.is_init() || self.downstream_constructor().is_none() {
@@ -271,7 +245,6 @@ impl<'db> ConstructorBinding<'db> {
         })
     }
 
-    /// Discards an inactive downstream constructor.
     pub(super) fn discard_downstream_constructor(
         &mut self,
         db: &'db dyn Db,
@@ -314,7 +287,6 @@ impl<'db> ConstructorBinding<'db> {
         }
     }
 
-    /// Compute the overall effective return type of this `ConstructorBinding`.
     pub(super) fn return_type(&self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Type<'db> {
         let constructed_instance_type = self.constructed_instance_type();
 
@@ -343,10 +315,6 @@ impl<'db> ConstructorBinding<'db> {
             .next()
     }
 
-    /// Combine inferred specializations from this constructor and downstream constructors. The
-    /// resulting specialization can be applied either to the constructed instance type or to an
-    /// explicit `__new__` / `__call__` return annotation that is an instance of the constructed
-    /// type or a subclass.
     fn instance_return_specialization(
         &self,
         db: &'db dyn Db,
@@ -483,16 +451,6 @@ impl<'db> ConstructorBinding<'db> {
         })
     }
 
-    /// Compute the explicit return type from a `__new__` or metaclass `__call__`.
-    ///
-    /// This method is only used for `__new__` and metaclass `__call__`, which (unlike `__init__`)
-    /// can have explicit return types that determine the result of the constructor call.
-    ///
-    /// Returning `None` means "no explicit return type override, just construct an instance of the
-    /// constructed class; default constructor behavior."
-    ///
-    /// This must be called only after downstream constructor bindings have been type-checked,
-    /// because instance-returning constructor paths may incorporate downstream specializations.
     fn explicit_return_type(
         &self,
         db: &'db dyn Db,
@@ -514,8 +472,6 @@ impl<'db> ConstructorBinding<'db> {
         }
     }
 
-    /// Combine return types from an iterator of overloads to determine the effective explicit
-    /// return type of the constructor call. See `explicit_return_type` for details.
     fn analyze_overload_returns<'a>(
         &self,
         db: &'db dyn Db,
@@ -556,11 +512,6 @@ impl<'db> ConstructorBinding<'db> {
         }
     }
 
-    /// Compute the effective return type for the given constructor overload. This differs from the
-    /// ordinary return type in that, if the overload returns an instance type, we apply a broader
-    /// specialization derived (possibly) also from downstream constructors.
-    ///
-    /// Return a tuple of `(return_type, is_instance_return)`.
     fn single_overload_return(
         &self,
         db: &'db dyn Db,
@@ -593,19 +544,6 @@ impl<'db> ConstructorBinding<'db> {
         (overload.return_ty, false)
     }
 
-    /// "Un-specialize" class-level type variables in an overload specialization.
-    ///
-    /// Per-overload specialization may contain defaulted (typically `Unknown`) solutions for the
-    /// constructed class's own type variables. That is fine for parameter checking, but when
-    /// inferring a type for a constructed instance, we need to also consider other sources of
-    /// specialization, such as downstream constructors, but we lose the class type variables
-    /// before the constructor-wide specialization can refine them. To avoid that, this helper
-    /// maps the call's class type variables back to their declaration occurrences, where the
-    /// constructor-wide specialization can replace them, while preserving specializations of
-    /// method-level type parameters.
-    ///
-    /// TODO: This could be made simpler if we more clearly marked unsolved typevars in a
-    /// specialization; we could probably avoid this entirely and just combine the specializations.
     fn unspecialize_class_type_variables(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -698,11 +636,8 @@ impl<'db> ConstructorContext<'db> {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, get_size2::GetSize)]
 pub(crate) enum ConstructorCallableKind {
-    /// A metaclass `__call__` method.
     MetaclassCall,
-    /// A `__new__` constructor.
     New,
-    /// An `__init__` method.
     Init,
 }
 
@@ -712,10 +647,6 @@ impl ConstructorCallableKind {
     }
 }
 
-/// Classify a return type as either being an instance of the given `class_literal` or not, for
-/// purposes of deciding whether downstream constructors should be checked. Some cases are obvious,
-/// some are judgment calls (and we follow the judgment of the typing spec). For example, an
-/// explicit `Any` is considered "not an instance", but an `Unknown` is considered "an instance".
 fn constructor_returns_instance<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -741,10 +672,6 @@ fn constructor_returns_instance<'db>(
 }
 
 impl<'db> Binding<'db> {
-    /// Is a type variable returned from a constructor method a representation of the self type?
-    ///
-    /// Handles `typing.Self` annotations and `__new__` methods returning `T` where `self:
-    /// type[T]`.
     fn is_self_like_constructor_return_typevar(
         &self,
         db: &'db dyn Db,
@@ -786,32 +713,30 @@ impl<'db> Binding<'db> {
         self.unspecialized_return_type(db)
     }
 
-    /// Return the declared return type after constructor normalization, but before applying any
-    /// specialization inferred for this overload.
     pub(super) fn unspecialized_return_type(&self, db: &'db dyn Db) -> Type<'db> {
         self.normalized_constructor_return(db)
             .unwrap_or(self.signature.return_ty)
     }
 
-    /// Normalize constructor return type. There are a few special cases we have to handle for
-    /// constructors:
-    ///
-    ///   * `__init__` methods always return `None`, but for the purposes of type inference we want
-    ///     to treat them as returning the constructed instance type.
-    ///
-    ///   * If a `__new__` method (or metaclass `__call__`) has no annotated return type (or is
-    ///     annotated with an unknown return type), treat it as returning the constructed instance
-    ///     type.
-    ///
-    ///   * If a `__new__` method returns `typing.Self` or `T` where the first parameter to
-    ///     `__new__` is annotated as `type[T]`, replace it with the instance type.
-    ///
-    /// Although these cases should be resolved correctly later by the specialization machinery, we
-    /// need to unwrap these early in case the constructed instance type is generic. Literal
-    /// promotion and reverse inference from type context need to be able to see into the generic
-    /// instance type.
-    ///
-    /// Return `None` if this is not a constructor call.
+    #[doc = " Normalize constructor return type. There are a few special cases we have to handle for"]
+    #[doc = " constructors:"]
+    #[doc = ""]
+    #[doc = "   * `__init__` methods always return `None`, but for the purposes of type inference we want"]
+    #[doc = "     to treat them as returning the constructed instance type."]
+    #[doc = ""]
+    #[doc = "   * If a `__new__` method (or metaclass `__call__`) has no annotated return type (or is"]
+    #[doc = "     annotated with an unknown return type), treat it as returning the constructed instance"]
+    #[doc = "     type."]
+    #[doc = ""]
+    #[doc = "   * If a `__new__` method returns `typing.Self` or `T` where the first parameter to"]
+    #[doc = "     `__new__` is annotated as `type[T]`, replace it with the instance type."]
+    #[doc = ""]
+    #[doc = " Although these cases should be resolved correctly later by the specialization machinery, we"]
+    #[doc = " need to unwrap these early in case the constructed instance type is generic. Literal"]
+    #[doc = " promotion and reverse inference from type context need to be able to see into the generic"]
+    #[doc = " instance type."]
+    #[doc = ""]
+    #[doc = " Return `None` if this is not a constructor call."]
     fn normalized_constructor_return(&self, db: &'db dyn Db) -> Option<Type<'db>> {
         let constructor_context = self.constructor_context?;
         let instance_type = constructor_context.instance_type();

@@ -182,16 +182,7 @@ pub struct FormatterSettings {
     pub exclude: FilePatternSet,
     pub extension: ExtensionMapping,
     pub preview: PreviewMode,
-    /// The non-path-resolved Python version specified by the `target-version` input option.
-    ///
-    /// See [`FormatterSettings::resolve_target_version`] for a way to obtain the Python version for
-    /// a given file, while respecting the overrides in `per_file_target_version`.
     pub unresolved_target_version: PythonVersion,
-    /// Path-specific overrides to `unresolved_target_version`.
-    ///
-    /// See [`FormatterSettings::resolve_target_version`] for a way to check a given [`Path`]
-    /// against these patterns, while falling back to `unresolved_target_version` if none of them
-    /// match.
     pub per_file_target_version: CompiledPerFileTargetVersionList,
 
     pub line_width: LineWidth,
@@ -256,11 +247,6 @@ impl FormatterSettings {
             .with_docstring_code_line_width(self.docstring_code_line_width)
     }
 
-    /// Resolve the [`PythonVersion`] to use for formatting.
-    ///
-    /// This method respects the per-file version overrides in
-    /// [`FormatterSettings::per_file_target_version`] and falls back on
-    /// [`FormatterSettings::unresolved_target_version`] if none of the override patterns match.
     pub fn resolve_target_version(&self, path: &Path) -> PythonVersion {
         self.per_file_target_version
             .is_match(path)
@@ -323,19 +309,19 @@ impl fmt::Display for FormatterSettings {
 #[serde(rename_all = "kebab-case")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub enum LineEnding {
-    /// The newline style is detected automatically on a file per file basis.
-    /// Files with mixed line endings will be converted to the first detected line ending.
-    /// Defaults to [`LineEnding::Lf`] for a files that contain no line endings.
+    #[doc = " The newline style is detected automatically on a file per file basis."]
+    #[doc = " Files with mixed line endings will be converted to the first detected line ending."]
+    #[doc = " Defaults to [`LineEnding::Lf`] for a files that contain no line endings."]
     #[default]
     Auto,
 
-    ///  Line endings will be converted to `\n` as is common on Unix.
+    #[doc = "  Line endings will be converted to `\\n` as is common on Unix."]
     Lf,
 
-    /// Line endings will be converted to `\r\n` as is common on Windows.
+    #[doc = " Line endings will be converted to `\\r\\n` as is common on Windows."]
     CrLf,
 
-    /// Line endings will be converted to `\n` on Unix and `\r\n` on Windows.
+    #[doc = " Line endings will be converted to `\\n` on Unix and `\\r\\n` on Windows."]
     Native,
 }
 

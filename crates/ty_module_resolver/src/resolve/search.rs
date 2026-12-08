@@ -1,18 +1,3 @@
-//! This module exposes a [`ModuleSearchCursor`] abstraction, which encapsulates
-//! logic for efficient module resolution and (namespace-aware) module enumeration.
-//!
-//! It provides the following interfaces:
-//!
-//! - [`ModuleSearchCursor::resolve_name`] which resolves a module relative to the current
-//!   position of the cursor (i.e., at some point along the individual components of a dotted
-//!   module name like `acme.tools.power`).
-//! - [`ModuleSearchCursor::list_modules`] which list modules immediately available (i.e., the
-//!   direct sub-modules) at the current position of the cursor.
-//!
-//! The latter operation is also accessible via the free functions
-//! [`list_root_modules`] and [`list_submodules`]. [`list_all_modules`] recursively
-//! lists all available modules.
-
 use std::borrow::Cow;
 use std::cell::OnceCell;
 use std::collections::BTreeMap;
@@ -36,9 +21,6 @@ use super::{
     search_paths, stub_package_index,
 };
 
-/// Recursively lists all available modules and submodules.
-///
-/// Returns a collection sorted in lexicographic order.
 #[salsa::tracked(returns(deref), heap_size=ruff_memory_usage::heap_size)]
 pub(crate) fn list_all_modules<'db>(
     db: &'db dyn Db,
@@ -60,7 +42,6 @@ pub(crate) fn list_all_modules<'db>(
     modules.into_boxed_slice()
 }
 
-/// Lists top-level modules across the configured search paths.
 #[salsa::tracked(returns(ref), heap_size=ruff_memory_usage::heap_size)]
 pub(crate) fn list_root_modules<'db>(
     db: &'db dyn Db,
@@ -70,7 +51,6 @@ pub(crate) fn list_root_modules<'db>(
     ModuleSearchCursor::with_configured_search_paths(&context).list_modules()
 }
 
-/// Lists immediate submodules of a resolved module.
 #[salsa::tracked(returns(ref), heap_size=ruff_memory_usage::heap_size)]
 pub(crate) fn list_submodules<'db>(db: &'db dyn Db, module: Module<'db>) -> ModuleListing<'db> {
     let resolver_environment = module.resolver_environment(db);
@@ -90,8 +70,6 @@ pub(crate) fn list_submodules<'db>(db: &'db dyn Db, module: Module<'db>) -> Modu
         .map_or_default(|search| search.list_modules())
 }
 
-/// Lists immediate submodules of the given name without requiring that name to be resolvable.
-/// This allows module enumeration to reach local stub overrides beneath unresolved names.
 #[salsa::tracked(returns(ref), heap_size=ruff_memory_usage::heap_size)]
 fn list_submodules_by_name<'db>(
     db: &'db dyn Db,
@@ -109,21 +87,16 @@ fn list_submodules_by_name<'db>(
     search.list_modules()
 }
 
-/// Manages state and logic for advancing through the components of a dotted
-/// module name (i.e., `acme`, `tools`, and `power` in the name `acme.tools.power`)
-/// during module resolution or enumeration.
 pub(super) struct ModuleSearchCursor<'a, 'db> {
     context: &'a ResolverContext<'db>,
     position: Position<'db>,
 }
 
 impl<'a, 'db> ModuleSearchCursor<'a, 'db> {
-    /// Starts a search using configured search paths.
     pub(super) fn with_configured_search_paths(context: &'a ResolverContext<'db>) -> Self {
         Self::with_paths(context, RootSearchPaths::Configured)
     }
 
-    /// Starts a search using only the supplied search paths.
     pub(super) fn with_supplied_search_paths(
         context: &'a ResolverContext<'db>,
         search_paths: &'db [SearchPath],
@@ -131,8 +104,6 @@ impl<'a, 'db> ModuleSearchCursor<'a, 'db> {
         Self::with_paths(context, RootSearchPaths::Supplied(search_paths))
     }
 
-    /// Positions a search that uses the given search roots at the given (absolute)
-    /// module name prefix, such that the search can be resumed from that point.
     fn at_module_name_prefix(
         context: &'a ResolverContext<'db>,
         module_name_prefix: &ModuleName,
@@ -158,7 +129,6 @@ impl<'a, 'db> ModuleSearchCursor<'a, 'db> {
         }
     }
 
-    /// Resolves a module name relative to the current position of this search's cursor.
     pub(super) fn resolve_name(mut self, name: &ModuleName) -> Option<ResolvedNames<'db>> {
         let mut components = name.components();
         let last = components.next_back()?;
@@ -168,42 +138,42 @@ impl<'a, 'db> ModuleSearchCursor<'a, 'db> {
         self.resolve_child(last)
     }
 
-    /// Lists the modules immediately available at the cursor's current position.
-    ///
-    /// In order to prevent cycles that might occur during recursive enumeration
-    /// (i.e., when calling this method in a loop) this method enforces the
-    /// following directory symlink policy:
-    ///
-    /// - We allow symlinks for search roots, so listing a symlinked search root
-    ///   always returns the modules available immediately beneath it.
-    /// - Below a search root, we do list the contents of a directory whose
-    ///   relative path from the search root contains a symlink.
-    ///
-    /// For example, consider the following layout in which `loop` is a symlink
-    /// back to `/src/pkg`:
-    ///
-    /// ```text
-    /// src
-    /// └── pkg
-    ///     ├── __init__.py
-    ///     ├── child.py
-    ///     └── loop -> .
-    /// ```
-    ///
-    /// Listing `pkg` will return `pkg.child` and `pkg.loop`, but listing
-    /// `pkg.loop` will not return any children because its relative path from
-    /// `/src` (i.e., `pkg/loop`) crosses a directory symlink. Recursive
-    /// enumeration would therefore stop instead of discovering
-    /// `pkg.loop.child`, `pkg.loop.loop`, and so on.
-    ///
-    /// This policy is applied independently to each portion of a namespace
-    /// package (so a directory excluded in one portion might still be included
-    /// through another).
-    ///
-    /// File symlinks are always allowed because they cannot create cycles.
-    ///
-    /// The symlink policy does not affect ordinary module resolution
-    /// (which will always traverse a finite set of directories regardless of symlinks).
+    #[doc = " Lists the modules immediately available at the cursor's current position."]
+    #[doc = ""]
+    #[doc = " In order to prevent cycles that might occur during recursive enumeration"]
+    #[doc = " (i.e., when calling this method in a loop) this method enforces the"]
+    #[doc = " following directory symlink policy:"]
+    #[doc = ""]
+    #[doc = " - We allow symlinks for search roots, so listing a symlinked search root"]
+    #[doc = "   always returns the modules available immediately beneath it."]
+    #[doc = " - Below a search root, we do list the contents of a directory whose"]
+    #[doc = "   relative path from the search root contains a symlink."]
+    #[doc = ""]
+    #[doc = " For example, consider the following layout in which `loop` is a symlink"]
+    #[doc = " back to `/src/pkg`:"]
+    #[doc = ""]
+    #[doc = " ```text"]
+    #[doc = " src"]
+    #[doc = " └── pkg"]
+    #[doc = "     ├── __init__.py"]
+    #[doc = "     ├── child.py"]
+    #[doc = "     └── loop -> ."]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Listing `pkg` will return `pkg.child` and `pkg.loop`, but listing"]
+    #[doc = " `pkg.loop` will not return any children because its relative path from"]
+    #[doc = " `/src` (i.e., `pkg/loop`) crosses a directory symlink. Recursive"]
+    #[doc = " enumeration would therefore stop instead of discovering"]
+    #[doc = " `pkg.loop.child`, `pkg.loop.loop`, and so on."]
+    #[doc = ""]
+    #[doc = " This policy is applied independently to each portion of a namespace"]
+    #[doc = " package (so a directory excluded in one portion might still be included"]
+    #[doc = " through another)."]
+    #[doc = ""]
+    #[doc = " File symlinks are always allowed because they cannot create cycles."]
+    #[doc = ""]
+    #[doc = " The symlink policy does not affect ordinary module resolution"]
+    #[doc = " (which will always traverse a finite set of directories regardless of symlinks)."]
     fn list_modules(&self) -> ModuleListing<'db> {
         let context = self.context;
         let db = context.db;
@@ -249,13 +219,6 @@ impl<'a, 'db> ModuleSearchCursor<'a, 'db> {
         }
     }
 
-    /// Returns a new search which has been advanced by one component of a
-    /// module name. The previous search object can be reused for searching
-    /// sibling module name components.
-    ///
-    /// For instance, when resolving the module `acme.tools.power`, this method
-    /// should be called first with "acme", and then again with "tools" on the
-    /// resulting object.
     fn advance(&self, component_name: &str) -> Option<Self> {
         let resolver = match &self.position {
             Position::Root(paths) => PrefixResolver::new(self.context, paths, component_name)?,
@@ -267,11 +230,6 @@ impl<'a, 'db> ModuleSearchCursor<'a, 'db> {
         })
     }
 
-    /// Resolves the given terminal component of a module name.
-    ///
-    /// For instance, when resolving the module `acme.tools.power`, this method
-    /// should be called with "power" after previous calls to [`ModuleSearchCursor::advance`]
-    /// with "acme" and "tools".
     fn resolve_child(&self, component_name: &str) -> Option<ResolvedNames<'db>> {
         match &self.position {
             Position::Root(paths) => {
@@ -290,7 +248,6 @@ impl<'a, 'db> ModuleSearchCursor<'a, 'db> {
         }
     }
 
-    /// Returns a representation of this cursor that can be cached with Salsa.
     fn snapshot(&self) -> Option<ModuleSearchSnapshot> {
         match &self.position {
             Position::Root(_) => None,
@@ -298,7 +255,6 @@ impl<'a, 'db> ModuleSearchCursor<'a, 'db> {
         }
     }
 
-    /// Restores a cursor from the snapshot for the given key.
     fn restore(context: &'a ResolverContext<'db>, key: ModuleNameIngredient<'db>) -> Option<Self> {
         Some(Self {
             context,
@@ -306,7 +262,6 @@ impl<'a, 'db> ModuleSearchCursor<'a, 'db> {
         })
     }
 
-    /// Returns the directories to scan for child module names at the cursor's current position.
     fn directories_allowed_for_enumeration(
         &self,
     ) -> impl Iterator<Item = Cow<'_, ModuleDirectory<'db>>> {
@@ -330,10 +285,6 @@ impl<'a, 'db> ModuleSearchCursor<'a, 'db> {
         }
     }
 
-    /// Returns the candidate module name supplied by the given directory entry
-    /// (if the entry does indeed supply a valid module name).
-    ///
-    /// `Some(name)` does not guarantee that the name resolves to an importable module.
     fn enumerable_module_name<'entry>(
         &self,
         entry: &'entry ModuleDirectoryEntry<'db>,
@@ -363,12 +314,10 @@ impl<'a, 'db> ModuleSearchCursor<'a, 'db> {
         is_identifier(name).then_some(name)
     }
 
-    /// Appends a component name to this search's module name prefix.
     fn full_module_name(&self, component_name: &str) -> Option<ModuleName> {
         full_module_name(self.prefix(), component_name)
     }
 
-    /// Returns the module name prefix, or `None` before the first component.
     fn prefix(&self) -> Option<&ModuleName> {
         match &self.position {
             Position::Root(_) => None,
@@ -377,50 +326,14 @@ impl<'a, 'db> ModuleSearchCursor<'a, 'db> {
     }
 }
 
-/// Represents the result of enumerating the immediate submodules of a module
-/// name (or the modules immediately available at search roots).
 #[derive(Debug, Default, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) struct ModuleListing<'db> {
-    /// The list of fully resolved modules at this stage of enumeration.
     pub(crate) modules: Box<[Module<'db>]>,
-    /// The subset of resolved modules that may have enumerable descendants.
     modules_with_possible_children: Box<[Module<'db>]>,
-    /// Unresolved module names that are nonetheless eligible for enumeration
-    /// because they may have eligible stub override candidates.
-    ///
-    /// For instance, a stub override (from a configured extra path) can supply
-    /// the module `acme.nested.tools` even if the source does not supply the
-    /// module `acme.nested`. Hence `acme.nested` must be preserved here as
-    /// an unresolved name so that we can still discover `acme.nested.tools`
-    /// underneath it at a later point in the recursive enumeration process.
     unresolved_names: Box<[ModuleName]>,
 }
 
 impl<'db> ModuleListing<'db> {
-    /// Returns non-empty module listings for unresolved stub override names.
-    ///
-    /// For example, suppose `/extra` is configured as an extra path and
-    /// `acme-stubs` is a complete stub package (i.e. not marked as partial):
-    ///
-    /// ```text
-    /// /extra/acme/nested/tools.pyi
-    ///
-    /// /site-packages/acme-stubs/__init__.pyi
-    ///
-    /// /site-packages/acme/__init__.py
-    /// /site-packages/acme/nested/__init__.py
-    /// /site-packages/acme/nested/tools.py
-    /// ```
-    ///
-    /// Typing-mode resolution selects the installed stubs for `acme`. Those
-    /// stubs do not supply `acme.nested`, and because the stub package is
-    /// "complete" it prevents falling back to the source package. Nonetheless,
-    /// the extra-path stub still supplies `acme.nested.tools`.
-    ///
-    /// Module enumeration must therefore visit the name `acme.nested` to reach
-    /// `tools`, even though the name itself does not resolve to a module. This
-    /// method returns listings beneath that name without including the name
-    /// among the resolved modules.
     fn stub_override_listings(
         &self,
         db: &'db dyn Db,
@@ -438,20 +351,11 @@ impl<'db> ModuleListing<'db> {
         })
     }
 
-    /// Whether there are no modules or stub override names to visit during recursive enumeration.
     fn is_empty(&self) -> bool {
         self.modules.is_empty() && self.unresolved_names.is_empty()
     }
 }
 
-/// Caches data used when searching beneath the given module name.
-///
-/// For example, enumerating either `acme.tools` or `acme.reports` requires
-/// finding the portions of `acme` across search paths and applying package and
-/// stub precedence to whittle down the set of possible module candidates that
-/// should actually be produced by the enumeration operation. As such, both
-/// enumerations can reuse a snapshot saved for `acme` before advancing through
-/// their respective final components.
 #[salsa::tracked(returns(as_ref), heap_size=ruff_memory_usage::heap_size)]
 fn module_search_snapshot<'db>(
     db: &'db dyn Db,
@@ -474,7 +378,6 @@ fn module_search_snapshot<'db>(
     cursor.snapshot()
 }
 
-/// Cached state that we use to rehydrate a [`ModuleSearchCursor`].
 #[derive(Debug, PartialEq, Eq, get_size2::GetSize)]
 enum ModuleSearchSnapshot {
     Typing {
@@ -484,7 +387,6 @@ enum ModuleSearchSnapshot {
     Runtime(Box<[CachedCandidate]>),
 }
 
-/// A module resolution candidate saved as part of a [`ModuleSearchSnapshot`].
 #[derive(Debug, PartialEq, Eq, get_size2::GetSize)]
 struct CachedCandidate {
     path: ModulePath,
@@ -492,14 +394,6 @@ struct CachedCandidate {
     py_typed: PyTyped,
     origin: CandidateOrigin,
 
-    /// Stores the result of the symlink policy for enumeration. This prevents
-    /// unnecessary cache invalidation of a `ModuleListing`, since the symlink
-    /// policy makes that result depend on the directory listing of an ancestor.
-    ///
-    /// For example, enforcing the symlink policy for `/src/acme` requires
-    /// reading `/src`. By storing this value, we make it so that we don't need
-    /// to invalidate the cached value of `acme`'s submodules if an unrelated
-    /// file is added to `/src`.
     enumeration_allowed: bool,
 }
 
@@ -528,27 +422,17 @@ impl CachedCandidate {
     }
 }
 
-/// Represents search progress through the components of a module name.
 enum Position<'db> {
-    /// Starting position of a new search, before any module name components have been consumed.
     Root(RootSearchPaths<'db>),
-    /// Position of an ongoing search that has already progressed through some components of a
-    /// module name (the prefix).
     Prefix(PrefixResolver<'db>),
 }
 
-/// Encapsulates state and logic for advancing a search that has already
-/// progressed through a particular prefix of the module name.
-///
-/// Searches proceed in either typing mode or runtime mode, and can use either
-/// configured search paths or explicitly supplied search paths.
 enum PrefixResolver<'db> {
     Typing(TypingModeResolver<'db>),
     Runtime(RuntimeModeResolver<'db>),
 }
 
 impl<'db> PrefixResolver<'db> {
-    /// Starts a prefix search from the root component of a module name.
     fn new(
         context: &ResolverContext<'db>,
         paths: &RootSearchPaths<'db>,
@@ -562,7 +446,6 @@ impl<'db> PrefixResolver<'db> {
         }
     }
 
-    /// Saves the candidates for this module name prefix.
     fn snapshot(&self, context: &ResolverContext<'db>) -> ModuleSearchSnapshot {
         match self {
             Self::Typing(resolver) => resolver.snapshot(context),
@@ -570,7 +453,6 @@ impl<'db> PrefixResolver<'db> {
         }
     }
 
-    /// Restores a prefix resolver from the snapshot for the given key.
     fn restore(context: &ResolverContext<'db>, key: ModuleNameIngredient<'db>) -> Option<Self> {
         let snapshot = module_search_snapshot(context.db, key)?;
         let prefix = key.name(context.db);
@@ -591,8 +473,6 @@ impl<'db> PrefixResolver<'db> {
         })
     }
 
-    /// Returns a resolver advanced by one prefix component, retaining the candidates
-    /// needed to resolve its descendants. This resolver remains reusable for siblings.
     fn advance(&self, context: &ResolverContext<'db>, component_name: &str) -> Option<Self> {
         match self {
             Self::Typing(resolver) => resolver.advance(context, component_name).map(Self::Typing),
@@ -629,63 +509,17 @@ impl<'db> PrefixResolver<'db> {
     }
 }
 
-/// Implements the typing-mode rules for resolving a module.
-///
-/// With configured search paths, resolution proceeds in two phases:
-///
-/// 1. We search any configured extra paths for a stub (i.e., `.pyi`) override
-///    of the module name.
-/// 2. If the first search fails, then we search all configured search paths
-///    (including extra paths) for a module candidate (i.e., an ordinary package,
-///    a namespace package, or a plain module), giving priority to stub-only
-///    packages over ordinary packages/modules. We generally refer to this phase
-///    as the "full" search.
-///
-/// The second phase has a few additional nuances:
-///
-/// - A stub-only package from a search path after the standard library does not
-///   override a standard library package/module (unlike in the first phase).
-/// - A stub-only package can be marked as partial, in which case any modules missing
-///   from that package may instead be supplied by an ordinary package.
-/// - An ordinary package may provide a stub file, a source file, or both;
-///   within a single directory the stub takes precedence over the source.
-///
-/// Typing mode with supplied search paths still considers stubs, but skips
-/// the separate extra-path stub override search.
 struct TypingModeResolver<'db> {
     prefix: ModuleName,
 
-    /// Candidates for the root module name component that were discovered in
-    /// extra paths during the first phase of the module search.
-    ///
-    /// This is only used with configured search paths. It is stored before
-    /// advancing the search to later module name components so that the second
-    /// phase of the search can combine them with candidates from other paths
-    /// without searching extra paths again.
     root_candidates_from_extra_paths: Option<Rc<[ModuleResolutionCandidate<'db>]>>,
 
-    /// Candidates for the current module name prefix that should be considered
-    /// for the first-phase stub override search from extra paths.
-    ///
-    /// This is only used with configured search paths.
     stub_override_candidates: ResolvedNames<'db>,
 
-    /// Candidates for the current module name prefix that should be considered
-    /// for the full search.
-    ///
-    /// When advancing the search, we initialize this cell immediately if the parent
-    /// prefix's cell is already initialized. We do so by advancing the parent's
-    /// candidates by one component. Otherwise, we defer initialization until the
-    /// stub override search cannot supply a result.
-    ///
-    /// Searches using supplied paths always initialize this cell when creating the
-    /// prefix. The cell retains its candidates for subsequent searches from the
-    /// same prefix.
     full_search_candidates: OnceCell<ResolvedNames<'db>>,
 }
 
 impl<'db> TypingModeResolver<'db> {
-    /// Starts a prefix search from the root component of a module name.
     fn new(
         context: &ResolverContext<'db>,
         paths: &RootSearchPaths<'db>,
@@ -731,7 +565,6 @@ impl<'db> TypingModeResolver<'db> {
         Some(resolver)
     }
 
-    /// Saves the candidates for both phases of the search.
     fn snapshot(&self, context: &ResolverContext<'db>) -> ModuleSearchSnapshot {
         let db = context.db;
         ModuleSearchSnapshot::Typing {
@@ -748,7 +581,6 @@ impl<'db> TypingModeResolver<'db> {
         }
     }
 
-    /// Restores both search phases from their cached candidates.
     fn restore(
         context: &ResolverContext<'db>,
         prefix: &ModuleName,
@@ -845,8 +677,6 @@ impl<'db> TypingModeResolver<'db> {
             .chain(self.full_search_candidates(context))
     }
 
-    /// Returns module candidates for the full search, initializing the candidates
-    /// on first access if needed.
     fn full_search_candidates(&self, context: &ResolverContext<'db>) -> &ResolvedNames<'db> {
         self.full_search_candidates.get_or_init(|| {
             let (_, remaining_stub_package_paths) =
@@ -882,17 +712,12 @@ impl<'db> TypingModeResolver<'db> {
     }
 }
 
-/// Implements the runtime-mode rules for resolving a module.
-///
-/// Searches the configured or supplied search paths for source modules and packages,
-/// ignoring stub files and stub-only packages.
 struct RuntimeModeResolver<'db> {
     prefix: ModuleName,
     candidates: ResolvedNames<'db>,
 }
 
 impl<'db> RuntimeModeResolver<'db> {
-    /// Starts a prefix search from the root component of a module name.
     fn new(
         context: &ResolverContext<'db>,
         paths: &RootSearchPaths<'db>,
@@ -902,7 +727,6 @@ impl<'db> RuntimeModeResolver<'db> {
         (!candidates.is_empty()).then_some(Self { prefix, candidates })
     }
 
-    /// Saves the runtime search candidates.
     fn snapshot(&self, db: &dyn Db) -> ModuleSearchSnapshot {
         ModuleSearchSnapshot::Runtime(
             self.candidates
@@ -912,7 +736,6 @@ impl<'db> RuntimeModeResolver<'db> {
         )
     }
 
-    /// Restores the runtime search from its cached candidates.
     fn restore(
         context: &ResolverContext<'db>,
         prefix: &ModuleName,
@@ -1012,23 +835,6 @@ impl<'db> RootSearchPaths<'db> {
     }
 }
 
-/// Finds candidates for the root component of a module name (i.e. `foo`
-/// from `foo.bar.baz`) across the supplied search paths and stub packages.
-///
-/// Callers should pass `true` for `is_non_shadowable` only when the given
-/// `root_component` is the complete module name being resolved and that name
-/// is non-shadowable according to `ModuleResolveMode::is_non_shadowable`.
-/// This prevents a standard library module name like `types` from being
-/// shadowed by a local source.
-///
-/// Conversely, if `root_component` is only the prefix of the module name
-/// being resolved (e.g., when using this function to discover roots for the
-/// module name `types.child`), `is_non_shadowable` should be `false`.
-///
-/// Before the resulting candidates can be advanced for subsequent components
-/// of a module name (see [`advance_candidates`]), they should
-/// be combined with candidates discovered from other search paths and normalized
-/// with [`normalize_candidates`] (with `for_module_name_prefix` set to `true`).
 fn discover_roots<'db, 'a>(
     context: &ResolverContext<'db>,
     root_component: &str,
@@ -1084,20 +890,6 @@ fn discover_roots<'db, 'a>(
     cur_candidates
 }
 
-/// Finds candidates for the next component of a module name, starting from
-/// candidates for its parent prefix. `filter` determines which file types
-/// may supply the component.
-///
-/// Input candidates must already be ordered by priority, with shadowed
-/// namespace portions removed.
-///
-/// Callers should pass `true` for `component_name_is_prefix` when more
-/// module name components will be resolved. This preserves partial namespace
-/// portions from stub-only packages so they can supply later components, even
-/// when an ordinary package or module exists for the same prefix.
-///
-/// Otherwise, callers should pass `false` to resolve the complete module
-/// name. An ordinary package or plain module then shadows namespace portions.
 fn advance_candidates<'db>(
     context: &ResolverContext<'db>,
     mut candidates: ResolvedNames<'db>,
@@ -1469,7 +1261,6 @@ mod tests {
         );
     }
 
-    /// An enumeration target and the modules expected beneath it.
     struct ListingCase<'a> {
         parent_module_name: Option<&'a str>,
         expected_module_names: Vec<&'a str>,
@@ -1500,7 +1291,6 @@ mod tests {
             self
         }
 
-        /// Formats listed modules after checking that they agree with ordinary resolution.
         #[track_caller]
         fn snapshot<'db>(&self, db: &'db TestDb) -> Vec<ModuleDebugSnapshot<'db>> {
             let listing = self.list_modules(db);
@@ -1523,7 +1313,6 @@ mod tests {
             assert_eq!(module_names, self.expected_module_names);
         }
 
-        /// Lists modules and checks that enumeration agrees with ordinary resolution.
         #[track_caller]
         fn list_modules<'db>(&self, db: &'db TestDb) -> &'db ModuleListing<'db> {
             let listing = match self.parent_module_name {

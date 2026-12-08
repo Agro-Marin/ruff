@@ -7,28 +7,28 @@ use crate::AlwaysFixableViolation;
 use crate::checkers::ast::LintContext;
 use crate::codes::Category;
 
-/// ## What it does
-///
-/// Checks for any configuration files that use rule codes as selectors.
-///
-/// ## Why is this bad?
-///
-/// Human-readable rule names are easier to understand than rule codes. Using names also avoids
-/// requiring readers to look up the meaning of each code.
-///
-/// ## Example
-///
-/// ```toml
-/// [tool.ruff.lint]
-/// select = ["F401"]
-/// ```
-///
-/// Use instead:
-///
-/// ```toml
-/// [tool.ruff.lint]
-/// select = ["unused-import"]
-/// ```
+#[doc = r#"## What it does
+
+Checks for any configuration files that use rule codes as selectors.
+
+## Why is this bad?
+
+Human-readable rule names are easier to understand than rule codes. Using names also avoids
+requiring readers to look up the meaning of each code.
+
+## Example
+
+```toml
+[tool.ruff.lint]
+select = ["F401"]
+```
+
+Use instead:
+
+```toml
+[tool.ruff.lint]
+select = ["unused-import"]
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.15.22", category = Category::Pedantic)]
 pub(crate) struct RuleCodesInSelectors {
@@ -57,7 +57,6 @@ impl AlwaysFixableViolation for RuleCodesInSelectors {
     }
 }
 
-/// RUF201
 pub(crate) fn rule_codes_in_selectors(
     context: &LintContext,
     name: LintName,

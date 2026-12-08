@@ -1,8 +1,5 @@
 use std::{fmt, str::FromStr};
 
-/// Representation of a Python version.
-///
-/// N.B. This does not necessarily represent a Python version that we actually support.
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash)]
 #[cfg_attr(feature = "cache", derive(ruff_macros::CacheKey))]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
@@ -55,7 +52,6 @@ impl PythonVersion {
         .into_iter()
     }
 
-    /// The minimum supported Python version.
     pub const fn lowest() -> Self {
         Self::PY37
     }
@@ -64,7 +60,6 @@ impl PythonVersion {
         Self::PY315
     }
 
-    /// The latest Python version supported in preview
     pub fn latest_preview() -> Self {
         let latest_preview = Self::PY315;
         debug_assert!(latest_preview >= Self::latest());
@@ -83,9 +78,6 @@ impl PythonVersion {
         self >= PythonVersion::PY313
     }
 
-    /// Return `true` if the current version supports [PEP 701].
-    ///
-    /// [PEP 701]: https://peps.python.org/pep-0701/
     pub fn supports_pep_701(self) -> bool {
         self >= Self::PY312
     }

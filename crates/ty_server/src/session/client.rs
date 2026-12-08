@@ -7,12 +7,7 @@ use std::fmt::Display;
 
 #[derive(Debug, Clone)]
 pub(crate) struct Client {
-    /// Channel to send messages back to the main loop.
     main_loop_sender: MainLoopSender,
-    /// Channel to send messages directly to the LSP client without going through the main loop.
-    ///
-    /// This is generally preferred because it reduces pressure on the main loop but it may not always be
-    /// possible if access to data on [`Session`] is required, which background tasks don't have.
     client_sender: ConnectionSender,
 }
 
@@ -24,15 +19,6 @@ impl Client {
         }
     }
 
-    /// Sends a request of kind `R` to the client, with associated parameters.
-    ///
-    /// The request is sent immediately.
-    /// The `response_handler` will be dispatched as soon as the client response
-    /// is processed on the main-loop. The handler always runs on the main-loop thread.
-    ///
-    /// Use [`self.send_deferred_request`] if you are in a background task
-    /// where you don't have access to the session. But note, that the
-    /// request won't be send immediately, but rather queued up in the main loop
     pub(crate) fn send_request<R>(
         &self,
         session: &Session,
@@ -51,13 +37,6 @@ impl Client {
         );
     }
 
-    /// Sends a request of kind `R` to the client, with associated parameters.
-    ///
-    /// The request isn't sent immediately, but rather queued up in the main loop.
-    /// The `response_handler` will be dispatched as soon as the client response
-    /// is processed on the main-loop. The handler always runs on the main-loop thread.
-    ///
-    /// Use [`self.send_request`] if you are in a foreground task and have access to the session.
     pub(crate) fn send_deferred_request<R>(
         &self,
         params: R::Params,
@@ -95,7 +74,6 @@ impl Client {
         }
     }
 
-    /// Sends a notification to the client.
     pub(crate) fn send_notification<N>(&self, params: N::Params)
     where
         N: lsp_types::Notification,
@@ -114,11 +92,6 @@ impl Client {
         }
     }
 
-    /// Attempts to send a notification, dropping it if the stdout channel to the editor
-    /// is full or disconnected.
-    ///
-    /// This channel (`Writer`) has zero capacity, so the thread that writes to stdout
-    /// must be ready to receive the notification immediately.
     pub(crate) fn try_send_notification<N>(&self, params: N::Params)
     where
         N: lsp_types::Notification,
@@ -131,9 +104,6 @@ impl Client {
             )));
     }
 
-    /// Sends a notification without any parameters to the client.
-    ///
-    /// This is useful for notifications that don't require any data.
     #[expect(dead_code)]
     fn send_notification_no_params(&self, method: &str) {
         if let Err(err) =
@@ -149,10 +119,6 @@ impl Client {
         }
     }
 
-    /// Sends a response to the client for a given request ID.
-    ///
-    /// The response isn't sent immediately. Instead, it's queued up in the main loop
-    /// and checked for cancellation (each request must have exactly one response).
     pub(crate) fn respond<R>(&self, id: &RequestId, result: crate::server::Result<R>)
     where
         R: serde::Serialize,
@@ -169,9 +135,6 @@ impl Client {
             .unwrap();
     }
 
-    /// Sends an error response to the client for a given request ID.
-    ///
-    /// The response isn't sent immediately. Instead, it's queued up in the main loop.
     pub(crate) fn respond_err(&self, id: RequestId, error: lsp_server::ResponseError) {
         let response = lsp_server::Response {
             id,
@@ -183,9 +146,6 @@ impl Client {
             .unwrap();
     }
 
-    /// Shows a message to the user.
-    ///
-    /// This opens a pop up in VS Code showing `message`.
     pub(crate) fn show_message(&self, message: impl Display, message_type: lsp_types::MessageType) {
         self.send_notification::<lsp_types::ShowMessageNotification>(
             lsp_types::ShowMessageParams {
@@ -195,24 +155,14 @@ impl Client {
         );
     }
 
-    /// Sends a request to display a warning to the client with a formatted message. The warning is
-    /// sent in a `window/showMessage` notification.
-    ///
-    /// Logs an error if the message could not be sent.
     pub(crate) fn show_warning_message(&self, message: impl Display) {
         self.show_message(message, lsp_types::MessageType::Warning);
     }
 
-    /// Sends a request to display an error to the client with a formatted message. The error is
-    /// sent in a `window/showMessage` notification.
-    ///
-    /// Logs an error if the message could not be sent.
     pub(crate) fn show_error_message(&self, message: impl Display) {
         self.show_message(message, lsp_types::MessageType::Error);
     }
 
-    /// Sends a notification of partial result progress to the client, via a `$/progress`
-    /// notification.
     pub(crate) fn send_partial_result<R>(
         &self,
         token: lsp_types::ProgressToken,
@@ -226,9 +176,6 @@ impl Client {
         });
     }
 
-    /// Re-queues this request after a salsa cancellation for a retry.
-    ///
-    /// The main loop will skip the retry if the client cancelled the request in the  meantime.
     pub(crate) fn retry(&self, request: lsp_server::Request) {
         self.main_loop_sender
             .send(Event::Action(Action::RetryRequest(request)))
@@ -265,7 +212,6 @@ impl Client {
     }
 }
 
-/// Type erased handler for client responses.
 #[expect(clippy::type_complexity)]
 pub(crate) struct ClientResponseHandler(
     Box<dyn FnOnce(&Client, &mut Session, lsp_server::Response) + Send>,

@@ -9,28 +9,28 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for `os.getenv` calls with an invalid `key` argument.
-///
-/// ## Why is this bad?
-/// `os.getenv` only supports strings as the first argument (`key`).
-///
-/// If the provided argument is not a string, `os.getenv` will throw a
-/// `TypeError` at runtime.
-///
-/// ## Example
-/// ```python
-/// import os
-///
-/// os.getenv(1)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import os
-///
-/// os.getenv("1")
-/// ```
+#[doc = r#"## What it does
+Checks for `os.getenv` calls with an invalid `key` argument.
+
+## Why is this bad?
+`os.getenv` only supports strings as the first argument (`key`).
+
+If the provided argument is not a string, `os.getenv` will throw a
+`TypeError` at runtime.
+
+## Example
+```python
+import os
+
+os.getenv(1)
+```
+
+Use instead:
+```python
+import os
+
+os.getenv("1")
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.255", category = Category::Correctness)]
 pub(crate) struct InvalidEnvvarValue;
@@ -42,7 +42,6 @@ impl Violation for InvalidEnvvarValue {
     }
 }
 
-/// PLE1507
 pub(crate) fn invalid_envvar_value(
     checker: &Checker,
     call: &ast::ExprCall,

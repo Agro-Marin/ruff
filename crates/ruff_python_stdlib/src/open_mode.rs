@@ -1,27 +1,26 @@
 bitflags::bitflags! {
     #[derive(Copy, Clone, Debug, PartialEq, Eq)]
     pub struct OpenMode: u8 {
-        /// `r`
+        #[doc = " `r`"]
         const READ = 1 << 0;
-        /// `w`
+        #[doc = " `w`"]
         const WRITE = 1 << 1;
-        /// `a`
+        #[doc = " `a`"]
         const APPEND = 1 << 2;
-        /// `x`
+        #[doc = " `x`"]
         const CREATE = 1 << 3;
-        /// `b`
+        #[doc = " `b`"]
         const BINARY = 1 << 4;
-        /// `t`
+        #[doc = " `t`"]
         const TEXT = 1 << 5;
-        /// `+`
+        #[doc = " `+`"]
         const PLUS = 1 << 6;
-        /// `U`
+        #[doc = " `U`"]
         const UNIVERSAL_NEWLINES = 1 << 7;
     }
 }
 
 impl OpenMode {
-    /// Parse an [`OpenMode`] from a sequence of characters.
     pub fn from_chars(chars: impl Iterator<Item = char>) -> Result<Self, String> {
         let mut open_mode = OpenMode::empty();
         for c in chars {
@@ -69,7 +68,6 @@ impl OpenMode {
         Ok(open_mode)
     }
 
-    /// Remove any redundant flags from the open mode.
     #[must_use]
     pub fn reduce(self) -> Self {
         let mut open_mode = self;
@@ -90,7 +88,6 @@ impl OpenMode {
     }
 }
 
-/// Write the [`OpenMode`] as a string.
 impl std::fmt::Display for OpenMode {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         if self.contains(OpenMode::READ) {

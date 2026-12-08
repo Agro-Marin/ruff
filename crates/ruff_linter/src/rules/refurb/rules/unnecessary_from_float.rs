@@ -9,58 +9,58 @@ use crate::codes::Category;
 use crate::linter::float::as_non_finite_float_string_literal;
 use crate::{Applicability, Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for unnecessary `from_float` and `from_decimal` usages to construct
-/// `Decimal` and `Fraction` instances.
-///
-/// ## Why is this bad?
-/// Since Python 3.2, the `Fraction` and `Decimal` classes can be constructed
-/// by passing float or decimal instances to the constructor directly. As such,
-/// the use of `from_float` and `from_decimal` methods is unnecessary, and
-/// should be avoided in favor of the more concise constructor syntax.
-///
-/// However, there are important behavioral differences between the `from_*` methods
-/// and the constructors:
-/// - The `from_*` methods validate their argument types and raise `TypeError` for invalid types
-/// - The constructors accept broader argument types without validation
-/// - The `from_*` methods have different parameter names than the constructors
-///
-/// ## Example
-/// ```python
-/// from decimal import Decimal
-/// from fractions import Fraction
-///
-/// Decimal.from_float(4.2)
-/// Decimal.from_float(float("inf"))
-/// Fraction.from_float(4.2)
-/// Fraction.from_decimal(Decimal("4.2"))
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from decimal import Decimal
-/// from fractions import Fraction
-///
-/// Decimal(4.2)
-/// Decimal("inf")
-/// Fraction(4.2)
-/// Fraction(Decimal("4.2"))
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe by default because:
-/// - The `from_*` methods provide type validation that the constructors don't
-/// - Removing type validation can change program behavior
-/// - The parameter names are different between methods and constructors
-/// - The fix may remove comments attached to the original expression
-///
-/// The fix is marked as safe only when:
-/// - The argument type is known to be valid for the target constructor
-/// - No keyword arguments are used, or they match the constructor's parameters
-///
-/// ## References
-/// - [Python documentation: `decimal`](https://docs.python.org/3/library/decimal.html)
-/// - [Python documentation: `fractions`](https://docs.python.org/3/library/fractions.html)
+#[doc = r#"## What it does
+Checks for unnecessary `from_float` and `from_decimal` usages to construct
+`Decimal` and `Fraction` instances.
+
+## Why is this bad?
+Since Python 3.2, the `Fraction` and `Decimal` classes can be constructed
+by passing float or decimal instances to the constructor directly. As such,
+the use of `from_float` and `from_decimal` methods is unnecessary, and
+should be avoided in favor of the more concise constructor syntax.
+
+However, there are important behavioral differences between the `from_*` methods
+and the constructors:
+- The `from_*` methods validate their argument types and raise `TypeError` for invalid types
+- The constructors accept broader argument types without validation
+- The `from_*` methods have different parameter names than the constructors
+
+## Example
+```python
+from decimal import Decimal
+from fractions import Fraction
+
+Decimal.from_float(4.2)
+Decimal.from_float(float("inf"))
+Fraction.from_float(4.2)
+Fraction.from_decimal(Decimal("4.2"))
+```
+
+Use instead:
+```python
+from decimal import Decimal
+from fractions import Fraction
+
+Decimal(4.2)
+Decimal("inf")
+Fraction(4.2)
+Fraction(Decimal("4.2"))
+```
+
+## Fix safety
+This rule's fix is marked as unsafe by default because:
+- The `from_*` methods provide type validation that the constructors don't
+- Removing type validation can change program behavior
+- The parameter names are different between methods and constructors
+- The fix may remove comments attached to the original expression
+
+The fix is marked as safe only when:
+- The argument type is known to be valid for the target constructor
+- No keyword arguments are used, or they match the constructor's parameters
+
+## References
+- [Python documentation: `decimal`](https://docs.python.org/3/library/decimal.html)
+- [Python documentation: `fractions`](https://docs.python.org/3/library/fractions.html)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.0", category = Category::Pedantic)]
 pub(crate) struct UnnecessaryFromFloat {
@@ -86,7 +86,6 @@ impl Violation for UnnecessaryFromFloat {
     }
 }
 
-/// FURB164
 pub(crate) fn unnecessary_from_float(checker: &Checker, call: &ExprCall) {
     let Expr::Attribute(ast::ExprAttribute { value, attr, .. }) = &*call.func else {
         return;
@@ -167,7 +166,6 @@ pub(crate) fn unnecessary_from_float(checker: &Checker, call: &ExprCall) {
     diagnostic.set_fix(Fix::applicable_edit(edit, applicability));
 }
 
-/// Check if the argument would be valid for the target constructor
 fn is_valid_argument_type(
     arg_expr: &Expr,
     method_name: MethodName,
@@ -228,7 +226,6 @@ fn is_valid_argument_type(
     }
 }
 
-/// Check if the call has valid arguments for the from_* method
 fn has_valid_method_arguments(
     call: &ExprCall,
     method_name: MethodName,
@@ -252,7 +249,6 @@ fn has_valid_method_arguments(
     }
 }
 
-/// Handle the special case for non-finite float literals
 fn handle_non_finite_float_special_case(
     call: &ExprCall,
     method_name: MethodName,

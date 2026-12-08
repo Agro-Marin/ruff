@@ -24,7 +24,6 @@ fn get_cargo_workspace_root() -> anyhow::Result<&'static SystemPath> {
         .context("Failed to determine the Cargo workspace root")
 }
 
-/// Test that all snippets in testcorpus can be checked without panic.
 #[test]
 fn corpus_no_panic() -> anyhow::Result<()> {
     let crate_root = String::from(env!("CARGO_MANIFEST_DIR"));

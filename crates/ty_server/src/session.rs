@@ -1,5 +1,3 @@
-//! Data model, state management, and configuration resolution.
-
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::ops::{Deref, DerefMut};
 use std::panic::RefUnwindSafe;
@@ -57,100 +55,47 @@ mod options;
 mod request_queue;
 mod settings;
 
-/// The global state for the LSP
 pub(crate) struct Session {
-    /// A native system to use with the [`LSPSystem`].
     native_system: Arc<dyn System + 'static + Send + Sync + RefUnwindSafe>,
 
-    /// Used to retrieve information about open documents and settings.
-    ///
-    /// This will be [`None`] when a mutable reference is held to the index via [`index_mut`]
-    /// to prevent the index from being accessed while it is being modified. It will be restored
-    /// when the mutable reference ([`MutIndexGuard`]) is dropped.
-    ///
-    /// [`index_mut`]: Session::index_mut
     index: Option<Arc<Index>>,
 
-    /// Maps workspace folders to their respective workspace.
     workspaces: Workspaces,
 
-    /// Whether the initial workspace configuration has been applied.
     workspace_configuration_initialized: bool,
 
-    /// All projects across all workspaces.
-    ///
-    /// Each initialized workspace currently has one project database; this map
-    /// contains the root of that workspace as a key and the state for the
-    /// associated project as a value.
-    ///
-    /// Note that the workspace root used as a key can differ from the project
-    /// root of the associated project (because the project root is determined
-    /// by a configuration discovery process that might settle on an ancestor
-    /// of the workspace).
     projects: BTreeMap<SystemPathBuf, ProjectState>,
 
-    /// Initialization options that were provided by the client during server initialization.
     initialization_options: InitializationOptions,
 
-    /// Shares one progress indicator while script synchronization requests are outstanding.
     script_progress: ScriptProgress,
 
-    /// Resolved global settings that are shared across all workspaces.
     global_settings: Arc<GlobalSettings>,
 
-    /// The global position encoding, negotiated during LSP initialization.
     position_encoding: PositionEncoding,
 
-    /// Tracks what LSP features the client supports and doesn't support.
     resolved_client_capabilities: ResolvedClientCapabilities,
 
-    /// Tracks the pending requests between client and server.
     request_queue: RequestQueue,
 
-    /// Has the client requested the server to shutdown.
     shutdown_requested: bool,
 
-    /// Whether the server has dynamically registered the diagnostic capability with the client.
-    /// Is the connected client a `TestServer` instance.
     in_test: bool,
 
     deferred_messages: VecDeque<Message>,
 
-    /// A revision counter. It gets incremented on every change to `Session` that
-    /// could result in different workspace diagnostics.
     revision: u64,
 
-    /// A pending workspace diagnostics request because there were no diagnostics
-    /// or no changes when when the request ran last time.
-    /// We'll re-run the request after every change to `Session` (see `revision`)
-    /// to see if there are now changes and, if so, respond to the client.
     suspended_workspace_diagnostics_request: Option<SuspendedWorkspaceDiagnosticRequest>,
 
-    /// Registrations is a set of LSP methods that have been dynamically registered with the
-    /// client.
     registrations: HashSet<String>,
 
     file_watcher: Option<LspFileWatcher>,
 
-    /// The name of the client (editor) that connected to this server.
     client_name: ClientName,
 }
 
-/// LSP State for a Project
 pub(crate) struct ProjectState {
-    /// Files that we have outstanding otherwise-untracked pushed diagnostics for.
-    ///
-    /// In `CheckMode::OpenFiles` we still read some files that the client hasn't
-    /// told us to open. Notably settings files like `pyproject.toml`. In this
-    /// mode the client will never pull diagnostics for that file, and because
-    /// the file isn't formally "open" we also don't have a reliable signal to
-    /// refresh diagnostics for it either.
-    ///
-    /// However diagnostics for those files include things like "you typo'd your
-    /// configuration for the LSP itself", so it's really important that we tell
-    /// the user about them! So we remember which ones we have emitted diagnostics
-    /// for so that we can clear the diagnostics for all of them before we go
-    /// to update any of them.
     pub(crate) untracked_files_with_pushed_diagnostics: Vec<Uri>,
 
     pub(crate) db: ProjectDatabase,
@@ -235,12 +180,6 @@ impl Session {
         self.suspended_workspace_diagnostics_request.take()
     }
 
-    /// Resumes (retries) the workspace diagnostic request if there
-    /// were any changes to the [`Session`] (the revision got bumped)
-    /// since the workspace diagnostic request ran last time.
-    ///
-    /// The workspace diagnostic requests is ignored if the request
-    /// was cancelled in the meantime.
     pub(crate) fn resume_suspended_workspace_diagnostic_request(&mut self, client: &Client) {
         self.suspended_workspace_diagnostics_request = self
             .suspended_workspace_diagnostics_request
@@ -259,7 +198,6 @@ impl Session {
             });
     }
 
-    /// Returns each project's background uv synchronization wakeups.
     pub(crate) fn uv_sync_wakeups(&self) -> Vec<(SystemPathBuf, crossbeam::channel::Receiver<()>)> {
         self.projects
             .iter()
@@ -267,7 +205,6 @@ impl Session {
             .collect()
     }
 
-    /// Gives one project's uv environments an opportunity to make progress.
     pub(crate) fn poll_uv_sync(&mut self, client: &Client, project_root: &SystemPath) {
         let Some(project) = self.projects.get_mut(project_root) else {
             tracing::debug!(
@@ -341,7 +278,6 @@ impl Session {
         self.update_file_watcher(client);
     }
 
-    /// Requests synchronization using the scripts' saved metadata.
     fn synchronize_closed_scripts(
         db: &mut ProjectDatabase,
         scripts: &[File],
@@ -387,31 +323,10 @@ impl Session {
         });
     }
 
-    /// Bumps the revision.
-    ///
-    /// The revision is used to track when workspace diagnostics may have changed and need to be re-run.
-    /// It's okay if a bump doesn't necessarily result in new workspace diagnostics.
-    ///
-    /// In general, any change to a project database should bump the revision and so should
-    /// any change to the document states (but also when the open workspaces change etc.).
     fn bump_revision(&mut self) {
         self.revision += 1;
     }
 
-    /// The LSP specification doesn't allow configuration requests during initialization,
-    /// but we need access to the configuration to resolve the settings in turn to create the
-    /// project databases. This will become more important in the future when we support
-    /// persistent caching. It's then crucial that we have the correct settings to select the
-    /// right cache.
-    ///
-    /// We work around this by queueing up all messages that arrive between the `initialized` notification
-    /// and the completion of workspace initialization (which waits for the client's configuration response).
-    ///
-    /// This queuing is only necessary when registering *new* workspaces. Changes to configurations
-    /// don't need to go through the same process because we can update the existing
-    /// database in place.
-    ///
-    /// See <https://github.com/Microsoft/language-server-protocol/issues/567#issuecomment-2085131917>
     pub(crate) fn should_defer_message(&mut self, message: Message) -> Option<Message> {
         if self.workspaces.all_initialized() {
             Some(message)
@@ -449,46 +364,20 @@ impl Session {
         &self.workspaces
     }
 
-    /// Returns a reference to the project's [`ProjectDatabase`] in which the given `path` belongs.
-    ///
-    /// If the path is a system path, it will return the project database that is closest to the
-    /// given path, then one whose search paths contain it, then the first project when sorted by
-    /// workspace folder path.
-    ///
-    /// If the path is a virtual path, it will return the first project database in the session.
     pub(crate) fn project_db(&self, path: &AnySystemPath) -> &ProjectDatabase {
         &self.project_state(path).db
     }
 
-    /// Returns a mutable reference to the project's [`ProjectDatabase`] in which the given `path`
-    /// belongs.
-    ///
-    /// Refer to [`project_db`] for more details on how the project is selected.
-    ///
-    /// [`project_db`]: Session::project_db
     fn project_db_mut(&mut self, path: &AnySystemPath) -> &mut ProjectDatabase {
         &mut self.project_state_mut(path).db
     }
 
-    /// Returns a reference to the project's [`ProjectState`] in which the given `path` belongs.
-    ///
-    /// If the path is a system path, it will return the project database that is closest to the
-    /// given path, then one whose search paths contain it, then the first project when sorted by
-    /// workspace folder path.
-    ///
-    /// If the path is a virtual path, it will return the first project database in the session.
     fn project_state(&self, path: &AnySystemPath) -> &ProjectState {
         self.project_state_for_document(path)
             .map(|(_, project)| project)
             .expect("To always have at least one project")
     }
 
-    /// Returns a mutable reference to the project's [`ProjectState`] in which the given `path`
-    /// belongs.
-    ///
-    /// Refer to [`project_db`] for more details on how the project is selected.
-    ///
-    /// [`project_db`]: Session::project_db
     pub(crate) fn project_state_mut(&mut self, path: &AnySystemPath) -> &mut ProjectState {
         self.project_state_for_document(path)
             .map(|(root, _)| root.to_path_buf())
@@ -496,18 +385,6 @@ impl Session {
             .expect("To always have at least one project")
     }
 
-    /// Selects a project to use for analysis of the given document (identified
-    /// by path).
-    ///
-    /// When the given document path is a system path, we select the project registered under the
-    /// closest containing workspace folder. Otherwise, we select the first project by workspace-root
-    /// path whose import search paths contain the file. If no project matches, or the path is virtual,
-    /// we select the project associated with the workspace root path that sorts first lexicographically.
-    ///
-    /// Returns a tuple where the first element is the workspace root of the
-    /// selected project and the second element is the state object for the selected project.
-    ///
-    /// Returns None when no projects exist.
     fn project_state_for_document(
         &self,
         path: &AnySystemPath,
@@ -564,33 +441,14 @@ impl Session {
         result
     }
 
-    /// Returns a mutable iterator over all project databases.
     pub(crate) fn projects_mut(&mut self) -> impl Iterator<Item = &'_ mut ProjectDatabase> + '_ {
         self.project_states_mut().map(|project| &mut project.db)
     }
 
-    /// Returns a mutable iterator over all projects.
     fn project_states_mut(&mut self) -> impl Iterator<Item = &'_ mut ProjectState> + '_ {
         self.projects.values_mut()
     }
 
-    /// Initializes a sequence of workspace folders identified by URI
-    /// along with its corresponding options.
-    ///
-    /// This is meant to be called when a response from a
-    /// `workspace/configuration` request is received. (This is where
-    /// the `ClientOptions` comes from.)
-    ///
-    /// It is legal to call this on URIs corresponding to workspace
-    /// folders that are already initialized. When that occurs,
-    /// they are skipped by this routine. That is, they are not
-    /// re-initialized.
-    ///
-    /// The client provided is used to show error messages, publish
-    /// diagnostics related to configuration and register capabilities.
-    ///
-    /// This is typically called when a response to a
-    /// `workspace/configuration` request is received.
     pub(crate) fn initialize_workspace_folders(
         &mut self,
         client: &Client,
@@ -646,14 +504,6 @@ impl Session {
         self.workspace_configuration_initialized = true;
     }
 
-    /// Initializes a single workspace folder with the given URI
-    /// and options.
-    ///
-    /// If this workspace folder has already been initialized, then
-    /// this is a no-op.
-    ///
-    /// The client provided is used to show error messages and publish
-    /// diagnostics related to configuration.
     fn initialize_workspace_folder(
         &mut self,
         client: &Client,
@@ -806,36 +656,10 @@ impl Session {
         publish_settings_diagnostics(self, client, root);
     }
 
-    /// Adds an uninitialized workspace to this session.
-    ///
-    /// This returns `true` when this workspace is added and `false`
-    /// when it has already been added.
-    ///
-    /// If there was a problem adding the workspace folder (e.g., the
-    /// path derived from the given URI is not valid UTF-8), then an
-    /// error is returned and no workspace folder is registered.
-    ///
-    /// To initialize the workspace folder, callers must initiate
-    /// a request for workspace folder configuration via
-    /// `Session::request_uninitialized_workspace_folder_configuration`.
     pub(crate) fn register_workspace_folder(&mut self, uri: Uri) -> anyhow::Result<bool> {
         self.workspaces.register(uri)
     }
 
-    /// Requests configuration for each registered but uninitialized
-    /// workspace folder in this session.
-    ///
-    /// When all workspace folders in this session are initialized, then
-    /// this is a no-op.
-    ///
-    /// Each uninitialized workspace folder will be fully initialized
-    /// once the configuration response is received (asynchronously).
-    /// When the client doesn't support requesting workspace
-    /// configuration, the workspace folder is initialized immediately
-    /// using the options this session was initialized with.
-    ///
-    /// Adding an uninitialized workspace to this session can be done
-    /// with `Session::register_workspace_folder`.
     pub(crate) fn request_uninitialized_workspace_folder_configurations(
         &mut self,
         client: &Client,
@@ -924,15 +748,6 @@ impl Session {
         );
     }
 
-    /// Removes a workspace folder at the given URI.
-    ///
-    /// This removes the workspace folder and its associated project database,
-    /// and clears diagnostics for any documents that were in the workspace.
-    ///
-    /// # Errors
-    ///
-    /// This returns an error if the workspace folder has already been removed
-    /// or otherwise could not be found.
     pub(crate) fn remove_workspace_folder(
         &mut self,
         client: &Client,
@@ -993,11 +808,6 @@ impl Session {
         self.clear_diagnostics(client, document.uri());
     }
 
-    /// Clears the diagnostics for the document identified by `uri`.
-    ///
-    /// This is done by notifying the client with an empty list of diagnostics for the document.
-    /// For notebook cells, this clears diagnostics for the specific cell.
-    /// For other document types, this clears diagnostics for the main document.
     fn clear_diagnostics(&self, client: &Client, uri: &Uri) {
         if self.global_settings().diagnostic_mode().is_off() {
             return;
@@ -1019,17 +829,6 @@ impl Session {
         }
     }
 
-    /// Registers the dynamic capabilities with the client as per the resolved global settings.
-    ///
-    /// ## Diagnostic capability
-    ///
-    /// This capability is used to enable / disable workspace diagnostics as per the
-    /// `ty.diagnosticMode` global setting.
-    ///
-    /// ## Rename capability
-    ///
-    /// This capability is used to enable / disable rename functionality as per the
-    /// `ty.experimental.rename` global setting.
     fn register_capabilities(&mut self, client: &Client) {
         static DIAGNOSTIC_REGISTRATION_ID: &str = "ty/textDocument/diagnostic";
 
@@ -1099,7 +898,6 @@ impl Session {
         }
     }
 
-    /// Registers a list of dynamic capabilities with the client.
     fn register_dynamic_capability(&mut self, client: &Client, registrations: Vec<Registration>) {
         if registrations.is_empty() {
             return;
@@ -1118,7 +916,6 @@ impl Session {
         );
     }
 
-    /// Unregisters a list of dynamic capabilities with the client.
     fn unregister_dynamic_capability(
         &mut self,
         client: &Client,
@@ -1148,7 +945,6 @@ impl Session {
         );
     }
 
-    /// Captures client settings and a target for a document request.
     pub(crate) fn snapshot_document(&self, uri: &Uri) -> Result<DocumentSnapshot, DocumentError> {
         let document = self.document_target(uri)?;
 
@@ -1165,7 +961,6 @@ impl Session {
         })
     }
 
-    /// Returns whether client settings permit import updates for a rename of `path`.
     pub(crate) fn allows_file_rename_edits(&self, path: &SystemPath) -> bool {
         match self.workspaces.for_path(path) {
             Some(workspace) => !workspace.settings().is_language_services_disabled(),
@@ -1178,7 +973,6 @@ impl Session {
         }
     }
 
-    /// Selects an open document or a supported closed document for a request.
     fn document_target(&self, uri: &Uri) -> Result<DocumentRequestTarget, DocumentError> {
         match self.index().open_document_handle(uri) {
             Ok(handle) => Ok(DocumentRequestTarget::Open(handle)),
@@ -1195,7 +989,6 @@ impl Session {
         }
     }
 
-    /// Returns whether requests may target this file while it is closed.
     fn is_supported_closed_file(&self, path: &SystemPath) -> bool {
         if PySourceType::try_from_path(path) == Some(PySourceType::Ipynb) {
             return false;
@@ -1204,7 +997,6 @@ impl Session {
         !self.projects.is_empty()
     }
 
-    /// Creates a snapshot of the current state of the [`Session`].
     pub(crate) fn snapshot_session(&self) -> SessionSnapshot {
         SessionSnapshot {
             projects: self
@@ -1223,28 +1015,18 @@ impl Session {
         }
     }
 
-    /// Iterates over handles to all open text documents.
     pub(super) fn text_document_handles(&self) -> impl Iterator<Item = OpenDocumentHandle> + '_ {
         self.index()
             .text_documents()
             .map(|(_, document)| OpenDocumentHandle::from_text_document(document))
     }
 
-    /// Iterates over all open file-level documents.
-    ///
-    /// Notebook cells are excluded because their file-level representation is the containing
-    /// notebook.
     pub(super) fn file_document_handles(&self) -> impl Iterator<Item = OpenDocumentHandle> + '_ {
         self.index()
             .file_documents()
             .map(OpenDocumentHandle::from_document)
     }
 
-    /// Returns a handle to the open document specified by its URI.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the document is not open in the session.
     pub(crate) fn open_document_handle(
         &self,
         uri: &lsp_types::Uri,
@@ -1252,10 +1034,6 @@ impl Session {
         self.index().open_document_handle(uri)
     }
 
-    /// Registers a notebook document at the provided `path`.
-    /// If a document is already open here, it will be overwritten.
-    ///
-    /// Returns a handle to the opened document.
     pub(crate) fn open_notebook_document(
         &mut self,
         client: &Client,
@@ -1266,12 +1044,6 @@ impl Session {
         handle
     }
 
-    /// Registers a text document at the provided `path`.
-    /// If a document is already open here, it will be overwritten.
-    ///
-    /// Starts script synchronization from the backing file before installing the editor contents.
-    ///
-    /// Returns a handle to the opened document.
     pub(crate) fn open_text_document(
         &mut self,
         client: &Client,
@@ -1351,22 +1123,10 @@ impl Session {
         self.update_file_watcher(client);
     }
 
-    /// Returns a reference to the index.
-    ///
-    /// # Panics
-    ///
-    /// Panics if there's a mutable reference to the index via [`index_mut`].
-    ///
-    /// [`index_mut`]: Session::index_mut
     fn index(&self) -> &Index {
         self.index.as_ref().unwrap()
     }
 
-    /// Returns a mutable reference to the index.
-    ///
-    /// This method drops all references to the index and returns a guard that will restore the
-    /// references when dropped. This guard holds the only reference to the index and allows
-    /// modifying it.
     fn index_mut(&mut self) -> MutIndexGuard<'_> {
         let index = self.index.take().unwrap();
 
@@ -1403,9 +1163,6 @@ impl Session {
     }
 }
 
-/// A guard that holds the only reference to the index and allows modifying it.
-///
-/// When dropped, this guard restores all references to the index.
 struct MutIndexGuard<'a> {
     session: &'a mut Session,
     index: Option<Index>,
@@ -1442,9 +1199,6 @@ impl Drop for MutIndexGuard<'_> {
     }
 }
 
-/// An immutable snapshot of [`Session`] that references a specific document.
-///
-/// The document may be open or closed. Creating the snapshot does not open it.
 #[derive(Debug)]
 pub(crate) struct DocumentSnapshot {
     resolved_client_capabilities: ResolvedClientCapabilities,
@@ -1456,27 +1210,22 @@ pub(crate) struct DocumentSnapshot {
 }
 
 impl DocumentSnapshot {
-    /// Returns the resolved client capabilities that were captured during initialization.
     pub(crate) fn resolved_client_capabilities(&self) -> ResolvedClientCapabilities {
         self.resolved_client_capabilities
     }
 
-    /// Returns the position encoding that was negotiated during initialization.
     pub(crate) fn encoding(&self) -> PositionEncoding {
         self.position_encoding
     }
 
-    /// Returns the client settings for all workspaces.
     pub(crate) fn global_settings(&self) -> &GlobalSettings {
         &self.global_settings
     }
 
-    /// Returns the client settings for the workspace that this document belongs to.
     pub(crate) fn workspace_settings(&self) -> &WorkspaceSettings {
         &self.workspace_settings
     }
 
-    /// Returns the document targeted by this snapshot.
     pub(crate) fn document(&self) -> &DocumentRequestTarget {
         &self.document
     }
@@ -1486,27 +1235,16 @@ impl DocumentSnapshot {
     }
 }
 
-/// A document targeted by a request, whether open or closed.
-///
-/// Request handlers use this type to resolve a database file without requiring the client to
-/// open the document. Updating or closing a client document requires an [`OpenDocumentHandle`].
 #[derive(Debug)]
 pub(crate) enum DocumentRequestTarget {
-    /// A document opened by the client.
     Open(OpenDocumentHandle),
-    /// A closed document identified by its URI and path.
     Closed {
-        /// The URI supplied by the client.
         uri: Uri,
-        /// The path used to resolve the document in the database.
         path: AnySystemPath,
     },
 }
 
 impl DocumentRequestTarget {
-    /// Returns the database file for this document, or its containing notebook for a cell.
-    ///
-    /// Returns [`None`] if the file cannot be resolved.
     pub(crate) fn to_notebook_or_file(&self, db: &ProjectDatabase) -> Option<File> {
         let file = match self {
             Self::Open(handle) => handle.notebook_or_file(db),
@@ -1530,12 +1268,10 @@ impl DocumentRequestTarget {
         file
     }
 
-    /// Returns whether the document is a cell in a notebook opened by the client.
     pub(crate) fn is_cell(&self) -> bool {
         matches!(self, Self::Open(handle) if handle.is_cell())
     }
 
-    /// Returns the document URI supplied by the client.
     pub(crate) fn uri(&self) -> &Uri {
         match self {
             Self::Open(handle) => handle.uri(),
@@ -1543,7 +1279,6 @@ impl DocumentRequestTarget {
         }
     }
 
-    /// Returns the document's path, or its containing notebook's path for a cell.
     pub(crate) fn notebook_or_file_path(&self) -> &AnySystemPath {
         match self {
             Self::Open(handle) => handle.notebook_or_file_path(),
@@ -1552,7 +1287,6 @@ impl DocumentRequestTarget {
     }
 }
 
-/// An immutable snapshot of the current state of [`Session`].
 pub(crate) struct SessionSnapshot {
     index: Arc<Index>,
     global_settings: Arc<GlobalSettings>,
@@ -1562,15 +1296,6 @@ pub(crate) struct SessionSnapshot {
     revision: u64,
     client_name: ClientName,
 
-    /// IMPORTANT: It's important that the databases come last, or at least,
-    /// after any `Arc` that we try to extract or mutate in-place using `Arc::into_inner`
-    /// and that relies on Salsa's cancellation to guarantee that there's now only a
-    /// single reference to it (e.g. see [`Session::index_mut`]).
-    ///
-    /// Making this field come last guarantees that the db's `Drop` handler is
-    /// dropped after all other fields, which ensures that
-    /// Salsa's cancellation blocks until all fields are dropped (and not only
-    /// waits for the db to be dropped while we still hold on to the `Index`).
     projects: Vec<ProjectDatabase>,
 }
 
@@ -1608,7 +1333,6 @@ impl SessionSnapshot {
     }
 }
 
-/// Represents the client (editor) that's connected to the language server.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum ClientName {
     Zed,
@@ -1625,10 +1349,6 @@ impl From<Option<ClientInfo>> for ClientName {
 }
 
 impl ClientName {
-    /// Returns editor-specific guidance for finding logs.
-    ///
-    /// Different editors have different ways to access language server logs, so we provide tailored
-    /// instructions based on the connected client.
     pub(crate) fn log_guidance(self) -> &'static str {
         match self {
             ClientName::Zed => {
@@ -1646,18 +1366,6 @@ pub(crate) struct Workspaces {
 }
 
 impl Workspaces {
-    /// Registers a new workspace with the given URI and default settings for the workspace.
-    ///
-    /// This returns `true` when this workspace is added and `false`
-    /// when it has already been added.
-    ///
-    /// It's the caller's responsibility to later call
-    /// [`Session::request_uninitialized_workspace_folder_configurations`] with
-    /// the resolved settings for this workspace. Registering and initializing
-    /// a workspace is a two-step process because the workspace are announced
-    /// to the server during the `initialize` request, but the resolved
-    /// settings are only available after the client has responded to the
-    /// `workspace/configuration` request.
     fn register(&mut self, uri: Uri) -> anyhow::Result<bool> {
         let path = uri
             .to_file_path()
@@ -1681,15 +1389,10 @@ impl Workspaces {
         Ok(true)
     }
 
-    /// Unregisters a workspace folder at the given path.
-    ///
-    /// Returns `true` if the workspace was removed, `false` if it wasn't found.
     fn unregister(&mut self, path: &SystemPath) -> bool {
         self.workspaces.remove(path).is_some()
     }
 
-    /// Returns a reference to the workspace for the given path, [`None`] if there's no workspace
-    /// registered for the path.
     fn for_path(&self, path: impl AsRef<SystemPath>) -> Option<&Workspace> {
         let path = path.as_ref();
         self.workspaces
@@ -1698,15 +1401,10 @@ impl Workspaces {
             .map(|(_, db)| db)
     }
 
-    /// Returns the client settings for the workspace at the given path, [`None`] if there's no
-    /// workspace registered for the path.
     fn settings_for_path(&self, path: impl AsRef<SystemPath>) -> Option<Arc<WorkspaceSettings>> {
         self.for_path(path).map(Workspace::settings_arc)
     }
 
-    /// Returns `true` if all workspaces have been [initialized].
-    ///
-    /// [initialized]: Workspaces::initialize
     fn all_initialized(&self) -> bool {
         self.workspaces.values().all(Workspace::is_initialized)
     }
@@ -1723,20 +1421,8 @@ impl<'a> IntoIterator for &'a Workspaces {
 
 #[derive(Debug)]
 pub(crate) struct Workspace {
-    /// The workspace root URI as sent by the client during initialization.
     uri: Uri,
-    /// The settings for this workspace.
-    ///
-    /// The settings here have already been "combined" with the initialization
-    /// settings for the LSP.
     settings: Arc<WorkspaceSettings>,
-    /// Whether this workspace has been initialized or not.
-    ///
-    /// If a workspace hasn't been initialized, then it is still
-    /// generally usable. It just means that its settings may not
-    /// be correct. That is, a workspace is considered initialized
-    /// when the configuration from a `workspace/configuration`
-    /// request has been received and set on this workspace.
     initialized: bool,
 }
 
@@ -1763,26 +1449,12 @@ impl Workspace {
     }
 }
 
-/// A workspace diagnostic request that didn't yield any changes or diagnostic
-/// when it ran the last time.
 #[derive(Debug)]
 pub(crate) struct SuspendedWorkspaceDiagnosticRequest {
-    /// The LSP request id
     pub(crate) id: RequestId,
 
-    /// The params passed to the `workspace/diagnostic` request.
     pub(crate) params: serde_json::Value,
 
-    /// The session's revision when the request ran the last time.
-    ///
-    /// This is to prevent races between:
-    /// * The background thread completes
-    /// * A did change notification coming in
-    /// * storing this struct on `Session`
-    ///
-    /// The revision helps us detect that a did change notification
-    /// happened in the meantime, so that we can reschedule the
-    /// workspace diagnostic request immediately.
     pub(crate) revision: u64,
 }
 
@@ -1803,11 +1475,6 @@ impl SuspendedWorkspaceDiagnosticRequest {
     }
 }
 
-/// A handle to a document opened by the client and stored in [`Index`].
-///
-/// Carries the client's URI and document version and supports updating or closing the document.
-///
-/// Requests that also accept closed files use [`DocumentRequestTarget`].
 #[derive(Clone, Debug)]
 pub(crate) enum OpenDocumentHandle {
     Text {
@@ -1870,17 +1537,12 @@ impl OpenDocumentHandle {
         }
     }
 
-    /// The URI as used by the client to reference this document.
     pub(crate) fn uri(&self) -> &lsp_types::Uri {
         match self {
             Self::Text { uri, .. } | Self::Notebook { uri, .. } | Self::Cell { uri, .. } => uri,
         }
     }
 
-    /// The path to the enclosing file for this document.
-    ///
-    /// This is the path corresponding to the URI, except for notebook cells where the
-    /// path corresponds to the notebook file.
     pub(crate) fn notebook_or_file_path(&self) -> &AnySystemPath {
         match self {
             Self::Text { path, .. } | Self::Notebook { path, .. } => path,
@@ -1904,11 +1566,6 @@ impl OpenDocumentHandle {
         }
     }
 
-    /// Returns the salsa interned [`File`] for the document selected by this query.
-    ///
-    /// It returns [`None`] for the following cases:
-    /// - For virtual file, if it's not yet opened
-    /// - For regular file, if it does not exists or is a directory
     pub(crate) fn notebook_or_file(&self, db: &dyn Db) -> Option<File> {
         match &self.notebook_or_file_path() {
             AnySystemPath::System(path) => system_path_to_file(db, path).ok(),
@@ -1927,7 +1584,6 @@ impl OpenDocumentHandle {
         matches!(self, Self::Cell { .. } | Self::Notebook { .. })
     }
 
-    /// Synchronizes an open script, using `availability` until its first synchronization completes.
     pub(crate) fn synchronize_script(
         &self,
         session: &mut Session,
@@ -2055,15 +1711,6 @@ impl OpenDocumentHandle {
         *self_version = version;
     }
 
-    /// De-registers a document, specified by its key.
-    /// Calling this multiple times for the same document is a logic error.
-    ///
-    /// Returns `true` if the client needs to clear the diagnostics for this document.
-    ///
-    /// # Errors
-    ///
-    /// This can return an error when the document does not exist in the
-    /// session index.
     pub(crate) fn close(&self, session: &mut Session, client: &Client) -> crate::Result<bool> {
         let removed_document = session.index_mut().close_document(&self.key())?;
 
@@ -2091,7 +1738,6 @@ impl OpenDocumentHandle {
         Ok(should_clear_diagnostics)
     }
 
-    /// Closes a system file and returns whether it was deleted from disk.
     fn close_system_file(
         &self,
         session: &mut Session,
@@ -2150,10 +1796,6 @@ impl OpenDocumentHandle {
     }
 }
 
-/// Warns about unknown options received by the server.
-///
-/// If `workspace_uri` is `Some`, it indicates that the unknown options were received during a
-/// workspace initialization, otherwise they were received during the server initialization.
 pub(super) fn warn_about_unknown_options(
     client: &Client,
     workspace_uri: Option<&Uri>,
@@ -2222,9 +1864,6 @@ mod tests {
         Ok(())
     }
 
-    /// Mutating the document index requires exclusive ownership after Salsa cancels the current
-    /// database snapshots. A background command executor must not retain an `LSPSystem`, because
-    /// that would keep the index alive and prevent the server from applying document changes.
     #[test]
     fn detached_command_executor_does_not_retain_document_index() {
         let index = Arc::new(Index::new());

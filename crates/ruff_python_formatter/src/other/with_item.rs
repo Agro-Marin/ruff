@@ -7,64 +7,64 @@ use crate::prelude::*;
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub enum WithItemLayout {
-    /// A with item that is the `with`s only context manager and its context expression is parenthesized.
-    ///
-    /// ```python
-    /// with (
-    ///     a + b
-    /// ) as b:
-    ///     ...
-    /// ```
-    ///
-    /// This layout is used independent of the target version.
+    #[doc = " A with item that is the `with`s only context manager and its context expression is parenthesized."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " with ("]
+    #[doc = "     a + b"]
+    #[doc = " ) as b:"]
+    #[doc = "     ..."]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " This layout is used independent of the target version."]
     SingleParenthesizedContextManager,
 
-    /// A with item that is the `with`s only context manager and it has no `target`.
-    ///
-    /// ```python
-    /// with a + b:
-    ///     ...
-    /// ```
-    ///
-    /// In this case, use [`maybe_parenthesize_expression`] to get the same formatting as when
-    /// formatting any other statement with a clause header.
-    ///
-    /// This layout is only used for Python 3.9+.
-    ///
-    /// Be careful that [`Self::SingleParenthesizedContextManager`] and this layout are compatible because
-    /// removing optional parentheses or adding parentheses will make the formatter pick the opposite layout
-    /// the second time the file gets formatted.
+    #[doc = " A with item that is the `with`s only context manager and it has no `target`."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " with a + b:"]
+    #[doc = "     ..."]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " In this case, use [`maybe_parenthesize_expression`] to get the same formatting as when"]
+    #[doc = " formatting any other statement with a clause header."]
+    #[doc = ""]
+    #[doc = " This layout is only used for Python 3.9+."]
+    #[doc = ""]
+    #[doc = " Be careful that [`Self::SingleParenthesizedContextManager`] and this layout are compatible because"]
+    #[doc = " removing optional parentheses or adding parentheses will make the formatter pick the opposite layout"]
+    #[doc = " the second time the file gets formatted."]
     SingleWithoutTarget,
 
-    /// This layout is used when the target python version doesn't support parenthesized context managers and
-    /// it's either a single, unparenthesized with item or multiple items.
-    ///
-    /// ```python
-    /// with a + b:
-    ///     ...
-    ///
-    /// with a, b:
-    ///     ...
-    /// ```
+    #[doc = " This layout is used when the target python version doesn't support parenthesized context managers and"]
+    #[doc = " it's either a single, unparenthesized with item or multiple items."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " with a + b:"]
+    #[doc = "     ..."]
+    #[doc = ""]
+    #[doc = " with a, b:"]
+    #[doc = "     ..."]
+    #[doc = " ```"]
     Python38OrOlder { single: bool },
 
-    /// A with item where the `with` formatting adds parentheses around all context managers if necessary.
-    ///
-    /// ```python
-    /// with (
-    ///     a,
-    ///     b,
-    /// ): pass
-    /// ```
-    ///
-    /// This layout is generally used when the target version is Python 3.9 or newer, but it is used
-    /// for Python 3.8 if the with item has a leading or trailing comment.
-    ///
-    /// ```python
-    /// with (
-    ///     # leading
-    ///     a
-    /// ```
+    #[doc = " A with item where the `with` formatting adds parentheses around all context managers if necessary."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " with ("]
+    #[doc = "     a,"]
+    #[doc = "     b,"]
+    #[doc = " ): pass"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " This layout is generally used when the target version is Python 3.9 or newer, but it is used"]
+    #[doc = " for Python 3.8 if the with item has a leading or trailing comment."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " with ("]
+    #[doc = "     # leading"]
+    #[doc = "     a"]
+    #[doc = " ```"]
     ParenthesizedContextManagers { single: bool },
 }
 

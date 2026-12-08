@@ -10,34 +10,34 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for explicit `raise StopIteration` in generator functions.
-///
-/// ## Why is this bad?
-/// Raising `StopIteration` in a generator function causes a `RuntimeError`
-/// when the generator is iterated over.
-///
-/// Instead of `raise StopIteration`, use `return` in generator functions.
-///
-/// ## Example
-/// ```python
-/// def my_generator():
-///     yield 1
-///     yield 2
-///     raise StopIteration  # This causes RuntimeError at runtime
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def my_generator():
-///     yield 1
-///     yield 2
-///     return  # Use return instead
-/// ```
-///
-/// ## References
-/// - [PEP 479](https://peps.python.org/pep-0479/)
-/// - [Python documentation](https://docs.python.org/3/library/exceptions.html#StopIteration)
+#[doc = r#"## What it does
+Checks for explicit `raise StopIteration` in generator functions.
+
+## Why is this bad?
+Raising `StopIteration` in a generator function causes a `RuntimeError`
+when the generator is iterated over.
+
+Instead of `raise StopIteration`, use `return` in generator functions.
+
+## Example
+```python
+def my_generator():
+    yield 1
+    yield 2
+    raise StopIteration  # This causes RuntimeError at runtime
+```
+
+Use instead:
+```python
+def my_generator():
+    yield 1
+    yield 2
+    return  # Use return instead
+```
+
+## References
+- [PEP 479](https://peps.python.org/pep-0479/)
+- [Python documentation](https://docs.python.org/3/library/exceptions.html#StopIteration)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.0", category = Category::Correctness)]
 pub(crate) struct StopIterationReturn;
@@ -53,7 +53,6 @@ impl Violation for StopIterationReturn {
     }
 }
 
-/// PLR1708
 pub(crate) fn stop_iteration_return(checker: &Checker, function_def: &ast::StmtFunctionDef) {
     let mut analyzer = GeneratorAnalyzer {
         checker,

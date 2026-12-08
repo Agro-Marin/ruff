@@ -197,16 +197,6 @@ impl Format<PyFormatContext<'_>> for MaybeParenthesizePattern<'_> {
     }
 }
 
-/// This function is very similar to
-/// [`can_omit_optional_parentheses`](crate::expression::can_omit_optional_parentheses)
-/// with the only difference that it is for patterns and not expressions.
-///
-/// The base idea of the omit optional parentheses layout is to prefer using parentheses of sub-patterns
-/// when splitting the pattern over introducing new patterns. For example, prefer splitting the sequence pattern in
-/// `a | [b, c]` over splitting before the `|` operator.
-///
-/// The layout is only applied when the parenthesized pattern is the first or last item in the pattern.
-/// For example, the layout isn't used for `a | [b, c] | d` because that would look weird.
 fn can_pattern_omit_optional_parentheses(pattern: &Pattern, context: &PyFormatContext) -> bool {
     let mut visitor = CanOmitOptionalParenthesesVisitor::default();
     visitor.visit_pattern(pattern, context);
@@ -355,7 +345,6 @@ enum First<'a> {
     #[default]
     None,
 
-    /// Pattern starts with a non-parentheses token. E.g. `*x`
     Token,
 
     Pattern(&'a Pattern),

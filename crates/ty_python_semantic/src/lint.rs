@@ -9,24 +9,18 @@ use std::hash::Hasher;
 
 #[derive(Debug, Clone)]
 pub struct LintMetadata {
-    /// The unique identifier for the lint.
     pub name: LintName,
 
-    /// A one-sentence summary of what the lint catches.
     pub summary: &'static str,
 
-    /// An in depth explanation of the lint in markdown. Covers what the lint does, why it's bad and possible fixes.
     pub raw_documentation: &'static str,
 
-    /// The default level of the lint if the user doesn't specify one.
     pub default_level: Level,
 
     pub status: LintStatus,
 
-    /// The source file in which the lint is declared.
     pub file: &'static str,
 
-    /// The 1-based line number in the source `file` where the lint is declared.
     pub line: u32,
 }
 
@@ -38,19 +32,19 @@ pub struct LintMetadata {
 )]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub enum Level {
-    /// # Ignore
-    ///
-    /// The lint is disabled and should not run.
+    #[doc = " # Ignore"]
+    #[doc = ""]
+    #[doc = " The lint is disabled and should not run."]
     Ignore,
 
-    /// # Warn
-    ///
-    /// The lint is enabled and diagnostic should have a warning severity.
+    #[doc = " # Warn"]
+    #[doc = ""]
+    #[doc = " The lint is enabled and diagnostic should have a warning severity."]
     Warn,
 
-    /// # Error
-    ///
-    /// The lint is enabled and diagnostics have an error severity.
+    #[doc = " # Error"]
+    #[doc = ""]
+    #[doc = " The lint is enabled and diagnostics have an error severity."]
     Error,
 }
 
@@ -99,8 +93,6 @@ impl LintMetadata {
         self.summary
     }
 
-    /// Returns the documentation line by line with Rust doc-comment prefixes and trailing
-    /// whitespace removed.
     pub fn documentation_lines(&self) -> impl Iterator<Item = &str> {
         let has_doc_comment_prefix = self.raw_documentation.starts_with(' ');
 
@@ -118,7 +110,6 @@ impl LintMetadata {
             })
     }
 
-    /// Returns the documentation as a single string.
     pub fn documentation(&self) -> String {
         self.documentation_lines().join("\n")
     }
@@ -168,36 +159,23 @@ pub const fn lint_metadata_defaults(status: LintStatus) -> LintMetadata {
     serde(tag = "type", rename_all = "lowercase")
 )]
 pub enum LintStatus {
-    /// The lint is available, but its behavior is not yet stable.
     Preview {
-        /// The version in which the lint was added.
         since: &'static str,
     },
 
-    /// The lint is stable.
     Stable {
-        /// The version in which the lint was added.
         since: &'static str,
     },
 
-    /// The lint is deprecated and no longer recommended for use.
     Deprecated {
-        /// The version in which the lint was deprecated.
         since: &'static str,
 
-        /// The reason why the lint has been deprecated.
-        ///
-        /// This should explain why the lint has been deprecated and if there's a replacement lint that users
-        /// can use instead.
         reason: &'static str,
     },
 
-    /// The lint has been removed and can no longer be used.
     Removed {
-        /// The version in which the lint was removed.
         since: &'static str,
 
-        /// The reason why the lint has been removed.
         reason: &'static str,
     },
 }
@@ -228,31 +206,31 @@ impl LintStatus {
     }
 }
 
-/// Declares a lint rule with the given metadata.
-///
-/// ```rust
-/// use ty_python_semantic::declare_lint;
-/// use ty_python_semantic::lint::{LintStatus, Level};
-///
-/// declare_lint! {
-///     /// ## What it does
-///     /// Checks for references to names that are not defined.
-///     ///
-///     /// ## Why is this bad?
-///     /// Using an undefined variable will raise a `NameError` at runtime.
-///     ///
-///     /// ## Example
-///     ///
-///     /// ```python
-///     /// print(x)  # NameError: name 'x' is not defined
-///     /// ```
-///     pub(crate) static UNRESOLVED_REFERENCE = {
-///         summary: "detects references to names that are not defined",
-///         status: LintStatus::stable("1.0.0"),
-///         default_level: Level::Warn,
-///     }
-/// }
-/// ```
+#[doc = " Declares a lint rule with the given metadata."]
+#[doc = ""]
+#[doc = " ```rust"]
+#[doc = " use ty_python_semantic::declare_lint;"]
+#[doc = " use ty_python_semantic::lint::{LintStatus, Level};"]
+#[doc = ""]
+#[doc = " declare_lint! {"]
+#[doc = "     /// ## What it does"]
+#[doc = "     /// Checks for references to names that are not defined."]
+#[doc = "     ///"]
+#[doc = "     /// ## Why is this bad?"]
+#[doc = "     /// Using an undefined variable will raise a `NameError` at runtime."]
+#[doc = "     ///"]
+#[doc = "     /// ## Example"]
+#[doc = "     ///"]
+#[doc = "     /// ```python"]
+#[doc = "     /// print(x)  # NameError: name 'x' is not defined"]
+#[doc = "     /// ```"]
+#[doc = "     pub(crate) static UNRESOLVED_REFERENCE = {"]
+#[doc = "         summary: \"detects references to names that are not defined\","]
+#[doc = "         status: LintStatus::stable(\"1.0.0\"),"]
+#[doc = "         default_level: Level::Warn,"]
+#[doc = "     }"]
+#[doc = " }"]
+#[doc = " ```"]
 #[macro_export]
 macro_rules! declare_lint {
     (
@@ -285,9 +263,9 @@ mod tests {
     use super::{Level, LintStatus};
 
     crate::declare_lint! {
-        /// First line.
-        ///
-        ///     indented
+        #[doc = " First line."]
+        #[doc = ""]
+        #[doc = "     indented"]
         static INLINE_DOCUMENTATION = {
             summary: "inline documentation",
             status: LintStatus::stable("0.0.0"),
@@ -320,10 +298,6 @@ mod tests {
     }
 }
 
-/// A unique identifier for a lint rule.
-///
-/// Implements `PartialEq`, `Eq`, and `Hash` based on the `LintMetadata` pointer
-/// for fast comparison and lookup.
 #[derive(Debug, Clone, Copy, get_size2::GetSize)]
 pub struct LintId {
     definition: &'static LintMetadata,
@@ -359,10 +333,8 @@ impl std::ops::Deref for LintId {
 
 #[derive(Default, Debug)]
 pub struct LintRegistryBuilder {
-    /// Registered lints that haven't been removed.
     lints: Vec<LintId>,
 
-    /// Lints indexed by name, including aliases and removed rules.
     by_name: FxHashMap<&'static str, LintEntry>,
 }
 
@@ -420,7 +392,6 @@ pub struct LintRegistry {
 }
 
 impl LintRegistry {
-    /// Looks up a lint by its name.
     pub fn get(&self, code: &str) -> Result<LintId, GetLintError> {
         match self.by_name.get(code) {
             Some(entry) => {
@@ -453,17 +424,14 @@ impl LintRegistry {
         }
     }
 
-    /// Returns all registered, non-removed lints.
     pub fn lints(&self) -> &[LintId] {
         &self.lints
     }
 
-    /// Returns whether `name` is a registered alias for a lint.
     pub fn is_alias(&self, name: &str) -> bool {
         self.alias_target(name).is_some()
     }
 
-    /// Returns the target of a registered alias.
     pub fn alias_target(&self, name: &str) -> Option<LintId> {
         match self.by_name.get(name)? {
             LintEntry::Alias(lint) => Some(*lint),
@@ -471,9 +439,6 @@ impl LintRegistry {
         }
     }
 
-    /// Returns an iterator over all known aliases and to their target lints.
-    ///
-    /// This iterator includes aliases that point to removed lints.
     pub fn aliases(&self) -> impl Iterator<Item = (LintName, LintId)> + '_ {
         self.by_name.iter().filter_map(|(key, value)| {
             if let LintEntry::Alias(alias) = value {
@@ -484,7 +449,6 @@ impl LintRegistry {
         })
     }
 
-    /// Iterates over all removed lints.
     pub fn removed(&self) -> impl Iterator<Item = LintId> + '_ {
         self.by_name.values().filter_map(|value| {
             if let LintEntry::Removed(metadata) = value {
@@ -495,7 +459,6 @@ impl LintRegistry {
         })
     }
 
-    /// Returns the metadata used to render all registered, non-removed lints.
     pub fn rule_metadata(&self) -> FxHashMap<LintName, RuleMetadata> {
         self.lints()
             .iter()
@@ -520,20 +483,16 @@ impl LintRegistry {
 
 #[derive(Debug, Clone, PartialEq, Eq, get_size2::GetSize)]
 pub enum GetLintError {
-    /// The name maps to this removed lint.
     Removed {
         code: LintName,
         reason: &'static str,
     },
 
-    /// No lint with the given name is known.
     Unknown {
         code: String,
         suggestion: Option<String>,
     },
 
-    /// The name uses the full qualified diagnostic id `lint:<rule>` instead of just `rule`.
-    /// The String is the name without the `lint:` category prefix.
     PrefixedWithCategory {
         prefixed: String,
         suggestion: String,
@@ -571,9 +530,7 @@ impl std::fmt::Display for GetLintError {
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum LintEntry {
-    /// An existing lint rule. Can be in preview, stable or deprecated.
     Lint(LintId),
-    /// A lint rule that has been removed.
     Removed(LintId),
     Alias(LintId),
 }
@@ -600,21 +557,14 @@ impl From<&'static LintMetadata> for LintEntry {
 
 #[derive(Clone, Default, PartialEq, Eq, get_size2::GetSize)]
 pub struct RuleSelection {
-    /// Map with the severity for each enabled lint rule.
-    ///
-    /// If a rule isn't present in this map, then it should be considered disabled.
     lints: FxHashMap<LintId, (Severity, LintSource)>,
 }
 
 impl RuleSelection {
-    /// Creates a new rule selection from all known lints in the registry that are enabled
-    /// according to their default severity.
     pub fn from_registry(registry: &LintRegistry) -> Self {
         Self::from_registry_with_default(registry, None)
     }
 
-    /// Creates a new rule selection from all known lints in the registry, including lints that are default by default.
-    /// Lints that are disabled by default use the `default_severity`.
     pub fn all(registry: &LintRegistry, default_severity: Severity) -> Self {
         Self::from_registry_with_default(registry, Some(default_severity))
     }
@@ -637,19 +587,16 @@ impl RuleSelection {
         RuleSelection { lints }
     }
 
-    /// Returns an iterator over all enabled lints.
     pub fn enabled(&self) -> impl Iterator<Item = LintId> + '_ {
         self.lints.keys().copied()
     }
 
-    /// Returns an iterator over all enabled lints and their severity.
     pub fn iter(&self) -> impl ExactSizeIterator<Item = (LintId, Severity)> + '_ {
         self.lints
             .iter()
             .map(|(&lint, &(severity, _))| (lint, severity))
     }
 
-    /// Returns the configured severity for the lint with the given id or `None` if the lint is disabled.
     pub(crate) fn severity(&self, lint: LintId) -> Option<Severity> {
         self.lints.get(&lint).map(|(severity, _)| *severity)
     }
@@ -658,19 +605,14 @@ impl RuleSelection {
         self.lints.get(&lint).copied()
     }
 
-    /// Returns `true` if the `lint` is enabled.
     pub(crate) fn is_enabled(&self, lint: LintId) -> bool {
         self.severity(lint).is_some()
     }
 
-    /// Enables `lint` and configures with the given `severity`.
-    ///
-    /// Overrides any previous configuration for the lint.
     pub fn enable(&mut self, lint: LintId, severity: Severity, source: LintSource) {
         self.lints.insert(lint, (severity, source));
     }
 
-    /// Disables `lint` if it was previously enabled.
     pub fn disable(&mut self, lint: LintId) {
         self.lints.remove(&lint);
     }
@@ -705,22 +647,16 @@ impl fmt::Debug for RuleSelection {
 
 #[derive(Default, Copy, Clone, Debug, PartialEq, Eq, get_size2::GetSize)]
 pub enum LintSource {
-    /// The user didn't enable the rule explicitly, instead it's enabled by default.
     #[default]
     Default,
 
-    /// The rule was enabled by using a CLI argument
     Cli,
 
-    /// The rule was enabled in a configuration file.
     File,
 
-    /// The rule was enabled in a standalone script's inline metadata.
     ScriptMetadata,
 
-    /// The rule was enabled from the configuration in the editor.
     Editor,
 
-    /// The rule was enabled by uv metadata.
     UvMetadata,
 }

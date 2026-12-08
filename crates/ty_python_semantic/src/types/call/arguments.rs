@@ -19,65 +19,31 @@ use crate::types::typed_dict::{
 };
 use crate::types::{Parameter, Parameters, Type, TypeContext, UnionType, expand_type};
 
-/// Maximum total number of expanded argument type combinations across all arguments
-/// in [`CallArgumentExpansions::iter`].
-///
-/// See: [pyright's `maxTotalOverloadArgTypeExpansionCount`][pyright]
-///
-/// [pyright]: https://github.com/microsoft/pyright/blob/5a325e4874e775436671eed65ad696787a1ef74b/packages/pyright-internal/src/analyzer/typeEvaluator.ts#L566
 const MAX_TOTAL_EXPANSION: usize = 256;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Argument<'a> {
-    /// The synthetic `self` or `cls` argument, which doesn't appear explicitly at the call site.
     Synthetic,
-    /// A positional argument.
     Positional,
-    /// A starred positional argument (e.g. `*args`) containing the specified number of elements.
     Variadic,
-    /// A keyword argument (e.g. `a=1`).
     Keyword(&'a str),
-    /// The double-starred keywords argument (e.g. `**kwargs`).
     Keywords,
 }
 
-/// Arguments for a single call, in source order, along with inferred types for each argument.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct CallArguments<'a, 'db> {
     items: Vec<CallArgument<'a, 'db>>,
 }
 
-/// An argument to a call and its inferred types, when available.
-///
-/// Each variant represents one argument, even when `*args` or `**kwargs` supplies values for
-/// multiple parameters. For unpacked arguments, the stored types describe the expression before
-/// unpacking; the types of its values are derived when matching the call.
-///
-/// For example:
-///
-/// ```py
-/// def pair(x: int, y: str) -> None: ...
-///
-/// pair(*(1, "two"))
-/// ```
-///
-/// This call has one [`CallArgument::Variadic`] with source type
-/// `tuple[Literal[1], Literal["two"]]`. Matching supplies `Literal[1]` to `x` and
-/// `Literal["two"]` to `y`. Both parameter matches refer to the same source argument index.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum CallArgument<'a, 'db> {
-    /// A receiver passed as `self` or `cls` without an explicit argument at the call site.
     Synthetic(CallArgumentTypes<'db>),
-    /// A positional argument, such as `value` in `f(value)`.
     Positional(CallArgumentTypes<'db>),
-    /// A named keyword argument, such as `name=value` in `f(name=value)`.
     Keyword {
         name: &'a str,
         types: CallArgumentTypes<'db>,
     },
-    /// A starred positional argument, such as `*args` in `f(*args)`.
     Variadic(VariadicArgument<'db>),
-    /// A double-starred keyword argument, such as `**kwargs` in `f(**kwargs)`.
     Keywords(KeywordArgument<'db>),
 }
 
@@ -103,7 +69,6 @@ impl<'a, 'db> CallArgument<'a, 'db> {
         }
     }
 
-    /// The inferred type of the source expression, before unpacking its elements.
     pub(crate) fn source_types(&self) -> &CallArgumentTypes<'db> {
         match self {
             Self::Synthetic(types) | Self::Positional(types) | Self::Keyword { types, .. } => types,
@@ -128,8 +93,6 @@ impl<'a, 'db> CallArgument<'a, 'db> {
         self.source_types().get_default()
     }
 
-    /// The type supplied to a matched parameter. Splats supply their matched element type,
-    /// while ordinary arguments may be inferred using the parameter's type as context.
     pub(crate) fn matched_type(
         &self,
         declared: impl Into<Option<Type<'db>>>,
@@ -141,16 +104,10 @@ impl<'a, 'db> CallArgument<'a, 'db> {
         })
     }
 
-    /// A splatted argument supplies the type of its matched element. For an ordinary argument,
-    /// if inference with one or more expected types gave the same result each time, use that
-    /// result. Otherwise, use the type inferred without an expected type, if available.
     pub(super) fn default_matched_type(&self, matched: Option<Type<'db>>) -> Option<Type<'db>> {
         matched.or_else(|| self.ordinary_types()?.get_default())
     }
 
-    /// Returns the inferred types of a positional argument, a named keyword argument, or a
-    /// synthetic receiver. Returns `None` for `*args` and `**kwargs` because their stored types
-    /// describe the whole iterable or mapping. Matching supplies the type of each unpacked value.
     fn ordinary_types(&self) -> Option<&CallArgumentTypes<'db>> {
         match self {
             Self::Synthetic(types) | Self::Positional(types) | Self::Keyword { types, .. } => {
@@ -182,7 +139,6 @@ impl<'a, 'db> CallArgument<'a, 'db> {
     }
 }
 
-/// A starred argument, whose source type and unpacked positional values serve different purposes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum VariadicArgument<'db> {
     Type(CallArgumentTypes<'db>),
@@ -192,7 +148,6 @@ pub(crate) enum VariadicArgument<'db> {
     },
 }
 
-/// Positional information used when matching a starred argument to a signature.
 pub(crate) struct VariadicArgumentMatch<'db> {
     pub(crate) types: Vec<Type<'db>>,
     pub(crate) length: TupleLength,
@@ -337,7 +292,6 @@ impl<'db> VariadicArgument<'db> {
     }
 }
 
-/// A double-starred argument, with operations shared by all consumers of its keyword values.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum KeywordArgument<'db> {
     Type(CallArgumentTypes<'db>),
@@ -347,7 +301,6 @@ pub(crate) enum KeywordArgument<'db> {
     },
 }
 
-/// Known keyword values and possible undeclared keys.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct UnpackedKeywords<'db> {
     pub(crate) keys: Box<[(Name, UnpackedTypedDictKey<'db>)]>,
@@ -365,7 +318,6 @@ impl<'db> KeywordArgument<'db> {
         self.source_types().get_default()
     }
 
-    /// Whether all keyword values were captured at the call site, rather than described by a type.
     pub(crate) fn is_complete(&self) -> bool {
         matches!(self, Self::Known { keywords, .. }
             if matches!(keywords.openness, TypedDictOpenness::Closed)
@@ -446,10 +398,6 @@ impl<'db> KeywordArgument<'db> {
     }
 }
 
-/// Inferred types for a given argument.
-///
-/// Note that a single argument may produce multiple distinct inferred types when inferred
-/// with type context across multiple bindings.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct CallArgumentTypes<'db> {
     fallback_type: Option<Type<'db>>,
@@ -464,7 +412,6 @@ impl<'db> CallArgumentTypes<'db> {
         }
     }
 
-    /// Returns the most appropriate type of this argument when there is no specific declared type.
     pub(crate) fn get_default(&self) -> Option<Type<'db>> {
         if let Ok(exact_ty) = self
             .types
@@ -478,10 +425,6 @@ impl<'db> CallArgumentTypes<'db> {
         self.fallback_type
     }
 
-    /// Returns the type of this argument when inferred against the provided declared type.
-    ///
-    /// An unannotated parameter supplies no expected type. Use the result inferred without
-    /// context for that overload, even if another overload provided an expected type.
     fn try_get_for_declared_type(&self, declared: Option<Type<'db>>) -> Option<Type<'db>> {
         match declared {
             Some(ty) => self.types.get(&ty).copied(),
@@ -490,14 +433,11 @@ impl<'db> CallArgumentTypes<'db> {
         .or_else(|| self.get_default())
     }
 
-    /// Returns the argument type inferred for this parameter, falling back to
-    /// [`Self::get_default`] or `Unknown` if that inference is unavailable.
     pub(super) fn get_for_parameter(&self, parameter: &Parameter<'db>) -> Type<'db> {
         self.try_get_for_declared_type(parameter.argument_context_type())
             .unwrap_or(Type::unknown())
     }
 
-    /// Insert the type of this argument when inferred with the provided type context.
     fn insert(&mut self, tcx: impl Into<TypeContext<'db>>, ty: Type<'db>) {
         match tcx.into().expected_type() {
             None => self.fallback_type = Some(ty),
@@ -516,9 +456,6 @@ impl<'db> CallArgumentTypes<'db> {
 }
 
 impl<'a, 'db> CallArguments<'a, 'db> {
-    /// Create `CallArguments` from AST arguments. We will use the provided callback to obtain the
-    /// type of each splatted argument, so that we can determine its length. All other arguments
-    /// will remain uninitialized.
     pub(crate) fn from_arguments(
         arguments: &'a ast::Arguments,
         mut infer_argument_type: impl FnMut(&ast::ArgOrKeyword, &ast::Expr) -> Type<'db>,
@@ -551,10 +488,6 @@ impl<'a, 'db> CallArguments<'a, 'db> {
         call_arguments
     }
 
-    /// Like [`Self::from_arguments`] but fills as much typing info in as possible.
-    ///
-    /// This currently only exists for the LSP usecase, and shouldn't be used in normal
-    /// typechecking.
     pub(crate) fn from_arguments_typed(
         arguments: &'a ast::Arguments,
         mut infer_argument_type: impl FnMut(&ast::Expr) -> Option<Type<'db>>,
@@ -585,22 +518,6 @@ impl<'a, 'db> CallArguments<'a, 'db> {
         call_arguments.with_known_unpacking(arguments, infer_argument_type)
     }
 
-    /// Retain the elements of collections constructed directly at an unpacking site.
-    ///
-    /// ```py
-    /// def pair(x: int, y: str) -> None: ...
-    ///
-    /// pair(*[1, "two"])  # VariadicArgument::Sequence
-    /// pair(**{"x": 1, "y": "two"})  # KeywordArgument::Known
-    /// ```
-    ///
-    /// The sequence records each element's type in order. The keyword collection associates each
-    /// name with its value's type, so `1` binds to `x` and `"two"` binds to `y` in both calls.
-    /// Aliases retain ordinary type-based unpacking, since their contents may have changed.
-    ///
-    /// Ordinary tuple types already describe their elements. List and dictionary types do not
-    /// retain the contents needed for call binding, even when those contents are known here.
-    /// The callback reads types inferred while checking the enclosing collection expression.
     pub(crate) fn with_known_unpacking(
         mut self,
         arguments: &ast::Arguments,
@@ -679,12 +596,10 @@ impl<'a, 'db> CallArguments<'a, 'db> {
         self
     }
 
-    /// Create a [`CallArguments`] with no arguments.
     pub(crate) fn none() -> Self {
         Self::default()
     }
 
-    /// Create a [`CallArguments`] from an iterator over non-variadic positional argument types.
     pub(crate) fn positional(positional_tys: impl IntoIterator<Item = Type<'db>>) -> Self {
         positional_tys
             .into_iter()
@@ -709,7 +624,6 @@ impl<'a, 'db> CallArguments<'a, 'db> {
         self.items.get(index)
     }
 
-    /// The inferred source expression types, before any argument unpacking.
     pub(crate) fn source_types(&self, index: usize) -> Option<&CallArgumentTypes<'db>> {
         self.items.get(index).map(CallArgument::source_types)
     }
@@ -735,16 +649,12 @@ impl<'a, 'db> CallArguments<'a, 'db> {
             .source_types_mut() = CallArgumentTypes::default();
     }
 
-    /// Returns `true` if the inferred types are equal for the given set of argument indices.
     pub(crate) fn inferred_types_equal_at(&self, other: &Self, argument_indices: &[usize]) -> bool {
         argument_indices
             .iter()
             .all(|&index| self.items.get(index) == other.items.get(index))
     }
 
-    /// Prepend an optional extra synthetic argument (for a `self` or `cls` parameter) to the front
-    /// of this argument list. (If `bound_self` is none, we return the argument list
-    /// unmodified.)
     pub(crate) fn with_self(&self, bound_self: Option<Type<'db>>) -> Cow<'_, Self> {
         if bound_self.is_some() {
             let mut items = Vec::with_capacity(self.items.len() + 1);
@@ -760,23 +670,12 @@ impl<'a, 'db> CallArguments<'a, 'db> {
         self.items.iter()
     }
 
-    /// Create a new [`CallArguments`] starting from the specified index.
     fn start_from(&self, index: usize) -> Self {
         Self {
             items: self.items[index..].to_vec(),
         }
     }
 
-    /// Select the arguments forwarded to a `ParamSpec` sub-call.
-    ///
-    /// The resulting argument list preserves the order of `indices`. Unlike [`Self::start_from`],
-    /// this can project a non-contiguous subset of the original call arguments. Known keyword
-    /// arguments retain only keys that were not consumed by the wrapper's prefix:
-    ///
-    /// ```py
-    /// def wrapper[**P, R](func: Callable[P, R], **kwargs: P.kwargs) -> R: ...
-    /// wrapper(TagSet=[...], func=f)  # select `TagSet=[...]`, but not the later `func=f`
-    /// ```
     pub(crate) fn select_for_paramspec(
         &self,
         indices: &[usize],
@@ -808,8 +707,6 @@ impl<'a, 'db> CallArguments<'a, 'db> {
         }
     }
 
-    /// Returns the `functools.partial(...)` bound-argument slice and whether it is concrete enough
-    /// to synthesize a precise partial signature.
     pub(crate) fn functools_partial_bound_arguments(
         &self,
         db: &'db dyn Db,
@@ -838,7 +735,6 @@ impl<'a, 'db> CallArguments<'a, 'db> {
         Some((bound_call_arguments, can_synthesize_signature))
     }
 
-    /// Prepares lazy argument type expansions for overload resolution.
     pub(super) fn expansions<'s>(
         &'s self,
         db: &'db dyn Db,
@@ -914,7 +810,6 @@ impl<'a, 'db> CallArguments<'a, 'db> {
 
 type ArgumentExpansion<'a, 'db> = Option<Vec<CallArgument<'a, 'db>>>;
 
-/// Shares each argument's type expansion between overload checks and argument list expansion.
 pub(super) struct CallArgumentExpansions<'s, 'a, 'db> {
     arguments: &'s CallArguments<'a, 'db>,
     db: &'db dyn Db,
@@ -923,7 +818,6 @@ pub(super) struct CallArgumentExpansions<'s, 'a, 'db> {
 }
 
 impl<'a, 'db> CallArgumentExpansions<'_, 'a, 'db> {
-    /// Returns the expanded alternatives of an argument, computing them at most once.
     pub(super) fn argument_alternatives(&self, index: usize) -> Option<&[CallArgument<'a, 'db>]> {
         let argument = self.arguments.get(index)?;
         let types = self.types.get_or_init(|| {
@@ -936,7 +830,6 @@ impl<'a, 'db> CallArgumentExpansions<'_, 'a, 'db> {
             .as_deref()
     }
 
-    /// Whether a starred positional argument can expand into alternative types.
     pub(super) fn has_expandable_variadic(&self) -> bool {
         self.arguments.iter().enumerate().any(|(index, argument)| {
             matches!(argument, CallArgument::Variadic(_))
@@ -944,20 +837,12 @@ impl<'a, 'db> CallArgumentExpansions<'_, 'a, 'db> {
         })
     }
 
-    /// Iterates over argument lists with successively more argument types expanded.
-    ///
-    /// See [argument type expansion](https://typing.python.org/en/latest/spec/overload.html#argument-type-expansion).
     pub(super) fn iter(&self) -> impl Iterator<Item = Expansion<'a, 'db>> + '_ {
-        /// Represents the state of the expansion process.
         enum State<'a, 'db> {
             LimitReached(usize),
             Expanding(ExpandingState<'a, 'db>),
         }
 
-        /// Represents the expanding state with either the initial types or the expanded types.
-        ///
-        /// This is useful to avoid cloning the initial types vector if none of the types can be
-        /// expanded.
         enum ExpandingState<'a, 'db> {
             Initial,
             Expanded(Vec<CallArguments<'a, 'db>>),
@@ -1037,17 +922,9 @@ impl<'a, 'db> CallArgumentExpansions<'_, 'a, 'db> {
     }
 }
 
-/// Represents a single element of the expansion process for argument types for [`CallArgumentExpansions::iter`].
 pub(super) enum Expansion<'a, 'db> {
-    /// Indicates that the expansion process has reached the maximum number of argument lists
-    /// that can be generated in a single step.
-    ///
-    /// The contained `usize` is the index of the argument type which would have been expanded
-    /// next, if not for the limit.
     LimitReached(usize),
 
-    /// Contains the expanded argument lists, where each list contains the same arguments, but with
-    /// one or more of the argument types expanded.
     Expanded(Vec<CallArguments<'a, 'db>>),
 }
 

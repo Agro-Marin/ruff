@@ -10,36 +10,36 @@ use crate::preview::is_custom_exception_checking_enabled;
 use crate::{Edit, Fix, FixAvailability, Violation};
 use ruff_python_ast::PythonVersion;
 
-/// ## What it does
-/// Checks for an exception that is not raised.
-///
-/// ## Why is this bad?
-/// It's unnecessary to create an exception without raising it. For example,
-/// `ValueError("...")` on its own will have no effect (unlike
-/// `raise ValueError("...")`) and is likely a mistake.
-///
-/// ## Known problems
-/// This rule only detects built-in exceptions, like `ValueError`, and does
-/// not catch user-defined exceptions.
-///
-/// In [preview], this rule will also detect user-defined exceptions, but only
-/// the ones defined in the file being checked.
-///
-/// ## Example
-/// ```python
-/// ValueError("...")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// raise ValueError("...")
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe, as converting a useless exception
-/// statement to a `raise` statement will change the program's behavior.
-///
-/// [preview]: https://docs.astral.sh/ruff/preview/
+#[doc = r#"## What it does
+Checks for an exception that is not raised.
+
+## Why is this bad?
+It's unnecessary to create an exception without raising it. For example,
+`ValueError("...")` on its own will have no effect (unlike
+`raise ValueError("...")`) and is likely a mistake.
+
+## Known problems
+This rule only detects built-in exceptions, like `ValueError`, and does
+not catch user-defined exceptions.
+
+In [preview], this rule will also detect user-defined exceptions, but only
+the ones defined in the file being checked.
+
+## Example
+```python
+ValueError("...")
+```
+
+Use instead:
+```python
+raise ValueError("...")
+```
+
+## Fix safety
+This rule's fix is marked as unsafe, as converting a useless exception
+statement to a `raise` statement will change the program's behavior.
+
+[preview]: https://docs.astral.sh/ruff/preview/"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.5.0", category = Category::Correctness)]
 pub(crate) struct UselessExceptionStatement;
@@ -57,7 +57,6 @@ impl Violation for UselessExceptionStatement {
     }
 }
 
-/// PLW0133
 pub(crate) fn useless_exception_statement(checker: &Checker, expr: &ast::StmtExpr) {
     let Expr::Call(ast::ExprCall { func, .. }) = expr.value.as_ref() else {
         return;
@@ -75,7 +74,6 @@ pub(crate) fn useless_exception_statement(checker: &Checker, expr: &ast::StmtExp
     }
 }
 
-/// Returns `true` if the given expression is a builtin exception.
 fn is_builtin_exception(
     expr: &Expr,
     semantic: &SemanticModel,
@@ -89,7 +87,6 @@ fn is_builtin_exception(
         })
 }
 
-/// Returns `true` if the given expression is a custom exception.
 fn is_custom_exception(
     expr: &Expr,
     semantic: &SemanticModel,

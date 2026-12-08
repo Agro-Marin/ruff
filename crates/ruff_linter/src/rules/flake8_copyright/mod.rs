@@ -1,4 +1,4 @@
-//! Rules from [flake8-copyright](https://pypi.org/project/flake8-copyright/).
+#![doc = " Rules from [flake8-copyright](https://pypi.org/project/flake8-copyright/)."]
 pub(crate) mod rules;
 
 pub mod settings;

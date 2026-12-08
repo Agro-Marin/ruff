@@ -29,19 +29,14 @@ use crate::scope::{Scope, ScopeId, ScopeKind, Scopes};
 
 pub mod all;
 
-/// The result of looking up a symbol in a [`SemanticModel`].
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum Symbol {
-    /// The symbol resolves to a concrete binding.
     Binding(BindingId),
-    /// The symbol resolves to a builtin that has not been materialized yet.
     Builtin,
-    /// The symbol does not resolve to any binding.
     Unbound,
 }
 
 impl Symbol {
-    /// Returns the [`BindingId`] if this symbol resolves to a concrete binding.
     pub const fn binding_id(self) -> Option<BindingId> {
         match self {
             Self::Binding(binding_id) => Some(binding_id),
@@ -49,13 +44,11 @@ impl Symbol {
         }
     }
 
-    /// Returns `true` if this symbol resolves to any binding, including a builtin.
     pub const fn is_bound(self) -> bool {
         !matches!(self, Self::Unbound)
     }
 }
 
-/// A semantic model for a Python module, to enable querying the module's semantic information.
 pub struct SemanticModel<'a> {
     typing_modules: &'a [String],
     custom_builtins: &'a [String],
@@ -63,144 +56,95 @@ pub struct SemanticModel<'a> {
     source_type: PySourceType,
     module: Module<'a>,
 
-    /// Stack of all AST nodes in the program.
     nodes: Nodes<'a>,
 
-    /// The ID of the current AST node.
     node_id: Option<NodeId>,
 
-    /// Stack of all branches in the program.
     branches: Branches,
 
-    /// The ID of the current branch.
     branch_id: Option<BranchId>,
 
-    /// Stack of all scopes, along with the identifier of the current scope.
     pub scopes: Scopes<'a>,
     pub scope_id: ScopeId,
 
-    /// Stack of all definitions created in any scope, at any point in execution.
     pub definitions: Definitions<'a>,
 
-    /// The ID of the current definition.
     pub definition_id: DefinitionId,
 
-    /// A stack of all bindings created in any scope, at any point in execution.
     pub bindings: Bindings<'a>,
 
-    /// Stack of all references created in any scope, at any point in execution.
     resolved_references: ResolvedReferences,
 
-    /// Stack of all unresolved references created in any scope, at any point in execution.
     unresolved_references: UnresolvedReferences,
 
-    /// Arena of global bindings.
     globals: GlobalsArena<'a>,
 
-    /// Map from binding ID to binding ID that it shadows (in another scope).
-    ///
-    /// For example, given:
-    /// ```python
-    /// import x
-    ///
-    /// def f():
-    ///     x = 1
-    /// ```
-    ///
-    /// In this case, the binding created by `x = 1` shadows the binding created by `import x`,
-    /// despite the fact that they're in different scopes.
+    #[doc = " Map from binding ID to binding ID that it shadows (in another scope)."]
+    #[doc = ""]
+    #[doc = " For example, given:"]
+    #[doc = " ```python"]
+    #[doc = " import x"]
+    #[doc = ""]
+    #[doc = " def f():"]
+    #[doc = "     x = 1"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " In this case, the binding created by `x = 1` shadows the binding created by `import x`,"]
+    #[doc = " despite the fact that they're in different scopes."]
     pub shadowed_bindings: FxHashMap<BindingId, BindingId>,
 
-    /// Map from binding index to indexes of bindings that annotate it (in the same scope).
-    ///
-    /// For example, given:
-    /// ```python
-    /// x = 1
-    /// x: int
-    /// ```
-    ///
-    /// In this case, the binding created by `x = 1` is annotated by the binding created by
-    /// `x: int`. We don't consider the latter binding to _shadow_ the former, because it doesn't
-    /// change the value of the binding, and so we don't store in on the scope. But we _do_ want to
-    /// track the annotation in some form, since it's a reference to `x`.
-    ///
-    /// Note that, given:
-    /// ```python
-    /// x: int
-    /// ```
-    ///
-    /// In this case, we _do_ store the binding created by `x: int` directly on the scope, and not
-    /// as a delayed annotation. Annotations are thus treated as bindings only when they are the
-    /// first binding in a scope; any annotations that follow are treated as "delayed" annotations.
     delayed_annotations: FxHashMap<BindingId, Vec<BindingId>>,
 
-    /// Map from binding ID to the IDs of all scopes in which it is declared a `global` or
-    /// `nonlocal`.
-    ///
-    /// For example, given:
-    /// ```python
-    /// x = 1
-    ///
-    /// def f():
-    ///    global x
-    /// ```
-    ///
-    /// In this case, the binding created by `x = 1` is rebound within the scope created by `f`
-    /// by way of the `global x` statement.
     rebinding_scopes: FxHashMap<BindingId, Vec<ScopeId>>,
 
-    /// Flags for the semantic model.
     pub flags: SemanticModelFlags,
 
-    /// Modules that have been seen by the semantic model.
     pub seen: Modules,
 
-    /// Module names and their laziness inferred from module-level `__lazy_modules__` assignments.
-    ///
-    /// A declaration affects subsequent imports, without changing earlier imports:
-    ///
-    /// ```python
-    /// import json  # Eager.
-    /// __lazy_modules__ = ["json", "pathlib"]
-    /// import pathlib  # Lazy.
-    /// ```
-    ///
-    /// Conditional assignments are merged with the current state:
-    ///
-    /// ```python
-    /// __lazy_modules__ = ["json"]
-    /// if condition:
-    ///     __lazy_modules__ = ["json", "pathlib"]
-    /// else:
-    ///     __lazy_modules__ = ["json"]
-    /// ```
-    ///
-    /// Here, `json` remains definitely lazy, but `pathlib`'s laziness is unknown.
-    ///
-    /// Without an earlier declaration, both modules remain unknown because we merge with the
-    /// default eager state, rather than exhaustively tracking each branch to guarantee an
-    /// assignment occurs.
+    #[doc = " Module names and their laziness inferred from module-level `__lazy_modules__` assignments."]
+    #[doc = ""]
+    #[doc = " A declaration affects subsequent imports, without changing earlier imports:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " import json  # Eager."]
+    #[doc = " __lazy_modules__ = [\"json\", \"pathlib\"]"]
+    #[doc = " import pathlib  # Lazy."]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Conditional assignments are merged with the current state:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " __lazy_modules__ = [\"json\"]"]
+    #[doc = " if condition:"]
+    #[doc = "     __lazy_modules__ = [\"json\", \"pathlib\"]"]
+    #[doc = " else:"]
+    #[doc = "     __lazy_modules__ = [\"json\"]"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Here, `json` remains definitely lazy, but `pathlib`'s laziness is unknown."]
+    #[doc = ""]
+    #[doc = " Without an earlier declaration, both modules remain unknown because we merge with the"]
+    #[doc = " default eager state, rather than exhaustively tracking each branch to guarantee an"]
+    #[doc = " assignment occurs."]
     pub lazy_modules: Option<LazyModules<'a>>,
 
-    /// Exceptions that are handled by the current `try` block.
-    ///
-    /// For example, if we're visiting the `x = 1` assignment below,
-    /// `AttributeError` is considered to be a "handled exception",
-    /// but `TypeError` is not:
-    ///
-    /// ```py
-    /// try:
-    ///     try:
-    ///         foo()
-    ///     except TypeError:
-    ///         pass
-    /// except AttributeError:
-    ///     pass
-    /// ```
+    #[doc = " Exceptions that are handled by the current `try` block."]
+    #[doc = ""]
+    #[doc = " For example, if we're visiting the `x = 1` assignment below,"]
+    #[doc = " `AttributeError` is considered to be a \"handled exception\","]
+    #[doc = " but `TypeError` is not:"]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " try:"]
+    #[doc = "     try:"]
+    #[doc = "         foo()"]
+    #[doc = "     except TypeError:"]
+    #[doc = "         pass"]
+    #[doc = " except AttributeError:"]
+    #[doc = "     pass"]
+    #[doc = " ```"]
     pub handled_exceptions: Vec<Exceptions>,
 
-    /// Map from [`ast::ExprName`] node (represented as a [`NameId`]) to the [`Binding`] to which
-    /// it resolved (represented as a [`BindingId`]).
     resolved_names: FxHashMap<NameId, BindingId>,
 }
 
@@ -252,19 +196,16 @@ impl<'a> SemanticModel<'a> {
         semantic
     }
 
-    /// Return the [`Binding`] for the given [`BindingId`].
     #[inline]
     pub fn binding(&self, id: BindingId) -> &Binding<'a> {
         &self.bindings[id]
     }
 
-    /// Resolve the [`ResolvedReference`] for the given [`ResolvedReferenceId`].
     #[inline]
     pub fn reference(&self, id: ResolvedReferenceId) -> &ResolvedReference {
         &self.resolved_references[id]
     }
 
-    /// Return `true` if the `Expr` is a reference to `typing.${target}`.
     pub fn match_typing_expr(&self, expr: &Expr, target: &str) -> bool {
         self.seen_typing()
             && self.may_resolve_to_member(expr, target)
@@ -275,7 +216,6 @@ impl<'a> SemanticModel<'a> {
                 })
     }
 
-    /// Return `true` if the call path is a reference to `typing.${target}`.
     pub fn match_typing_qualified_name(
         &self,
         qualified_name: &QualifiedName,
@@ -292,7 +232,6 @@ impl<'a> SemanticModel<'a> {
                     .any(|configured| configured.split('.').eq(module.iter().copied())))
     }
 
-    /// Return an iterator over the set of `typing` modules allowed in the semantic model.
     pub fn typing_modules(&self) -> impl Iterator<Item = &'a str> {
         ["typing", "_typeshed", "typing_extensions"]
             .iter()
@@ -300,17 +239,12 @@ impl<'a> SemanticModel<'a> {
             .chain(self.typing_modules.iter().map(String::as_str))
     }
 
-    /// Returns `true` if `name` is provided by the configured Python runtime.
-    ///
-    /// This includes version- and source-type-specific builtins, magic globals, and custom
-    /// builtins. It does not account for bindings that shadow the name in a scope.
     fn is_builtin_name(&self, name: &str) -> bool {
         is_python_builtin(name, self.target_version.minor, self.source_type.is_ipynb())
             || python_magic_globals(self.target_version.minor).any(|builtin| builtin == name)
             || self.custom_builtins.iter().any(|builtin| builtin == name)
     }
 
-    /// Creates and returns a concrete binding for an unmaterialized builtin.
     fn materialize_builtin_binding(&mut self, name: &'a str) -> Option<BindingId> {
         if let Some(binding_id) = self.global_scope().get(name) {
             return self.bindings[binding_id]
@@ -328,7 +262,6 @@ impl<'a> SemanticModel<'a> {
         Some(binding_id)
     }
 
-    /// Create a new [`Binding`] for a builtin.
     fn push_builtin(&mut self) -> BindingId {
         self.bindings.push(Binding {
             range: TextRange::default(),
@@ -342,7 +275,6 @@ impl<'a> SemanticModel<'a> {
         })
     }
 
-    /// Create a new [`Binding`] for the given `name` and `range`.
     pub fn push_binding(
         &mut self,
         name: &'a str,
@@ -364,27 +296,14 @@ impl<'a> SemanticModel<'a> {
         })
     }
 
-    /// Return the [`BindingId`] that the given [`BindingId`] shadows, if any.
-    ///
-    /// Note that this will only return bindings that are shadowed by a binding in a parent scope.
     pub fn shadowed_binding(&self, binding_id: BindingId) -> Option<BindingId> {
         self.shadowed_bindings.get(&binding_id).copied()
     }
 
-    /// Return `true` if `member` is bound as a builtin *in the scope we are currently visiting*.
-    ///
-    /// Note that a "builtin binding" does *not* include explicit lookups via the `builtins`
-    /// module, e.g. `import builtins; builtins.open`. It *only* includes the bindings
-    /// that are pre-populated in Python's global scope before any imports have taken place.
     pub fn has_builtin_binding(&self, member: &str) -> bool {
         self.has_builtin_binding_in_scope(member, self.scope_id)
     }
 
-    /// Return `true` if `member` is bound as a builtin *in a given scope*.
-    ///
-    /// Note that a "builtin binding" does *not* include explicit lookups via the `builtins`
-    /// module, e.g. `import builtins; builtins.open`. It *only* includes the bindings
-    /// that are pre-populated in Python's global scope before any imports have taken place.
     pub fn has_builtin_binding_in_scope(&self, member: &str, scope: ScopeId) -> bool {
         match self.lookup_symbol_in_scope(member, scope, false) {
             Symbol::Binding(binding_id) => self.bindings[binding_id].kind.is_builtin(),
@@ -393,12 +312,6 @@ impl<'a> SemanticModel<'a> {
         }
     }
 
-    /// If `expr` is a reference to a builtins symbol,
-    /// return the name of that symbol. Else, return `None`.
-    ///
-    /// This method returns `true` both for "builtin bindings"
-    /// (present even without any imports, e.g. `open()`), and for explicit lookups
-    /// via the `builtins` module (e.g. `import builtins; builtins.open()`).
     pub fn resolve_builtin_symbol<'expr>(&'a self, expr: &'expr Expr) -> Option<&'a str>
     where
         'expr: 'a,
@@ -419,9 +332,6 @@ impl<'a> SemanticModel<'a> {
         }
     }
 
-    /// Return `true` if `expr` is a reference to `builtins.$target`,
-    /// i.e. either `object` (where `object` is not overridden in the global scope),
-    /// or `builtins.object` (where `builtins` is imported as a module at the top level)
     pub fn match_builtin_expr(&self, expr: &Expr, symbol: &str) -> bool {
         debug_assert!(!symbol.contains('.'));
         if !self.seen_module(Modules::BUILTINS) {
@@ -437,14 +347,10 @@ impl<'a> SemanticModel<'a> {
         matches!(qualified_name.segments(), ["" | "builtins", name] if *name == symbol)
     }
 
-    /// Return `true` if `member` is an "available" symbol, i.e., a symbol that has not been bound
-    /// in the current scope currently being visited, or in any containing scope.
     pub fn is_available(&self, member: &str) -> bool {
         self.is_available_in_scope(member, self.scope_id)
     }
 
-    /// Return `true` if `member` is an "available" symbol in a given scope, i.e.,
-    /// a symbol that has not been bound in that current scope, or in any containing scope.
     pub fn is_available_in_scope(&self, member: &str, scope_id: ScopeId) -> bool {
         match self.lookup_symbol_in_scope(member, scope_id, false) {
             Symbol::Binding(binding_id) => self.bindings[binding_id].kind.is_builtin(),
@@ -452,7 +358,6 @@ impl<'a> SemanticModel<'a> {
         }
     }
 
-    /// Resolve a `del` reference to `symbol` at `range`.
     pub fn resolve_del(&mut self, symbol: &'a str, range: TextRange) {
         self.materialize_builtin_binding(symbol);
 
@@ -473,7 +378,6 @@ impl<'a> SemanticModel<'a> {
         }
     }
 
-    /// Resolve a `load` reference to an [`ast::ExprName`].
     pub fn resolve_load(&mut self, name: &'a ast::ExprName) -> ReadResult {
         if self.in_forward_reference() {
             if let Some(binding_id) = self.scopes.global().get(name.id.as_str()) {
@@ -696,29 +600,19 @@ impl<'a> SemanticModel<'a> {
         }
     }
 
-    /// Lookup a symbol in the current scope without materializing lazy builtins.
     pub fn lookup_symbol(&self, symbol: &str) -> Symbol {
         self.lookup_symbol_in_scope(symbol, self.scope_id, self.in_forward_reference())
     }
 
-    /// Lookup a concrete binding in the current scope.
-    ///
-    /// If `symbol` resolves to an unmaterialized builtin, this creates its binding before
-    /// returning the [`BindingId`].
     pub fn lookup_binding(&mut self, symbol: &'a str) -> Option<BindingId> {
         self.lookup_binding_in_scope(symbol, self.scope_id, self.in_forward_reference())
     }
 
-    /// Return a binding from the global scope, materializing it first if it is a builtin.
     pub fn global_binding(&mut self, symbol: &'a str) -> Option<BindingId> {
         self.materialize_builtin_binding(symbol);
         self.global_scope().get(symbol)
     }
 
-    /// Lookup a concrete binding in a certain scope.
-    ///
-    /// If `symbol` resolves to an unmaterialized builtin, this creates its binding before
-    /// returning the [`BindingId`].
     fn lookup_binding_in_scope(
         &mut self,
         symbol: &'a str,
@@ -732,10 +626,6 @@ impl<'a> SemanticModel<'a> {
         }
     }
 
-    /// Lookup a symbol in a certain scope without materializing lazy builtins.
-    ///
-    /// This is a carbon copy of [`Self::resolve_load`], but
-    /// doesn't add any read references to the resolved symbol.
     pub fn lookup_symbol_in_scope(
         &self,
         symbol: &str,
@@ -791,31 +681,6 @@ impl<'a> SemanticModel<'a> {
         }
     }
 
-    /// Simulates a runtime load of a given [`ast::ExprName`].
-    ///
-    /// This should not be run until after all the bindings have been visited.
-    ///
-    /// The main purpose of this method and what makes this different
-    /// from methods like [`SemanticModel::lookup_symbol`] and
-    /// [`SemanticModel::resolve_name`] is that it may be used
-    /// to perform speculative name lookups.
-    ///
-    /// In most cases a load can be accurately modeled simply by calling
-    /// [`SemanticModel::resolve_name`] at the right time during semantic
-    /// analysis, however for speculative lookups this is not the case,
-    /// since we're aiming to change the semantic meaning of our load.
-    /// E.g. we want to check what would happen if we changed a forward
-    /// reference to an immediate load or vice versa.
-    ///
-    /// Use caution when utilizing this method, since it was primarily designed
-    /// to work for speculative lookups from within type definitions, which
-    /// happen to share some nice properties, where attaching each binding
-    /// to a range in the source code and ordering those bindings based on
-    /// that range is a good enough approximation of which bindings are
-    /// available at runtime for which reference.
-    ///
-    /// References from within an [`ast::Comprehension`] can produce incorrect
-    /// results when referring to a [`BindingKind::NamedExprAssignment`].
     pub fn simulate_runtime_load(
         &self,
         name: &ast::ExprName,
@@ -829,30 +694,6 @@ impl<'a> SemanticModel<'a> {
         )
     }
 
-    /// Simulates a runtime load of the given symbol.
-    ///
-    /// This should not be run until after all the bindings have been visited.
-    ///
-    /// The main purpose of this method and what makes this different from
-    /// [`SemanticModel::lookup_symbol_in_scope`] is that it may be used to
-    /// perform speculative name lookups.
-    ///
-    /// In most cases a load can be accurately modeled simply by calling
-    /// [`SemanticModel::lookup_symbol`] at the right time during semantic
-    /// analysis, however for speculative lookups this is not the case,
-    /// since we're aiming to change the semantic meaning of our load.
-    /// E.g. we want to check what would happen if we changed a forward
-    /// reference to an immediate load or vice versa.
-    ///
-    /// Use caution when utilizing this method, since it was primarily designed
-    /// to work for speculative lookups from within type definitions, which
-    /// happen to share some nice properties, where attaching each binding
-    /// to a range in the source code and ordering those bindings based on
-    /// that range is a good enough approximation of which bindings are
-    /// available at runtime for which reference.
-    ///
-    /// References from within an [`ast::Comprehension`] can produce incorrect
-    /// results when referring to a [`BindingKind::NamedExprAssignment`].
     pub fn simulate_runtime_load_at_location_in_scope(
         &self,
         symbol: &str,
@@ -937,16 +778,10 @@ impl<'a> SemanticModel<'a> {
         None
     }
 
-    /// Lookup a qualified attribute in the current scope.
-    ///
-    /// For example, given `["Class", "method"`], resolve the `BindingKind::ClassDefinition`
-    /// associated with `Class`, then the `BindingKind::FunctionDefinition` associated with
-    /// `Class.method`.
     pub fn lookup_attribute(&self, value: &Expr) -> Option<BindingId> {
         self.lookup_attribute_in_scope(value, self.scope_id)
     }
 
-    /// Lookup a qualified attribute in the certain scope.
     pub fn lookup_attribute_in_scope(&self, value: &Expr, scope_id: ScopeId) -> Option<BindingId> {
         let unqualified_name = UnqualifiedName::from_expr(value)?;
 
@@ -967,7 +802,6 @@ impl<'a> SemanticModel<'a> {
         Some(binding_id)
     }
 
-    /// Given a `BindingId`, return the `BindingId` of the submodule import that it aliases.
     fn resolve_submodule(
         &self,
         symbol: &str,
@@ -998,13 +832,10 @@ impl<'a> SemanticModel<'a> {
         Some(binding_id)
     }
 
-    /// Resolves the [`ast::ExprName`] to the [`BindingId`] of the symbol it refers to, if any.
     pub fn resolve_name(&self, name: &ast::ExprName) -> Option<BindingId> {
         self.resolved_names.get(&name.into()).copied()
     }
 
-    /// Resolves the [`ast::ExprName`] to the [`BindingId`] of the symbol it refers to, if it's the
-    /// only binding to that name in its scope.
     pub fn only_binding(&self, name: &ast::ExprName) -> Option<BindingId> {
         self.resolve_name(name).filter(|id| {
             let binding = self.binding(*id);
@@ -1013,7 +844,6 @@ impl<'a> SemanticModel<'a> {
         })
     }
 
-    /// Returns whether `expr` resolves to exactly the given qualified-name segments.
     #[inline]
     pub fn matches_qualified_name(&self, expr: &Expr, target: &[&str]) -> bool {
         let Some(&member) = target.last() else {
@@ -1026,7 +856,6 @@ impl<'a> SemanticModel<'a> {
                 .is_some_and(|qualified_name| qualified_name.segments() == target)
     }
 
-    /// Checks whether the spelling of `expr` can match the last segment of a qualified name.
     #[inline]
     fn may_resolve_to_member(&self, expr: &Expr, member: &str) -> bool {
         match expr {
@@ -1041,18 +870,6 @@ impl<'a> SemanticModel<'a> {
         }
     }
 
-    /// Resolves the [`Expr`] to a fully-qualified symbol-name, if `value` resolves to an imported
-    /// or builtin symbol.
-    ///
-    /// E.g., given:
-    ///
-    ///
-    /// ```python
-    /// from sys import version_info as python_version
-    /// print(python_version)
-    /// ```
-    ///
-    /// ...then `resolve_qualified_name(${python_version})` will resolve to `sys.version_info`.
     pub fn resolve_qualified_name<'name, 'expr: 'name>(
         &self,
         value: &'expr Expr,
@@ -1060,7 +877,6 @@ impl<'a> SemanticModel<'a> {
     where
         'a: 'name,
     {
-        /// Return the [`ast::ExprName`] at the head of the expression, if any.
         const fn match_head(value: &Expr) -> Option<&ast::ExprName> {
             match value {
                 Expr::Attribute(ast::ExprAttribute { value, .. }) => match_head(value),
@@ -1141,18 +957,6 @@ impl<'a> SemanticModel<'a> {
         }
     }
 
-    /// Given a `module` and `member`, return the fully-qualified name of the binding in the current
-    /// scope, if it exists.
-    ///
-    /// E.g., given:
-    ///
-    /// ```python
-    /// from sys import version_info as python_version
-    /// print(python_version)
-    /// ```
-    ///
-    /// ...then `resolve_qualified_import_name("sys", "version_info")` will return
-    /// `Some("python_version")`.
     pub fn resolve_qualified_import_name(
         &self,
         module: &str,
@@ -1244,36 +1048,30 @@ impl<'a> SemanticModel<'a> {
             })
     }
 
-    /// Push an AST node [`NodeRef`] onto the stack.
     pub fn push_node<T: Into<NodeRef<'a>>>(&mut self, node: T) {
         self.node_id = Some(self.nodes.insert(node.into(), self.node_id, self.branch_id));
     }
 
-    /// Pop the current AST node [`NodeRef`] off the stack.
     pub fn pop_node(&mut self) {
         let node_id = self.node_id.expect("Attempted to pop without node");
         self.node_id = self.nodes.parent_id(node_id);
     }
 
-    /// Push a [`Scope`] with the given [`ScopeKind`] onto the stack.
     pub fn push_scope(&mut self, kind: ScopeKind<'a>) {
         let id = self.scopes.push_scope(kind, self.scope_id);
         self.scope_id = id;
     }
 
-    /// Pop the current [`Scope`] off the stack.
     pub fn pop_scope(&mut self) {
         self.scope_id = self.scopes[self.scope_id]
             .parent
             .expect("Attempted to pop without scope");
     }
 
-    /// Push a [`Member`] onto the stack.
     pub fn push_definition(&mut self, definition: Member<'a>) {
         self.definition_id = self.definitions.push_member(definition);
     }
 
-    /// Pop the current [`Member`] off the stack.
     pub fn pop_definition(&mut self) {
         let Definition::Member(member) = &self.definitions[self.definition_id] else {
             panic!("Attempted to pop without member definition");
@@ -1281,25 +1079,20 @@ impl<'a> SemanticModel<'a> {
         self.definition_id = member.parent;
     }
 
-    /// Push a new branch onto the stack, returning its [`BranchId`].
     pub fn push_branch(&mut self) -> Option<BranchId> {
         self.branch_id = Some(self.branches.insert(self.branch_id));
         self.branch_id
     }
 
-    /// Pop the current [`BranchId`] off the stack.
     pub fn pop_branch(&mut self) {
         let node_id = self.branch_id.expect("Attempted to pop without branch");
         self.branch_id = self.branches.parent_id(node_id);
     }
 
-    /// Set the current [`BranchId`].
     pub fn set_branch(&mut self, branch_id: Option<BranchId>) {
         self.branch_id = branch_id;
     }
 
-    /// Returns an [`Iterator`] over the current statement hierarchy, from the current [`Stmt`]
-    /// through to any parents.
     pub fn current_statements(&self) -> impl Iterator<Item = &'a Stmt> + '_ {
         let id = self.node_id.expect("No current node");
         self.nodes
@@ -1307,20 +1100,16 @@ impl<'a> SemanticModel<'a> {
             .filter_map(move |id| self.nodes[id].as_statement())
     }
 
-    /// Return the current [`Stmt`].
     pub fn current_statement(&self) -> &'a Stmt {
         self.current_statements()
             .next()
             .expect("No current statement")
     }
 
-    /// Return the parent [`Stmt`] of the current [`Stmt`], if any.
     pub fn current_statement_parent(&self) -> Option<&'a Stmt> {
         self.current_statements().nth(1)
     }
 
-    /// Returns an [`Iterator`] over the current expression hierarchy, from the current [`Expr`]
-    /// through to any parents.
     pub fn current_expressions(&self) -> impl Iterator<Item = &'a Expr> + '_ {
         let id = self.node_id.expect("No current node");
         self.nodes
@@ -1328,23 +1117,18 @@ impl<'a> SemanticModel<'a> {
             .map_while(move |id| self.nodes[id].as_expression())
     }
 
-    /// Return the current [`Expr`].
     pub fn current_expression(&self) -> Option<&'a Expr> {
         self.current_expressions().next()
     }
 
-    /// Return the parent [`Expr`] of the current [`Expr`], if any.
     pub fn current_expression_parent(&self) -> Option<&'a Expr> {
         self.current_expressions().nth(1)
     }
 
-    /// Return the grandparent [`Expr`] of the current [`Expr`], if any.
     pub fn current_expression_grandparent(&self) -> Option<&'a Expr> {
         self.current_expressions().nth(2)
     }
 
-    /// Returns an [`Iterator`] over the current expression hierarchy represented as [`NodeId`],
-    /// from the current [`NodeId`] through to any parents.
     fn current_expression_ids(&self) -> impl Iterator<Item = NodeId> + '_ {
         self.node_id
             .iter()
@@ -1352,13 +1136,10 @@ impl<'a> SemanticModel<'a> {
             .filter(|id| self.nodes[*id].is_expression())
     }
 
-    /// Return the [`NodeId`] of the current [`Expr`], if any.
     pub fn current_expression_id(&self) -> Option<NodeId> {
         self.current_expression_ids().next()
     }
 
-    /// Returns an [`Iterator`] over the current statement hierarchy represented as [`NodeId`],
-    /// from the current [`NodeId`] through to any parents.
     pub fn current_statement_ids(&self) -> impl Iterator<Item = NodeId> + '_ {
         self.node_id
             .iter()
@@ -1366,58 +1147,46 @@ impl<'a> SemanticModel<'a> {
             .filter(|id| self.nodes[*id].is_statement())
     }
 
-    /// Return the [`NodeId`] of the current [`Stmt`], if any.
     pub fn current_statement_id(&self) -> Option<NodeId> {
         self.current_statement_ids().next()
     }
 
-    /// Return the [`NodeId`] of the current [`Stmt`] parent, if any.
     pub fn current_statement_parent_id(&self) -> Option<NodeId> {
         self.current_statement_ids().nth(1)
     }
 
-    /// Returns a reference to the global [`Scope`].
     pub fn global_scope(&self) -> &Scope<'a> {
         self.scopes.global()
     }
 
-    /// Returns a mutable reference to the global [`Scope`].
     fn global_scope_mut(&mut self) -> &mut Scope<'a> {
         self.scopes.global_mut()
     }
 
-    /// Returns the current top-most [`Scope`].
     pub fn current_scope(&self) -> &Scope<'a> {
         &self.scopes[self.scope_id]
     }
 
-    /// Returns a mutable reference to the current top-most [`Scope`].
     pub fn current_scope_mut(&mut self) -> &mut Scope<'a> {
         &mut self.scopes[self.scope_id]
     }
 
-    /// Returns an iterator over all scopes, starting from the current [`Scope`].
     pub fn current_scopes(&self) -> impl Iterator<Item = &Scope<'a>> {
         self.scopes.ancestors(self.scope_id)
     }
 
-    /// Returns an iterator over all scopes IDs, starting from the current [`Scope`].
     pub fn current_scope_ids(&self) -> impl Iterator<Item = ScopeId> + '_ {
         self.scopes.ancestor_ids(self.scope_id)
     }
 
-    /// Returns the parent of the given [`Scope`], if any.
     fn parent_scope(&self, scope: &Scope) -> Option<&Scope<'a>> {
         scope.parent.map(|scope_id| &self.scopes[scope_id])
     }
 
-    /// Returns the ID of the parent of the given [`ScopeId`], if any.
     fn parent_scope_id(&self, scope_id: ScopeId) -> Option<ScopeId> {
         self.scopes[scope_id].parent
     }
 
-    /// Returns the first parent of the given [`Scope`] that is not of [`ScopeKind::Type`] or
-    /// [`ScopeKind::DunderClassCell`], if any.
     pub fn first_non_type_parent_scope(&self, scope: &Scope) -> Option<&Scope<'a>> {
         let mut current_scope = scope;
         while let Some(parent) = self.parent_scope(current_scope) {
@@ -1430,8 +1199,6 @@ impl<'a> SemanticModel<'a> {
         None
     }
 
-    /// Returns the first parent of the given [`ScopeId`] that is not of [`ScopeKind::Type`] or
-    /// [`ScopeKind::DunderClassCell`], if any.
     pub fn first_non_type_parent_scope_id(&self, scope_id: ScopeId) -> Option<ScopeId> {
         let mut current_scope_id = scope_id;
         while let Some(parent_id) = self.parent_scope_id(current_scope_id) {
@@ -1447,20 +1214,17 @@ impl<'a> SemanticModel<'a> {
         None
     }
 
-    /// Return the [`Stmt`] corresponding to the given [`NodeId`].
     #[inline]
     pub fn node(&self, node_id: NodeId) -> &NodeRef<'a> {
         &self.nodes[node_id]
     }
 
-    /// Given a [`NodeId`], return its parent, if any.
     #[inline]
     pub(crate) fn parent_expression(&self, node_id: NodeId) -> Option<&'a Expr> {
         let parent_node_id = self.nodes.ancestor_ids(node_id).nth(1)?;
         self.nodes[parent_node_id].as_expression()
     }
 
-    /// Given a [`NodeId`], return the [`NodeId`] of the parent expression, if any.
     pub fn parent_expression_id(&self, node_id: NodeId) -> Option<NodeId> {
         let parent_node_id = self.nodes.ancestor_ids(node_id).nth(1)?;
         self.nodes[parent_node_id]
@@ -1468,7 +1232,6 @@ impl<'a> SemanticModel<'a> {
             .then_some(parent_node_id)
     }
 
-    /// Return the [`Stmt`] corresponding to the given [`NodeId`].
     #[inline]
     pub fn statement(&self, node_id: NodeId) -> &'a Stmt {
         self.nodes
@@ -1477,15 +1240,12 @@ impl<'a> SemanticModel<'a> {
             .expect("No statement found")
     }
 
-    /// Returns an [`Iterator`] over the statements, starting from the given [`NodeId`].
-    /// through to any parents.
     pub fn statements(&self, node_id: NodeId) -> impl Iterator<Item = &'a Stmt> + '_ {
         self.nodes
             .ancestor_ids(node_id)
             .filter_map(move |id| self.nodes[id].as_statement())
     }
 
-    /// Given a [`Stmt`], return its parent, if any.
     #[inline]
     pub fn parent_statement(&self, node_id: NodeId) -> Option<&'a Stmt> {
         self.nodes
@@ -1494,7 +1254,6 @@ impl<'a> SemanticModel<'a> {
             .nth(1)
     }
 
-    /// Given a [`NodeId`], return the [`NodeId`] of the parent statement, if any.
     pub fn parent_statement_id(&self, node_id: NodeId) -> Option<NodeId> {
         self.nodes
             .ancestor_ids(node_id)
@@ -1502,22 +1261,17 @@ impl<'a> SemanticModel<'a> {
             .nth(1)
     }
 
-    /// Return the [`Expr`] corresponding to the given [`NodeId`].
     #[inline]
     pub fn expression(&self, node_id: NodeId) -> Option<&'a Expr> {
         self.nodes[node_id].as_expression()
     }
 
-    /// Returns an [`Iterator`] over the expressions, starting from the given [`NodeId`].
-    /// through to any parents.
     pub fn expressions(&self, node_id: NodeId) -> impl Iterator<Item = &'a Expr> + '_ {
         self.nodes
             .ancestor_ids(node_id)
             .map_while(move |id| self.nodes[id].as_expression())
     }
 
-    /// Mark a Python module as "seen" by the semantic model. Future callers can quickly discount
-    /// the need to resolve symbols from these modules if they haven't been seen.
     pub fn add_module(&mut self, module: &str) {
         match module {
             "_typeshed" => self.seen.insert(Modules::TYPESHED),
@@ -1554,12 +1308,6 @@ impl<'a> SemanticModel<'a> {
         }
     }
 
-    /// Return `true` if the [`Module`] was "seen" anywhere in the semantic model. This is used as
-    /// a fast path to avoid unnecessary work when resolving symbols.
-    ///
-    /// Callers should still verify that the module is available in the current scope, as visiting
-    /// an import of the relevant module _anywhere_ in the file will cause this method to return
-    /// `true`.
     pub fn seen_module(&self, module: Modules) -> bool {
         self.seen.intersects(module)
     }
@@ -1569,7 +1317,6 @@ impl<'a> SemanticModel<'a> {
             || !self.typing_modules.is_empty()
     }
 
-    /// Set the [`Globals`] for the current [`Scope`].
     pub fn set_globals(&mut self, globals: Globals<'a>) {
         if !self.at_top_level() {
             for (name, range) in globals.iter() {
@@ -1597,18 +1344,11 @@ impl<'a> SemanticModel<'a> {
         self.scopes[self.scope_id].set_globals_id(self.globals.push(globals));
     }
 
-    /// Return the [`TextRange`] at which a name is declared as global in the current [`Scope`].
     pub fn global(&self, name: &str) -> Option<TextRange> {
         let global_id = self.scopes[self.scope_id].globals_id()?;
         self.globals[global_id].get(name)
     }
 
-    /// Given a `name` that has been declared `nonlocal`, return the [`ScopeId`] and [`BindingId`]
-    /// to which it refers.
-    ///
-    /// Unlike `global` declarations, for which the scope is unambiguous, Python requires that
-    /// `nonlocal` declarations refer to the closest enclosing scope that contains a binding for
-    /// the given name.
     pub fn nonlocal(&self, name: &str) -> Option<(ScopeId, BindingId)> {
         self.scopes
             .ancestor_ids(self.scope_id)
@@ -1623,18 +1363,14 @@ impl<'a> SemanticModel<'a> {
             })
     }
 
-    /// Return `true` if the given [`ScopeId`] matches that of the current scope.
     pub fn is_current_scope(&self, scope_id: ScopeId) -> bool {
         self.scope_id == scope_id
     }
 
-    /// Return `true` if the model is at the top level of the module (i.e., in the module scope,
-    /// and not nested within any statements).
     pub fn at_top_level(&self) -> bool {
         self.scope_id.is_global() && self.current_statement_parent_id().is_none()
     }
 
-    /// Return `true` if the model is in an async context.
     pub fn in_async_context(&self) -> bool {
         for scope in self.current_scopes() {
             match scope.kind {
@@ -1649,8 +1385,6 @@ impl<'a> SemanticModel<'a> {
         false
     }
 
-    /// Return `true` if the model is in a nested union expression (e.g., the inner `Union` in
-    /// `Union[Union[int, str], float]`).
     pub fn in_nested_union(&self) -> bool {
         let mut parent_expressions = self.current_expressions().skip(1);
 
@@ -1665,8 +1399,6 @@ impl<'a> SemanticModel<'a> {
         }
     }
 
-    /// Return `true` if the model is directly inside an Optional (e.g., the inner `Union` in
-    /// `Optional[Union[int, str]]`).
     pub fn inside_optional(&self) -> bool {
         let mut parent_expressions = self.current_expressions().skip(1);
         matches!(
@@ -1675,8 +1407,6 @@ impl<'a> SemanticModel<'a> {
         )
     }
 
-    /// Return `true` if the model is in a nested literal expression (e.g., the inner `Literal` in
-    /// `Literal[Literal[int, str], float]`).
     pub fn in_nested_literal(&self) -> bool {
         let mut parent_expressions = self.current_expressions().skip(1);
 
@@ -1690,10 +1420,6 @@ impl<'a> SemanticModel<'a> {
         }
     }
 
-    /// Returns `true` if `left` and `right` are in the same branches of an `if`, `match`, or
-    /// `try` statement.
-    ///
-    /// This implementation assumes that the statements are in the same scope.
     pub fn same_branch(&self, left: NodeId, right: NodeId) -> bool {
         let left = self
             .nodes
@@ -1712,26 +1438,26 @@ impl<'a> SemanticModel<'a> {
         left == right
     }
 
-    /// Returns `true` if any execution path to `node` passes through `dominator`.
-    ///
-    /// More precisely, it returns true if the path of branches leading
-    /// to `dominator` is a prefix of the path of branches leading to `node`.
-    ///
-    /// In this code snippet:
-    ///
-    /// ```python
-    /// if cond:
-    ///     dominator
-    ///     if other_cond:
-    ///         node
-    /// else:
-    ///     other_node
-    /// ```
-    ///
-    /// we have that `node` is dominated by `dominator` but that
-    /// `other_node` is not dominated by `dominator`.
-    ///
-    /// This implementation assumes that the statements are in the same scope.
+    #[doc = " Returns `true` if any execution path to `node` passes through `dominator`."]
+    #[doc = ""]
+    #[doc = " More precisely, it returns true if the path of branches leading"]
+    #[doc = " to `dominator` is a prefix of the path of branches leading to `node`."]
+    #[doc = ""]
+    #[doc = " In this code snippet:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " if cond:"]
+    #[doc = "     dominator"]
+    #[doc = "     if other_cond:"]
+    #[doc = "         node"]
+    #[doc = " else:"]
+    #[doc = "     other_node"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " we have that `node` is dominated by `dominator` but that"]
+    #[doc = " `other_node` is not dominated by `dominator`."]
+    #[doc = ""]
+    #[doc = " This implementation assumes that the statements are in the same scope."]
     pub fn dominates(&self, dominator: NodeId, node: NodeId) -> bool {
         let dominator = self
             .nodes
@@ -1750,9 +1476,6 @@ impl<'a> SemanticModel<'a> {
         node.ends_with(&dominator)
     }
 
-    /// Returns `true` if the given expression is an unused variable, or consists solely of
-    /// references to other unused variables. This method is conservative in that it considers a
-    /// variable to be "used" if it's shadowed by another variable with usages.
     pub fn is_unused(&self, expr: &Expr) -> bool {
         match expr {
             Expr::Tuple(tuple) => tuple.iter().all(|expr| self.is_unused(expr)),
@@ -1767,7 +1490,6 @@ impl<'a> SemanticModel<'a> {
         }
     }
 
-    /// Add a reference to the given [`BindingId`] in the local scope.
     pub fn add_local_reference(
         &mut self,
         binding_id: BindingId,
@@ -1780,7 +1502,6 @@ impl<'a> SemanticModel<'a> {
         self.bindings[binding_id].references.push(reference_id);
     }
 
-    /// Add a reference to the given [`BindingId`] in the global scope.
     pub fn add_global_reference(
         &mut self,
         binding_id: BindingId,
@@ -1793,7 +1514,6 @@ impl<'a> SemanticModel<'a> {
         self.bindings[binding_id].references.push(reference_id);
     }
 
-    /// Add a [`BindingId`] to the list of delayed annotations for the given [`BindingId`].
     pub fn add_delayed_annotation(&mut self, binding_id: BindingId, annotation_id: BindingId) {
         self.delayed_annotations
             .entry(binding_id)
@@ -1801,13 +1521,10 @@ impl<'a> SemanticModel<'a> {
             .push(annotation_id);
     }
 
-    /// Return the list of delayed annotations for the given [`BindingId`].
     pub fn delayed_annotations(&self, binding_id: BindingId) -> Option<&[BindingId]> {
         self.delayed_annotations.get(&binding_id).map(Vec::as_slice)
     }
 
-    /// Mark the given [`BindingId`] as rebound in the given [`ScopeId`] (i.e., declared as
-    /// `global` or `nonlocal`).
     pub fn add_rebinding_scope(&mut self, binding_id: BindingId, scope_id: ScopeId) {
         self.rebinding_scopes
             .entry(binding_id)
@@ -1815,18 +1532,14 @@ impl<'a> SemanticModel<'a> {
             .push(scope_id);
     }
 
-    /// Return the list of [`ScopeId`]s in which the given [`BindingId`] is rebound (i.e., declared
-    /// as `global` or `nonlocal`).
     pub fn rebinding_scopes(&self, binding_id: BindingId) -> Option<&[ScopeId]> {
         self.rebinding_scopes.get(&binding_id).map(Vec::as_slice)
     }
 
-    /// Return an iterator over all [`UnresolvedReference`]s in the semantic model.
     pub fn unresolved_references(&self) -> impl Iterator<Item = &UnresolvedReference> {
         self.unresolved_references.iter()
     }
 
-    /// Return the union of all handled exceptions as an [`Exceptions`] bitflag.
     fn exceptions(&self) -> Exceptions {
         let mut exceptions = Exceptions::empty();
         for exception in &self.handled_exceptions {
@@ -1835,7 +1548,6 @@ impl<'a> SemanticModel<'a> {
         exceptions
     }
 
-    /// Generate a [`Snapshot`] of the current semantic model.
     pub fn snapshot(&self) -> Snapshot {
         Snapshot {
             scope_id: self.scope_id,
@@ -1846,7 +1558,6 @@ impl<'a> SemanticModel<'a> {
         }
     }
 
-    /// Restore the semantic model to the given [`Snapshot`].
     pub fn restore(&mut self, snapshot: Snapshot) {
         let Snapshot {
             scope_id,
@@ -1862,7 +1573,6 @@ impl<'a> SemanticModel<'a> {
         self.flags = flags;
     }
 
-    /// Return the [`ExecutionContext`] of the current scope.
     pub const fn execution_context(&self) -> ExecutionContext {
         if self.flags.intersects(SemanticModelFlags::TYPING_CONTEXT) {
             ExecutionContext::Typing
@@ -1871,257 +1581,174 @@ impl<'a> SemanticModel<'a> {
         }
     }
 
-    /// Return `true` if the model is in a type annotation.
     pub const fn in_annotation(&self) -> bool {
         self.flags.intersects(SemanticModelFlags::ANNOTATION)
     }
 
-    /// Return `true` if the model is in a typing-only type annotation.
     pub const fn in_typing_only_annotation(&self) -> bool {
         self.flags
             .intersects(SemanticModelFlags::TYPING_ONLY_ANNOTATION)
     }
 
-    /// Return `true` if the context is in a runtime-evaluated type annotation.
     pub const fn in_runtime_evaluated_annotation(&self) -> bool {
         self.flags
             .intersects(SemanticModelFlags::RUNTIME_EVALUATED_ANNOTATION)
     }
 
-    /// Return `true` if the context is in a runtime-required type annotation.
     pub const fn in_runtime_required_annotation(&self) -> bool {
         self.flags
             .intersects(SemanticModelFlags::RUNTIME_REQUIRED_ANNOTATION)
     }
 
-    /// Return `true` if the context is in a runtime-ambiguous type annotation.
     pub const fn in_runtime_ambiguous_annotation(&self) -> bool {
         self.flags
             .intersects(SemanticModelFlags::RUNTIME_AMBIGUOUS_ANNOTATION)
     }
 
-    /// Return `true` if the model is in a type definition.
     pub const fn in_type_definition(&self) -> bool {
         self.flags.intersects(SemanticModelFlags::TYPE_DEFINITION)
     }
 
-    /// Return `true` if the model is visiting a "string type definition"
-    /// that was previously deferred when initially traversing the AST
     pub const fn in_string_type_definition(&self) -> bool {
         self.flags
             .intersects(SemanticModelFlags::STRING_TYPE_DEFINITION)
     }
 
-    /// Return `true` if the model is visiting a "simple string type definition"
-    /// that was previously deferred when initially traversing the AST
     pub const fn in_simple_string_type_definition(&self) -> bool {
         self.flags
             .intersects(SemanticModelFlags::SIMPLE_STRING_TYPE_DEFINITION)
     }
 
-    /// Return `true` if the model is visiting a "complex string type definition"
-    /// that was previously deferred when initially traversing the AST
     pub const fn in_complex_string_type_definition(&self) -> bool {
         self.flags
             .intersects(SemanticModelFlags::COMPLEX_STRING_TYPE_DEFINITION)
     }
 
-    /// Return `true` if the model is visiting a "`__future__` type definition"
-    /// that was previously deferred when initially traversing the AST
     const fn in_future_type_definition(&self) -> bool {
         self.flags
             .intersects(SemanticModelFlags::FUTURE_TYPE_DEFINITION)
     }
 
-    /// Return `true` if the model is visiting any kind of type definition
-    /// that was previously deferred when initially traversing the AST
     pub const fn in_deferred_type_definition(&self) -> bool {
         self.flags
             .intersects(SemanticModelFlags::DEFERRED_TYPE_DEFINITION)
     }
 
-    /// Return `true` if the model is in a forward type reference.
-    ///
-    /// Includes deferred string types, and future types in annotations.
-    ///
-    /// ## Examples
-    /// ```python
-    /// from __future__ import annotations
-    ///
-    /// from threading import Thread
-    ///
-    ///
-    /// x: Thread  # Forward reference
-    /// cast("Thread", x)  # Forward reference
-    /// cast(Thread, x)  # Non-forward reference
-    /// ```
     const fn in_forward_reference(&self) -> bool {
         self.in_string_type_definition()
             || (self.in_future_type_definition() && self.in_typing_only_annotation())
     }
 
-    /// Return `true` if the model is visiting the value expression
-    /// of a [PEP 613] type alias.
-    ///
-    /// For example:
-    /// ```python
-    /// from typing import TypeAlias
-    ///
-    /// OptStr: TypeAlias = str | None  # We're visiting the RHS
-    /// ```
-    ///
-    /// [PEP 613]: https://peps.python.org/pep-0613/
     pub const fn in_annotated_type_alias_value(&self) -> bool {
         self.flags
             .intersects(SemanticModelFlags::ANNOTATED_TYPE_ALIAS)
     }
 
-    /// Return `true` if the model is visiting the value expression
-    /// of a [PEP 695] type alias.
-    ///
-    /// For example:
-    /// ```python
-    /// type OptStr = str | None  # We're visiting the RHS
-    /// ```
-    ///
-    /// [PEP 695]: https://peps.python.org/pep-0695/#generic-type-alias
     pub const fn in_deferred_type_alias_value(&self) -> bool {
         self.flags
             .intersects(SemanticModelFlags::DEFERRED_TYPE_ALIAS)
     }
 
-    /// Return `true` if the model is visiting the value expression of
-    /// either kind of type alias.
     pub const fn in_type_alias_value(&self) -> bool {
         self.flags.intersects(SemanticModelFlags::TYPE_ALIAS)
     }
 
-    /// Return `true` if the model is in an exception handler.
     pub const fn in_exception_handler(&self) -> bool {
         self.flags.intersects(SemanticModelFlags::EXCEPTION_HANDLER)
     }
 
-    /// Return `true` if the model is in an exception handler.
     pub const fn in_orelse(&self) -> bool {
         self.flags.intersects(SemanticModelFlags::ORELSE)
     }
 
-    /// Return `true` if the model is in an `assert` statement.
     pub const fn in_assert_statement(&self) -> bool {
         self.flags.intersects(SemanticModelFlags::ASSERT_STATEMENT)
     }
 
-    /// Return `true` if the model is in an f-string.
     pub const fn in_f_string(&self) -> bool {
         self.flags.intersects(SemanticModelFlags::F_STRING)
     }
 
-    /// Return `true` if the model is in a t-string.
     const fn in_t_string(&self) -> bool {
         self.flags.intersects(SemanticModelFlags::T_STRING)
     }
 
-    /// Return `true` if the model is in an f-string or t-string.
     pub const fn in_interpolated_string(&self) -> bool {
         self.in_f_string() || self.in_t_string()
     }
 
-    /// Return `true` if the model is in an f-string replacement field.
     pub const fn in_interpolated_string_replacement_field(&self) -> bool {
         self.flags
             .intersects(SemanticModelFlags::INTERPOLATED_STRING_REPLACEMENT_FIELD)
     }
 
-    /// Return `true` if the model is in boolean test.
     pub const fn in_boolean_test(&self) -> bool {
         self.flags.intersects(SemanticModelFlags::BOOLEAN_TEST)
     }
 
-    /// Return `true` if the model is in a `typing::Literal` annotation.
     pub const fn in_typing_literal(&self) -> bool {
         self.flags.intersects(SemanticModelFlags::TYPING_LITERAL)
     }
 
-    /// Return `true` if the model is in a subscript expression.
     pub const fn in_subscript(&self) -> bool {
         self.flags.intersects(SemanticModelFlags::SUBSCRIPT)
     }
 
-    /// Return `true` if the model is in a type-checking block.
     pub const fn in_type_checking_block(&self) -> bool {
         self.flags
             .intersects(SemanticModelFlags::TYPE_CHECKING_BLOCK)
     }
 
-    /// Return `true` if the model is in a docstring as described in [PEP 257].
-    ///
-    /// [PEP 257]: https://peps.python.org/pep-0257/#what-is-a-docstring
     pub const fn in_pep_257_docstring(&self) -> bool {
         self.flags.intersects(SemanticModelFlags::PEP_257_DOCSTRING)
     }
 
-    /// Return `true` if the model is in an attribute docstring.
     pub const fn in_attribute_docstring(&self) -> bool {
         self.flags
             .intersects(SemanticModelFlags::ATTRIBUTE_DOCSTRING)
     }
 
-    /// Return `true` if the model is in a `@no_type_check` context.
     pub const fn in_no_type_check(&self) -> bool {
         self.flags.intersects(SemanticModelFlags::NO_TYPE_CHECK)
     }
 
-    /// Return `true` if the model has traversed past the "top-of-file" import boundary.
     pub const fn seen_import_boundary(&self) -> bool {
         self.flags.intersects(SemanticModelFlags::IMPORT_BOUNDARY)
     }
 
-    /// Return `true` if the model has traversed past the module docstring boundary.
     pub const fn seen_module_docstring_boundary(&self) -> bool {
         self.flags
             .intersects(SemanticModelFlags::MODULE_DOCSTRING_BOUNDARY)
     }
 
-    /// Return `true` if `__future__`-style type annotations are enabled.
     pub const fn future_annotations_or_stub(&self) -> bool {
         self.flags
             .intersects(SemanticModelFlags::FUTURE_ANNOTATIONS_OR_STUB)
     }
 
-    /// Return `true` if the model is in a stub file (i.e., a file with a `.pyi` extension).
     pub const fn in_stub_file(&self) -> bool {
         self.flags.intersects(SemanticModelFlags::STUB_FILE)
     }
 
-    /// Return `true` if the model is in a named expression assignment (e.g., `x := 1`).
     pub const fn in_named_expression_assignment(&self) -> bool {
         self.flags
             .intersects(SemanticModelFlags::NAMED_EXPRESSION_ASSIGNMENT)
     }
 
-    /// Return `true` if the model is visiting the r.h.s. of an `__all__` definition
-    /// (e.g. `"foo"` in `__all__ = ["foo"]`)
     pub const fn in_dunder_all_definition(&self) -> bool {
         self.flags
             .intersects(SemanticModelFlags::DUNDER_ALL_DEFINITION)
     }
 
-    /// Return `true` if the model is visiting an item in a class's bases tuple
-    /// (e.g. `Foo` in `class Bar(Foo): ...`)
     pub const fn in_class_base(&self) -> bool {
         self.flags.intersects(SemanticModelFlags::CLASS_BASE)
     }
 
-    /// Return `true` if the model is visiting an item in a class's bases tuple
-    /// that was initially deferred while traversing the AST.
-    /// (This only happens in stub files.)
     pub const fn in_deferred_class_base(&self) -> bool {
         self.flags
             .intersects(SemanticModelFlags::DEFERRED_CLASS_BASE)
     }
 
-    /// Return an iterator over all bindings shadowed by the given [`BindingId`], within the
-    /// containing scope, and across scopes.
     pub fn shadowed_bindings(
         &self,
         scope_id: ScopeId,
@@ -2157,11 +1784,6 @@ impl<'a> SemanticModel<'a> {
         })
     }
 
-    /// Finds and returns the [`Scope`] corresponding to a given [`ast::StmtFunctionDef`].
-    ///
-    /// This method searches all scopes created by a function definition, comparing the
-    /// [`TextRange`] of the provided `function_def` with the range of the function
-    /// associated with the scope.
     pub fn function_scope(&self, function_def: &ast::StmtFunctionDef) -> Option<&Scope<'_>> {
         self.scopes.iter().find(|scope| {
             let Some(function) = scope.kind.as_function() else {
@@ -2171,8 +1793,6 @@ impl<'a> SemanticModel<'a> {
         })
     }
 
-    /// Return `true` if the model is in a `typing.Protocol` subclass or an abstract
-    /// method.
     pub fn in_protocol_or_abstract_method(&self) -> bool {
         self.current_scopes().any(|scope| match scope.kind {
             ScopeKind::Class(class_def) => class_def
@@ -2186,8 +1806,6 @@ impl<'a> SemanticModel<'a> {
         })
     }
 
-    /// Classify an import using its syntax and the current `__lazy_modules__` declaration.
-    /// The caller must check that the import occurs in a context where laziness is allowed.
     pub fn import_laziness(&self, statement: &Stmt, alias: &Alias) -> ImportLaziness {
         let explicit = match statement {
             Stmt::Import(import) => import.is_lazy,
@@ -2206,8 +1824,6 @@ impl<'a> SemanticModel<'a> {
         self.module_laziness(&module)
     }
 
-    /// Test exact module membership in the current `__lazy_modules__` declaration.
-    /// Returns [`ImportLaziness::Unknown`] for dynamic declarations or uncertain conditional membership.
     pub fn module_laziness(&self, module: &str) -> ImportLaziness {
         match &self.lazy_modules {
             None => ImportLaziness::Eager,
@@ -2219,7 +1835,6 @@ impl<'a> SemanticModel<'a> {
         }
     }
 
-    /// Extract literal module names, merging conditional assignments with the current state.
     pub fn set_lazy_modules(&mut self, value: &'a Expr) {
         let names = match value {
             Expr::List(ast::ExprList { elts, .. })
@@ -2264,8 +1879,6 @@ impl<'a> SemanticModel<'a> {
         self.lazy_modules = Some(LazyModules::Known(modules));
     }
 
-    /// Return the module tested for membership in `__lazy_modules__`.
-    /// A `from package import member` statement tests `package`, not `package.member`.
     fn import_module_name<'b>(
         &self,
         statement: &'b Stmt,
@@ -2285,36 +1898,23 @@ impl<'a> SemanticModel<'a> {
     }
 }
 
-/// Module names and their inferred laziness from `__lazy_modules__` declarations.
 #[derive(Debug)]
 pub enum LazyModules<'a> {
-    /// Names from literal lists, sets, or tuples, with per-module laziness.
-    ///
-    /// For example:
-    ///
-    /// ```py
-    /// __lazy_modules__ = ["a", "list"]
-    /// ```
-    ///
-    /// Conditional assignments can leave a listed name's laziness unknown.
     Known(FxHashMap<&'a str, ImportLaziness>),
 
-    /// The declaration is present but not a literal collection that can be analyzed.
-    ///
-    /// For example:
-    ///
-    /// ```py
-    /// class LazyImporter:
-    ///     def __contains__(self, name): return True
-    ///
-    /// __lazy_modules__ = LazyImporter()
-    /// ```
+    #[doc = " The declaration is present but not a literal collection that can be analyzed."]
+    #[doc = ""]
+    #[doc = " For example:"]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " class LazyImporter:"]
+    #[doc = "     def __contains__(self, name): return True"]
+    #[doc = ""]
+    #[doc = " __lazy_modules__ = LazyImporter()"]
+    #[doc = " ```"]
     Unknown,
 }
 
-/// Whether an import is lazy, as determined statically.
-///
-/// Dynamic assignments and conditional membership changes are classified as unknown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ImportLaziness {
     Lazy,
@@ -2323,18 +1923,14 @@ pub enum ImportLaziness {
 }
 
 impl ImportLaziness {
-    /// Returns `true` if the import laziness is [`Self::Lazy`].
     pub fn is_lazy(&self) -> bool {
         matches!(self, Self::Lazy)
     }
 }
 
 pub struct ShadowedBinding {
-    /// The binding that is shadowing another binding.
     binding_id: BindingId,
-    /// The binding that is being shadowed.
     shadowed_id: BindingId,
-    /// Whether the shadowing and shadowed bindings are in the same scope.
     same_scope: bool,
 }
 
@@ -2379,7 +1975,7 @@ impl From<bool> for TypingOnlyBindingsStatus {
 }
 
 bitflags! {
-    /// A select list of Python modules that the semantic model can explicitly track.
+    #[doc = " A select list of Python modules that the semantic model can explicitly track."]
     #[derive(Debug)]
     pub struct Modules: u32 {
         const COLLECTIONS = 1 << 0;
@@ -2416,458 +2012,458 @@ bitflags! {
 }
 
 bitflags! {
-    /// Flags indicating the current model state.
+    #[doc = " Flags indicating the current model state."]
     #[derive(Debug, Default, Copy, Clone, Eq, PartialEq)]
     pub struct SemanticModelFlags: u32 {
-        /// The model is in a type annotation that will only be evaluated when running a type
-        /// checker.
-        ///
-        /// For example, the model could be visiting `int` in:
-        /// ```python
-        /// def foo() -> int:
-        ///     x: int = 1
-        /// ```
-        ///
-        /// In this case, Python doesn't require that the type annotation be evaluated at runtime.
-        ///
-        /// If `from __future__ import annotations` is used, all annotations are evaluated at
-        /// typing time. Otherwise, all function argument annotations are evaluated at runtime, as
-        /// are any annotated assignments in module or class scopes.
+        #[doc = " The model is in a type annotation that will only be evaluated when running a type"]
+        #[doc = " checker."]
+        #[doc = ""]
+        #[doc = " For example, the model could be visiting `int` in:"]
+        #[doc = " ```python"]
+        #[doc = " def foo() -> int:"]
+        #[doc = "     x: int = 1"]
+        #[doc = " ```"]
+        #[doc = ""]
+        #[doc = " In this case, Python doesn't require that the type annotation be evaluated at runtime."]
+        #[doc = ""]
+        #[doc = " If `from __future__ import annotations` is used, all annotations are evaluated at"]
+        #[doc = " typing time. Otherwise, all function argument annotations are evaluated at runtime, as"]
+        #[doc = " are any annotated assignments in module or class scopes."]
         const TYPING_ONLY_ANNOTATION = 1 << 0;
 
-        /// The model is in a type annotation that will be evaluated at runtime.
-        ///
-        /// For example, the model could be visiting `int` in:
-        /// ```python
-        /// def foo(x: int) -> int:
-        ///     ...
-        /// ```
-        ///
-        /// In this case, Python requires that the type annotation be evaluated at runtime,
-        /// as it needs to be available on the function's `__annotations__` attribute.
-        ///
-        /// If `from __future__ import annotations` is used, all annotations are evaluated at
-        /// typing time. Otherwise, all function argument annotations are evaluated at runtime, as
-        /// are any annotated assignments in module or class scopes.
+        #[doc = " The model is in a type annotation that will be evaluated at runtime."]
+        #[doc = ""]
+        #[doc = " For example, the model could be visiting `int` in:"]
+        #[doc = " ```python"]
+        #[doc = " def foo(x: int) -> int:"]
+        #[doc = "     ..."]
+        #[doc = " ```"]
+        #[doc = ""]
+        #[doc = " In this case, Python requires that the type annotation be evaluated at runtime,"]
+        #[doc = " as it needs to be available on the function's `__annotations__` attribute."]
+        #[doc = ""]
+        #[doc = " If `from __future__ import annotations` is used, all annotations are evaluated at"]
+        #[doc = " typing time. Otherwise, all function argument annotations are evaluated at runtime, as"]
+        #[doc = " are any annotated assignments in module or class scopes."]
         const RUNTIME_EVALUATED_ANNOTATION = 1 << 1;
 
-        /// The model is in a type annotation that is _required_ to be available at runtime.
-        ///
-        /// For example, the context could be visiting `int` in:
-        /// ```python
-        /// from pydantic import BaseModel
-        ///
-        /// class Foo(BaseModel):
-        ///    x: int
-        /// ```
-        ///
-        /// In this case, Pydantic requires that the type annotation be available at runtime
-        /// in order to perform runtime type-checking.
-        ///
-        /// Unlike [`RUNTIME_EVALUATED_ANNOTATION`], annotations that are marked as
-        /// [`RUNTIME_REQUIRED_ANNOTATION`] cannot be deferred to typing time via conversion to a
-        /// forward reference (e.g., by wrapping the type in quotes), as the annotations are not
-        /// only required by the Python interpreter, but by runtime type checkers too.
+        #[doc = " The model is in a type annotation that is _required_ to be available at runtime."]
+        #[doc = ""]
+        #[doc = " For example, the context could be visiting `int` in:"]
+        #[doc = " ```python"]
+        #[doc = " from pydantic import BaseModel"]
+        #[doc = ""]
+        #[doc = " class Foo(BaseModel):"]
+        #[doc = "    x: int"]
+        #[doc = " ```"]
+        #[doc = ""]
+        #[doc = " In this case, Pydantic requires that the type annotation be available at runtime"]
+        #[doc = " in order to perform runtime type-checking."]
+        #[doc = ""]
+        #[doc = " Unlike [`RUNTIME_EVALUATED_ANNOTATION`], annotations that are marked as"]
+        #[doc = " [`RUNTIME_REQUIRED_ANNOTATION`] cannot be deferred to typing time via conversion to a"]
+        #[doc = " forward reference (e.g., by wrapping the type in quotes), as the annotations are not"]
+        #[doc = " only required by the Python interpreter, but by runtime type checkers too."]
         const RUNTIME_REQUIRED_ANNOTATION = 1 << 2;
 
-        /// The model is in a type annotation where it's undeterminable whether or
-        /// not the annotation is required to be available at runtime, so we're not
-        /// allowed to make assumptions in either direction.
-        ///
-        /// For example, the context could be visiting `Bar` in:
-        /// ```python
-        /// from sqlalchemy.orm import DeclarativeBase, Mapped
-        ///
-        /// if TYPE_CHECKING:
-        ///     from .models import Bar
-        ///
-        /// class Foo(DeclarativeBase):
-        ///    foo: Mapped[Bar]
-        /// ```
-        ///
-        /// In this case, SQLAlchemy requires that `Mapped` be available at runtime
-        /// in order to perform runtime type-checking, but `Bar` can be resolved at
-        /// later time in order to avoid import-cycles.
-        ///
-        /// This is the most lax state an annotation can be in, since we assume all
-        /// references within already obey the necessary runtime requirements, so we
-        /// will not emit any diagnostics based on references defined within.
+        #[doc = " The model is in a type annotation where it's undeterminable whether or"]
+        #[doc = " not the annotation is required to be available at runtime, so we're not"]
+        #[doc = " allowed to make assumptions in either direction."]
+        #[doc = ""]
+        #[doc = " For example, the context could be visiting `Bar` in:"]
+        #[doc = " ```python"]
+        #[doc = " from sqlalchemy.orm import DeclarativeBase, Mapped"]
+        #[doc = ""]
+        #[doc = " if TYPE_CHECKING:"]
+        #[doc = "     from .models import Bar"]
+        #[doc = ""]
+        #[doc = " class Foo(DeclarativeBase):"]
+        #[doc = "    foo: Mapped[Bar]"]
+        #[doc = " ```"]
+        #[doc = ""]
+        #[doc = " In this case, SQLAlchemy requires that `Mapped` be available at runtime"]
+        #[doc = " in order to perform runtime type-checking, but `Bar` can be resolved at"]
+        #[doc = " later time in order to avoid import-cycles."]
+        #[doc = ""]
+        #[doc = " This is the most lax state an annotation can be in, since we assume all"]
+        #[doc = " references within already obey the necessary runtime requirements, so we"]
+        #[doc = " will not emit any diagnostics based on references defined within."]
         const RUNTIME_AMBIGUOUS_ANNOTATION = 1 << 3;
 
-        /// The model is in a type definition.
-        ///
-        /// For example, the model could be visiting `int` in:
-        /// ```python
-        /// from typing import NewType
-        ///
-        /// UserId = NewType("UserId", int)
-        /// ```
-        ///
-        /// All type annotations are also type definitions, but the converse is not true.
-        /// In our example, `int` is a type definition but not a type annotation, as it
-        /// doesn't appear in a type annotation context, but rather in a type definition.
+        #[doc = " The model is in a type definition."]
+        #[doc = ""]
+        #[doc = " For example, the model could be visiting `int` in:"]
+        #[doc = " ```python"]
+        #[doc = " from typing import NewType"]
+        #[doc = ""]
+        #[doc = " UserId = NewType(\"UserId\", int)"]
+        #[doc = " ```"]
+        #[doc = ""]
+        #[doc = " All type annotations are also type definitions, but the converse is not true."]
+        #[doc = " In our example, `int` is a type definition but not a type annotation, as it"]
+        #[doc = " doesn't appear in a type annotation context, but rather in a type definition."]
         const TYPE_DEFINITION = 1 << 4;
 
-        /// The model is in a (deferred) "simple" string type definition.
-        ///
-        /// For example, the model could be visiting `list[int]` in:
-        /// ```python
-        /// x: "list[int]" = []
-        /// ```
-        ///
-        /// "Simple" string type definitions are those that consist of a single string literal,
-        /// as opposed to an implicitly concatenated string literal.
-        ///
-        /// Note that this flag is only set when we are actually *visiting* the deferred definition,
-        /// not when we "pass by" it when initially traversing the source tree.
+        #[doc = " The model is in a (deferred) \"simple\" string type definition."]
+        #[doc = ""]
+        #[doc = " For example, the model could be visiting `list[int]` in:"]
+        #[doc = " ```python"]
+        #[doc = " x: \"list[int]\" = []"]
+        #[doc = " ```"]
+        #[doc = ""]
+        #[doc = " \"Simple\" string type definitions are those that consist of a single string literal,"]
+        #[doc = " as opposed to an implicitly concatenated string literal."]
+        #[doc = ""]
+        #[doc = " Note that this flag is only set when we are actually *visiting* the deferred definition,"]
+        #[doc = " not when we \"pass by\" it when initially traversing the source tree."]
         const SIMPLE_STRING_TYPE_DEFINITION =  1 << 5;
 
-        /// The model is in a (deferred) "complex" string type definition.
-        ///
-        /// For example, the model could be visiting `list[int]` in:
-        /// ```python
-        /// x: ("list" "[int]") = []
-        /// ```
-        ///
-        /// "Complex" string type definitions are those that consist of a implicitly concatenated
-        /// string literals. These are uncommon but valid.
-        ///
-        /// Note that this flag is only set when we are actually *visiting* the deferred definition,
-        /// not when we "pass by" it when initially traversing the source tree.
+        #[doc = " The model is in a (deferred) \"complex\" string type definition."]
+        #[doc = ""]
+        #[doc = " For example, the model could be visiting `list[int]` in:"]
+        #[doc = " ```python"]
+        #[doc = " x: (\"list\" \"[int]\") = []"]
+        #[doc = " ```"]
+        #[doc = ""]
+        #[doc = " \"Complex\" string type definitions are those that consist of a implicitly concatenated"]
+        #[doc = " string literals. These are uncommon but valid."]
+        #[doc = ""]
+        #[doc = " Note that this flag is only set when we are actually *visiting* the deferred definition,"]
+        #[doc = " not when we \"pass by\" it when initially traversing the source tree."]
         const COMPLEX_STRING_TYPE_DEFINITION = 1 << 6;
 
-        /// The model is in a (deferred) `__future__` type definition.
-        ///
-        /// For example, the model could be visiting `list[int]` in:
-        /// ```python
-        /// from __future__ import annotations
-        ///
-        /// x: list[int] = []
-        /// ```
-        ///
-        /// `__future__`-style type annotations are only enabled if the `annotations` feature
-        /// is enabled via `from __future__ import annotations`.
-        ///
-        /// This flag should only be set in contexts where PEP-563 semantics are relevant to
-        /// resolution of the type definition. For example, the flag should not be set
-        /// in the following context, because the type definition is not inside a type annotation,
-        /// so whether or not `from __future__ import annotations` is active has no relevance:
-        /// ```python
-        /// from __future__ import annotations
-        /// from typing import TypeAlias
-        ///
-        /// X: TypeAlias = list[int]
-        /// ```
-        ///
-        /// Note also that this flag is only set when we are actually *visiting* the deferred definition,
-        /// not when we "pass by" it when initially traversing the source tree.
+        #[doc = " The model is in a (deferred) `__future__` type definition."]
+        #[doc = ""]
+        #[doc = " For example, the model could be visiting `list[int]` in:"]
+        #[doc = " ```python"]
+        #[doc = " from __future__ import annotations"]
+        #[doc = ""]
+        #[doc = " x: list[int] = []"]
+        #[doc = " ```"]
+        #[doc = ""]
+        #[doc = " `__future__`-style type annotations are only enabled if the `annotations` feature"]
+        #[doc = " is enabled via `from __future__ import annotations`."]
+        #[doc = ""]
+        #[doc = " This flag should only be set in contexts where PEP-563 semantics are relevant to"]
+        #[doc = " resolution of the type definition. For example, the flag should not be set"]
+        #[doc = " in the following context, because the type definition is not inside a type annotation,"]
+        #[doc = " so whether or not `from __future__ import annotations` is active has no relevance:"]
+        #[doc = " ```python"]
+        #[doc = " from __future__ import annotations"]
+        #[doc = " from typing import TypeAlias"]
+        #[doc = ""]
+        #[doc = " X: TypeAlias = list[int]"]
+        #[doc = " ```"]
+        #[doc = ""]
+        #[doc = " Note also that this flag is only set when we are actually *visiting* the deferred definition,"]
+        #[doc = " not when we \"pass by\" it when initially traversing the source tree."]
         const FUTURE_TYPE_DEFINITION = 1 << 7;
 
-        /// The model is in an exception handler.
-        ///
-        /// For example, the model could be visiting `x` in:
-        /// ```python
-        /// try:
-        ///     ...
-        /// except Exception:
-        ///     x: int = 1
-        /// ```
+        #[doc = " The model is in an exception handler."]
+        #[doc = ""]
+        #[doc = " For example, the model could be visiting `x` in:"]
+        #[doc = " ```python"]
+        #[doc = " try:"]
+        #[doc = "     ..."]
+        #[doc = " except Exception:"]
+        #[doc = "     x: int = 1"]
+        #[doc = " ```"]
         const EXCEPTION_HANDLER = 1 << 8;
 
-        /// The model is in an f-string.
-        ///
-        /// For example, the model could be visiting `x` in:
-        /// ```python
-        /// f'{x}'
-        /// ```
+        #[doc = " The model is in an f-string."]
+        #[doc = ""]
+        #[doc = " For example, the model could be visiting `x` in:"]
+        #[doc = " ```python"]
+        #[doc = " f'{x}'"]
+        #[doc = " ```"]
         const F_STRING = 1 << 9;
 
-        /// The model is in a boolean test.
-        ///
-        /// For example, the model could be visiting `x` in:
-        /// ```python
-        /// if x:
-        ///     ...
-        /// ```
-        ///
-        /// The implication is that the actual value returned by the current expression is
-        /// not used, only its truthiness.
+        #[doc = " The model is in a boolean test."]
+        #[doc = ""]
+        #[doc = " For example, the model could be visiting `x` in:"]
+        #[doc = " ```python"]
+        #[doc = " if x:"]
+        #[doc = "     ..."]
+        #[doc = " ```"]
+        #[doc = ""]
+        #[doc = " The implication is that the actual value returned by the current expression is"]
+        #[doc = " not used, only its truthiness."]
         const BOOLEAN_TEST = 1 << 10;
 
-        /// The model is in a `typing::Literal` annotation.
-        ///
-        /// For example, the model could be visiting any of `"A"`, `"B"`, or `"C"` in:
-        /// ```python
-        /// def f(x: Literal["A", "B", "C"]):
-        ///     ...
-        /// ```
+        #[doc = " The model is in a `typing::Literal` annotation."]
+        #[doc = ""]
+        #[doc = " For example, the model could be visiting any of `\"A\"`, `\"B\"`, or `\"C\"` in:"]
+        #[doc = " ```python"]
+        #[doc = " def f(x: Literal[\"A\", \"B\", \"C\"]):"]
+        #[doc = "     ..."]
+        #[doc = " ```"]
         const TYPING_LITERAL = 1 << 11;
 
-        /// The model is in a subscript expression.
-        ///
-        /// For example, the model could be visiting `x["a"]` in:
-        /// ```python
-        /// x["a"]["b"]
-        /// ```
+        #[doc = " The model is in a subscript expression."]
+        #[doc = ""]
+        #[doc = " For example, the model could be visiting `x[\"a\"]` in:"]
+        #[doc = " ```python"]
+        #[doc = " x[\"a\"][\"b\"]"]
+        #[doc = " ```"]
         const SUBSCRIPT = 1 << 12;
 
-        /// The model is in a type-checking block.
-        ///
-        /// For example, the model could be visiting `x` in:
-        /// ```python
-        /// from typing import TYPE_CHECKING
-        ///
-        ///
-        /// if TYPE_CHECKING:
-        ///    x: int = 1
-        /// ```
+        #[doc = " The model is in a type-checking block."]
+        #[doc = ""]
+        #[doc = " For example, the model could be visiting `x` in:"]
+        #[doc = " ```python"]
+        #[doc = " from typing import TYPE_CHECKING"]
+        #[doc = ""]
+        #[doc = ""]
+        #[doc = " if TYPE_CHECKING:"]
+        #[doc = "    x: int = 1"]
+        #[doc = " ```"]
         const TYPE_CHECKING_BLOCK = 1 << 13;
 
-        /// The model has traversed past the "top-of-file" import boundary.
-        ///
-        /// For example, the model could be visiting `x` in:
-        /// ```python
-        /// import os
-        ///
-        /// def f() -> None:
-        ///     ...
-        ///
-        /// x: int = 1
-        /// ```
+        #[doc = " The model has traversed past the \"top-of-file\" import boundary."]
+        #[doc = ""]
+        #[doc = " For example, the model could be visiting `x` in:"]
+        #[doc = " ```python"]
+        #[doc = " import os"]
+        #[doc = ""]
+        #[doc = " def f() -> None:"]
+        #[doc = "     ..."]
+        #[doc = ""]
+        #[doc = " x: int = 1"]
+        #[doc = " ```"]
         const IMPORT_BOUNDARY = 1 << 14;
 
-        /// The model is in a file that has `from __future__ import annotations`
-        /// at the top of the module.
-        ///
-        /// For example, the model could be visiting `x` in:
-        /// ```python
-        /// from __future__ import annotations
-        ///
-        ///
-        /// def f(x: int) -> int:
-        ///   ...
-        /// ```
+        #[doc = " The model is in a file that has `from __future__ import annotations`"]
+        #[doc = " at the top of the module."]
+        #[doc = ""]
+        #[doc = " For example, the model could be visiting `x` in:"]
+        #[doc = " ```python"]
+        #[doc = " from __future__ import annotations"]
+        #[doc = ""]
+        #[doc = ""]
+        #[doc = " def f(x: int) -> int:"]
+        #[doc = "   ..."]
+        #[doc = " ```"]
         const FUTURE_ANNOTATIONS = 1 << 15;
 
-        /// The model is in a Python stub file (i.e., a `.pyi` file).
+        #[doc = " The model is in a Python stub file (i.e., a `.pyi` file)."]
         const STUB_FILE = 1 << 16;
 
-        /// `__future__`-style type annotations are enabled in this model.
-        /// That could be because it's a stub file,
-        /// or it could be because it's a non-stub file that has `from __future__ import annotations`
-        /// at the top of the module.
+        #[doc = " `__future__`-style type annotations are enabled in this model."]
+        #[doc = " That could be because it's a stub file,"]
+        #[doc = " or it could be because it's a non-stub file that has `from __future__ import annotations`"]
+        #[doc = " at the top of the module."]
         const FUTURE_ANNOTATIONS_OR_STUB = Self::FUTURE_ANNOTATIONS.bits() | Self::STUB_FILE.bits();
 
-        /// The model has traversed past the module docstring.
-        ///
-        /// For example, the model could be visiting `x` in:
-        /// ```python
-        /// """Module docstring."""
-        ///
-        /// x: int = 1
-        /// ```
+        #[doc = " The model has traversed past the module docstring."]
+        #[doc = ""]
+        #[doc = " For example, the model could be visiting `x` in:"]
+        #[doc = " ```python"]
+        #[doc = " \"\"\"Module docstring.\"\"\""]
+        #[doc = ""]
+        #[doc = " x: int = 1"]
+        #[doc = " ```"]
         const MODULE_DOCSTRING_BOUNDARY = 1 << 17;
 
-        /// The model is in a (deferred) [type parameter definition].
-        ///
-        /// For example, the model could be visiting `T`, `P` or `Ts` in:
-        /// ```python
-        /// class Foo[T, *Ts, **P]: pass
-        /// ```
-        ///
-        /// Note that this flag is *not* set for "pre-PEP-695" TypeVars, ParamSpecs or TypeVarTuples.
-        /// None of the following would lead to the flag being set:
-        ///
-        /// ```python
-        /// from typing import TypeVar, ParamSpec, TypeVarTuple
-        ///
-        /// T = TypeVar("T")
-        /// P = ParamSpec("P")
-        /// Ts = TypeVarTuple("Ts")
-        /// ```
-        ///
-        /// Note also that this flag is only set when we are actually *visiting* the deferred definition,
-        /// not when we "pass by" it when initially traversing the source tree.
-        ///
-        /// [type parameter definition]: https://docs.python.org/3/reference/executionmodel.html#annotation-scopes
+        #[doc = " The model is in a (deferred) [type parameter definition]."]
+        #[doc = ""]
+        #[doc = " For example, the model could be visiting `T`, `P` or `Ts` in:"]
+        #[doc = " ```python"]
+        #[doc = " class Foo[T, *Ts, **P]: pass"]
+        #[doc = " ```"]
+        #[doc = ""]
+        #[doc = " Note that this flag is *not* set for \"pre-PEP-695\" TypeVars, ParamSpecs or TypeVarTuples."]
+        #[doc = " None of the following would lead to the flag being set:"]
+        #[doc = ""]
+        #[doc = " ```python"]
+        #[doc = " from typing import TypeVar, ParamSpec, TypeVarTuple"]
+        #[doc = ""]
+        #[doc = " T = TypeVar(\"T\")"]
+        #[doc = " P = ParamSpec(\"P\")"]
+        #[doc = " Ts = TypeVarTuple(\"Ts\")"]
+        #[doc = " ```"]
+        #[doc = ""]
+        #[doc = " Note also that this flag is only set when we are actually *visiting* the deferred definition,"]
+        #[doc = " not when we \"pass by\" it when initially traversing the source tree."]
+        #[doc = ""]
+        #[doc = " [type parameter definition]: https://docs.python.org/3/reference/executionmodel.html#annotation-scopes"]
         const TYPE_PARAM_DEFINITION = 1 << 18;
 
-        /// The model is in a named expression assignment.
-        ///
-        /// For example, the model could be visiting `x` in:
-        /// ```python
-        /// if (x := 1): ...
-        /// ```
+        #[doc = " The model is in a named expression assignment."]
+        #[doc = ""]
+        #[doc = " For example, the model could be visiting `x` in:"]
+        #[doc = " ```python"]
+        #[doc = " if (x := 1): ..."]
+        #[doc = " ```"]
         const NAMED_EXPRESSION_ASSIGNMENT = 1 << 19;
 
-        /// The model is in a docstring as described in [PEP 257].
-        ///
-        /// For example, the model could be visiting either the module, class,
-        /// or function docstring in:
-        /// ```python
-        /// """Module docstring."""
-        ///
-        ///
-        /// class Foo:
-        ///     """Class docstring."""
-        ///     pass
-        ///
-        ///
-        /// def foo():
-        ///     """Function docstring."""
-        ///     pass
-        /// ```
-        ///
-        /// [PEP 257]: https://peps.python.org/pep-0257/#what-is-a-docstring
+        #[doc = " The model is in a docstring as described in [PEP 257]."]
+        #[doc = ""]
+        #[doc = " For example, the model could be visiting either the module, class,"]
+        #[doc = " or function docstring in:"]
+        #[doc = " ```python"]
+        #[doc = " \"\"\"Module docstring.\"\"\""]
+        #[doc = ""]
+        #[doc = ""]
+        #[doc = " class Foo:"]
+        #[doc = "     \"\"\"Class docstring.\"\"\""]
+        #[doc = "     pass"]
+        #[doc = ""]
+        #[doc = ""]
+        #[doc = " def foo():"]
+        #[doc = "     \"\"\"Function docstring.\"\"\""]
+        #[doc = "     pass"]
+        #[doc = " ```"]
+        #[doc = ""]
+        #[doc = " [PEP 257]: https://peps.python.org/pep-0257/#what-is-a-docstring"]
         const PEP_257_DOCSTRING = 1 << 20;
 
-        /// The model is visiting the r.h.s. of a module-level `__all__` definition.
-        ///
-        /// This could be any module-level statement that assigns or alters `__all__`,
-        /// for example:
-        /// ```python
-        /// __all__ = ["foo"]
-        /// __all__: str = ["foo"]
-        /// __all__ = ("bar",)
-        /// __all__ += ("baz,")
-        /// ```
+        #[doc = " The model is visiting the r.h.s. of a module-level `__all__` definition."]
+        #[doc = ""]
+        #[doc = " This could be any module-level statement that assigns or alters `__all__`,"]
+        #[doc = " for example:"]
+        #[doc = " ```python"]
+        #[doc = " __all__ = [\"foo\"]"]
+        #[doc = " __all__: str = [\"foo\"]"]
+        #[doc = " __all__ = (\"bar\",)"]
+        #[doc = " __all__ += (\"baz,\")"]
+        #[doc = " ```"]
         const DUNDER_ALL_DEFINITION = 1 << 21;
 
-        /// The model is in an f-string replacement field.
-        ///
-        /// For example, the model could be visiting `x` or `y` in:
-        ///
-        /// ```python
-        /// f"first {x} second {y}"
-        /// ```
+        #[doc = " The model is in an f-string replacement field."]
+        #[doc = ""]
+        #[doc = " For example, the model could be visiting `x` or `y` in:"]
+        #[doc = ""]
+        #[doc = " ```python"]
+        #[doc = " f\"first {x} second {y}\""]
+        #[doc = " ```"]
         const INTERPOLATED_STRING_REPLACEMENT_FIELD = 1 << 22;
 
-        /// The model is visiting the bases tuple of a class.
-        ///
-        /// For example, the model could be visiting `Foo` or `Bar` in:
-        ///
-        /// ```python
-        /// class Baz(Foo, Bar):
-        ///     pass
-        /// ```
+        #[doc = " The model is visiting the bases tuple of a class."]
+        #[doc = ""]
+        #[doc = " For example, the model could be visiting `Foo` or `Bar` in:"]
+        #[doc = ""]
+        #[doc = " ```python"]
+        #[doc = " class Baz(Foo, Bar):"]
+        #[doc = "     pass"]
+        #[doc = " ```"]
         const CLASS_BASE = 1 << 23;
 
-        /// The model is visiting a class base that was initially deferred
-        /// while traversing the AST. (This only happens in stub files.)
+        #[doc = " The model is visiting a class base that was initially deferred"]
+        #[doc = " while traversing the AST. (This only happens in stub files.)"]
         const DEFERRED_CLASS_BASE = 1 << 24;
 
-        /// The model is in an attribute docstring.
-        ///
-        /// An attribute docstring is a string literal immediately following an assignment or an
-        /// annotated assignment statement. The context in which this is valid are:
-        /// 1. At the top level of a module
-        /// 2. At the top level of a class definition i.e., a class attribute
-        ///
-        /// For example:
-        /// ```python
-        /// a = 1
-        /// """This is an attribute docstring for `a` variable"""
-        ///
-        ///
-        /// class Foo:
-        ///     b = 1
-        ///     """This is an attribute docstring for `Foo.b` class variable"""
-        /// ```
-        ///
-        /// Unlike other kinds of docstrings as described in [PEP 257], attribute docstrings are
-        /// discarded at runtime. However, they are used by some documentation renderers and
-        /// static-analysis tools.
-        ///
-        /// [PEP 257]: https://peps.python.org/pep-0257/#what-is-a-docstring
+        #[doc = " The model is in an attribute docstring."]
+        #[doc = ""]
+        #[doc = " An attribute docstring is a string literal immediately following an assignment or an"]
+        #[doc = " annotated assignment statement. The context in which this is valid are:"]
+        #[doc = " 1. At the top level of a module"]
+        #[doc = " 2. At the top level of a class definition i.e., a class attribute"]
+        #[doc = ""]
+        #[doc = " For example:"]
+        #[doc = " ```python"]
+        #[doc = " a = 1"]
+        #[doc = " \"\"\"This is an attribute docstring for `a` variable\"\"\""]
+        #[doc = ""]
+        #[doc = ""]
+        #[doc = " class Foo:"]
+        #[doc = "     b = 1"]
+        #[doc = "     \"\"\"This is an attribute docstring for `Foo.b` class variable\"\"\""]
+        #[doc = " ```"]
+        #[doc = ""]
+        #[doc = " Unlike other kinds of docstrings as described in [PEP 257], attribute docstrings are"]
+        #[doc = " discarded at runtime. However, they are used by some documentation renderers and"]
+        #[doc = " static-analysis tools."]
+        #[doc = ""]
+        #[doc = " [PEP 257]: https://peps.python.org/pep-0257/#what-is-a-docstring"]
         const ATTRIBUTE_DOCSTRING = 1 << 25;
 
-        /// The model is in the value expression of a [PEP 613] explicit type alias.
-        ///
-        /// For example:
-        /// ```python
-        /// from typing import TypeAlias
-        ///
-        /// OptStr: TypeAlias = str | None  # We're visiting the RHS
-        /// ```
-        ///
-        /// [PEP 613]: https://peps.python.org/pep-0613/
+        #[doc = " The model is in the value expression of a [PEP 613] explicit type alias."]
+        #[doc = ""]
+        #[doc = " For example:"]
+        #[doc = " ```python"]
+        #[doc = " from typing import TypeAlias"]
+        #[doc = ""]
+        #[doc = " OptStr: TypeAlias = str | None  # We're visiting the RHS"]
+        #[doc = " ```"]
+        #[doc = ""]
+        #[doc = " [PEP 613]: https://peps.python.org/pep-0613/"]
         const ANNOTATED_TYPE_ALIAS = 1 << 26;
 
-        /// The model is in the value expression of a [PEP 695] type statement.
-        ///
-        /// For example:
-        /// ```python
-        /// type OptStr = str | None  # We're visiting the RHS
-        /// ```
-        ///
-        /// [PEP 695]: https://peps.python.org/pep-0695/#generic-type-alias
+        #[doc = " The model is in the value expression of a [PEP 695] type statement."]
+        #[doc = ""]
+        #[doc = " For example:"]
+        #[doc = " ```python"]
+        #[doc = " type OptStr = str | None  # We're visiting the RHS"]
+        #[doc = " ```"]
+        #[doc = ""]
+        #[doc = " [PEP 695]: https://peps.python.org/pep-0695/#generic-type-alias"]
         const DEFERRED_TYPE_ALIAS = 1 << 27;
 
-        /// The model is visiting an `assert` statement.
-        ///
-        /// For example, the model might be visiting `y` in
-        /// ```python
-        /// assert (y := x**2) > 42, y
-        /// ```
+        #[doc = " The model is visiting an `assert` statement."]
+        #[doc = ""]
+        #[doc = " For example, the model might be visiting `y` in"]
+        #[doc = " ```python"]
+        #[doc = " assert (y := x**2) > 42, y"]
+        #[doc = " ```"]
         const ASSERT_STATEMENT = 1 << 28;
 
-        /// The model is in a [`@no_type_check`] context.
-        ///
-        /// This is used to skip type checking when the `@no_type_check` decorator is found.
-        ///
-        /// For example (adapted from [#13824]):
-        /// ```python
-        /// from typing import no_type_check
-        ///
-        /// @no_type_check
-        /// def fn(arg: "A") -> "R":
-        ///     pass
-        /// ```
-        ///
-        /// [no_type_check]: https://docs.python.org/3/library/typing.html#typing.no_type_check
-        /// [#13824]: https://github.com/astral-sh/ruff/issues/13824
+        #[doc = " The model is in a [`@no_type_check`] context."]
+        #[doc = ""]
+        #[doc = " This is used to skip type checking when the `@no_type_check` decorator is found."]
+        #[doc = ""]
+        #[doc = " For example (adapted from [#13824]):"]
+        #[doc = " ```python"]
+        #[doc = " from typing import no_type_check"]
+        #[doc = ""]
+        #[doc = " @no_type_check"]
+        #[doc = " def fn(arg: \"A\") -> \"R\":"]
+        #[doc = "     pass"]
+        #[doc = " ```"]
+        #[doc = ""]
+        #[doc = " [no_type_check]: https://docs.python.org/3/library/typing.html#typing.no_type_check"]
+        #[doc = " [#13824]: https://github.com/astral-sh/ruff/issues/13824"]
         const NO_TYPE_CHECK = 1 << 29;
 
-        /// The model is in a t-string.
-        ///
-        /// For example, the model could be visiting `x` in:
-        /// ```python
-        /// t'{x}'
-        /// ```
+        #[doc = " The model is in a t-string."]
+        #[doc = ""]
+        #[doc = " For example, the model could be visiting `x` in:"]
+        #[doc = " ```python"]
+        #[doc = " t'{x}'"]
+        #[doc = " ```"]
         const T_STRING = 1 << 30;
 
-        /// The model is in the body of an `else` clause.
-        ///
-        /// For example, the model could be visiting `x` in:
-        /// ```python
-        /// try:
-        ///     ...
-        /// except Exception:
-        ///     ...
-        /// else:
-        ///     print(x)
-        /// ```
+        #[doc = " The model is in the body of an `else` clause."]
+        #[doc = ""]
+        #[doc = " For example, the model could be visiting `x` in:"]
+        #[doc = " ```python"]
+        #[doc = " try:"]
+        #[doc = "     ..."]
+        #[doc = " except Exception:"]
+        #[doc = "     ..."]
+        #[doc = " else:"]
+        #[doc = "     print(x)"]
+        #[doc = " ```"]
         const ORELSE = 1 << 31;
 
 
-        /// The context is in any type annotation.
+        #[doc = " The context is in any type annotation."]
         const ANNOTATION = Self::TYPING_ONLY_ANNOTATION.bits() | Self::RUNTIME_EVALUATED_ANNOTATION.bits() | Self::RUNTIME_REQUIRED_ANNOTATION.bits() | Self::RUNTIME_AMBIGUOUS_ANNOTATION.bits();
 
-        /// The context is in any string type definition.
+        #[doc = " The context is in any string type definition."]
         const STRING_TYPE_DEFINITION = Self::SIMPLE_STRING_TYPE_DEFINITION.bits()
             | Self::COMPLEX_STRING_TYPE_DEFINITION.bits();
 
-        /// The context is in any deferred type definition.
+        #[doc = " The context is in any deferred type definition."]
         const DEFERRED_TYPE_DEFINITION = Self::SIMPLE_STRING_TYPE_DEFINITION.bits()
             | Self::COMPLEX_STRING_TYPE_DEFINITION.bits()
             | Self::FUTURE_TYPE_DEFINITION.bits()
             | Self::TYPE_PARAM_DEFINITION.bits();
 
-        /// The context is in a typing-only context.
+        #[doc = " The context is in a typing-only context."]
         const TYPING_CONTEXT = Self::TYPE_CHECKING_BLOCK.bits() | Self::TYPING_ONLY_ANNOTATION.bits() |
             Self::STRING_TYPE_DEFINITION.bits() | Self::TYPE_PARAM_DEFINITION.bits();
 
-        /// The context is in any type alias.
+        #[doc = " The context is in any type alias."]
         const TYPE_ALIAS = Self::ANNOTATED_TYPE_ALIAS.bits() | Self::DEFERRED_TYPE_ALIAS.bits();
     }
 }
@@ -2882,7 +2478,6 @@ impl SemanticModelFlags {
     }
 }
 
-/// A snapshot of the [`SemanticModel`] at a given point in the AST traversal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Snapshot {
     scope_id: ScopeId,
@@ -2894,75 +2489,22 @@ pub struct Snapshot {
 
 #[derive(Debug)]
 pub enum ReadResult {
-    /// The read reference is resolved to a specific binding.
-    ///
-    /// For example, given:
-    /// ```python
-    /// x = 1
-    /// print(x)
-    /// ```
-    ///
-    /// The `x` in `print(x)` is resolved to the binding of `x` in `x = 1`.
     Resolved(BindingId),
 
-    /// The read reference is resolved to a context-specific, implicit global (e.g., `__qualname__`
-    /// within a class scope).
-    ///
-    /// For example, given:
-    /// ```python
-    /// class C:
-    ///    print(__qualname__)
-    /// ```
-    ///
-    /// The `__qualname__` in `print(__qualname__)` is resolved to the implicit global `__qualname__`.
     ImplicitGlobal,
 
-    /// The read reference is unresolved, but at least one of the containing scopes contains a
-    /// wildcard import.
-    ///
-    /// For example, given:
-    /// ```python
-    /// from x import *
-    ///
-    /// print(y)
-    /// ```
-    ///
-    /// The `y` in `print(y)` is unresolved, but the containing scope contains a wildcard import,
-    /// so `y` _may_ be resolved to a symbol imported by the wildcard import.
     WildcardImport,
 
-    /// The read reference is resolved, but to an unbound local variable.
-    ///
-    /// For example, given:
-    /// ```python
-    /// x = 1
-    /// del x
-    /// print(x)
-    /// ```
-    ///
-    /// The `x` in `print(x)` is an unbound local.
     UnboundLocal(BindingId),
 
-    /// The read reference is definitively unresolved.
-    ///
-    /// For example, given:
-    /// ```python
-    /// print(x)
-    /// ```
-    ///
-    /// The `x` in `print(x)` is definitively unresolved.
     NotFound,
 }
 
 #[derive(Debug)]
 pub struct ImportedName {
-    /// The name to which the imported symbol is bound.
     name: String,
-    /// The statement from which the symbol is imported.
     source: NodeId,
-    /// The range at which the symbol is imported.
     range: TextRange,
-    /// The context in which the symbol is imported.
     context: ExecutionContext,
 }
 
@@ -2986,8 +2528,6 @@ impl Ranged for ImportedName {
     }
 }
 
-/// A unique identifier for an [`ast::ExprName`]. No two names can even appear at the same location
-/// in the source code, so the starting offset is a cheap and sufficient unique identifier.
 #[derive(Debug, Hash, PartialEq, Eq)]
 struct NameId(TextSize);
 

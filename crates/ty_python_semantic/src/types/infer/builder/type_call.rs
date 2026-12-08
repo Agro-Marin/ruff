@@ -16,16 +16,6 @@ use ruff_python_ast as ast;
 use ty_python_core::definition::Definition;
 
 impl<'db> TypeInferenceBuilder<'db, '_> {
-    /// Infer a call to `builtins.type()`.
-    ///
-    /// `builtins.type` has two overloads: a single-argument overload (e.g. `type("foo")`,
-    /// and a 3-argument `type(name, bases, dict)` overload. Both are handled here.
-    /// The `definition` parameter should be `Some()` if this call to `builtins.type()`
-    /// occurs on the right-hand side of an assignment statement that has a [`Definition`]
-    /// associated with it in the semantic index.
-    ///
-    /// If it's unclear which overload we should pick, we return `type[Unknown]`,
-    /// to avoid cascading errors later on.
     pub(super) fn infer_builtins_type_call(
         &mut self,
         call_expr: &ast::ExprCall,
@@ -272,10 +262,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         Type::ClassLiteral(ClassLiteral::Dynamic(dynamic_class))
     }
 
-    /// Deferred inference for assigned `type()` calls.
-    ///
-    /// Infers the bases argument that was skipped during initial inference to handle
-    /// forward references and recursive definitions.
     pub(super) fn infer_builtins_type_deferred(
         &mut self,
         definition: Definition<'db>,

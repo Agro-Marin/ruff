@@ -17,7 +17,6 @@ use crate::{
 };
 use crate::{AnyNodeRef, ExprContext};
 
-/// Return `true` if the `Stmt` is a compound statement (as opposed to a simple statement).
 pub const fn is_compound_statement(stmt: &Stmt) -> bool {
     matches!(
         stmt,
@@ -39,16 +38,10 @@ where
     matches!(id, "list" | "tuple" | "set" | "dict" | "frozenset") && is_builtin(id)
 }
 
-/// Whether an expression has no side effects, may have side effects,
-/// or is assumed to have side effects.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SideEffect {
-    /// The expression is definitely side-effect-free.
     Absent,
-    /// The expression may have side effects (e.g., f-string interpolation
-    /// may invoke `__format__` or `__str__`).
     Possible,
-    /// The expression is assumed to have side effects.
     Present,
 }
 
@@ -70,7 +63,6 @@ impl SideEffect {
         }
     }
 
-    /// Classify a single expression node's side effect.
     fn from_expr(expr: &Expr, is_builtin: &dyn Fn(&str) -> bool) -> Self {
         match expr {
             Expr::Call(ast::ExprCall {
@@ -207,10 +199,6 @@ fn has_uncertain_interpolation(element: &InterpolatedStringElement) -> bool {
     }
 }
 
-/// Return `true` if the `Expr` contains an expression that appears to include a
-/// side-effect (like a function call).
-///
-/// Accepts a closure that determines whether a given name (e.g., `"list"`) is a Python builtin.
 pub fn contains_effect<F>(expr: &Expr, is_builtin: F) -> bool
 where
     F: Fn(&str) -> bool,
@@ -218,13 +206,6 @@ where
     side_effect(expr, is_builtin).is_present()
 }
 
-/// Return whether `expr` has no side effects, maybe has side effects, or definitely
-/// has side effects.
-///
-/// Unlike [`contains_effect`], which returns a simple `bool`, this function distinguishes
-/// between expressions that are definitely side-effect-free, definitely side-effectful,
-/// and those that may invoke user-defined code (e.g., formatting a non-literal f-string
-/// interpolation can call `__format__` or `__str__`).
 pub fn side_effect<F>(expr: &Expr, is_builtin: F) -> SideEffect
 where
     F: Fn(&str) -> bool,
@@ -246,8 +227,6 @@ where
     effect
 }
 
-/// Call `func` over every `Expr` in `expr`, returning `true` if any expression
-/// returns `true`..
 pub fn any_over_expr<F>(expr: &Expr, mut func: F) -> bool
 where
     F: FnMut(&Expr) -> bool,
@@ -771,14 +750,10 @@ pub fn is_dunder(id: &str) -> bool {
     id.starts_with("__") && id.ends_with("__")
 }
 
-/// Whether a name starts and ends with a single underscore.
-///
-/// `_a__` is considered neither a dunder nor a sunder name.
 pub fn is_sunder(id: &str) -> bool {
     id.starts_with('_') && id.ends_with('_') && !id.starts_with("__") && !id.ends_with("__")
 }
 
-/// Return `true` if the [`Stmt`] is an assignment to a dunder (like `__all__`).
 pub fn is_assignment_to_a_dunder(stmt: &Stmt) -> bool {
     match stmt {
         Stmt::Assign(ast::StmtAssign { targets, .. }) => {
@@ -799,8 +774,6 @@ pub fn is_assignment_to_a_dunder(stmt: &Stmt) -> bool {
     }
 }
 
-/// Return `true` if the [`Expr`] is a singleton (`None`, `True`, `False`, or
-/// `...`).
 const fn is_singleton(expr: &Expr) -> bool {
     matches!(
         expr,
@@ -808,7 +781,6 @@ const fn is_singleton(expr: &Expr) -> bool {
     )
 }
 
-/// Return `true` if the [`Expr`] is a literal or tuple of literals.
 pub fn is_constant(expr: &Expr) -> bool {
     if let Expr::Tuple(tuple) = expr {
         tuple.iter().all(is_constant)
@@ -817,12 +789,10 @@ pub fn is_constant(expr: &Expr) -> bool {
     }
 }
 
-/// Return `true` if the [`Expr`] is a non-singleton constant.
 pub fn is_constant_non_singleton(expr: &Expr) -> bool {
     is_constant(expr) && !is_singleton(expr)
 }
 
-/// Return `true` if an [`Expr`] is a literal `True`.
 pub const fn is_const_true(expr: &Expr) -> bool {
     matches!(
         expr,
@@ -830,7 +800,6 @@ pub const fn is_const_true(expr: &Expr) -> bool {
     )
 }
 
-/// Return `true` if an [`Expr`] is a literal `False`.
 pub const fn is_const_false(expr: &Expr) -> bool {
     matches!(
         expr,
@@ -838,7 +807,6 @@ pub const fn is_const_false(expr: &Expr) -> bool {
     )
 }
 
-/// Return `true` if the [`Expr`] is a mutable iterable initializer, like `{}` or `[]`.
 pub const fn is_mutable_iterable_initializer(expr: &Expr) -> bool {
     matches!(
         expr,
@@ -851,7 +819,6 @@ pub const fn is_mutable_iterable_initializer(expr: &Expr) -> bool {
     )
 }
 
-/// Extract the names of all handled exceptions.
 pub fn extract_handled_exceptions(handlers: &[ExceptHandler]) -> Vec<&Expr> {
     let mut handled_exceptions = Vec::new();
     for handler in handlers {
@@ -872,9 +839,6 @@ pub fn extract_handled_exceptions(handlers: &[ExceptHandler]) -> Vec<&Expr> {
     handled_exceptions
 }
 
-/// Given an [`Expr`] that can be callable or not (like a decorator, which could
-/// be used with or without explicit call syntax), return the underlying
-/// callable.
 pub fn map_callable(decorator: &Expr) -> &Expr {
     if let Expr::Call(ast::ExprCall { func, .. }) = decorator {
         func
@@ -883,8 +847,6 @@ pub fn map_callable(decorator: &Expr) -> &Expr {
     }
 }
 
-/// Given an [`Expr`] that can be a [`ExprSubscript`][ast::ExprSubscript] or not
-/// (like an annotation that may be generic or not), return the underlying expr.
 pub fn map_subscript(expr: &Expr) -> &Expr {
     if let Expr::Subscript(ast::ExprSubscript { value, .. }) = expr {
         value
@@ -893,7 +855,6 @@ pub fn map_subscript(expr: &Expr) -> &Expr {
     }
 }
 
-/// Given an [`Expr`] that can be starred, return the underlying starred expression.
 pub fn map_starred(expr: &Expr) -> &Expr {
     if let Expr::Starred(ast::ExprStarred { value, .. }) = expr {
         value
@@ -902,9 +863,6 @@ pub fn map_starred(expr: &Expr) -> &Expr {
     }
 }
 
-/// Return `true` if the body uses `locals()`, `globals()`, `vars()`, `eval()`.
-///
-/// Accepts a closure that determines whether a given name (e.g., `"list"`) is a Python builtin.
 pub fn uses_magic_variable_access<F>(body: &[Stmt], is_builtin: F) -> bool
 where
     F: Fn(&str) -> bool,
@@ -923,17 +881,17 @@ where
     })
 }
 
-/// Format the module reference name for a relative import.
-///
-/// # Examples
-///
-/// ```rust
-/// # use ruff_python_ast::helpers::format_import_from;
-///
-/// assert_eq!(format_import_from(0, None), "".to_string());
-/// assert_eq!(format_import_from(1, None), ".".to_string());
-/// assert_eq!(format_import_from(1, Some("foo")), ".foo".to_string());
-/// ```
+#[doc = " Format the module reference name for a relative import."]
+#[doc = ""]
+#[doc = " # Examples"]
+#[doc = ""]
+#[doc = " ```rust"]
+#[doc = " # use ruff_python_ast::helpers::format_import_from;"]
+#[doc = ""]
+#[doc = " assert_eq!(format_import_from(0, None), \"\".to_string());"]
+#[doc = " assert_eq!(format_import_from(1, None), \".\".to_string());"]
+#[doc = " assert_eq!(format_import_from(1, Some(\"foo\")), \".foo\".to_string());"]
+#[doc = " ```"]
 pub fn format_import_from(level: u32, module: Option<&str>) -> Cow<'_, str> {
     match (level, module) {
         (0, Some(module)) => Cow::Borrowed(module),
@@ -951,17 +909,17 @@ pub fn format_import_from(level: u32, module: Option<&str>) -> Cow<'_, str> {
     }
 }
 
-/// Format the member reference name for a relative import.
-///
-/// # Examples
-///
-/// ```rust
-/// # use ruff_python_ast::helpers::format_import_from_member;
-///
-/// assert_eq!(format_import_from_member(0, None, "bar"), "bar".to_string());
-/// assert_eq!(format_import_from_member(1, None, "bar"), ".bar".to_string());
-/// assert_eq!(format_import_from_member(1, Some("foo"), "bar"), ".foo.bar".to_string());
-/// ```
+#[doc = " Format the member reference name for a relative import."]
+#[doc = ""]
+#[doc = " # Examples"]
+#[doc = ""]
+#[doc = " ```rust"]
+#[doc = " # use ruff_python_ast::helpers::format_import_from_member;"]
+#[doc = ""]
+#[doc = " assert_eq!(format_import_from_member(0, None, \"bar\"), \"bar\".to_string());"]
+#[doc = " assert_eq!(format_import_from_member(1, None, \"bar\"), \".bar\".to_string());"]
+#[doc = " assert_eq!(format_import_from_member(1, Some(\"foo\"), \"bar\"), \".foo.bar\".to_string());"]
+#[doc = " ```"]
 pub fn format_import_from_member(level: u32, module: Option<&str>, member: &str) -> String {
     let mut qualified_name =
         String::with_capacity((level as usize) + module.map_or(0, str::len) + 1 + member.len());
@@ -978,10 +936,6 @@ pub fn format_import_from_member(level: u32, module: Option<&str>, member: &str)
     qualified_name
 }
 
-/// Create a module path from a (package, path) pair.
-///
-/// For example, if the package is `foo/bar` and the path is `foo/bar/baz.py`,
-/// the call path is `["baz"]`.
 pub fn to_module_path(package: &Path, path: &Path) -> Option<Vec<String>> {
     path.strip_prefix(package.parent()?)
         .ok()?
@@ -992,17 +946,17 @@ pub fn to_module_path(package: &Path, path: &Path) -> Option<Vec<String>> {
         .collect::<Option<Vec<String>>>()
 }
 
-/// Format the call path for a relative import.
-///
-/// # Examples
-///
-/// ```rust
-/// # use ruff_python_ast::helpers::collect_import_from_member;
-///
-/// assert_eq!(collect_import_from_member(0, None, "bar").segments(), ["bar"]);
-/// assert_eq!(collect_import_from_member(1, None, "bar").segments(), [".", "bar"]);
-/// assert_eq!(collect_import_from_member(1, Some("foo"), "bar").segments(), [".", "foo", "bar"]);
-/// ```
+#[doc = " Format the call path for a relative import."]
+#[doc = ""]
+#[doc = " # Examples"]
+#[doc = ""]
+#[doc = " ```rust"]
+#[doc = " # use ruff_python_ast::helpers::collect_import_from_member;"]
+#[doc = ""]
+#[doc = " assert_eq!(collect_import_from_member(0, None, \"bar\").segments(), [\"bar\"]);"]
+#[doc = " assert_eq!(collect_import_from_member(1, None, \"bar\").segments(), [\".\", \"bar\"]);"]
+#[doc = " assert_eq!(collect_import_from_member(1, Some(\"foo\"), \"bar\").segments(), [\".\", \"foo\", \"bar\"]);"]
+#[doc = " ```"]
 pub fn collect_import_from_member<'a>(
     level: u32,
     module: Option<&'a str>,
@@ -1027,8 +981,6 @@ pub fn collect_import_from_member<'a>(
     qualified_name_builder.build()
 }
 
-/// Format the call path for a relative import, or `None` if the relative import extends beyond
-/// the root module.
 pub fn from_relative_import<'a>(
     module: &'a [String],
     import: &[&'a str],
@@ -1055,8 +1007,6 @@ pub fn from_relative_import<'a>(
     Some(qualified_name_builder.build())
 }
 
-/// Given an imported module (based on its relative import level and module name), return the
-/// fully-qualified module path.
 pub fn resolve_imported_module_path<'a>(
     level: u32,
     module: Option<&'a str>,
@@ -1082,10 +1032,8 @@ pub fn resolve_imported_module_path<'a>(
     Some(Cow::Owned(qualified_path))
 }
 
-/// A [`Visitor`] to collect all [`Expr::Name`] nodes in an AST.
 #[derive(Debug, Default)]
 pub struct NameFinder<'a> {
-    /// A map from identifier to defining expression.
     pub names: FxHashMap<&'a str, &'a ast::ExprName>,
 }
 
@@ -1098,10 +1046,8 @@ impl<'a> Visitor<'a> for NameFinder<'a> {
     }
 }
 
-/// A [`Visitor`] to collect all stored [`Expr::Name`] nodes in an AST.
 #[derive(Debug, Default)]
 pub struct StoredNameFinder<'a> {
-    /// A map from identifier to defining expression.
     pub names: FxHashMap<&'a str, &'a ast::ExprName>,
 }
 
@@ -1116,7 +1062,6 @@ impl<'a> Visitor<'a> for StoredNameFinder<'a> {
     }
 }
 
-/// A [`StatementVisitor`] that collects all `return` statements in a function or method.
 #[derive(Default)]
 pub struct ReturnStatementVisitor<'a> {
     pub returns: Vec<&'a ast::StmtReturn>,
@@ -1133,7 +1078,6 @@ impl<'a> StatementVisitor<'a> for ReturnStatementVisitor<'a> {
     }
 }
 
-/// A [`StatementVisitor`] that collects all `raise` statements in a function or method.
 #[derive(Default)]
 pub struct RaiseStatementVisitor<'a> {
     pub raises: Vec<(TextRange, Option<&'a Expr>, Option<&'a Expr>)>,
@@ -1177,7 +1121,6 @@ impl<'a> StatementVisitor<'a> for RaiseStatementVisitor<'a> {
     }
 }
 
-/// A [`Visitor`] that detects the presence of `await` expressions in the current scope.
 #[derive(Debug, Default)]
 pub struct AwaitVisitor {
     pub seen_await: bool,
@@ -1214,7 +1157,6 @@ impl Visitor<'_> for AwaitVisitor {
     }
 }
 
-/// Return `true` if a `Stmt` is a docstring.
 pub fn is_docstring_stmt(stmt: &Stmt) -> bool {
     if let Stmt::Expr(ast::StmtExpr {
         value,
@@ -1228,9 +1170,6 @@ pub fn is_docstring_stmt(stmt: &Stmt) -> bool {
     }
 }
 
-/// Returns `true` if all statements in `body` are `pass` or `...` (ellipsis)
-///
-/// An empty body (`[]`) returns `false`
 pub fn is_stub_body(body: &[Stmt]) -> bool {
     !body.is_empty()
         && body.iter().all(|stmt| match stmt {
@@ -1240,7 +1179,6 @@ pub fn is_stub_body(body: &[Stmt]) -> bool {
         })
 }
 
-/// Returns `body` without its leading docstring statement, if present.
 pub fn body_without_leading_docstring(body: &[Stmt]) -> &[Stmt] {
     match body.split_first() {
         Some((first, rest)) if is_docstring_stmt(first) => rest,
@@ -1248,7 +1186,6 @@ pub fn body_without_leading_docstring(body: &[Stmt]) -> &[Stmt] {
     }
 }
 
-/// Check if a node is part of a conditional branch.
 pub fn on_conditional_branch<'a>(parents: &mut impl Iterator<Item = &'a Stmt>) -> bool {
     parents.any(|parent| {
         if matches!(parent, Stmt::If(_) | Stmt::While(_) | Stmt::Match(_)) {
@@ -1268,7 +1205,6 @@ pub fn on_conditional_branch<'a>(parents: &mut impl Iterator<Item = &'a Stmt>) -
     })
 }
 
-/// Check if a node is in a nested block.
 pub fn in_nested_block<'a>(mut parents: impl Iterator<Item = &'a Stmt>) -> bool {
     parents.any(|parent| {
         matches!(
@@ -1278,7 +1214,6 @@ pub fn in_nested_block<'a>(mut parents: impl Iterator<Item = &'a Stmt>) -> bool 
     })
 }
 
-/// Check if a node represents an unpacking assignment.
 pub fn is_unpacking_assignment(parent: &Stmt, child: &Expr) -> bool {
     match parent {
         Stmt::With(ast::StmtWith { items, .. }) => items.iter().any(|item| {
@@ -1325,22 +1260,15 @@ pub fn is_unpacking_assignment(parent: &Stmt, child: &Expr) -> bool {
 
 #[derive(Copy, Clone, Debug, PartialEq, is_macro::Is)]
 pub enum Truthiness {
-    /// The expression is `True`.
     True,
-    /// The expression is `False`.
     False,
-    /// The expression evaluates to a `False`-like value (e.g., `None`, `0`, `[]`, `""`).
     Falsey,
-    /// The expression evaluates to a `True`-like value (e.g., `1`, `"foo"`).
     Truthy,
-    /// The expression evaluates to `None`.
     None,
-    /// The expression evaluates to an unknown value (e.g., a variable `x` of unknown type).
     Unknown,
 }
 
 impl Truthiness {
-    /// Return the truthiness of an expression.
     pub fn from_expr<F>(expr: &Expr, is_builtin: F) -> Self
     where
         F: Fn(&str) -> bool,
@@ -1476,8 +1404,6 @@ impl Truthiness {
     }
 }
 
-/// Returns `true` if the expression definitely resolves to a non-empty string, when used as an
-/// f-string expression, or `false` if the expression may resolve to an empty string.
 fn is_non_empty_f_string(expr: &ast::ExprFString) -> bool {
     fn inner(expr: &Expr) -> bool {
         match expr {
@@ -1534,8 +1460,6 @@ fn is_non_empty_f_string(expr: &ast::ExprFString) -> bool {
     })
 }
 
-/// Returns `true` if the expression definitely resolves to the empty string, when used as an f-string
-/// expression.
 pub fn is_empty_f_string(expr: &ast::ExprFString) -> bool {
     fn inner(expr: &Expr) -> bool {
         match expr {
@@ -1612,7 +1536,6 @@ pub fn generate_comparison(
     contents
 }
 
-/// Format the expression as a PEP 604-style optional.
 pub fn pep_604_optional(expr: &Expr) -> Expr {
     ast::ExprBinOp {
         left: Box::new(expr.clone()),
@@ -1624,7 +1547,6 @@ pub fn pep_604_optional(expr: &Expr) -> Expr {
     .into()
 }
 
-/// Format the expressions as a PEP 604-style union.
 pub fn pep_604_union(elts: &[Expr]) -> Expr {
     match elts {
         [] => Expr::Tuple(ast::ExprTuple {
@@ -1646,7 +1568,6 @@ pub fn pep_604_union(elts: &[Expr]) -> Expr {
     }
 }
 
-/// Format the expression as a `typing.Optional`-style optional.
 pub fn typing_optional(elt: Expr, binding: Name) -> Expr {
     Expr::Subscript(ast::ExprSubscript {
         value: Box::new(Expr::Name(ast::ExprName {
@@ -1662,10 +1583,6 @@ pub fn typing_optional(elt: Expr, binding: Name) -> Expr {
     })
 }
 
-/// Format the expressions as a `typing.Union`-style union.
-///
-/// Note: It is a syntax error to have `Union[]` so the caller
-/// should ensure that the `elts` argument is nonempty.
 pub fn typing_union(elts: &[Expr], binding: Name) -> Expr {
     Expr::Subscript(ast::ExprSubscript {
         value: Box::new(Expr::Name(ast::ExprName {
@@ -1687,58 +1604,58 @@ pub fn typing_union(elts: &[Expr], binding: Name) -> Expr {
     })
 }
 
-/// Determine the indentation level of an own-line comment, defined as the minimum indentation of
-/// all comments between the preceding node and the comment, including the comment itself. In
-/// other words, we don't allow successive comments to ident _further_ than any preceding comments.
-///
-/// For example, given:
-/// ```python
-/// if True:
-///     pass
-///     # comment
-/// ```
-///
-/// The indentation would be 4, as the comment is indented by 4 spaces.
-///
-/// Given:
-/// ```python
-/// if True:
-///     pass
-/// # comment
-/// else:
-///     pass
-/// ```
-///
-/// The indentation would be 0, as the comment is not indented at all.
-///
-/// Given:
-/// ```python
-/// if True:
-///     pass
-///     # comment
-///         # comment
-/// ```
-///
-/// Both comments would be marked as indented at 4 spaces, as the indentation of the first comment
-/// is used for the second comment.
-///
-/// This logic avoids pathological cases like:
-/// ```python
-/// try:
-///     if True:
-///         if True:
-///             pass
-///
-///         # a
-///             # b
-///         # c
-/// except Exception:
-///     pass
-/// ```
-///
-/// If we don't use the minimum indentation of any preceding comments, we would mark `# b` as
-/// indented to the same depth as `pass`, which could in turn lead to us treating it as a trailing
-/// comment of `pass`, despite there being a comment between them that "resets" the indentation.
+#[doc = " Determine the indentation level of an own-line comment, defined as the minimum indentation of"]
+#[doc = " all comments between the preceding node and the comment, including the comment itself. In"]
+#[doc = " other words, we don't allow successive comments to ident _further_ than any preceding comments."]
+#[doc = ""]
+#[doc = " For example, given:"]
+#[doc = " ```python"]
+#[doc = " if True:"]
+#[doc = "     pass"]
+#[doc = "     # comment"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " The indentation would be 4, as the comment is indented by 4 spaces."]
+#[doc = ""]
+#[doc = " Given:"]
+#[doc = " ```python"]
+#[doc = " if True:"]
+#[doc = "     pass"]
+#[doc = " # comment"]
+#[doc = " else:"]
+#[doc = "     pass"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " The indentation would be 0, as the comment is not indented at all."]
+#[doc = ""]
+#[doc = " Given:"]
+#[doc = " ```python"]
+#[doc = " if True:"]
+#[doc = "     pass"]
+#[doc = "     # comment"]
+#[doc = "         # comment"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Both comments would be marked as indented at 4 spaces, as the indentation of the first comment"]
+#[doc = " is used for the second comment."]
+#[doc = ""]
+#[doc = " This logic avoids pathological cases like:"]
+#[doc = " ```python"]
+#[doc = " try:"]
+#[doc = "     if True:"]
+#[doc = "         if True:"]
+#[doc = "             pass"]
+#[doc = ""]
+#[doc = "         # a"]
+#[doc = "             # b"]
+#[doc = "         # c"]
+#[doc = " except Exception:"]
+#[doc = "     pass"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " If we don't use the minimum indentation of any preceding comments, we would mark `# b` as"]
+#[doc = " indented to the same depth as `pass`, which could in turn lead to us treating it as a trailing"]
+#[doc = " comment of `pass`, despite there being a comment between them that \"resets\" the indentation."]
 pub fn comment_indentation_after(
     preceding: AnyNodeRef,
     comment_range: TextRange,

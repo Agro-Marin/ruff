@@ -14,32 +14,32 @@ use crate::fix::edits;
 use crate::rules::flake8_return::has_conditional_body;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for variable assignments that immediately precede a `yield` (or
-/// `yield from`) of the assigned variable, where the variable is not
-/// referenced anywhere else.
-///
-/// ## Why is this bad?
-/// The variable assignment is not necessary, as the value can be yielded
-/// directly.
-///
-/// ## Example
-/// ```python
-/// def gen():
-///     x = 1
-///     yield x
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def gen():
-///     yield 1
-/// ```
-///
-/// ## Fix safety
-/// This fix is always marked as unsafe because removing the intermediate
-/// variable assignment changes the local variable bindings visible to
-/// `locals()` and debuggers when the generator is suspended at the `yield`.
+#[doc = r#"## What it does
+Checks for variable assignments that immediately precede a `yield` (or
+`yield from`) of the assigned variable, where the variable is not
+referenced anywhere else.
+
+## Why is this bad?
+The variable assignment is not necessary, as the value can be yielded
+directly.
+
+## Example
+```python
+def gen():
+    x = 1
+    yield x
+```
+
+Use instead:
+```python
+def gen():
+    yield 1
+```
+
+## Fix safety
+This fix is always marked as unsafe because removing the intermediate
+variable assignment changes the local variable bindings visible to
+`locals()` and debuggers when the generator is suspended at the `yield`."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.15.3", category = Category::Pedantic)]
 pub(crate) struct UnnecessaryAssignBeforeYield {
@@ -66,7 +66,6 @@ impl AlwaysFixableViolation for UnnecessaryAssignBeforeYield {
     }
 }
 
-/// RUF070
 pub(crate) fn unnecessary_assign_before_yield(checker: &Checker, function_stmt: &Stmt) {
     let Stmt::FunctionDef(function_def) = function_stmt else {
         return;
@@ -155,15 +154,10 @@ pub(crate) fn unnecessary_assign_before_yield(checker: &Checker, function_stmt: 
 }
 
 struct YieldVisitor<'semantic, 'a> {
-    /// The semantic model of the current file.
     semantic: &'semantic SemanticModel<'a>,
-    /// The non-local variables in the current function.
     non_locals: FxHashSet<&'a str>,
-    /// The annotated variables in the current function.
     annotations: FxHashSet<&'a str>,
-    /// The `assignment`-to-`yield` statement pairs in the current function.
     assignment_yield: Vec<(&'a ast::StmtAssign, &'a Expr, &'a Stmt)>,
-    /// The preceding sibling of the current node.
     sibling: Option<&'a Stmt>,
 }
 

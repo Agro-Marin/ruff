@@ -3,7 +3,6 @@ use ruff_python_ast::PythonVersion;
 
 use crate::{Db, ModuleResolveMode, SearchPaths, search_paths};
 
-/// The Python version and search paths used to resolve modules.
 #[salsa::interned(debug, heap_size = ruff_memory_usage::heap_size)]
 pub struct ResolverEnvironment<'db> {
     #[returns(copy)]
@@ -37,41 +36,41 @@ impl<'db> ResolverEnvironment<'db> {
     }
 }
 
-/// A file interpreted within a particular module-resolution environment.
-///
-/// The same file can resolve imports differently depending on the Python version and search paths
-/// used to interpret it.
-///
-/// For example, consider a file containing:
-///
-/// ```python
-/// from zipfile._path import Path
-/// ```
-///
-/// Typeshed makes `zipfile._path` available only on Python 3.12 and newer:
-///
-/// ```text
-/// resolve_module(ResolverFile(shared.py, Python 3.11), "zipfile._path")
-///     -> unresolved
-///
-/// resolve_module(ResolverFile(shared.py, Python 3.12), "zipfile._path")
-///     -> zipfile/_path/__init__.pyi
-/// ```
-///
-/// Search paths can also change which file an import resolves to, even when the Python version is
-/// identical:
-///
-/// ```text
-/// resolve_module(ResolverFile(shared.py, project environment), "dependency")
-///     -> .venv/lib/dependency.py
-///
-/// resolve_module(ResolverFile(shared.py, script environment), "dependency")
-///     -> .script-venv/lib/dependency.py
-/// ```
-///
-/// Including the resolver environment in the file's identity keeps these resolution results
-/// separate. Projects and scripts with equivalent resolver environments can still share resolution
-/// results.
+#[doc = " A file interpreted within a particular module-resolution environment."]
+#[doc = ""]
+#[doc = " The same file can resolve imports differently depending on the Python version and search paths"]
+#[doc = " used to interpret it."]
+#[doc = ""]
+#[doc = " For example, consider a file containing:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " from zipfile._path import Path"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Typeshed makes `zipfile._path` available only on Python 3.12 and newer:"]
+#[doc = ""]
+#[doc = " ```text"]
+#[doc = " resolve_module(ResolverFile(shared.py, Python 3.11), \"zipfile._path\")"]
+#[doc = "     -> unresolved"]
+#[doc = ""]
+#[doc = " resolve_module(ResolverFile(shared.py, Python 3.12), \"zipfile._path\")"]
+#[doc = "     -> zipfile/_path/__init__.pyi"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Search paths can also change which file an import resolves to, even when the Python version is"]
+#[doc = " identical:"]
+#[doc = ""]
+#[doc = " ```text"]
+#[doc = " resolve_module(ResolverFile(shared.py, project environment), \"dependency\")"]
+#[doc = "     -> .venv/lib/dependency.py"]
+#[doc = ""]
+#[doc = " resolve_module(ResolverFile(shared.py, script environment), \"dependency\")"]
+#[doc = "     -> .script-venv/lib/dependency.py"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Including the resolver environment in the file's identity keeps these resolution results"]
+#[doc = " separate. Projects and scripts with equivalent resolver environments can still share resolution"]
+#[doc = " results."]
 #[salsa::interned(debug, heap_size = ruff_memory_usage::heap_size)]
 pub struct ResolverFile<'db> {
     #[returns(copy)]

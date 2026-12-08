@@ -13,51 +13,51 @@ use crate::codes::Category;
 use crate::fix::edits::delete_stmt;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for the presence of unused variables in function scopes.
-///
-/// ## Why is this bad?
-/// A variable that is defined but not used is likely a mistake, and should
-/// be removed to avoid confusion.
-///
-/// If a variable is intentionally defined-but-not-used, it should be
-/// prefixed with an underscore, or some other value that adheres to the
-/// [`lint.dummy-variable-rgx`] pattern.
-///
-/// This rule ignores the following variables, which debuggers and traceback
-/// tools read from the function's local variables at runtime:
-/// `__tracebackhide__`, `__traceback_hide__`, `__traceback_info__`,
-/// `__traceback_supplement__`, and `__debuggerskip__`.
-///
-/// ## Example
-/// ```python
-/// def foo():
-///     x = 1
-///     y = 2
-///     return x
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def foo():
-///     x = 1
-///     return x
-/// ```
-///
-/// ## Fix safety
-///
-/// This rule's fix is marked as unsafe because removing an unused variable assignment may
-/// delete comments that are attached to the assignment.
-///
-/// ## See also
-///
-/// This rule does not apply to bindings in unpacked assignments (e.g. `x, y = 1, 2`). See
-/// [`unused-unpacked-variable`][RUF059] for this case.
-///
-/// ## Options
-/// - `lint.dummy-variable-rgx`
-///
-/// [RUF059]: https://docs.astral.sh/ruff/rules/unused-unpacked-variable/
+#[doc = r#"## What it does
+Checks for the presence of unused variables in function scopes.
+
+## Why is this bad?
+A variable that is defined but not used is likely a mistake, and should
+be removed to avoid confusion.
+
+If a variable is intentionally defined-but-not-used, it should be
+prefixed with an underscore, or some other value that adheres to the
+[`lint.dummy-variable-rgx`] pattern.
+
+This rule ignores the following variables, which debuggers and traceback
+tools read from the function's local variables at runtime:
+`__tracebackhide__`, `__traceback_hide__`, `__traceback_info__`,
+`__traceback_supplement__`, and `__debuggerskip__`.
+
+## Example
+```python
+def foo():
+    x = 1
+    y = 2
+    return x
+```
+
+Use instead:
+```python
+def foo():
+    x = 1
+    return x
+```
+
+## Fix safety
+
+This rule's fix is marked as unsafe because removing an unused variable assignment may
+delete comments that are attached to the assignment.
+
+## See also
+
+This rule does not apply to bindings in unpacked assignments (e.g. `x, y = 1, 2`). See
+[`unused-unpacked-variable`][RUF059] for this case.
+
+## Options
+- `lint.dummy-variable-rgx`
+
+[RUF059]: https://docs.astral.sh/ruff/rules/unused-unpacked-variable/"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.22", category = Category::Correctness)]
 pub(crate) struct UnusedVariable {
@@ -79,7 +79,6 @@ impl Violation for UnusedVariable {
     }
 }
 
-/// Return the [`TextRange`] of the token before the next match of the predicate
 fn match_token_before<F>(tokens: &Tokens, location: TextSize, f: F) -> Option<TextRange>
 where
     F: Fn(TokenKind) -> bool,
@@ -92,8 +91,6 @@ where
     None
 }
 
-/// Return the [`TextRange`] of the token after the next match of the predicate, skipping over
-/// any bracketed expressions.
 fn match_token_after<F>(tokens: &Tokens, location: TextSize, f: F) -> Option<TextRange>
 where
     F: Fn(TokenKind) -> bool,
@@ -122,8 +119,6 @@ where
     None
 }
 
-/// Return the [`TextRange`] of the token matching the predicate or the first mismatched
-/// bracket, skipping over any bracketed expressions.
 fn match_token_or_closing_brace<F>(tokens: &Tokens, location: TextSize, f: F) -> Option<TextRange>
 where
     F: Fn(TokenKind) -> bool,
@@ -155,7 +150,6 @@ where
     None
 }
 
-/// Generate a [`Edit`] to remove an unused variable assignment to a [`Binding`].
 fn remove_unused_variable(binding: &Binding, checker: &Checker) -> Option<Fix> {
     let node_id = binding.source?;
     let statement = checker.semantic().statement(node_id);
@@ -243,7 +237,6 @@ fn remove_unused_variable(binding: &Binding, checker: &Checker) -> Option<Fix> {
     None
 }
 
-/// F841
 pub(crate) fn unused_variable(checker: &Checker, name: &str, binding: &Binding) {
     if binding.is_unpacked_assignment() {
         return;

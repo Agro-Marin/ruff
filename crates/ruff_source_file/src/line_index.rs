@@ -10,9 +10,6 @@ use ruff_text_size::{TextLen, TextRange, TextSize};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
-/// Index for fast [byte offset](TextSize) to [`LineColumn`] conversions.
-///
-/// Cloning a [`LineIndex`] is cheap because it only requires bumping a reference count.
 #[derive(Clone, Eq, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct LineIndex {
@@ -27,7 +24,6 @@ struct LineIndexInner {
 }
 
 impl LineIndex {
-    /// Builds the [`LineIndex`] from the source text of a file.
     pub fn from_source_text(text: &str) -> Self {
         let mut line_starts: Vec<TextSize> = Vec::with_capacity(text.len() / 88);
         line_starts.push(TextSize::default());
@@ -65,50 +61,50 @@ impl LineIndex {
         self.inner.kind
     }
 
-    /// Returns the line and column number for an UTF-8 byte offset.
-    ///
-    /// The `column` number is the nth-character of the line, except for the first line
-    /// where it doesn't include the UTF-8 BOM marker at the start of the file.
-    ///
-    /// ### BOM handling
-    ///
-    /// For files starting with a UTF-8 BOM marker, the byte offsets
-    /// in the range `0...3` are all mapped to line 0 and column 0.
-    /// Because of this, the conversion isn't lossless.
-    ///
-    /// ## Examples
-    ///
-    /// ```
-    /// # use ruff_text_size::TextSize;
-    /// # use ruff_source_file::{LineIndex, OneIndexed, LineColumn};
-    /// let source = format!("\u{FEFF}{}", "def a():\n    pass");
-    /// let index = LineIndex::from_source_text(&source);
-    ///
-    /// // Before BOM, maps to after BOM
-    /// assert_eq!(
-    ///     index.line_column(TextSize::from(0), &source),
-    ///     LineColumn { line: OneIndexed::from_zero_indexed(0), column: OneIndexed::from_zero_indexed(0) }
-    /// );
-    ///
-    /// // After BOM, maps to after BOM
-    /// assert_eq!(
-    ///     index.line_column(TextSize::from(3), &source),
-    ///     LineColumn { line: OneIndexed::from_zero_indexed(0), column: OneIndexed::from_zero_indexed(0) }
-    /// );
-    ///
-    /// assert_eq!(
-    ///     index.line_column(TextSize::from(7), &source),
-    ///     LineColumn { line: OneIndexed::from_zero_indexed(0), column: OneIndexed::from_zero_indexed(4) }
-    /// );
-    /// assert_eq!(
-    ///     index.line_column(TextSize::from(16), &source),
-    ///     LineColumn { line: OneIndexed::from_zero_indexed(1), column: OneIndexed::from_zero_indexed(4) }
-    /// );
-    /// ```
-    ///
-    /// ## Panics
-    ///
-    /// If the byte offset isn't within the bounds of `content`.
+    #[doc = " Returns the line and column number for an UTF-8 byte offset."]
+    #[doc = ""]
+    #[doc = " The `column` number is the nth-character of the line, except for the first line"]
+    #[doc = " where it doesn't include the UTF-8 BOM marker at the start of the file."]
+    #[doc = ""]
+    #[doc = " ### BOM handling"]
+    #[doc = ""]
+    #[doc = " For files starting with a UTF-8 BOM marker, the byte offsets"]
+    #[doc = " in the range `0...3` are all mapped to line 0 and column 0."]
+    #[doc = " Because of this, the conversion isn't lossless."]
+    #[doc = ""]
+    #[doc = " ## Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " # use ruff_text_size::TextSize;"]
+    #[doc = " # use ruff_source_file::{LineIndex, OneIndexed, LineColumn};"]
+    #[doc = " let source = format!(\"\\u{FEFF}{}\", \"def a():\\n    pass\");"]
+    #[doc = " let index = LineIndex::from_source_text(&source);"]
+    #[doc = ""]
+    #[doc = " // Before BOM, maps to after BOM"]
+    #[doc = " assert_eq!("]
+    #[doc = "     index.line_column(TextSize::from(0), &source),"]
+    #[doc = "     LineColumn { line: OneIndexed::from_zero_indexed(0), column: OneIndexed::from_zero_indexed(0) }"]
+    #[doc = " );"]
+    #[doc = ""]
+    #[doc = " // After BOM, maps to after BOM"]
+    #[doc = " assert_eq!("]
+    #[doc = "     index.line_column(TextSize::from(3), &source),"]
+    #[doc = "     LineColumn { line: OneIndexed::from_zero_indexed(0), column: OneIndexed::from_zero_indexed(0) }"]
+    #[doc = " );"]
+    #[doc = ""]
+    #[doc = " assert_eq!("]
+    #[doc = "     index.line_column(TextSize::from(7), &source),"]
+    #[doc = "     LineColumn { line: OneIndexed::from_zero_indexed(0), column: OneIndexed::from_zero_indexed(4) }"]
+    #[doc = " );"]
+    #[doc = " assert_eq!("]
+    #[doc = "     index.line_column(TextSize::from(16), &source),"]
+    #[doc = "     LineColumn { line: OneIndexed::from_zero_indexed(1), column: OneIndexed::from_zero_indexed(4) }"]
+    #[doc = " );"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " ## Panics"]
+    #[doc = ""]
+    #[doc = " If the byte offset isn't within the bounds of `content`."]
     pub fn line_column(&self, offset: TextSize, content: &str) -> LineColumn {
         let location = self.source_location(offset, content, PositionEncoding::Utf32);
 
@@ -124,46 +120,46 @@ impl LineIndex {
         }
     }
 
-    /// Given a UTF-8 byte offset, returns the line and character offset according to the given encoding.
-    ///
-    /// ### BOM handling
-    ///
-    /// Unlike [`Self::line_column`], this method does not skip the BOM character at the start of the file.
-    /// This allows for bidirectional mapping between [`SourceLocation`] and [`TextSize`] (see [`Self::offset`]).
-    ///
-    /// ## Examples
-    ///
-    /// ```
-    /// # use ruff_text_size::TextSize;
-    /// # use ruff_source_file::{LineIndex, OneIndexed, LineColumn, SourceLocation, PositionEncoding, Line};
-    /// let source = format!("\u{FEFF}{}", "def a():\n    pass");
-    /// let index = LineIndex::from_source_text(&source);
-    ///
-    /// // Before BOM, maps to character 0
-    /// assert_eq!(
-    ///     index.source_location(TextSize::from(0), &source, PositionEncoding::Utf32),
-    ///     SourceLocation { line: OneIndexed::from_zero_indexed(0), character_offset: OneIndexed::from_zero_indexed(0) }
-    /// );
-    ///
-    /// // After BOM, maps to after BOM
-    /// assert_eq!(
-    ///     index.source_location(TextSize::from(3), &source, PositionEncoding::Utf32),
-    ///     SourceLocation { line: OneIndexed::from_zero_indexed(0), character_offset: OneIndexed::from_zero_indexed(1) }
-    /// );
-    ///
-    /// assert_eq!(
-    ///     index.source_location(TextSize::from(7), &source, PositionEncoding::Utf32),
-    ///     SourceLocation { line: OneIndexed::from_zero_indexed(0), character_offset: OneIndexed::from_zero_indexed(5) }
-    /// );
-    /// assert_eq!(
-    ///     index.source_location(TextSize::from(16), &source, PositionEncoding::Utf32),
-    ///     SourceLocation { line: OneIndexed::from_zero_indexed(1), character_offset: OneIndexed::from_zero_indexed(4) }
-    /// );
-    /// ```
-    ///
-    /// ## Panics
-    ///
-    /// If the UTF-8 byte offset is out of bounds of `text`.
+    #[doc = " Given a UTF-8 byte offset, returns the line and character offset according to the given encoding."]
+    #[doc = ""]
+    #[doc = " ### BOM handling"]
+    #[doc = ""]
+    #[doc = " Unlike [`Self::line_column`], this method does not skip the BOM character at the start of the file."]
+    #[doc = " This allows for bidirectional mapping between [`SourceLocation`] and [`TextSize`] (see [`Self::offset`])."]
+    #[doc = ""]
+    #[doc = " ## Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " # use ruff_text_size::TextSize;"]
+    #[doc = " # use ruff_source_file::{LineIndex, OneIndexed, LineColumn, SourceLocation, PositionEncoding, Line};"]
+    #[doc = " let source = format!(\"\\u{FEFF}{}\", \"def a():\\n    pass\");"]
+    #[doc = " let index = LineIndex::from_source_text(&source);"]
+    #[doc = ""]
+    #[doc = " // Before BOM, maps to character 0"]
+    #[doc = " assert_eq!("]
+    #[doc = "     index.source_location(TextSize::from(0), &source, PositionEncoding::Utf32),"]
+    #[doc = "     SourceLocation { line: OneIndexed::from_zero_indexed(0), character_offset: OneIndexed::from_zero_indexed(0) }"]
+    #[doc = " );"]
+    #[doc = ""]
+    #[doc = " // After BOM, maps to after BOM"]
+    #[doc = " assert_eq!("]
+    #[doc = "     index.source_location(TextSize::from(3), &source, PositionEncoding::Utf32),"]
+    #[doc = "     SourceLocation { line: OneIndexed::from_zero_indexed(0), character_offset: OneIndexed::from_zero_indexed(1) }"]
+    #[doc = " );"]
+    #[doc = ""]
+    #[doc = " assert_eq!("]
+    #[doc = "     index.source_location(TextSize::from(7), &source, PositionEncoding::Utf32),"]
+    #[doc = "     SourceLocation { line: OneIndexed::from_zero_indexed(0), character_offset: OneIndexed::from_zero_indexed(5) }"]
+    #[doc = " );"]
+    #[doc = " assert_eq!("]
+    #[doc = "     index.source_location(TextSize::from(16), &source, PositionEncoding::Utf32),"]
+    #[doc = "     SourceLocation { line: OneIndexed::from_zero_indexed(1), character_offset: OneIndexed::from_zero_indexed(4) }"]
+    #[doc = " );"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " ## Panics"]
+    #[doc = ""]
+    #[doc = " If the UTF-8 byte offset is out of bounds of `text`."]
     pub fn source_location(
         &self,
         offset: TextSize,
@@ -205,41 +201,38 @@ impl LineIndex {
         }
     }
 
-    /// Returns the length of the line in characters, respecting the given encoding
     pub fn line_len(&self, line: OneIndexed, text: &str, encoding: PositionEncoding) -> usize {
         let line_range = self.line_range(line, text);
 
         self.characters_between(line_range, text, encoding)
     }
 
-    /// Return the number of lines in the source code.
     pub fn line_count(&self) -> usize {
         self.line_starts().len()
     }
 
-    /// Returns `true` if the text only consists of ASCII characters
     fn is_ascii(&self) -> bool {
         self.kind().is_ascii()
     }
 
-    /// Returns the row number for a given offset.
-    ///
-    /// ## Examples
-    ///
-    /// ```
-    /// # use ruff_text_size::TextSize;
-    /// # use ruff_source_file::{LineIndex, OneIndexed, LineColumn};
-    /// let source = "def a():\n    pass";
-    /// let index = LineIndex::from_source_text(source);
-    ///
-    /// assert_eq!(index.line_index(TextSize::from(0)), OneIndexed::from_zero_indexed(0));
-    /// assert_eq!(index.line_index(TextSize::from(4)), OneIndexed::from_zero_indexed(0));
-    /// assert_eq!(index.line_index(TextSize::from(13)), OneIndexed::from_zero_indexed(1));
-    /// ```
-    ///
-    /// ## Panics
-    ///
-    /// If the offset is out of bounds.
+    #[doc = " Returns the row number for a given offset."]
+    #[doc = ""]
+    #[doc = " ## Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " # use ruff_text_size::TextSize;"]
+    #[doc = " # use ruff_source_file::{LineIndex, OneIndexed, LineColumn};"]
+    #[doc = " let source = \"def a():\\n    pass\";"]
+    #[doc = " let index = LineIndex::from_source_text(source);"]
+    #[doc = ""]
+    #[doc = " assert_eq!(index.line_index(TextSize::from(0)), OneIndexed::from_zero_indexed(0));"]
+    #[doc = " assert_eq!(index.line_index(TextSize::from(4)), OneIndexed::from_zero_indexed(0));"]
+    #[doc = " assert_eq!(index.line_index(TextSize::from(13)), OneIndexed::from_zero_indexed(1));"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " ## Panics"]
+    #[doc = ""]
+    #[doc = " If the offset is out of bounds."]
     pub fn line_index(&self, offset: TextSize) -> OneIndexed {
         match self.line_starts().binary_search(&offset) {
             Ok(row) => OneIndexed::from_zero_indexed(row),
@@ -250,7 +243,6 @@ impl LineIndex {
         }
     }
 
-    /// Returns the [byte offset](TextSize) for the `line` with the given index.
     pub fn line_start(&self, line: OneIndexed, contents: &str) -> TextSize {
         let row_index = line.to_zero_indexed();
         let starts = self.line_starts();
@@ -262,8 +254,6 @@ impl LineIndex {
         }
     }
 
-    /// Returns the [byte offset](TextSize) of the `line`'s end.
-    /// The offset is the end of the line, up to and including the newline character ending the line (if any).
     pub fn line_end(&self, line: OneIndexed, contents: &str) -> TextSize {
         let row_index = line.to_zero_indexed();
         let starts = self.line_starts();
@@ -275,8 +265,6 @@ impl LineIndex {
         }
     }
 
-    /// Returns the [byte offset](TextSize) of the `line`'s end.
-    /// The offset is the end of the line, excluding the newline character ending the line (if any).
     pub(crate) fn line_end_exclusive(&self, line: OneIndexed, contents: &str) -> TextSize {
         let row_index = line.to_zero_indexed();
         let starts = self.line_starts();
@@ -296,9 +284,6 @@ impl LineIndex {
         }
     }
 
-    /// Returns the [`TextRange`] of the `line` with the given index.
-    /// The start points to the first character's [byte offset](TextSize), the end up to, and including
-    /// the newline character ending the line (if any).
     pub fn line_range(&self, line: OneIndexed, contents: &str) -> TextRange {
         let starts = self.line_starts();
 
@@ -312,163 +297,163 @@ impl LineIndex {
         }
     }
 
-    /// Returns the [UTF-8 byte offset](TextSize) at `line` and `character` where character is counted using the given encoding.
-    ///
-    /// ## Examples
-    ///
-    /// ### ASCII only source text
-    ///
-    /// ```
-    /// # use ruff_source_file::{SourceLocation, LineIndex, OneIndexed, PositionEncoding};
-    /// # use ruff_text_size::TextSize;
-    /// let source = r#"a = 4
-    /// c = "some string"
-    /// x = b"#;
-    ///
-    /// let index = LineIndex::from_source_text(source);
-    ///
-    /// // First line, first character
-    /// assert_eq!(
-    ///     index.offset(
-    ///         SourceLocation {
-    ///             line: OneIndexed::from_zero_indexed(0),
-    ///             character_offset: OneIndexed::from_zero_indexed(0)
-    ///         },
-    ///         source,
-    ///         PositionEncoding::Utf32,
-    ///     ),
-    ///     TextSize::new(0)
-    ///  );
-    ///
-    /// assert_eq!(
-    ///     index.offset(
-    ///         SourceLocation {
-    ///             line: OneIndexed::from_zero_indexed(1),
-    ///             character_offset: OneIndexed::from_zero_indexed(4)
-    ///         },
-    ///         source,
-    ///         PositionEncoding::Utf32,
-    ///     ),
-    ///     TextSize::new(10)
-    ///  );
-    ///
-    /// // Offset past the end of the first line
-    /// assert_eq!(
-    ///     index.offset(
-    ///         SourceLocation {
-    ///             line: OneIndexed::from_zero_indexed(0),
-    ///             character_offset: OneIndexed::from_zero_indexed(10)
-    ///         },
-    ///         source,
-    ///         PositionEncoding::Utf32,
-    ///     ),
-    ///     TextSize::new(6)
-    ///  );
-    ///
-    /// // Offset past the end of the file
-    /// assert_eq!(
-    ///     index.offset(
-    ///         SourceLocation {
-    ///             line: OneIndexed::from_zero_indexed(3),
-    ///             character_offset: OneIndexed::from_zero_indexed(0)
-    ///         },
-    ///         source,
-    ///         PositionEncoding::Utf32,
-    ///     ),
-    ///     TextSize::new(29)
-    ///  );
-    /// ```
-    ///
-    /// ### Non-ASCII source text
-    ///
-    /// ```
-    /// use ruff_source_file::{LineIndex, OneIndexed, SourceLocation, PositionEncoding};
-    /// use ruff_text_size::TextSize;
-    /// let source = format!("\u{FEFF}{}", r#"a = 4
-    /// c = "❤️"
-    /// x = b"#);
-    ///
-    /// let index = LineIndex::from_source_text(&source);
-    ///
-    /// // First line, first character, points at the BOM
-    /// assert_eq!(
-    ///     index.offset(
-    ///         SourceLocation {
-    ///             line: OneIndexed::from_zero_indexed(0),
-    ///             character_offset: OneIndexed::from_zero_indexed(0)
-    ///         },
-    ///         &source,
-    ///         PositionEncoding::Utf32,
-    ///     ),
-    ///     TextSize::new(0)
-    ///  );
-    ///
-    /// // First line, after the BOM
-    /// assert_eq!(
-    ///     index.offset(
-    ///         SourceLocation {
-    ///             line: OneIndexed::from_zero_indexed(0),
-    ///             character_offset: OneIndexed::from_zero_indexed(1)
-    ///         },
-    ///         &source,
-    ///         PositionEncoding::Utf32,
-    ///     ),
-    ///     TextSize::new(3)
-    ///  );
-    ///
-    /// // second line, 7th character, after emoji, UTF32
-    /// assert_eq!(
-    ///     index.offset(
-    ///         SourceLocation {
-    ///             line: OneIndexed::from_zero_indexed(1),
-    ///             character_offset: OneIndexed::from_zero_indexed(7)
-    ///         },
-    ///         &source,
-    ///         PositionEncoding::Utf32,
-    ///     ),
-    ///     TextSize::new(20)
-    ///  );
-    ///
-    /// // Second line, 7th character, after emoji, UTF 16
-    /// assert_eq!(
-    ///     index.offset(
-    ///         SourceLocation {
-    ///             line: OneIndexed::from_zero_indexed(1),
-    ///             character_offset: OneIndexed::from_zero_indexed(7)
-    ///         },
-    ///         &source,
-    ///         PositionEncoding::Utf16,
-    ///     ),
-    ///     TextSize::new(20)
-    ///  );
-    ///
-    ///
-    /// // Offset past the end of the second line
-    /// assert_eq!(
-    ///     index.offset(
-    ///         SourceLocation {
-    ///             line: OneIndexed::from_zero_indexed(1),
-    ///             character_offset: OneIndexed::from_zero_indexed(10)
-    ///         },
-    ///         &source,
-    ///         PositionEncoding::Utf32,
-    ///     ),
-    ///     TextSize::new(22)
-    ///  );
-    ///
-    /// // Offset past the end of the file
-    /// assert_eq!(
-    ///     index.offset(
-    ///         SourceLocation {
-    ///             line: OneIndexed::from_zero_indexed(3),
-    ///             character_offset: OneIndexed::from_zero_indexed(0)
-    ///         },
-    ///         &source,
-    ///         PositionEncoding::Utf32,
-    ///     ),
-    ///     TextSize::new(27)
-    ///  );
-    /// ```
+    #[doc = " Returns the [UTF-8 byte offset](TextSize) at `line` and `character` where character is counted using the given encoding."]
+    #[doc = ""]
+    #[doc = " ## Examples"]
+    #[doc = ""]
+    #[doc = " ### ASCII only source text"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " # use ruff_source_file::{SourceLocation, LineIndex, OneIndexed, PositionEncoding};"]
+    #[doc = " # use ruff_text_size::TextSize;"]
+    #[doc = " let source = r#\"a = 4"]
+    #[doc = " c = \"some string\""]
+    #[doc = " x = b\"#;"]
+    #[doc = ""]
+    #[doc = " let index = LineIndex::from_source_text(source);"]
+    #[doc = ""]
+    #[doc = " // First line, first character"]
+    #[doc = " assert_eq!("]
+    #[doc = "     index.offset("]
+    #[doc = "         SourceLocation {"]
+    #[doc = "             line: OneIndexed::from_zero_indexed(0),"]
+    #[doc = "             character_offset: OneIndexed::from_zero_indexed(0)"]
+    #[doc = "         },"]
+    #[doc = "         source,"]
+    #[doc = "         PositionEncoding::Utf32,"]
+    #[doc = "     ),"]
+    #[doc = "     TextSize::new(0)"]
+    #[doc = "  );"]
+    #[doc = ""]
+    #[doc = " assert_eq!("]
+    #[doc = "     index.offset("]
+    #[doc = "         SourceLocation {"]
+    #[doc = "             line: OneIndexed::from_zero_indexed(1),"]
+    #[doc = "             character_offset: OneIndexed::from_zero_indexed(4)"]
+    #[doc = "         },"]
+    #[doc = "         source,"]
+    #[doc = "         PositionEncoding::Utf32,"]
+    #[doc = "     ),"]
+    #[doc = "     TextSize::new(10)"]
+    #[doc = "  );"]
+    #[doc = ""]
+    #[doc = " // Offset past the end of the first line"]
+    #[doc = " assert_eq!("]
+    #[doc = "     index.offset("]
+    #[doc = "         SourceLocation {"]
+    #[doc = "             line: OneIndexed::from_zero_indexed(0),"]
+    #[doc = "             character_offset: OneIndexed::from_zero_indexed(10)"]
+    #[doc = "         },"]
+    #[doc = "         source,"]
+    #[doc = "         PositionEncoding::Utf32,"]
+    #[doc = "     ),"]
+    #[doc = "     TextSize::new(6)"]
+    #[doc = "  );"]
+    #[doc = ""]
+    #[doc = " // Offset past the end of the file"]
+    #[doc = " assert_eq!("]
+    #[doc = "     index.offset("]
+    #[doc = "         SourceLocation {"]
+    #[doc = "             line: OneIndexed::from_zero_indexed(3),"]
+    #[doc = "             character_offset: OneIndexed::from_zero_indexed(0)"]
+    #[doc = "         },"]
+    #[doc = "         source,"]
+    #[doc = "         PositionEncoding::Utf32,"]
+    #[doc = "     ),"]
+    #[doc = "     TextSize::new(29)"]
+    #[doc = "  );"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " ### Non-ASCII source text"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ruff_source_file::{LineIndex, OneIndexed, SourceLocation, PositionEncoding};"]
+    #[doc = " use ruff_text_size::TextSize;"]
+    #[doc = " let source = format!(\"\\u{FEFF}{}\", r#\"a = 4"]
+    #[doc = " c = \"❤️\""]
+    #[doc = " x = b\"#);"]
+    #[doc = ""]
+    #[doc = " let index = LineIndex::from_source_text(&source);"]
+    #[doc = ""]
+    #[doc = " // First line, first character, points at the BOM"]
+    #[doc = " assert_eq!("]
+    #[doc = "     index.offset("]
+    #[doc = "         SourceLocation {"]
+    #[doc = "             line: OneIndexed::from_zero_indexed(0),"]
+    #[doc = "             character_offset: OneIndexed::from_zero_indexed(0)"]
+    #[doc = "         },"]
+    #[doc = "         &source,"]
+    #[doc = "         PositionEncoding::Utf32,"]
+    #[doc = "     ),"]
+    #[doc = "     TextSize::new(0)"]
+    #[doc = "  );"]
+    #[doc = ""]
+    #[doc = " // First line, after the BOM"]
+    #[doc = " assert_eq!("]
+    #[doc = "     index.offset("]
+    #[doc = "         SourceLocation {"]
+    #[doc = "             line: OneIndexed::from_zero_indexed(0),"]
+    #[doc = "             character_offset: OneIndexed::from_zero_indexed(1)"]
+    #[doc = "         },"]
+    #[doc = "         &source,"]
+    #[doc = "         PositionEncoding::Utf32,"]
+    #[doc = "     ),"]
+    #[doc = "     TextSize::new(3)"]
+    #[doc = "  );"]
+    #[doc = ""]
+    #[doc = " // second line, 7th character, after emoji, UTF32"]
+    #[doc = " assert_eq!("]
+    #[doc = "     index.offset("]
+    #[doc = "         SourceLocation {"]
+    #[doc = "             line: OneIndexed::from_zero_indexed(1),"]
+    #[doc = "             character_offset: OneIndexed::from_zero_indexed(7)"]
+    #[doc = "         },"]
+    #[doc = "         &source,"]
+    #[doc = "         PositionEncoding::Utf32,"]
+    #[doc = "     ),"]
+    #[doc = "     TextSize::new(20)"]
+    #[doc = "  );"]
+    #[doc = ""]
+    #[doc = " // Second line, 7th character, after emoji, UTF 16"]
+    #[doc = " assert_eq!("]
+    #[doc = "     index.offset("]
+    #[doc = "         SourceLocation {"]
+    #[doc = "             line: OneIndexed::from_zero_indexed(1),"]
+    #[doc = "             character_offset: OneIndexed::from_zero_indexed(7)"]
+    #[doc = "         },"]
+    #[doc = "         &source,"]
+    #[doc = "         PositionEncoding::Utf16,"]
+    #[doc = "     ),"]
+    #[doc = "     TextSize::new(20)"]
+    #[doc = "  );"]
+    #[doc = ""]
+    #[doc = ""]
+    #[doc = " // Offset past the end of the second line"]
+    #[doc = " assert_eq!("]
+    #[doc = "     index.offset("]
+    #[doc = "         SourceLocation {"]
+    #[doc = "             line: OneIndexed::from_zero_indexed(1),"]
+    #[doc = "             character_offset: OneIndexed::from_zero_indexed(10)"]
+    #[doc = "         },"]
+    #[doc = "         &source,"]
+    #[doc = "         PositionEncoding::Utf32,"]
+    #[doc = "     ),"]
+    #[doc = "     TextSize::new(22)"]
+    #[doc = "  );"]
+    #[doc = ""]
+    #[doc = " // Offset past the end of the file"]
+    #[doc = " assert_eq!("]
+    #[doc = "     index.offset("]
+    #[doc = "         SourceLocation {"]
+    #[doc = "             line: OneIndexed::from_zero_indexed(3),"]
+    #[doc = "             character_offset: OneIndexed::from_zero_indexed(0)"]
+    #[doc = "         },"]
+    #[doc = "         &source,"]
+    #[doc = "         PositionEncoding::Utf32,"]
+    #[doc = "     ),"]
+    #[doc = "     TextSize::new(27)"]
+    #[doc = "  );"]
+    #[doc = " ```"]
     pub fn offset(
         &self,
         position: SourceLocation,
@@ -517,7 +502,6 @@ impl LineIndex {
         line_range.start() + character_byte_offset.clamp(TextSize::new(0), line_range.len())
     }
 
-    /// Returns the [byte offsets](TextSize) for every line
     pub fn line_starts(&self) -> &[TextSize] {
         &self.inner.line_starts
     }
@@ -540,10 +524,8 @@ impl Debug for LineIndex {
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 enum IndexKind {
-    /// Optimized index for an ASCII only document
     Ascii,
 
-    /// Index for UTF8 documents
     Utf8,
 }
 
@@ -553,24 +535,16 @@ impl IndexKind {
     }
 }
 
-/// Type-safe wrapper for a value whose logical range starts at `1`, for
-/// instance the line or column numbers in a file
-///
-/// Internally this is represented as a [`NonZeroUsize`], this enables some
-/// memory optimizations
 #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct OneIndexed(NonZeroUsize);
 
 impl OneIndexed {
-    /// The largest value that can be represented by this integer type
     pub const MAX: Self = Self::new(usize::MAX).unwrap();
     // SAFETY: These constants are being initialized with non-zero values
-    /// The smallest value that can be represented by this integer type.
     pub const MIN: Self = Self::new(1).unwrap();
     const ONE: NonZeroUsize = NonZeroUsize::new(1).unwrap();
 
-    /// Creates a non-zero if the given value is not zero.
     pub const fn new(value: usize) -> Option<Self> {
         match NonZeroUsize::new(value) {
             Some(value) => Some(Self(value)),
@@ -578,23 +552,18 @@ impl OneIndexed {
         }
     }
 
-    /// Construct a new [`OneIndexed`] from a zero-indexed value
     pub const fn from_zero_indexed(value: usize) -> Self {
         Self(Self::ONE.saturating_add(value))
     }
 
-    /// Returns the value as a primitive type.
     pub const fn get(self) -> usize {
         self.0.get()
     }
 
-    /// Return the zero-indexed primitive value for this [`OneIndexed`]
     pub const fn to_zero_indexed(self) -> usize {
         self.0.get() - 1
     }
 
-    /// Saturating integer addition. Computes `self + rhs`, saturating at
-    /// the numeric bounds instead of overflowing.
     #[must_use]
     pub const fn saturating_add(self, rhs: usize) -> Self {
         match NonZeroUsize::new(self.0.get().saturating_add(rhs)) {
@@ -603,8 +572,6 @@ impl OneIndexed {
         }
     }
 
-    /// Saturating integer subtraction. Computes `self - rhs`, saturating
-    /// at the numeric bounds instead of overflowing.
     #[must_use]
     pub const fn saturating_sub(self, rhs: usize) -> Self {
         match NonZeroUsize::new(self.0.get().saturating_sub(rhs)) {
@@ -613,37 +580,35 @@ impl OneIndexed {
         }
     }
 
-    /// Checked addition. Returns `None` if overflow occurred.
     #[must_use]
     pub fn checked_add(self, rhs: Self) -> Option<Self> {
         self.0.checked_add(rhs.0.get()).map(Self)
     }
 
-    /// Checked subtraction. Returns `None` if overflow occurred.
     #[must_use]
     pub fn checked_sub(self, rhs: Self) -> Option<Self> {
         self.0.get().checked_sub(rhs.get()).and_then(Self::new)
     }
 
-    /// Calculate the number of digits in `self`.
-    ///
-    /// This is primarily intended for computing the length of the string representation for
-    /// formatted printing.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use ruff_source_file::OneIndexed;
-    ///
-    /// let one = OneIndexed::new(1).unwrap();
-    /// assert_eq!(one.digits().get(), 1);
-    ///
-    /// let hundred = OneIndexed::new(100).unwrap();
-    /// assert_eq!(hundred.digits().get(), 3);
-    ///
-    /// let thousand = OneIndexed::new(1000).unwrap();
-    /// assert_eq!(thousand.digits().get(), 4);
-    /// ```
+    #[doc = " Calculate the number of digits in `self`."]
+    #[doc = ""]
+    #[doc = " This is primarily intended for computing the length of the string representation for"]
+    #[doc = " formatted printing."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ruff_source_file::OneIndexed;"]
+    #[doc = ""]
+    #[doc = " let one = OneIndexed::new(1).unwrap();"]
+    #[doc = " assert_eq!(one.digits().get(), 1);"]
+    #[doc = ""]
+    #[doc = " let hundred = OneIndexed::new(100).unwrap();"]
+    #[doc = " assert_eq!(hundred.digits().get(), 3);"]
+    #[doc = ""]
+    #[doc = " let thousand = OneIndexed::new(1000).unwrap();"]
+    #[doc = " assert_eq!(thousand.digits().get(), 4);"]
+    #[doc = " ```"]
     pub const fn digits(self) -> NonZeroUsize {
         // Safety: the 1+ ensures this is always non-zero, and
         NonZeroUsize::new(1 + self.0.ilog10() as usize).unwrap()
@@ -671,14 +636,10 @@ impl FromStr for OneIndexed {
 
 #[derive(Copy, Clone, Debug)]
 pub enum PositionEncoding {
-    /// Character offsets count the number of bytes from the start of the line.
     Utf8,
 
-    /// Character offsets count the number of UTF-16 code units from the start of the line.
     Utf16,
 
-    /// Character offsets count the number of UTF-32 code points units (the same as number of characters in Rust)
-    /// from the start of the line.
     Utf32,
 }
 

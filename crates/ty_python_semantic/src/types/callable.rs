@@ -48,7 +48,6 @@ impl<'db> Type<'db> {
         self.function_like_kind(db) == Some(CallableTypeKind::ClassMethodLike)
     }
 
-    /// Returns the function exposed by descriptor access or a bound method's `__func__`.
     pub(super) fn underlying_function(self, db: &'db dyn Db) -> Type<'db> {
         match self {
             Type::FunctionLiteral(function) => {
@@ -62,11 +61,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Model the effect of `__get__` on functions, staticmethods, and
-    /// classmethods.
-    ///
-    /// See [`Self::try_call_dunder_get`] for general descriptor access, including user-defined
-    /// `__get__` methods.
     pub(super) fn function_like_dunder_get(
         self,
         db: &'db dyn Db,
@@ -108,22 +102,22 @@ impl<'db> Type<'db> {
         ))
     }
 
-    /// Return a type that represents the "contract" that a callable must satisfy when attempting
-    /// to shadow a method on an instance. For example:
-    ///
-    /// ```python
-    /// class C:
-    ///     def method(self, x: int) -> str:
-    ///         return str(x)
-    ///
-    ///     def swap(self) -> None:
-    ///         self.method = xxx # which contract must the type of `xxx` satisfy?
-    /// ```
-    ///
-    /// To construct this contract type, ty binds the original `C.method` to the receiver (`self`)
-    /// and uses its call signature, `(x: int) -> str`, as the expected type. This allows `method`
-    /// to be shadowed by non-function callables, too, even if that is not sound (those might not
-    /// have the same attributes as function-like callables).
+    #[doc = " Return a type that represents the \"contract\" that a callable must satisfy when attempting"]
+    #[doc = " to shadow a method on an instance. For example:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " class C:"]
+    #[doc = "     def method(self, x: int) -> str:"]
+    #[doc = "         return str(x)"]
+    #[doc = ""]
+    #[doc = "     def swap(self) -> None:"]
+    #[doc = "         self.method = xxx # which contract must the type of `xxx` satisfy?"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " To construct this contract type, ty binds the original `C.method` to the receiver (`self`)"]
+    #[doc = " and uses its call signature, `(x: int) -> str`, as the expected type. This allows `method`"]
+    #[doc = " to be shadowed by non-function callables, too, even if that is not sound (those might not"]
+    #[doc = " have the same attributes as function-like callables)."]
     pub(super) fn method_shadowing_contract(
         self,
         db: &'db dyn Db,
@@ -149,20 +143,14 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Create a callable type with a single non-overloaded signature.
     pub(crate) fn single_callable(db: &'db dyn Db, signature: Signature<'db>) -> Type<'db> {
         Type::Callable(CallableType::single(db, signature))
     }
 
-    /// Create a non-overloaded, function-like callable type with a single signature.
-    ///
-    /// A function-like callable will bind `self` when accessed as an attribute on an instance.
     pub(crate) fn function_like_callable(db: &'db dyn Db, signature: Signature<'db>) -> Type<'db> {
         Type::Callable(CallableType::function_like(db, signature))
     }
 
-    /// Create a non-overloaded callable type which represents the value bound to a `ParamSpec`
-    /// type variable.
     pub(crate) fn paramspec_value_callable(
         db: &'db dyn Db,
         parameters: Parameters<'db>,
@@ -493,235 +481,196 @@ impl<'db> CallableUpcastContext<'db> {
     }
 }
 
-/// The behavior we assume for a [`CallableType`] beyond its call signatures.
-///
-/// A callable's signature alone does not determine its runtime class, attributes, truthiness,
-/// or whether it can act as a descriptor. The `CallableTypeKind` records which of these
-/// properties we know or assume. Calls use the stored signature without reference to the
-/// `CallableTypeKind`. Accessing `__call__`, however, returns the original callable type,
-/// preserving both its signatures and its kind.
-///
-/// For [`Self::FunctionLike`], [`Self::StaticMethodLike`], and [`Self::ClassMethodLike`], the
-/// LSP server emits method semantic tokens on attribute access, allowing editors to highlight
-/// these attributes as methods. We also preserve these kinds when a decorator returns a
-/// `Callable`, assuming that the decorator preserves the decorated function's descriptor behavior.
-///
-/// For example, `decorate` below returns a new function whose signature matches the original
-/// method. We give the result the [`Self::FunctionLike`] kind, so `Example().method` still
-/// binds `self`, even though the `Callable` return annotation does not guarantee that behavior:
-///
-/// ```python
-/// from collections.abc import Callable
-///
-/// def decorate[**P, R](function: Callable[P, R]) -> Callable[P, R]:
-///     def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
-///         return function(*args, **kwargs)
-///     return wrapper
-///
-/// class Example:
-///     @decorate
-///     def method(self, value: int) -> str:
-///         return str(value)
-///
-/// Example().method(1)  # Returns "1"; no explicit self argument is needed.
-/// ```
-///
-/// [`Self::ParamSpecValue`] is different to the other variants in that it does not describe
-/// a runtime callable object. Instead, it uses the callable representation to store parameter
-/// lists for type inference.
+#[doc = " The behavior we assume for a [`CallableType`] beyond its call signatures."]
+#[doc = ""]
+#[doc = " A callable's signature alone does not determine its runtime class, attributes, truthiness,"]
+#[doc = " or whether it can act as a descriptor. The `CallableTypeKind` records which of these"]
+#[doc = " properties we know or assume. Calls use the stored signature without reference to the"]
+#[doc = " `CallableTypeKind`. Accessing `__call__`, however, returns the original callable type,"]
+#[doc = " preserving both its signatures and its kind."]
+#[doc = ""]
+#[doc = " For [`Self::FunctionLike`], [`Self::StaticMethodLike`], and [`Self::ClassMethodLike`], the"]
+#[doc = " LSP server emits method semantic tokens on attribute access, allowing editors to highlight"]
+#[doc = " these attributes as methods. We also preserve these kinds when a decorator returns a"]
+#[doc = " `Callable`, assuming that the decorator preserves the decorated function's descriptor behavior."]
+#[doc = ""]
+#[doc = " For example, `decorate` below returns a new function whose signature matches the original"]
+#[doc = " method. We give the result the [`Self::FunctionLike`] kind, so `Example().method` still"]
+#[doc = " binds `self`, even though the `Callable` return annotation does not guarantee that behavior:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " from collections.abc import Callable"]
+#[doc = ""]
+#[doc = " def decorate[**P, R](function: Callable[P, R]) -> Callable[P, R]:"]
+#[doc = "     def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:"]
+#[doc = "         return function(*args, **kwargs)"]
+#[doc = "     return wrapper"]
+#[doc = ""]
+#[doc = " class Example:"]
+#[doc = "     @decorate"]
+#[doc = "     def method(self, value: int) -> str:"]
+#[doc = "         return str(value)"]
+#[doc = ""]
+#[doc = " Example().method(1)  # Returns \"1\"; no explicit self argument is needed."]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " [`Self::ParamSpecValue`] is different to the other variants in that it does not describe"]
+#[doc = " a runtime callable object. Instead, it uses the callable representation to store parameter"]
+#[doc = " lists for type inference."]
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, get_size2::GetSize)]
 pub enum CallableTypeKind {
-    /// Arbitrary callable objects, as described by a `typing.Callable` annotation.
-    ///
-    /// These can be functions, bound methods, classes, or instances with a `__call__` method.
-    /// We know their call signatures but do not assume a particular runtime class: truthiness
-    /// is ambiguous, the metatype is `type`, and member lookup exposes only `object` attributes
-    /// and `__call__`. In particular, function attributes such as `__name__` are not guaranteed.
-    ///
-    /// We do not bind a receiver when these callables are accessed as attributes. In this
-    /// example, `Calculator().add` still requires both integer arguments: accessing `add`
-    /// through the instance does not supply that instance as its first argument.
-    ///
-    /// ```python
-    /// from collections.abc import Callable
-    ///
-    /// class Add:
-    ///     def __call__(self, left: int, right: int) -> int:
-    ///         return left + right
-    ///
-    /// class Calculator:
-    ///     add: Callable[[int, int], int] = Add()
-    ///
-    /// Calculator.add(1, 2)  # Returns 3.
-    /// Calculator().add(1, 2)  # Returns 3; both arguments are still required.
-    /// ```
-    ///
-    /// As a heuristic, class-member lookup converts dunder attributes of this kind to
-    /// [`Self::FunctionLike`] if their signatures can accept parameters. See
-    /// [`Self::DunderParamSpec`] for the exception for `Callable[P, R]` attributes.
-    ///
-    /// For example, `len(Sized())` implicitly calls `__len__` on the `Sized` instance. We
-    /// treat the `Callable`-typed `__len__` as a function, so accessing `Sized().__len__`
-    /// binds the `instance` parameter and gives it the signature `() -> int`:
-    ///
-    /// ```python
-    /// from collections.abc import Callable
-    ///
-    /// def length(instance: "Sized") -> int:
-    ///     return 1
-    ///
-    /// class Sized:
-    ///     __len__: Callable[["Sized"], int] = length
-    ///
-    /// len(Sized())  # Returns 1.
-    /// ```
+    #[doc = " Arbitrary callable objects, as described by a `typing.Callable` annotation."]
+    #[doc = ""]
+    #[doc = " These can be functions, bound methods, classes, or instances with a `__call__` method."]
+    #[doc = " We know their call signatures but do not assume a particular runtime class: truthiness"]
+    #[doc = " is ambiguous, the metatype is `type`, and member lookup exposes only `object` attributes"]
+    #[doc = " and `__call__`. In particular, function attributes such as `__name__` are not guaranteed."]
+    #[doc = ""]
+    #[doc = " We do not bind a receiver when these callables are accessed as attributes. In this"]
+    #[doc = " example, `Calculator().add` still requires both integer arguments: accessing `add`"]
+    #[doc = " through the instance does not supply that instance as its first argument."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " from collections.abc import Callable"]
+    #[doc = ""]
+    #[doc = " class Add:"]
+    #[doc = "     def __call__(self, left: int, right: int) -> int:"]
+    #[doc = "         return left + right"]
+    #[doc = ""]
+    #[doc = " class Calculator:"]
+    #[doc = "     add: Callable[[int, int], int] = Add()"]
+    #[doc = ""]
+    #[doc = " Calculator.add(1, 2)  # Returns 3."]
+    #[doc = " Calculator().add(1, 2)  # Returns 3; both arguments are still required."]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " As a heuristic, class-member lookup converts dunder attributes of this kind to"]
+    #[doc = " [`Self::FunctionLike`] if their signatures can accept parameters. See"]
+    #[doc = " [`Self::DunderParamSpec`] for the exception for `Callable[P, R]` attributes."]
+    #[doc = ""]
+    #[doc = " For example, `len(Sized())` implicitly calls `__len__` on the `Sized` instance. We"]
+    #[doc = " treat the `Callable`-typed `__len__` as a function, so accessing `Sized().__len__`"]
+    #[doc = " binds the `instance` parameter and gives it the signature `() -> int`:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " from collections.abc import Callable"]
+    #[doc = ""]
+    #[doc = " def length(instance: \"Sized\") -> int:"]
+    #[doc = "     return 1"]
+    #[doc = ""]
+    #[doc = " class Sized:"]
+    #[doc = "     __len__: Callable[[\"Sized\"], int] = length"]
+    #[doc = ""]
+    #[doc = " len(Sized())  # Returns 1."]
+    #[doc = " ```"]
     Regular,
 
-    /// Callable objects modeled as instances of Python's `types.FunctionType`.
-    ///
-    /// A [`Type::FunctionLiteral`] identifies a particular function definition. This kind
-    /// represents functions with the given signatures without requiring that identity. It is
-    /// also used for lambdas and synthesized methods of dataclasses and named tuples.
-    ///
-    /// We model these callables as follows:
-    ///
-    /// - These callables are always truthy.
-    /// - Member lookup uses `types.FunctionType`, exposing attributes such as `__name__`,
-    ///   `__qualname__`, `__module__`, `__code__`, `__defaults__`, and `__annotations__`.
-    ///   `__call__` retains the callable's precise signatures.
-    /// - Their metatype is the `types.FunctionType` class literal.
-    /// - They are subtypes of `types.FunctionType`. They can also satisfy a
-    ///   [`Self::Regular`] callable type with a compatible signature, but a regular callable
-    ///   cannot satisfy a function-like callable type merely by having a compatible signature.
-    /// - They use `types.FunctionType` as their owner type when constructing `super()`.
-    /// - They act as [non-data descriptors][descriptor-protocol]: access through a class leaves
-    ///   the signature unchanged, while access through an instance binds the first parameter
-    ///   to that instance, producing a [`super::BoundMethodType`] that does not bind again.
-    /// - Like function literals, they defer binding `typing.Self` until the receiver is known
-    ///   from the call's arguments, as illustrated below.
-    ///
-    /// In this example, `Base.identity` is function-like because of the decorator. Retrieving
-    /// it from `Base` does not fix `Self` to `Base`: the subsequent call passes a `Child`
-    /// instance, so both the receiver's type and the return type are `Child`.
-    ///
-    /// ```python
-    /// from collections.abc import Callable
-    /// from typing import Self, reveal_type
-    ///
-    /// def preserve[**P, R](function: Callable[P, R]) -> Callable[P, R]:
-    ///     return function
-    ///
-    /// class Base:
-    ///     @preserve
-    ///     def identity(self) -> Self:
-    ///         return self
-    ///
-    /// class Child(Base):
-    ///     pass
-    ///
-    /// identity = Base.identity
-    /// reveal_type(identity(Child()))  # Child
-    /// ```
-    ///
-    /// When inferring a mutable collection's element type, we generalize function literals to
-    /// function-like callables. This allows the list below to contain other functions with
-    /// compatible signatures, rather than restricting it to the single function `first`:
-    ///
-    /// ```python
-    /// def first(value: int) -> str:
-    ///     return str(value)
-    ///
-    /// def second(value: int) -> str:
-    ///     return f"{value}!"
-    ///
-    /// callbacks = [first]  # Inferred as list[(value: int) -> str].
-    /// callbacks.append(second)
-    /// ```
-    ///
-    /// [descriptor-protocol]: https://docs.python.org/3/howto/descriptor.html#descriptor-protocol
+    #[doc = " Callable objects modeled as instances of Python's `types.FunctionType`."]
+    #[doc = ""]
+    #[doc = " A [`Type::FunctionLiteral`] identifies a particular function definition. This kind"]
+    #[doc = " represents functions with the given signatures without requiring that identity. It is"]
+    #[doc = " also used for lambdas and synthesized methods of dataclasses and named tuples."]
+    #[doc = ""]
+    #[doc = " We model these callables as follows:"]
+    #[doc = ""]
+    #[doc = " - These callables are always truthy."]
+    #[doc = " - Member lookup uses `types.FunctionType`, exposing attributes such as `__name__`,"]
+    #[doc = "   `__qualname__`, `__module__`, `__code__`, `__defaults__`, and `__annotations__`."]
+    #[doc = "   `__call__` retains the callable's precise signatures."]
+    #[doc = " - Their metatype is the `types.FunctionType` class literal."]
+    #[doc = " - They are subtypes of `types.FunctionType`. They can also satisfy a"]
+    #[doc = "   [`Self::Regular`] callable type with a compatible signature, but a regular callable"]
+    #[doc = "   cannot satisfy a function-like callable type merely by having a compatible signature."]
+    #[doc = " - They use `types.FunctionType` as their owner type when constructing `super()`."]
+    #[doc = " - They act as [non-data descriptors][descriptor-protocol]: access through a class leaves"]
+    #[doc = "   the signature unchanged, while access through an instance binds the first parameter"]
+    #[doc = "   to that instance, producing a [`super::BoundMethodType`] that does not bind again."]
+    #[doc = " - Like function literals, they defer binding `typing.Self` until the receiver is known"]
+    #[doc = "   from the call's arguments, as illustrated below."]
+    #[doc = ""]
+    #[doc = " In this example, `Base.identity` is function-like because of the decorator. Retrieving"]
+    #[doc = " it from `Base` does not fix `Self` to `Base`: the subsequent call passes a `Child`"]
+    #[doc = " instance, so both the receiver's type and the return type are `Child`."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " from collections.abc import Callable"]
+    #[doc = " from typing import Self, reveal_type"]
+    #[doc = ""]
+    #[doc = " def preserve[**P, R](function: Callable[P, R]) -> Callable[P, R]:"]
+    #[doc = "     return function"]
+    #[doc = ""]
+    #[doc = " class Base:"]
+    #[doc = "     @preserve"]
+    #[doc = "     def identity(self) -> Self:"]
+    #[doc = "         return self"]
+    #[doc = ""]
+    #[doc = " class Child(Base):"]
+    #[doc = "     pass"]
+    #[doc = ""]
+    #[doc = " identity = Base.identity"]
+    #[doc = " reveal_type(identity(Child()))  # Child"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " When inferring a mutable collection's element type, we generalize function literals to"]
+    #[doc = " function-like callables. This allows the list below to contain other functions with"]
+    #[doc = " compatible signatures, rather than restricting it to the single function `first`:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def first(value: int) -> str:"]
+    #[doc = "     return str(value)"]
+    #[doc = ""]
+    #[doc = " def second(value: int) -> str:"]
+    #[doc = "     return f\"{value}!\""]
+    #[doc = ""]
+    #[doc = " callbacks = [first]  # Inferred as list[(value: int) -> str]."]
+    #[doc = " callbacks.append(second)"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " [descriptor-protocol]: https://docs.python.org/3/howto/descriptor.html#descriptor-protocol"]
     FunctionLike,
 
-    /// A `Callable[P, R]`-typed dunder attribute whose parameters come from a `ParamSpec`.
-    ///
-    /// This has the runtime assumptions of [`Self::Regular`]: truthiness is ambiguous,
-    /// member lookup exposes `object` attributes, and we do not treat these callables as
-    /// descriptors. The separate kind prevents the dunder descriptor heuristic from turning
-    /// it into [`Self::FunctionLike`] after `P` is specialized: the specialized parameters
-    /// already describe the callable's arguments.
-    ///
-    /// In the example below, specializing `P` to `[str]` gives `callback.__call__` the signature
-    /// `(str, /) -> int`. Binding a receiver would incorrectly remove its `str` parameter:
-    ///
-    /// ```python
-    /// from collections.abc import Callable
-    ///
-    /// class Callback[**P]:
-    ///     __call__: Callable[P, int]
-    ///
-    /// class Length(Callback[[str]]):
-    ///     def __call__(self, text: str) -> int:
-    ///         return len(text)
-    ///
-    /// def invoke(callback: Callback[[str]]) -> int:
-    ///     return callback("hello")
-    ///
-    /// invoke(Length())  # Returns 5.
-    /// ```
-    ///
-    /// This variant is used to represent the callable object itself; [`Self::ParamSpecValue`]
-    /// represents the parameter list substituted for `P`.
+    #[doc = " A `Callable[P, R]`-typed dunder attribute whose parameters come from a `ParamSpec`."]
+    #[doc = ""]
+    #[doc = " This has the runtime assumptions of [`Self::Regular`]: truthiness is ambiguous,"]
+    #[doc = " member lookup exposes `object` attributes, and we do not treat these callables as"]
+    #[doc = " descriptors. The separate kind prevents the dunder descriptor heuristic from turning"]
+    #[doc = " it into [`Self::FunctionLike`] after `P` is specialized: the specialized parameters"]
+    #[doc = " already describe the callable's arguments."]
+    #[doc = ""]
+    #[doc = " In the example below, specializing `P` to `[str]` gives `callback.__call__` the signature"]
+    #[doc = " `(str, /) -> int`. Binding a receiver would incorrectly remove its `str` parameter:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " from collections.abc import Callable"]
+    #[doc = ""]
+    #[doc = " class Callback[**P]:"]
+    #[doc = "     __call__: Callable[P, int]"]
+    #[doc = ""]
+    #[doc = " class Length(Callback[[str]]):"]
+    #[doc = "     def __call__(self, text: str) -> int:"]
+    #[doc = "         return len(text)"]
+    #[doc = ""]
+    #[doc = " def invoke(callback: Callback[[str]]) -> int:"]
+    #[doc = "     return callback(\"hello\")"]
+    #[doc = ""]
+    #[doc = " invoke(Length())  # Returns 5."]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " This variant is used to represent the callable object itself; [`Self::ParamSpecValue`]"]
+    #[doc = " represents the parameter list substituted for `P`."]
     DunderParamSpec,
 
-    /// A callable with the descriptor behavior of `staticmethod`.
     StaticMethodLike,
 
-    /// A callable with the descriptor behavior of `classmethod`.
     ClassMethodLike,
 
-    /// An internal representation of the value bound to a `typing.ParamSpec` type variable.
-    ///
-    /// Unlike the other variants, this does not represent a callable object in its entirety:
-    /// it represents only the parameter lists substituted for a `ParamSpec`.
-    ///
-    /// We reuse callable signatures to store the parameter lists, including overloads, with
-    /// `Unknown` return types as placeholders. Specialization extracts these parameters into
-    /// `Callable[P, R]`, `Concatenate`, or paired `P.args`/`P.kwargs` annotations while preserving
-    /// the enclosing callable's return type. A single signature is displayed as a parameter
-    /// list, without a return type.
-    ///
-    /// This kind also distinguishes gradual `...` parameter lists and their top and bottom
-    /// materializations from ordinary callable types in type-relation checks. It does not
-    /// carry the runtime `typing.ParamSpec` instance behavior of a `ParamSpec` declaration.
     ParamSpecValue,
 }
 
-/// A "policy" enum that describes how `type[]` types should be upcast
-/// to `Callable` types.
-///
-/// `type[T]` is generally considered assignable to
-/// `Callable[<constructor signature of T>, T]` in Python, and most
-/// type-checking in Python uses assignability rather than subtyping
-/// when determining whether to emit errors on code, so -- despite its
-/// scary name -- [`UpcastPolicy::Unsound`] is actually the policy that
-/// you probably want in most situations. We *have* to use
-/// [`UpcastPolicy::Sound`], however, when doing subtyping or redundancy
-/// checks, because constructor signatures in subclasses are not checked
-/// for Liskov substitutability: `type[S]` may not be a subtype of
-/// `Callable[<constructor signature of T>, T]` even if `S` is a subtype
-/// of `T`. If this unsoundness leaked into our union simplification or
-/// subtyping checks, it would ead to nontransitivity of subtyping,
-/// breaking fundamental assumptions in our model.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, Default)]
 pub(crate) enum UpcastPolicy {
-    /// Only upcast types to callables in a sound fashion.
-    ///
-    /// This means that `type[T]` is upcast to `Top[Callable[..., T]]`
-    /// rather than `Callable[<constructor signature of T>, T]`,
-    /// since the former is sound while the latter is not.
     Sound,
 
-    /// Allow unsound upcasts to callables, such as treating `type[T]` as
-    /// `Callable[<constructor signature of T>, T`.
     #[default]
     Unsound,
 }
@@ -735,12 +684,6 @@ impl From<TypeRelation> for UpcastPolicy {
     }
 }
 
-/// This type represents the set of all callable objects with a certain, possibly overloaded,
-/// signature.
-///
-/// It can be written in type expressions using `typing.Callable`. `lambda` expressions are
-/// inferred directly as `CallableType`s; all function-literal types are subtypes of a
-/// `CallableType`.
 #[salsa::interned(debug, constructor=new_internal, heap_size=ruff_memory_usage::heap_size)]
 pub struct CallableType<'db> {
     #[returns(ref)]
@@ -749,8 +692,6 @@ pub struct CallableType<'db> {
     #[returns(copy)]
     pub(super) kind: CallableTypeKind,
 
-    /// The declaration on which `@deprecated` wrapped this callable. Retain the declaration
-    /// for diagnostic names, source annotations, and deduplication, independently of binding kind.
     #[returns(copy)]
     pub(crate) deprecated: Option<OverloadLiteral<'db>>,
 }
@@ -780,7 +721,6 @@ impl<'db> CallableType<'db> {
         Self::new_internal(db, self.signatures(db), self.kind(db), Some(deprecated))
     }
 
-    /// Replace the signatures without losing binding behavior or deprecation metadata.
     pub(crate) fn with_signatures<S>(self, db: &'db dyn Db, signatures: S) -> Self
     where
         S: salsa::Lookup<CallableSignature<'db>> + std::hash::Hash,
@@ -852,12 +792,10 @@ impl<'db> CallableType<'db> {
         signature.parameters().is_top()
     }
 
-    /// Create a callable type which accepts any parameters and returns an `Unknown` type.
     pub(crate) fn unknown(db: &'db dyn Db) -> CallableType<'db> {
         Self::single(db, Signature::unknown())
     }
 
-    /// Create the fully static `Top[Callable[..., object]]` type.
     pub(crate) fn top(db: &'db dyn Db) -> CallableType<'db> {
         Self::single(db, Signature::new(Parameters::top(), Type::object()))
     }
@@ -891,7 +829,6 @@ impl<'db> CallableType<'db> {
         matches!(self.kind(db), CallableTypeKind::StaticMethodLike)
     }
 
-    /// Returns `true` if this callable represents a function used as a class member.
     pub fn is_method_like(self, db: &'db dyn Db) -> bool {
         matches!(
             self.kind(db),
@@ -905,13 +842,10 @@ impl<'db> CallableType<'db> {
         self.with_kind(db, CallableTypeKind::Regular)
     }
 
-    /// Retain every parameter signature and its generic context, but erase return types
-    /// that do not participate in a `ParamSpec` specialization.
     pub(crate) fn into_paramspec_value(self, db: &'db dyn Db) -> CallableType<'db> {
         Self::paramspec_value_from_signatures(db, self.signatures(db).clone())
     }
 
-    /// Returns the reduced callable produced by partially applying selected overloads.
     pub(crate) fn from_partial_overloads(
         db: &'db dyn Db,
         overloads: impl IntoIterator<Item = Signature<'db>>,
@@ -921,7 +855,6 @@ impl<'db> CallableType<'db> {
             .then(|| Self::new(db, signatures, CallableTypeKind::Regular))
     }
 
-    /// Reifies this callable as the nominal `functools.partial[T]` instance for its return type.
     pub(crate) fn into_functools_partial_instance(
         self,
         db: &'db dyn Db,
@@ -931,7 +864,6 @@ impl<'db> CallableType<'db> {
         KnownClass::FunctoolsPartial.to_specialized_instance(db, env, &[return_ty])
     }
 
-    /// Wraps this reduced callable as a synthetic `functools.partial(...)` instance type.
     pub(crate) fn into_precise_functools_partial_instance(
         self,
         db: &'db dyn Db,
@@ -942,10 +874,6 @@ impl<'db> CallableType<'db> {
         ))
     }
 
-    /// Binds a method receiver, specializing its signatures and removing incompatible overloads.
-    ///
-    /// `typing_self_type` is used to replace `typing.Self`, which differs from `receiver_type`
-    /// for class methods.
     pub(super) fn bind_self(
         self,
         db: &'db dyn Db,
@@ -984,38 +912,34 @@ impl<'db> CallableType<'db> {
         )
     }
 
-    /// Create a callable type which represents a fully-static "bottom" callable.
-    ///
-    /// Specifically, this represents a callable type with a single signature:
-    /// `(*args: object, **kwargs: object) -> Never`.
     pub(crate) fn bottom(db: &'db dyn Db) -> CallableType<'db> {
         Self::new(db, CallableSignature::bottom(), CallableTypeKind::Regular)
     }
 
-    /// Returns whether this callable can stand in for `target`. The source overloads must
-    /// collectively cover every target overload.
-    ///
-    /// In this stub, the two overloads of `Child.parse` together accept every `int | str` call
-    /// that `Base.parse` accepts. The override still fails because neither overload accepts `bytes`.
-    ///
-    /// ```python
-    /// from typing import overload
-    ///
-    /// class Base:
-    ///     @overload
-    ///     def parse(self, x: int | str) -> str: ...
-    ///     @overload
-    ///     def parse(self, x: bytes) -> str: ...
-    ///
-    /// class Child(Base):
-    ///     @overload
-    ///     def parse(self, x: int) -> str: ...
-    ///     @overload
-    ///     def parse(self, x: str) -> str: ...
-    /// ```
-    ///
-    /// A boolean check can stop at the first target overload whose constraints do not hold for
-    /// every specialization. Inference needs the combined constraints for the whole callable.
+    #[doc = " Returns whether this callable can stand in for `target`. The source overloads must"]
+    #[doc = " collectively cover every target overload."]
+    #[doc = ""]
+    #[doc = " In this stub, the two overloads of `Child.parse` together accept every `int | str` call"]
+    #[doc = " that `Base.parse` accepts. The override still fails because neither overload accepts `bytes`."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " from typing import overload"]
+    #[doc = ""]
+    #[doc = " class Base:"]
+    #[doc = "     @overload"]
+    #[doc = "     def parse(self, x: int | str) -> str: ..."]
+    #[doc = "     @overload"]
+    #[doc = "     def parse(self, x: bytes) -> str: ..."]
+    #[doc = ""]
+    #[doc = " class Child(Base):"]
+    #[doc = "     @overload"]
+    #[doc = "     def parse(self, x: int) -> str: ..."]
+    #[doc = "     @overload"]
+    #[doc = "     def parse(self, x: str) -> str: ..."]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " A boolean check can stop at the first target overload whose constraints do not hold for"]
+    #[doc = " every specialization. Inference needs the combined constraints for the whole callable."]
     pub(super) fn is_assignable_to(
         self,
         db: &'db dyn Db,
@@ -1085,13 +1009,6 @@ impl<'db> CallableType<'db> {
     }
 }
 
-/// Converting a type "into a callable" can possibly return a _union_ of callables. Eventually,
-/// when coercing that result to a single type, you'll get a `UnionType`. But this lets you handle
-/// that result as a list of `CallableType`s before merging them into a `UnionType` should that be
-/// helpful.
-///
-/// Note that this type is guaranteed to contain at least one callable. If you need to support "no
-/// callables" as a possibility, use `Option<CallableTypes>`.
 #[derive(Clone, Debug, Eq, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) struct CallableTypes<'db>(SmallVec<[CallableType<'db>; 1]>);
 
@@ -1129,8 +1046,6 @@ impl<'db> CallableTypes<'db> {
         self.0.iter()
     }
 
-    /// Iterates over every signature of every callable alternative without merging the
-    /// alternatives into an overloaded callable.
     pub(crate) fn signatures(&self, db: &'db dyn Db) -> impl Iterator<Item = &'db Signature<'db>> {
         self.0
             .iter()
@@ -1146,7 +1061,6 @@ impl<'db> CallableTypes<'db> {
         Self::from_elements(self.0.iter().map(|element| f(*element)))
     }
 
-    /// Merges reduced callables into one precise `functools.partial(...)` instance type.
     pub(crate) fn into_precise_functools_partial_instance(
         self,
         db: &'db dyn Db,
@@ -1172,9 +1086,6 @@ impl<'a, 'db> IntoIterator for &'a CallableTypes<'db> {
 }
 
 impl<'c, 'db> TypeRelationChecker<'_, 'c, 'db> {
-    /// Check whether one callable type has the given relation to another callable type.
-    ///
-    /// See [`Type::is_subtype_of`] and [`Type::is_assignable_to`] for more details.
     pub(super) fn check_callable_pair(
         &self,
         db: &'db dyn Db,

@@ -18,31 +18,31 @@ const BIDI_UNICODE: [char; 11] = [
     '\u{061C}',
 ];
 
-/// ## What it does
-/// Checks for bidirectional formatting characters.
-///
-/// ## Why is this bad?
-/// The interaction between bidirectional formatting characters and the
-/// surrounding code can be surprising to those that are unfamiliar
-/// with right-to-left writing systems.
-///
-/// In some cases, bidirectional formatting characters can also be used to
-/// obfuscate code and introduce or mask security vulnerabilities.
-///
-/// ## Example
-/// ```python
-/// example = "x‏" * 100  #    "‏x" is assigned
-/// ```
-///
-/// The example uses two `RIGHT-TO-LEFT MARK`s to make the `100 * ` appear inside the comment.
-/// Without the `RIGHT-TO-LEFT MARK`s, the code looks like this:
-///
-/// ```py
-/// example = "x" * 100  #    "x" is assigned
-/// ```
-///
-/// ## References
-/// - [PEP 672: Bidirectional Marks, Embeddings, Overrides and Isolates](https://peps.python.org/pep-0672/#bidirectional-marks-embeddings-overrides-and-isolates)
+#[doc = r#"## What it does
+Checks for bidirectional formatting characters.
+
+## Why is this bad?
+The interaction between bidirectional formatting characters and the
+surrounding code can be surprising to those that are unfamiliar
+with right-to-left writing systems.
+
+In some cases, bidirectional formatting characters can also be used to
+obfuscate code and introduce or mask security vulnerabilities.
+
+## Example
+```python
+example = "x‏" * 100  #    "‏x" is assigned
+```
+
+The example uses two `RIGHT-TO-LEFT MARK`s to make the `100 * ` appear inside the comment.
+Without the `RIGHT-TO-LEFT MARK`s, the code looks like this:
+
+```py
+example = "x" * 100  #    "x" is assigned
+```
+
+## References
+- [PEP 672: Bidirectional Marks, Embeddings, Overrides and Isolates](https://peps.python.org/pep-0672/#bidirectional-marks-embeddings-overrides-and-isolates)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.244", category = Category::Suspicious)]
 pub(crate) struct BidirectionalUnicode;
@@ -54,7 +54,6 @@ impl Violation for BidirectionalUnicode {
     }
 }
 
-/// PLE2502
 pub(crate) fn bidirectional_unicode(line: &Line, context: &LintContext) {
     let text = line.as_str();
     if let Some(start) = memchr::memchr2(0xD8, 0xE2, text.as_bytes())

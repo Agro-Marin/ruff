@@ -1,7 +1,3 @@
-//! This module provides utility functions for indexing (`PyIndex`) and slicing
-//! operations (`PySlice`) on iterators, following the semantics of equivalent
-//! operations in Python.
-
 use std::num::NonZeroI32;
 
 use crate::{Db, ProgramEnvironment};
@@ -132,7 +128,6 @@ pub(crate) trait PySlice<'db> {
     ) -> Result<impl Iterator<Item = Self::Item>, StepSizeZeroError>;
 }
 
-/// Returns a static Python slice for a known non-zero step.
 pub(crate) fn py_slice_with_step<T>(
     elements: &[T],
     start: Option<i32>,

@@ -9,30 +9,30 @@ use crate::codes::Category;
 use crate::fix;
 use crate::{AlwaysFixableViolation, Fix};
 
-/// ## What it does
-/// Checks for an empty type-checking block.
-///
-/// ## Why is this bad?
-/// The type-checking block does not do anything and should be removed to avoid
-/// confusion.
-///
-/// ## Example
-/// ```python
-/// from typing import TYPE_CHECKING
-///
-/// if TYPE_CHECKING:
-///     pass
-///
-/// print("Hello, world!")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// print("Hello, world!")
-/// ```
-///
-/// ## References
-/// - [PEP 563: Runtime annotation resolution and `TYPE_CHECKING`](https://peps.python.org/pep-0563/#runtime-annotation-resolution-and-type-checking)
+#[doc = r#"## What it does
+Checks for an empty type-checking block.
+
+## Why is this bad?
+The type-checking block does not do anything and should be removed to avoid
+confusion.
+
+## Example
+```python
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    pass
+
+print("Hello, world!")
+```
+
+Use instead:
+```python
+print("Hello, world!")
+```
+
+## References
+- [PEP 563: Runtime annotation resolution and `TYPE_CHECKING`](https://peps.python.org/pep-0563/#runtime-annotation-resolution-and-type-checking)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.8.0", category = Category::Suspicious)]
 pub(crate) struct EmptyTypeCheckingBlock;
@@ -48,7 +48,6 @@ impl AlwaysFixableViolation for EmptyTypeCheckingBlock {
     }
 }
 
-/// TC005
 pub(crate) fn empty_type_checking_block(checker: &Checker, stmt: &ast::StmtIf) {
     if !typing::is_type_checking_block(stmt, checker.semantic()) {
         return;

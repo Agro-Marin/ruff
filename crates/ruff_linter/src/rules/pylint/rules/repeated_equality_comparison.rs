@@ -15,44 +15,44 @@ use crate::codes::Category;
 use crate::fix::snippet::SourceCodeSnippet;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for repeated equality comparisons that can be rewritten as a membership
-/// test.
-///
-/// This rule will try to determine if the values are hashable
-/// and the fix will use a `set` if they are. If unable to determine, the fix
-/// will use a `tuple` and suggest the use of a `set`.
-///
-/// ## Why is this bad?
-/// To check if a variable is equal to one of many values, it is common to
-/// write a series of equality comparisons (e.g.,
-/// `foo == "bar" or foo == "baz"`).
-///
-/// Instead, prefer to combine the values into a collection and use the `in`
-/// operator to check for membership, which is more performant and succinct.
-/// If the items are hashable, use a `set` for efficiency; otherwise, use a
-/// `tuple`.
-///
-/// ## Fix safety
-/// This rule is always unsafe since literal sets and tuples
-/// evaluate their members eagerly whereas `or` comparisons
-/// are short-circuited. It is therefore possible that a fix
-/// will change behavior in the presence of side-effects.
-///
-/// ## Example
-/// ```python
-/// foo == "bar" or foo == "baz" or foo == "qux"
-/// ```
-///
-/// Use instead:
-/// ```python
-/// foo in {"bar", "baz", "qux"}
-/// ```
-///
-/// ## References
-/// - [Python documentation: Comparisons](https://docs.python.org/3/reference/expressions.html#comparisons)
-/// - [Python documentation: Membership test operations](https://docs.python.org/3/reference/expressions.html#membership-test-operations)
-/// - [Python documentation: `set`](https://docs.python.org/3/library/stdtypes.html#set)
+#[doc = r#"## What it does
+Checks for repeated equality comparisons that can be rewritten as a membership
+test.
+
+This rule will try to determine if the values are hashable
+and the fix will use a `set` if they are. If unable to determine, the fix
+will use a `tuple` and suggest the use of a `set`.
+
+## Why is this bad?
+To check if a variable is equal to one of many values, it is common to
+write a series of equality comparisons (e.g.,
+`foo == "bar" or foo == "baz"`).
+
+Instead, prefer to combine the values into a collection and use the `in`
+operator to check for membership, which is more performant and succinct.
+If the items are hashable, use a `set` for efficiency; otherwise, use a
+`tuple`.
+
+## Fix safety
+This rule is always unsafe since literal sets and tuples
+evaluate their members eagerly whereas `or` comparisons
+are short-circuited. It is therefore possible that a fix
+will change behavior in the presence of side-effects.
+
+## Example
+```python
+foo == "bar" or foo == "baz" or foo == "qux"
+```
+
+Use instead:
+```python
+foo in {"bar", "baz", "qux"}
+```
+
+## References
+- [Python documentation: Comparisons](https://docs.python.org/3/reference/expressions.html#comparisons)
+- [Python documentation: Membership test operations](https://docs.python.org/3/reference/expressions.html#membership-test-operations)
+- [Python documentation: `set`](https://docs.python.org/3/library/stdtypes.html#set)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.279", category = Category::Pedantic)]
 pub(crate) struct RepeatedEqualityComparison {
@@ -86,7 +86,6 @@ impl AlwaysFixableViolation for RepeatedEqualityComparison {
     }
 }
 
-/// PLR1714
 pub(crate) fn repeated_equality_comparison(checker: &Checker, bool_op: &ast::ExprBoolOp) {
     let mut value_to_comparators: FxHashMap<ComparableExpr, (&Expr, Vec<&Expr>, Vec<usize>)> =
         FxHashMap::with_capacity_and_hasher(bool_op.values.len() * 2, FxBuildHasher);
@@ -214,9 +213,6 @@ pub(crate) fn repeated_equality_comparison(checker: &Checker, bool_op: &ast::Exp
     }
 }
 
-/// Return `true` if the given expression is compatible with a membership test.
-/// E.g., `==` operators can be joined with `or` and `!=` operators can be
-/// joined with `and`.
 fn to_allowed_value<'a>(
     bool_op: BoolOp,
     value: &'a Expr,
@@ -255,8 +251,6 @@ fn to_allowed_value<'a>(
     Some((left, right))
 }
 
-/// Generate a string like `obj in (a, b, c)` or `obj not in (a, b, c)`.
-/// If `all_hashable` is `true`, the string will use a set instead of a tuple.
 fn merged_membership_test(
     left: &Expr,
     op: BoolOp,

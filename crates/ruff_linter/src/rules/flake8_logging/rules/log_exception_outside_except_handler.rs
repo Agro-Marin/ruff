@@ -8,67 +8,67 @@ use crate::codes::Category;
 use crate::rules::flake8_logging::helpers::outside_handlers;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for `.exception()` logging calls outside of exception handlers.
-///
-/// ## Why is this bad?
-/// [The documentation] states:
-/// > This function should only be called from an exception handler.
-///
-/// Calling `.exception()` outside of an exception handler
-/// attaches `None` as exception information, leading to confusing messages:
-///
-/// ```pycon
-/// >>> logging.exception("example")
-/// ERROR:root:example
-/// NoneType: None
-/// ```
-///
-/// ## Example
-///
-/// ```python
-/// import logging
-///
-/// logging.exception("Foobar")
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// import logging
-///
-/// logging.error("Foobar")
-/// ```
-///
-/// ## Known limitations
-/// This rule checks whether a call is _defined_ inside an exception handler, not
-/// whether it _executes_ inside one. A function defined in an `except` block but
-/// called outside of it will not be flagged, despite the fact that the call may
-/// not have access to an active exception at runtime:
-///
-/// ```python
-/// import logging
-///
-///
-/// try:
-///     raise ValueError()
-/// except Exception:
-///
-///     def handler():
-///         logging.exception("Foobar")  # LOG004 not raised (false negative)
-///
-///
-/// handler()
-/// ```
-///
-/// ## Fix safety
-/// The fix, if available, will always be marked as unsafe, as it changes runtime behavior.
-///
-/// ## Options
-///
-/// - `lint.logger-objects`
-///
-/// [The documentation]: https://docs.python.org/3/library/logging.html#logging.exception
+#[doc = r#"## What it does
+Checks for `.exception()` logging calls outside of exception handlers.
+
+## Why is this bad?
+[The documentation] states:
+> This function should only be called from an exception handler.
+
+Calling `.exception()` outside of an exception handler
+attaches `None` as exception information, leading to confusing messages:
+
+```pycon
+>>> logging.exception("example")
+ERROR:root:example
+NoneType: None
+```
+
+## Example
+
+```python
+import logging
+
+logging.exception("Foobar")
+```
+
+Use instead:
+
+```python
+import logging
+
+logging.error("Foobar")
+```
+
+## Known limitations
+This rule checks whether a call is _defined_ inside an exception handler, not
+whether it _executes_ inside one. A function defined in an `except` block but
+called outside of it will not be flagged, despite the fact that the call may
+not have access to an active exception at runtime:
+
+```python
+import logging
+
+
+try:
+    raise ValueError()
+except Exception:
+
+    def handler():
+        logging.exception("Foobar")  # LOG004 not raised (false negative)
+
+
+handler()
+```
+
+## Fix safety
+The fix, if available, will always be marked as unsafe, as it changes runtime behavior.
+
+## Options
+
+- `lint.logger-objects`
+
+[The documentation]: https://docs.python.org/3/library/logging.html#logging.exception"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.0", category = Category::Pedantic)]
 pub(crate) struct LogExceptionOutsideExceptHandler;
@@ -86,7 +86,6 @@ impl Violation for LogExceptionOutsideExceptHandler {
     }
 }
 
-/// LOG004
 pub(crate) fn log_exception_outside_except_handler(checker: &Checker, call: &ExprCall) {
     let semantic = checker.semantic();
 

@@ -7,40 +7,40 @@ use crate::codes::Category;
 use crate::docstrings::Docstring;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for single-line docstrings that are broken across multiple lines.
-///
-/// ## Why is this bad?
-/// [PEP 257] recommends that docstrings that _can_ fit on one line should be
-/// formatted on a single line, for consistency and readability.
-///
-/// ## Example
-/// ```python
-/// def average(values: list[float]) -> float:
-///     """
-///     Return the mean of the given values.
-///     """
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def average(values: list[float]) -> float:
-///     """Return the mean of the given values."""
-/// ```
-///
-/// ## Fix safety
-/// The fix is marked as unsafe because it could affect tools that parse docstrings,
-/// documentation generators, or custom introspection utilities that rely on
-/// specific docstring formatting.
-///
-/// ## Options
-///
-/// - `lint.pydocstyle.ignore-decorators`
-///
-/// ## References
-/// - [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
-///
-/// [PEP 257]: https://peps.python.org/pep-0257/
+#[doc = r#"## What it does
+Checks for single-line docstrings that are broken across multiple lines.
+
+## Why is this bad?
+[PEP 257] recommends that docstrings that _can_ fit on one line should be
+formatted on a single line, for consistency and readability.
+
+## Example
+```python
+def average(values: list[float]) -> float:
+    """
+    Return the mean of the given values.
+    """
+```
+
+Use instead:
+```python
+def average(values: list[float]) -> float:
+    """Return the mean of the given values."""
+```
+
+## Fix safety
+The fix is marked as unsafe because it could affect tools that parse docstrings,
+documentation generators, or custom introspection utilities that rely on
+specific docstring formatting.
+
+## Options
+
+- `lint.pydocstyle.ignore-decorators`
+
+## References
+- [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
+
+[PEP 257]: https://peps.python.org/pep-0257/"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.68", category = Category::Pedantic)]
 pub(crate) struct UnnecessaryMultilineDocstring;
@@ -58,7 +58,6 @@ impl Violation for UnnecessaryMultilineDocstring {
     }
 }
 
-/// D200
 pub(crate) fn one_liner(checker: &Checker, docstring: &Docstring) {
     let mut line_count = 0;
     let mut non_empty_line_count = 0;

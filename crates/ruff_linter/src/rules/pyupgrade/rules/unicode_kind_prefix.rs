@@ -6,25 +6,25 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for uses of the Unicode kind prefix (`u`) in strings.
-///
-/// ## Why is this bad?
-/// In Python 3, all strings are Unicode by default. The Unicode kind prefix is
-/// unnecessary and should be removed to avoid confusion.
-///
-/// ## Example
-/// ```python
-/// u"foo"
-/// ```
-///
-/// Use instead:
-/// ```python
-/// "foo"
-/// ```
-///
-/// ## References
-/// - [Python documentation: Unicode HOWTO](https://docs.python.org/3/howto/unicode.html)
+#[doc = r#"## What it does
+Checks for uses of the Unicode kind prefix (`u`) in strings.
+
+## Why is this bad?
+In Python 3, all strings are Unicode by default. The Unicode kind prefix is
+unnecessary and should be removed to avoid confusion.
+
+## Example
+```python
+u"foo"
+```
+
+Use instead:
+```python
+"foo"
+```
+
+## References
+- [Python documentation: Unicode HOWTO](https://docs.python.org/3/howto/unicode.html)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.201", category = Category::Complexity)]
 pub(crate) struct UnicodeKindPrefix;
@@ -40,7 +40,6 @@ impl AlwaysFixableViolation for UnicodeKindPrefix {
     }
 }
 
-/// UP025
 pub(crate) fn unicode_kind_prefix(checker: &Checker, string: &StringLiteral) {
     if string.flags.prefix().is_unicode() {
         let mut diagnostic = checker.report_diagnostic(UnicodeKindPrefix, string.range);

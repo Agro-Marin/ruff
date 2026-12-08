@@ -1,82 +1,67 @@
 use std::convert::Infallible;
 
-/// Generic handling of two possible approaches to an Error:
-///
-/// * [`FallibleStrategy`]: The code should simply fail
-/// * [`UseDefaultStrategy`]: The code should apply default values and never fail
-///
-/// Any function that wants to be made generic over these approaches should be changed thusly.
-///
-/// Old:
-///
-/// ```ignore
-/// fn do_thing()
-///     -> Result<T, E>
-/// {
-///     let x = something_fallible()?;
-///     Ok(x)
-/// }
-/// ```
-///
-/// New:
-///
-/// ```ignore
-/// fn do_thing<Strategy: MisconfigurationStrategy>(strategy: &Strategy)
-///     -> Result<T, Strategy::Error<E>>
-/// {
-///     let x = strategy.fallback(something_fallible(), |err| {
-///         tracing::debug!("Failed to get value: {err}");
-///         MyType::default()
-///     })?;
-///     Ok(x)
-/// }
-/// ```
-///
-/// The key trick is instead of returning `Result<T, E>` your function should
-/// return `Result<T, Strategy::Error<E>>`. Which simplifies to:
-///
-/// * [`FallibleStrategy`]: `Result<T, E>`
-/// * [`UseDefaultStrategy`]: `Result<T, Infallible>` ~= `T`
-///
-/// Notably, if your function returns `Result<T, Strategy::Error<E>>` you will
-/// be *statically prevented* from returning an `Err` without going through
-/// [`MisconfigurationStrategy::fallback`][] or [`MisconfigurationStrategy::fallback_opt`][]
-/// which ensure you're handling both approaches (or you wrote an `unwrap` but
-/// those standout far more than adding a new `?` to a function that must be able to Not Fail).
-///
-/// Also, for any caller that passes in [`UseDefaultStrategy`], they will be able
-/// to write `let Ok(val) = do_thing(&UseDefaultStrategy);` instead of having to
-/// write an `unwrap()`.
+#[doc = " Generic handling of two possible approaches to an Error:"]
+#[doc = ""]
+#[doc = " * [`FallibleStrategy`]: The code should simply fail"]
+#[doc = " * [`UseDefaultStrategy`]: The code should apply default values and never fail"]
+#[doc = ""]
+#[doc = " Any function that wants to be made generic over these approaches should be changed thusly."]
+#[doc = ""]
+#[doc = " Old:"]
+#[doc = ""]
+#[doc = " ```ignore"]
+#[doc = " fn do_thing()"]
+#[doc = "     -> Result<T, E>"]
+#[doc = " {"]
+#[doc = "     let x = something_fallible()?;"]
+#[doc = "     Ok(x)"]
+#[doc = " }"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " New:"]
+#[doc = ""]
+#[doc = " ```ignore"]
+#[doc = " fn do_thing<Strategy: MisconfigurationStrategy>(strategy: &Strategy)"]
+#[doc = "     -> Result<T, Strategy::Error<E>>"]
+#[doc = " {"]
+#[doc = "     let x = strategy.fallback(something_fallible(), |err| {"]
+#[doc = "         tracing::debug!(\"Failed to get value: {err}\");"]
+#[doc = "         MyType::default()"]
+#[doc = "     })?;"]
+#[doc = "     Ok(x)"]
+#[doc = " }"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " The key trick is instead of returning `Result<T, E>` your function should"]
+#[doc = " return `Result<T, Strategy::Error<E>>`. Which simplifies to:"]
+#[doc = ""]
+#[doc = " * [`FallibleStrategy`]: `Result<T, E>`"]
+#[doc = " * [`UseDefaultStrategy`]: `Result<T, Infallible>` ~= `T`"]
+#[doc = ""]
+#[doc = " Notably, if your function returns `Result<T, Strategy::Error<E>>` you will"]
+#[doc = " be *statically prevented* from returning an `Err` without going through"]
+#[doc = " [`MisconfigurationStrategy::fallback`][] or [`MisconfigurationStrategy::fallback_opt`][]"]
+#[doc = " which ensure you're handling both approaches (or you wrote an `unwrap` but"]
+#[doc = " those standout far more than adding a new `?` to a function that must be able to Not Fail)."]
+#[doc = ""]
+#[doc = " Also, for any caller that passes in [`UseDefaultStrategy`], they will be able"]
+#[doc = " to write `let Ok(val) = do_thing(&UseDefaultStrategy);` instead of having to"]
+#[doc = " write an `unwrap()`."]
 pub trait MisconfigurationStrategy {
-    /// * [`FallibleStrategy`][]: `E`
-    /// * [`UseDefaultStrategy`][]: [`Infallible`]
     type Error<E>;
 
-    /// Try to get the value out of a Result that we need to proceed.
-    ///
-    /// If [`UseDefaultStrategy`], on `Err` this will call `fallback_fn` to compute
-    /// a default value and always return `Ok`.
-    ///
-    /// If [`FallibleStrategy`] this is a no-op and will return the Result.
     fn fallback<T, E>(
         &self,
         result: Result<T, E>,
         fallback_fn: impl FnOnce(E) -> T,
     ) -> Result<T, Self::Error<E>>;
 
-    /// Try to get the value out of a Result that we can do without.
-    ///
-    /// If [`UseDefaultStrategy`], this will call `fallback_fn` to report an issue
-    /// (i.e. you can invoke `tracing::debug!` or something) and then return `None`.
-    ///
-    /// If [`FallibleStrategy`] this is a no-op and will return the Result (but `Ok` => `Ok(Some)`).
     fn fallback_opt<T, E>(
         &self,
         result: Result<T, E>,
         fallback_fn: impl FnOnce(E),
     ) -> Result<Option<T>, Self::Error<E>>;
 
-    /// Convenience to convert the inner `Error` to `anyhow::Error`.
     fn to_anyhow<T, E>(
         &self,
         result: Result<T, Self::Error<E>>,
@@ -84,7 +69,6 @@ pub trait MisconfigurationStrategy {
     where
         anyhow::Error: From<E>;
 
-    /// Convenience to map the inner `Error`.
     fn map_err<T, E1, E2>(
         &self,
         result: Result<T, Self::Error<E1>>,
@@ -92,8 +76,6 @@ pub trait MisconfigurationStrategy {
     ) -> Result<T, Self::Error<E2>>;
 }
 
-/// A [`MisconfigurationStrategy`] that refuses to *ever* return an `Err`
-/// and instead substitutes default values or skips functionality.
 #[derive(Default, Copy, Clone, Debug, PartialEq, Eq)]
 pub struct UseDefaultStrategy;
 
@@ -142,8 +124,6 @@ impl MisconfigurationStrategy for UseDefaultStrategy {
     }
 }
 
-/// A [`MisconfigurationStrategy`] that happily fails whenever
-/// an important `Err` is encountered.
 #[derive(Default, Copy, Clone, Debug, PartialEq, Eq)]
 pub struct FallibleStrategy;
 

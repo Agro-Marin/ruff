@@ -12,8 +12,6 @@ use ty_python_core::place::ScopedPlaceId;
 use ty_python_core::scope::{FileScopeId, ScopeKind};
 use ty_python_core::{ProgramFile, SemanticIndex, semantic_index};
 
-/// Returns `true` for definition kinds that create user-facing bindings we consider for
-/// unused-binding diagnostics.
 fn should_consider_definition(kind: &DefinitionKind<'_>) -> bool {
     match kind {
         DefinitionKind::NamedExpression(_)
@@ -44,16 +42,16 @@ fn should_consider_definition(kind: &DefinitionKind<'_>) -> bool {
     }
 }
 
-/// Returns whether a comprehension walrus belongs to an enclosing function or lambda.
-///
-/// ```python
-/// def last_item(items):
-///     [(last := item) for item in items]
-///     return last
-/// ```
-///
-/// A module-level walrus, or one declared `global` or `nonlocal` in its containing
-/// function, is not a local binding and must not receive an unused-binding diagnostic.
+#[doc = " Returns whether a comprehension walrus belongs to an enclosing function or lambda."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " def last_item(items):"]
+#[doc = "     [(last := item) for item in items]"]
+#[doc = "     return last"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " A module-level walrus, or one declared `global` or `nonlocal` in its containing"]
+#[doc = " function, is not a local binding and must not receive an unused-binding diagnostic."]
 fn comprehension_named_expression_is_local(
     index: &SemanticIndex<'_>,
     comprehension_scope: FileScopeId,
@@ -94,13 +92,6 @@ pub struct UnusedBinding {
     pub name: Name,
 }
 
-/// Collects unused local bindings for IDE-facing diagnostics.
-///
-/// This intentionally reports only function-, lambda-, and comprehension-scope bindings.
-/// Module- and class-scope bindings can still be observed indirectly (for example via
-/// imports or attribute access), so reporting them here would risk false positives
-/// without broader reference analysis. Bare local annotations (`x: int`) are also
-/// reported, but only if the symbol is neither bound nor used elsewhere in the scope.
 #[salsa::tracked(returns(deref), heap_size=ruff_memory_usage::heap_size)]
 pub fn unused_bindings(db: &dyn Db, file: ProgramFile<'_>) -> Box<[UnusedBinding]> {
     let source_file = file.file(db);

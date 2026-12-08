@@ -9,13 +9,10 @@ use ruff_text_size::TextRange;
 
 use crate::settings::LinterSettings;
 
-/// Returns `true` if a module member is public despite having an
-/// underscore-prefixed name.
 pub(crate) fn is_underscore_prefixed_public_member(qualified_name: &QualifiedName) -> bool {
     matches!(qualified_name.segments(), ["os", "_exit"])
 }
 
-/// Returns the value of the `name` parameter to, e.g., a `TypeVar` constructor.
 pub(super) fn type_param_name(arguments: &Arguments) -> Option<&str> {
     let name_param = arguments.find_argument_value("name", 0)?;
     if let Expr::StringLiteral(ast::ExprStringLiteral { value, .. }) = &name_param {
@@ -59,18 +56,12 @@ pub(super) fn in_dunder_method(
     )
 }
 
-/// Visitor to track reads from an iterable in a loop.
 #[derive(Debug)]
 pub(crate) struct SequenceIndexVisitor<'a> {
-    /// `letters`, given `for index, letter in enumerate(letters)`.
     sequence_name: &'a str,
-    /// `index`, given `for index, letter in enumerate(letters)`.
     index_name: &'a str,
-    /// `letter`, given `for index, letter in enumerate(letters)`.
     value_name: &'a str,
-    /// The ranges of any `letters[index]` accesses.
     accesses: Vec<TextRange>,
-    /// Whether any of the variables have been modified.
     modified: bool,
 }
 
@@ -227,7 +218,6 @@ pub(crate) fn is_dunder_operator_method(method: &str) -> bool {
     )
 }
 
-/// Returns `true` if a method is a known dunder method.
 pub(super) fn is_known_dunder_method(method: &str) -> bool {
     if is_dunder_operator_method(method) {
         return true;

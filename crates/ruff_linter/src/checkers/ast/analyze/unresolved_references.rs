@@ -5,7 +5,6 @@ use crate::checkers::ast::Checker;
 use crate::codes::Rule;
 use crate::rules::pyflakes;
 
-/// Run lint rules over all [`UnresolvedReference`] entities in the [`SemanticModel`].
 pub(crate) fn unresolved_references(checker: &Checker) {
     if !checker.any_rule_enabled(&[Rule::UndefinedLocalWithImportStarUsage, Rule::UndefinedName]) {
         return;

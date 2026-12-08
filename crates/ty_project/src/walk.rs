@@ -14,18 +14,10 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 use thiserror::Error;
 
-/// Filter that decides which files are included in the project.
-///
-/// In the future, this will hold a reference to the `include` and `exclude` pattern.
-///
-/// This struct mainly exists because `dyn Db` isn't `Send` or `Sync`, making it impossible
-/// to access fields from within the walker.
 #[derive(Debug)]
 pub(crate) struct ProjectFilesFilter<'a> {
-    /// The same as [`Project::included_paths_or_root`].
     included_paths: &'a [SystemPathBuf],
 
-    /// The resolved `src.include` and `src.exclude` filter.
     src_filter: &'a IncludeExcludeFilter,
 
     force_exclude: bool,
@@ -70,19 +62,6 @@ impl<'a> ProjectFilesFilter<'a> {
         }
     }
 
-    /// Returns `true` if a file is part of the project and included in the paths to check.
-    ///
-    /// A file is included in the checked files if it is a sub path of the project's root
-    /// (when no CLI path arguments are specified) or if it is a sub path of any path provided on the CLI (`ty check <paths>`) AND:
-    ///
-    /// * It matches a positive `include` pattern and isn't excluded by a later negative `include` pattern.
-    /// * It doesn't match a positive `exclude` pattern or is re-included by a later negative `exclude` pattern.
-    ///
-    /// ## Note
-    ///
-    /// This method may return `true` for files that don't end up being included when walking the
-    /// project tree because it doesn't consider `.gitignore` and other ignore files when deciding
-    /// if a file's included.
     pub(crate) fn is_file_included(
         &self,
         path: &SystemPath,
@@ -116,18 +95,12 @@ impl<'a> ProjectFilesFilter<'a> {
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum CheckPathMatch {
-    /// The path is a partial match of the checked path (it's a sub path)
     Partial,
 
-    /// The path matches a check path exactly.
     Full,
 }
 
 pub(crate) struct ProjectFilesWalker {
-    /// If set, the walker only visits paths that lead to one of these paths.
-    ///
-    /// Otherwise, the visitor walks all paths recursively, except paths that are excluded or
-    /// not included by the project.
     incremental_paths: Option<BTreeSet<SystemPathBuf>>,
 }
 
@@ -138,22 +111,12 @@ impl ProjectFilesWalker {
         }
     }
 
-    /// Creates a walker for indexing newly added project files incrementally.
     pub(crate) fn incremental(paths: impl IntoIterator<Item = SystemPathBuf>) -> Self {
         Self {
             incremental_paths: Some(deduplicate_nested_paths(paths).collect()),
         }
     }
 
-    /// Walks the project paths and collects the paths of all files that
-    /// are included in the project.
-    ///
-    /// The file-walk callback uses a cloned database. Salsa queries called inside it do not
-    /// record dependencies for the query that started the walk.
-    ///
-    /// [`Project::files`] instead depends on the project's `file_set` input, which
-    /// [`crate::ProjectDatabase::apply_changes`] updates when file or script membership changes.
-    /// Queries that read the collected files' contents record those dependencies themselves.
     pub(crate) fn collect_vec(self, db: &dyn Db) -> (Vec<IndexedFile>, Vec<Diagnostic>) {
         let project = db.project();
         let root_paths = project.included_paths_or_root(db);

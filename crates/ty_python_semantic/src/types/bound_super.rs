@@ -1,5 +1,3 @@
-//! Logic for inferring `super()`, `super(x)` and `super(x, y)` calls.
-
 use crate::ProgramEnvironment;
 use itertools::{Either, Itertools};
 use ruff_db::diagnostic::Diagnostic;
@@ -46,9 +44,6 @@ impl<'db> TypeVarOwnerContext<'db> {
         self.typevar(db).bound_or_constraints(db, env).is_none()
     }
 
-    /// The bound or constraints of this typevar, as a type (i.e. constraints are unioned), wrapped
-    /// in `SubclassOf` if this is a `SubclassOf` context. `object` if no bound/constraints.
-    /// Used for error messages.
     fn bound_or_constraints_type(
         self,
         db: &'db dyn Db,
@@ -70,32 +65,19 @@ impl<'db> TypeVarOwnerContext<'db> {
     }
 }
 
-/// Enumeration of ways in which a `super()` call can cause us to emit a diagnostic.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum BoundSuperError<'db> {
-    /// The second argument to `super()` (which may have been implicitly provided by
-    /// the Python interpreter) has an abstract or structural type.
-    /// It's impossible to determine whether a `Callable` type or a synthesized protocol
-    /// type is an instance or subclass of the pivot class, so these are rejected.
     AbstractOwnerType {
         owner_type: Type<'db>,
         pivot_class: Type<'db>,
-        /// If `owner_type` is a type variable, this contains the type variable instance
         typevar_context: Option<TypeVarOwnerContext<'db>>,
     },
-    /// The first argument to `super()` (which may have been implicitly provided by
-    /// the Python interpreter) is not a valid class type.
     InvalidPivotClassType { pivot_class: Type<'db> },
-    /// The second argument to `super()` was not a subclass or instance of the first argument.
-    /// (Note that both arguments may have been implicitly provided by the Python interpreter.)
     FailingConditionCheck {
         pivot_class: Type<'db>,
         owner: Type<'db>,
-        /// If `owner_type` is a type variable, this contains the type variable instance
         typevar_context: Option<TypeVarOwnerContext<'db>>,
     },
-    /// It was a single-argument `super()` call, but we were unable to determine
-    /// the implicit arguments provided by the Python interpreter.
     UnavailableImplicitArguments,
 }
 
@@ -199,8 +181,6 @@ impl<'db> BoundSuperError<'db> {
         }
     }
 
-    /// Add an `info`-level diagnostic describing the bounds or constraints,
-    /// and return the type variable's upper bound or the union of its constraints.
     fn describe_typevar(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -244,25 +224,14 @@ impl<'db> BoundSuperError<'db> {
 
 #[derive(Debug, Copy, Clone, Hash, PartialEq, Eq, get_size2::GetSize)]
 enum DescriptorReceiverKind {
-    /// Bind descriptors as if `super()` were owned by a class object, i.e. via
-    /// `__get__(None, owner)`.
     Class,
-    /// Bind descriptors as if `super()` were owned by an instance, i.e. via
-    /// `__get__(owner, type(owner))`.
     Instance,
 }
 
 #[derive(Debug, Clone, Copy, Hash, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 pub struct ResolvedSuperOwner<'db> {
-    /// The resolved second `super()` argument, used when binding descriptors after
-    /// attribute lookup. If `receiver` is [`DescriptorReceiverKind::Instance`], this
-    /// is passed as the first argument to `__get__` in a `__get__(owner, type(owner))`
-    /// call; if `receiver` is [`DescriptorReceiverKind::Class`], it is passed as the
-    /// second argument to `__get__` in a `__get__(None, owner)` call.
     owner_type: Type<'db>,
-    /// The class whose MRO is searched for attributes after the pivot class.
     lookup_anchor: ClassType<'db>,
-    /// The descriptor-binding mode used after attribute lookup.
     receiver: DescriptorReceiverKind,
 }
 
@@ -355,7 +324,6 @@ impl<'db> SuperOwnerKind<'db> {
         }
     }
 
-    /// Returns the type representation of this owner.
     pub(super) fn owner_type(&self) -> Type<'db> {
         match self {
             SuperOwnerKind::Dynamic(dynamic) => Type::Dynamic(*dynamic),
@@ -378,7 +346,6 @@ impl<'db> SuperOwnerKind<'db> {
     }
 }
 
-/// Represent a bound super object like `super(PivotClass, owner)`
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 pub struct BoundSuperType<'db> {
     #[returns(copy)]
@@ -515,13 +482,6 @@ impl<'db> BoundSuperType<'db> {
         Type::BoundSuper(BoundSuperType::new(db, pivot_class, owner))
     }
 
-    /// Attempts to build a `Type::BoundSuper` based on the given `pivot_class` and `owner`.
-    ///
-    /// This mimics the behavior of Python's built-in `super(pivot, owner)` at runtime.
-    /// - `super(pivot, owner_class)` is valid only if `issubclass(owner_class, pivot)`
-    /// - `super(pivot, owner_instance)` is valid only if `isinstance(owner_instance, pivot)`
-    ///
-    /// However, the checking is skipped when any of the arguments is a dynamic type.
     pub(super) fn build(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -884,10 +844,6 @@ impl<'db> BoundSuperType<'db> {
         Ok(Self::build_from_owner(db, pivot_class, owner))
     }
 
-    /// Skips elements in the MRO up to and including the pivot class.
-    ///
-    /// If the pivot class is a dynamic type, its MRO can't be determined,
-    /// so we fall back to using the MRO of `DynamicType::Unknown`.
     fn skip_until_after_pivot(
         self,
         db: &'db dyn Db,
@@ -914,10 +870,6 @@ impl<'db> BoundSuperType<'db> {
         }))
     }
 
-    /// Tries to call `__get__` on the attribute.
-    /// The arguments passed to `__get__` depend on whether the owner is an instance or a class.
-    /// See the `CPython` implementation for reference:
-    /// <https://github.com/python/cpython/blob/3b3720f1a26ab34377542b48eb6a6565f78ff892/Objects/typeobject.c#L11690-L11693>
     pub(super) fn try_call_dunder_get_on_attribute(
         self,
         db: &'db dyn Db,
@@ -938,8 +890,6 @@ impl<'db> BoundSuperType<'db> {
         ))
     }
 
-    /// Similar to `Type::find_name_in_mro_with_policy`, but performs lookup starting *after* the
-    /// pivot class in the MRO, based on the `owner` type instead of the `super` type.
     pub(super) fn find_name_in_mro_after_pivot(
         self,
         db: &'db dyn Db,
@@ -1009,16 +959,6 @@ impl<'db> BoundSuperType<'db> {
 }
 
 impl<'c, 'db> EquivalenceChecker<'_, 'c, 'db> {
-    /// Check whether two `BoundSuperType`s are equivalent by recursing into
-    /// their fields.
-    ///
-    /// This method is necessary because [`super::relation::TypeRelationChecker::check_type_pair`]
-    /// should only return an always-satisfied constraint set for two
-    /// `Type::BoundSuper` types if the two types are exactly equivalent. But
-    /// `TypeRelationChecker::check_type_pair` cannot simply delegate to
-    /// [`EquivalenceChecker::check_type_pair`] for this case, because
-    /// `EquivalenceChecker::check_type_pair` itself delegates back to
-    /// `TypeRelationChecker::check_type_pair`, which would cause an infinite loop.
     pub(super) fn check_bound_super_pair(
         &self,
         db: &'db dyn Db,

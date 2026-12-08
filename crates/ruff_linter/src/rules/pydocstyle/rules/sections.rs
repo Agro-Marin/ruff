@@ -24,73 +24,73 @@ use crate::rules::pydocstyle::settings::Convention;
 use crate::{AlwaysFixableViolation, Violation};
 use crate::{Edit, Fix};
 
-/// ## What it does
-/// Checks for over-indented sections in docstrings.
-///
-/// ## Why is this bad?
-/// This rule enforces a consistent style for docstrings with multiple
-/// sections.
-///
-/// Multiline docstrings are typically composed of a summary line, followed by
-/// a blank line, followed by a series of sections, each with a section header
-/// and a section body. The convention is that all sections should use
-/// consistent indentation. In each section, the header should match the
-/// indentation of the docstring's opening quotes, and the body should be
-/// indented one level further.
-///
-/// This rule is enabled when using the `numpy` and `google` conventions, and
-/// disabled when using the `pep257` convention.
-///
-/// ## Example
-/// ```python
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///         Args:
-///             distance: Distance traveled.
-///             time: Time spent traveling.
-///
-///     Returns:
-///         Speed as distance divided by time.
-///
-///     Raises:
-///         FasterThanLightError: If speed is greater than the speed of light.
-///     """
-///     try:
-///         return distance / time
-///     except ZeroDivisionError as exc:
-///         raise FasterThanLightError from exc
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     Args:
-///         distance: Distance traveled.
-///         time: Time spent traveling.
-///
-///     Returns:
-///         Speed as distance divided by time.
-///
-///     Raises:
-///         FasterThanLightError: If speed is greater than the speed of light.
-///     """
-///     try:
-///         return distance / time
-///     except ZeroDivisionError as exc:
-///         raise FasterThanLightError from exc
-/// ```
-///
-/// ## Options
-/// - `lint.pydocstyle.convention`
-///
-/// ## References
-/// - [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
-/// - [PEP 287 – reStructuredText Docstring Format](https://peps.python.org/pep-0287/)
-/// - [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)
-/// - [Google Python Style Guide - Docstrings](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings)
+#[doc = r#"## What it does
+Checks for over-indented sections in docstrings.
+
+## Why is this bad?
+This rule enforces a consistent style for docstrings with multiple
+sections.
+
+Multiline docstrings are typically composed of a summary line, followed by
+a blank line, followed by a series of sections, each with a section header
+and a section body. The convention is that all sections should use
+consistent indentation. In each section, the header should match the
+indentation of the docstring's opening quotes, and the body should be
+indented one level further.
+
+This rule is enabled when using the `numpy` and `google` conventions, and
+disabled when using the `pep257` convention.
+
+## Example
+```python
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+        Args:
+            distance: Distance traveled.
+            time: Time spent traveling.
+
+    Returns:
+        Speed as distance divided by time.
+
+    Raises:
+        FasterThanLightError: If speed is greater than the speed of light.
+    """
+    try:
+        return distance / time
+    except ZeroDivisionError as exc:
+        raise FasterThanLightError from exc
+```
+
+Use instead:
+```python
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    Args:
+        distance: Distance traveled.
+        time: Time spent traveling.
+
+    Returns:
+        Speed as distance divided by time.
+
+    Raises:
+        FasterThanLightError: If speed is greater than the speed of light.
+    """
+    try:
+        return distance / time
+    except ZeroDivisionError as exc:
+        raise FasterThanLightError from exc
+```
+
+## Options
+- `lint.pydocstyle.convention`
+
+## References
+- [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
+- [PEP 287 – reStructuredText Docstring Format](https://peps.python.org/pep-0287/)
+- [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)
+- [Google Python Style Guide - Docstrings](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.73", category = Category::Pedantic)]
 pub(crate) struct OverindentedSection {
@@ -110,91 +110,91 @@ impl AlwaysFixableViolation for OverindentedSection {
     }
 }
 
-/// ## What it does
-/// Checks for over-indented section underlines in docstrings.
-///
-/// ## Why is this bad?
-/// This rule enforces a consistent style for multiline numpy-style docstrings,
-/// and helps prevent incorrect syntax in docstrings using reStructuredText.
-///
-/// Multiline numpy-style docstrings are typically composed of a summary line,
-/// followed by a blank line, followed by a series of sections. Each section
-/// has a section header and a section body, and there should be a series of
-/// underline characters in the line following the header. The underline should
-/// have the same indentation as the header.
-///
-/// This rule enforces a consistent style for multiline numpy-style docstrings
-/// with sections. If your docstring uses reStructuredText, the rule also
-/// helps protect against incorrect reStructuredText syntax, which would cause
-/// errors if you tried to use a tool such as Sphinx to generate documentation
-/// from the docstring.
-///
-/// This rule is enabled when using the `numpy` convention, and disabled when
-/// using the `google` or `pep257` conventions.
-///
-/// ## Example
-/// ```python
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     Parameters
-///         ----------
-///     distance : float
-///         Distance traveled.
-///     time : float
-///         Time spent traveling.
-///
-///     Returns
-///           -------
-///     float
-///         Speed as distance divided by time.
-///
-///     Raises
-///       ------
-///     FasterThanLightError
-///         If speed is greater than the speed of light.
-///     """
-///     try:
-///         return distance / time
-///     except ZeroDivisionError as exc:
-///         raise FasterThanLightError from exc
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     Parameters
-///     ----------
-///     distance : float
-///         Distance traveled.
-///     time : float
-///         Time spent traveling.
-///
-///     Returns
-///     -------
-///     float
-///         Speed as distance divided by time.
-///
-///     Raises
-///     ------
-///     FasterThanLightError
-///         If speed is greater than the speed of light.
-///     """
-///     try:
-///         return distance / time
-///     except ZeroDivisionError as exc:
-///         raise FasterThanLightError from exc
-/// ```
-///
-/// ## Options
-/// - `lint.pydocstyle.convention`
-///
-/// ## References
-/// - [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
-/// - [PEP 287 – reStructuredText Docstring Format](https://peps.python.org/pep-0287/)
-/// - [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)
+#[doc = r#"## What it does
+Checks for over-indented section underlines in docstrings.
+
+## Why is this bad?
+This rule enforces a consistent style for multiline numpy-style docstrings,
+and helps prevent incorrect syntax in docstrings using reStructuredText.
+
+Multiline numpy-style docstrings are typically composed of a summary line,
+followed by a blank line, followed by a series of sections. Each section
+has a section header and a section body, and there should be a series of
+underline characters in the line following the header. The underline should
+have the same indentation as the header.
+
+This rule enforces a consistent style for multiline numpy-style docstrings
+with sections. If your docstring uses reStructuredText, the rule also
+helps protect against incorrect reStructuredText syntax, which would cause
+errors if you tried to use a tool such as Sphinx to generate documentation
+from the docstring.
+
+This rule is enabled when using the `numpy` convention, and disabled when
+using the `google` or `pep257` conventions.
+
+## Example
+```python
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    Parameters
+        ----------
+    distance : float
+        Distance traveled.
+    time : float
+        Time spent traveling.
+
+    Returns
+          -------
+    float
+        Speed as distance divided by time.
+
+    Raises
+      ------
+    FasterThanLightError
+        If speed is greater than the speed of light.
+    """
+    try:
+        return distance / time
+    except ZeroDivisionError as exc:
+        raise FasterThanLightError from exc
+```
+
+Use instead:
+```python
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    Parameters
+    ----------
+    distance : float
+        Distance traveled.
+    time : float
+        Time spent traveling.
+
+    Returns
+    -------
+    float
+        Speed as distance divided by time.
+
+    Raises
+    ------
+    FasterThanLightError
+        If speed is greater than the speed of light.
+    """
+    try:
+        return distance / time
+    except ZeroDivisionError as exc:
+        raise FasterThanLightError from exc
+```
+
+## Options
+- `lint.pydocstyle.convention`
+
+## References
+- [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
+- [PEP 287 – reStructuredText Docstring Format](https://peps.python.org/pep-0287/)
+- [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.73", category = Category::Pedantic)]
 pub(crate) struct OverindentedSectionUnderline {
@@ -214,71 +214,71 @@ impl AlwaysFixableViolation for OverindentedSectionUnderline {
     }
 }
 
-/// ## What it does
-/// Checks for section headers in docstrings that do not begin with capital
-/// letters.
-///
-/// ## Why is this bad?
-/// For stylistic consistency, all section headers in a docstring should be
-/// capitalized.
-///
-/// Multiline docstrings are typically composed of a summary line, followed by
-/// a blank line, followed by a series of sections. Each section typically has
-/// a header and a body.
-///
-/// This rule is enabled when using the `numpy` and `google` conventions, and
-/// disabled when using the `pep257` convention.
-///
-/// ## Example
-/// ```python
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     args:
-///         distance: Distance traveled.
-///         time: Time spent traveling.
-///
-///     returns:
-///         Speed as distance divided by time.
-///
-///     raises:
-///         FasterThanLightError: If speed is greater than the speed of light.
-///     """
-///     try:
-///         return distance / time
-///     except ZeroDivisionError as exc:
-///         raise FasterThanLightError from exc
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     Args:
-///         distance: Distance traveled.
-///         time: Time spent traveling.
-///
-///     Returns:
-///         Speed as distance divided by time.
-///
-///     Raises:
-///         FasterThanLightError: If speed is greater than the speed of light.
-///     """
-///     try:
-///         return distance / time
-///     except ZeroDivisionError as exc:
-///         raise FasterThanLightError from exc
-/// ```
-///
-/// ## Options
-/// - `lint.pydocstyle.convention`
-///
-/// ## References
-/// - [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
-/// - [PEP 287 – reStructuredText Docstring Format](https://peps.python.org/pep-0287/)
-/// - [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)
-/// - [Google Python Style Guide - Docstrings](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings)
+#[doc = r#"## What it does
+Checks for section headers in docstrings that do not begin with capital
+letters.
+
+## Why is this bad?
+For stylistic consistency, all section headers in a docstring should be
+capitalized.
+
+Multiline docstrings are typically composed of a summary line, followed by
+a blank line, followed by a series of sections. Each section typically has
+a header and a body.
+
+This rule is enabled when using the `numpy` and `google` conventions, and
+disabled when using the `pep257` convention.
+
+## Example
+```python
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    args:
+        distance: Distance traveled.
+        time: Time spent traveling.
+
+    returns:
+        Speed as distance divided by time.
+
+    raises:
+        FasterThanLightError: If speed is greater than the speed of light.
+    """
+    try:
+        return distance / time
+    except ZeroDivisionError as exc:
+        raise FasterThanLightError from exc
+```
+
+Use instead:
+```python
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    Args:
+        distance: Distance traveled.
+        time: Time spent traveling.
+
+    Returns:
+        Speed as distance divided by time.
+
+    Raises:
+        FasterThanLightError: If speed is greater than the speed of light.
+    """
+    try:
+        return distance / time
+    except ZeroDivisionError as exc:
+        raise FasterThanLightError from exc
+```
+
+## Options
+- `lint.pydocstyle.convention`
+
+## References
+- [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
+- [PEP 287 – reStructuredText Docstring Format](https://peps.python.org/pep-0287/)
+- [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)
+- [Google Python Style Guide - Docstrings](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.71", category = Category::Pedantic)]
 pub(crate) struct NonCapitalizedSectionName {
@@ -298,86 +298,86 @@ impl AlwaysFixableViolation for NonCapitalizedSectionName {
     }
 }
 
-/// ## What it does
-/// Checks for section headers in docstrings that are followed by non-newline
-/// characters.
-///
-/// ## Why is this bad?
-/// This rule enforces a consistent style for multiline numpy-style docstrings.
-///
-/// Multiline numpy-style docstrings are typically composed of a summary line,
-/// followed by a blank line, followed by a series of sections. Each section
-/// has a section header and a section body. The section header should be
-/// followed by a newline, rather than by some other character (like a colon).
-///
-/// This rule is enabled when using the `numpy` convention, and disabled
-/// when using the `google` or `pep257` conventions.
-///
-/// ## Example
-/// ```python
-/// # The `Parameters`, `Returns` and `Raises` section headers are all followed
-/// # by a colon in this function's docstring:
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     Parameters:
-///     -----------
-///     distance : float
-///         Distance traveled.
-///     time : float
-///         Time spent traveling.
-///
-///     Returns:
-///     --------
-///     float
-///         Speed as distance divided by time.
-///
-///     Raises:
-///     -------
-///     FasterThanLightError
-///         If speed is greater than the speed of light.
-///     """
-///     try:
-///         return distance / time
-///     except ZeroDivisionError as exc:
-///         raise FasterThanLightError from exc
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     Parameters
-///     ----------
-///     distance : float
-///         Distance traveled.
-///     time : float
-///         Time spent traveling.
-///
-///     Returns
-///     -------
-///     float
-///         Speed as distance divided by time.
-///
-///     Raises
-///     ------
-///     FasterThanLightError
-///         If speed is greater than the speed of light.
-///     """
-///     try:
-///         return distance / time
-///     except ZeroDivisionError as exc:
-///         raise FasterThanLightError from exc
-/// ```
-///
-/// ## Options
-/// - `lint.pydocstyle.convention`
-///
-/// ## References
-/// - [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
-/// - [PEP 287 – reStructuredText Docstring Format](https://peps.python.org/pep-0287/)
-/// - [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)
+#[doc = r#"## What it does
+Checks for section headers in docstrings that are followed by non-newline
+characters.
+
+## Why is this bad?
+This rule enforces a consistent style for multiline numpy-style docstrings.
+
+Multiline numpy-style docstrings are typically composed of a summary line,
+followed by a blank line, followed by a series of sections. Each section
+has a section header and a section body. The section header should be
+followed by a newline, rather than by some other character (like a colon).
+
+This rule is enabled when using the `numpy` convention, and disabled
+when using the `google` or `pep257` conventions.
+
+## Example
+```python
+# The `Parameters`, `Returns` and `Raises` section headers are all followed
+# by a colon in this function's docstring:
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    Parameters:
+    -----------
+    distance : float
+        Distance traveled.
+    time : float
+        Time spent traveling.
+
+    Returns:
+    --------
+    float
+        Speed as distance divided by time.
+
+    Raises:
+    -------
+    FasterThanLightError
+        If speed is greater than the speed of light.
+    """
+    try:
+        return distance / time
+    except ZeroDivisionError as exc:
+        raise FasterThanLightError from exc
+```
+
+Use instead:
+```python
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    Parameters
+    ----------
+    distance : float
+        Distance traveled.
+    time : float
+        Time spent traveling.
+
+    Returns
+    -------
+    float
+        Speed as distance divided by time.
+
+    Raises
+    ------
+    FasterThanLightError
+        If speed is greater than the speed of light.
+    """
+    try:
+        return distance / time
+    except ZeroDivisionError as exc:
+        raise FasterThanLightError from exc
+```
+
+## Options
+- `lint.pydocstyle.convention`
+
+## References
+- [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
+- [PEP 287 – reStructuredText Docstring Format](https://peps.python.org/pep-0287/)
+- [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.71", category = Category::Pedantic)]
 pub(crate) struct MissingNewLineAfterSectionName {
@@ -397,91 +397,91 @@ impl AlwaysFixableViolation for MissingNewLineAfterSectionName {
     }
 }
 
-/// ## What it does
-/// Checks for section headers in docstrings that are not followed by
-/// underlines.
-///
-/// ## Why is this bad?
-/// This rule enforces a consistent style for multiline numpy-style docstrings,
-/// and helps prevent incorrect syntax in docstrings using reStructuredText.
-///
-/// Multiline numpy-style docstrings are typically composed of a summary line,
-/// followed by a blank line, followed by a series of sections. Each section
-/// has a section header and a section body, and the header should be followed
-/// by a series of underline characters in the following line.
-///
-/// This rule enforces a consistent style for multiline numpy-style docstrings
-/// with sections. If your docstring uses reStructuredText, the rule also
-/// helps protect against incorrect reStructuredText syntax, which would cause
-/// errors if you tried to use a tool such as Sphinx to generate documentation
-/// from the docstring.
-///
-/// This rule is enabled when using the `numpy` convention, and disabled
-/// when using the `google` or `pep257` conventions.
-///
-/// ## Example
-/// ```python
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     Parameters
-///
-///     distance : float
-///         Distance traveled.
-///     time : float
-///         Time spent traveling.
-///
-///     Returns
-///
-///     float
-///         Speed as distance divided by time.
-///
-///     Raises
-///
-///     FasterThanLightError
-///         If speed is greater than the speed of light.
-///     """
-///     try:
-///         return distance / time
-///     except ZeroDivisionError as exc:
-///         raise FasterThanLightError from exc
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     Parameters
-///     ----------
-///     distance : float
-///         Distance traveled.
-///     time : float
-///         Time spent traveling.
-///
-///     Returns
-///     -------
-///     float
-///         Speed as distance divided by time.
-///
-///     Raises
-///     ------
-///     FasterThanLightError
-///         If speed is greater than the speed of light.
-///     """
-///     try:
-///         return distance / time
-///     except ZeroDivisionError as exc:
-///         raise FasterThanLightError from exc
-/// ```
-///
-/// ## Options
-/// - `lint.pydocstyle.convention`
-///
-/// ## References
-/// - [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
-/// - [PEP 287 – reStructuredText Docstring Format](https://peps.python.org/pep-0287/)
-/// - [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)
+#[doc = r#"## What it does
+Checks for section headers in docstrings that are not followed by
+underlines.
+
+## Why is this bad?
+This rule enforces a consistent style for multiline numpy-style docstrings,
+and helps prevent incorrect syntax in docstrings using reStructuredText.
+
+Multiline numpy-style docstrings are typically composed of a summary line,
+followed by a blank line, followed by a series of sections. Each section
+has a section header and a section body, and the header should be followed
+by a series of underline characters in the following line.
+
+This rule enforces a consistent style for multiline numpy-style docstrings
+with sections. If your docstring uses reStructuredText, the rule also
+helps protect against incorrect reStructuredText syntax, which would cause
+errors if you tried to use a tool such as Sphinx to generate documentation
+from the docstring.
+
+This rule is enabled when using the `numpy` convention, and disabled
+when using the `google` or `pep257` conventions.
+
+## Example
+```python
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    Parameters
+
+    distance : float
+        Distance traveled.
+    time : float
+        Time spent traveling.
+
+    Returns
+
+    float
+        Speed as distance divided by time.
+
+    Raises
+
+    FasterThanLightError
+        If speed is greater than the speed of light.
+    """
+    try:
+        return distance / time
+    except ZeroDivisionError as exc:
+        raise FasterThanLightError from exc
+```
+
+Use instead:
+```python
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    Parameters
+    ----------
+    distance : float
+        Distance traveled.
+    time : float
+        Time spent traveling.
+
+    Returns
+    -------
+    float
+        Speed as distance divided by time.
+
+    Raises
+    ------
+    FasterThanLightError
+        If speed is greater than the speed of light.
+    """
+    try:
+        return distance / time
+    except ZeroDivisionError as exc:
+        raise FasterThanLightError from exc
+```
+
+## Options
+- `lint.pydocstyle.convention`
+
+## References
+- [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
+- [PEP 287 – reStructuredText Docstring Format](https://peps.python.org/pep-0287/)
+- [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.71", category = Category::Pedantic)]
 pub(crate) struct MissingDashedUnderlineAfterSection {
@@ -501,94 +501,94 @@ impl AlwaysFixableViolation for MissingDashedUnderlineAfterSection {
     }
 }
 
-/// ## What it does
-/// Checks for section underlines in docstrings that are not on the line
-/// immediately following the section name.
-///
-/// ## Why is this bad?
-/// This rule enforces a consistent style for multiline numpy-style docstrings,
-/// and helps prevent incorrect syntax in docstrings using reStructuredText.
-///
-/// Multiline numpy-style docstrings are typically composed of a summary line,
-/// followed by a blank line, followed by a series of sections. Each section
-/// has a header and a body. There should be a series of underline characters
-/// in the line immediately below the header.
-///
-/// This rule enforces a consistent style for multiline numpy-style docstrings
-/// with sections. If your docstring uses reStructuredText, the rule also
-/// helps protect against incorrect reStructuredText syntax, which would cause
-/// errors if you tried to use a tool such as Sphinx to generate documentation
-/// from the docstring.
-///
-/// This rule is enabled when using the `numpy` convention, and disabled
-/// when using the `google` or `pep257` conventions.
-///
-/// ## Example
-/// ```python
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     Parameters
-///
-///     ----------
-///     distance : float
-///         Distance traveled.
-///     time : float
-///         Time spent traveling.
-///
-///     Returns
-///
-///     -------
-///     float
-///         Speed as distance divided by time.
-///
-///     Raises
-///
-///     ------
-///     FasterThanLightError
-///         If speed is greater than the speed of light.
-///     """
-///     try:
-///         return distance / time
-///     except ZeroDivisionError as exc:
-///         raise FasterThanLightError from exc
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     Parameters
-///     ----------
-///     distance : float
-///         Distance traveled.
-///     time : float
-///         Time spent traveling.
-///
-///     Returns
-///     -------
-///     float
-///         Speed as distance divided by time.
-///
-///     Raises
-///     ------
-///     FasterThanLightError
-///         If speed is greater than the speed of light.
-///     """
-///     try:
-///         return distance / time
-///     except ZeroDivisionError as exc:
-///         raise FasterThanLightError from exc
-/// ```
-///
-/// ## Options
-/// - `lint.pydocstyle.convention`
-///
-/// ## References
-/// - [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
-/// - [PEP 287 – reStructuredText Docstring Format](https://peps.python.org/pep-0287/)
-/// - [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)
+#[doc = r#"## What it does
+Checks for section underlines in docstrings that are not on the line
+immediately following the section name.
+
+## Why is this bad?
+This rule enforces a consistent style for multiline numpy-style docstrings,
+and helps prevent incorrect syntax in docstrings using reStructuredText.
+
+Multiline numpy-style docstrings are typically composed of a summary line,
+followed by a blank line, followed by a series of sections. Each section
+has a header and a body. There should be a series of underline characters
+in the line immediately below the header.
+
+This rule enforces a consistent style for multiline numpy-style docstrings
+with sections. If your docstring uses reStructuredText, the rule also
+helps protect against incorrect reStructuredText syntax, which would cause
+errors if you tried to use a tool such as Sphinx to generate documentation
+from the docstring.
+
+This rule is enabled when using the `numpy` convention, and disabled
+when using the `google` or `pep257` conventions.
+
+## Example
+```python
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    Parameters
+
+    ----------
+    distance : float
+        Distance traveled.
+    time : float
+        Time spent traveling.
+
+    Returns
+
+    -------
+    float
+        Speed as distance divided by time.
+
+    Raises
+
+    ------
+    FasterThanLightError
+        If speed is greater than the speed of light.
+    """
+    try:
+        return distance / time
+    except ZeroDivisionError as exc:
+        raise FasterThanLightError from exc
+```
+
+Use instead:
+```python
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    Parameters
+    ----------
+    distance : float
+        Distance traveled.
+    time : float
+        Time spent traveling.
+
+    Returns
+    -------
+    float
+        Speed as distance divided by time.
+
+    Raises
+    ------
+    FasterThanLightError
+        If speed is greater than the speed of light.
+    """
+    try:
+        return distance / time
+    except ZeroDivisionError as exc:
+        raise FasterThanLightError from exc
+```
+
+## Options
+- `lint.pydocstyle.convention`
+
+## References
+- [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
+- [PEP 287 – reStructuredText Docstring Format](https://peps.python.org/pep-0287/)
+- [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.71", category = Category::Pedantic)]
 pub(crate) struct MissingSectionUnderlineAfterName {
@@ -608,92 +608,92 @@ impl AlwaysFixableViolation for MissingSectionUnderlineAfterName {
     }
 }
 
-/// ## What it does
-/// Checks for section underlines in docstrings that do not match the length of
-/// the corresponding section header.
-///
-/// ## Why is this bad?
-/// This rule enforces a consistent style for multiline numpy-style docstrings,
-/// and helps prevent incorrect syntax in docstrings using reStructuredText.
-///
-/// Multiline numpy-style docstrings are typically composed of a summary line,
-/// followed by a blank line, followed by a series of sections. Each section
-/// has a section header and a section body, and there should be a series of
-/// underline characters in the line following the header. The length of the
-/// underline should exactly match the length of the section header.
-///
-/// This rule enforces a consistent style for multiline numpy-style docstrings
-/// with sections. If your docstring uses reStructuredText, the rule also
-/// helps protect against incorrect reStructuredText syntax, which would cause
-/// errors if you tried to use a tool such as Sphinx to generate documentation
-/// from the docstring.
-///
-/// This rule is enabled when using the `numpy` convention, and disabled
-/// when using the `google` or `pep257` conventions.
-///
-/// ## Example
-/// ```python
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     Parameters
-///     ---
-///     distance : float
-///         Distance traveled.
-///     time : float
-///         Time spent traveling.
-///
-///     Returns
-///     ---
-///     float
-///         Speed as distance divided by time.
-///
-///     Raises
-///     ---
-///     FasterThanLightError
-///         If speed is greater than the speed of light.
-///     """
-///     try:
-///         return distance / time
-///     except ZeroDivisionError as exc:
-///         raise FasterThanLightError from exc
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     Parameters
-///     ----------
-///     distance : float
-///         Distance traveled.
-///     time : float
-///         Time spent traveling.
-///
-///     Returns
-///     -------
-///     float
-///         Speed as distance divided by time.
-///
-///     Raises
-///     ------
-///     FasterThanLightError
-///         If speed is greater than the speed of light.
-///     """
-///     try:
-///         return distance / time
-///     except ZeroDivisionError as exc:
-///         raise FasterThanLightError from exc
-/// ```
-///
-/// ## Options
-/// - `lint.pydocstyle.convention`
-///
-/// ## References
-/// - [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
-/// - [PEP 287 – reStructuredText Docstring Format](https://peps.python.org/pep-0287/)
-/// - [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)
+#[doc = r#"## What it does
+Checks for section underlines in docstrings that do not match the length of
+the corresponding section header.
+
+## Why is this bad?
+This rule enforces a consistent style for multiline numpy-style docstrings,
+and helps prevent incorrect syntax in docstrings using reStructuredText.
+
+Multiline numpy-style docstrings are typically composed of a summary line,
+followed by a blank line, followed by a series of sections. Each section
+has a section header and a section body, and there should be a series of
+underline characters in the line following the header. The length of the
+underline should exactly match the length of the section header.
+
+This rule enforces a consistent style for multiline numpy-style docstrings
+with sections. If your docstring uses reStructuredText, the rule also
+helps protect against incorrect reStructuredText syntax, which would cause
+errors if you tried to use a tool such as Sphinx to generate documentation
+from the docstring.
+
+This rule is enabled when using the `numpy` convention, and disabled
+when using the `google` or `pep257` conventions.
+
+## Example
+```python
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    Parameters
+    ---
+    distance : float
+        Distance traveled.
+    time : float
+        Time spent traveling.
+
+    Returns
+    ---
+    float
+        Speed as distance divided by time.
+
+    Raises
+    ---
+    FasterThanLightError
+        If speed is greater than the speed of light.
+    """
+    try:
+        return distance / time
+    except ZeroDivisionError as exc:
+        raise FasterThanLightError from exc
+```
+
+Use instead:
+```python
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    Parameters
+    ----------
+    distance : float
+        Distance traveled.
+    time : float
+        Time spent traveling.
+
+    Returns
+    -------
+    float
+        Speed as distance divided by time.
+
+    Raises
+    ------
+    FasterThanLightError
+        If speed is greater than the speed of light.
+    """
+    try:
+        return distance / time
+    except ZeroDivisionError as exc:
+        raise FasterThanLightError from exc
+```
+
+## Options
+- `lint.pydocstyle.convention`
+
+## References
+- [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
+- [PEP 287 – reStructuredText Docstring Format](https://peps.python.org/pep-0287/)
+- [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.71", category = Category::Pedantic)]
 pub(crate) struct MismatchedSectionUnderlineLength {
@@ -713,85 +713,85 @@ impl AlwaysFixableViolation for MismatchedSectionUnderlineLength {
     }
 }
 
-/// ## What it does
-/// Checks for docstring sections that are not separated by a single blank
-/// line.
-///
-/// ## Why is this bad?
-/// This rule enforces consistency in your docstrings, and helps ensure
-/// compatibility with documentation tooling.
-///
-/// Multiline docstrings are typically composed of a summary line, followed by
-/// a blank line, followed by a series of sections, each with a section header
-/// and a section body. If a multiline numpy-style or Google-style docstring
-/// consists of multiple sections, each section should be separated by a single
-/// blank line.
-///
-/// This rule is enabled when using the `numpy` and `google` conventions, and
-/// disabled when using the `pep257` convention.
-///
-/// ## Example
-/// ```python
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     Parameters
-///     ----------
-///     distance : float
-///         Distance traveled.
-///     time : float
-///         Time spent traveling.
-///     Returns
-///     -------
-///     float
-///         Speed as distance divided by time.
-///     Raises
-///     ------
-///     FasterThanLightError
-///         If speed is greater than the speed of light.
-///     """
-///     try:
-///         return distance / time
-///     except ZeroDivisionError as exc:
-///         raise FasterThanLightError from exc
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     Parameters
-///     ----------
-///     distance : float
-///         Distance traveled.
-///     time : float
-///         Time spent traveling.
-///
-///     Returns
-///     -------
-///     float
-///         Speed as distance divided by time.
-///
-///     Raises
-///     ------
-///     FasterThanLightError
-///         If speed is greater than the speed of light.
-///     """
-///     try:
-///         return distance / time
-///     except ZeroDivisionError as exc:
-///         raise FasterThanLightError from exc
-/// ```
-///
-/// ## Options
-/// - `lint.pydocstyle.convention`
-///
-/// ## References
-/// - [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
-/// - [PEP 287 – reStructuredText Docstring Format](https://peps.python.org/pep-0287/)
-/// - [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)
-/// - [Google Style Guide](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings)
+#[doc = r#"## What it does
+Checks for docstring sections that are not separated by a single blank
+line.
+
+## Why is this bad?
+This rule enforces consistency in your docstrings, and helps ensure
+compatibility with documentation tooling.
+
+Multiline docstrings are typically composed of a summary line, followed by
+a blank line, followed by a series of sections, each with a section header
+and a section body. If a multiline numpy-style or Google-style docstring
+consists of multiple sections, each section should be separated by a single
+blank line.
+
+This rule is enabled when using the `numpy` and `google` conventions, and
+disabled when using the `pep257` convention.
+
+## Example
+```python
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    Parameters
+    ----------
+    distance : float
+        Distance traveled.
+    time : float
+        Time spent traveling.
+    Returns
+    -------
+    float
+        Speed as distance divided by time.
+    Raises
+    ------
+    FasterThanLightError
+        If speed is greater than the speed of light.
+    """
+    try:
+        return distance / time
+    except ZeroDivisionError as exc:
+        raise FasterThanLightError from exc
+```
+
+Use instead:
+```python
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    Parameters
+    ----------
+    distance : float
+        Distance traveled.
+    time : float
+        Time spent traveling.
+
+    Returns
+    -------
+    float
+        Speed as distance divided by time.
+
+    Raises
+    ------
+    FasterThanLightError
+        If speed is greater than the speed of light.
+    """
+    try:
+        return distance / time
+    except ZeroDivisionError as exc:
+        raise FasterThanLightError from exc
+```
+
+## Options
+- `lint.pydocstyle.convention`
+
+## References
+- [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
+- [PEP 287 – reStructuredText Docstring Format](https://peps.python.org/pep-0287/)
+- [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)
+- [Google Style Guide](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.71", category = Category::Pedantic)]
 pub(crate) struct NoBlankLineAfterSection {
@@ -811,81 +811,81 @@ impl AlwaysFixableViolation for NoBlankLineAfterSection {
     }
 }
 
-/// ## What it does
-/// Checks for docstring sections that are not separated by a blank line.
-///
-/// ## Why is this bad?
-/// This rule enforces consistency in numpy-style and Google-style docstrings,
-/// and helps ensure compatibility with documentation tooling.
-///
-/// Multiline docstrings are typically composed of a summary line, followed by
-/// a blank line, followed by a series of sections, each with a section header
-/// and a section body. Sections should be separated by a single blank line.
-///
-/// This rule is enabled when using the `numpy` and `google` conventions, and
-/// disabled when using the `pep257` convention.
-///
-/// ## Example
-/// ```python
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     Parameters
-///     ----------
-///     distance : float
-///         Distance traveled.
-///     time : float
-///         Time spent traveling.
-///     Returns
-///     -------
-///     float
-///         Speed as distance divided by time.
-///     Raises
-///     ------
-///     FasterThanLightError
-///         If speed is greater than the speed of light.
-///     """
-///     try:
-///         return distance / time
-///     except ZeroDivisionError as exc:
-///         raise FasterThanLightError from exc
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     Parameters
-///     ----------
-///     distance : float
-///         Distance traveled.
-///     time : float
-///         Time spent traveling.
-///
-///     Returns
-///     -------
-///     float
-///         Speed as distance divided by time.
-///
-///     Raises
-///     ------
-///     FasterThanLightError
-///         If speed is greater than the speed of light.
-///     """
-///     try:
-///         return distance / time
-///     except ZeroDivisionError as exc:
-///         raise FasterThanLightError from exc
-/// ```
-///
-/// ## Options
-/// - `lint.pydocstyle.convention`
-///
-/// ## References
-/// - [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
-/// - [PEP 287 – reStructuredText Docstring Format](https://peps.python.org/pep-0287/)
-/// - [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)
+#[doc = r#"## What it does
+Checks for docstring sections that are not separated by a blank line.
+
+## Why is this bad?
+This rule enforces consistency in numpy-style and Google-style docstrings,
+and helps ensure compatibility with documentation tooling.
+
+Multiline docstrings are typically composed of a summary line, followed by
+a blank line, followed by a series of sections, each with a section header
+and a section body. Sections should be separated by a single blank line.
+
+This rule is enabled when using the `numpy` and `google` conventions, and
+disabled when using the `pep257` convention.
+
+## Example
+```python
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    Parameters
+    ----------
+    distance : float
+        Distance traveled.
+    time : float
+        Time spent traveling.
+    Returns
+    -------
+    float
+        Speed as distance divided by time.
+    Raises
+    ------
+    FasterThanLightError
+        If speed is greater than the speed of light.
+    """
+    try:
+        return distance / time
+    except ZeroDivisionError as exc:
+        raise FasterThanLightError from exc
+```
+
+Use instead:
+```python
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    Parameters
+    ----------
+    distance : float
+        Distance traveled.
+    time : float
+        Time spent traveling.
+
+    Returns
+    -------
+    float
+        Speed as distance divided by time.
+
+    Raises
+    ------
+    FasterThanLightError
+        If speed is greater than the speed of light.
+    """
+    try:
+        return distance / time
+    except ZeroDivisionError as exc:
+        raise FasterThanLightError from exc
+```
+
+## Options
+- `lint.pydocstyle.convention`
+
+## References
+- [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
+- [PEP 287 – reStructuredText Docstring Format](https://peps.python.org/pep-0287/)
+- [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.71", category = Category::Pedantic)]
 pub(crate) struct NoBlankLineBeforeSection {
@@ -905,83 +905,83 @@ impl AlwaysFixableViolation for NoBlankLineBeforeSection {
     }
 }
 
-/// ## What it does
-/// Checks for missing blank lines after the last section of a multiline
-/// docstring.
-///
-/// ## Why is this bad?
-/// This rule enforces a consistent style for multiline docstrings.
-///
-/// Multiline docstrings are typically composed of a summary line, followed by
-/// a blank line, followed by a series of sections, each with a section header
-/// and a section body.
-///
-/// This rule may not apply to all projects; its applicability is a matter of
-/// convention. By default, the rule is disabled when using the `google`,
-/// `numpy`, and `pep257` conventions.
-///
-/// ## Example
-/// ```python
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     Parameters
-///     ----------
-///     distance : float
-///         Distance traveled.
-///     time : float
-///         Time spent traveling.
-///     Returns
-///     -------
-///     float
-///         Speed as distance divided by time.
-///     Raises
-///     ------
-///     FasterThanLightError
-///         If speed is greater than the speed of light.
-///     """
-///     try:
-///         return distance / time
-///     except ZeroDivisionError as exc:
-///         raise FasterThanLightError from exc
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     Parameters
-///     ----------
-///     distance : float
-///         Distance traveled.
-///     time : float
-///         Time spent traveling.
-///
-///     Returns
-///     -------
-///     float
-///         Speed as distance divided by time.
-///
-///     Raises
-///     ------
-///     FasterThanLightError
-///         If speed is greater than the speed of light.
-///
-///     """
-///     try:
-///         return distance / time
-///     except ZeroDivisionError as exc:
-///         raise FasterThanLightError from exc
-/// ```
-///
-/// ## Options
-/// - `lint.pydocstyle.convention`
-///
-/// ## References
-/// - [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
-/// - [PEP 287 – reStructuredText Docstring Format](https://peps.python.org/pep-0287/)
-/// - [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)
+#[doc = r#"## What it does
+Checks for missing blank lines after the last section of a multiline
+docstring.
+
+## Why is this bad?
+This rule enforces a consistent style for multiline docstrings.
+
+Multiline docstrings are typically composed of a summary line, followed by
+a blank line, followed by a series of sections, each with a section header
+and a section body.
+
+This rule may not apply to all projects; its applicability is a matter of
+convention. By default, the rule is disabled when using the `google`,
+`numpy`, and `pep257` conventions.
+
+## Example
+```python
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    Parameters
+    ----------
+    distance : float
+        Distance traveled.
+    time : float
+        Time spent traveling.
+    Returns
+    -------
+    float
+        Speed as distance divided by time.
+    Raises
+    ------
+    FasterThanLightError
+        If speed is greater than the speed of light.
+    """
+    try:
+        return distance / time
+    except ZeroDivisionError as exc:
+        raise FasterThanLightError from exc
+```
+
+Use instead:
+```python
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    Parameters
+    ----------
+    distance : float
+        Distance traveled.
+    time : float
+        Time spent traveling.
+
+    Returns
+    -------
+    float
+        Speed as distance divided by time.
+
+    Raises
+    ------
+    FasterThanLightError
+        If speed is greater than the speed of light.
+
+    """
+    try:
+        return distance / time
+    except ZeroDivisionError as exc:
+        raise FasterThanLightError from exc
+```
+
+## Options
+- `lint.pydocstyle.convention`
+
+## References
+- [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
+- [PEP 287 – reStructuredText Docstring Format](https://peps.python.org/pep-0287/)
+- [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.71", category = Category::Pedantic)]
 pub(crate) struct MissingBlankLineAfterLastSection {
@@ -1001,81 +1001,81 @@ impl AlwaysFixableViolation for MissingBlankLineAfterLastSection {
     }
 }
 
-/// ## What it does
-/// Checks for docstrings with empty sections.
-///
-/// ## Why is this bad?
-/// An empty section in a multiline docstring likely indicates an unfinished
-/// or incomplete docstring.
-///
-/// Multiline docstrings are typically composed of a summary line, followed by
-/// a blank line, followed by a series of sections, each with a section header
-/// and a section body. Each section body should be non-empty; empty sections
-/// should either have content added to them, or be removed entirely.
-///
-/// ## Example
-/// ```python
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     Parameters
-///     ----------
-///     distance : float
-///         Distance traveled.
-///     time : float
-///         Time spent traveling.
-///
-///     Returns
-///     -------
-///     float
-///         Speed as distance divided by time.
-///
-///     Raises
-///     ------
-///     """
-///     try:
-///         return distance / time
-///     except ZeroDivisionError as exc:
-///         raise FasterThanLightError from exc
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     Parameters
-///     ----------
-///     distance : float
-///         Distance traveled.
-///     time : float
-///         Time spent traveling.
-///
-///     Returns
-///     -------
-///     float
-///         Speed as distance divided by time.
-///
-///     Raises
-///     ------
-///     FasterThanLightError
-///         If speed is greater than the speed of light.
-///     """
-///     try:
-///         return distance / time
-///     except ZeroDivisionError as exc:
-///         raise FasterThanLightError from exc
-/// ```
-///
-/// ## Options
-///
-/// - `lint.pydocstyle.ignore-decorators`
-///
-/// ## References
-/// - [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
-/// - [PEP 287 – reStructuredText Docstring Format](https://peps.python.org/pep-0287/)
-/// - [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)
-/// - [Google Style Guide](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings)
+#[doc = r#"## What it does
+Checks for docstrings with empty sections.
+
+## Why is this bad?
+An empty section in a multiline docstring likely indicates an unfinished
+or incomplete docstring.
+
+Multiline docstrings are typically composed of a summary line, followed by
+a blank line, followed by a series of sections, each with a section header
+and a section body. Each section body should be non-empty; empty sections
+should either have content added to them, or be removed entirely.
+
+## Example
+```python
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    Parameters
+    ----------
+    distance : float
+        Distance traveled.
+    time : float
+        Time spent traveling.
+
+    Returns
+    -------
+    float
+        Speed as distance divided by time.
+
+    Raises
+    ------
+    """
+    try:
+        return distance / time
+    except ZeroDivisionError as exc:
+        raise FasterThanLightError from exc
+```
+
+Use instead:
+```python
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    Parameters
+    ----------
+    distance : float
+        Distance traveled.
+    time : float
+        Time spent traveling.
+
+    Returns
+    -------
+    float
+        Speed as distance divided by time.
+
+    Raises
+    ------
+    FasterThanLightError
+        If speed is greater than the speed of light.
+    """
+    try:
+        return distance / time
+    except ZeroDivisionError as exc:
+        raise FasterThanLightError from exc
+```
+
+## Options
+
+- `lint.pydocstyle.ignore-decorators`
+
+## References
+- [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
+- [PEP 287 – reStructuredText Docstring Format](https://peps.python.org/pep-0287/)
+- [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)
+- [Google Style Guide](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.71", category = Category::Pedantic)]
 pub(crate) struct EmptyDocstringSection {
@@ -1090,70 +1090,70 @@ impl Violation for EmptyDocstringSection {
     }
 }
 
-/// ## What it does
-/// Checks for docstring section headers that do not end with a colon.
-///
-/// ## Why is this bad?
-/// This rule enforces a consistent style for multiline Google-style
-/// docstrings. If a multiline Google-style docstring consists of multiple
-/// sections, each section header should end with a colon.
-///
-/// Multiline docstrings are typically composed of a summary line, followed by
-/// a blank line, followed by a series of sections, each with a section header
-/// and a section body.
-///
-/// This rule is enabled when using the `google` convention, and disabled when
-/// using the `pep257` and `numpy` conventions.
-///
-/// ## Example
-/// ```python
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     Args
-///         distance: Distance traveled.
-///         time: Time spent traveling.
-///
-///     Returns
-///         Speed as distance divided by time.
-///
-///     Raises
-///         FasterThanLightError: If speed is greater than the speed of light.
-///     """
-///     try:
-///         return distance / time
-///     except ZeroDivisionError as exc:
-///         raise FasterThanLightError from exc
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     Args:
-///         distance: Distance traveled.
-///         time: Time spent traveling.
-///
-///     Returns:
-///         Speed as distance divided by time.
-///
-///     Raises:
-///         FasterThanLightError: If speed is greater than the speed of light.
-///     """
-///     try:
-///         return distance / time
-///     except ZeroDivisionError as exc:
-///         raise FasterThanLightError from exc
-/// ```
-///
-/// ## Options
-/// - `lint.pydocstyle.convention`
-///
-/// ## References
-/// - [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
-/// - [PEP 287 – reStructuredText Docstring Format](https://peps.python.org/pep-0287/)
-/// - [Google Style Guide](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings)
+#[doc = r#"## What it does
+Checks for docstring section headers that do not end with a colon.
+
+## Why is this bad?
+This rule enforces a consistent style for multiline Google-style
+docstrings. If a multiline Google-style docstring consists of multiple
+sections, each section header should end with a colon.
+
+Multiline docstrings are typically composed of a summary line, followed by
+a blank line, followed by a series of sections, each with a section header
+and a section body.
+
+This rule is enabled when using the `google` convention, and disabled when
+using the `pep257` and `numpy` conventions.
+
+## Example
+```python
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    Args
+        distance: Distance traveled.
+        time: Time spent traveling.
+
+    Returns
+        Speed as distance divided by time.
+
+    Raises
+        FasterThanLightError: If speed is greater than the speed of light.
+    """
+    try:
+        return distance / time
+    except ZeroDivisionError as exc:
+        raise FasterThanLightError from exc
+```
+
+Use instead:
+```python
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    Args:
+        distance: Distance traveled.
+        time: Time spent traveling.
+
+    Returns:
+        Speed as distance divided by time.
+
+    Raises:
+        FasterThanLightError: If speed is greater than the speed of light.
+    """
+    try:
+        return distance / time
+    except ZeroDivisionError as exc:
+        raise FasterThanLightError from exc
+```
+
+## Options
+- `lint.pydocstyle.convention`
+
+## References
+- [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
+- [PEP 287 – reStructuredText Docstring Format](https://peps.python.org/pep-0287/)
+- [Google Style Guide](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.74", category = Category::Pedantic)]
 pub(crate) struct MissingSectionNameColon {
@@ -1173,83 +1173,83 @@ impl AlwaysFixableViolation for MissingSectionNameColon {
     }
 }
 
-/// ## What it does
-/// Checks for function docstrings that do not include documentation for all
-/// parameters in the function.
-///
-/// ## Why is this bad?
-/// This rule helps prevent you from leaving Google-style docstrings unfinished
-/// or incomplete. Multiline Google-style docstrings should describe all
-/// parameters for the function they are documenting.
-///
-/// Multiline docstrings are typically composed of a summary line, followed by
-/// a blank line, followed by a series of sections, each with a section header
-/// and a section body. Function docstrings often include a section for
-/// function arguments; this rule is concerned with that section only.
-/// Note that this rule only checks docstrings with an arguments (e.g. `Args`) section.
-///
-/// This rule is enabled when using the `google` convention, and disabled when
-/// using the `pep257` and `numpy` conventions.
-///
-/// Parameters annotated with `typing.Unpack` are exempt from this rule.
-/// This follows the Python typing specification for unpacking keyword arguments.
-///
-/// ## Example
-/// ```python
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     Args:
-///         distance: Distance traveled.
-///
-///     Returns:
-///         Speed as distance divided by time.
-///
-///     Raises:
-///         FasterThanLightError: If speed is greater than the speed of light.
-///     """
-///     try:
-///         return distance / time
-///     except ZeroDivisionError as exc:
-///         raise FasterThanLightError from exc
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     Args:
-///         distance: Distance traveled.
-///         time: Time spent traveling.
-///
-///     Returns:
-///         Speed as distance divided by time.
-///
-///     Raises:
-///         FasterThanLightError: If speed is greater than the speed of light.
-///     """
-///     try:
-///         return distance / time
-///     except ZeroDivisionError as exc:
-///         raise FasterThanLightError from exc
-/// ```
-///
-/// ## Options
-/// - `lint.pydocstyle.convention`
-/// - `lint.pydocstyle.ignore-var-parameters`
-///
-/// ## References
-/// - [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
-/// - [PEP 287 – reStructuredText Docstring Format](https://peps.python.org/pep-0287/)
-/// - [Google Python Style Guide - Docstrings](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings)
-/// - [Python - Unpack for keyword arguments](https://typing.python.org/en/latest/spec/callables.html#unpack-kwargs)
+#[doc = r#"## What it does
+Checks for function docstrings that do not include documentation for all
+parameters in the function.
+
+## Why is this bad?
+This rule helps prevent you from leaving Google-style docstrings unfinished
+or incomplete. Multiline Google-style docstrings should describe all
+parameters for the function they are documenting.
+
+Multiline docstrings are typically composed of a summary line, followed by
+a blank line, followed by a series of sections, each with a section header
+and a section body. Function docstrings often include a section for
+function arguments; this rule is concerned with that section only.
+Note that this rule only checks docstrings with an arguments (e.g. `Args`) section.
+
+This rule is enabled when using the `google` convention, and disabled when
+using the `pep257` and `numpy` conventions.
+
+Parameters annotated with `typing.Unpack` are exempt from this rule.
+This follows the Python typing specification for unpacking keyword arguments.
+
+## Example
+```python
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    Args:
+        distance: Distance traveled.
+
+    Returns:
+        Speed as distance divided by time.
+
+    Raises:
+        FasterThanLightError: If speed is greater than the speed of light.
+    """
+    try:
+        return distance / time
+    except ZeroDivisionError as exc:
+        raise FasterThanLightError from exc
+```
+
+Use instead:
+```python
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    Args:
+        distance: Distance traveled.
+        time: Time spent traveling.
+
+    Returns:
+        Speed as distance divided by time.
+
+    Raises:
+        FasterThanLightError: If speed is greater than the speed of light.
+    """
+    try:
+        return distance / time
+    except ZeroDivisionError as exc:
+        raise FasterThanLightError from exc
+```
+
+## Options
+- `lint.pydocstyle.convention`
+- `lint.pydocstyle.ignore-var-parameters`
+
+## References
+- [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
+- [PEP 287 – reStructuredText Docstring Format](https://peps.python.org/pep-0287/)
+- [Google Python Style Guide - Docstrings](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings)
+- [Python - Unpack for keyword arguments](https://typing.python.org/en/latest/spec/callables.html#unpack-kwargs)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.73", category = Category::Pedantic)]
 pub(crate) struct UndocumentedParam {
-    /// The name of the function being documented.
+    #[doc = " The name of the function being documented."]
     definition: String,
-    /// The names of the undocumented parameters.
+    #[doc = " The names of the undocumented parameters."]
     names: Vec<String>,
 }
 
@@ -1267,70 +1267,70 @@ impl Violation for UndocumentedParam {
     }
 }
 
-/// ## What it does
-/// Checks for docstring sections that contain blank lines between a section
-/// header and a section body.
-///
-/// ## Why is this bad?
-/// This rule enforces a consistent style for multiline docstrings.
-///
-/// Multiline docstrings are typically composed of a summary line, followed by
-/// a blank line, followed by a series of sections, each with a section header
-/// and a section body. There should be no blank lines between a section header
-/// and a section body.
-///
-/// ## Example
-/// ```python
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     Args:
-///
-///         distance: Distance traveled.
-///         time: Time spent traveling.
-///
-///     Returns:
-///         Speed as distance divided by time.
-///
-///     Raises:
-///         FasterThanLightError: If speed is greater than the speed of light.
-///     """
-///     try:
-///         return distance / time
-///     except ZeroDivisionError as exc:
-///         raise FasterThanLightError from exc
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def calculate_speed(distance: float, time: float) -> float:
-///     """Calculate speed as distance divided by time.
-///
-///     Args:
-///         distance: Distance traveled.
-///         time: Time spent traveling.
-///
-///     Returns:
-///         Speed as distance divided by time.
-///
-///     Raises:
-///         FasterThanLightError: If speed is greater than the speed of light.
-///     """
-///     try:
-///         return distance / time
-///     except ZeroDivisionError as exc:
-///         raise FasterThanLightError from exc
-/// ```
-///
-/// ## Options
-///
-/// - `lint.pydocstyle.ignore-decorators`
-///
-/// ## References
-/// - [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
-/// - [PEP 287 – reStructuredText Docstring Format](https://peps.python.org/pep-0287/)
-/// - [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)
-/// - [Google Python Style Guide - Docstrings](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings)
+#[doc = r#"## What it does
+Checks for docstring sections that contain blank lines between a section
+header and a section body.
+
+## Why is this bad?
+This rule enforces a consistent style for multiline docstrings.
+
+Multiline docstrings are typically composed of a summary line, followed by
+a blank line, followed by a series of sections, each with a section header
+and a section body. There should be no blank lines between a section header
+and a section body.
+
+## Example
+```python
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    Args:
+
+        distance: Distance traveled.
+        time: Time spent traveling.
+
+    Returns:
+        Speed as distance divided by time.
+
+    Raises:
+        FasterThanLightError: If speed is greater than the speed of light.
+    """
+    try:
+        return distance / time
+    except ZeroDivisionError as exc:
+        raise FasterThanLightError from exc
+```
+
+Use instead:
+```python
+def calculate_speed(distance: float, time: float) -> float:
+    """Calculate speed as distance divided by time.
+
+    Args:
+        distance: Distance traveled.
+        time: Time spent traveling.
+
+    Returns:
+        Speed as distance divided by time.
+
+    Raises:
+        FasterThanLightError: If speed is greater than the speed of light.
+    """
+    try:
+        return distance / time
+    except ZeroDivisionError as exc:
+        raise FasterThanLightError from exc
+```
+
+## Options
+
+- `lint.pydocstyle.ignore-decorators`
+
+## References
+- [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
+- [PEP 287 – reStructuredText Docstring Format](https://peps.python.org/pep-0287/)
+- [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)
+- [Google Python Style Guide - Docstrings](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.71", category = Category::Pedantic)]
 pub(crate) struct BlankLinesBetweenHeaderAndContent {
@@ -1349,85 +1349,85 @@ impl AlwaysFixableViolation for BlankLinesBetweenHeaderAndContent {
     }
 }
 
-/// ## What it does
-/// Checks for docstring sections that appear out of order.
-///
-/// ## Why is this bad?
-/// Docstring sections should follow the canonical ordering specified by the
-/// docstring convention (NumPy or Google). Consistent ordering makes
-/// docstrings easier to read and navigate.
-///
-/// For the NumPy convention, all sections have a prescribed order per the
-/// numpydoc style guide. For the Google convention, only the relative ordering
-/// of `Args`, `Returns`/`Yields`, and `Raises` is enforced; all other sections
-/// are unordered.
-///
-/// ## Example
-///
-/// Given `lint.pydocstyle.convention = "numpy"`:
-///
-/// ```python
-/// def func() -> int:
-///     """Summary.
-///
-///     Notes
-///     -----
-///     Some notes.
-///
-///     Returns
-///     -------
-///     int
-///     """
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def func() -> int:
-///     """Summary.
-///
-///     Returns
-///     -------
-///     int
-///
-///     Notes
-///     -----
-///     Some notes.
-///     """
-/// ```
-///
-/// Given `lint.pydocstyle.convention = "google"`:
-///
-/// ```python
-/// def func(x: int) -> int:
-///     """Summary.
-///
-///     Returns:
-///         int
-///
-///     Args:
-///         x: Description.
-///     """
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def func(x: int) -> int:
-///     """Summary.
-///
-///     Args:
-///         x: Description.
-///
-///     Returns:
-///         int
-///     """
-/// ```
-///
-/// ## Options
-/// - `lint.pydocstyle.convention`
-///
-/// ## References
-/// - [NumPy docstring standard](https://numpydoc.readthedocs.io/en/latest/format.html)
-/// - [Google Python Style Guide](https://google.github.io/styleguide/pyguide.html#383-functions-and-methods)
+#[doc = r#"## What it does
+Checks for docstring sections that appear out of order.
+
+## Why is this bad?
+Docstring sections should follow the canonical ordering specified by the
+docstring convention (NumPy or Google). Consistent ordering makes
+docstrings easier to read and navigate.
+
+For the NumPy convention, all sections have a prescribed order per the
+numpydoc style guide. For the Google convention, only the relative ordering
+of `Args`, `Returns`/`Yields`, and `Raises` is enforced; all other sections
+are unordered.
+
+## Example
+
+Given `lint.pydocstyle.convention = "numpy"`:
+
+```python
+def func() -> int:
+    """Summary.
+
+    Notes
+    -----
+    Some notes.
+
+    Returns
+    -------
+    int
+    """
+```
+
+Use instead:
+```python
+def func() -> int:
+    """Summary.
+
+    Returns
+    -------
+    int
+
+    Notes
+    -----
+    Some notes.
+    """
+```
+
+Given `lint.pydocstyle.convention = "google"`:
+
+```python
+def func(x: int) -> int:
+    """Summary.
+
+    Returns:
+        int
+
+    Args:
+        x: Description.
+    """
+```
+
+Use instead:
+```python
+def func(x: int) -> int:
+    """Summary.
+
+    Args:
+        x: Description.
+
+    Returns:
+        int
+    """
+```
+
+## Options
+- `lint.pydocstyle.convention`
+
+## References
+- [NumPy docstring standard](https://numpydoc.readthedocs.io/en/latest/format.html)
+- [Google Python Style Guide](https://google.github.io/styleguide/pyguide.html#383-functions-and-methods)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.15.3", category = Category::Pedantic)]
 pub(crate) struct IncorrectSectionOrder {
@@ -1443,8 +1443,6 @@ impl Violation for IncorrectSectionOrder {
     }
 }
 
-/// D212, D214, D215, D405, D406, D407, D408, D409, D410, D411, D412, D413,
-/// D414, D416, D417, D420
 pub(crate) fn sections(
     checker: &Checker,
     docstring: &Docstring,
@@ -1905,7 +1903,6 @@ fn missing_args(checker: &Checker, docstring: &Docstring, docstrings_args: &FxHa
     }
 }
 
-/// Returns `true` if the parameter is annotated with `typing.Unpack`
 fn has_unpack_annotation(checker: &Checker, parameter: &Parameter) -> bool {
     parameter.annotation.as_ref().is_some_and(|annotation| {
         checker
@@ -1918,8 +1915,6 @@ static GOOGLE_ARGS_REGEX: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^\s*((?:\\*\*){0,2}\w+)\s*(\(.*?\))?\s*:(\r\n|\n)?\s*.+").unwrap()
 });
 
-/// Removes the backslashes that escape `*` in reStructuredText, so that `\*\*kwargs` (or
-/// `\\*\\*kwargs` in a non-raw docstring) is treated as `**kwargs`.
 fn unescape_parameter_name(name: &str) -> String {
     name.replace('\\', "")
 }
@@ -2109,9 +2104,6 @@ fn parse_google_sections(
     }
 }
 
-/// Canonical ordering of NumPy-style docstring sections.
-///
-/// Variant order matches the [numpydoc style guide](https://numpydoc.readthedocs.io/en/latest/format.html).
 #[derive(PartialEq, Eq, PartialOrd)]
 enum NumpySectionOrder {
     ShortSummary,
@@ -2156,12 +2148,6 @@ fn numpy_section_order(kind: SectionKind) -> Option<NumpySectionOrder> {
     }
 }
 
-/// Canonical ordering of Google-style docstring sections.
-///
-/// Only enforces the ordering explicitly documented in the
-/// [Google Python Style Guide](https://google.github.io/styleguide/pyguide.html#383-functions-and-methods):
-/// Args before Returns/Yields, Raises after those. All other sections are
-/// unordered and return `None`.
 #[derive(PartialEq, Eq, PartialOrd)]
 enum GoogleSectionOrder {
     Args,
@@ -2185,7 +2171,6 @@ fn google_section_order(kind: SectionKind) -> Option<GoogleSectionOrder> {
     }
 }
 
-/// D420
 fn check_section_order<P: PartialOrd>(
     checker: &Checker,
     section_contexts: &SectionContexts,

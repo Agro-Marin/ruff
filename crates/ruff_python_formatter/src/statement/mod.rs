@@ -84,8 +84,6 @@ impl<'ast> IntoFormat<PyFormatContext<'ast>> for Stmt {
     }
 }
 
-/// Returns the range of the semicolon terminating the statement or `None` if the statement
-/// isn't terminated by a semicolon.
 pub(super) fn trailing_semicolon(node: AnyNodeRef, source: &str) -> Option<TextRange> {
     debug_assert!(node.is_statement());
 

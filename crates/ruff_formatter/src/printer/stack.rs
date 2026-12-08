@@ -1,12 +1,8 @@
-/// A school book stack. Allows adding, removing, and inspecting elements at the back.
 pub(super) trait Stack<T> {
-    /// Removes the last element if any and returns it
     fn pop(&mut self) -> Option<T>;
 
-    /// Pushes a new element at the back
     fn push(&mut self, value: T);
 
-    /// Returns the last element if any
     fn top(&self) -> Option<&T>;
 }
 
@@ -24,13 +20,10 @@ impl<T> Stack<T> for Vec<T> {
     }
 }
 
-/// A Stack that is stacked on top of another stack. Guarantees that the underlying stack remains unchanged.
 #[derive(Debug, Clone)]
 pub(super) struct StackedStack<'a, T> {
-    /// The content of the original stack.
     original: std::slice::Iter<'a, T>,
 
-    /// Items that have been pushed since the creation of this stack and aren't part of the `original` stack.
     stack: Vec<T>,
 }
 
@@ -40,7 +33,6 @@ impl<'a, T> StackedStack<'a, T> {
         Self::with_vec(original, Vec::new())
     }
 
-    /// Creates a new stack that uses `stack` for storing its elements.
     pub(super) fn with_vec(original: &'a [T], stack: Vec<T>) -> Self {
         Self {
             original: original.iter(),
@@ -48,7 +40,6 @@ impl<'a, T> StackedStack<'a, T> {
         }
     }
 
-    /// Returns the underlying `stack` vector.
     pub(super) fn into_vec(self) -> Vec<T> {
         self.stack
     }

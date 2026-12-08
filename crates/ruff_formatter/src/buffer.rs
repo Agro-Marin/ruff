@@ -8,99 +8,73 @@ use std::fmt::Debug;
 use std::num::NonZeroUsize;
 use std::ops::{Deref, DerefMut};
 
-/// A trait for writing or formatting into [`FormatElement`]-accepting buffers or streams.
 pub trait Buffer {
-    /// The context used during formatting
     type Context;
 
-    /// Writes a [`crate::FormatElement`] into this buffer, returning whether the write succeeded.
-    ///
-    /// # Errors
-    /// This function will return an instance of [`crate::FormatError`] on error.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use ruff_formatter::{Buffer, FormatElement, FormatState, SimpleFormatContext, VecBuffer};
-    ///
-    /// let mut state = FormatState::new(SimpleFormatContext::default());
-    /// let mut buffer = VecBuffer::new(&mut state);
-    ///
-    /// buffer.write_element(FormatElement::Token { text: "test"});
-    ///
-    /// assert_eq!(buffer.into_vec(), vec![FormatElement::Token { text: "test" }]);
-    /// ```
+    #[doc = " Writes a [`crate::FormatElement`] into this buffer, returning whether the write succeeded."]
+    #[doc = ""]
+    #[doc = " # Errors"]
+    #[doc = " This function will return an instance of [`crate::FormatError`] on error."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ruff_formatter::{Buffer, FormatElement, FormatState, SimpleFormatContext, VecBuffer};"]
+    #[doc = ""]
+    #[doc = " let mut state = FormatState::new(SimpleFormatContext::default());"]
+    #[doc = " let mut buffer = VecBuffer::new(&mut state);"]
+    #[doc = ""]
+    #[doc = " buffer.write_element(FormatElement::Token { text: \"test\"});"]
+    #[doc = ""]
+    #[doc = " assert_eq!(buffer.into_vec(), vec![FormatElement::Token { text: \"test\" }]);"]
+    #[doc = " ```"]
     fn write_element(&mut self, element: FormatElement);
 
-    /// Returns a slice containing all elements written into this buffer.
-    ///
-    /// Prefer using [BufferExtensions::start_recording] over accessing [Buffer::elements] directly.
     #[doc(hidden)]
     fn elements(&self) -> &[FormatElement];
 
-    /// Glue for usage of the [`write!`] macro with implementers of this trait.
-    ///
-    /// This method should generally not be invoked manually, but rather through the [`write!`] macro itself.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use ruff_formatter::prelude::*;
-    /// use ruff_formatter::{Buffer, FormatState, SimpleFormatContext, VecBuffer, format_args};
-    ///
-    /// let mut state = FormatState::new(SimpleFormatContext::default());
-    /// let mut buffer = VecBuffer::new(&mut state);
-    ///
-    /// buffer.write_fmt(format_args!(token("Hello World"))).unwrap();
-    ///
-    /// assert_eq!(buffer.into_vec(), vec![FormatElement::Token{ text: "Hello World" }]);
-    /// ```
+    #[doc = " Glue for usage of the [`write!`] macro with implementers of this trait."]
+    #[doc = ""]
+    #[doc = " This method should generally not be invoked manually, but rather through the [`write!`] macro itself."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ruff_formatter::prelude::*;"]
+    #[doc = " use ruff_formatter::{Buffer, FormatState, SimpleFormatContext, VecBuffer, format_args};"]
+    #[doc = ""]
+    #[doc = " let mut state = FormatState::new(SimpleFormatContext::default());"]
+    #[doc = " let mut buffer = VecBuffer::new(&mut state);"]
+    #[doc = ""]
+    #[doc = " buffer.write_fmt(format_args!(token(\"Hello World\"))).unwrap();"]
+    #[doc = ""]
+    #[doc = " assert_eq!(buffer.into_vec(), vec![FormatElement::Token{ text: \"Hello World\" }]);"]
+    #[doc = " ```"]
     fn write_fmt(mut self: &mut Self, arguments: Arguments<Self::Context>) -> FormatResult<()> {
         write(&mut self, arguments)
     }
 
-    /// Returns the formatting state relevant for this formatting session.
     fn state(&self) -> &FormatState<Self::Context>;
 
-    /// Returns the mutable formatting state relevant for this formatting session.
     fn state_mut(&mut self) -> &mut FormatState<Self::Context>;
 
-    /// Takes a snapshot of the Buffers state, excluding the formatter state.
     fn snapshot(&self) -> BufferSnapshot;
 
-    /// Restores the snapshot buffer
-    ///
-    /// ## Panics
-    /// If the passed snapshot id is a snapshot of another buffer OR
-    /// if the snapshot is restored out of order
     fn restore_snapshot(&mut self, snapshot: BufferSnapshot);
 }
 
-/// Snapshot of a buffer state that can be restored at a later point.
-///
-/// Used in cases where the formatting of an object fails but a parent formatter knows an alternative
-/// strategy on how to format the object that might succeed.
 #[derive(Debug)]
 pub enum BufferSnapshot {
-    /// Stores an absolute position of a buffers state, for example, the offset of the last written element.
     Position(usize),
 
-    /// Generic structure for custom buffers that need to store more complex data. Slightly more
-    /// expensive because it requires allocating the buffer state on the heap.
     Any(Box<dyn Any>),
 }
 
 impl BufferSnapshot {
-    /// Creates a new buffer snapshot that points to the specified position.
     const fn position(index: usize) -> Self {
         Self::Position(index)
     }
 
-    /// Unwraps the position value.
-    ///
-    /// # Panics
-    ///
-    /// If self is not a [`BufferSnapshot::Position`]
     fn unwrap_position(&self) -> usize {
         match self {
             BufferSnapshot::Position(index) => *index,
@@ -108,11 +82,6 @@ impl BufferSnapshot {
         }
     }
 
-    /// Unwraps the any value.
-    ///
-    /// # Panics
-    ///
-    /// If `self` is not a [`BufferSnapshot::Any`].
     fn unwrap_any<T: 'static>(self) -> T {
         match self {
             BufferSnapshot::Position(_) => {
@@ -132,7 +101,6 @@ impl BufferSnapshot {
     }
 }
 
-/// Implements the `[Buffer]` trait for all mutable references of objects implementing [Buffer].
 impl<W: Buffer<Context = Context> + ?Sized, Context> Buffer for &mut W {
     type Context = Context;
 
@@ -165,9 +133,6 @@ impl<W: Buffer<Context = Context> + ?Sized, Context> Buffer for &mut W {
     }
 }
 
-/// Vector backed [`Buffer`] implementation.
-///
-/// The buffer writes all elements into the internal elements buffer.
 #[derive(Debug)]
 pub struct VecBuffer<'a, Context> {
     state: &'a mut FormatState<Context>,
@@ -183,7 +148,6 @@ impl<'a, Context> VecBuffer<'a, Context> {
         Self { state, elements }
     }
 
-    /// Creates a buffer with the specified capacity
     pub(crate) fn with_capacity(capacity: usize, state: &'a mut FormatState<Context>) -> Self {
         Self {
             state,
@@ -191,12 +155,10 @@ impl<'a, Context> VecBuffer<'a, Context> {
         }
     }
 
-    /// Consumes the buffer and returns the written [`FormatElement]`s as a vector.
     pub fn into_vec(self) -> Vec<FormatElement> {
         self.elements
     }
 
-    /// Takes the elements without consuming self
     pub fn take_vec(&mut self) -> Vec<FormatElement> {
         std::mem::take(&mut self.elements)
     }
@@ -255,7 +217,6 @@ Make sure that you take and restore the snapshot in order and that this snapshot
     }
 }
 
-/// Buffer that allows you inspecting elements as they get written to the formatter.
 pub struct Inspect<'inner, Context, Inspector> {
     inner: &'inner mut dyn Buffer<Context = Context>,
     inspector: Inspector,
@@ -299,70 +260,62 @@ where
     }
 }
 
-/// A Buffer that removes any soft line breaks or [`if_group_breaks`](crate::builders::if_group_breaks) elements.
-///
-/// - Removes [`lines`](FormatElement::Line) with the mode [`Soft`](LineMode::Soft).
-/// - Replaces [`lines`](FormatElement::Line) with the mode [`Soft`](LineMode::SoftOrSpace) with a [`Space`](FormatElement::Space)
-/// - Removes [`if_group_breaks`](crate::builders::if_group_breaks) and all its content.
-/// - Unwraps the content of [`if_group_fits_on_line`](crate::builders::if_group_fits_on_line) elements (but retains it).
-///
-/// # Examples
-///
-/// ```
-/// use ruff_formatter::prelude::*;
-/// use ruff_formatter::{format, write};
-///
-/// # fn main() -> FormatResult<()> {
-/// use ruff_formatter::{RemoveSoftLinesBuffer, SimpleFormatContext, VecBuffer};
-/// use ruff_formatter::prelude::format_with;
-/// let formatted = format!(
-///     SimpleFormatContext::default(),
-///     [format_with(|f| {
-///         let mut buffer = RemoveSoftLinesBuffer::new(f);
-///
-///         write!(
-///             buffer,
-///             [
-///                 token("The next soft line or space gets replaced by a space"),
-///                 soft_line_break_or_space(),
-///                 token("and the line here"),
-///                 soft_line_break(),
-///                 token("is removed entirely.")
-///             ]
-///         )
-///     })]
-/// )?;
-///
-/// assert_eq!(
-///     formatted.document().as_ref(),
-///     &[
-///         FormatElement::Token { text: "The next soft line or space gets replaced by a space" },
-///         FormatElement::Space,
-///         FormatElement::Token { text: "and the line here" },
-///         FormatElement::Token { text: "is removed entirely." }
-///     ]
-/// );
-///
-/// # Ok(())
-/// # }
-/// ```
+#[doc = " A Buffer that removes any soft line breaks or [`if_group_breaks`](crate::builders::if_group_breaks) elements."]
+#[doc = ""]
+#[doc = " - Removes [`lines`](FormatElement::Line) with the mode [`Soft`](LineMode::Soft)."]
+#[doc = " - Replaces [`lines`](FormatElement::Line) with the mode [`Soft`](LineMode::SoftOrSpace) with a [`Space`](FormatElement::Space)"]
+#[doc = " - Removes [`if_group_breaks`](crate::builders::if_group_breaks) and all its content."]
+#[doc = " - Unwraps the content of [`if_group_fits_on_line`](crate::builders::if_group_fits_on_line) elements (but retains it)."]
+#[doc = ""]
+#[doc = " # Examples"]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = " use ruff_formatter::{format, write};"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " use ruff_formatter::{RemoveSoftLinesBuffer, SimpleFormatContext, VecBuffer};"]
+#[doc = " use ruff_formatter::prelude::format_with;"]
+#[doc = " let formatted = format!("]
+#[doc = "     SimpleFormatContext::default(),"]
+#[doc = "     [format_with(|f| {"]
+#[doc = "         let mut buffer = RemoveSoftLinesBuffer::new(f);"]
+#[doc = ""]
+#[doc = "         write!("]
+#[doc = "             buffer,"]
+#[doc = "             ["]
+#[doc = "                 token(\"The next soft line or space gets replaced by a space\"),"]
+#[doc = "                 soft_line_break_or_space(),"]
+#[doc = "                 token(\"and the line here\"),"]
+#[doc = "                 soft_line_break(),"]
+#[doc = "                 token(\"is removed entirely.\")"]
+#[doc = "             ]"]
+#[doc = "         )"]
+#[doc = "     })]"]
+#[doc = " )?;"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     formatted.document().as_ref(),"]
+#[doc = "     &["]
+#[doc = "         FormatElement::Token { text: \"The next soft line or space gets replaced by a space\" },"]
+#[doc = "         FormatElement::Space,"]
+#[doc = "         FormatElement::Token { text: \"and the line here\" },"]
+#[doc = "         FormatElement::Token { text: \"is removed entirely.\" }"]
+#[doc = "     ]"]
+#[doc = " );"]
+#[doc = ""]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
 pub struct RemoveSoftLinesBuffer<'a, Context> {
     inner: &'a mut dyn Buffer<Context = Context>,
 
-    /// Caches the interned elements after the soft line breaks have been removed.
-    ///
-    /// The `key` is the [Interned] element as it has been passed to [`Self::write_element`] or the child of another
-    /// [Interned] element. The `value` is the matching document of the key where all soft line breaks have been removed.
-    ///
-    /// It's fine to not snapshot the cache. The worst that can happen is that it holds on interned elements
-    /// that are now unused. But there's little harm in that and the cache is cleaned when dropping the buffer.
     interned_cache: FxHashMap<Interned, Interned>,
 
     state: RemoveSoftLineBreaksState,
 }
 
 impl<'a, Context> RemoveSoftLinesBuffer<'a, Context> {
-    /// Creates a new buffer that removes the soft line breaks before writing them into `buffer`.
     pub fn new(inner: &'a mut dyn Buffer<Context = Context>) -> Self {
         Self {
             inner,
@@ -371,7 +324,6 @@ impl<'a, Context> RemoveSoftLinesBuffer<'a, Context> {
         }
     }
 
-    /// Removes the soft line breaks from an interned element.
     fn clean_interned(&mut self, interned: &Interned) -> Interned {
         clean_interned(interned, &mut self.interned_cache)
     }
@@ -572,7 +524,6 @@ struct RemoveSoftLinebreaksSnapshot {
 }
 
 pub trait BufferExtensions: Buffer + Sized {
-    /// Returns a new buffer that calls the passed inspector for every element that gets written to the output
     #[must_use]
     fn inspect<F>(&mut self, inspector: F) -> Inspect<'_, Self::Context, F>
     where
@@ -581,49 +532,48 @@ pub trait BufferExtensions: Buffer + Sized {
         Inspect::new(self, inspector)
     }
 
-    /// Starts a recording that gives you access to all elements that have been written between the start
-    /// and end of the recording
-    ///
-    /// #Examples
-    ///
-    /// ```
-    /// use std::ops::Deref;
-    /// use ruff_formatter::prelude::*;
-    /// use ruff_formatter::{write, format, SimpleFormatContext};
-    ///
-    /// # fn main() -> FormatResult<()> {
-    /// let formatted = format!(SimpleFormatContext::default(), [format_with(|f| {
-    ///     let mut recording = f.start_recording();
-    ///
-    ///     write!(recording, [token("A")])?;
-    ///     write!(recording, [token("B")])?;
-    ///
-    ///     write!(recording, [format_with(|f| write!(f, [token("C"), token("D")]))])?;
-    ///
-    ///     let recorded = recording.stop();
-    ///     assert_eq!(
-    ///         recorded.deref(),
-    ///         &[
-    ///             FormatElement::Token{ text: "A" },
-    ///             FormatElement::Token{ text: "B" },
-    ///             FormatElement::Token{ text: "C" },
-    ///             FormatElement::Token{ text: "D" }
-    ///         ]
-    ///     );
-    ///
-    ///     Ok(())
-    /// })])?;
-    ///
-    /// assert_eq!(formatted.print()?.as_code(), "ABCD");
-    /// # Ok(())
-    /// # }
-    /// ```
+    #[doc = " Starts a recording that gives you access to all elements that have been written between the start"]
+    #[doc = " and end of the recording"]
+    #[doc = ""]
+    #[doc = " #Examples"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use std::ops::Deref;"]
+    #[doc = " use ruff_formatter::prelude::*;"]
+    #[doc = " use ruff_formatter::{write, format, SimpleFormatContext};"]
+    #[doc = ""]
+    #[doc = " # fn main() -> FormatResult<()> {"]
+    #[doc = " let formatted = format!(SimpleFormatContext::default(), [format_with(|f| {"]
+    #[doc = "     let mut recording = f.start_recording();"]
+    #[doc = ""]
+    #[doc = "     write!(recording, [token(\"A\")])?;"]
+    #[doc = "     write!(recording, [token(\"B\")])?;"]
+    #[doc = ""]
+    #[doc = "     write!(recording, [format_with(|f| write!(f, [token(\"C\"), token(\"D\")]))])?;"]
+    #[doc = ""]
+    #[doc = "     let recorded = recording.stop();"]
+    #[doc = "     assert_eq!("]
+    #[doc = "         recorded.deref(),"]
+    #[doc = "         &["]
+    #[doc = "             FormatElement::Token{ text: \"A\" },"]
+    #[doc = "             FormatElement::Token{ text: \"B\" },"]
+    #[doc = "             FormatElement::Token{ text: \"C\" },"]
+    #[doc = "             FormatElement::Token{ text: \"D\" }"]
+    #[doc = "         ]"]
+    #[doc = "     );"]
+    #[doc = ""]
+    #[doc = "     Ok(())"]
+    #[doc = " })])?;"]
+    #[doc = ""]
+    #[doc = " assert_eq!(formatted.print()?.as_code(), \"ABCD\");"]
+    #[doc = " # Ok(())"]
+    #[doc = " # }"]
+    #[doc = " ```"]
     #[must_use]
     fn start_recording(&mut self) -> Recording<'_, Self> {
         Recording::new(self)
     }
 
-    /// Writes a sequence of elements into this buffer.
     fn write_elements<I>(&mut self, elements: I)
     where
         I: IntoIterator<Item = FormatElement>,

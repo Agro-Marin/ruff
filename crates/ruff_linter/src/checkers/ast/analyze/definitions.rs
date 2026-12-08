@@ -11,11 +11,6 @@ use crate::fs::relativize_path;
 use crate::rules::{flake8_annotations, flake8_pyi, pydoclint, pydocstyle, pylint};
 use crate::{docstrings, warn_user};
 
-/// Run lint rules over all [`Definition`] nodes in the [`SemanticModel`].
-///
-/// This phase is expected to run after the AST has been traversed in its entirety; as such,
-/// it is expected that all [`Definition`] nodes have been visited by the time, and that this
-/// method will not recurse into any other nodes.
 pub(crate) fn definitions(checker: &mut Checker) {
     let enforce_annotations = checker.any_rule_enabled(&[
         Rule::AnyType,

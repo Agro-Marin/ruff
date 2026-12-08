@@ -8,44 +8,44 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::registry::Rule;
 
-/// ## What it does
-/// Check for unrecognized `sys.platform` checks. Platform checks should be
-/// simple string comparisons.
-///
-/// **Note**: this rule is only enabled in `.pyi` stub files.
-///
-/// ## Why is this bad?
-/// Some `sys.platform` checks are too complex for type checkers to
-/// understand, and thus result in incorrect inferences by these tools.
-/// `sys.platform` checks should be simple string comparisons, like
-/// `if sys.platform == "linux"`.
-///
-/// ## Example
-/// ```pyi
-/// import sys
-///
-/// if sys.platform == "xunil"[::-1]:
-///     # Linux specific definitions
-///     ...
-/// else:
-///     # Posix specific definitions
-///     ...
-/// ```
-///
-/// Instead, use a simple string comparison, such as `==` or `!=`:
-/// ```pyi
-/// import sys
-///
-/// if sys.platform == "linux":
-///     # Linux specific definitions
-///     ...
-/// else:
-///     # Posix specific definitions
-///     ...
-/// ```
-///
-/// ## References
-/// - [Typing documentation: Version and Platform checking](https://typing.python.org/en/latest/spec/directives.html#version-and-platform-checks)
+#[doc = r#"## What it does
+Check for unrecognized `sys.platform` checks. Platform checks should be
+simple string comparisons.
+
+**Note**: this rule is only enabled in `.pyi` stub files.
+
+## Why is this bad?
+Some `sys.platform` checks are too complex for type checkers to
+understand, and thus result in incorrect inferences by these tools.
+`sys.platform` checks should be simple string comparisons, like
+`if sys.platform == "linux"`.
+
+## Example
+```pyi
+import sys
+
+if sys.platform == "xunil"[::-1]:
+    # Linux specific definitions
+    ...
+else:
+    # Posix specific definitions
+    ...
+```
+
+Instead, use a simple string comparison, such as `==` or `!=`:
+```pyi
+import sys
+
+if sys.platform == "linux":
+    # Linux specific definitions
+    ...
+else:
+    # Posix specific definitions
+    ...
+```
+
+## References
+- [Typing documentation: Version and Platform checking](https://typing.python.org/en/latest/spec/directives.html#version-and-platform-checks)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.246", category = Category::Suspicious)]
 pub(crate) struct UnrecognizedPlatformCheck;
@@ -57,34 +57,34 @@ impl Violation for UnrecognizedPlatformCheck {
     }
 }
 
-/// ## What it does
-/// Check for unrecognized platform names in `sys.platform` checks.
-///
-/// **Note**: this rule is only enabled in `.pyi` stub files.
-///
-/// ## Why is this bad?
-/// If a `sys.platform` check compares to a platform name outside of a
-/// small set of known platforms (e.g. "linux", "win32", etc.), it's likely
-/// a typo or a platform name that is not recognized by type checkers.
-///
-/// The list of known platforms is: "linux", "win32", "cygwin", "darwin".
-///
-/// ## Example
-/// ```pyi
-/// import sys
-///
-/// if sys.platform == "linus": ...
-/// ```
-///
-/// Use instead:
-/// ```pyi
-/// import sys
-///
-/// if sys.platform == "linux": ...
-/// ```
-///
-/// ## References
-/// - [Typing documentation: Version and Platform checking](https://typing.python.org/en/latest/spec/directives.html#version-and-platform-checks)
+#[doc = r#"## What it does
+Check for unrecognized platform names in `sys.platform` checks.
+
+**Note**: this rule is only enabled in `.pyi` stub files.
+
+## Why is this bad?
+If a `sys.platform` check compares to a platform name outside of a
+small set of known platforms (e.g. "linux", "win32", etc.), it's likely
+a typo or a platform name that is not recognized by type checkers.
+
+The list of known platforms is: "linux", "win32", "cygwin", "darwin".
+
+## Example
+```pyi
+import sys
+
+if sys.platform == "linus": ...
+```
+
+Use instead:
+```pyi
+import sys
+
+if sys.platform == "linux": ...
+```
+
+## References
+- [Typing documentation: Version and Platform checking](https://typing.python.org/en/latest/spec/directives.html#version-and-platform-checks)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.246", category = Category::Suspicious)]
 pub(crate) struct UnrecognizedPlatformName {
@@ -99,7 +99,6 @@ impl Violation for UnrecognizedPlatformName {
     }
 }
 
-/// PYI007, PYI008
 pub(crate) fn unrecognized_platform(checker: &Checker, test: &Expr) {
     let Expr::Compare(compare) = test else {
         return;

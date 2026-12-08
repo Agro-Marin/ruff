@@ -8,38 +8,38 @@ use crate::codes::Category;
 use crate::fix::edits::{Parentheses, remove_argument};
 use crate::{Applicability, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for `dict.get(key, falsy_value)` calls in boolean test positions.
-///
-/// ## Why is this bad?
-/// The default fallback `None` is already falsy.
-///
-/// ## Example
-///
-/// ```python
-/// if dict.get(key, False):
-///     ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// if dict.get(key):
-///     ...
-/// ```
-///
-/// ## Fix safety
-///
-/// This rule's fix is marked as safe, unless the `dict.get()` call contains comments between
-/// arguments that will be deleted.
-///
-/// ## Fix availability
-///
-/// This rule's fix is unavailable in cases where invalid arguments are provided to `dict.get`. As
-/// shown in the [documentation], `dict.get` takes two positional-only arguments, so invalid cases
-/// are identified by the presence of more than two arguments or any keyword arguments.
-///
-/// [documentation]: https://docs.python.org/3/library/stdtypes.html#dict.get
+#[doc = r#"## What it does
+Checks for `dict.get(key, falsy_value)` calls in boolean test positions.
+
+## Why is this bad?
+The default fallback `None` is already falsy.
+
+## Example
+
+```python
+if dict.get(key, False):
+    ...
+```
+
+Use instead:
+
+```python
+if dict.get(key):
+    ...
+```
+
+## Fix safety
+
+This rule's fix is marked as safe, unless the `dict.get()` call contains comments between
+arguments that will be deleted.
+
+## Fix availability
+
+This rule's fix is unavailable in cases where invalid arguments are provided to `dict.get`. As
+shown in the [documentation], `dict.get` takes two positional-only arguments, so invalid cases
+are identified by the presence of more than two arguments or any keyword arguments.
+
+[documentation]: https://docs.python.org/3/library/stdtypes.html#dict.get"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.8.5", category = Category::Complexity)]
 pub(crate) struct FalsyDictGetFallback;
@@ -59,7 +59,6 @@ impl Violation for FalsyDictGetFallback {
     }
 }
 
-/// RUF056
 pub(crate) fn falsy_dict_get_fallback(checker: &Checker, expr: &Expr) {
     let semantic = checker.semantic();
 

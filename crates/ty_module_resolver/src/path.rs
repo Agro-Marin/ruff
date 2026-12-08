@@ -1,5 +1,3 @@
-//! Internal abstractions for differentiating between different kinds of search paths.
-
 use std::assert_matches;
 use std::fmt;
 use std::sync::Arc;
@@ -18,14 +16,6 @@ use crate::module_name::ModuleName;
 use crate::resolve::{PyTyped, ResolverContext};
 use crate::typeshed::TypeshedVersionsQueryResult;
 
-/// A path that points to a Python module.
-///
-/// A `ModulePath` is made up of two elements:
-/// - The [`SearchPath`] that was used to find this module.
-///   This could point to a directory on disk or a directory
-///   in the vendored zip archive.
-/// - A relative path from the search path to the file
-///   that contains the source code of the Python module in question.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, get_size2::GetSize)]
 pub(crate) struct ModulePath {
     search_path: SearchPath,
@@ -103,7 +93,6 @@ impl ModulePath {
         }
     }
 
-    /// Get the `py.typed` info for this package (not considering parent packages)
     pub(super) fn py_typed(&self, resolver: &ResolverContext) -> PyTyped {
         let Some(py_typed_file) = self.to_system_path().and_then(|path| {
             if !directory_contains_file(resolver.db, &path, &["py.typed"]) {
@@ -145,7 +134,6 @@ impl ModulePath {
         }
     }
 
-    /// Returns the path within the vendored filesystem, if this is a vendored module.
     fn to_vendored_path(&self) -> Option<VendoredPathBuf> {
         Some(
             self.search_path
@@ -240,7 +228,6 @@ impl PartialEq<ModulePath> for VendoredPathBuf {
     }
 }
 
-/// Models a directory that participates in the module resolution process.
 #[derive(Debug, Clone)]
 pub(crate) struct ModuleDirectory<'db> {
     path: ModulePath,
@@ -264,10 +251,6 @@ impl<'db> ModuleDirectory<'db> {
         }
     }
 
-    /// Returns an existing child directory and retrieves its listing without
-    /// changing this directory.
-    ///
-    /// `name` should be a single path component.
     pub(crate) fn child_directory(
         &self,
         context: &ResolverContext<'db>,
@@ -293,7 +276,6 @@ impl<'db> ModuleDirectory<'db> {
         })
     }
 
-    /// Iterates over entries in a system or vendored directory.
     pub(crate) fn entries(
         &self,
         db: &'db dyn Db,
@@ -315,9 +297,6 @@ impl<'db> ModuleDirectory<'db> {
         }
     }
 
-    /// Whether this directory's contents may supply names during module enumeration.
-    ///
-    /// This implements the policy described on `ModuleSearchCursor::list_modules`.
     pub(crate) fn enumeration_allowed(&self, db: &dyn Db) -> bool {
         if let Some(allowed) = self.enumeration_allowed {
             return allowed;
@@ -343,28 +322,22 @@ impl<'db> ModuleDirectory<'db> {
         true
     }
 
-    /// Every step below a search root must use an ordinary directory.
     fn enumeration_allowed_after_step(parent_allowed: bool, child_type: Option<FileType>) -> bool {
         parent_allowed && child_type == Some(FileType::Directory)
     }
 
-    /// Returns the directory's path without permitting it to change.
     pub(crate) fn path(&self) -> &ModulePath {
         &self.path
     }
 
-    /// Consumes the directory and returns its search root.
     pub(crate) fn into_search_path(self) -> SearchPath {
         self.path.search_path
     }
 
-    /// Returns the cached listing from [`System`], or `None` for an inaccessible directory
-    /// or a path in the vendored typeshed archive.
     fn system_listing(&self) -> Option<&'db DirectoryListing> {
         self.listing
     }
 
-    /// Returns whether or not this directory might contain the given entry.
     pub(crate) fn may_contain_name(&self, name: &str) -> bool {
         self.path.search_path.as_vendored_path().is_some()
             || self
@@ -372,8 +345,6 @@ impl<'db> ModuleDirectory<'db> {
                 .is_some_and(|listing| listing.contains_name_with_prefix(name))
     }
 
-    /// Resolves one exact filename in this directory, validating file status,
-    /// symlink targets, and typeshed availability for the configured Python version.
     pub(crate) fn resolve_file(&self, context: &ResolverContext, filename: &str) -> Option<File> {
         let path = Utf8Path::new(filename);
 
@@ -427,14 +398,11 @@ impl<'db> ModuleDirectory<'db> {
 }
 
 pub(crate) enum ModuleDirectoryEntry<'db> {
-    /// An entry from a cached system directory listing.
     System(&'db str, FileType),
-    /// An entry from the vendored filesystem.
     Vendored(ruff_db::vendored::DirectoryEntry),
 }
 
 impl ModuleDirectoryEntry<'_> {
-    /// Returns the entry's name without its parent directory.
     pub(crate) fn file_name(&self) -> Option<&str> {
         match self {
             Self::System(name, _) => Some(name),
@@ -442,7 +410,6 @@ impl ModuleDirectoryEntry<'_> {
         }
     }
 
-    /// Returns the entry's file type without following symlinks.
     pub(crate) fn file_type(&self) -> FileType {
         match self {
             Self::System(_, kind) => *kind,
@@ -506,13 +473,9 @@ fn query_stdlib_version(
 
 #[derive(Debug, thiserror::Error)]
 pub enum SearchPathError {
-    /// The path provided by the user was not a directory
     #[error("{0} does not point to a directory")]
     NotADirectory(SystemPathBuf),
 
-    /// The path provided by the user is a directory,
-    /// but no `stdlib/` subdirectory exists.
-    /// (This is only relevant for stdlib search paths.)
     #[error("The directory at {0} has no `stdlib/` subdirectory")]
     NoStdlibSubdirectory(SystemPathBuf),
 }
@@ -530,41 +493,37 @@ enum SearchPathInner {
     Editable(SystemPathBuf),
 }
 
-/// Unification of the various kinds of search paths
-/// that can be used to locate Python modules.
-///
-/// The different kinds of search paths are:
-/// - "Extra" search paths: these go at the start of the module resolution order
-/// - First-party search paths: the user code that we are directly invoked on.
-/// - Standard-library search paths: these come in three different forms:
-///   - Custom standard-library search paths: paths provided by the user
-///     pointing to a custom typeshed directory on disk
-///   - Vendored standard-library search paths: paths pointing to a directory
-///     in the vendored zip archive.
-///   - Real standard-library search paths: path pointing to a directory
-///     of the real python stdlib for the environment.
-/// - Site-packages search paths: search paths that point to the `site-packages`
-///   directory, in which packages are installed from ``PyPI``.
-/// - Editable search paths: Additional search paths added to the end of the module
-///   resolution order. We discover these by iterating through `.pth` files in
-///   the `site-packages` directory and searching for lines in those `.pth` files
-///   that point to existing directories on disk. Such lines indicate editable
-///   installations, which will be appended to `sys.path` at runtime,
-///   and thus should also be considered valid search paths for our purposes.
-///
-/// For some of the above categories, there may be an arbitrary number
-/// in any given list of search paths: for example, the "Extra" category
-/// or the "Editable" category. For the "First-party", "Site-packages"
-/// and "Standard-library" categories, however, there will always be exactly
-/// one search path from that category in any given list of search paths.
+#[doc = " Unification of the various kinds of search paths"]
+#[doc = " that can be used to locate Python modules."]
+#[doc = ""]
+#[doc = " The different kinds of search paths are:"]
+#[doc = " - \"Extra\" search paths: these go at the start of the module resolution order"]
+#[doc = " - First-party search paths: the user code that we are directly invoked on."]
+#[doc = " - Standard-library search paths: these come in three different forms:"]
+#[doc = "   - Custom standard-library search paths: paths provided by the user"]
+#[doc = "     pointing to a custom typeshed directory on disk"]
+#[doc = "   - Vendored standard-library search paths: paths pointing to a directory"]
+#[doc = "     in the vendored zip archive."]
+#[doc = "   - Real standard-library search paths: path pointing to a directory"]
+#[doc = "     of the real python stdlib for the environment."]
+#[doc = " - Site-packages search paths: search paths that point to the `site-packages`"]
+#[doc = "   directory, in which packages are installed from ``PyPI``."]
+#[doc = " - Editable search paths: Additional search paths added to the end of the module"]
+#[doc = "   resolution order. We discover these by iterating through `.pth` files in"]
+#[doc = "   the `site-packages` directory and searching for lines in those `.pth` files"]
+#[doc = "   that point to existing directories on disk. Such lines indicate editable"]
+#[doc = "   installations, which will be appended to `sys.path` at runtime,"]
+#[doc = "   and thus should also be considered valid search paths for our purposes."]
+#[doc = ""]
+#[doc = " For some of the above categories, there may be an arbitrary number"]
+#[doc = " in any given list of search paths: for example, the \"Extra\" category"]
+#[doc = " or the \"Editable\" category. For the \"First-party\", \"Site-packages\""]
+#[doc = " and \"Standard-library\" categories, however, there will always be exactly"]
+#[doc = " one search path from that category in any given list of search paths."]
 #[derive(Debug, Clone, PartialEq, Eq, Hash, get_size2::GetSize)]
 pub struct SearchPath(Arc<SearchPathInner>);
 
 impl SearchPath {
-    /// Derives the module name a system path would have on this search path.
-    ///
-    /// The path need not exist. Returns `None` if the path is outside this search path, has an
-    /// unsupported extension, or cannot be represented as a Python module name.
     pub fn module_name_for_system_path(&self, path: &SystemPath) -> Option<ModuleName> {
         self.relativize_system_path(path)?.to_module_name()
     }
@@ -577,21 +536,18 @@ impl SearchPath {
         }
     }
 
-    /// Create a new "Extra" search path
     pub(crate) fn extra(system: &dyn System, root: SystemPathBuf) -> SearchPathResult<Self> {
         Ok(Self(Arc::new(SearchPathInner::Extra(
             Self::directory_path(system, root)?,
         ))))
     }
 
-    /// Create a new first-party search path, pointing to the user code we were directly invoked on
     pub(crate) fn first_party(system: &dyn System, root: SystemPathBuf) -> SearchPathResult<Self> {
         Ok(Self(Arc::new(SearchPathInner::FirstParty(
             Self::directory_path(system, root)?,
         ))))
     }
 
-    /// Create a new standard-library search path pointing to a custom directory on disk
     pub(crate) fn custom_stdlib(
         system: &dyn System,
         typeshed: &SystemPath,
@@ -613,7 +569,6 @@ impl SearchPath {
         ))))
     }
 
-    /// Create a new search path pointing to the `stdlib/` subdirectory in the vendored zip archive
     #[must_use]
     pub(crate) fn vendored_stdlib() -> Self {
         Self(Arc::new(SearchPathInner::StandardLibraryVendored(
@@ -621,20 +576,12 @@ impl SearchPath {
         )))
     }
 
-    /// Create a new search path pointing to the real stdlib of a python install
     pub(crate) fn real_stdlib(system: &dyn System, root: SystemPathBuf) -> SearchPathResult<Self> {
         Ok(Self(Arc::new(SearchPathInner::StandardLibraryReal(
             Self::directory_path(system, root)?,
         ))))
     }
 
-    /// Create a new search path pointing to the `site-packages` directory on disk
-    ///
-    /// TODO: the validation done here is somewhat redundant given that `site-packages`
-    /// are already validated at a higher level by the time we get here.
-    /// However, removing the validation here breaks some file-watching tests -- and
-    /// ultimately we'll probably want all search paths to be validated before a
-    /// `Program` is instantiated, so it doesn't seem like a huge priority right now.
     pub(crate) fn site_packages(
         system: &dyn System,
         root: SystemPathBuf,
@@ -644,7 +591,6 @@ impl SearchPath {
         ))))
     }
 
-    /// Create a new search path pointing to an editable installation
     pub(crate) fn editable(system: &dyn System, root: SystemPathBuf) -> SearchPathResult<Self> {
         Ok(Self(Arc::new(SearchPathInner::Editable(
             Self::directory_path(system, root)?,
@@ -659,7 +605,6 @@ impl SearchPath {
         }
     }
 
-    /// Does this search path point to the standard library?
     #[must_use]
     pub fn is_standard_library(&self) -> bool {
         matches!(
@@ -670,28 +615,22 @@ impl SearchPath {
         )
     }
 
-    /// Is this a user-provided extra search path?
     pub(crate) fn is_extra(&self) -> bool {
         matches!(&*self.0, SearchPathInner::Extra(_))
     }
 
-    /// Is this search path in "first party" code? i.e., The
-    /// end user's project code.
     pub fn is_first_party(&self) -> bool {
         matches!(&*self.0, SearchPathInner::FirstParty(_))
     }
 
-    /// Is the module in a site-packages directory?
     pub fn is_site_packages(&self) -> bool {
         matches!(&*self.0, SearchPathInner::SitePackages(_))
     }
 
-    /// Is this search path provided by an editable installation?
     pub fn is_editable(&self) -> bool {
         matches!(&*self.0, SearchPathInner::Editable(_))
     }
 
-    /// Is it plausible that this search path contains third-party code?
     pub(crate) fn can_contain_third_party_code(&self) -> bool {
         match &*self.0 {
             SearchPathInner::SitePackages(_)
@@ -785,7 +724,6 @@ impl SearchPath {
         }
     }
 
-    /// Returns the search root's filesystem path, or `None` for a vendored search root.
     #[must_use]
     pub fn as_system_path(&self) -> Option<&SystemPath> {
         self.as_path().as_system_path()
@@ -796,9 +734,6 @@ impl SearchPath {
         self.as_path().as_vendored_path()
     }
 
-    /// Returns a succinct string representing the *internal kind* of this
-    /// search path. This is useful in snapshot tests where one wants to
-    /// capture this specific detail about search paths.
     #[cfg(test)]
     #[must_use]
     pub(crate) fn debug_kind(&self) -> &'static str {
@@ -813,8 +748,6 @@ impl SearchPath {
         }
     }
 
-    /// Returns a string suitable for describing what kind of search path this is
-    /// in user-facing diagnostics.
     #[must_use]
     pub fn describe_kind(&self) -> &'static str {
         match *self.0 {
@@ -1463,12 +1396,6 @@ value = 1
         );
     }
 
-    /// Tests that a module path of just `foo-stubs` will correctly be
-    /// converted to a module name of just `foo`.
-    ///
-    /// This is a regression test where this conversion ended up
-    /// treating the module path as invalid and returning `None` from
-    /// `ModulePath::to_module_name` instead.
     #[test]
     fn strip_top_level_stubs_suffix() {
         let TestCase { db, src, .. } = TestCaseBuilder::new().build();
@@ -1481,9 +1408,6 @@ value = 1
         );
     }
 
-    /// Tests that paths like `foo-stubs.pyi` don't have `-stubs`
-    /// stripped. (And this leads to failing to create a `ModuleName`,
-    /// which is what we want.)
     #[test]
     fn no_strip_with_extension() {
         let TestCase { db, src, .. } = TestCaseBuilder::new().build();
@@ -1494,7 +1418,6 @@ value = 1
     }
 
     impl ModulePath {
-        /// Resolves this path through the same directory validation used by the resolver.
         fn to_file(&self, context: &ResolverContext) -> Option<File> {
             let filename = self.relative_path.file_name()?;
             let parent = self.relative_path.parent()?;

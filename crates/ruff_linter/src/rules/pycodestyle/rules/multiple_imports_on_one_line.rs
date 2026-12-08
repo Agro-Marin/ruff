@@ -13,24 +13,24 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Check for multiple imports on one line.
-///
-/// ## Why is this bad?
-/// According to [PEP 8], "imports should usually be on separate lines."
-///
-/// ## Example
-/// ```python
-/// import sys, os
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import os
-/// import sys
-/// ```
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#imports
+#[doc = r#"## What it does
+Check for multiple imports on one line.
+
+## Why is this bad?
+According to [PEP 8], "imports should usually be on separate lines."
+
+## Example
+```python
+import sys, os
+```
+
+Use instead:
+```python
+import os
+import sys
+```
+
+[PEP 8]: https://peps.python.org/pep-0008/#imports"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.191", category = Category::Pedantic)]
 pub(crate) struct MultipleImportsOnOneLine;
@@ -48,7 +48,6 @@ impl Violation for MultipleImportsOnOneLine {
     }
 }
 
-/// E401
 pub(crate) fn multiple_imports_on_one_line(checker: &Checker, stmt: &Stmt, names: &[Alias]) {
     if names.len() > 1 {
         let mut diagnostic = checker.report_diagnostic(MultipleImportsOnOneLine, stmt.range());
@@ -62,7 +61,6 @@ pub(crate) fn multiple_imports_on_one_line(checker: &Checker, stmt: &Stmt, names
     }
 }
 
-/// Generate a [`Fix`] to split the imports across multiple statements.
 fn split_imports(
     stmt: &Stmt,
     names: &[Alias],

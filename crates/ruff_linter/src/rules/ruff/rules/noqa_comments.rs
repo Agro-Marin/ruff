@@ -10,54 +10,54 @@ use crate::{
     suppression::Suppressions,
 };
 
-/// ## What it does
-///
-/// Checks for the use of `noqa` comments instead of Ruff-specific `ruff: ignore` comments.
-///
-/// ## Why is this bad?
-///
-/// `ruff: ignore` comments allow the use of rule names instead of codes and can be used in more
-/// places than `noqa` comments.
-///
-/// Note that this is an opinionated, stylistic rule. `noqa` comments may be needed for backwards
-/// compatibility with other tools. You should also feel free to disable this rule if you simply
-/// prefer `noqa` comments.
-///
-/// ## Example
-///
-/// ```python
-/// import os  # noqa: F401
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import os  # ruff: ignore[F401]
-/// ```
-///
-/// Or if you prefer the own-line form:
-///
-/// ```python
-/// # ruff: ignore[unused-import]
-/// import os
-/// ```
-///
-/// ## Options
-///
-/// This rule will flag `noqa` comments containing rule codes that are unknown to Ruff, even if they
-/// are valid for other tools. You can tell Ruff to ignore such codes by configuring the list of
-/// known "external" rule codes with the following option:
-///
-/// - `lint.external`
-///
-/// Ruff will still emit a diagnostic without a fix if `external` and known codes are present in the
-/// same `noqa` comment, assuming that only the `external` codes need to remain in the `noqa`
-/// comment.
-///
-/// ## See also
-///
-/// This rule avoids offering a fix if any of the rule codes in a `noqa` comment are unused. See
-/// `unused-noqa` for a rule that will remove these and allow the remaining codes to be moved into a
-/// `ruff: ignore` comment.
+#[doc = r#"## What it does
+
+Checks for the use of `noqa` comments instead of Ruff-specific `ruff: ignore` comments.
+
+## Why is this bad?
+
+`ruff: ignore` comments allow the use of rule names instead of codes and can be used in more
+places than `noqa` comments.
+
+Note that this is an opinionated, stylistic rule. `noqa` comments may be needed for backwards
+compatibility with other tools. You should also feel free to disable this rule if you simply
+prefer `noqa` comments.
+
+## Example
+
+```python
+import os  # noqa: F401
+```
+
+Use instead:
+```python
+import os  # ruff: ignore[F401]
+```
+
+Or if you prefer the own-line form:
+
+```python
+# ruff: ignore[unused-import]
+import os
+```
+
+## Options
+
+This rule will flag `noqa` comments containing rule codes that are unknown to Ruff, even if they
+are valid for other tools. You can tell Ruff to ignore such codes by configuring the list of
+known "external" rule codes with the following option:
+
+- `lint.external`
+
+Ruff will still emit a diagnostic without a fix if `external` and known codes are present in the
+same `noqa` comment, assuming that only the `external` codes need to remain in the `noqa`
+comment.
+
+## See also
+
+This rule avoids offering a fix if any of the rule codes in a `noqa` comment are unused. See
+`unused-noqa` for a rule that will remove these and allow the remaining codes to be moved into a
+`ruff: ignore` comment."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.15.22", category = Category::Pedantic)]
 pub(crate) struct NoqaComments {
@@ -85,7 +85,6 @@ impl Violation for NoqaComments {
     }
 }
 
-/// RUF105
 pub(crate) fn noqa_comments(
     context: &LintContext,
     locator: &Locator,

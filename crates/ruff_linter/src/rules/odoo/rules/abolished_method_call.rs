@@ -6,14 +6,14 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for a call to a method this Odoo fork removed.
-///
-/// ## Why is this bad?
-/// This fork removed the method, so the call raises `AttributeError` the first
-/// time the line runs, which a path no test takes hides until production. The
-/// receiver's type is unknown here, so only names that no surviving API reuses are
-/// listed: `ensure_one` (now `check_singleton`) and `_for_xml_id`.
+#[doc = r#"## What it does
+Checks for a call to a method this Odoo fork removed.
+
+## Why is this bad?
+This fork removed the method, so the call raises `AttributeError` the first
+time the line runs, which a path no test takes hides until production. The
+receiver's type is unknown here, so only names that no surviving API reuses are
+listed: `ensure_one` (now `check_singleton`) and `_for_xml_id`."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Correctness)]
 pub(crate) struct AbolishedMethodCall {
@@ -42,7 +42,6 @@ fn replacement(method: &str) -> Option<&'static str> {
     }
 }
 
-/// E8535
 pub(crate) fn abolished_method_call(checker: &Checker, call: &ast::ExprCall) {
     if let Expr::Attribute(attribute) = &*call.func
         && let Some(replacement) = replacement(attribute.attr.as_str())

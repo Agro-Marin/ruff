@@ -13,55 +13,55 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::flake8_logging_format::rules::{LoggingCallType, find_logging_call};
 
-/// ## What it does
-/// Checks for eager string conversion of arguments to `logging` calls.
-///
-/// ## Why is this bad?
-/// Arguments to `logging` calls will be formatted as strings automatically, so it
-/// is unnecessary and less efficient to eagerly format the arguments before passing
-/// them in.
-///
-/// ## Known problems
-///
-/// This rule detects uses of the `logging` module via a heuristic.
-/// Specifically, it matches against:
-///
-/// - Uses of the `logging` module itself (e.g., `import logging; logging.info(...)`).
-/// - Uses of `flask.current_app.logger` (e.g., `from flask import current_app; current_app.logger.info(...)`).
-/// - Objects whose name starts with `log` or ends with `logger` or `logging`,
-///   when used in the same file in which they are defined (e.g., `logger = logging.getLogger(); logger.info(...)`).
-/// - Imported objects marked as loggers via the [`lint.logger-objects`] setting, which can be
-///   used to enforce these rules against shared logger objects (e.g., `from module import logger; logger.info(...)`,
-///   when [`lint.logger-objects`] is set to `["module.logger"]`).
-///
-/// ## Example
-/// ```python
-/// import logging
-///
-/// logging.basicConfig(format="%(message)s", level=logging.INFO)
-///
-/// user = "Maria"
-///
-/// logging.info("%s - Something happened", str(user))
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import logging
-///
-/// logging.basicConfig(format="%(message)s", level=logging.INFO)
-///
-/// user = "Maria"
-///
-/// logging.info("%s - Something happened", user)
-/// ```
-///
-/// ## Options
-/// - `lint.logger-objects`
-///
-/// ## References
-/// - [Python documentation: `logging`](https://docs.python.org/3/library/logging.html)
-/// - [Python documentation: Optimization](https://docs.python.org/3/howto/logging.html#optimization)
+#[doc = r#"## What it does
+Checks for eager string conversion of arguments to `logging` calls.
+
+## Why is this bad?
+Arguments to `logging` calls will be formatted as strings automatically, so it
+is unnecessary and less efficient to eagerly format the arguments before passing
+them in.
+
+## Known problems
+
+This rule detects uses of the `logging` module via a heuristic.
+Specifically, it matches against:
+
+- Uses of the `logging` module itself (e.g., `import logging; logging.info(...)`).
+- Uses of `flask.current_app.logger` (e.g., `from flask import current_app; current_app.logger.info(...)`).
+- Objects whose name starts with `log` or ends with `logger` or `logging`,
+  when used in the same file in which they are defined (e.g., `logger = logging.getLogger(); logger.info(...)`).
+- Imported objects marked as loggers via the [`lint.logger-objects`] setting, which can be
+  used to enforce these rules against shared logger objects (e.g., `from module import logger; logger.info(...)`,
+  when [`lint.logger-objects`] is set to `["module.logger"]`).
+
+## Example
+```python
+import logging
+
+logging.basicConfig(format="%(message)s", level=logging.INFO)
+
+user = "Maria"
+
+logging.info("%s - Something happened", str(user))
+```
+
+Use instead:
+```python
+import logging
+
+logging.basicConfig(format="%(message)s", level=logging.INFO)
+
+user = "Maria"
+
+logging.info("%s - Something happened", user)
+```
+
+## Options
+- `lint.logger-objects`
+
+## References
+- [Python documentation: `logging`](https://docs.python.org/3/library/logging.html)
+- [Python documentation: Optimization](https://docs.python.org/3/howto/logging.html#optimization)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.13.2", category = Category::Performance)]
 pub(crate) struct LoggingEagerConversion {
@@ -107,7 +107,6 @@ impl Violation for LoggingEagerConversion {
     }
 }
 
-/// RUF065
 pub(crate) fn logging_eager_conversion(checker: &Checker, call: &ast::ExprCall) {
     let Some((logging_call_type, _range)) = find_logging_call(checker, call) else {
         return;
@@ -224,13 +223,6 @@ pub(crate) fn logging_eager_conversion(checker: &Checker, call: &ast::ExprCall) 
     }
 }
 
-/// Check if a conversion specifier has complex flags or precision that make `oct()` or `hex()` necessary.
-///
-/// Returns `true` if any of these conditions are met:
-/// - Flag `0` (zero-pad) is used, flag `-` (left-adjust) is not used, and minimum width is specified
-/// - Flag ` ` (blank sign) is used
-/// - Flag `+` (sign char) is used
-/// - Precision is specified
 fn has_complex_conversion_specifier(spec: &CFormatSpec) -> bool {
     if spec.flags.intersects(CConversionFlags::ZERO_PAD)
         && !spec.flags.intersects(CConversionFlags::LEFT_ADJUST)

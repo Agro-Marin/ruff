@@ -19,34 +19,34 @@ use crate::fix::codemods::CodegenStylist;
 use crate::rules::pyflakes::format::FormatSummary;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for unnecessary positional indices in format strings.
-///
-/// ## Why is this bad?
-/// In Python 3.1 and later, format strings can use implicit positional
-/// references. For example, `"{0}, {1}".format("Hello", "World")` can be
-/// rewritten as `"{}, {}".format("Hello", "World")`.
-///
-/// If the positional indices appear exactly in-order, they can be omitted
-/// in favor of automatic indices to improve readability.
-///
-/// ## Example
-/// ```python
-/// "{0}, {1}".format("Hello", "World")  # "Hello, World"
-/// ```
-///
-/// Use instead:
-/// ```python
-/// "{}, {}".format("Hello", "World")  # "Hello, World"
-/// ```
-///
-/// This fix is marked as unsafe because:
-/// - Comments attached to arguments are not moved, which can cause comments to mismatch the actual arguments.
-/// - If arguments have side effects (e.g., print), reordering may change program behavior.
-///
-/// ## References
-/// - [Python documentation: Format String Syntax](https://docs.python.org/3/library/string.html#format-string-syntax)
-/// - [Python documentation: `str.format`](https://docs.python.org/3/library/stdtypes.html#str.format)
+#[doc = r#"## What it does
+Checks for unnecessary positional indices in format strings.
+
+## Why is this bad?
+In Python 3.1 and later, format strings can use implicit positional
+references. For example, `"{0}, {1}".format("Hello", "World")` can be
+rewritten as `"{}, {}".format("Hello", "World")`.
+
+If the positional indices appear exactly in-order, they can be omitted
+in favor of automatic indices to improve readability.
+
+## Example
+```python
+"{0}, {1}".format("Hello", "World")  # "Hello, World"
+```
+
+Use instead:
+```python
+"{}, {}".format("Hello", "World")  # "Hello, World"
+```
+
+This fix is marked as unsafe because:
+- Comments attached to arguments are not moved, which can cause comments to mismatch the actual arguments.
+- If arguments have side effects (e.g., print), reordering may change program behavior.
+
+## References
+- [Python documentation: Format String Syntax](https://docs.python.org/3/library/string.html#format-string-syntax)
+- [Python documentation: `str.format`](https://docs.python.org/3/library/stdtypes.html#str.format)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.218", category = Category::Complexity)]
 pub(crate) struct FormatLiterals;
@@ -64,7 +64,6 @@ impl Violation for FormatLiterals {
     }
 }
 
-/// UP030
 pub(crate) fn format_literals(checker: &Checker, call: &ast::ExprCall, summary: &FormatSummary) {
     if summary.has_nested_parts {
         return;
@@ -113,7 +112,6 @@ pub(crate) fn format_literals(checker: &Checker, call: &ast::ExprCall, summary: 
     });
 }
 
-/// Returns true if the indices are sequential.
 fn is_sequential(indices: &[usize]) -> bool {
     indices.iter().enumerate().all(|(idx, value)| idx == *value)
 }
@@ -133,7 +131,6 @@ static FORMAT_SPECIFIER: LazyLock<Regex> = LazyLock::new(|| {
     .unwrap()
 });
 
-/// Remove the explicit positional indices from a format string.
 fn remove_specifiers<'a>(value: &mut Expression<'a>, arena: &'a typed_arena::Arena<String>) {
     match value {
         Expression::SimpleString(expr) => {
@@ -166,7 +163,6 @@ fn remove_specifiers<'a>(value: &mut Expression<'a>, arena: &'a typed_arena::Are
     }
 }
 
-/// Return the corrected argument vector.
 fn generate_arguments<'a>(arguments: &[Arg<'a>], order: &[usize]) -> Result<Vec<Arg<'a>>> {
     let mut new_arguments: Vec<Arg> = Vec::with_capacity(arguments.len());
     for (idx, given) in order.iter().enumerate() {
@@ -192,14 +188,10 @@ fn generate_arguments<'a>(arguments: &[Arg<'a>], order: &[usize]) -> Result<Vec<
 
 #[derive(Debug, Copy, Clone)]
 enum Arguments<'a> {
-    /// Preserve the arguments to the `.format(...)` call.
     Preserve,
-    /// Reorder the arguments to the `.format(...)` call, based on the given
-    /// indices.
     Reorder(&'a [usize]),
 }
 
-/// Returns the corrected function call.
 fn generate_call(
     call: &ast::ExprCall,
     arguments: Arguments,

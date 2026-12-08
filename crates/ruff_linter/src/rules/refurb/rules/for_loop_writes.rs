@@ -11,42 +11,42 @@ use crate::{AlwaysFixableViolation, Applicability, Edit, Fix};
 
 use crate::rules::refurb::helpers::parenthesize_loop_iter_if_necessary;
 
-/// ## What it does
-/// Checks for the use of `IOBase.write` in a for loop.
-///
-/// ## Why is this bad?
-/// When writing a batch of elements, it's more idiomatic to use a single method call to
-/// `IOBase.writelines`, rather than write elements one by one.
-///
-/// ## Example
-/// ```python
-/// from pathlib import Path
-///
-/// with Path("file").open("w") as f:
-///     for line in lines:
-///         f.write(line)
-///
-/// with Path("file").open("wb") as f_b:
-///     for line_b in lines_b:
-///         f_b.write(line_b.encode())
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from pathlib import Path
-///
-/// with Path("file").open("w") as f:
-///     f.writelines(lines)
-///
-/// with Path("file").open("wb") as f_b:
-///     f_b.writelines(line_b.encode() for line_b in lines_b)
-/// ```
-///
-/// ## Fix safety
-/// This fix is marked as unsafe if it would cause comments to be deleted.
-///
-/// ## References
-/// - [Python documentation: `io.IOBase.writelines`](https://docs.python.org/3/library/io.html#io.IOBase.writelines)
+#[doc = r#"## What it does
+Checks for the use of `IOBase.write` in a for loop.
+
+## Why is this bad?
+When writing a batch of elements, it's more idiomatic to use a single method call to
+`IOBase.writelines`, rather than write elements one by one.
+
+## Example
+```python
+from pathlib import Path
+
+with Path("file").open("w") as f:
+    for line in lines:
+        f.write(line)
+
+with Path("file").open("wb") as f_b:
+    for line_b in lines_b:
+        f_b.write(line_b.encode())
+```
+
+Use instead:
+```python
+from pathlib import Path
+
+with Path("file").open("w") as f:
+    f.writelines(lines)
+
+with Path("file").open("wb") as f_b:
+    f_b.writelines(line_b.encode() for line_b in lines_b)
+```
+
+## Fix safety
+This fix is marked as unsafe if it would cause comments to be deleted.
+
+## References
+- [Python documentation: `io.IOBase.writelines`](https://docs.python.org/3/library/io.html#io.IOBase.writelines)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.12.0", category = Category::Complexity)]
 pub(crate) struct ForLoopWrites {
@@ -64,7 +64,6 @@ impl AlwaysFixableViolation for ForLoopWrites {
     }
 }
 
-/// FURB122
 pub(crate) fn for_loop_writes_binding(checker: &Checker, binding: &Binding) {
     if !binding.kind.is_loop_var() {
         return;
@@ -95,7 +94,6 @@ pub(crate) fn for_loop_writes_binding(checker: &Checker, binding: &Binding) {
     for_loop_writes(checker, for_stmt, binding.scope, &binding_names);
 }
 
-/// FURB122
 pub(crate) fn for_loop_writes_stmt(checker: &Checker, for_stmt: &StmtFor) {
     if !binding_names(&for_stmt.target).is_empty() {
         return;
@@ -106,14 +104,14 @@ pub(crate) fn for_loop_writes_stmt(checker: &Checker, for_stmt: &StmtFor) {
     for_loop_writes(checker, for_stmt, scope_id, &[]);
 }
 
-/// Find the names in a `for` loop target
-/// that are assigned to during iteration.
-///
-/// ```python
-/// for ((), [(a,), [[b]]], c.d, e[f], *[*g]) in h:
-///     #      ^      ^                   ^
-///     ...
-/// ```
+#[doc = " Find the names in a `for` loop target"]
+#[doc = " that are assigned to during iteration."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " for ((), [(a,), [[b]]], c.d, e[f], *[*g]) in h:"]
+#[doc = "     #      ^      ^                   ^"]
+#[doc = "     ..."]
+#[doc = " ```"]
 fn binding_names(for_target: &Expr) -> Vec<&ExprName> {
     fn collect_names<'a>(expr: &'a Expr, names: &mut Vec<&'a ExprName>) {
         match expr {
@@ -134,7 +132,6 @@ fn binding_names(for_target: &Expr) -> Vec<&ExprName> {
     names
 }
 
-/// FURB122
 fn for_loop_writes(
     checker: &Checker,
     for_stmt: &StmtFor,

@@ -1,6 +1,3 @@
-//! Definitions within a Python program. In this context, a "definition" is any named entity that
-//! can be documented, such as a module, class, or function.
-
 use std::fmt::Debug;
 use std::ops::Deref;
 use std::path::Path;
@@ -17,39 +14,28 @@ use crate::analyze::visibility::{
 };
 use crate::model::all::DunderAllName;
 
-/// Id uniquely identifying a definition in a program.
 #[newtype_index]
 pub struct DefinitionId;
 
 impl DefinitionId {
-    /// Returns the ID for the module definition.
     #[inline]
     pub(crate) const fn module() -> Self {
         DefinitionId::from_u32(0)
     }
 }
 
-/// A Python module can either be defined as a module path (i.e., the dot-separated path to the
-/// module) or, if the module can't be resolved, as a file path (i.e., the path to the file defining
-/// the module).
 #[derive(Debug, Copy, Clone)]
 pub enum ModuleSource<'a> {
-    /// A module path is a dot-separated path to the module.
     Path(&'a [String]),
-    /// A file path is the path to the file defining the module, often a script outside of a
-    /// package.
     File(&'a Path),
 }
 
 #[derive(Debug, Copy, Clone, is_macro::Is)]
 pub enum ModuleKind {
-    /// A Python file that represents a module within a package.
     Module,
-    /// A Python file that represents the root of a package (i.e., an `__init__.py` file).
     Package,
 }
 
-/// A Python module.
 #[derive(Debug, Copy, Clone)]
 pub struct Module<'a> {
     pub kind: ModuleKind,
@@ -59,7 +45,6 @@ pub struct Module<'a> {
 }
 
 impl<'a> Module<'a> {
-    /// Return the fully-qualified path of the module.
     pub const fn qualified_name(&self) -> Option<&'a [String]> {
         if let ModuleSource::Path(path) = self.source {
             Some(path)
@@ -68,7 +53,6 @@ impl<'a> Module<'a> {
         }
     }
 
-    /// Return the name of the module.
     pub(crate) const fn name(&self) -> Option<&'a str> {
         self.name
     }
@@ -76,19 +60,13 @@ impl<'a> Module<'a> {
 
 #[derive(Debug, Copy, Clone, is_macro::Is)]
 pub enum MemberKind<'a> {
-    /// A class definition within a program.
     Class(&'a ast::StmtClassDef),
-    /// A nested class definition within a program.
     NestedClass(&'a ast::StmtClassDef),
-    /// A function definition within a program.
     Function(&'a ast::StmtFunctionDef),
-    /// A nested function definition within a program.
     NestedFunction(&'a ast::StmtFunctionDef),
-    /// A method definition within a program.
     Method(&'a ast::StmtFunctionDef),
 }
 
-/// A member of a Python module.
 #[derive(Debug)]
 pub struct Member<'a> {
     pub kind: MemberKind<'a>,
@@ -96,7 +74,6 @@ pub struct Member<'a> {
 }
 
 impl<'a> Member<'a> {
-    /// Return the name of the member.
     fn name(&self) -> &'a str {
         match self.kind {
             MemberKind::Class(class) => &class.name,
@@ -107,7 +84,6 @@ impl<'a> Member<'a> {
         }
     }
 
-    /// Return the body of the member.
     pub fn body(&self) -> &'a [Stmt] {
         match self.kind {
             MemberKind::Class(class) => &class.body,
@@ -120,7 +96,6 @@ impl<'a> Member<'a> {
 }
 
 impl Ranged for Member<'_> {
-    /// Return the range of the member.
     fn range(&self) -> TextRange {
         match self.kind {
             MemberKind::Class(class) => class.range(),
@@ -132,7 +107,6 @@ impl Ranged for Member<'_> {
     }
 }
 
-/// A definition within a Python program.
 #[derive(Debug, is_macro::Is)]
 pub enum Definition<'a> {
     Module(Module<'a>),
@@ -140,7 +114,6 @@ pub enum Definition<'a> {
 }
 
 impl<'a> Definition<'a> {
-    /// Returns `true` if the [`Definition`] is a method definition.
     pub const fn is_method(&self) -> bool {
         matches!(
             self,
@@ -162,7 +135,6 @@ impl<'a> Definition<'a> {
             })
     }
 
-    /// Return the name of the definition.
     pub fn name(&self) -> Option<&'a str> {
         match self {
             Definition::Module(module) => module.name(),
@@ -170,7 +142,6 @@ impl<'a> Definition<'a> {
         }
     }
 
-    /// Return the [`ast::StmtFunctionDef`] of the definition, if it's a function definition.
     pub fn as_function_def(&self) -> Option<&'a ast::StmtFunctionDef> {
         match self {
             Definition::Member(Member {
@@ -184,7 +155,6 @@ impl<'a> Definition<'a> {
         }
     }
 
-    /// Return the [`ast::StmtClassDef`] of the definition, if it's a class definition.
     pub fn as_class_def(&self) -> Option<&'a ast::StmtClassDef> {
         match self {
             Definition::Member(Member {
@@ -196,7 +166,6 @@ impl<'a> Definition<'a> {
     }
 }
 
-/// The definitions within a Python program indexed by [`DefinitionId`].
 #[derive(Debug, Default)]
 pub struct Definitions<'a>(IndexVec<DefinitionId, Definition<'a>>);
 
@@ -205,15 +174,10 @@ impl<'a> Definitions<'a> {
         Self(IndexVec::from_raw(vec![Definition::Module(definition)]))
     }
 
-    /// Pushes a new member definition and returns its unique id.
-    ///
-    /// Members are assumed to be pushed in traversal order, such that parents are pushed before
-    /// their children.
     pub(crate) fn push_member(&mut self, member: Member<'a>) -> DefinitionId {
         self.0.push(Definition::Member(member))
     }
 
-    /// Resolve the visibility of each definition in the collection.
     pub fn resolve(&'a self, exports: Option<&[DunderAllName]>) -> ContextualizedDefinitions<'a> {
         let mut definitions: IndexVec<DefinitionId, ContextualizedDefinition<'a>> =
             IndexVec::with_capacity(self.len());
@@ -278,7 +242,6 @@ impl<'a> Definitions<'a> {
         ContextualizedDefinitions(definitions.raw)
     }
 
-    /// Returns a reference to the Python AST.
     pub fn python_ast(&self) -> Option<&'a [Stmt]> {
         let Some(definition) = self.get(DefinitionId::module()) else {
             debug_assert!(false, "Module definition unavailable");
@@ -306,13 +269,11 @@ impl<'a> IntoIterator for Definitions<'a> {
     }
 }
 
-/// A [`Definition`] in a Python program with its resolved [`Visibility`].
 pub struct ContextualizedDefinition<'a> {
     pub definition: &'a Definition<'a>,
     pub visibility: Visibility,
 }
 
-/// A collection of [`Definition`] structs in a Python program with resolved [`Visibility`].
 pub struct ContextualizedDefinitions<'a>(Vec<ContextualizedDefinition<'a>>);
 
 impl<'a> ContextualizedDefinitions<'a> {

@@ -4,7 +4,7 @@ use std::str::FromStr;
 use ruff_python_ast::{PythonVersion, PythonVersionDeserializationError};
 use strum::IntoEnumIterator;
 
-/// A Python version explicitly supported by ty configuration and CLI parsing.
+#[doc = " A Python version explicitly supported by ty configuration and CLI parsing."]
 #[derive(
     Debug,
     Copy,
@@ -21,31 +21,31 @@ use strum::IntoEnumIterator;
 )]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub enum SupportedPythonVersion {
-    /// Python 3.7
+    #[doc = " Python 3.7"]
     #[serde(rename = "3.7")]
     Py37,
-    /// Python 3.8
+    #[doc = " Python 3.8"]
     #[serde(rename = "3.8")]
     Py38,
-    /// Python 3.9
+    #[doc = " Python 3.9"]
     #[serde(rename = "3.9")]
     Py39,
-    /// Python 3.10
+    #[doc = " Python 3.10"]
     #[serde(rename = "3.10")]
     Py310,
-    /// Python 3.11
+    #[doc = " Python 3.11"]
     #[serde(rename = "3.11")]
     Py311,
-    /// Python 3.12
+    #[doc = " Python 3.12"]
     #[serde(rename = "3.12")]
     Py312,
-    /// Python 3.13
+    #[doc = " Python 3.13"]
     #[serde(rename = "3.13")]
     Py313,
-    /// Python 3.14
+    #[doc = " Python 3.14"]
     #[serde(rename = "3.14")]
     Py314,
-    /// Python 3.15
+    #[doc = " Python 3.15"]
     #[serde(rename = "3.15")]
     Py315,
 }

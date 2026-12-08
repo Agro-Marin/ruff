@@ -1,18 +1,3 @@
-/// Fake rules for testing Ruff's behavior
-///
-/// All of these rules should be assigned to the RUF9XX codes.
-///
-/// Implementing a new test rule involves:
-///
-/// - Writing an empty struct for the rule
-/// - Adding to the rule registry
-/// - Adding to the `TEST_RULES` constant
-/// - Implementing `Violation` for the rule
-/// - Implementing `TestRule` for the rule
-/// - Adding a match arm in `linter::check_path`
-///
-/// Rules that provide a fix _must_ not raise unconditionally or the linter
-/// will not converge.
 use ruff_macros::{ViolationMetadata, derive_message_formats};
 use ruff_python_trivia::CommentRanges;
 use ruff_text_size::TextSize;
@@ -23,7 +8,6 @@ use crate::codes::Category;
 use crate::registry::Rule;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// Check if a comment exists anywhere in a given file
 fn comment_exists(text: &str, locator: &Locator, comment_ranges: &CommentRanges) -> bool {
     for range in comment_ranges {
         let comment_text = locator.slice(range);
@@ -54,21 +38,21 @@ pub(crate) trait TestRule {
     fn diagnostic(locator: &Locator, comment_ranges: &CommentRanges, context: &LintContext);
 }
 
-/// ## What it does
-/// Fake rule for testing.
-///
-/// ## Why is this bad?
-/// Tests must pass!
-///
-/// ## Example
-/// ```python
-/// foo
-/// ```
-///
-/// Use instead:
-/// ```python
-/// bar
-/// ```
+#[doc = r#"## What it does
+Fake rule for testing.
+
+## Why is this bad?
+Tests must pass!
+
+## Example
+```python
+foo
+```
+
+Use instead:
+```python
+bar
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.0.0", category = Category::Testing)]
 pub(crate) struct StableTestRule;
@@ -88,21 +72,21 @@ impl TestRule for StableTestRule {
     }
 }
 
-/// ## What it does
-/// Fake rule for testing.
-///
-/// ## Why is this bad?
-/// Tests must pass!
-///
-/// ## Example
-/// ```python
-/// foo
-/// ```
-///
-/// Use instead:
-/// ```python
-/// bar
-/// ```
+#[doc = r#"## What it does
+Fake rule for testing.
+
+## Why is this bad?
+Tests must pass!
+
+## Example
+```python
+foo
+```
+
+Use instead:
+```python
+bar
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.0.0", category = Category::Testing)]
 pub(crate) struct StableTestRuleSafeFix;
@@ -127,21 +111,21 @@ impl TestRule for StableTestRuleSafeFix {
     }
 }
 
-/// ## What it does
-/// Fake rule for testing.
-///
-/// ## Why is this bad?
-/// Tests must pass!
-///
-/// ## Example
-/// ```python
-/// foo
-/// ```
-///
-/// Use instead:
-/// ```python
-/// bar
-/// ```
+#[doc = r#"## What it does
+Fake rule for testing.
+
+## Why is this bad?
+Tests must pass!
+
+## Example
+```python
+foo
+```
+
+Use instead:
+```python
+bar
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.0.0", category = Category::Testing)]
 pub(crate) struct StableTestRuleUnsafeFix;
@@ -169,21 +153,21 @@ impl TestRule for StableTestRuleUnsafeFix {
     }
 }
 
-/// ## What it does
-/// Fake rule for testing.
-///
-/// ## Why is this bad?
-/// Tests must pass!
-///
-/// ## Example
-/// ```python
-/// foo
-/// ```
-///
-/// Use instead:
-/// ```python
-/// bar
-/// ```
+#[doc = r#"## What it does
+Fake rule for testing.
+
+## Why is this bad?
+Tests must pass!
+
+## Example
+```python
+foo
+```
+
+Use instead:
+```python
+bar
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.0.0", category = Category::Testing)]
 pub(crate) struct StableTestRuleDisplayOnlyFix;
@@ -214,21 +198,21 @@ impl TestRule for StableTestRuleDisplayOnlyFix {
     }
 }
 
-/// ## What it does
-/// Fake rule for testing.
-///
-/// ## Why is this bad?
-/// Tests must pass!
-///
-/// ## Example
-/// ```python
-/// foo
-/// ```
-///
-/// Use instead:
-/// ```python
-/// bar
-/// ```
+#[doc = r#"## What it does
+Fake rule for testing.
+
+## Why is this bad?
+Tests must pass!
+
+## Example
+```python
+foo
+```
+
+Use instead:
+```python
+bar
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.0.0", category = Category::Testing)]
 pub(crate) struct PreviewTestRule;
@@ -248,21 +232,21 @@ impl TestRule for PreviewTestRule {
     }
 }
 
-/// ## What it does
-/// Fake rule for testing.
-///
-/// ## Why is this bad?
-/// Tests must pass!
-///
-/// ## Example
-/// ```python
-/// foo
-/// ```
-///
-/// Use instead:
-/// ```python
-/// bar
-/// ```
+#[doc = r#"## What it does
+Fake rule for testing.
+
+## Why is this bad?
+Tests must pass!
+
+## Example
+```python
+foo
+```
+
+Use instead:
+```python
+bar
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(deprecated_since = "0.0.0", category = Category::Testing)]
 pub(crate) struct DeprecatedTestRule;
@@ -282,21 +266,21 @@ impl TestRule for DeprecatedTestRule {
     }
 }
 
-/// ## What it does
-/// Fake rule for testing.
-///
-/// ## Why is this bad?
-/// Tests must pass!
-///
-/// ## Example
-/// ```python
-/// foo
-/// ```
-///
-/// Use instead:
-/// ```python
-/// bar
-/// ```
+#[doc = r#"## What it does
+Fake rule for testing.
+
+## Why is this bad?
+Tests must pass!
+
+## Example
+```python
+foo
+```
+
+Use instead:
+```python
+bar
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(deprecated_since = "0.0.0", category = Category::Testing)]
 pub(crate) struct AnotherDeprecatedTestRule;
@@ -319,21 +303,21 @@ impl TestRule for AnotherDeprecatedTestRule {
     }
 }
 
-/// ## What it does
-/// Fake rule for testing.
-///
-/// ## Why is this bad?
-/// Tests must pass!
-///
-/// ## Example
-/// ```python
-/// foo
-/// ```
-///
-/// Use instead:
-/// ```python
-/// bar
-/// ```
+#[doc = r#"## What it does
+Fake rule for testing.
+
+## Why is this bad?
+Tests must pass!
+
+## Example
+```python
+foo
+```
+
+Use instead:
+```python
+bar
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(removed_since = "0.0.0", category = Category::Testing)]
 pub(crate) struct RemovedTestRule;
@@ -353,21 +337,21 @@ impl TestRule for RemovedTestRule {
     }
 }
 
-/// ## What it does
-/// Fake rule for testing.
-///
-/// ## Why is this bad?
-/// Tests must pass!
-///
-/// ## Example
-/// ```python
-/// foo
-/// ```
-///
-/// Use instead:
-/// ```python
-/// bar
-/// ```
+#[doc = r#"## What it does
+Fake rule for testing.
+
+## Why is this bad?
+Tests must pass!
+
+## Example
+```python
+foo
+```
+
+Use instead:
+```python
+bar
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(removed_since = "0.0.0", category = Category::Testing)]
 pub(crate) struct AnotherRemovedTestRule;
@@ -387,21 +371,21 @@ impl TestRule for AnotherRemovedTestRule {
     }
 }
 
-/// ## What it does
-/// Fake rule for testing.
-///
-/// ## Why is this bad?
-/// Tests must pass!
-///
-/// ## Example
-/// ```python
-/// foo
-/// ```
-///
-/// Use instead:
-/// ```python
-/// bar
-/// ```
+#[doc = r#"## What it does
+Fake rule for testing.
+
+## Why is this bad?
+Tests must pass!
+
+## Example
+```python
+foo
+```
+
+Use instead:
+```python
+bar
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(removed_since = "0.0.0", category = Category::Testing)]
 pub(crate) struct RedirectedFromTestRule;
@@ -421,21 +405,21 @@ impl TestRule for RedirectedFromTestRule {
     }
 }
 
-/// ## What it does
-/// Fake rule for testing.
-///
-/// ## Why is this bad?
-/// Tests must pass!
-///
-/// ## Example
-/// ```python
-/// foo
-/// ```
-///
-/// Use instead:
-/// ```python
-/// bar
-/// ```
+#[doc = r#"## What it does
+Fake rule for testing.
+
+## Why is this bad?
+Tests must pass!
+
+## Example
+```python
+foo
+```
+
+Use instead:
+```python
+bar
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.0.0", category = Category::Testing)]
 pub(crate) struct RedirectedToTestRule;
@@ -455,21 +439,21 @@ impl TestRule for RedirectedToTestRule {
     }
 }
 
-/// ## What it does
-/// Fake rule for testing.
-///
-/// ## Why is this bad?
-/// Tests must pass!
-///
-/// ## Example
-/// ```python
-/// foo
-/// ```
-///
-/// Use instead:
-/// ```python
-/// bar
-/// ```
+#[doc = r#"## What it does
+Fake rule for testing.
+
+## Why is this bad?
+Tests must pass!
+
+## Example
+```python
+foo
+```
+
+Use instead:
+```python
+bar
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(removed_since = "0.0.0", category = Category::Testing)]
 pub(crate) struct RedirectedFromPrefixTestRule;
@@ -492,21 +476,21 @@ impl TestRule for RedirectedFromPrefixTestRule {
     }
 }
 
-/// # What it does
-/// Fake rule for testing panics.
-///
-/// # Why is this bad?
-/// Panics are bad.
-///
-/// # Example
-/// ```python
-/// foo
-/// ```
-///
-/// Use instead:
-/// ```python
-/// bar
-/// ```
+#[doc = r#"# What it does
+Fake rule for testing panics.
+
+# Why is this bad?
+Panics are bad.
+
+# Example
+```python
+foo
+```
+
+Use instead:
+```python
+bar
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.0.0", category = Category::Testing)]
 pub(crate) struct PanicyTestRule;

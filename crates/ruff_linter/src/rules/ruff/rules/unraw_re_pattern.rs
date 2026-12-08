@@ -13,52 +13,52 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Reports the following `re` and `regex` calls when
-/// their first arguments are not raw strings:
-///
-/// - For `regex` and `re`: `compile`, `findall`, `finditer`,
-///   `fullmatch`, `match`, `prefixmatch`, `search`, `split`, `sub`, `subn`.
-/// - `regex`-specific: `splititer`, `subf`, `subfn`, `template`.
-///
-/// ## Why is this bad?
-/// Regular expressions should be written
-/// using raw strings to avoid double escaping.
-///
-/// ## Fix safety
-/// The fix is unsafe if the string/bytes literal contains an escape sequence because the fix alters
-/// the runtime value of the literal while retaining the regex semantics.
-///
-/// For example
-/// ```python
-/// # Literal is `1\n2`.
-/// re.compile("1\n2")
-///
-/// # Literal is `1\\n2`, but the regex library will interpret `\\n` and will still match a newline
-/// # character as before.
-/// re.compile(r"1\n2")
-/// ```
-///
-/// ## Fix availability
-///  A fix is not available if either
-///  * the argument is a string with a (no-op) `u` prefix (e.g., `u"foo"`) as the prefix is
-///    incompatible with the raw prefix `r`
-///  * the argument is a string or bytes literal with an escape sequence that has a different
-///    meaning in the context of a regular expression such as `\b`, which is word boundary or
-///    backspace in a regex, depending on the context, but always a backspace in string and bytes
-///    literals.
-///
-/// ## Example
-///
-/// ```python
-/// re.compile("foo\\bar")
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// re.compile(r"foo\bar")
-/// ```
+#[doc = r#"## What it does
+Reports the following `re` and `regex` calls when
+their first arguments are not raw strings:
+
+- For `regex` and `re`: `compile`, `findall`, `finditer`,
+  `fullmatch`, `match`, `prefixmatch`, `search`, `split`, `sub`, `subn`.
+- `regex`-specific: `splititer`, `subf`, `subfn`, `template`.
+
+## Why is this bad?
+Regular expressions should be written
+using raw strings to avoid double escaping.
+
+## Fix safety
+The fix is unsafe if the string/bytes literal contains an escape sequence because the fix alters
+the runtime value of the literal while retaining the regex semantics.
+
+For example
+```python
+# Literal is `1\n2`.
+re.compile("1\n2")
+
+# Literal is `1\\n2`, but the regex library will interpret `\\n` and will still match a newline
+# character as before.
+re.compile(r"1\n2")
+```
+
+## Fix availability
+ A fix is not available if either
+ * the argument is a string with a (no-op) `u` prefix (e.g., `u"foo"`) as the prefix is
+   incompatible with the raw prefix `r`
+ * the argument is a string or bytes literal with an escape sequence that has a different
+   meaning in the context of a regular expression such as `\b`, which is word boundary or
+   backspace in a regex, depending on the context, but always a backspace in string and bytes
+   literals.
+
+## Example
+
+```python
+re.compile("foo\\bar")
+```
+
+Use instead:
+
+```python
+re.compile(r"foo\bar")
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.8.0", category = Category::Pedantic)]
 pub(crate) struct UnrawRePattern {
@@ -132,7 +132,6 @@ enum PatternKind {
     Bytes,
 }
 
-/// RUF039
 pub(crate) fn unraw_re_pattern(checker: &Checker, call: &ExprCall) {
     let semantic = checker.semantic();
 
@@ -198,11 +197,6 @@ fn check_string(checker: &Checker, literal: &StringLiteral, module: RegexModule,
     ));
 }
 
-/// Check how safe it is to prepend the `r` prefix to the string.
-///
-/// ## Returns
-///  * `None` if the prefix cannot be added,
-///  * `Some(a)` if it can be added with applicability `a`.
 fn raw_string_applicability(checker: &Checker, literal: &StringLiteral) -> Option<Applicability> {
     if literal.flags.prefix().is_unicode() {
         return None;
@@ -246,11 +240,6 @@ fn check_bytes(checker: &Checker, literal: &BytesLiteral, module: RegexModule, f
     ));
 }
 
-/// Check how same it is to prepend the `r` prefix to the byte sting.
-///
-/// ## Returns
-///  * `None` if the prefix cannot be added,
-///  * `Some(a)` if it can be added with applicability `a`.
 fn raw_byte_applicability(checker: &Checker, literal: &BytesLiteral) -> Option<Applicability> {
     raw_applicability(checker, literal.range(), |escaped| {
         matches!(escaped, Some('a' | 'f' | 'n' | 'r' | 't' | 'v' | 'x'))

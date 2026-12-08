@@ -24,44 +24,42 @@ use crate::line_width::IndentWidth;
 use crate::rules::pycodestyle::helpers::is_non_logical_token;
 use crate::{AlwaysFixableViolation, Edit, Fix, Locator, Violation};
 
-/// Number of blank lines around top level classes and functions.
 const BLANK_LINES_TOP_LEVEL: u32 = 2;
-/// Number of blank lines around methods and nested classes and functions.
 const BLANK_LINES_NESTED_LEVEL: u32 = 1;
 
-/// ## What it does
-/// Checks for missing blank lines between methods of a class.
-///
-/// ## Why is this bad?
-/// PEP 8 recommends exactly one blank line between methods of a class.
-///
-/// ## Example
-/// ```python
-/// class MyClass(object):
-///     def func1():
-///         pass
-///     def func2():
-///         pass
-/// ```
-///
-/// Use instead:
-/// ```python
-/// class MyClass(object):
-///     def func1():
-///         pass
-///
-///     def func2():
-///         pass
-/// ```
-///
-/// ## Typing stub files (`.pyi`)
-/// The typing style guide recommends to not use blank lines between methods except to group
-/// them. That's why this rule is not enabled in typing stub files.
-///
-/// ## References
-/// - [PEP 8: Blank Lines](https://peps.python.org/pep-0008/#blank-lines)
-/// - [Flake 8 rule](https://www.flake8rules.com/rules/E301.html)
-/// - [Typing Style Guide](https://typing.python.org/en/latest/guides/writing_stubs.html#blank-lines)
+#[doc = r#"## What it does
+Checks for missing blank lines between methods of a class.
+
+## Why is this bad?
+PEP 8 recommends exactly one blank line between methods of a class.
+
+## Example
+```python
+class MyClass(object):
+    def func1():
+        pass
+    def func2():
+        pass
+```
+
+Use instead:
+```python
+class MyClass(object):
+    def func1():
+        pass
+
+    def func2():
+        pass
+```
+
+## Typing stub files (`.pyi`)
+The typing style guide recommends to not use blank lines between methods except to group
+them. That's why this rule is not enabled in typing stub files.
+
+## References
+- [PEP 8: Blank Lines](https://peps.python.org/pep-0008/#blank-lines)
+- [Flake 8 rule](https://www.flake8rules.com/rules/E301.html)
+- [Typing Style Guide](https://typing.python.org/en/latest/guides/writing_stubs.html#blank-lines)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.2.2", category = Category::Formatting)]
 pub(crate) struct BlankLineBetweenMethods;
@@ -77,45 +75,45 @@ impl AlwaysFixableViolation for BlankLineBetweenMethods {
     }
 }
 
-/// ## What it does
-/// Checks for missing blank lines between top level functions and classes.
-///
-/// ## Why is this bad?
-/// PEP 8 recommends exactly two blank lines between top level functions and classes.
-///
-/// The rule respects the [`lint.isort.lines-after-imports`] setting when
-/// determining the required number of blank lines between top-level `import`
-/// statements and function or class definitions for compatibility with isort.
-///
-/// ## Example
-/// ```python
-/// def func1():
-///     pass
-/// def func2():
-///     pass
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def func1():
-///     pass
-///
-///
-/// def func2():
-///     pass
-/// ```
-///
-/// ## Typing stub files (`.pyi`)
-/// The typing style guide recommends to not use blank lines between classes and functions except to group
-/// them. That's why this rule is not enabled in typing stub files.
-///
-/// ## Options
-/// - `lint.isort.lines-after-imports`
-///
-/// ## References
-/// - [PEP 8: Blank Lines](https://peps.python.org/pep-0008/#blank-lines)
-/// - [Flake 8 rule](https://www.flake8rules.com/rules/E302.html)
-/// - [Typing Style Guide](https://typing.python.org/en/latest/guides/writing_stubs.html#blank-lines)
+#[doc = r#"## What it does
+Checks for missing blank lines between top level functions and classes.
+
+## Why is this bad?
+PEP 8 recommends exactly two blank lines between top level functions and classes.
+
+The rule respects the [`lint.isort.lines-after-imports`] setting when
+determining the required number of blank lines between top-level `import`
+statements and function or class definitions for compatibility with isort.
+
+## Example
+```python
+def func1():
+    pass
+def func2():
+    pass
+```
+
+Use instead:
+```python
+def func1():
+    pass
+
+
+def func2():
+    pass
+```
+
+## Typing stub files (`.pyi`)
+The typing style guide recommends to not use blank lines between classes and functions except to group
+them. That's why this rule is not enabled in typing stub files.
+
+## Options
+- `lint.isort.lines-after-imports`
+
+## References
+- [PEP 8: Blank Lines](https://peps.python.org/pep-0008/#blank-lines)
+- [Flake 8 rule](https://www.flake8rules.com/rules/E302.html)
+- [Typing Style Guide](https://typing.python.org/en/latest/guides/writing_stubs.html#blank-lines)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.2.2", category = Category::Formatting)]
 pub(crate) struct BlankLinesTopLevel {
@@ -139,51 +137,51 @@ impl AlwaysFixableViolation for BlankLinesTopLevel {
     }
 }
 
-/// ## What it does
-/// Checks for extraneous blank lines.
-///
-/// ## Why is this bad?
-/// PEP 8 recommends using blank lines as follows:
-/// - No more than two blank lines between top-level statements.
-/// - No more than one blank line between non-top-level statements.
-///
-/// ## Example
-/// ```python
-/// def func1():
-///     pass
-///
-///
-///
-/// def func2():
-///     pass
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def func1():
-///     pass
-///
-///
-/// def func2():
-///     pass
-/// ```
-///
-/// ## Typing stub files (`.pyi`)
-/// The rule allows at most one blank line in typing stub files in accordance to the typing style guide recommendation.
-///
-/// Note: The rule respects the following `isort` settings when determining the maximum number of blank lines allowed between two statements:
-///
-/// * [`lint.isort.lines-after-imports`]: For top-level statements directly following an import statement.
-/// * [`lint.isort.lines-between-types`]: For `import` statements directly following a `from ... import ...` statement or vice versa.
-///
-/// ## Options
-/// - `lint.isort.lines-after-imports`
-/// - `lint.isort.lines-between-types`
-///
-/// ## References
-/// - [PEP 8: Blank Lines](https://peps.python.org/pep-0008/#blank-lines)
-/// - [Flake 8 rule](https://www.flake8rules.com/rules/E303.html)
-/// - [Typing Style Guide](https://typing.python.org/en/latest/guides/writing_stubs.html#blank-lines)
+#[doc = r#"## What it does
+Checks for extraneous blank lines.
+
+## Why is this bad?
+PEP 8 recommends using blank lines as follows:
+- No more than two blank lines between top-level statements.
+- No more than one blank line between non-top-level statements.
+
+## Example
+```python
+def func1():
+    pass
+
+
+
+def func2():
+    pass
+```
+
+Use instead:
+```python
+def func1():
+    pass
+
+
+def func2():
+    pass
+```
+
+## Typing stub files (`.pyi`)
+The rule allows at most one blank line in typing stub files in accordance to the typing style guide recommendation.
+
+Note: The rule respects the following `isort` settings when determining the maximum number of blank lines allowed between two statements:
+
+* [`lint.isort.lines-after-imports`]: For top-level statements directly following an import statement.
+* [`lint.isort.lines-between-types`]: For `import` statements directly following a `from ... import ...` statement or vice versa.
+
+## Options
+- `lint.isort.lines-after-imports`
+- `lint.isort.lines-between-types`
+
+## References
+- [PEP 8: Blank Lines](https://peps.python.org/pep-0008/#blank-lines)
+- [Flake 8 rule](https://www.flake8rules.com/rules/E303.html)
+- [Typing Style Guide](https://typing.python.org/en/latest/guides/writing_stubs.html#blank-lines)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.2.2", category = Category::Formatting)]
 pub(crate) struct TooManyBlankLines {
@@ -203,34 +201,34 @@ impl AlwaysFixableViolation for TooManyBlankLines {
     }
 }
 
-/// ## What it does
-/// Checks for extraneous blank line(s) after function decorators.
-///
-/// ## Why is this bad?
-/// There should be no blank lines between a decorator and the object it is decorating.
-///
-/// ## Example
-/// ```python
-/// class User(object):
-///
-///     @property
-///
-///     def name(self):
-///         pass
-/// ```
-///
-/// Use instead:
-/// ```python
-/// class User(object):
-///
-///     @property
-///     def name(self):
-///         pass
-/// ```
-///
-/// ## References
-/// - [PEP 8: Blank Lines](https://peps.python.org/pep-0008/#blank-lines)
-/// - [Flake 8 rule](https://www.flake8rules.com/rules/E304.html)
+#[doc = r#"## What it does
+Checks for extraneous blank line(s) after function decorators.
+
+## Why is this bad?
+There should be no blank lines between a decorator and the object it is decorating.
+
+## Example
+```python
+class User(object):
+
+    @property
+
+    def name(self):
+        pass
+```
+
+Use instead:
+```python
+class User(object):
+
+    @property
+    def name(self):
+        pass
+```
+
+## References
+- [PEP 8: Blank Lines](https://peps.python.org/pep-0008/#blank-lines)
+- [Flake 8 rule](https://www.flake8rules.com/rules/E304.html)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.2.2", category = Category::Formatting)]
 pub(crate) struct BlankLineAfterDecorator {
@@ -251,38 +249,38 @@ impl AlwaysFixableViolation for BlankLineAfterDecorator {
     }
 }
 
-/// ## What it does
-/// Checks for missing blank lines after the end of function or class.
-///
-/// ## Why is this bad?
-/// PEP 8 recommends using blank lines as follows:
-/// - Two blank lines are expected between functions and classes
-/// - One blank line is expected between methods of a class.
-///
-/// ## Example
-/// ```python
-/// class User(object):
-///     pass
-/// user = User()
-/// ```
-///
-/// Use instead:
-/// ```python
-/// class User(object):
-///     pass
-///
-///
-/// user = User()
-/// ```
-///
-/// ## Typing stub files (`.pyi`)
-/// The typing style guide recommends to not use blank lines between statements except to group
-/// them. That's why this rule is not enabled in typing stub files.
-///
-/// ## References
-/// - [PEP 8: Blank Lines](https://peps.python.org/pep-0008/#blank-lines)
-/// - [Flake 8 rule](https://www.flake8rules.com/rules/E305.html)
-/// - [Typing Style Guide](https://typing.python.org/en/latest/guides/writing_stubs.html#blank-lines)
+#[doc = r#"## What it does
+Checks for missing blank lines after the end of function or class.
+
+## Why is this bad?
+PEP 8 recommends using blank lines as follows:
+- Two blank lines are expected between functions and classes
+- One blank line is expected between methods of a class.
+
+## Example
+```python
+class User(object):
+    pass
+user = User()
+```
+
+Use instead:
+```python
+class User(object):
+    pass
+
+
+user = User()
+```
+
+## Typing stub files (`.pyi`)
+The typing style guide recommends to not use blank lines between statements except to group
+them. That's why this rule is not enabled in typing stub files.
+
+## References
+- [PEP 8: Blank Lines](https://peps.python.org/pep-0008/#blank-lines)
+- [Flake 8 rule](https://www.flake8rules.com/rules/E305.html)
+- [Typing Style Guide](https://typing.python.org/en/latest/guides/writing_stubs.html#blank-lines)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.2.2", category = Category::Formatting)]
 pub(crate) struct BlankLinesAfterFunctionOrClass {
@@ -303,41 +301,41 @@ impl AlwaysFixableViolation for BlankLinesAfterFunctionOrClass {
     }
 }
 
-/// ## What it does
-/// Checks for 1 blank line between nested function or class definitions.
-///
-/// ## Why is this bad?
-/// PEP 8 recommends using blank lines as follows:
-/// - Two blank lines are expected between functions and classes
-/// - One blank line is expected between methods of a class.
-///
-/// ## Example
-/// ```python
-/// def outer():
-///     def inner():
-///         pass
-///     def inner2():
-///         pass
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def outer():
-///     def inner():
-///         pass
-///
-///     def inner2():
-///         pass
-/// ```
-///
-/// ## Typing stub files (`.pyi`)
-/// The typing style guide recommends to not use blank lines between classes and functions except to group
-/// them. That's why this rule is not enabled in typing stub files.
-///
-/// ## References
-/// - [PEP 8: Blank Lines](https://peps.python.org/pep-0008/#blank-lines)
-/// - [Flake 8 rule](https://www.flake8rules.com/rules/E306.html)
-/// - [Typing Style Guide](https://typing.python.org/en/latest/guides/writing_stubs.html#blank-lines)
+#[doc = r#"## What it does
+Checks for 1 blank line between nested function or class definitions.
+
+## Why is this bad?
+PEP 8 recommends using blank lines as follows:
+- Two blank lines are expected between functions and classes
+- One blank line is expected between methods of a class.
+
+## Example
+```python
+def outer():
+    def inner():
+        pass
+    def inner2():
+        pass
+```
+
+Use instead:
+```python
+def outer():
+    def inner():
+        pass
+
+    def inner2():
+        pass
+```
+
+## Typing stub files (`.pyi`)
+The typing style guide recommends to not use blank lines between classes and functions except to group
+them. That's why this rule is not enabled in typing stub files.
+
+## References
+- [PEP 8: Blank Lines](https://peps.python.org/pep-0008/#blank-lines)
+- [Flake 8 rule](https://www.flake8rules.com/rules/E306.html)
+- [Typing Style Guide](https://typing.python.org/en/latest/guides/writing_stubs.html#blank-lines)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.2.2", category = Category::Formatting)]
 pub(crate) struct BlankLinesBeforeNestedDefinition;
@@ -358,49 +356,30 @@ struct LogicalLineInfo {
     kind: LogicalLineKind,
     first_token_range: TextRange,
 
-    /// The kind of the last non-trivia token before the newline ending the logical line.
     last_token: TokenKind,
 
-    /// The end of the logical line including the newline.
     logical_line_end: TextSize,
 
-    /// `true` if this is not a blank but only consists of a comment.
     is_comment_only: bool,
 
-    /// If running on a notebook, whether the line is the first logical line (or a comment preceding it) of its cell.
     is_beginning_of_cell: bool,
 
-    /// `true` if the line is a string only (including trivia tokens) line, which is a docstring if coming right after a class/function definition.
     is_docstring: bool,
 
-    /// The indentation length in columns. See [`expand_indent`] for the computation of the indent.
     indent_length: usize,
 
-    /// The number of blank lines preceding the current line.
     blank_lines: BlankLines,
 
-    /// The maximum number of consecutive blank lines between the current line
-    /// and the previous non-comment logical line.
-    /// One of its main uses is to allow a comments to directly precede or follow a class/function definition.
-    /// As such, `preceding_blank_lines` is used for rules that cannot trigger on comments (all rules except E303),
-    /// and `blank_lines` is used for the rule that can trigger on comments (E303).
     preceding_blank_lines: BlankLines,
 }
 
-/// Iterator that processes tokens until a full logical line (or comment line) is "built".
-/// It then returns characteristics of that logical line (see `LogicalLineInfo`).
 struct LinePreprocessor<'a> {
     tokens: TokenIterWithContext<'a>,
     locator: &'a Locator<'a>,
     indent_width: IndentWidth,
-    /// The start position of the next logical line.
     line_start: TextSize,
-    /// Maximum number of consecutive blank lines between the current line and the previous non-comment logical line.
-    /// One of its main uses is to allow a comment to directly precede a class/function definition.
     max_preceding_blank_lines: BlankLines,
-    /// The cell offsets of the notebook (if running on a notebook).
     cell_offsets: Option<Peekable<Iter<'a, TextSize>>>,
-    /// If running on a notebook, whether the line is the first logical line (or a comment preceding it) of its cell.
     is_beginning_of_cell: bool,
 }
 
@@ -543,11 +522,9 @@ impl Iterator for LinePreprocessor<'_> {
 
 #[derive(Clone, Copy, Debug, Default)]
 enum BlankLines {
-    /// No blank lines
     #[default]
     Zero,
 
-    /// One or more blank lines
     Many { count: NonZeroU32, range: TextRange },
 }
 
@@ -620,7 +597,6 @@ enum Follows {
     Other,
     Decorator,
     Def,
-    /// A function whose body is a dummy (...), if the ellipsis is on the same line as the def.
     DummyDef,
     Import,
     FromImport,
@@ -647,9 +623,7 @@ impl Follows {
 
 #[derive(Copy, Clone, Debug, Default)]
 enum Status {
-    /// Stores the indent level where the nesting started.
     Inside(usize),
-    /// This is used to rectify a Inside switched to a Outside because of a dedented comment.
     CommentAfter(usize),
     #[default]
     Outside,
@@ -682,7 +656,6 @@ impl Status {
     }
 }
 
-/// Contains variables used for the linting of blank lines.
 pub(crate) struct BlankLinesChecker<'a, 'b> {
     stylist: &'a Stylist<'a>,
     locator: &'a Locator<'a>,
@@ -708,7 +681,6 @@ impl<'a, 'b> BlankLinesChecker<'a, 'b> {
         }
     }
 
-    /// Report a diagnostic if the associated rule is enabled.
     fn report_diagnostic<T: Violation>(
         &self,
         kind: T,
@@ -717,7 +689,6 @@ impl<'a, 'b> BlankLinesChecker<'a, 'b> {
         self.context.report_diagnostic_if_enabled(kind, range)
     }
 
-    /// E301, E302, E303, E304, E305, E306
     pub(crate) fn check_lines(&self, tokens: &Tokens) {
         let mut prev_indent_length: Option<usize> = None;
         let mut prev_logical_line: Option<LogicalLineInfo> = None;
@@ -1018,29 +989,19 @@ struct BlankLinesState {
     follows: Follows,
     fn_status: Status,
     class_status: Status,
-    /// First line that is not a comment.
     is_not_first_logical_line: bool,
-    /// Used for the fix in case a comment separates two non-comment logical lines to make the comment "stick"
-    /// to the second line instead of the first.
     last_non_comment_line_end: TextSize,
     previous_unindented_line_kind: Option<LogicalLineKind>,
 }
 
 #[derive(Copy, Clone, Debug)]
 enum LogicalLineKind {
-    /// The clause header of a class definition
     Class,
-    /// A decorator
     Decorator,
-    /// The clause header of a function
     Function,
-    /// A comment only line
     Comment,
-    /// An import statement
     Import,
-    /// A from.. import statement
     FromImport,
-    /// Any other statement or clause header
     Other,
 }
 

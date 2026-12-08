@@ -10,66 +10,66 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::airflow::helpers::is_airflow_task_variant;
 
-/// ## What it does
-/// Checks for branching logic that could be replaced with a short-circuit
-/// pattern, either via `@task.branch` decorated functions or
-/// `BranchPythonOperator` callables.
-///
-/// ## Why is this bad?
-/// When a branch function has at least two `return` statements and exactly
-/// one of them returns a non-empty list, the function is effectively acting
-/// as a short-circuit operator. Using `@task.short_circuit` or
-/// `ShortCircuitOperator` is simpler and more readable in such cases.
-///
-/// ## Example
-///
-/// Using the `TaskFlow` API:
-/// ```python
-/// from airflow.decorators import task
-///
-///
-/// @task.branch
-/// def my_task():
-///     if condition:
-///         return ["my_downstream_task"]
-///     return []
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from airflow.decorators import task
-///
-///
-/// @task.short_circuit
-/// def my_task():
-///     return condition
-/// ```
-///
-/// Using the standard operator API:
-/// ```python
-/// from airflow.operators.python import BranchPythonOperator
-///
-///
-/// def my_callable():
-///     if condition:
-///         return ["my_downstream_task"]
-///     return []
-///
-///
-/// task = BranchPythonOperator(task_id="my_task", python_callable=my_callable)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from airflow.operators.python import ShortCircuitOperator
-///
-///
-/// def my_callable():
-///     return condition
-///
-///
-/// task = ShortCircuitOperator(task_id="my_task", python_callable=my_callable)
-/// ```
+#[doc = r#"## What it does
+Checks for branching logic that could be replaced with a short-circuit
+pattern, either via `@task.branch` decorated functions or
+`BranchPythonOperator` callables.
+
+## Why is this bad?
+When a branch function has at least two `return` statements and exactly
+one of them returns a non-empty list, the function is effectively acting
+as a short-circuit operator. Using `@task.short_circuit` or
+`ShortCircuitOperator` is simpler and more readable in such cases.
+
+## Example
+
+Using the `TaskFlow` API:
+```python
+from airflow.decorators import task
+
+
+@task.branch
+def my_task():
+    if condition:
+        return ["my_downstream_task"]
+    return []
+```
+
+Use instead:
+```python
+from airflow.decorators import task
+
+
+@task.short_circuit
+def my_task():
+    return condition
+```
+
+Using the standard operator API:
+```python
+from airflow.operators.python import BranchPythonOperator
+
+
+def my_callable():
+    if condition:
+        return ["my_downstream_task"]
+    return []
+
+
+task = BranchPythonOperator(task_id="my_task", python_callable=my_callable)
+```
+
+Use instead:
+```python
+from airflow.operators.python import ShortCircuitOperator
+
+
+def my_callable():
+    return condition
+
+
+task = ShortCircuitOperator(task_id="my_task", python_callable=my_callable)
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.15.12", category = Category::Complexity)]
 pub(crate) struct AirflowTaskBranchAsShortCircuit {
@@ -96,7 +96,6 @@ impl Violation for AirflowTaskBranchAsShortCircuit {
     }
 }
 
-/// AIR004 (decorator form)
 pub(crate) fn task_branch_as_short_circuit(checker: &Checker, function_def: &StmtFunctionDef) {
     if !checker.semantic().seen_module(Modules::AIRFLOW) {
         return;
@@ -116,7 +115,6 @@ pub(crate) fn task_branch_as_short_circuit(checker: &Checker, function_def: &Stm
     }
 }
 
-/// AIR004 (operator form)
 pub(crate) fn branch_python_operator_as_short_circuit(checker: &Checker, call: &ExprCall) {
     if !checker.semantic().seen_module(Modules::AIRFLOW) {
         return;
@@ -177,8 +175,6 @@ pub(crate) fn branch_python_operator_as_short_circuit(checker: &Checker, call: &
     }
 }
 
-/// Returns `true` if the function body has 2+ return statements with exactly
-/// one non-empty list return — indicating a short-circuit pattern.
 fn could_be_short_circuit(body: &[Stmt]) -> bool {
     let mut visitor = ReturnStatementVisitor::default();
     visitor.visit_body(body);

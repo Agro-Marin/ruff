@@ -6,20 +6,20 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for functions that include too many local variables.
-///
-/// By default, this rule allows up to fifteen locals, as configured by the
-/// [`lint.pylint.max-locals`] option.
-///
-/// ## Why is this bad?
-/// Functions with many local variables are harder to understand and maintain.
-///
-/// Consider refactoring functions with many local variables into smaller
-/// functions with fewer assignments.
-///
-/// ## Options
-/// - `lint.pylint.max-locals`
+#[doc = r#"## What it does
+Checks for functions that include too many local variables.
+
+By default, this rule allows up to fifteen locals, as configured by the
+[`lint.pylint.max-locals`] option.
+
+## Why is this bad?
+Functions with many local variables are harder to understand and maintain.
+
+Consider refactoring functions with many local variables into smaller
+functions with fewer assignments.
+
+## Options
+- `lint.pylint.max-locals`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.1.9", category = Category::Pedantic)]
 pub(crate) struct TooManyLocals {
@@ -38,7 +38,6 @@ impl Violation for TooManyLocals {
     }
 }
 
-/// PLR0914
 pub(crate) fn too_many_locals(checker: &Checker, scope: &Scope) {
     let num_locals = scope
         .binding_ids()

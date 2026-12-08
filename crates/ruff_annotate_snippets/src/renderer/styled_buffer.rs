@@ -1,7 +1,3 @@
-//! Adapted from [styled_buffer]
-//!
-//! [styled_buffer]: https://github.com/rust-lang/rust/blob/894f7a4ba6554d3797404bbf550d9919df060b97/compiler/rustc_errors/src/styled_buffer.rs
-
 use alloc::string::String;
 use alloc::{vec, vec::Vec};
 use core::fmt::{self, Write};
@@ -70,9 +66,6 @@ impl StyledBuffer {
         Ok(())
     }
 
-    /// Sets `chr` with `style` for given `line`, `col`.
-    /// If `line` does not exist in our buffer, adds empty lines up to the given
-    /// and fills the last line with unstyled whitespace.
     pub(crate) fn putc(&mut self, line: usize, col: usize, chr: char, style: ElementStyle) {
         self.ensure_lines(line);
         if col >= self.lines[line].len() {
@@ -81,9 +74,6 @@ impl StyledBuffer {
         self.lines[line][col] = StyledChar::new(chr, style);
     }
 
-    /// Sets `string` with `style` for given `line`, starting from `col`.
-    /// If `line` does not exist in our buffer, adds empty lines up to the given
-    /// and fills the last line with unstyled whitespace.
     pub(crate) fn puts(&mut self, line: usize, col: usize, string: &str, style: ElementStyle) {
         if string.is_empty() {
             return;
@@ -103,8 +93,6 @@ impl StyledBuffer {
         }
     }
 
-    /// For given `line` inserts `string` with `style` after old content of that line,
-    /// adding lines if needed
     pub(crate) fn append(&mut self, line: usize, string: &str, style: ElementStyle) {
         if line >= self.lines.len() {
             self.puts(line, 0, string, style);
@@ -133,9 +121,6 @@ impl StyledBuffer {
         self.lines.len()
     }
 
-    /// Set `style` for `line`, `col_start..col_end` range if:
-    /// 1. That line and column range exist in `StyledBuffer`
-    /// 2. `overwrite` is `true` or existing style is `Style::NoStyle` or `Style::Quotation`
     pub(crate) fn set_style_range(
         &mut self,
         line: usize,
@@ -149,9 +134,6 @@ impl StyledBuffer {
         }
     }
 
-    /// Set `style` for `line`, `col` if:
-    /// 1. That line and column exist in `StyledBuffer`
-    /// 2. `overwrite` is `true` or existing style is `Style::NoStyle` or `Style::Quotation`
     pub(crate) fn set_style(
         &mut self,
         line: usize,

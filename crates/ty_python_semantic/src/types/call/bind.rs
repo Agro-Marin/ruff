@@ -1,13 +1,3 @@
-//! When analyzing a call site, we create _bindings_, which match and type-check the actual
-//! arguments against the parameters of the callable.
-//!
-//! ### Tracing
-//!
-//! This module is instrumented with debug-level `tracing` messages. You can set the `TY_LOG`
-//! environment variable to see this output when testing locally. `tracing` log messages typically
-//! have a `target` field, which is the name of the module the message appears in — in this case,
-//! `ty_python_semantic::types::call::bind`.
-
 mod constructor;
 mod property;
 
@@ -97,12 +87,6 @@ use ty_python_core::{Program, ProgramFile, semantic_index};
 
 pub(crate) use self::constructor::ConstructorCallableKind;
 
-/// Overrides the lint and headline message for a call diagnostic emitted from an implicit call.
-///
-/// The original call-error message is retained on the primary annotation if the call reporter
-/// does not supply its own annotation message, or as an info sub-diagnostic otherwise. `info`
-/// explains why the call happened. `argument_ranges` maps synthetic call arguments back to source
-/// ranges.
 pub(crate) struct CallDiagnosticOverride<'a> {
     pub(crate) lint: &'static LintMetadata,
     pub(crate) message: String,
@@ -248,9 +232,6 @@ fn inferable_typevars_from_tuple<'db>(
     typevars.map(|typevars| TypeVarSet::from_typevars(db, typevars))
 }
 
-/// Converts a bound from an internal `ConstraintSet` constructor to its solver representation.
-/// A bare `ParamSpec` requires parameter lists; ordinary typevars and `ParamSpec` components keep
-/// their type bounds. `None` indicates an invalid supplied bound, not an omitted endpoint.
 fn normalize_constraint_bound<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -277,15 +258,10 @@ fn normalize_constraint_bound<'db>(
     }
 }
 
-/// Priority levels for call errors in intersection types.
-/// Higher values indicate more specific errors that should take precedence.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum CallErrorPriority {
-    /// Object is not callable at all (no `__call__` method).
     NotCallable = 0,
-    /// Object is a top callable (e.g., `Top[Callable[..., object]]`) with unknown signature.
     TopCallable = 1,
-    /// Specific binding error (invalid argument type, missing argument, etc.).
     BindingError = 2,
 }
 
@@ -304,8 +280,6 @@ fn uses_legacy_inference<'db>(db: &'db dyn Db, generic_context: GenericContext<'
         .any(|typevar| typevar.is_paramspec(db) || typevar.is_typevartuple(db))
 }
 
-/// A single callable item within the union/intersection structure.
-/// Either a regular callable, or a constructor callable.
 #[derive(Debug, Clone, get_size2::GetSize, salsa::SalsaValue)]
 enum CallableItem<'db> {
     Regular(CallableBinding<'db>),
@@ -444,7 +418,6 @@ impl<'db> CallableItem<'db> {
         self.callable().is_callable()
     }
 
-    /// Returns the possible reduced callables for this item, one per distinct stored argument case.
     fn functools_partial_callables<'a>(
         &self,
         db: &'db dyn Db,
@@ -485,14 +458,8 @@ impl<'db> CallableItem<'db> {
     }
 }
 
-/// A single element in a union of callables.
-/// This could be a single callable or an intersection of callables.
-/// If there are multiple items, they form an intersection.
 #[derive(Debug, Clone, get_size2::GetSize, salsa::SalsaValue)]
 struct BindingsElement<'db> {
-    /// The callable type associated with this union element. For an intersection, retain the
-    /// complete source type because its bindings can omit negative contributions or represent
-    /// constructor methods instead of the called class objects.
     callable_type: Type<'db>,
     items: SmallVec<[CallableItem<'db>; 1]>,
 }
@@ -514,7 +481,6 @@ impl<'db> BindingsElement<'db> {
         self.items.iter_mut().map(CallableItem::callable_mut)
     }
 
-    /// Returns true if this element is an intersection of multiple callables.
     fn is_intersection(&self) -> bool {
         self.items.len() > 1
     }
@@ -534,7 +500,6 @@ impl<'db> BindingsElement<'db> {
         }
     }
 
-    /// Check types for all bindings in this element.
     fn check_types(
         &mut self,
         db: &'db dyn Db,
@@ -556,9 +521,6 @@ impl<'db> BindingsElement<'db> {
         }
     }
 
-    /// Returns the result of calling this element.
-    /// For intersections, if any binding succeeds, the element succeeds.
-    /// When all bindings fail, returns the error from the highest-priority binding.
     fn as_result(&self, db: &'db dyn Db) -> Result<(), CallErrorKind> {
         if self.items.iter().any(|b| b.as_result(db).is_ok()) {
             return Ok(());
@@ -574,17 +536,6 @@ impl<'db> BindingsElement<'db> {
             .unwrap_or(CallErrorKind::NotCallable))
     }
 
-    /// Filter bindings in an intersection once at least one binding succeeded.
-    ///
-    /// We keep successful bindings, and also keep top-callable failures. Top callables contribute
-    /// useful return-type information (e.g. `Awaitable[object]`) for narrowed intersections like
-    /// `f: KnownCallable & Top[Callable[..., Awaitable[object]]]`, even though the top-callable
-    /// call itself is unsafe. (We know that somewhere in the infinite-union of the top callable,
-    /// there is a callable with the right parameters to match the call.)
-    ///
-    /// Likewise, a narrowed class can provide a more specific constructor signature than `type[T]`.
-    /// Even when the `type[T]` constructor rejects the arguments, its return type still constrains
-    /// the successful constructor call.
     fn retain_successful(&mut self, db: &'db dyn Db) {
         if self.is_intersection() && self.as_result(db).is_ok() {
             self.items.retain(|item| {
@@ -597,7 +548,6 @@ impl<'db> BindingsElement<'db> {
         }
     }
 
-    /// Returns the error priority for this element (used when all bindings failed).
     fn error_priority(&self, db: &'db dyn Db) -> CallErrorPriority {
         self.items
             .iter()
@@ -606,69 +556,36 @@ impl<'db> BindingsElement<'db> {
             .unwrap_or(CallErrorPriority::NotCallable)
     }
 
-    /// Returns true if any binding in this element is callable.
     fn is_callable(&self) -> bool {
         self.items.iter().any(CallableItem::is_callable)
     }
 }
 
-/// Binding information for a union of callables, where each union element may be an intersection.
-///
-/// This structure represents a union (possibly size one) of callable elements, where each element
-/// is an intersection (possibly size one) of callable bindings.
-///
-/// For the union level: At a call site, the arguments must be compatible with _all_ elements
-/// in the union for the call to be valid. Return types are combined using union.
-///
-/// For the intersection level within each element: We try each binding and discard bindings
-/// where the call fails. If at least one binding succeeds, the element succeeds. Return types
-/// are combined using intersection.
 #[derive(Debug, Clone, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) struct Bindings<'db> {
-    /// The type that is (hopefully) callable.
     callable_type: Type<'db>,
 
-    /// Whether implicit `__new__` calls may be missing in constructor bindings.
     implicit_dunder_new_is_possibly_unbound: bool,
 
-    /// Whether implicit `__init__` calls may be missing in constructor bindings.
     implicit_dunder_init_is_possibly_unbound: bool,
 
-    /// The elements of this binding. For a union, each element is a union variant.
-    /// Each element may contain multiple `CallableBinding`s if it came from an intersection.
     elements: SmallVec<[BindingsElement<'db>; 1]>,
 
-    /// The lexical scope used to detect recursive generic calls.
     call_site_scope: Option<ScopeId<'db>>,
 }
 
-/// The set of overload candidates at a given call-site, before argument type inference.
-///
-/// This set is kept stable across fixpoint iterations during generic call inference, ensuring
-/// that all inferred argument types are available during overload evaluation.
 pub(crate) type OverloadSet = SmallVec<[SmallVec<[usize; 1]>; 1]>;
 
-/// Returns whether overload evaluation is required for the given set of overload candidates.
 pub(crate) fn requires_overload_evaluation(candidates: &OverloadSet) -> bool {
     candidates.iter().any(|indices| indices.len() > 1)
 }
 
-/// Controls the behavior of a given call to [`Bindings::check_types`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum CheckTypesMode {
-    /// After checking, retain only the callable bindings that contribute to the call
-    /// evaluation.
     Finalize,
 
-    /// Finalize the call with inferred parameter types for every arity-compatible overload.
-    /// Signature help and keyword completion also display parameters from unmatched overloads.
     SignatureDetails,
 
-    /// Preserve all callable bindings, regardless of whether they evaluate successfully.
-    ///
-    /// Generic call inference may perform fixpoint iteration in order to unify
-    /// type context across call arguments, and so all callable bindings should
-    /// remain candidates until the final round is finalized.
     Provisional,
 }
 
@@ -772,9 +689,6 @@ impl<'db> Bindings<'db> {
         }
     }
 
-    /// Creates a new `Bindings` from an iterator of [`Bindings`]s for a union type.
-    /// Each input `Bindings` becomes a union element, preserving any intersection structure.
-    /// Panics if the iterator is empty.
     pub(crate) fn from_union<I>(callable_type: Type<'db>, bindings_iter: I) -> Self
     where
         I: IntoIterator<Item = Bindings<'db>>,
@@ -806,9 +720,6 @@ impl<'db> Bindings<'db> {
         }
     }
 
-    /// Creates a new `Bindings` from an iterator of [`Bindings`]s for an intersection type.
-    /// All input bindings are combined into a single intersection element.
-    /// Panics if the iterator is empty.
     pub(crate) fn from_intersection<I>(callable_type: Type<'db>, bindings_iter: I) -> Self
     where
         I: IntoIterator<Item = Bindings<'db>>,
@@ -853,7 +764,6 @@ impl<'db> Bindings<'db> {
         }
     }
 
-    /// Set the overall receiver without replacing individual callables.
     pub(crate) fn with_callable_type(mut self, callable_type: Type<'db>) -> Self {
         self.callable_type = callable_type;
         for element in &mut self.elements {
@@ -898,7 +808,6 @@ impl<'db> Bindings<'db> {
         self
     }
 
-    /// Releases excess capacity in a constructor template before Salsa retains it.
     pub(crate) fn shrink_to_fit(&mut self) {
         self.elements.shrink_to_fit();
         for element in &mut self.elements {
@@ -931,7 +840,6 @@ impl<'db> Bindings<'db> {
         }
     }
 
-    /// Record that these bindings were reached through an implicit method lookup.
     pub(crate) fn set_implicitly_invoked(&mut self) {
         for binding in self.iter_flat_mut() {
             binding.is_implicitly_invoked = true;
@@ -954,32 +862,30 @@ impl<'db> Bindings<'db> {
         self.implicit_dunder_init_is_possibly_unbound
     }
 
-    /// Returns the deprecated functions invoked by each union alternative, including downstream
-    /// constructor methods. An intersection only reports deprecations if every member that could
-    /// implement the call is deprecated.
-    /// The same source can appear in multiple alternatives; callers deduplicate per expression.
-    ///
-    /// For call-site diagnostics, finalize argument inference first so skipped constructor
-    /// methods have been removed. For example, this call does not invoke the deprecated initializer:
-    ///
-    /// ```python
-    /// from typing_extensions import deprecated
-    ///
-    /// class C:
-    ///     def __new__(cls) -> int:
-    ///         return 0
-    ///
-    ///     @deprecated("old initializer")
-    ///     def __init__(self) -> None: ...
-    ///
-    /// C()  # No initializer deprecation: `__new__` returns an unrelated type.
-    /// ```
+    #[doc = " Returns the deprecated functions invoked by each union alternative, including downstream"]
+    #[doc = " constructor methods. An intersection only reports deprecations if every member that could"]
+    #[doc = " implement the call is deprecated."]
+    #[doc = " The same source can appear in multiple alternatives; callers deduplicate per expression."]
+    #[doc = ""]
+    #[doc = " For call-site diagnostics, finalize argument inference first so skipped constructor"]
+    #[doc = " methods have been removed. For example, this call does not invoke the deprecated initializer:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " from typing_extensions import deprecated"]
+    #[doc = ""]
+    #[doc = " class C:"]
+    #[doc = "     def __new__(cls) -> int:"]
+    #[doc = "         return 0"]
+    #[doc = ""]
+    #[doc = "     @deprecated(\"old initializer\")"]
+    #[doc = "     def __init__(self) -> None: ..."]
+    #[doc = ""]
+    #[doc = " C()  # No initializer deprecation: `__new__` returns an unrelated type."]
+    #[doc = " ```"]
     pub(crate) fn deprecated_functions(
         &self,
         db: &'db dyn Db,
     ) -> impl Iterator<Item = (&CallableBinding<'db>, OverloadLiteral<'db>)> {
-        /// Append deprecations without discarding earlier union alternatives when a
-        /// non-deprecated intersection member suppresses the current alternative's warnings.
         fn collect<'a, 'db>(
             db: &'db dyn Db,
             bindings: &'a Bindings<'db>,
@@ -1013,10 +919,6 @@ impl<'db> Bindings<'db> {
         functions.into_iter()
     }
 
-    /// Return deprecations that need to be reported when applying a decorator. Direct function
-    /// implementations are checked at references, while overloads and implicit methods are only
-    /// known after applying the decorator. Filter after collecting all deprecations so that
-    /// intersection members retain their usual role in suppressing a warning.
     pub(crate) fn deprecated_decorator_functions(
         &self,
         db: &'db dyn Db,
@@ -1027,19 +929,10 @@ impl<'db> Bindings<'db> {
             })
     }
 
-    /// Returns an iterator over all `CallableBinding`s, flattening the two-level structure.
-    ///
-    /// Note: This loses the union/intersection distinction. The returned iterator yields
-    /// all `CallableBinding`s from all elements, which can then be further flattened to
-    /// individual `Binding`s via `CallableBinding`'s `IntoIterator` implementation.
     pub(crate) fn iter_flat(&self) -> impl Iterator<Item = &CallableBinding<'db>> {
         self.elements.iter().flat_map(BindingsElement::callables)
     }
 
-    /// Returns a mutable iterator over all `CallableBinding`s, flattening the two-level structure.
-    ///
-    /// Note: This loses the union/intersection distinction. Use only when you need to
-    /// modify all bindings regardless of their union/intersection grouping.
     pub(crate) fn iter_flat_mut(&mut self) -> impl Iterator<Item = &mut CallableBinding<'db>> {
         self.elements
             .iter_mut()
@@ -1061,7 +954,6 @@ impl<'db> Bindings<'db> {
             .filter_map(CallableItem::as_constructor)
     }
 
-    /// Return whether every callable uses ordinary constructor binding semantics.
     pub(crate) fn has_only_constructor_items(&self) -> bool {
         self.iter_callable_items()
             .all(|item| item.as_constructor().is_some())
@@ -1072,8 +964,6 @@ impl<'db> Bindings<'db> {
             .filter_map(CallableItem::as_constructor_mut)
     }
 
-    /// Return `true` if `argument_index` is matched to the keyword-variadic parameter of an
-    /// `__init__` constructor.
     pub(crate) fn constructor_init_argument_matches_keyword_variadic(
         &self,
         argument_index: usize,
@@ -1094,8 +984,6 @@ impl<'db> Bindings<'db> {
         }
     }
 
-    /// Visits the callables that should contribute argument type context, including deferred
-    /// constructor callables that are relevant to the matched upstream constructor path.
     pub(crate) fn visit_type_context_callables<'a>(
         &'a self,
         visit: &mut impl FnMut(&'a CallableBinding<'db>),
@@ -1111,8 +999,6 @@ impl<'db> Bindings<'db> {
         }
     }
 
-    /// Visits the given set of overload candidates, invoking the provided callback for each
-    /// binding.
     pub(crate) fn visit_overload_set<'a>(
         &'a self,
         candidates: &'a OverloadSet,
@@ -1136,8 +1022,6 @@ impl<'db> Bindings<'db> {
         });
     }
 
-    /// Returns `true` if every element of the union contains an intersection element with a matching
-    /// overload that satisfies the provided closure, or `false` otherwise.
     pub(crate) fn satisfies(&self, f: impl Fn(&Binding<'db>) -> bool) -> bool {
         self.elements.iter().all(|element| {
             element
@@ -1147,11 +1031,6 @@ impl<'db> Bindings<'db> {
         })
     }
 
-    /// Maps each `CallableBinding` to a type and combines results while preserving
-    /// the union-of-intersections structure:
-    ///
-    /// - callable bindings inside an element are intersected
-    /// - elements are unioned
     pub(crate) fn map_types(
         &self,
         db: &'db dyn Db,
@@ -1175,11 +1054,6 @@ impl<'db> Bindings<'db> {
         UnionType::from_elements(db, env, element_types)
     }
 
-    /// Maps each `CallableItem` to a type and combines results while preserving
-    /// the union-of-intersections structure:
-    ///
-    /// - callable items inside an element are intersected
-    /// - elements are unioned
     fn map_item_types(
         &self,
         db: &'db dyn Db,
@@ -1203,10 +1077,6 @@ impl<'db> Bindings<'db> {
         UnionType::from_elements(db, env, element_types)
     }
 
-    /// Builds matched bindings for the callable wrapped by `functools.partial(...)`.
-    ///
-    /// This handles the shared partial-specific preprocessing (callable validation and argument
-    /// normalization) used by both inference and known-call evaluation.
     fn functools_partial_matched_bindings<'a>(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -1237,11 +1107,6 @@ impl<'db> Bindings<'db> {
         ))
     }
 
-    /// Synthesizes the precise `functools.partial(...)` type for the already-matched bindings.
-    ///
-    /// Wrapped unions and intersections keep their original callable structure by partially
-    /// applying each callable item independently. Expanding a bound keyword can also produce a
-    /// union, since a later call must work for every value the partial could store.
     fn functools_partial_type<'a>(
         &self,
         db: &'db dyn Db,
@@ -1319,15 +1184,6 @@ impl<'db> Bindings<'db> {
         }
     }
 
-    /// Match the arguments of a call site against the parameters of a collection of possibly
-    /// unioned, possibly overloaded signatures.
-    ///
-    /// The returned bindings tell you which parameter (in each signature) each argument was
-    /// matched against. You can then perform type inference on each argument with extra context
-    /// about the expected parameter types.
-    ///
-    /// Once you have argument types available, you can call [`check_types`][Self::check_types] to
-    /// verify that each argument type is assignable to the corresponding parameter type.
     pub(crate) fn match_parameters(
         mut self,
         db: &'db dyn Db,
@@ -1351,18 +1207,6 @@ impl<'db> Bindings<'db> {
         }
     }
 
-    /// Verify that each argument type is assignable to its matched parameter type.
-    ///
-    /// `call_arguments` must come from the same arguments passed to [`Self::match_parameters`].
-    ///
-    /// The type context of the call expression is also used to infer the specialization of generic
-    /// calls.
-    ///
-    /// For each overload we type-check, the binding records its return type, bound parameter
-    /// types, and errors. If another overload matches, an overload ruled out by a disjoint literal
-    /// can remain in [`CallableBinding::overloads`] with no bound parameter types and only
-    /// [`BindingError::UnmatchedOverload`]. Call [`Self::check_types_impl`] with
-    /// [`CheckTypesMode::SignatureDetails`] for inferred types from every arity-compatible overload.
     pub(crate) fn check_types(
         mut self,
         db: &'db dyn Db,
@@ -1436,8 +1280,6 @@ impl<'db> Bindings<'db> {
         self.as_result(db)
     }
 
-    /// Finalize the bindings after a provisional check, retaining only those that contribute
-    /// to the final call evaluation.
     pub(crate) fn finalize_argument_inference(
         &mut self,
         db: &'db dyn Db,
@@ -1467,7 +1309,6 @@ impl<'db> Bindings<'db> {
         self.as_result(db)
     }
 
-    /// Returns true if this is a single callable (not a union or intersection).
     pub(crate) fn is_single(&self) -> bool {
         match &*self.elements {
             [single] => single.items.len() == 1,
@@ -1475,7 +1316,6 @@ impl<'db> Bindings<'db> {
         }
     }
 
-    /// Returns the single `CallableBinding` if this is not a union or intersection.
     pub(crate) fn single_element(&self) -> Option<&CallableBinding<'db>> {
         if self.is_single() {
             self.elements
@@ -1499,9 +1339,6 @@ impl<'db> Bindings<'db> {
         self.callable_type
     }
 
-    /// Returns the return type of the call. For successful calls, this is the actual return type.
-    /// For calls with binding errors, this is a type that best approximates the return type. For
-    /// types that are not callable, returns `Type::Unknown`.
     pub(crate) fn return_type(&self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Type<'db> {
         UnionType::from_elements(
             db,
@@ -1512,7 +1349,6 @@ impl<'db> Bindings<'db> {
         )
     }
 
-    /// Returns the inferred type for the argument at the specified index.
     pub(crate) fn type_for_argument<'a>(
         &'a self,
         call_arguments: &'a CallArguments<'a, 'db>,
@@ -1533,9 +1369,6 @@ impl<'db> Bindings<'db> {
         argument_types.get_default().unwrap_or(Type::unknown())
     }
 
-    /// Report diagnostics for all of the errors that occurred when trying to match actual
-    /// arguments to formal parameters. If the callable is a union, or has multiple overloads, we
-    /// report a single diagnostic if we couldn't match any union element or overload.
     pub(crate) fn report_diagnostics(
         &self,
         context: &InferContext<'db, '_>,
@@ -1613,8 +1446,6 @@ impl<'db> Bindings<'db> {
         }
     }
 
-    /// Report diagnostics for a single union element.
-    /// If the element is an intersection where all bindings failed, use priority hierarchy.
     fn report_element_diagnostics(
         &self,
         context: &CallDiagnosticContext<'_, '_, 'db, '_>,
@@ -1670,8 +1501,6 @@ impl<'db> Bindings<'db> {
         }
     }
 
-    /// Evaluates the return type of certain known callables, where we have special-case logic to
-    /// determine the return type in a way that isn't directly expressible in the type system.
     fn evaluate_known_cases(
         &mut self,
         db: &'db dyn Db,
@@ -3339,85 +3168,32 @@ impl<'db> From<Binding<'db>> for Bindings<'db> {
     }
 }
 
-/// Binding information for a single callable. If the callable is overloaded, there is a separate
-/// [`Binding`] for each overload.
-///
-/// For a successful binding, each argument is mapped to one of the callable's formal parameters.
-/// If the callable has multiple overloads, the first one that matches is used as the overall
-/// binding match.
-///
-/// If the arguments cannot be matched to formal parameters, we store information about the
-/// specific errors that occurred when trying to match them up. If the callable has multiple
-/// overloads, we store this error information for each overload.
 #[derive(Debug, Clone, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) struct CallableBinding<'db> {
-    /// The type that is (hopefully) callable.
     pub(crate) callable_type: Type<'db>,
 
-    /// The type we'll use for error messages referring to details of the called signature. For
-    /// calls to functions this will be the same as `callable_type`; for other callable instances
-    /// it may be a `__call__` method.
     pub(crate) signature_type: Type<'db>,
 
-    /// Whether the callable is reached through an implicit `__call__` or constructor lookup,
-    /// rather than being called directly. Its implementation cannot be checked at the reference.
     is_implicitly_invoked: bool,
 
-    /// If this is a callable object (i.e. called via a `__call__` method), the boundness of
-    /// that call method.
     dunder_call_is_possibly_unbound: bool,
 
-    /// The type of the bound `self` or `cls` parameter if this signature is for a bound method.
     pub(crate) bound_type: Option<Type<'db>>,
 
-    /// The result of evaluating this overloaded callable when a single overload does not
-    /// determine its return type.
-    ///
-    /// This is [`Some`] only in the following cases:
-    /// 1. Argument type expansion was performed and one of the expansions evaluated successfully
-    ///    for all of the argument lists, or
-    /// 2. Overload call evaluation was ambiguous, meaning that multiple overloads matched the
-    ///    argument lists, but their return types were not equivalent, or
-    /// 3. Argument type expansion reached its limit.
-    ///
-    /// For (1), the final return type is the union of all the return types of the matched
-    /// overloads for the expanded argument lists. We also retain the overloads selected for
-    /// deprecation reporting without discarding the other matches used for argument inference.
-    ///
-    /// For (2), shared structure in the return types is preserved, with differing parts replaced
-    /// by [`Unknown`]. For (3), the final return type is [`Unknown`].
-    ///
-    /// [`Unknown`]: crate::types::DynamicType::Unknown
     overload_call_result: Option<OverloadCallResult<'db>>,
 
-    /// The index of the overload that matched for this overloaded callable before type checking.
-    ///
-    /// This is [`Some`] only for step 1 of the [overload call evaluation algorithm][1] to surface
-    /// the diagnostics for the matching overload directly instead of using the
-    /// `no-matching-overload` diagnostic. The [`Self::matching_overload_index`] method cannot be
-    /// used here because a single overload could be matched in step 1 but then filtered out in the
-    /// following steps.
-    ///
-    /// [1]: https://typing.python.org/en/latest/spec/overload.html#overload-call-evaluation
     matching_overload_before_type_checking: Option<usize>,
 
-    /// The bindings of each overload of this callable. Will be empty if the type is not callable.
-    ///
-    /// By using `SmallVec`, we avoid an extra heap allocation for the common case of a
-    /// non-overloaded callable.
     overloads: SmallVec<[Binding<'db>; 1]>,
 }
 
 #[derive(Copy, Clone)]
 enum FailingOverloadSelection {
-    /// Consider all errors that participate in overload filtering.
     AffectsOverloadResolution,
-    /// Consider only errors that are reported during `functools.partial(...)` construction.
     ReportableForPartial,
 }
 
 impl FailingOverloadSelection {
-    /// Returns whether this selection mode should count the given error.
     fn includes(self, error: &BindingError<'_>) -> bool {
         match self {
             Self::AffectsOverloadResolution => error.affects_overload_resolution(),
@@ -3442,11 +3218,6 @@ impl<'db> CallableBinding<'db> {
         )
     }
 
-    /// Constructs a callable binding from overloads while preserving each overload's position in
-    /// the defining function's overload list.
-    ///
-    /// The preserved indexes are used for diagnostics so filtered or reordered bindings can still
-    /// point back to the correct overload declaration.
     fn from_indexed_overloads(
         signature_type: Type<'db>,
         overloads: impl IntoIterator<Item = (usize, Signature<'db>)>,
@@ -3483,8 +3254,6 @@ impl<'db> CallableBinding<'db> {
         }
     }
 
-    /// Rewrites overload signatures as if an implicit bound receiver argument had already been
-    /// consumed, preserving the corresponding source-parameter offset for diagnostics.
     pub(crate) fn bake_bound_type_into_overloads(
         &mut self,
         db: &'db dyn Db,
@@ -3548,23 +3317,12 @@ impl<'db> CallableBinding<'db> {
         }
     }
 
-    /// Ignore downstream constructor call-shape errors when constructing
-    /// `functools.partial(...)`.
-    ///
-    /// The merged partial signature decides which parameters remain callable, so downstream
-    /// arity/name mismatches caused by as-yet-unbound constructor parameters should not reject
-    /// partial construction. Explicit bound-argument type errors are still preserved.
     fn clear_deferred_constructor_errors_for_partial_application(&mut self) {
         for overload in &mut self.overloads {
             overload.clear_deferred_constructor_errors_for_partial_application();
         }
     }
 
-    /// Chooses which overload to use as the source for diagnostics when no overload fully matches.
-    ///
-    /// If step 1 of overload resolution identified a single arity match, we keep using that
-    /// overload as the diagnostic source. Otherwise, we rank failing overloads by error quality:
-    /// fewer unknown-argument errors and fewer relevant errors are preferred.
     fn best_failing_overload_index(&self, selection: FailingOverloadSelection) -> Option<usize> {
         self.matching_overload_before_type_checking.or_else(|| {
             self.overloads
@@ -3597,7 +3355,6 @@ impl<'db> CallableBinding<'db> {
         })
     }
 
-    /// The argument lists for the different values of a stored keyword.
     fn partial_keyword_cases(&self) -> Option<&[ExpandedCallEvaluation<'db>]> {
         let OverloadCallResult::ArgumentTypeExpansion(expanded) =
             self.overload_call_result.as_ref()?
@@ -3607,7 +3364,6 @@ impl<'db> CallableBinding<'db> {
         expanded.expanded_partial_keyword.then_some(&expanded.cases)
     }
 
-    /// Reduces the compatible overloads and reports invalid bound arguments to the outer partial.
     fn partially_applied_callables<'a>(
         &self,
         db: &'db dyn Db,
@@ -3706,12 +3462,6 @@ impl<'db> CallableBinding<'db> {
         })
     }
 
-    /// Returns the distinct source overload indexes that should be shown in diagnostics.
-    ///
-    /// Bound method overloads preserve their source indexes after receiver filtering. Receiver
-    /// specialization can expand one source overload into multiple signatures. Method wrapper
-    /// overloads are synthesized from `__get__`, so their indexes do not correspond to the overload
-    /// declarations of the underlying function.
     fn diagnostic_overload_indexes(
         &self,
         db: &'db dyn Db,
@@ -4011,8 +3761,6 @@ impl<'db> CallableBinding<'db> {
         snapshotter.restore(self, post_evaluation_snapshot);
     }
 
-    /// Defer type checking for overloads ruled out by a literal argument. If another candidate
-    /// matches, we can skip inference for those overloads entirely.
     fn check_overloads_deferring_literal_mismatches(
         &mut self,
         db: &'db dyn Db,
@@ -4041,11 +3789,6 @@ impl<'db> CallableBinding<'db> {
         }
     }
 
-    /// Returns the set of overload candidates that may contribute to the call evaluation.
-    ///
-    /// Overloads removed by provisional arity matching are typically ignored. However, they remain
-    /// candidates in the presence of an expandable `*args` argument, that may lead to overload
-    /// evaluation retrying with the expanded argument.
     pub(crate) fn candidate_overload_indices(
         &self,
         db: &'db dyn Db,
@@ -4068,7 +3811,6 @@ impl<'db> CallableBinding<'db> {
             && expansions.has_expandable_variadic()
     }
 
-    /// Apply steps 4 and 5 of overload resolution when multiple overloads accept the arguments.
     fn disambiguate_overloads(
         &mut self,
         db: &'db dyn Db,
@@ -4104,11 +3846,6 @@ impl<'db> CallableBinding<'db> {
             .is_some_and(|overload| overload.is_partial_application)
     }
 
-    /// Filter overloads based on variadic argument to variadic parameter match.
-    ///
-    /// This is the step 4 of the [overload call evaluation algorithm][1].
-    ///
-    /// [1]: https://typing.python.org/en/latest/spec/overload.html#overload-call-evaluation
     fn filter_overloads_containing_variadic(&mut self, matching_overload_indexes: &[usize]) {
         let variadic_matching_overloads = matching_overload_indexes
             .iter()
@@ -4130,21 +3867,6 @@ impl<'db> CallableBinding<'db> {
         }
     }
 
-    /// Filter overloads based on [`Any`] or [`Unknown`] argument types.
-    ///
-    /// This is the step 5 of the [overload call evaluation algorithm][1].
-    ///
-    /// The filtering works on the remaining overloads that are present at the
-    /// `matching_overload_indexes` and are filtered out by marking them as unmatched overloads
-    /// using the [`mark_as_unmatched_overload`] method.
-    ///
-    /// Records whether the remaining overloads have non-equivalent return types, leaving the
-    /// call ambiguous. Otherwise, step 6 selects the first remaining overload.
-    ///
-    /// [`Any`]: crate::types::DynamicType::Any
-    /// [`Unknown`]: crate::types::DynamicType::Unknown
-    /// [`mark_as_unmatched_overload`]: Binding::mark_as_unmatched_overload
-    /// [1]: https://typing.python.org/en/latest/spec/overload.html#overload-call-evaluation
     fn filter_overloads_using_any_or_unknown(
         &mut self,
         db: &'db dyn Db,
@@ -4349,8 +4071,6 @@ impl<'db> CallableBinding<'db> {
         !self.overloads.is_empty()
     }
 
-    /// Returns the error priority for this binding, used to determine which errors
-    /// to show when all intersection elements fail.
     fn error_priority(&self) -> CallErrorPriority {
         if !self.is_callable() {
             return CallErrorPriority::NotCallable;
@@ -4367,12 +4087,6 @@ impl<'db> CallableBinding<'db> {
         CallErrorPriority::BindingError
     }
 
-    /// Returns whether there were any errors binding this call site.
-    ///
-    /// This is true if either:
-    /// - No overloads matched (all had type/arity errors).
-    /// - A matching overload has errors (including semantic errors that don't affect
-    ///   overload resolution, like applying `@dataclass` to a `NamedTuple`).
     fn has_binding_errors(&self) -> bool {
         let mut matching_overloads = self.matching_overloads();
 
@@ -4392,7 +4106,6 @@ impl<'db> CallableBinding<'db> {
         false
     }
 
-    /// Returns the index of the matching overload in the form of [`MatchingOverloadIndex`].
     fn matching_overload_index(&self) -> MatchingOverloadIndex {
         let mut matching_overloads = self.matching_overloads();
         match matching_overloads.next() {
@@ -4411,12 +4124,10 @@ impl<'db> CallableBinding<'db> {
         }
     }
 
-    /// Returns all overloads for this call binding, including overloads that did not match.
     pub(crate) fn overloads(&self) -> &[Binding<'db>] {
         self.overloads.as_slice()
     }
 
-    /// Returns an iterator over all the overloads that matched for this call binding.
     pub(crate) fn matching_overloads(
         &self,
     ) -> impl Iterator<Item = (usize, &Binding<'db>)> + Clone {
@@ -4426,9 +4137,6 @@ impl<'db> CallableBinding<'db> {
             .filter(|(_, overload)| !overload.has_errors_affecting_overload_resolution())
     }
 
-    /// Returns the overloads selected for deprecation reporting without changing the matches
-    /// retained for argument inference. Equivalent return types select the first match;
-    /// ambiguous calls retain every match, and argument expansion combines its selected matches.
     fn selected_overloads(&self) -> impl Iterator<Item = (usize, &Binding<'db>)> + Clone {
         let matching = self.matching_overloads();
         let Some(result) = &self.overload_call_result else {
@@ -4446,9 +4154,6 @@ impl<'db> CallableBinding<'db> {
         }))
     }
 
-    /// Returns the deprecated implementation, taking precedence over any deprecated overloads.
-    /// Otherwise, returns deprecated overloads selected by this call, using their original source
-    /// indexes to preserve their identities after receiver compatibility filtering.
     fn deprecated_functions(
         &self,
         db: &'db dyn Db,
@@ -4481,18 +4186,11 @@ impl<'db> CallableBinding<'db> {
         }))
     }
 
-    /// Returns the overload which call arguments should be inferred against, if every overload is
-    /// non-matching.
     pub(crate) fn best_failing_overload(&self) -> Option<&Binding<'db>> {
         self.best_failing_overload_index(FailingOverloadSelection::AffectsOverloadResolution)
             .and_then(|index| self.overloads.get(index))
     }
 
-    /// Returns a failing overload only when the call's argument shape selected it uniquely.
-    ///
-    /// The overload chosen for diagnostics can be arbitrary when multiple signatures accept the
-    /// same argument shape. Its specialization must not determine a constructor's return type:
-    /// for example, `dict(value)` may match the shapes of both mapping and iterable overloads.
     fn unambiguous_failing_overload(&self) -> Option<&Binding<'db>> {
         match self.overloads.as_slice() {
             [overload] => Some(overload),
@@ -4502,7 +4200,6 @@ impl<'db> CallableBinding<'db> {
         }
     }
 
-    /// Returns an iterator over all the mutable overloads that matched for this call binding.
     pub(crate) fn matching_overloads_mut(
         &mut self,
     ) -> impl Iterator<Item = (usize, &mut Binding<'db>)> {
@@ -4512,16 +4209,6 @@ impl<'db> CallableBinding<'db> {
             .filter(|(_, overload)| !overload.has_errors_affecting_overload_resolution())
     }
 
-    /// Returns the return type of this call.
-    ///
-    /// For a valid call, this is the return type of either a successful argument type expansion of
-    /// an overloaded function, or the return type of the first overload that the arguments matched
-    /// against.
-    ///
-    /// For an invalid call to a non-overloaded function, this is the return type of the function.
-    ///
-    /// For an invalid call to an overloaded function, we return `Type::unknown`, since we cannot
-    /// make any useful conclusions about which overload was intended to be called.
     fn return_type(&self) -> Type<'db> {
         if let Some(overload_call_result) = &self.overload_call_result {
             return match overload_call_result {
@@ -4757,31 +4444,20 @@ impl<'db> IntoIterator for CallableBinding<'db> {
     }
 }
 
-/// An overload call whose result requires more than the first matching signature.
 #[derive(Debug, Clone, get_size2::GetSize, salsa::SalsaValue)]
 enum OverloadCallResult<'db> {
-    /// Successful argument expansion, boxed to keep other call bindings small.
     ArgumentTypeExpansion(Box<ExpandedOverloadCall<'db>>),
-    /// Argument expansion stopped at this argument's expansion limit.
     ArgumentTypeExpansionLimitReached(usize),
-    /// Several overloads remain with non-equivalent return types. Their shared structure is
-    /// preserved, with each differing part replaced by `DynamicType::AmbiguousOverload`, which
-    /// displays as `Unknown`.
     Ambiguous(Type<'db>),
 }
 
-/// The combined return type and selected overloads from successful argument expansion.
 #[derive(Debug, Clone, get_size2::GetSize, salsa::SalsaValue)]
 struct ExpandedOverloadCall<'db> {
-    /// At least one of the keywords stored by a partial was expanded into alternatives.
     expanded_partial_keyword: bool,
     return_type: Type<'db>,
     cases: Box<[ExpandedCallEvaluation<'db>]>,
 }
 
-/// One successful expanded argument list, before its bindings are merged with other cases.
-/// The snapshot retains matching candidates; selection records the overloads that determine
-/// this case's result after resolving equivalent return types or ambiguity.
 #[derive(Debug, Clone, get_size2::GetSize, salsa::SalsaValue)]
 struct ExpandedCallEvaluation<'db> {
     return_type: Type<'db>,
@@ -4790,8 +4466,6 @@ struct ExpandedCallEvaluation<'db> {
 }
 
 impl<'db> ExpandedCallEvaluation<'db> {
-    /// A partial stores one of the expanded argument lists. For this list, an overload
-    /// that rejected a stored keyword is still available if the caller overrides it.
     fn partial_callable(
         &self,
         db: &'db dyn Db,
@@ -4822,13 +4496,10 @@ impl<'db> ExpandedCallEvaluation<'db> {
 
 #[derive(Debug)]
 pub(crate) enum MatchingOverloadIndex {
-    /// No matching overloads found.
     None,
 
-    /// Exactly one matching overload found at the given index.
     Single(usize),
 
-    /// Multiple matching overloads found at the given indexes.
     Multiple(Vec<usize>),
 }
 
@@ -4849,14 +4520,9 @@ struct ArgumentMatcher<'a, 'db> {
     next_positional: usize,
     first_excess_positional: Option<usize>,
     num_synthetic_args: usize,
-    /// Forwarded argument indices and the lengths of their fixed tuple prefixes and suffixes.
     variable_length_positional_arguments: SmallVec<[(usize, usize, usize); 1]>,
     variadic_argument_matched_to_variadic_parameter: bool,
 
-    /// Parameter indices that have explicit keyword arguments (e.g., `foo=value`).
-    ///
-    /// This is used to prevent variadic arguments from greedily matching parameters that will be
-    /// explicitly provided via keyword arguments.
     explicit_keyword_parameters: FxHashSet<usize>,
 }
 
@@ -4917,11 +4583,6 @@ impl<'a, 'db> ArgumentMatcher<'a, 'db> {
             })
     }
 
-    /// Returns the minimum number of positional values supplied by the arguments after the
-    /// argument at `argument_index`.
-    ///
-    /// In `f(*args, x, *tail)`, this counts one value for `x` plus the minimum length of `tail`.
-    /// Unlike [`Self::has_later_positional_input`], this ignores iterables that might be empty.
     fn later_minimum_positional_count(
         &self,
         db: &'db dyn Db,
@@ -4941,9 +4602,6 @@ impl<'a, 'db> ArgumentMatcher<'a, 'db> {
             .sum()
     }
 
-    /// Returns the number of positional parameters, starting at `next_positional`, that can still
-    /// be filled positionally. This stops at the first parameter that has an explicit keyword
-    /// argument, or that cannot be filled positionally (a keyword-only or variadic parameter).
     fn available_positional_parameter_count(&self) -> usize {
         (self.next_positional..self.parameters.len())
             .take_while(|index| {
@@ -5087,7 +4745,6 @@ impl<'a, 'db> ArgumentMatcher<'a, 'db> {
         Ok(())
     }
 
-    /// Match a variadic argument to the remaining positional, standard or variadic parameters.
     fn match_variadic(
         &mut self,
         db: &'db dyn Db,
@@ -5272,11 +4929,6 @@ impl<'a, 'db> ArgumentMatcher<'a, 'db> {
         }
     }
 
-    /// Match the possible arbitrary keyword arguments represented by a `TypedDict`'s openness.
-    ///
-    /// Explicit extra items can constrain named parameters without satisfying required parameters,
-    /// and require a keyword-variadic parameter to accept all remaining names. An open `TypedDict`
-    /// only constrains an existing keyword-variadic parameter.
     fn match_typed_dict_openness(
         &mut self,
         argument_index: usize,
@@ -5328,20 +4980,6 @@ impl<'a, 'db> ArgumentMatcher<'a, 'db> {
         }
     }
 
-    /// Checks the positional requirements encoded inside an unpacked variadic annotation.
-    ///
-    /// Unlike ordinary `*args`, an unpacked tuple can require arguments and prescribe a different
-    /// type for each position:
-    ///
-    /// ```python
-    /// def callback(*args: *tuple[int, *tuple[str, ...], bytes]) -> None: ...
-    ///
-    /// callback(1, b"last")
-    /// callback(1, "middle", b"last")
-    /// ```
-    ///
-    /// Store each matched tuple element separately so ordinary argument checking and inference can
-    /// use its type instead of the complete tuple annotation.
     fn match_unpacked_variadic(
         &mut self,
         db: &'db dyn Db,
@@ -5498,48 +5136,22 @@ struct ArgumentTypeChecker<'a, 'db> {
     parameter_tys: &'a mut [Option<Type<'db>>],
     parameter_ty_builders: Vec<Option<UnionBuilder<'db>>>,
     call_expression_tcx: TypeContext<'db>,
-    /// Final return type after applying this call's inferred type arguments.
     return_ty: Type<'db>,
     errors: &'a mut Vec<BindingError<'db>>,
 
     inferable_typevars: TypeVarSet<'db>,
 
-    /// Type arguments inferred before argument validation begins.
     inference: Option<TypeVarInference<'db>>,
 
-    /// Whether validated specializations provided the call's return type. The later
-    /// `check_argument_type` pass uses the union-merged specialization, which can reject a call
-    /// that is valid under the separate alternatives.
-    ///
-    /// For example, suppose `Sink[T]` is contravariant, and `ASink` and `BSink` inherit from
-    /// `Sink[A]` and `Sink[B]`, respectively. Passing an `ASink & BSink` to a `Sink[T]` parameter
-    /// is valid with either `T = A` or `T = B`. But merging those assignments gives `Sink[A | B]`,
-    /// which neither intersection member is assignable to. Rechecking that merged specialization
-    /// would incorrectly report an argument error after both alternatives have passed validation.
-    ///
-    /// This flag skips only the merged assignability check; parameter-type bookkeeping and other
-    /// argument checks still run. It can be removed once argument validation consistently uses
-    /// the separate inference alternatives instead of their merged specialization.
     arguments_validated: bool,
 
-    /// Argument indices for which specialization inference has already produced a sufficiently
-    /// precise argument mismatch. We can then silence `check_argument_type` for those arguments to
-    /// avoid duplicate diagnostics.
-    ///
-    /// TODO: Once specialization inference fully owns generic argument validation, this field can
-    /// be removed.
     constraint_set_errors: Vec<bool>,
 }
 
-/// The formal and actual types associated with one matched argument-parameter pair.
-///
-/// An unpacked argument can produce multiple relations, each with its own matched parameter and
-/// actual element type.
 #[derive(Clone, Copy, Debug)]
 struct ArgumentRelation<'db> {
     argument_index: usize,
 
-    /// The source argument index, or `None` for a synthetic receiver.
     adjusted_argument_index: Option<usize>,
 
     matched_parameter: MatchedParameter<'db>,
@@ -5569,17 +5181,12 @@ impl<'db> ArgumentRelation<'db> {
     }
 }
 
-/// Result of checking only the key type of a keyword-unpack argument.
 enum KeywordUnpackKeyTypeCheck<'db> {
-    /// The argument type is handled by a more specific path, or does not expose mapping keys.
     NotApplicable,
-    /// The argument exposes mapping keys, and they are assignable to `str`.
     Valid,
-    /// The argument exposes mapping keys, but the key type is not assignable to `str`.
     Invalid(Type<'db>),
 }
 
-/// Validate the key type of a keyword-unpack argument without checking its value type.
 fn validate_keyword_unpack_key_type<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -5688,7 +5295,6 @@ fn enumerate_argument_types<'a, 'db>(
     })
 }
 
-/// The inputs to parameter specialization when the expected return type supplies no bindings.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, salsa::Supertype)]
 enum ParameterContextKey<'db> {
     Uninferred(GenericContext<'db>),
@@ -5732,13 +5338,6 @@ impl<'db> ParameterContextKey<'db> {
     }
 }
 
-/// Given the type arguments inferred from a call's arguments and expected return type, returns
-/// the specialization of `generic_context` to apply to parameter annotations on the next pass.
-///
-/// Ordinary inference uses the result of solving against the full parameter types. For a union
-/// such as `T | list[T]`, we also solve the call with matching arguments restricted to `list[T]`
-/// and use that result to specialize just that arm. Both paths use the same rules for promoting
-/// inferred types within their bounds and marking unsolved variables that have no default.
 fn inferred_parameter_specialization<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -5800,8 +5399,6 @@ fn inferred_parameter_specialization<'db>(
     }
 }
 
-/// Combines the expected return type and the type arguments inferred so far
-/// into the context for the next argument-inference pass.
 fn parameter_context_specialization<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -5855,41 +5452,25 @@ fn parameter_context_specialization<'db>(
     }
 }
 
-/// Completed inference and its diagnostics, passed together to argument validation.
-/// The suppression flags correspond to the retained errors, including after a retry.
 struct InferredCall<'db> {
-    /// Type variables from the signature that this call is allowed to solve.
     inferable_typevars: TypeVarSet<'db>,
-    /// Inferred type arguments, or `None` when the signature is not generic.
     inference: Option<TypeVarInference<'db>>,
     return_ty: Type<'db>,
-    /// Whether inference has checked argument assignability for the selected return type.
     arguments_validated: bool,
-    /// Inference errors retained after any retry without the expected return type.
     errors: Vec<BindingError<'db>>,
-    /// Flags indexed by call argument, including synthetic receivers, to suppress duplicate errors.
     constraint_set_errors: Vec<bool>,
 }
 
-/// Fixed inputs used to infer a call before its arguments are validated.
-/// No validation result can be written through this object.
 struct CallInference<'a, 'db> {
     db: &'db dyn Db,
     env: &'a ProgramEnvironment<'db>,
-    /// Signature used for argument matching, before this call's specialization.
     signature: &'a Signature<'db>,
-    /// Argument types for each available type context, including synthetic receivers.
     arguments: &'a CallArguments<'a, 'db>,
-    /// Parameter matches indexed by `arguments`; unpacked arguments can match multiple parameters.
     argument_matches: &'a [MatchedArgument<'db>],
-    /// Expected result type used to prefer solutions compatible with the argument evidence.
     call_expression_tcx: TypeContext<'db>,
-    /// Return type before applying this call's inferred type arguments.
     return_ty: Type<'db>,
-    /// Whether a partial may leave variadic arguments for a later call.
     is_partial_application: bool,
     is_constructor: bool,
-    /// Type variables from the signature that this call is allowed to solve.
     inferable_typevars: TypeVarSet<'db>,
 }
 
@@ -5918,10 +5499,6 @@ impl<'a, 'db> CallInference<'a, 'db> {
         }
     }
 
-    /// Yields the effective formal and actual types for each matched argument-parameter pair.
-    ///
-    /// Gradual variadic parameters do not contribute constraints. For unpacked tuple parameters,
-    /// the matched parameter can provide a more specific formal type for the corresponding element.
     fn argument_relations(&self) -> impl Iterator<Item = ArgumentRelation<'db>> + 'a {
         let parameters: &'a Parameters<'db> = self.signature.parameters();
         let argument_matches: &'a [MatchedArgument<'db>] = self.argument_matches;
@@ -5959,17 +5536,6 @@ impl<'a, 'db> CallInference<'a, 'db> {
 }
 
 impl<'db> ArgumentTypeChecker<'_, 'db> {
-    /// Returns argument-index mappings for arguments matched to the `ParamSpec` component.
-    ///
-    /// `prefix_len` is the number of parameters before the `ParamSpec` components in a callable like
-    /// `Concatenate[Prefix, P]`. Any argument matched to a later parameter belongs to `P`. The
-    /// first item is the matched-argument index; the second is the source argument index, or `None`
-    /// for synthetic arguments such as bound `self` or `cls`.
-    ///
-    /// ```py
-    /// def wrapper[**P, R](func: Callable[P, R], /, *args: P.args, **kwargs: P.kwargs) -> R: ...
-    /// wrapper(f, 1, y="x")  # returns the indices for `1` and `y="x"`
-    /// ```
     fn paramspec_argument_indices(&self, prefix_len: usize) -> Vec<(usize, Option<usize>)> {
         enumerate_argument_types(self.arguments)
             .filter_map(|(argument_index, adjusted_argument_index, _, _)| {
@@ -5982,26 +5548,6 @@ impl<'db> ArgumentTypeChecker<'_, 'db> {
             .collect()
     }
 
-    /// Returns the source callable whose parameters supplied a `ParamSpec` specialization.
-    ///
-    /// Forwarded arguments are checked against the wrapped callable, not the wrapper's
-    /// `Callable[P, R]` parameter. Retaining that callable also lets diagnostics account for bound
-    /// receivers and leading parameters consumed by `Concatenate`.
-    ///
-    /// Return `None` when the callback has no source declaration, so diagnostics can fall back to
-    /// the forwarding function's actual variadic parameter instead of an unrelated parameter.
-    /// Callable objects and constructors use their existing bindings to preserve the active
-    /// constructor stage and any consumed receiver.
-    /// A `functools.partial` also requires accounting for arguments that were supplied before the
-    /// remaining signature was forwarded.
-    ///
-    /// ```python
-    /// from typing import Callable
-    ///
-    /// def wrapper[**P](fn: Callable[P, None], *args: P.args, **kwargs: P.kwargs): ...
-    /// def target(*, value: int) -> None: ...
-    /// wrapper(target, value="bad")  # The parameter source is `target`.
-    /// ```
     fn paramspec_parameter_source(
         &self,
         paramspec: BoundTypeVarInstance<'db>,
@@ -6123,9 +5669,6 @@ impl<'db> ArgumentTypeChecker<'_, 'db> {
 }
 
 impl<'db> CallInference<'_, 'db> {
-    /// Conservatively checks whether two inferred returns differ in an invariant component.
-    /// Matching tuple positions and generic arguments can vary independently of fixed mutable
-    /// components, as in `tuple[A, list[int]]` versus `tuple[B, list[int]]`.
     fn has_invariant_return_difference(
         &self,
         left: Type<'db>,
@@ -6231,11 +5774,6 @@ impl<'db> CallInference<'_, 'db> {
         })
     }
 
-    /// Chooses the return type of a call, potentially correlating multiple compatible specializations.
-    ///
-    /// This method also returns a flag indicating whether the call arguments were validated against
-    /// the relevant specializations. If it is `false`, the caller must validate the arguments
-    /// against the merged specialization and report any relevant diagnostics.
     fn select_return_type(&self, inference: TypeVarInference<'db>) -> (Type<'db>, bool) {
         let db = self.db;
         let env = self.env;
@@ -6365,7 +5903,6 @@ impl<'db> CallInference<'_, 'db> {
         }
     }
 
-    /// Intersects the specialized return types when they can hold simultaneously for the same call.
     fn intersect_specialized_returns(
         &self,
         specializations: &[Specialization<'db>],
@@ -6855,12 +6392,6 @@ impl<'db> CallInference<'_, 'db> {
         })
     }
 
-    /// Solve the collected constraints, consuming the builder before argument validation.
-    ///
-    /// `preferred_type_mappings` contains choices from the expected result type, such as `T = object`
-    /// for `list[T]` in a `list[object]` context, used only when compatible with the argument evidence.
-    /// `preferred_solutions_incomplete` marks inference as incomplete when it uses preferences whose
-    /// computation reached a work limit.
     fn solve_legacy(
         &self,
         constraints: &ConstraintSetBuilder<'db>,
@@ -6953,20 +6484,6 @@ impl<'db> CallInference<'_, 'db> {
         )
     }
 
-    /// Infers a variadic type variable tuple from every argument matched to `*args`.
-    ///
-    /// Comparing the complete argument tuple with the declared tuple preserves fixed elements,
-    /// nested type variable tuples, and the unbounded shape of splatted arguments.
-    /// If requested, checks the preferred type context as well. A `false` result tells the caller
-    /// to retry inference using only argument constraints.
-    ///
-    /// ```py
-    /// def collect[*Ts](*args: *Ts) -> tuple[*Ts]: ...
-    /// def nested[*Ts, *Us](*args: *tuple[tuple[*Us], *Ts]) -> tuple[tuple[*Us], tuple[*Ts]]: ...
-    ///
-    /// collect(1, "value")
-    /// nested((1, "value"), True, b"last")
-    /// ```
     fn infer_typevartuple_argument_constraints<'c>(
         &self,
         builder: &mut SpecializationBuilder<'db, 'c>,
@@ -7078,23 +6595,6 @@ impl<'db> CallInference<'_, 'db> {
         true
     }
 
-    /// Returns whether a type variable tuple can be inferred from its variadic arguments.
-    ///
-    /// The old solver stores one specialization per pack, so it can merge covariant occurrences
-    /// but cannot combine their lower bounds with the upper bounds from a callable parameter.
-    ///
-    /// ```py
-    /// from collections.abc import Callable
-    ///
-    /// def repeat[*Ts](expected: tuple[*Ts], *args: *Ts) -> tuple[*Ts]: ...
-    /// def invoke[*Ts](callback: Callable[[*Ts], None], *args: *Ts) -> None: ...
-    /// def accepts_str(value: str) -> None: ...
-    ///
-    /// repeat((1, "value"), 1, 2)  # safe to infer `Ts = (int, str | int)`
-    /// invoke(accepts_str, 1)  # do not widen the callback's `str` parameter
-    /// ```
-    ///
-    /// TODO: Remove this guard when the new constraint solver can represent and solve both bounds.
     fn can_infer_typevartuple_arguments(
         &self,
         parameter_index: usize,
@@ -7114,21 +6614,21 @@ impl<'db> CallInference<'_, 'db> {
         })
     }
 
-    /// Collects arguments matched to a starred parameter into their complete tuple shape.
-    ///
-    /// Direct arguments and splatted values are collected in call order. Values already consumed
-    /// by earlier parameters are removed from splats, and open tuples are resized to expose any
-    /// required fixed prefix or suffix. The returned indices cover all contributing source
-    /// arguments and are used for diagnostics.
-    ///
-    /// ```py
-    /// def tail[*Ts](head: int, *args: *Ts) -> tuple[*Ts]: ...
-    /// def prefixed[*Ts](*args: *tuple[int, *Ts]) -> tuple[*Ts]: ...
-    ///
-    /// def example(values: tuple[int, str, bytes], numbers: list[int]) -> None:
-    ///     tail(*values)  # collected `*args`: tuple[str, bytes]
-    ///     prefixed(*numbers)  # collected `*args`: tuple[int, *tuple[int, ...]]
-    /// ```
+    #[doc = " Collects arguments matched to a starred parameter into their complete tuple shape."]
+    #[doc = ""]
+    #[doc = " Direct arguments and splatted values are collected in call order. Values already consumed"]
+    #[doc = " by earlier parameters are removed from splats, and open tuples are resized to expose any"]
+    #[doc = " required fixed prefix or suffix. The returned indices cover all contributing source"]
+    #[doc = " arguments and are used for diagnostics."]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " def tail[*Ts](head: int, *args: *Ts) -> tuple[*Ts]: ..."]
+    #[doc = " def prefixed[*Ts](*args: *tuple[int, *Ts]) -> tuple[*Ts]: ..."]
+    #[doc = ""]
+    #[doc = " def example(values: tuple[int, str, bytes], numbers: list[int]) -> None:"]
+    #[doc = "     tail(*values)  # collected `*args`: tuple[str, bytes]"]
+    #[doc = "     prefixed(*numbers)  # collected `*args`: tuple[int, *tuple[int, ...]]"]
+    #[doc = " ```"]
     fn collect_typevartuple_arguments(
         &self,
         parameter_index: usize,
@@ -7552,22 +7052,6 @@ impl<'a, 'db> ArgumentTypeChecker<'a, 'db> {
         }
     }
 
-    /// Invoke a sub-call for the given `ParamSpec` type variable, using the forwarded arguments.
-    ///
-    /// The forwarded arguments are those matched to the `ParamSpec` components if provided,
-    /// otherwise no arguments are passed. No forwarded arguments can still require a sub-call:
-    ///
-    /// ```py
-    /// from typing import Callable
-    ///
-    /// def foo[**P](f: Callable[P, None], *args: P.args, **kwargs: P.kwargs) -> None: ...
-    /// def f(x: int) -> None: ...
-    ///
-    /// foo(f)  # P specializes to `(x: int)`, so `f` is checked with no arguments.
-    /// ```
-    ///
-    /// This method returns `false` if the specialization does not contain a mapping for the given
-    /// `paramspec` or contains a value other than captured parameter lists.
     fn evaluate_paramspec_sub_call(
         &mut self,
         constraints: &ConstraintSetBuilder<'db>,
@@ -7819,49 +7303,30 @@ impl<'a, 'db> ArgumentTypeChecker<'a, 'db> {
     }
 }
 
-/// Information about which parameter(s) an argument was matched against. This is tracked
-/// separately for each overload.
 #[derive(Clone, Debug, Default, get_size2::GetSize, salsa::SalsaValue)]
 pub struct MatchedArgument<'db> {
-    /// The parameters that an argument was matched against. A splatted argument might be matched
-    /// against multiple parameters.
     pub parameters: SmallVec<[MatchedParameter<'db>; 1]>,
 
-    /// Whether there were errors matching this argument. For a splatted argument, _all_ splatted
-    /// elements must have been successfully matched. (That means that this can be `false` while
-    /// the `parameters` field is non-empty.)
     pub matched: bool,
 }
 
-/// One parameter matched to an argument.
 #[derive(Clone, Copy, Debug, get_size2::GetSize, salsa::SalsaValue)]
 pub struct MatchedParameter<'db> {
-    /// The index of the matched parameter.
     pub index: usize,
 
-    /// The type contributed by an unpacked positional or keyword argument.
-    ///
-    /// This is `None` for non-splatted arguments because their type is not known when argument
-    /// matching runs.
     argument_type: Option<Type<'db>>,
 
-    /// The expected type for this match when it differs from the parameter annotation, such as
-    /// an unpacked tuple element or a union member selected during argument inference.
     expected_type: Option<Type<'db>>,
 
-    /// Why this parameter match exists.
     provenance: InvalidArgumentTypeProvenance<'db>,
 }
 
 impl<'db> MatchedArgument<'db> {
-    /// Returns an iterator over the matched parameters.
     fn iter(&self) -> impl Iterator<Item = MatchedParameter<'db>> + '_ {
         self.parameters.iter().copied()
     }
 }
 
-/// The members in which a bare type variable from the same union occurs inside another type.
-/// For example, in `T | list[T] | None` only `list[T]` has this property.
 fn nested_union_members<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -7886,14 +7351,12 @@ fn nested_union_members<'db>(
     (!nested.is_never()).then_some((union, nested))
 }
 
-/// Specializations shared by all arguments of one overload during an inference pass.
 #[derive(Default)]
 pub(crate) struct ArgumentContextCache<'db> {
     ordinary: OnceCell<Cow<'db, ArgumentContextSpecialization<'db>>>,
     nested: OnceCell<Option<Specialization<'db>>>,
 }
 
-/// The call specialization inferred during fixpoint generic call inference.
 #[derive(Clone, Debug, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 struct ArgumentContextSpecialization<'db> {
     specialization: Specialization<'db>,
@@ -7915,29 +7378,20 @@ impl<'db> ArgumentContextSpecialization<'db> {
     }
 }
 
-/// The type context to use when inferring a call-site argument, for a given binding.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ArgumentTypeContext<'db> {
     Standard {
-        /// The raw parameter type from the overload signature.
         raw_parameter_type: Type<'db>,
-        /// The expected parameter type, possibly specialized from the call expression's context.
         context: TypeContext<'db>,
     },
 
     ParamSpec {
-        /// The `P.args` or `P.kwargs` parameter that this argument is bound to.
         paramspec_parameter_type: Type<'db>,
-        /// The declared type of this argument on the callable stored in the `ParamSpec`.
         declared_type: Type<'db>,
     },
 }
 
 impl<'db> ArgumentTypeContext<'db> {
-    /// Creates a context for ordinary parameter annotations.
-    ///
-    /// `raw_parameter_type` is the lookup key used by later type checking. `context` is the
-    /// possibly-specialized context used to infer the argument expression.
     fn standard(raw_parameter_type: Type<'db>, context: TypeContext<'db>) -> Self {
         Self::Standard {
             raw_parameter_type,
@@ -7945,11 +7399,6 @@ impl<'db> ArgumentTypeContext<'db> {
         }
     }
 
-    /// Creates a context for an argument forwarded through a `ParamSpec` component.
-    ///
-    /// `paramspec_parameter_type` is the original `P.args` or `P.kwargs` lookup key on the wrapper
-    /// call. `declared_type` is the concrete parameter type on the callable stored in the
-    /// `ParamSpec`.
     fn paramspec(paramspec_parameter_type: Type<'db>, declared_type: Type<'db>) -> Self {
         Self::ParamSpec {
             paramspec_parameter_type,
@@ -7957,7 +7406,6 @@ impl<'db> ArgumentTypeContext<'db> {
         }
     }
 
-    /// Returns the type context used for inferring the argument expression.
     pub(crate) fn type_context(self) -> TypeContext<'db> {
         match self {
             Self::Standard { context, .. } => context,
@@ -7965,12 +7413,6 @@ impl<'db> ArgumentTypeContext<'db> {
         }
     }
 
-    /// Returns the key used to deduplicate speculative inference attempts.
-    ///
-    /// Standard parameters are cached by their raw parameter type, since later type checking asks
-    /// for that type. `ParamSpec` arguments are cached by the concrete forwarded parameter type,
-    /// but still inserted through their full context so the original `P.args` or `P.kwargs` lookup
-    /// key is populated too.
     pub(crate) fn inference_cache_key(self) -> TypeContext<'db> {
         match self {
             Self::Standard {
@@ -7981,11 +7423,6 @@ impl<'db> ArgumentTypeContext<'db> {
         }
     }
 
-    /// Stores an inferred argument type under every declared-type key that can later request it.
-    ///
-    /// For a forwarded `ParamSpec` argument, the expression is inferred against the specialized
-    /// wrapped parameter but may still be looked up through the original `P.args` or `P.kwargs`
-    /// annotation during the outer wrapper call check.
     pub(crate) fn insert_inferred_type_into(
         self,
         arguments_types: &mut CallArguments<'_, 'db>,
@@ -8015,7 +7452,6 @@ impl<'db> ArgumentTypeContext<'db> {
     }
 }
 
-/// Indicates that a parameter of the given name was not found.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct UnknownParameterNameError;
 
@@ -8031,7 +7467,6 @@ struct ParamSpecArgumentContext<'a, 'call, 'db> {
     call_expression_tcx: TypeContext<'db>,
 }
 
-/// Returns the number of occurrences of inferable type variables in the provided type.
 pub(crate) fn inferable_typevar_occurrences<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -8104,65 +7539,38 @@ pub(crate) fn inferable_typevar_occurrences<'db>(
     visitor.count.get()
 }
 
-/// Binding information for one of the overloads of a callable.
 #[derive(Debug, Clone, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) struct Binding<'db> {
     pub(crate) signature: Signature<'db>,
 
-    /// The overload's position in the underlying function definition list.
-    ///
-    /// For example, if a function defines overloads at indexes `0`, `1`, and `2`, and we later
-    /// filter a bound method down to only the last two overloads, those bindings still store `1`
-    /// and `2` here so diagnostics can point at the source declarations.
     source_overload_index: usize,
 
-    /// The number of leading source parameters consumed while constructing this binding.
-    ///
-    /// Parameter matching uses indexes into the rewritten signature, while diagnostic spans use
-    /// this offset to recover indexes into the original function definition.
     source_parameter_index_offset: usize,
 
-    /// The type that is (hopefully) callable.
     callable_type: Type<'db>,
 
-    /// The type we'll use for error messages referring to details of the called signature. For
-    /// calls to functions this will be the same as `callable_type`; for other callable instances
-    /// it may be a `__call__` method.
     signature_type: Type<'db>,
 
-    /// Return type of the call.
     pub(crate) return_ty: Type<'db>,
 
-    /// Constructor metadata used to normalize the declared return type before type checking.
     constructor_context: Option<ConstructorContext<'db>>,
 
-    /// The inferable typevars in this signature.
     inferable_typevars: TypeVarSet<'db>,
 
-    /// The type-variable inference result for this binding, if the callable is generic.
     inference: Option<TypeVarInference<'db>>,
 
-    /// Whether these arguments construct a partial instead of completing a call.
     is_partial_application: bool,
 
-    /// Information about which parameter(s) each argument was matched with, in argument source
-    /// order.
     argument_matches: Box<[MatchedArgument<'db>]>,
 
-    /// Whether an argument that supplies an indeterminate number of positional or keyword
-    /// arguments is mapped to a variadic parameter (`*args` or `**kwargs`).
     variadic_argument_matched_to_variadic_parameter: bool,
 
-    /// Bound types for parameters, in parameter source order, or `None` if no argument was matched
-    /// to that parameter.
     parameter_tys: Box<[Option<Type<'db>>]>,
 
-    /// Call binding errors, if any.
     errors: Vec<BindingError<'db>>,
 }
 
 impl<'db> Binding<'db> {
-    /// Checks the getter invoked by `property.__get__`, retaining its error and recovery type.
     fn check_property_getter(
         &mut self,
         db: &'db dyn Db,
@@ -8235,10 +7643,6 @@ impl<'db> Binding<'db> {
         }
     }
 
-    /// Returns the matched-argument entry for a source call argument.
-    ///
-    /// [`CallableBinding`] prepends a synthetic bound receiver before matching bound methods, while
-    /// inference still iterates over source call arguments. This method centralizes that offset.
     fn matched_argument_for_call_argument(
         &self,
         binding: &CallableBinding<'db>,
@@ -8248,16 +7652,6 @@ impl<'db> Binding<'db> {
             .get(argument_index + usize::from(binding.bound_type.is_some()))
     }
 
-    /// Returns source argument indices matched to the `ParamSpec` component.
-    ///
-    /// The returned indices are relative to the original call site, excluding any synthetic bound
-    /// receiver. For example, this can select all arguments forwarded through `P.args` and
-    /// `P.kwargs` after the wrapper's prefix parameters.
-    ///
-    /// ```py
-    /// def wrapper[**P, R](func: Callable[P, R], /, *args: P.args, **kwargs: P.kwargs) -> R: ...
-    /// wrapper(f, 1, y="x")  # can select `1` and `y="x"` without including `func`
-    /// ```
     fn paramspec_call_argument_indices(
         &self,
         binding: &CallableBinding<'db>,
@@ -8282,17 +7676,6 @@ impl<'db> Binding<'db> {
             .collect()
     }
 
-    /// Returns the specialized wrapped-call parameter type for a forwarded argument.
-    ///
-    /// The forwarded outer arguments are first projected into a sub-call against the callable stored
-    /// in `P`. The parameter matched by `argument_index` in that sub-call becomes the context for
-    /// bidirectional inference.
-    ///
-    /// ```py
-    /// def put_object(*, TagSet: list[Tag]) -> None: ...
-    /// def wrapper[**P, R](func: Callable[P, R], /, **kwargs: P.kwargs) -> R: ...
-    /// wrapper(put_object, TagSet=[{"Key": "k", "Value": "v"}])  # context is `list[Tag]`
-    /// ```
     fn paramspec_argument_context(
         &self,
         context: &ParamSpecArgumentContext<'_, '_, 'db>,
@@ -8370,10 +7753,6 @@ impl<'db> Binding<'db> {
         (!contexts.is_empty()).then(|| UnionType::from_elements(db, env, contexts))
     }
 
-    /// Returns the expected tuple element for an argument matched to a `TypeVarTuple`.
-    ///
-    /// For `result: tuple[Payload, list[int]] = collect({"value": 1}, [])`, the arguments
-    /// receive `Payload` and `list[int]` as context without overriding their inferred types.
     fn typevartuple_argument_context(
         &self,
         db: &'db dyn Db,
@@ -8453,19 +7832,6 @@ impl<'db> Binding<'db> {
             .ok()
     }
 
-    /// Returns the type context to use for bidirectional inference of a source call argument.
-    ///
-    /// Request the shared argument specialization only when this parameter needs it. Unmatched
-    /// arguments and parameters that use their type variable's upper bound do not need one.
-    ///
-    /// This method also handles `ParamSpec` forwarding, where a wrapper argument receives context
-    /// from the wrapped callable's parameter.
-    ///
-    /// ```py
-    /// def put_tags(tags: list[Tag], /) -> None: ...
-    /// def wrapper[**P, R](func: Callable[P, R], /, *args: P.args) -> R: ...
-    /// wrapper(put_tags, [{"Key": "k", "Value": "v"}])  # forwarded list gets `list[Tag]`
-    /// ```
     #[expect(clippy::too_many_arguments)]
     pub(crate) fn argument_type_context(
         &self,
@@ -8615,16 +7981,6 @@ impl<'db> Binding<'db> {
         ))
     }
 
-    /// For `x: T | list[T]`, a `list[int]` argument can match `T` with `T = list[int]` or
-    /// `list[T]` with `T = int`. Using both bindings to specialize `list[T]` gives the next
-    /// inference pass a hint of `list[int | list[int]]`. Repeating this can add more list layers.
-    ///
-    /// To compute the hint for the `list[T]` arm, solve the call again as if `x` were declared
-    /// `list[T]`. The argument now contributes `int` as the element type. Apply the same
-    /// restriction to other arguments that can match a nested union member. The remaining
-    /// arguments and the expected return type still constrain `T`. The bare `T` arm uses the
-    /// ordinary specialization. Nested members share a specialization, so in a union like
-    /// `T | list[T] | list[list[T]]` the two nested members can still add list layers.
     fn nested_union_specialization(
         &self,
         db: &'db dyn Db,
@@ -8696,12 +8052,6 @@ impl<'db> Binding<'db> {
         )
     }
 
-    /// Returns the specialization that should be applied to the parameters of this overload for
-    /// type context.
-    ///
-    /// Parameter types are specialized based on the constraints from the declared type of the
-    /// call expression, as well as the argument types inferred from the previous round of
-    /// fixpoint iteration.
     #[expect(
         clippy::unnecessary_wraps,
         reason = "Salsa supplies None while the inferred parameter context is resolving a cycle"
@@ -8715,8 +8065,6 @@ impl<'db> Binding<'db> {
         constraints: &ConstraintSetBuilder<'db>,
         call_expression_tcx: TypeContext<'db>,
     ) -> Cow<'db, ArgumentContextSpecialization<'db>> {
-        /// With no evidence from the expected return type, every call in this program
-        /// with the same generic context and inferred arguments has the same parameter context.
         #[salsa::tracked(
             returns(as_ref),
             cycle_initial = |_, _, _| None,
@@ -8807,13 +8155,11 @@ impl<'db> Binding<'db> {
         ))
     }
 
-    /// Records the overload's source definition index for later diagnostics.
     fn with_source_overload_index(mut self, source_overload_index: usize) -> Self {
         self.source_overload_index = source_overload_index;
         self
     }
 
-    /// Returns the overload's source position in the defining function's overload list.
     fn source_overload_index(&self) -> usize {
         self.source_overload_index
     }
@@ -8883,8 +8229,6 @@ impl<'db> Binding<'db> {
         self.argument_matches = matcher.finish(db, env);
     }
 
-    /// A disjoint literal argument rules out an overload regardless of how its type variables
-    /// are specialized. For example, a `TypedDict` lookup can skip overloads for other literal keys.
     fn has_disjoint_literal_argument(
         &self,
         db: &'db dyn Db,
@@ -9024,13 +8368,10 @@ impl<'db> Binding<'db> {
         self.return_ty
     }
 
-    /// Returns the bound types for each parameter, in parameter source order, or `None` if no
-    /// argument was matched to that parameter.
     pub(crate) fn parameter_types(&self) -> &[Option<Type<'db>>] {
         &self.parameter_tys
     }
 
-    /// Returns the reduced callable type exposed by this `functools.partial(...)` overload.
     fn functools_partial_return_type<'a>(
         &mut self,
         db: &'db dyn Db,
@@ -9071,7 +8412,6 @@ impl<'db> Binding<'db> {
         })
     }
 
-    /// Downstream constructor validation is deferred until after partial signatures are merged.
     fn clear_deferred_constructor_errors_for_partial_application(&mut self) {
         self.is_partial_application = true;
         self.errors.retain(|error| {
@@ -9087,7 +8427,6 @@ impl<'db> Binding<'db> {
         });
     }
 
-    /// Collects the parameter-level effects of a `functools.partial(...)` application.
     fn partial_application(&self, arguments: &CallArguments<'_, 'db>) -> PartialApplication<'db> {
         let parameters = self.signature.parameters().as_slice();
         let mut partial_application = PartialApplication::new(parameters.len());
@@ -9138,7 +8477,6 @@ impl<'db> Binding<'db> {
         partial_application
     }
 
-    /// Synthesizes this overload's reduced partial signature.
     fn partially_applied_signature(
         &self,
         db: &'db dyn Db,
@@ -9164,10 +8502,6 @@ impl<'db> Binding<'db> {
         binding.signature.partially_apply(db, &partial_application)
     }
 
-    /// Returns the bound type for the specified parameter, or `None` if no argument was matched to
-    /// that parameter.
-    ///
-    /// Returns an error if the parameter name is not found.
     fn parameter_type_by_name(
         &self,
         db: &'db dyn Db,
@@ -9215,7 +8549,6 @@ impl<'db> Binding<'db> {
             })
     }
 
-    /// Mark this overload binding as an unmatched overload.
     fn mark_as_unmatched_overload(&mut self) {
         self.errors.push(BindingError::UnmatchedOverload);
     }
@@ -9284,8 +8617,6 @@ impl<'db> Binding<'db> {
         self.errors = errors;
     }
 
-    /// Returns a vector where each index corresponds to an argument position,
-    /// and the value is the parameter index that argument maps to (if any).
     pub(crate) fn argument_matches(&self) -> &[MatchedArgument<'db>] {
         &self.argument_matches
     }
@@ -9295,8 +8626,6 @@ impl<'db> Binding<'db> {
             .map(|inference| inference.merged_specialization(db))
     }
 
-    /// Returns the merged specialization for this call while retaining missing bindings as
-    /// unspecialized.
     pub(crate) fn partial_specialization(
         &self,
         db: &'db dyn Db,
@@ -9317,7 +8646,6 @@ impl<'db> Binding<'db> {
         &self.errors
     }
 
-    /// Resets the state of this binding to its initial state.
     fn reset(&mut self, db: &'db dyn Db) {
         self.return_ty = self.initial_return_type(db);
         self.inferable_typevars = TypeVarSet::None;
@@ -9342,19 +8670,10 @@ struct BindingSnapshot<'db> {
 struct CallableBindingSnapshot<'db> {
     overload_result: Option<OverloadCallResult<'db>>,
 
-    /// Represents the snapshot of the matched overload bindings.
-    ///
-    /// Usually this contains only the overloads that survived the initial arity check, to avoid
-    /// duplicating errors when merging snapshots after a successful evaluation of all expanded
-    /// argument lists. For provisional arity retries on expandable `*args`, however, it can also
-    /// include overloads that were filtered out in step 1 so those overloads can be reconsidered
-    /// against concrete expanded argument lists.
     matching_overloads: Vec<(usize, BindingSnapshot<'db>)>,
 }
 
 impl CallableBindingSnapshot<'_> {
-    /// Merge another expanded argument list's bindings into this snapshot. Both snapshots must
-    /// originate from the same snapshotter, so their overload indexes have the same order.
     fn update(&mut self, other: &Self) {
         for ((index, snapshot), (other_index, binding)) in self
             .matching_overloads
@@ -9378,22 +8697,14 @@ impl CallableBindingSnapshot<'_> {
     }
 }
 
-/// A helper to take snapshots of the matched overload bindings for the current state of the
-/// bindings.
 struct CallableBindingSnapshotter(Vec<usize>);
 
 impl CallableBindingSnapshotter {
-    /// Creates a new snapshotter for the given indexes of the matched overloads.
     fn new(indexes: Vec<usize>) -> Self {
         debug_assert!(indexes.len() > 1);
         CallableBindingSnapshotter(indexes)
     }
 
-    /// Takes a snapshot of the current state of the matched overload bindings.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the indexes of the matched overloads are not valid for the given binding.
     fn take<'db>(&self, binding: &CallableBinding<'db>) -> CallableBindingSnapshot<'db> {
         CallableBindingSnapshot {
             overload_result: binding.overload_call_result.clone(),
@@ -9405,7 +8716,6 @@ impl CallableBindingSnapshotter {
         }
     }
 
-    /// Restores the state of the matched overload bindings from the given snapshot.
     fn restore<'db>(
         &self,
         binding: &mut CallableBinding<'db>,
@@ -9419,7 +8729,6 @@ impl CallableBindingSnapshotter {
     }
 }
 
-/// Describes a callable for the purposes of diagnostics.
 #[derive(Debug, Clone, PartialEq, Eq, get_size2::GetSize)]
 pub(crate) struct CallableDescription<'a> {
     name: Cow<'a, str>,
@@ -9428,8 +8737,6 @@ pub(crate) struct CallableDescription<'a> {
 
 #[salsa::tracked]
 impl<'db> CallableDescription<'db> {
-    /// Describe a function definition without inferring its signature, qualifying methods by
-    /// their defining class. Cache the syntax lookup to avoid direct AST dependencies in callers.
     #[salsa::tracked(returns(ref), heap_size=ruff_memory_usage::heap_size)]
     pub(crate) fn from_overload(
         db: &'db dyn Db,
@@ -9596,20 +8903,14 @@ impl std::fmt::Display for CallableDescription<'_> {
     }
 }
 
-/// Information needed to emit a diagnostic regarding a parameter.
 #[derive(Clone, Debug, PartialEq, Eq, get_size2::GetSize)]
 pub(crate) struct ParameterContext {
     name: Option<ParameterDisplayName<Name>>,
 
-    /// Position in the current, possibly specialized or expanded signature.
     signature_parameter_index: usize,
 
-    /// Position of the original source declaration, before any parameter expansion.
     source_parameter_index: Option<usize>,
 
-    /// Was the argument for this parameter passed positionally, and matched to a non-variadic
-    /// positional parameter? (If so, we will provide the index in the diagnostic, not just the
-    /// name.)
     positional: bool,
 }
 
@@ -9657,7 +8958,6 @@ impl std::fmt::Display for ParameterContexts {
     }
 }
 
-/// The function and source offsets used to locate a forwarded `ParamSpec` parameter.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) struct ForwardedParameterSource<'db> {
     function: FunctionType<'db>,
@@ -9667,19 +8967,6 @@ pub(crate) struct ForwardedParameterSource<'db> {
 }
 
 impl<'db> ForwardedParameterSource<'db> {
-    /// Locates the source parameter that accepted a forwarded argument.
-    ///
-    /// An unpacked variadic annotation can expand one source declaration into several callable
-    /// parameters. Map each expanded parameter back to its shared `*args` or `**kwargs`
-    /// declaration instead of interpreting its position as a source parameter index. Looking up
-    /// the original position through the cached signature also avoids making the caller depend on
-    /// the callback's entire AST.
-    ///
-    /// ```python
-    /// from typing import Unpack
-    ///
-    /// def callback(*args: Unpack[tuple[int, str]]) -> None: ...
-    /// ```
     fn source_parameter_index(
         self,
         db: &'db dyn Db,
@@ -9700,7 +8987,6 @@ impl<'db> ForwardedParameterSource<'db> {
             .then_some(parameter_index)
     }
 
-    /// Locates the matched source overload after restoring omitted receiver and prefix parameters.
     fn parameter_span(self, db: &'db dyn Db, parameter: &ParameterContext) -> (Span, Span) {
         let parameter_index = self
             .source_parameter_index(db, parameter)
@@ -9722,85 +9008,59 @@ pub(crate) enum InvalidArgumentTypeProvenance<'db> {
     UnpackedKeyword(StringLiteralType<'db>),
 }
 
-/// A statically known combination of arguments that makes a stdlib `dataclass` decorator invalid.
-///
-/// Each variant represents a combination that causes the returned decorator to raise when applied
-/// to a class.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, get_size2::GetSize)]
 pub(crate) enum InvalidDataclassArgument {
-    /// `order=True` combined with `eq=False`.
     OrderRequiresEq,
-    /// `weakref_slot=True` combined with `slots=False`.
     WeakrefSlotRequiresSlots,
 }
 
-/// Argument and parameter context for a specialization error.
-///
-/// This preserves the expected type, the provided type when available, and the parameter
-/// definition so diagnostics can explain the failed inference in terms of the original call.
 #[derive(Clone, Debug, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) struct SpecializationErrorContext<'db> {
     parameter_definition: Option<Definition<'db>>,
     provenance: InvalidArgumentTypeProvenance<'db>,
     expected_ty: Type<'db>,
-    /// Absent when inference combines multiple arguments into a variadic tuple.
     provided_ty: Option<Type<'db>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) enum BindingError<'db> {
-    /// The type of an argument is not assignable to the annotated type of its corresponding
-    /// parameter.
     InvalidArgumentType {
         parameter: ParameterContext,
         argument_index: Option<usize>,
-        /// Last argument when this error describes all arguments matched to a variadic parameter.
         last_argument_index: Option<usize>,
         expected_ty: Type<'db>,
         provided_ty: Type<'db>,
         provenance: InvalidArgumentTypeProvenance<'db>,
-        /// The callable that actually declared the parameter, when reached through a `ParamSpec`.
         parameter_source: Option<ForwardedParameterSource<'db>>,
     },
-    /// The type of the keyword-variadic argument's key is not `str`.
     InvalidKeyType {
         argument_index: Option<usize>,
         provided_ty: Type<'db>,
     },
-    /// One or more required parameters (that is, with no default) is not supplied by any argument.
     MissingArguments {
         parameters: ParameterContexts,
-        /// If the missing arguments are for a `ParamSpec`, this contains the `ParamSpec` typevar.
-        /// This is used to provide more informative error messages explaining why `*args` and
-        /// `**kwargs` are required.
         paramspec: Option<BoundTypeVarInstance<'db>>,
     },
-    /// A call argument can't be matched to any parameter.
     UnknownArgument {
         argument_name: ast::name::Name,
         argument_index: Option<usize>,
     },
-    /// An unpacked keyword argument may contain names that don't match any parameter.
     UnknownKeywordVariadicArgument {
         argument_index: Option<usize>,
     },
-    /// A positional-only parameter is passed as keyword argument.
     PositionalOnlyParameterAsKwarg {
         argument_index: Option<usize>,
         parameter: ParameterContext,
     },
-    /// More positional arguments are provided in the call than can be handled by the signature.
     TooManyPositionalArguments {
         first_excess_argument_index: Option<usize>,
         expected_positional_count: usize,
         provided_positional_count: usize,
     },
-    /// Multiple arguments were provided for a single parameter.
     ParameterAlreadyAssigned {
         argument_index: Option<usize>,
         parameter: ParameterContext,
     },
-    /// An inferred specialization was invalid.
     SpecializationError {
         error: SpecializationError<'db>,
         argument_index: Option<usize>,
@@ -9811,19 +9071,10 @@ pub(crate) enum BindingError<'db> {
     PropertyHasNoDeleter(PropertyInstanceType<'db>),
     PropertyGetterCallError(PropertyAccessorCallError<'db>),
     PropertySetterCallError(PropertyAccessorCallError<'db>),
-    /// The call itself might be well constructed, but an error occurred while evaluating the call.
-    /// We use this variant to report errors in `property.__delete__`, which can occur when the
-    /// call to the underlying deleter fails.
     InternalCallError(&'static str),
-    /// This overload binding of the callable does not match the arguments.
     UnmatchedOverload,
-    /// The callable type is a top materialization (e.g., `Top[Callable[..., object]]`), which
-    /// represents the infinite union of all callables. While such types *are* callable (they pass
-    /// `callable()`), any specific call should fail because we don't know the actual signature.
     CalledTopCallable(Type<'db>),
-    /// The `@dataclass` decorator was applied to an invalid target.
     InvalidDataclassApplication(InvalidDataclassTarget),
-    /// The stdlib `dataclass` decorator factory was called with incompatible arguments.
     InvalidDataclassArgument(InvalidDataclassArgument),
 }
 
@@ -9853,14 +9104,6 @@ impl PartialEq for PropertyAccessorCallError<'_> {
 impl Eq for PropertyAccessorCallError<'_> {}
 
 impl BindingError<'_> {
-    /// Returns whether this error is relevant to `functools.partial(...)` construction.
-    ///
-    /// These errors are used both to filter incompatible wrapped overloads and to report
-    /// statically-detectable call-shape errors at construction time. (Runtime `functools.partial`
-    /// can defer some call-shape errors until invocation.)
-    ///
-    /// For example, `partial(f, 1)` should ignore `MissingArguments` for the parameters that stay
-    /// unbound, while `partial(f, "x")` should still report `InvalidArgumentType` immediately.
     fn is_relevant_for_partial_application(&self) -> bool {
         matches!(
             self,
@@ -9882,11 +9125,6 @@ impl BindingError<'_> {
         self
     }
 
-    /// Remaps any argument index in this error when a remapping table is available.
-    ///
-    /// This is used when propagating errors from a synthetic sub-call back to the original call.
-    /// Each sub-call argument index is looked up in `argument_indices`; `None` means the error
-    /// should be reported on the whole call expression.
     fn maybe_remap_argument_indices(mut self, argument_indices: Option<&[Option<usize>]>) -> Self {
         if let Some(argument_indices) = argument_indices {
             self.map_argument_indices(|argument_index| {
@@ -9898,16 +9136,6 @@ impl BindingError<'_> {
         self
     }
 
-    /// Rewrites every stored argument index with the provided mapping function.
-    ///
-    /// This supports both simple offsets and sparse sub-call remapping. For a forwarded `ParamSpec`
-    /// call, the sub-call only contains the arguments supplied to `P`. An error at sub-call
-    /// argument `0` might therefore refer to outer-call argument `1`:
-    ///
-    /// ```py
-    /// def wrapper[**P, R](func: Callable[P, R], /, *args: P.args) -> R: ...
-    /// wrapper(func, "bad")  # sub-call index 0 maps back to the outer `"bad"` argument
-    /// ```
     fn map_argument_indices(&mut self, mut map: impl FnMut(Option<usize>) -> Option<usize>) {
         let mut remap = |argument_index: &mut Option<usize>| {
             *argument_index = map(*argument_index);
@@ -9952,18 +9180,11 @@ impl BindingError<'_> {
         }
     }
 
-    /// Applies the given offset to the argument indices in this error, if any.
-    ///
-    /// This is mainly used to adjust error argument indices for errors that were generated in a
-    /// sub-call for a `ParamSpec`, where the argument indices are relative to the sub-call's
-    /// argument list rather than the original call's argument list. The `offset` should be the
-    /// number of arguments in the original call that were matched before the `ParamSpec` component.
     fn apply_argument_index_offset(&mut self, offset: usize) {
         self.map_argument_indices(|argument_index| argument_index.map(|index| index + offset));
     }
 }
 
-/// The target of an invalid `@dataclass` application.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, get_size2::GetSize)]
 pub(crate) enum InvalidDataclassTarget {
     NamedTuple,
@@ -9972,7 +9193,6 @@ pub(crate) enum InvalidDataclassTarget {
     Protocol,
 }
 
-/// Returns the invalid dataclass target for a class literal, if any.
 fn invalid_dataclass_target<'db>(
     db: &'db dyn Db,
     class_literal: &ClassLiteral<'db>,
@@ -9995,8 +9215,6 @@ fn invalid_dataclass_target<'db>(
 }
 
 impl<'db> BindingError<'db> {
-    /// Which stored keyword must the caller replace to make this overload applicable?
-    /// A positional argument or an incompatible call shape cannot be repaired by an override.
     fn partial_keyword_override<'a>(
         &self,
         db: &'db dyn Db,
@@ -10034,12 +9252,6 @@ impl<'db> BindingError<'db> {
         Some((name, expected))
     }
 
-    /// Returns `true` if this error indicates the overload didn't match the call arguments.
-    ///
-    /// Returns `false` for semantic errors where the overload matched the types but the
-    /// usage is invalid for other reasons (e.g., applying `@dataclass` to a `NamedTuple`).
-    /// These semantic errors should be reported directly rather than causing "no matching
-    /// overload" errors.
     fn affects_overload_resolution(&self) -> bool {
         match self {
             Self::InvalidDataclassApplication(_)
@@ -10764,21 +9976,12 @@ impl<'db> BindingError<'db> {
     }
 }
 
-/// Trait for adding context about compound types (unions/intersections) to diagnostics.
 trait CompoundDiagnostic {
-    /// Adds context about any relevant compound type function types to the given diagnostic.
     fn add_context(&self, db: &dyn Db, env: &ProgramEnvironment<'_>, diag: &mut Diagnostic);
 }
 
-/// Contains additional context for union specific diagnostics.
-///
-/// This is used when a function call is inconsistent with one or more variants
-/// of a union. This can be used to attach sub-diagnostics that clarify that
-/// the error is part of a union.
 struct UnionDiagnostic<'db> {
-    /// The type of the union.
     callable_type: Type<'db>,
-    /// The type associated with the specific union variant that failed.
     variant_type: Type<'db>,
 }
 
@@ -10804,15 +10007,8 @@ impl CompoundDiagnostic for UnionDiagnostic<'_> {
     }
 }
 
-/// Contains additional context for intersection specific diagnostics.
-///
-/// This is used when a function call is inconsistent with all elements
-/// of an intersection. This can be used to attach sub-diagnostics that clarify that
-/// the error is part of an intersection.
 struct IntersectionDiagnostic<'b, 'db> {
-    /// The type of the intersection.
     callable_type: Type<'db>,
-    /// The specific binding that failed.
     binding: &'b CallableBinding<'db>,
 }
 
@@ -10838,16 +10034,9 @@ impl CompoundDiagnostic for IntersectionDiagnostic<'_, '_> {
     }
 }
 
-/// Contains both union and intersection context for layered diagnostics.
-///
-/// Used when an intersection fails inside a union - we want to report both
-/// that this is a union variant AND that this is an intersection element.
 struct LayeredDiagnostic<'b, 'db> {
-    /// The type of the union.
     union_callable_type: Type<'db>,
-    /// The type of the intersection (for intersection context).
     intersection_callable_type: Type<'db>,
-    /// The specific binding that failed.
     binding: &'b CallableBinding<'db>,
 }
 
@@ -10882,31 +10071,20 @@ impl CompoundDiagnostic for LayeredDiagnostic<'_, '_> {
     }
 }
 
-/// Represents the matching overload of a function literal that was found via the overload call
-/// evaluation algorithm.
 struct MatchingOverloadLiteral<'db> {
-    /// The position of the matching overload in the list of overloads.
     index: usize,
-    /// The source overload positions that remained after any callable-specific filtering.
     candidate_indexes: SmallVec<[usize; 1]>,
-    /// The kind of function this overload is for.
     kind: FunctionKind,
-    /// The function literal that this overload belongs to.
-    ///
-    /// This is used to retrieve the overload at the given index.
     function: FunctionType<'db>,
 }
 
 impl<'db> MatchingOverloadLiteral<'db> {
-    /// Returns the [`OverloadLiteral`] representing this matching overload.
     fn get(&self, db: &'db dyn Db) -> Option<OverloadLiteral<'db>> {
         let (overloads, _) = self.function.overloads_and_implementation(db);
 
         overloads.get(self.index).copied()
     }
 
-    /// Iterates the overload literals that remain diagnostic candidates, paired with their
-    /// source overload-definition index.
     fn candidate_overloads(
         &self,
         db: &'db dyn Db,
@@ -10920,7 +10098,6 @@ impl<'db> MatchingOverloadLiteral<'db> {
         })
     }
 
-    /// Returns the number of overloads considered diagnostic candidates.
     fn candidate_count(&self) -> usize {
         self.candidate_indexes.len()
     }
@@ -10945,14 +10122,8 @@ impl fmt::Display for FunctionKind {
 
 const MAXIMUM_OVERLOADS: usize = 50;
 
-/// Maximum repetition count for struct format specifiers.
-/// Larger counts fall back to `tuple[Unknown, ...]`.
 const STRUCT_FORMAT_MAX_REPETITION: usize = 32;
 
-/// Parse a `struct` module format string and return the element types.
-///
-/// Returns `None` if the format contains unsupported specifiers or
-/// repetition counts exceed the limit, indicating a fallback to `tuple[Unknown, ...]`.
 fn parse_struct_format<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -11003,13 +10174,6 @@ fn parse_struct_format<'db>(
     Some(elements)
 }
 
-/// Return the range for a binding diagnostic that is not related to one specific
-/// argument.
-///
-/// For a normal function call, this is just the range of the entire call.
-/// If we're reporting diagnostics for bad arguments in a class definition,
-/// however,
-/// restrict the range to just the range of the class name + its arguments.
 fn all_arguments_range(node: AnyNodeRef) -> TextRange {
     node.as_stmt_class_def()
         .map(|class| {
@@ -11025,7 +10189,6 @@ fn all_arguments_range(node: AnyNodeRef) -> TextRange {
         .unwrap_or(node.range())
 }
 
-/// Validate class-info values, including typing special forms in nested tuples.
 struct ClassInfoValidator<'a, 'db> {
     env: &'a ProgramEnvironment<'db>,
     expected: Type<'db>,

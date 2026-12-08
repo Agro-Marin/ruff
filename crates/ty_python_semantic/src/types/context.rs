@@ -31,7 +31,6 @@ use ty_python_core::definition::Definition;
 use ty_python_core::scope::ScopeId;
 use ty_python_core::{ProgramFile, semantic_index};
 
-/// The lazily resolved program used by a semantic operation.
 #[derive(Clone)]
 pub struct ProgramEnvironment<'db> {
     environment: Cell<ProgramSource>,
@@ -39,7 +38,6 @@ pub struct ProgramEnvironment<'db> {
 }
 
 impl<'db> ProgramEnvironment<'db> {
-    /// Creates an environment that lazily obtains its program from `file`.
     pub fn from_file(file: ProgramFile<'db>) -> Self {
         Self {
             environment: Cell::new(ProgramSource::File(file.as_id())),
@@ -47,7 +45,6 @@ impl<'db> ProgramEnvironment<'db> {
         }
     }
 
-    /// Creates an environment that lazily obtains its program from `definition`.
     pub(crate) fn from_definition(definition: Definition<'db>) -> Self {
         Self {
             environment: Cell::new(ProgramSource::Definition(definition.as_id())),
@@ -55,7 +52,6 @@ impl<'db> ProgramEnvironment<'db> {
         }
     }
 
-    /// Creates an environment that lazily obtains its program from `scope`.
     pub(crate) fn from_scope(scope: ScopeId<'db>) -> Self {
         Self {
             environment: Cell::new(ProgramSource::Scope(scope.as_id())),
@@ -63,7 +59,6 @@ impl<'db> ProgramEnvironment<'db> {
         }
     }
 
-    /// Creates an environment with an already-established program.
     pub fn from_program(program: Program<'db>) -> Self {
         Self {
             environment: Cell::new(ProgramSource::Program(program.as_id())),
@@ -71,7 +66,6 @@ impl<'db> ProgramEnvironment<'db> {
         }
     }
 
-    /// Returns the program used by this operation.
     #[inline]
     pub fn program(&self, db: &'db dyn Db) -> Program<'db> {
         let program = match self.environment.get() {
@@ -95,13 +89,11 @@ impl<'db> ProgramEnvironment<'db> {
         program
     }
 
-    /// Returns the Python version used by this operation.
     #[inline]
     pub(crate) fn python_version(&self, db: &'db dyn Db) -> PythonVersion {
         self.program(db).python_version(db)
     }
 
-    /// Returns the resolver environment used by this operation.
     #[inline]
     pub(crate) fn resolver_environment(&self, db: &'db dyn Db) -> ResolverEnvironment<'db> {
         self.program(db).resolver_environment(db)
@@ -120,22 +112,9 @@ enum ProgramSource {
 enum DiagnosticMode {
     Normal,
     Suppressed,
-    /// Explain an invalid type expression without reporting errors in its defining file.
     TypeExpressionExplanation,
 }
 
-/// Context for inferring the types of a single file.
-///
-/// One context exists for at least for every inferred region but it's
-/// possible that inferring a sub-region, like an unpack assignment, creates
-/// a sub-context.
-///
-/// Tracks the reported diagnostics and semantic validity of the inferred region.
-///
-/// ## Consuming
-/// It's important that the context is explicitly consumed before dropping by calling
-/// [`InferContext::finish`] and the returned metadata must be stored
-/// on the current inference result.
 pub(crate) struct InferContext<'db, 'ast> {
     db: &'db dyn Db,
     program_environment: &'ast ProgramEnvironment<'db>,
@@ -147,7 +126,6 @@ pub(crate) struct InferContext<'db, 'ast> {
     has_invalid_type_form: Cell<bool>,
     has_failed_call: Cell<bool>,
     diagnostic_mode: DiagnosticMode,
-    /// This field tracks various flags that control how type inference should behave in the current context.
     pub(crate) inference_flags: InferenceFlags,
     bomb: DebugDropBomb,
 }
@@ -183,7 +161,6 @@ impl<'db, 'ast> InferContext<'db, 'ast> {
         }
     }
 
-    /// The file for which the types are inferred.
     pub(crate) fn file(&self) -> File {
         self.file
     }
@@ -201,12 +178,10 @@ impl<'db, 'ast> InferContext<'db, 'ast> {
         self.program_environment
     }
 
-    /// The module for which the types are inferred.
     pub(crate) fn module(&self) -> &'ast ParsedModuleRef {
         self.module
     }
 
-    /// Constructs an importer using the file's cached imports and source style.
     pub(crate) fn importer(&self) -> Importer<'_> {
         Importer::new(self.db, self.program_file, self.module)
     }
@@ -215,20 +190,10 @@ impl<'db, 'ast> InferContext<'db, 'ast> {
         self.scope
     }
 
-    /// Create a span with the range of the given expression
-    /// in the file being currently type checked.
-    ///
-    /// If you're creating a diagnostic with snippets in files
-    /// other than this one, you should create the span directly
-    /// and not use this convenience API.
     pub(crate) fn span<T: Ranged>(&self, ranged: T) -> Span {
         Span::from(self.file()).with_range(ranged.range())
     }
 
-    /// Create a secondary annotation attached to the range of the given value in
-    /// the file currently being type checked.
-    ///
-    /// The annotation returned has no message attached to it.
     pub(crate) fn secondary<T: Ranged>(&self, ranged: T) -> Annotation {
         Annotation::secondary(self.span(ranged))
     }
@@ -255,7 +220,6 @@ impl<'db, 'ast> InferContext<'db, 'ast> {
         }
     }
 
-    /// Whether diagnostics inferred separately for a referenced alias should be collected.
     pub(super) fn should_collect_diagnostics(&self) -> bool {
         self.diagnostic_mode == DiagnosticMode::Normal
             && self.db().should_check_file(self.file())
@@ -266,8 +230,6 @@ impl<'db, 'ast> InferContext<'db, 'ast> {
         !self.diagnostics.borrow().is_empty()
     }
 
-    /// Records a reachable failed call even when its diagnostic is suppressed. A recovery type
-    /// does not establish that speculative inference succeeded.
     pub(super) fn mark_failed_call(&self, call: impl Ranged) {
         if self.is_range_reachable(call.range()) {
             self.has_failed_call.set(true);
@@ -282,21 +244,15 @@ impl<'db, 'ast> InferContext<'db, 'ast> {
         self.has_failed_call.set(false);
     }
 
-    /// Records an invalid type form even when its diagnostic is suppressed or inferred separately.
     pub(super) fn mark_invalid_type_form(&self) {
         self.has_invalid_type_form.set(true);
     }
 
-    /// Prevents diagnostic construction for this inference context.
     pub(super) fn suppress_diagnostics(&mut self) {
         debug_assert_ne!(self.diagnostic_mode, DiagnosticMode::Suppressed);
         self.diagnostic_mode = DiagnosticMode::Suppressed;
     }
 
-    /// Collect type-expression errors for use as explanations at a reference site.
-    ///
-    /// These errors describe why a value cannot be used as a type, independently of whether
-    /// diagnostics are enabled or suppressed in the file defining that value.
     pub(super) fn collect_type_expression_diagnostics(&mut self) {
         debug_assert_eq!(self.diagnostic_mode, DiagnosticMode::Normal);
         self.diagnostic_mode = DiagnosticMode::TypeExpressionExplanation;
@@ -310,34 +266,6 @@ impl<'db, 'ast> InferContext<'db, 'ast> {
         LintDiagnosticGuardBuilder::severity_and_source(self, LintId::of(lint)).is_some()
     }
 
-    /// Optionally return a builder for a lint diagnostic guard.
-    ///
-    /// If the current context believes a diagnostic should be reported for
-    /// the given lint, then a builder is returned that enables building a
-    /// lint diagnostic guard. The guard can then be used, via its `DerefMut`
-    /// implementation, to directly mutate a `Diagnostic`.
-    ///
-    /// The severity of the diagnostic returned is automatically determined
-    /// by the given lint and configuration. The message given to
-    /// `LintDiagnosticGuardBuilder::to_diagnostic` is used to construct the
-    /// initial diagnostic and should be considered the "headline message" of
-    /// the diagnostic. (i.e., If nothing else about the diagnostic is seen,
-    /// aside from its identifier, the message is probably the thing you'd pick
-    /// to show.)
-    ///
-    /// The diagnostic constructed also includes a primary annotation with a
-    /// `Span` derived from the range given attached to the `File` in this
-    /// typing context. (That means the range given _must_ be valid for the
-    /// `File` currently being type checked.) This primary annotation does
-    /// not have a message attached to it, but callers can attach one via
-    /// `LintDiagnosticGuard::set_primary_annotation_message`.
-    ///
-    /// After using the builder to make a guard, once the guard is dropped, the
-    /// diagnostic is added to the context, unless there is something in the
-    /// diagnostic that excludes it. (Currently, no such conditions exist.)
-    ///
-    /// If callers need to create a non-lint diagnostic, you'll want to use the
-    /// lower level `InferContext::report_diagnostic` routine.
     pub(super) fn report_lint<'ctx, T: Ranged>(
         &'ctx self,
         lint: &'static LintMetadata,
@@ -350,20 +278,6 @@ impl<'db, 'ast> InferContext<'db, 'ast> {
         LintDiagnosticGuardBuilder::new(self, lint, ranged.range())
     }
 
-    /// Optionally return a builder for a diagnostic guard.
-    ///
-    /// This only returns a builder if the current context allows a diagnostic
-    /// with the given information to be added. In general, the requirements
-    /// here are quite a bit less than for `InferContext::report_lint`, since
-    /// this routine doesn't take rule selection into account (among other
-    /// things).
-    ///
-    /// After using the builder to make a guard, once the guard is dropped, the
-    /// diagnostic is added to the context, unless there is something in the
-    /// diagnostic that excludes it. (Currently, no such conditions exist.)
-    ///
-    /// Callers should generally prefer adding a lint diagnostic via
-    /// `InferContext::report_lint` whenever possible.
     pub(super) fn report_diagnostic<'ctx>(
         &'ctx self,
         id: DiagnosticId,
@@ -397,10 +311,6 @@ impl<'db, 'ast> InferContext<'db, 'ast> {
             })
     }
 
-    /// Check whether a diagnostic emitted at `range` is in reachable code.
-    ///
-    /// This checks both whether the scope itself is reachable and whether the
-    /// specific statement or expression containing this range is reachable.
     pub(super) fn is_range_reachable(&self, range: TextRange) -> bool {
         let db = self.db;
         let index = semantic_index(self.db(), self.program_file);
@@ -408,7 +318,6 @@ impl<'db, 'ast> InferContext<'db, 'ast> {
         is_range_reachable(db, index, scope_id, range)
     }
 
-    /// Are we currently inferring types in a stub file?
     pub(crate) fn in_stub(&self) -> bool {
         self.file.is_stub(self.db())
     }
@@ -424,7 +333,6 @@ impl<'db, 'ast> InferContext<'db, 'ast> {
         result
     }
 
-    /// Consume this context without compacting its diagnostics.
     #[must_use]
     pub(crate) fn finish_uncompacted(mut self) -> InferContextResult {
         self.bomb.defuse();
@@ -452,16 +360,10 @@ impl fmt::Debug for InferContext<'_, '_> {
     }
 }
 
-/// Diagnostics and semantic metadata that must survive inference-result caching and merging.
-///
-/// General inference results keep this in their optional extra storage. Invalid type forms
-/// must retain that storage even when diagnostic reporting is disabled or suppressed.
 #[derive(Debug, Default, Eq, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) struct InferContextResult {
     pub(super) diagnostics: TypeCheckDiagnostics,
-    /// Whether inference encountered an invalid type form, regardless of diagnostic emission.
     pub(super) has_invalid_type_form: bool,
-    /// Whether an expression used a recovery type after call binding failed.
     pub(super) has_failed_call: bool,
 }
 
@@ -471,23 +373,8 @@ impl InferContextResult {
     }
 }
 
-/// An abstraction for mutating a diagnostic through the lense of a lint.
-///
-/// Callers can build this guard by starting with `InferContext::report_lint`.
-///
-/// There are two primary functions of this guard, which mutably derefs to
-/// a `Diagnostic`:
-///
-/// * On `Drop`, the underlying diagnostic is added to the typing context.
-/// * Some convenience methods for mutating the underlying `Diagnostic`
-///   in lint context. For example, `LintDiagnosticGuard::set_primary_annotation_message`
-///   will attach a message to the primary span on the diagnostic.
 pub(super) struct LintDiagnosticGuard<'db, 'ctx> {
-    /// The typing context.
     ctx: &'ctx InferContext<'db, 'ctx>,
-    /// The diagnostic that we want to report.
-    ///
-    /// This is always `Some` until the `Drop` impl.
     diag: Option<Diagnostic>,
 
     source: LintSource,
@@ -495,33 +382,12 @@ pub(super) struct LintDiagnosticGuard<'db, 'ctx> {
 }
 
 impl LintDiagnosticGuard<'_, '_> {
-    /// Set the message on the primary annotation for this diagnostic.
-    ///
-    /// If a message already exists on the primary annotation, then this
-    /// overwrites the existing message.
-    ///
-    /// This message is associated with the primary annotation created
-    /// for every `Diagnostic` that uses the `LintDiagnosticGuard` API.
-    /// Specifically, the annotation is derived from the `TextRange` given to
-    /// the `InferContext::report_lint` API.
-    ///
-    /// Callers can add additional primary or secondary annotations via the
-    /// `DerefMut` trait implementation to a `Diagnostic`.
     pub(super) fn set_primary_annotation_message(&mut self, message: impl IntoDiagnosticMessage) {
 
         let ann = self.primary_annotation_mut().unwrap();
         ann.set_message(message);
     }
 
-    /// Adds a tag on the primary annotation for this diagnostic.
-    ///
-    /// This tag is associated with the primary annotation created
-    /// for every `Diagnostic` that uses the `LintDiagnosticGuard` API.
-    /// Specifically, the annotation is derived from the `TextRange` given to
-    /// the `InferContext::report_lint` API.
-    ///
-    /// Callers can add additional primary or secondary annotations via the
-    /// `DerefMut` trait implementation to a `Diagnostic`.
     pub(super) fn add_primary_tag(&mut self, tag: DiagnosticTag) {
         let ann = self.primary_annotation_mut().unwrap();
         ann.push_tag(tag);
@@ -536,24 +402,12 @@ impl std::ops::Deref for LintDiagnosticGuard<'_, '_> {
     }
 }
 
-/// Return a mutable borrow of the diagnostic in this guard.
-///
-/// Callers may mutate the diagnostic to add new sub-diagnostics
-/// or annotations.
-///
-/// The diagnostic is added to the typing context, if appropriate,
-/// when this guard is dropped.
 impl std::ops::DerefMut for LintDiagnosticGuard<'_, '_> {
     fn deref_mut(&mut self) -> &mut Diagnostic {
         self.diag.as_mut().unwrap()
     }
 }
 
-/// Finishes use of this guard.
-///
-/// This will add the lint as a diagnostic to the typing context if
-/// appropriate. The diagnostic may be skipped, for example, if there is a
-/// relevant suppression.
 impl Drop for LintDiagnosticGuard<'_, '_> {
     fn drop(&mut self) {
         let mut diag = self.diag.take().unwrap();
@@ -603,32 +457,6 @@ impl Drop for LintDiagnosticGuard<'_, '_> {
     }
 }
 
-/// A builder for constructing a lint diagnostic guard.
-///
-/// This type exists to separate the phases of "check if a diagnostic should
-/// be reported" and "build the actual diagnostic." It's why, for example,
-/// `InferContext::report_lint` only requires a `LintMetadata` (and a range),
-/// but this builder further requires a message before one can mutate the
-/// diagnostic. This is because the `LintMetadata` can be used to derive
-/// the diagnostic ID and its severity (based on configuration). Combined
-/// with a message you get the minimum amount of data required to build a
-/// `Diagnostic`.
-///
-/// Additionally, the range is used to construct a primary annotation (without
-/// a message) using the file current being type checked. The range given to
-/// `InferContext::report_lint` must be from the file currently being type
-/// checked.
-///
-/// If callers need to report a diagnostic with an identifier type other
-/// than `DiagnosticId::Lint`, then they should use the more general
-/// `InferContext::report_diagnostic` API. But note that this API will not take
-/// rule selection or suppressions into account.
-///
-/// # When is the diagnostic added?
-///
-/// When a builder is not returned by `InferContext::report_lint`, then
-/// it is known that the diagnostic should not be reported. This can happen
-/// when the diagnostic is disabled or suppressed (among other reasons).
 pub(super) struct LintDiagnosticGuardBuilder<'db, 'ctx> {
     ctx: &'ctx InferContext<'db, 'ctx>,
     id: LintId,
@@ -694,20 +522,6 @@ impl<'db, 'ctx> LintDiagnosticGuardBuilder<'db, 'ctx> {
         })
     }
 
-    /// Create a new lint diagnostic guard.
-    ///
-    /// This initializes a new diagnostic using the given message along with
-    /// the ID and severity derived from the `LintMetadata` used to create
-    /// this builder. The diagnostic also includes a primary annotation
-    /// without a message. To add a message to this primary annotation, use
-    /// `LintDiagnosticGuard::set_primary_annotation_message`.
-    ///
-    /// The diagnostic can be further mutated on the guard via its `DerefMut`
-    /// impl to `Diagnostic`.
-    ///
-    /// If a message override is present, it is applied when the diagnostic is finalized. `message`
-    /// is retained on the primary annotation if the annotation has no message, or as an info
-    /// sub-diagnostic otherwise. Any custom concise message is discarded.
     pub(super) fn into_diagnostic(
         self,
         message: impl std::fmt::Display,
@@ -728,23 +542,12 @@ impl<'db, 'ctx> LintDiagnosticGuardBuilder<'db, 'ctx> {
         }
     }
 
-    /// Replace the headline message when the diagnostic is finalized and add an info
-    /// sub-diagnostic. The original message is retained on the primary annotation if it has no
-    /// message, or as an info sub-diagnostic otherwise.
     pub(super) fn with_message_override(mut self, message: String, info: &str) -> Self {
         self.message_override = Some((message, info.to_string()));
         self
     }
 }
 
-/// A builder for constructing a diagnostic guard.
-///
-/// This type exists to separate the phases of "check if a diagnostic should
-/// be reported" and "build the actual diagnostic." It's why, for example,
-/// `InferContext::report_diagnostic` only requires an ID and a severity, but
-/// this builder further requires a message (with those three things being the
-/// minimal amount of information with which to construct a diagnostic) before
-/// one can mutate the diagnostic.
 pub(super) struct DiagnosticGuardBuilder<'db, 'ctx> {
     ctx: &'ctx InferContext<'db, 'ctx>,
     id: DiagnosticId,
@@ -767,13 +570,6 @@ impl<'db, 'ctx> DiagnosticGuardBuilder<'db, 'ctx> {
         Some(DiagnosticGuardBuilder { ctx, id, severity })
     }
 
-    /// Create a new guard.
-    ///
-    /// This initializes a new diagnostic using the given message along with
-    /// the ID and severity used to create this builder.
-    ///
-    /// The diagnostic can be further mutated on the guard via its `DerefMut`
-    /// impl to `Diagnostic`.
     pub(super) fn into_diagnostic(self, message: impl std::fmt::Display) -> DiagnosticGuard<'ctx> {
         let diag = Diagnostic::new(self.id, self.severity, message);
 

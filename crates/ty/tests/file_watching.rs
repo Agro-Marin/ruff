@@ -37,8 +37,6 @@ struct TestCase {
     _user_config_directory_override: UserConfigDirectoryOverrideGuard,
     #[cfg(feature = "test-uv")]
     snapshot_settings: Option<SettingsBindDropGuard>,
-    /// The temporary directory that contains the test files.
-    /// We need to hold on to it in the test case or the temp files get deleted.
     _temp_dir: tempfile::TempDir,
     root_dir: SystemPathBuf,
 }
@@ -75,8 +73,6 @@ impl TestCase {
         &self.db
     }
 
-    /// Starts file-watching and waits until the watcher is ready to deliver events.
-    /// Panics if the test is already watching.
     fn start_watching(&mut self) -> anyhow::Result<()> {
         assert!(self.watcher.is_none(), "File watcher is already running");
 
@@ -104,14 +100,6 @@ impl TestCase {
         Ok(())
     }
 
-    /// Stops file-watching and returns the collected change events.
-    ///
-    /// The caller must pass a `MatchEvent` filter that is applied to
-    /// the change events returned. To get all change events, use `|_:
-    /// &ChangeEvent| true`. If possible, callers should pass a filter for a
-    /// specific file name, e.g., `event_for_file("foo.py")`. When done this
-    /// way, the watcher will specifically try to wait for a change event
-    /// matching the filter. This can help avoid flakes.
     #[track_caller]
     fn stop_watch<M>(&mut self, matcher: M) -> Vec<ChangeEvent>
     where
@@ -430,8 +418,6 @@ impl<'a> SetupContext<'a> {
         self.included_paths = Some(paths);
     }
 
-    /// Controls whether setup starts watching. Defaults to true.
-    /// When false, call [`TestCase::start_watching`] after preparing the filesystem.
     fn set_watch(&mut self, watch: bool) {
         self.watch = watch;
     }
@@ -605,7 +591,6 @@ where
     Ok(test_case)
 }
 
-/// Creates or updates a mock virtual environment, resolving relative paths against the test root.
 fn write_virtual_environment(
     root: &SystemPath,
     path: impl AsRef<SystemPath>,
@@ -658,7 +643,6 @@ fn write_file(path: impl AsRef<SystemPath>, content: &str) -> anyhow::Result<()>
     Ok(())
 }
 
-/// Dedents and updates a file's content, ensuring that its last modified time changes.
 fn update_file(path: impl AsRef<SystemPath>, content: &str) -> anyhow::Result<()> {
     let path = path.as_ref().as_std_path();
 
@@ -1238,9 +1222,6 @@ fn deleted_file() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Tests the case where a file is moved from inside a watched directory to a directory that is not watched.
-///
-/// This matches the behavior of deleting a file in VS code.
 #[test]
 fn move_file_to_trash() -> anyhow::Result<()> {
     let foo_source = "print('Hello, world!')";
@@ -1270,7 +1251,6 @@ fn move_file_to_trash() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Move a file from a non-project (non-watched) location into the project.
 #[test]
 fn move_file_to_project() -> anyhow::Result<()> {
     let mut case = setup([("bar.py", "")])?;
@@ -1299,7 +1279,6 @@ fn move_file_to_project() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Rename a project file.
 #[test]
 fn rename_file() -> anyhow::Result<()> {
     let mut case = setup([("foo.py", "")])?;
@@ -2271,25 +2250,6 @@ fn changed_versions_file() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Watch a project that contains two files where one file is a hardlink to another.
-///
-/// Setup:
-/// ```text
-/// - project
-///   |- foo.py
-///   |- bar.py (hard link to foo.py)
-/// ```
-///
-/// # Linux
-/// `inotify` only emits a single change event for the file that was changed.
-/// Other files that point to the same inode (hardlinks) won't get updated.
-///
-/// For reference: VS Code and PyCharm have the same behavior where the results for one of the
-/// files are stale.
-///
-/// # Windows
-/// I haven't found any documentation that states the notification behavior on Windows but what
-/// we're seeing is that Windows only emits a single event, similar to Linux.
 #[test]
 fn hard_links_in_project() -> anyhow::Result<()> {
     let mut case = setup(|context: &mut SetupContext| {
@@ -2327,30 +2287,6 @@ fn hard_links_in_project() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Watch a project that contains one file that is a hardlink to a file outside the project.
-///
-/// Setup:
-/// ```text
-/// - foo.py
-/// - project
-///   |- bar.py (hard link to /foo.py)
-/// ```
-///
-/// # Linux
-/// inotify doesn't support observing changes to hard linked files.
-///
-/// > Note: when monitoring a directory, events are not generated for
-/// > the files inside the directory when the events are performed via
-/// > a pathname (i.e., a link) that lies outside the monitored
-/// > directory. [source](https://man7.org/linux/man-pages/man7/inotify.7.html)
-///
-/// # Windows
-/// > Retrieves information that describes the changes within the specified directory.
-///
-/// [source](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-readdirectorychangesw)
-///
-/// My interpretation of this is that Windows doesn't support observing changes made to
-/// hard linked files outside the project.
 #[test]
 #[cfg_attr(
     target_os = "linux",
@@ -2393,10 +2329,8 @@ fn hard_links_to_target_outside_project() -> anyhow::Result<()> {
 
 #[cfg(unix)]
 mod unix {
-    //! Tests that make use of unix specific file-system features.
     use super::*;
 
-    /// Changes the metadata of the only file in the project.
     #[test]
     fn changed_metadata() -> anyhow::Result<()> {
         use std::os::unix::fs::PermissionsExt;
@@ -2438,29 +2372,6 @@ mod unix {
         Ok(())
     }
 
-    /// A project path is a symlink to a file outside the project.
-    ///
-    /// Setup:
-    /// ```text
-    /// - bar
-    ///   |- baz.py
-    ///
-    /// - project
-    ///   |- bar -> /bar
-    /// ```
-    ///
-    /// # macOS
-    /// This test case isn't supported on macOS.
-    /// macOS uses `FSEvents` and `FSEvents` doesn't emit an event if a file in a symlinked directory is changed.
-    ///
-    /// > Generally speaking, when working with file system event notifications, you will probably want to use lstat,
-    /// > because changes to the underlying file will not result in a change notification for the directory containing
-    /// > the symbolic link to that file. However, if you are working with a controlled file structure in
-    /// > which symbolic links always point within your watched tree, you might have reason to use stat.
-    ///
-    /// [source](https://developer.apple.com/library/archive/documentation/Darwin/Conceptual/FSEvents_ProgGuide/UsingtheFSEventsFramework/UsingtheFSEventsFramework.html#//apple_ref/doc/uid/TP40005289-CH4-SW4)
-    ///
-    /// Pyright also does not support this case.
     #[test]
     #[cfg_attr(
         target_os = "macos",
@@ -2522,21 +2433,6 @@ mod unix {
         Ok(())
     }
 
-    /// Project contains a symlink to another directory inside the project.
-    /// Changes to files in the symlinked directory should be reflected
-    /// to all files.
-    ///
-    /// Setup:
-    /// ```text
-    /// - project
-    ///   | - bar -> /project/patched/bar
-    ///   |
-    ///   | - patched
-    ///   |   |-- bar
-    ///   |   |  |- baz.py
-    ///   |
-    ///   |-- foo.py
-    /// ```
     #[test]
     fn symlink_inside_project() -> anyhow::Result<()> {
         let mut case = setup(|context: &mut SetupContext| {
@@ -2650,18 +2546,6 @@ mod unix {
         Ok(())
     }
 
-    /// A module search path is a symlink.
-    ///
-    /// Setup:
-    /// ```text
-    /// - site-packages
-    ///   | - bar/baz.py
-    ///
-    /// - project
-    ///   |-- .venv/lib/python3.12/site-packages -> /site-packages
-    ///   |
-    ///   |-- foo.py
-    /// ```
     #[test]
     fn symlinked_module_search_path() -> anyhow::Result<()> {
         let mut case = setup(|context: &mut SetupContext| {
@@ -3020,29 +2904,6 @@ fn changes_to_config_file_override() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Tests that renaming a file from `lib.py` to `Lib.py` is correctly reflected.
-///
-/// This test currently fails on case-insensitive systems because `Files` is case-sensitive
-/// but the `System::metadata` call isn't. This means that
-/// ty considers both `Lib.py` and `lib.py` to exist when only `lib.py` does
-///
-/// The incoming change events then are no-ops because they don't change either file's
-/// status nor does it update their last modified time (renaming a file doesn't bump it's
-/// last modified timestamp).
-///
-/// Fixing this requires to either make `Files` case-insensitive and store the
-/// real-case path (if it differs) on `File` or make `Files` use a
-/// case-sensitive `System::metadata` call. This does open the question if all
-/// `System` calls should be case sensitive. This would be the most consistent
-/// but might be hard to pull off.
-///
-/// What the right solution is also depends on if ty itself should be case
-/// sensitive or not. E.g. should `include="src"` be case sensitive on all systems
-/// or only on case-sensitive systems?
-///
-/// Lastly, whatever solution we pick must also work well with VS Code which,
-/// unfortunately ,doesn't propagate casing-only renames.
-/// <https://github.com/rust-lang/rust-analyzer/issues/9581>
 #[ignore]
 #[test]
 fn rename_files_casing_only() -> anyhow::Result<()> {
@@ -3087,8 +2948,6 @@ fn rename_files_casing_only() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// This tests that retrieving submodules from a module has its cache
-/// appropriately invalidated after a file is created.
 #[test]
 fn submodule_cache_invalidation_created() -> anyhow::Result<()> {
     let mut case = setup([("lib.py", ""), ("bar/__init__.py", ""), ("bar/foo.py", "")])?;
@@ -3113,8 +2972,6 @@ fn submodule_cache_invalidation_created() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// This tests that retrieving submodules from a module has its cache
-/// appropriately invalidated after a file is deleted.
 #[test]
 fn submodule_cache_invalidation_deleted() -> anyhow::Result<()> {
     let mut case = setup([
@@ -3144,8 +3001,6 @@ fn submodule_cache_invalidation_deleted() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// This tests that retrieving submodules from a module has its cache
-/// appropriately invalidated after a file is created and then deleted.
 #[test]
 fn submodule_cache_invalidation_created_then_deleted() -> anyhow::Result<()> {
     let mut case = setup([("lib.py", ""), ("bar/__init__.py", ""), ("bar/foo.py", "")])?;
@@ -3171,9 +3026,6 @@ fn submodule_cache_invalidation_created_then_deleted() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// This tests that retrieving submodules from a module has its cache
-/// appropriately invalidated after a file is created *after* a project
-/// configuration change.
 #[test]
 fn submodule_cache_invalidation_after_pyproject_created() -> anyhow::Result<()> {
     let mut case = setup([("lib.py", ""), ("bar/__init__.py", ""), ("bar/foo.py", "")])?;
@@ -3285,8 +3137,6 @@ mod uv_metadata {
         Ok(())
     }
 
-    /// A creation event for `pyproject.toml` must retry uv discovery and clear its initial
-    /// error, even when `--config-file` bypasses ty's normal configuration discovery.
     #[test]
     fn creating_pyproject_toml_with_config_override_clears_uv_error() -> anyhow::Result<()> {
         let mut case = setup_uv_with_system(UseUv::On, |context: &mut SetupContext| {
@@ -3312,16 +3162,16 @@ mod uv_metadata {
         Ok(())
     }
 
-    /// A change event for the member's `pyproject.toml` after removing `[tool.ty]` makes ty
-    /// use the enclosing workspace as its root, bringing `workspace.py` into the checked files.
-    ///
-    /// ```text
-    /// <temp_dir>/                 # uv workspace root
-    /// |-- pyproject.toml          # members = ["project"]
-    /// |-- workspace.py            # contains an invalid assignment
-    /// `-- project/                # initial ty project root
-    ///     `-- pyproject.toml      # contains [tool.ty]
-    /// ```
+    #[doc = " A change event for the member's `pyproject.toml` after removing `[tool.ty]` makes ty"]
+    #[doc = " use the enclosing workspace as its root, bringing `workspace.py` into the checked files."]
+    #[doc = ""]
+    #[doc = " ```text"]
+    #[doc = " <temp_dir>/                 # uv workspace root"]
+    #[doc = " |-- pyproject.toml          # members = [\"project\"]"]
+    #[doc = " |-- workspace.py            # contains an invalid assignment"]
+    #[doc = " `-- project/                # initial ty project root"]
+    #[doc = "     `-- pyproject.toml      # contains [tool.ty]"]
+    #[doc = " ```"]
     #[test]
     fn removing_tool_ty_section_checks_workspace_files() -> anyhow::Result<()> {
         let mut case = setup_uv(
@@ -3363,22 +3213,22 @@ mod uv_metadata {
         Ok(())
     }
 
-    /// Turn `project/member` into a workspace member before starting the watcher, then run
-    /// `uv lock`. The resulting change events for `uv.lock`, outside ty's root, must make ty
-    /// recognize that the new member imports `example` without declaring a dependency on it.
-    ///
-    /// ```text
-    /// <temp_dir>/                 # uv workspace root
-    /// |-- pyproject.toml          # initially lists only "project"
-    /// |-- uv.lock                 # updated by uv lock
-    /// `-- project/                # ty project root, fixed by ty.toml
-    ///     |-- ty.toml
-    ///     |-- pyproject.toml      # package "example"
-    ///     |-- src/example/__init__.py
-    ///     `-- member/
-    ///         |-- main.py         # imports example
-    ///         `-- pyproject.toml  # added during the test
-    /// ```
+    #[doc = " Turn `project/member` into a workspace member before starting the watcher, then run"]
+    #[doc = " `uv lock`. The resulting change events for `uv.lock`, outside ty's root, must make ty"]
+    #[doc = " recognize that the new member imports `example` without declaring a dependency on it."]
+    #[doc = ""]
+    #[doc = " ```text"]
+    #[doc = " <temp_dir>/                 # uv workspace root"]
+    #[doc = " |-- pyproject.toml          # initially lists only \"project\""]
+    #[doc = " |-- uv.lock                 # updated by uv lock"]
+    #[doc = " `-- project/                # ty project root, fixed by ty.toml"]
+    #[doc = "     |-- ty.toml"]
+    #[doc = "     |-- pyproject.toml      # package \"example\""]
+    #[doc = "     |-- src/example/__init__.py"]
+    #[doc = "     `-- member/"]
+    #[doc = "         |-- main.py         # imports example"]
+    #[doc = "         `-- pyproject.toml  # added during the test"]
+    #[doc = " ```"]
     #[test]
     fn updating_workspace_lockfile_outside_project_checks_new_member_dependencies()
     -> anyhow::Result<()> {
@@ -3455,19 +3305,19 @@ mod uv_metadata {
         Ok(())
     }
 
-    /// A change event for the nested member's `pyproject.toml` must refresh uv metadata,
-    /// even though that manifest does not configure ty. Removing its dependency makes the
-    /// unchanged import warn.
-    ///
-    /// ```text
-    /// project/                    # ty project and uv workspace root
-    /// |-- ty.toml                 # enables missing-direct-dependency
-    /// |-- pyproject.toml          # package "example", members = ["member"]
-    /// |-- src/example/__init__.py
-    /// `-- member/
-    ///     |-- pyproject.toml      # declares the dependency removed by the test
-    ///     `-- main.py             # imports example
-    /// ```
+    #[doc = " A change event for the nested member's `pyproject.toml` must refresh uv metadata,"]
+    #[doc = " even though that manifest does not configure ty. Removing its dependency makes the"]
+    #[doc = " unchanged import warn."]
+    #[doc = ""]
+    #[doc = " ```text"]
+    #[doc = " project/                    # ty project and uv workspace root"]
+    #[doc = " |-- ty.toml                 # enables missing-direct-dependency"]
+    #[doc = " |-- pyproject.toml          # package \"example\", members = [\"member\"]"]
+    #[doc = " |-- src/example/__init__.py"]
+    #[doc = " `-- member/"]
+    #[doc = "     |-- pyproject.toml      # declares the dependency removed by the test"]
+    #[doc = "     `-- main.py             # imports example"]
+    #[doc = " ```"]
     #[test]
     fn removing_dependency_from_nested_pyproject_toml_reports_missing_dependency()
     -> anyhow::Result<()> {
@@ -3531,8 +3381,6 @@ mod uv_metadata {
         Ok(())
     }
 
-    /// Moving a Python file out of the project clears its diagnostic without refreshing uv
-    /// metadata, even when the file is edited immediately before the move.
     #[test]
     fn editing_then_moving_a_file_out_does_not_request_uv_metadata() -> anyhow::Result<()> {
         let mut case = setup_uv(
@@ -3563,18 +3411,18 @@ mod uv_metadata {
         Ok(())
     }
 
-    /// Creating a package directory inside a dependency's source directory does not refresh
-    /// uv metadata when that directory is outside `src.include`.
-    ///
-    /// ```text
-    /// <temp_dir>/
-    /// |-- project/                # ty project and uv workspace root
-    /// |   |-- pyproject.toml
-    /// |   |-- ty.toml             # includes src; adds ../dependency/src as a search path
-    /// |   `-- src/main.py
-    /// `-- dependency/src/         # module search path
-    ///     `-- package/            # created during the test
-    /// ```
+    #[doc = " Creating a package directory inside a dependency's source directory does not refresh"]
+    #[doc = " uv metadata when that directory is outside `src.include`."]
+    #[doc = ""]
+    #[doc = " ```text"]
+    #[doc = " <temp_dir>/"]
+    #[doc = " |-- project/                # ty project and uv workspace root"]
+    #[doc = " |   |-- pyproject.toml"]
+    #[doc = " |   |-- ty.toml             # includes src; adds ../dependency/src as a search path"]
+    #[doc = " |   `-- src/main.py"]
+    #[doc = " `-- dependency/src/         # module search path"]
+    #[doc = "     `-- package/            # created during the test"]
+    #[doc = " ```"]
     #[test]
     fn creating_directory_in_excluded_search_path_does_not_request_uv_metadata()
     -> anyhow::Result<()> {
@@ -3603,21 +3451,21 @@ mod uv_metadata {
         Ok(())
     }
 
-    /// The library member is outside ty's `src.include`, but its source directory is a
-    /// search path. Removing it produces deletion events for directories and their contents;
-    /// processing that batch must refresh uv metadata and report the broken dependency.
-    ///
-    /// ```text
-    /// <temp_dir>/                 # uv workspace root
-    /// |-- pyproject.toml          # members = ["project", "packages/*"]
-    /// |-- project/                # ty project root
-    /// |   |-- pyproject.toml      # depends on the workspace member "library"
-    /// |   |-- ty.toml             # includes src; adds ../packages/library/src as a search path
-    /// |   `-- src/main.py
-    /// `-- packages/library/       # deleted during the test
-    ///     |-- pyproject.toml
-    ///     `-- src/library/__init__.py
-    /// ```
+    #[doc = " The library member is outside ty's `src.include`, but its source directory is a"]
+    #[doc = " search path. Removing it produces deletion events for directories and their contents;"]
+    #[doc = " processing that batch must refresh uv metadata and report the broken dependency."]
+    #[doc = ""]
+    #[doc = " ```text"]
+    #[doc = " <temp_dir>/                 # uv workspace root"]
+    #[doc = " |-- pyproject.toml          # members = [\"project\", \"packages/*\"]"]
+    #[doc = " |-- project/                # ty project root"]
+    #[doc = " |   |-- pyproject.toml      # depends on the workspace member \"library\""]
+    #[doc = " |   |-- ty.toml             # includes src; adds ../packages/library/src as a search path"]
+    #[doc = " |   `-- src/main.py"]
+    #[doc = " `-- packages/library/       # deleted during the test"]
+    #[doc = "     |-- pyproject.toml"]
+    #[doc = "     `-- src/library/__init__.py"]
+    #[doc = " ```"]
     #[test]
     fn deleting_excluded_workspace_dependency_reports_uv_error() -> anyhow::Result<()> {
         let mut case = setup_uv(
@@ -3685,18 +3533,18 @@ mod uv_metadata {
         Ok(())
     }
 
-    /// Moving a missing member into the workspace clears the uv error, even when the member
-    /// is outside the paths selected by `ty check src`.
-    ///
-    /// ```text
-    /// <temp_dir>/
-    /// |-- incoming/               # moved to project/package
-    /// |   `-- pyproject.toml      # valid member manifest
-    /// `-- project/                # ty project and uv workspace root
-    ///     |-- pyproject.toml      # requires the member at package/, initially missing
-    ///     |-- .venv/
-    ///     `-- src/main.py         # src is the only path selected for checking
-    /// ```
+    #[doc = " Moving a missing member into the workspace clears the uv error, even when the member"]
+    #[doc = " is outside the paths selected by `ty check src`."]
+    #[doc = ""]
+    #[doc = " ```text"]
+    #[doc = " <temp_dir>/"]
+    #[doc = " |-- incoming/               # moved to project/package"]
+    #[doc = " |   `-- pyproject.toml      # valid member manifest"]
+    #[doc = " `-- project/                # ty project and uv workspace root"]
+    #[doc = "     |-- pyproject.toml      # requires the member at package/, initially missing"]
+    #[doc = "     |-- .venv/"]
+    #[doc = "     `-- src/main.py         # src is the only path selected for checking"]
+    #[doc = " ```"]
     #[test]
     fn moving_missing_member_into_workspace_outside_checked_paths_clears_uv_error()
     -> anyhow::Result<()> {
@@ -3752,17 +3600,17 @@ mod uv_metadata {
         Ok(())
     }
 
-    /// Moving an explicitly listed member out of the workspace reports that uv cannot load
-    /// the missing member.
-    ///
-    /// ```text
-    /// <temp_dir>/
-    /// `-- project/                # ty project and uv workspace root
-    ///     |-- pyproject.toml      # requires the member at packages/member/
-    ///     |-- .venv/
-    ///     `-- packages/member/    # moved to <temp_dir>/member
-    ///         `-- pyproject.toml  # valid member manifest
-    /// ```
+    #[doc = " Moving an explicitly listed member out of the workspace reports that uv cannot load"]
+    #[doc = " the missing member."]
+    #[doc = ""]
+    #[doc = " ```text"]
+    #[doc = " <temp_dir>/"]
+    #[doc = " `-- project/                # ty project and uv workspace root"]
+    #[doc = "     |-- pyproject.toml      # requires the member at packages/member/"]
+    #[doc = "     |-- .venv/"]
+    #[doc = "     `-- packages/member/    # moved to <temp_dir>/member"]
+    #[doc = "         `-- pyproject.toml  # valid member manifest"]
+    #[doc = " ```"]
     #[test]
     fn moving_required_member_out_reports_uv_error() -> anyhow::Result<()> {
         let mut case = setup_uv(
@@ -3812,7 +3660,6 @@ mod uv_metadata {
         Ok(())
     }
 
-    /// Creating `.python-version` refreshes workspace membership to include a newly added member.
     #[test]
     fn creating_python_version_file_refreshes_workspace_members() -> anyhow::Result<()> {
         let mut case = setup_uv_with(
@@ -3873,7 +3720,6 @@ mod uv_metadata {
         Ok(())
     }
 
-    /// Creating `uv.toml` refreshes workspace membership to include a newly added member.
     #[test]
     fn creating_uv_toml_refreshes_workspace_members() -> anyhow::Result<()> {
         let mut case = setup_uv_with(
@@ -3934,8 +3780,6 @@ mod uv_metadata {
         Ok(())
     }
 
-    /// `uv lock` creates `uv.lock`, but its creation event must not request metadata when
-    /// ty's uv integration is disabled.
     #[test]
     fn creating_lockfile_does_not_request_uv_metadata_when_uv_is_disabled() -> anyhow::Result<()> {
         let mut case = setup_uv(UseUv::Off, &[("pyproject.toml", MANIFEST)])?;
@@ -3946,8 +3790,6 @@ mod uv_metadata {
         Ok(())
     }
 
-    /// Deleting the selected environment reports a missing-environment warning. Recreating
-    /// it with `uv venv` clears that warning.
     #[test]
     fn recreating_selected_environment_clears_uv_error() -> anyhow::Result<()> {
         let mut case = setup_uv(UseUv::On, &[("pyproject.toml", MANIFEST)])?;
@@ -3969,8 +3811,6 @@ mod uv_metadata {
         Ok(())
     }
 
-    /// Installing the dependency with `uv pip install` clears the import-not-found diagnostic
-    /// and uv metadata warning without changing the project's manifest or lockfile.
     #[test]
     fn uv_pip_install_clears_import_and_metadata_errors() -> anyhow::Result<()> {
         let mut case = setup_uv(
@@ -4019,8 +3859,6 @@ mod uv_metadata {
         Ok(())
     }
 
-    /// Uninstalling the dependency with `uv pip uninstall` reports an import-not-found
-    /// diagnostic and uv metadata warning without changing the project's manifest or lockfile.
     #[test]
     fn uv_pip_uninstall_reports_import_and_metadata_errors() -> anyhow::Result<()> {
         let mut case = setup_uv(
@@ -4260,13 +4098,10 @@ mod uv_metadata {
         Ok(())
     }
 
-    /// Runs uv in the test's project directory with its configured executable and environment.
     fn run_uv(case: &TestCase, args: &[&str]) -> anyhow::Result<()> {
         run_uv_with_system(case.db().system(), &case.project_path(""), args)
     }
 
-    /// Runs uv in `directory` with the system's configured executable and environment.
-    /// Returns an error if uv fails.
     fn run_uv_with_system(
         system: &dyn System,
         directory: &SystemPath,
@@ -4283,13 +4118,10 @@ mod uv_metadata {
         Ok(())
     }
 
-    /// Writes the fixture files and creates a watched project with the selected uv mode.
-    /// Installs project dependencies for `UseUv::On` and synchronizes discovered scripts.
     fn setup_uv(use_uv: UseUv, files: &[(&str, &str)]) -> anyhow::Result<TestCase> {
         setup_uv_with(use_uv, files, |_| Ok(()))
     }
 
-    /// Like [`setup_uv`], but calls `prepare` after writing the files and before running uv.
     fn setup_uv_with(
         use_uv: UseUv,
         files: &[(&str, &str)],
@@ -4314,9 +4146,6 @@ mod uv_metadata {
         Ok(case)
     }
 
-    /// Creates a project with the selected uv mode and test command environment.
-    /// Lets the test control Python environment creation and synchronization.
-    /// Installs snapshot filters for temporary paths and platform-specific uv output.
     fn setup_uv_with_system(use_uv: UseUv, setup_files: impl Setup) -> anyhow::Result<TestCase> {
         let mut case = setup_with_system(setup_files, |system| {
             let uv = system
@@ -4350,9 +4179,6 @@ mod uv_metadata {
         Ok(case)
     }
 
-    /// Updates an existing file, waits for its watcher event, and completes any resulting
-    /// uv project synchronization.
-    /// Relative paths are resolved against the current project root.
     fn update_file_and_wait_for_uv_sync(
         case: &mut TestCase,
         path: impl AsRef<SystemPath>,
@@ -4365,8 +4191,6 @@ mod uv_metadata {
         apply_changes_and_synchronize_project(case, &changes)
     }
 
-    /// Applies watcher events, requests any resulting uv project refresh, and waits for
-    /// pending uv synchronizations to finish.
     fn apply_changes_and_synchronize_project(
         case: &mut TestCase,
         changes: &[ChangeEvent],

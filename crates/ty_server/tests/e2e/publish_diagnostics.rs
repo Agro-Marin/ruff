@@ -63,8 +63,6 @@ def foo() -> str:
     Ok(())
 }
 
-/// Tests that we get diagnostics for a file that is NOT saved to
-/// disk when using `OpenFilesOnly` diagnostic mode.
 #[test]
 fn on_did_open_non_existing_file_open_files_only() -> Result<()> {
     let workspace_root = SystemPath::new("src");
@@ -93,12 +91,6 @@ def foo() -> str:
     Ok(())
 }
 
-/// Tests that we get diagnostics for a file that is NOT saved to disk when
-/// using `Workspace` diagnostic mode.
-///
-/// Basically, ty currently doesn't know whether a `file://...` path refers
-/// to a file that doesn't exist or not. To work around that, we always check
-/// the open file set for whether we should "check" a file or not.
 #[test]
 fn on_did_open_non_existing_file_workspace_with_file_uri() -> Result<()> {
     let workspace_root = SystemPath::new("src");
@@ -126,19 +118,6 @@ def foo() -> str:
     Ok(())
 }
 
-/// Like `on_did_open_non_existing_file_workspace_with_file_uri`, but uses
-/// a `untitled://...` URI instead of `file://...`.
-///
-/// Notably, this makes diagnostics for opened files that aren't saved to
-/// disk yet work without needing to check the open file set explicitly. It's
-/// because ty follows the LSP protocol convention that URIs to files that
-/// _don't_ use the `file` scheme refer to documents that aren't saved to disk
-/// yet. So ty correctly detects this as a virtual file and returns diagnostics
-/// for it.
-///
-/// Ref: <https://github.com/astral-sh/ruff/issues/15392>
-/// Ref: <https://github.com/neovim/neovim/issues/21276>
-/// Ref: <https://github.com/microsoft/language-server-protocol/issues/1030>
 #[test]
 fn on_did_open_non_existing_file_workspace_with_untitled_uri() -> Result<()> {
     let workspace_root = SystemPath::new("src");
@@ -823,8 +802,6 @@ def foo() -> str:
     Ok(())
 }
 
-/// `JupyterLab` presents notebook virtual documents to language servers as simple text files:
-/// <https://github.com/jupyterlab/jupyterlab/blob/f51404192bf6d0ff79187c884f21e1f91b928146/packages/lsp/src/virtual/document.ts#L308-L314>
 #[test]
 fn on_did_open_ipynb_file_with_python_language() -> Result<()> {
     let foo = SystemPath::new("src/foo.ipynb");

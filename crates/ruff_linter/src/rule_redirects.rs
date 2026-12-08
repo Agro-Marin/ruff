@@ -3,17 +3,14 @@ use std::sync::LazyLock;
 
 use crate::registry::Rule;
 
-/// Returns the redirect target for a rule code, prefix, or name.
 pub(crate) fn get_redirect_target(selector: &str) -> Option<&'static str> {
     REDIRECTS.get(selector).copied()
 }
 
-/// Returns the original selector and its redirect target, both with a static lifetime.
 pub(crate) fn get_redirect(selector: &str) -> Option<(&'static str, &'static str)> {
     REDIRECTS.get_key_value(selector).map(|(k, v)| (*k, *v))
 }
 
-/// Former rule names and their current rules.
 pub const RULE_NAME_REDIRECTS: &[(&str, Rule)] = &[(
     "missing-return-type-undocumented-public-function",
     Rule::MissingReturnTypePublicFunction,
@@ -143,7 +140,6 @@ mod tests {
     use crate::rule_redirects::{REDIRECTS, RULE_NAME_REDIRECTS};
     use strum::IntoEnumIterator;
 
-    /// Tests for rule names and codes that overlap with a redirect.
     #[test]
     fn overshadowing_redirects() {
         for rule in Rule::iter() {
@@ -167,7 +163,6 @@ mod tests {
         }
     }
 
-    /// Tests for redirected rule names and codes that overlap with each other.
     #[test]
     fn unique_redirects() {
         let codes = Rule::iter()

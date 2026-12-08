@@ -13,13 +13,6 @@ use crate::statement::suite::{SuiteKind, as_only_an_ellipsis};
 use crate::verbatim::{verbatim_text, write_suppressed_clause_header};
 use crate::{has_skip_comment, prelude::*};
 
-/// The header of a compound statement clause.
-///
-/// > A compound statement consists of one or more ‘clauses.’ A clause consists of a header and a ‘suite.’
-/// > The clause headers of a particular compound statement are all at the same indentation level.
-/// > Each clause header begins with a uniquely identifying keyword and ends with a colon.
-///
-/// [source](https://docs.python.org/3/reference/compound_stmts.html#compound-statements)
 #[derive(Copy, Clone)]
 pub(crate) enum ClauseHeader<'a> {
     Class(&'a StmtClassDef),
@@ -38,14 +31,6 @@ pub(crate) enum ClauseHeader<'a> {
 }
 
 impl<'a> ClauseHeader<'a> {
-    /// Returns the last child in the clause body immediately following this clause header.
-    ///
-    /// For most clauses, this is the last statement in
-    /// the primary body. For clauses like `try`, it specifically returns the last child
-    /// in the `try` body, not the `except`/`else`/`finally` clauses.
-    ///
-    /// This is similar to [`ruff_python_ast::AnyNodeRef::last_child_in_body`]
-    /// but restricted to the clause.
     fn last_child_in_clause(self) -> Option<AnyNodeRef<'a>> {
         match self {
             ClauseHeader::Class(StmtClassDef { body, .. })
@@ -72,7 +57,6 @@ impl<'a> ClauseHeader<'a> {
         }
     }
 
-    /// The range from the clause keyword up to and including the final colon.
     pub(crate) fn range(self, source: &str) -> FormatResult<TextRange> {
         let keyword_range = self.first_keyword_range(source)?;
 
@@ -104,7 +88,6 @@ impl<'a> ClauseHeader<'a> {
         Ok(TextRange::new(keyword_range.start(), colon.end()))
     }
 
-    /// Visits the nodes in the case header.
     pub(crate) fn visit<F>(self, visitor: &mut F)
     where
         F: FnMut(AnyNodeRef),
@@ -243,7 +226,6 @@ impl<'a> ClauseHeader<'a> {
         }
     }
 
-    /// Returns the range of the first keyword that marks the start of the clause header.
     fn first_keyword_range(self, source: &str) -> FormatResult<TextRange> {
         match self {
             ClauseHeader::Class(header) => {
@@ -414,21 +396,13 @@ impl<'a> From<ElseClause<'a>> for AnyNodeRef<'a> {
 
 pub(crate) struct FormatClauseHeader<'a, 'ast> {
     header: ClauseHeader<'a>,
-    /// How to format the clause header
     formatter: Argument<'a, PyFormatContext<'ast>>,
 
-    /// Leading comments coming before the branch, together with the previous node, if any. Only relevant
-    /// for alternate branches.
     leading_comments: Option<(&'a [SourceComment], Option<AnyNodeRef<'a>>)>,
 
-    /// The trailing comments coming after the colon.
     trailing_colon_comment: &'a [SourceComment],
 }
 
-/// Formats a clause header, handling the case where the clause header is suppressed and should not be formatted.
-///
-/// Calls the `formatter` to format the content of the `header`, except if the `trailing_colon_comment` is a `fmt: skip` suppression comment.
-/// Takes care of formatting the `trailing_colon_comment` and adds the `:` at the end of the header.
 pub(crate) fn clause_header<'a, 'ast, Content>(
     header: ClauseHeader<'a>,
     trailing_colon_comment: &'a [SourceComment],
@@ -514,19 +488,14 @@ impl Format<PyFormatContext<'_>> for FormatClauseBody<'_> {
 
 pub(crate) struct FormatClause<'a, 'ast> {
     header: ClauseHeader<'a>,
-    /// How to format the clause header
     header_formatter: Argument<'a, PyFormatContext<'ast>>,
-    /// Leading comments coming before the branch, together with the previous node, if any. Only relevant
-    /// for alternate branches.
     leading_comments: Option<(&'a [SourceComment], Option<AnyNodeRef<'a>>)>,
-    /// The trailing comments coming after the colon.
     trailing_colon_comment: &'a [SourceComment],
     body: &'a Suite,
     kind: SuiteKind,
 }
 
 impl<'a, 'ast> FormatClause<'a, 'ast> {
-    /// Sets the leading comments that precede an alternate branch.
     #[must_use]
     pub(crate) fn with_leading_comments<N>(
         mut self,
@@ -554,9 +523,6 @@ impl<'a, 'ast> FormatClause<'a, 'ast> {
     }
 }
 
-/// Formats a clause, handling the case where the compound
-/// statement lies on a single line with `# fmt: skip` and
-/// should be suppressed.
 pub(crate) fn clause<'a, 'ast, Content>(
     header: ClauseHeader<'a>,
     header_formatter: &'a Content,
@@ -590,12 +556,6 @@ impl<'ast> Format<PyFormatContext<'ast>> for FormatClause<'_, 'ast> {
     }
 }
 
-/// Finds the range of `keyword` starting the search at `start_position`.
-///
-/// If the start position is at the end of the previous statement, the
-/// search will skip the optional semi-colon at the end of that statement.
-/// Other than this, we expect only trivia between the `start_position`
-/// and the keyword.
 fn find_keyword(
     start_position: StartPosition,
     keyword: SimpleTokenKind,
@@ -646,26 +606,21 @@ fn find_keyword(
     }
 }
 
-/// Offset directly before clause header.
-///
-/// Can either be the beginning of the clause header
-/// or the end of the last statement preceding the clause.
 #[derive(Clone, Copy)]
 enum StartPosition {
-    /// The beginning of a clause header
     ClauseStart(TextSize),
-    /// The end of the last statement in the suite preceding a clause.
-    ///
-    /// For example:
-    /// ```python
-    /// if cond:
-    ///     a
-    ///     b
-    ///     c;
-    /// # ...^here
-    /// else:
-    ///     d
-    /// ```
+    #[doc = " The end of the last statement in the suite preceding a clause."]
+    #[doc = ""]
+    #[doc = " For example:"]
+    #[doc = " ```python"]
+    #[doc = " if cond:"]
+    #[doc = "     a"]
+    #[doc = "     b"]
+    #[doc = "     c;"]
+    #[doc = " # ...^here"]
+    #[doc = " else:"]
+    #[doc = "     d"]
+    #[doc = " ```"]
     LastStatement(TextSize),
 }
 
@@ -675,7 +630,6 @@ impl StartPosition {
     }
 }
 
-/// Returns the range of the `:` ending the clause header or `Err` if the colon can't be found.
 fn colon_range(after_keyword_or_condition: TextSize, source: &str) -> FormatResult<TextRange> {
     let mut tokenizer = SimpleTokenizer::starts_at(after_keyword_or_condition, source)
         .skip_trivia()

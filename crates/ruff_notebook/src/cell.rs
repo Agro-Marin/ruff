@@ -21,7 +21,6 @@ impl fmt::Display for SourceValue {
 }
 
 impl Cell {
-    /// Return the [`SourceValue`] of the cell.
     pub fn source(&self) -> &SourceValue {
         match self {
             Cell::Code(cell) => &cell.source,
@@ -42,7 +41,6 @@ impl Cell {
         }
     }
 
-    /// Update the [`SourceValue`] of the cell.
     pub(crate) fn set_source(&mut self, source: SourceValue) {
         match self {
             Cell::Code(cell) => cell.source = source,
@@ -51,12 +49,6 @@ impl Cell {
         }
     }
 
-    /// Return `true` if it's a valid code cell.
-    ///
-    /// A valid code cell is a cell where:
-    /// 1. The cell type is [`Cell::Code`]
-    /// 2. The source doesn't contain a cell magic
-    /// 3. If the language id is set, it should be `python`
     pub(crate) fn is_valid_python_code_cell(&self) -> bool {
         let source = match self {
             Cell::Code(cell)
@@ -78,7 +70,6 @@ impl Cell {
         }
     }
 
-    /// Returns `true` if a cell should be ignored due to the use of cell magics.
     fn is_magic_cell<'a>(lines: impl Iterator<Item = &'a str>) -> bool {
         let mut lines = lines.peekable();
 
@@ -204,22 +195,14 @@ impl Cell {
     }
 }
 
-/// Cell offsets are used to keep track of the start and end offsets of each
-/// cell in the concatenated source code. These offsets are in sorted order.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CellOffsets(Vec<TextSize>);
 
 impl CellOffsets {
-    /// Create a new [`CellOffsets`] with the given capacity.
     pub(crate) fn with_capacity(capacity: usize) -> Self {
         Self(Vec::with_capacity(capacity))
     }
 
-    /// Push a new offset to the end of the [`CellOffsets`].
-    ///
-    /// # Panics
-    ///
-    /// Panics if the offset is less than the last offset pushed.
     pub(crate) fn push(&mut self, offset: TextSize) {
         if let Some(last_offset) = self.0.last() {
             assert!(
@@ -230,7 +213,6 @@ impl CellOffsets {
         self.0.push(offset);
     }
 
-    /// Returns the range of the cell containing the given offset, if any.
     pub fn containing_range(&self, offset: TextSize) -> Option<TextRange> {
         self.array_windows::<2>().find_map(|[start, end]| {
             if *start <= offset && offset < *end {
@@ -241,27 +223,6 @@ impl CellOffsets {
         })
     }
 
-    /// Returns `true` if the given range contains a cell boundary.
-    ///
-    /// A range starting at the cell boundary isn't considered to contain the cell boundary
-    /// as it starts right after it. A range starting before a cell boundary
-    /// and ending exactly at the boundary is considered to contain the cell boundary.
-    ///
-    /// # Examples
-    /// Cell 1:
-    ///
-    /// ```py
-    /// import c
-    /// ```
-    ///
-    /// Cell 2:
-    ///
-    /// ```py
-    /// import os
-    /// ```
-    ///
-    /// The range `import c`..`import os`, contains a cell boundary because it starts before cell 2 and ends in cell 2 (`end=cell2_boundary`).
-    /// The `import os` contains no cell boundary because it starts at the start of cell 2 (at the cell boundary) but doesn't cross into another cell.
     pub fn has_cell_boundary(&self, range: TextRange) -> bool {
         let after_range_start = self.partition_point(|offset| *offset <= range.start());
         let Some(boundary) = self.get(after_range_start).copied() else {
@@ -271,14 +232,11 @@ impl CellOffsets {
         range.contains_inclusive(boundary)
     }
 
-    /// Returns an iterator over [`TextRange`]s covered by each cell.
     pub fn ranges(&self) -> impl Iterator<Item = TextRange> {
         self.array_windows::<2>()
             .map(|[start, end]| TextRange::new(*start, *end))
     }
 
-    /// Returns an iterator over the concatenated source ranges covered by each cell's actual
-    /// contents, excluding Ruff's synthetic trailing newline separator.
     pub fn content_ranges(&self) -> impl Iterator<Item = TextRange> {
         self.ranges().map(|range| {
             let end = range

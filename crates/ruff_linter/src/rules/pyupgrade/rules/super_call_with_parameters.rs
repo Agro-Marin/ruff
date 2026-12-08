@@ -9,49 +9,49 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for `super` calls that pass redundant arguments.
-///
-/// ## Why is this bad?
-/// In Python 3, `super` can be invoked without any arguments when: (1) the
-/// first argument is `__class__`, and (2) the second argument is equivalent to
-/// the first argument of the enclosing method.
-///
-/// When possible, omit the arguments to `super` to make the code more concise
-/// and maintainable.
-///
-/// ## Example
-/// ```python
-/// class A:
-///     def foo(self):
-///         pass
-///
-///
-/// class B(A):
-///     def bar(self):
-///         super(B, self).foo()
-/// ```
-///
-/// Use instead:
-/// ```python
-/// class A:
-///     def foo(self):
-///         pass
-///
-///
-/// class B(A):
-///     def bar(self):
-///         super().foo()
-/// ```
-///
-/// ## Fix safety
-///
-/// This rule's fix is marked as unsafe because removing the arguments from a call
-/// may delete comments that are attached to the arguments.
-///
-/// ## References
-/// - [Python documentation: `super`](https://docs.python.org/3/library/functions.html#super)
-/// - [super/MRO, Python's most misunderstood feature.](https://www.youtube.com/watch?v=X1PQ7zzltz4)
+#[doc = r#"## What it does
+Checks for `super` calls that pass redundant arguments.
+
+## Why is this bad?
+In Python 3, `super` can be invoked without any arguments when: (1) the
+first argument is `__class__`, and (2) the second argument is equivalent to
+the first argument of the enclosing method.
+
+When possible, omit the arguments to `super` to make the code more concise
+and maintainable.
+
+## Example
+```python
+class A:
+    def foo(self):
+        pass
+
+
+class B(A):
+    def bar(self):
+        super(B, self).foo()
+```
+
+Use instead:
+```python
+class A:
+    def foo(self):
+        pass
+
+
+class B(A):
+    def bar(self):
+        super().foo()
+```
+
+## Fix safety
+
+This rule's fix is marked as unsafe because removing the arguments from a call
+may delete comments that are attached to the arguments.
+
+## References
+- [Python documentation: `super`](https://docs.python.org/3/library/functions.html#super)
+- [super/MRO, Python's most misunderstood feature.](https://www.youtube.com/watch?v=X1PQ7zzltz4)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.155", category = Category::Style)]
 pub(crate) struct SuperCallWithParameters;
@@ -69,7 +69,6 @@ impl Violation for SuperCallWithParameters {
     }
 }
 
-/// UP008
 pub(crate) fn super_call_with_parameters(checker: &Checker, call: &ast::ExprCall) {
     if !is_super_call_with_arguments(call, checker) {
         return;
@@ -248,9 +247,6 @@ pub(crate) fn super_call_with_parameters(checker: &Checker, call: &ast::ExprCall
     }
 }
 
-/// Collects the chain of names from an attribute expression.
-///
-/// For example, `A.B.C` returns `["A", "B", "C"]`.
 fn collect_attribute_chain(expr: &Expr) -> Vec<&str> {
     let mut chain = Vec::new();
     let mut current = expr;
@@ -271,17 +267,10 @@ fn collect_attribute_chain(expr: &Expr) -> Vec<&str> {
     chain
 }
 
-/// Returns `true` if a call is an argumented `super` invocation.
 fn is_super_call_with_arguments(call: &ast::ExprCall, checker: &Checker) -> bool {
     checker.semantic().match_builtin_expr(&call.func, "super") && !call.arguments.is_empty()
 }
 
-/// Returns `true` if the callable body contains load references to `__class__` or `super` without
-/// a local binding.
-///
-/// This indicates that the callable relies on the implicit `__class__` cell variable created by
-/// Python when `super()` is called without arguments, making it unsafe to remove `super()`
-/// parameters.
 fn has_local_dunder_class_var_ref(
     callable_scope: &Scope,
     visit: impl FnOnce(&mut ClassCellReferenceFinder),
@@ -296,13 +285,10 @@ fn has_local_dunder_class_var_ref(
     finder.found()
 }
 
-/// Returns `true` if the call is to the built-in `builtins.super` function.
 fn is_builtins_super(semantic: &SemanticModel, call: &ast::ExprCall) -> bool {
     semantic.matches_qualified_name(&call.func, &["builtins", "super"])
 }
 
-/// A [`Visitor`] that searches for implicit reference to `__class__` cell,
-/// excluding nested class definitions.
 #[derive(Debug)]
 struct ClassCellReferenceFinder {
     has_class_cell: bool,

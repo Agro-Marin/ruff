@@ -8,24 +8,24 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for the use of non-ASCII characters in variable names.
-///
-/// ## Why is this bad?
-/// The use of non-ASCII characters in variable names can cause confusion
-/// and compatibility issues (see: [PEP 672]).
-///
-/// ## Example
-/// ```python
-/// ápple_count: int
-/// ```
-///
-/// Use instead:
-/// ```python
-/// apple_count: int
-/// ```
-///
-/// [PEP 672]: https://peps.python.org/pep-0672/
+#[doc = r#"## What it does
+Checks for the use of non-ASCII characters in variable names.
+
+## Why is this bad?
+The use of non-ASCII characters in variable names can cause confusion
+and compatibility issues (see: [PEP 672]).
+
+## Example
+```python
+ápple_count: int
+```
+
+Use instead:
+```python
+apple_count: int
+```
+
+[PEP 672]: https://peps.python.org/pep-0672/"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.5.0", category = Category::Pedantic)]
 pub(crate) struct NonAsciiName {
@@ -45,7 +45,6 @@ impl Violation for NonAsciiName {
     }
 }
 
-/// PLC2401
 pub(crate) fn non_ascii_name(checker: &Checker, binding: &Binding) {
     let locator = checker.locator();
     let name = binding.name(locator.contents());

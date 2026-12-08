@@ -1,13 +1,9 @@
-//! Utility functions common to language server request handlers
-//! that return symbol information.
-
 use lsp_types::{BaseSymbolInformation, SymbolInformation, SymbolKind};
 use ty_ide::SymbolInfo;
 
 use crate::Db;
 use crate::document::{PositionEncoding, ToRangeExt};
 
-/// Convert `ty_ide` `SymbolKind` to LSP `SymbolKind`
 pub(crate) fn convert_symbol_kind(kind: ty_ide::SymbolKind) -> SymbolKind {
     match kind {
         ty_ide::SymbolKind::Module => SymbolKind::Module,
@@ -25,10 +21,6 @@ pub(crate) fn convert_symbol_kind(kind: ty_ide::SymbolKind) -> SymbolKind {
     }
 }
 
-/// Convert a `ty_ide` `SymbolInfo` to LSP `SymbolInformation`
-///
-/// Returns `None` if the symbol's range cannot be converted to a location
-/// (e.g., if the file cannot be converted to a URI).
 pub(crate) fn convert_to_lsp_symbol_information(
     db: &dyn Db,
     file: ruff_db::files::File,

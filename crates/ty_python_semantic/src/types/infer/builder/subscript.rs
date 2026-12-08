@@ -41,8 +41,6 @@ use ty_python_core::definition::Definition;
 use ty_python_core::scope::FileScopeId;
 use ty_python_core::{SemanticIndex, place_table};
 
-/// Given a string literal or a union of string literals, return an iterator over the contained
-/// strings, or `None` if the type is neither.
 fn string_literal_values<'db>(
     db: &'db dyn Db,
     ty: Type<'db>,
@@ -165,12 +163,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         }
     }
 
-    /// Infer a subscript load, returning its inferred type when the subscription succeeds.
-    ///
-    /// If the subscription fails, report the error and return the type that should be used to
-    /// continue inference. This recovery type may be `Unknown` or, for example, the return type of
-    /// `__getitem__` when its arguments are invalid. Keeping it separate from a successful result
-    /// lets augmented assignments check their right-hand side without attempting a failed store.
     pub(super) fn infer_subscript_load(
         &mut self,
         subscript: &ast::ExprSubscript,
@@ -620,10 +612,8 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
             ParamSpecForTypeVar,
             UnsatisfiedBound,
             UnsatisfiedConstraints,
-            /// These two errors override the errors above, causing all specializations to be `Unknown`.
             MissingTypeVars,
             TooManyArguments,
-            /// This error overrides the errors above, causing the type itself to be `Unknown`.
             NonGeneric,
         }
 
@@ -644,16 +634,11 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
             );
         }
 
-        /// A type argument after expanding any allowed `Unpack[tuple[...]]` syntax.
         #[derive(Clone, Copy)]
         struct TypeArgument<'ast, 'db> {
-            /// The source expression used for diagnostics and deferred inference.
             node: &'ast ast::Expr,
-            /// The already-inferred type, if this argument did not need deferred inference.
             ty: Option<Type<'db>>,
-            /// Whether this argument still needs unpacking after fixed tuples have been expanded.
             is_unpack: bool,
-            /// The index of the original source argument before any `Unpack` expansion.
             source_index: usize,
         }
 
@@ -1275,8 +1260,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         }
     }
 
-    /// Infer the type of the expression that represents an explicit specialization of a
-    /// `ParamSpec` type variable.
     fn infer_paramspec_explicit_specialization_value(
         &mut self,
         expr: &ast::Expr,
@@ -1447,7 +1430,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         Err(())
     }
 
-    /// Infer a subscription and report failures while preserving their recovery types.
     pub(super) fn infer_subscript_expression_types(
         &self,
         subscript: &ast::ExprSubscript,
@@ -1620,7 +1602,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         )
     }
 
-    /// Validate a subscript assignment of the form `object[key] = rhs_value`.
     pub(super) fn validate_subscript_assignment(
         &mut self,
         target: &ast::ExprSubscript,
@@ -2145,7 +2126,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         }
     }
 
-    /// Validate a subscript deletion of the form `del object[key]`.
     fn validate_subscript_deletion(
         &self,
         target: &ast::ExprSubscript,
@@ -2363,7 +2343,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         }
     }
 
-    /// Check if a type supports subscript deletion (has `__delitem__`).
     fn can_delete_subscript(&self, object_ty: Type<'db>, slice_ty: Type<'db>) -> bool {
         let db = self.db();
         object_ty
@@ -2377,15 +2356,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
             .is_ok()
     }
 
-    /// Infer the contents of `Annotated[T, metadata, ...]` for value, type, and annotation
-    /// expressions. The first argument supplies the type and any annotation qualifiers;
-    /// metadata is checked as ordinary expressions and does not affect the returned type.
-    ///
-    /// Type and annotation callers use this result directly. The value-expression caller
-    /// wraps it in an `Annotated` object type.
-    ///
-    /// Return `None` if there is no first argument, so value inference can distinguish a
-    /// missing type from a type that infers to `Unknown`.
     pub(super) fn parse_subscription_of_annotated_special_form<T>(
         &mut self,
         subscript: &ast::ExprSubscript,
@@ -2423,22 +2393,12 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum LegacyGenericContextError<'db> {
-    /// It's invalid to subscript `Generic` or `Protocol` with this type.
     InvalidArgument(Type<'db>),
-    /// It's invalid to subscript `Generic` or `Protocol` with a variadic tuple type.
-    /// We should emit a diagnostic for this, but we don't yet.
     VariadicTupleArguments,
-    /// A duplicate typevar was provided.
     DuplicateTypevar(&'db str),
-    /// A `TypeVarTuple` was provided but not unpacked.
-    ///
-    /// The generic context is available when the argument is a bound `TypeVarTuple` and is used
-    /// to avoid cascading errors during recovery.
     TypeVarTupleMustBeUnpacked(Option<GenericContext<'db>>),
 }
 
-/// Validate the type arguments to `Generic[...]` or `Protocol[...]`, returning
-/// either the resulting [`GenericContext`] or a [`SubscriptError`].
 #[expect(clippy::too_many_arguments)]
 fn infer_legacy_generic_subscript<'db>(
     db: &'db dyn Db,
@@ -2485,8 +2445,6 @@ fn infer_legacy_generic_subscript<'db>(
     }
 }
 
-/// Parse the type arguments to `Generic[...]` or `Protocol[...]` and validate
-/// that each argument is a type variable.
 fn legacy_generic_class_context<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,

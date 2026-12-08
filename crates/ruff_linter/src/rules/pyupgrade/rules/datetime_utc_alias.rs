@@ -9,35 +9,35 @@ use crate::codes::Category;
 use crate::importer::ImportRequest;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for uses of `datetime.timezone.utc`.
-///
-/// ## Why is this bad?
-/// As of Python 3.11, `datetime.UTC` is an alias for `datetime.timezone.utc`.
-/// The alias is more readable and generally preferred over the full path.
-///
-/// ## Example
-/// ```python
-/// import datetime
-///
-/// datetime.timezone.utc
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import datetime
-///
-/// datetime.UTC
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as safe, unless the expression contains comments.
-///
-/// ## Options
-/// - `target-version`
-///
-/// ## References
-/// - [Python documentation: `datetime.UTC`](https://docs.python.org/3/library/datetime.html#datetime.UTC)
+#[doc = r#"## What it does
+Checks for uses of `datetime.timezone.utc`.
+
+## Why is this bad?
+As of Python 3.11, `datetime.UTC` is an alias for `datetime.timezone.utc`.
+The alias is more readable and generally preferred over the full path.
+
+## Example
+```python
+import datetime
+
+datetime.timezone.utc
+```
+
+Use instead:
+```python
+import datetime
+
+datetime.UTC
+```
+
+## Fix safety
+This rule's fix is marked as safe, unless the expression contains comments.
+
+## Options
+- `target-version`
+
+## References
+- [Python documentation: `datetime.UTC`](https://docs.python.org/3/library/datetime.html#datetime.UTC)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.192", category = Category::Style)]
 pub(crate) struct DatetimeTimezoneUTC;
@@ -55,7 +55,6 @@ impl Violation for DatetimeTimezoneUTC {
     }
 }
 
-/// UP017
 pub(crate) fn datetime_utc_alias(checker: &Checker, expr: &Expr) {
     if checker
         .semantic()

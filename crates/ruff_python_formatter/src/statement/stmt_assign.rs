@@ -94,12 +94,9 @@ impl FormatNodeRule<StmtAssign> for FormatStmtAssign {
     }
 }
 
-/// Formats a single target with the equal operator.
 struct FormatTargetWithEqualOperator<'a> {
     target: &'a Expr,
 
-    /// Whether parentheses should be preserved as in the source or if the target
-    /// should only be parenthesized if necessary (because of comments or because it doesn't fit).
     preserve_parentheses: bool,
 }
 
@@ -124,135 +121,128 @@ impl Format<PyFormatContext<'_>> for FormatTargetWithEqualOperator<'_> {
     }
 }
 
-/// Formats the last expression in statements that start with a keyword (like `return`) or after an operator (assignments).
-///
-/// The implementation avoids parenthesizing unsplittable values (like `None`, `True`, `False`, Names, a subset of strings)
-/// if the value won't fit even when parenthesized.
-///
-/// ## Trailing comments
-/// Trailing comments are inlined inside the `value`'s parentheses rather than formatted at the end
-/// of the statement for unsplittable values if the `value` gets parenthesized.
-///
-/// Inlining the trailing comments prevent situations where the parenthesized value
-/// still exceeds the configured line width, but parenthesizing helps to make the trailing comment fit.
-/// Instead, it only parenthesizes `value` if it makes both the `value` and the trailing comment fit.
-/// See [PR 8431](https://github.com/astral-sh/ruff/pull/8431) for more details.
-///
-/// The implementation formats the statement's and value's trailing end of line comments:
-/// * after the expression if the expression needs no parentheses (necessary or the `expand_parent` makes the group never fit).
-/// * inside the parentheses if the expression exceeds the line-width.
-///
-/// ```python
-/// a = loooooooooooooooooooooooooooong # with_comment
-/// b = (
-///     short # with_comment
-/// )
-/// ```
-///
-/// Which gets formatted to:
-///
-/// ```python
-/// # formatted
-/// a = (
-///     loooooooooooooooooooooooooooong # with comment
-/// )
-/// b = short # with comment
-/// ```
-///
-/// The long name gets parenthesized because it exceeds the configured line width and the trailing comment of the
-/// statement gets formatted inside (instead of outside) the parentheses.
-///
-/// No parentheses are added for `short` because it fits into the configured line length, regardless of whether
-/// the comment exceeds the line width or not.
-///
-/// This logic isn't implemented in `place_comment` by associating trailing statement comments to the expression because
-/// doing so breaks the suite empty lines formatting that relies on trailing comments to be stored on the statement.
+#[doc = " Formats the last expression in statements that start with a keyword (like `return`) or after an operator (assignments)."]
+#[doc = ""]
+#[doc = " The implementation avoids parenthesizing unsplittable values (like `None`, `True`, `False`, Names, a subset of strings)"]
+#[doc = " if the value won't fit even when parenthesized."]
+#[doc = ""]
+#[doc = " ## Trailing comments"]
+#[doc = " Trailing comments are inlined inside the `value`'s parentheses rather than formatted at the end"]
+#[doc = " of the statement for unsplittable values if the `value` gets parenthesized."]
+#[doc = ""]
+#[doc = " Inlining the trailing comments prevent situations where the parenthesized value"]
+#[doc = " still exceeds the configured line width, but parenthesizing helps to make the trailing comment fit."]
+#[doc = " Instead, it only parenthesizes `value` if it makes both the `value` and the trailing comment fit."]
+#[doc = " See [PR 8431](https://github.com/astral-sh/ruff/pull/8431) for more details."]
+#[doc = ""]
+#[doc = " The implementation formats the statement's and value's trailing end of line comments:"]
+#[doc = " * after the expression if the expression needs no parentheses (necessary or the `expand_parent` makes the group never fit)."]
+#[doc = " * inside the parentheses if the expression exceeds the line-width."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " a = loooooooooooooooooooooooooooong # with_comment"]
+#[doc = " b = ("]
+#[doc = "     short # with_comment"]
+#[doc = " )"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Which gets formatted to:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " # formatted"]
+#[doc = " a = ("]
+#[doc = "     loooooooooooooooooooooooooooong # with comment"]
+#[doc = " )"]
+#[doc = " b = short # with comment"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " The long name gets parenthesized because it exceeds the configured line width and the trailing comment of the"]
+#[doc = " statement gets formatted inside (instead of outside) the parentheses."]
+#[doc = ""]
+#[doc = " No parentheses are added for `short` because it fits into the configured line length, regardless of whether"]
+#[doc = " the comment exceeds the line width or not."]
+#[doc = ""]
+#[doc = " This logic isn't implemented in `place_comment` by associating trailing statement comments to the expression because"]
+#[doc = " doing so breaks the suite empty lines formatting that relies on trailing comments to be stored on the statement."]
 #[derive(Debug)]
 pub(super) enum FormatStatementsLastExpression<'a> {
-    /// Prefers to split what's left of `value` before splitting the value.
-    ///
-    /// ```python
-    /// aaaaaaa[bbbbbbbb] = some_long_value
-    /// ```
-    ///
-    /// This layout splits `aaaaaaa[bbbbbbbb]` first assuming the whole statements exceeds the line width, resulting in
-    ///
-    /// ```python
-    /// aaaaaaa[
-    ///     bbbbbbbb
-    /// ] = some_long_value
-    /// ```
-    ///
-    /// This layout is preferred over [`Self::RightToLeft`] if the left is unsplittable (single
-    /// keyword like `return` or a Name) because it has better performance characteristics.
+    #[doc = " Prefers to split what's left of `value` before splitting the value."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " aaaaaaa[bbbbbbbb] = some_long_value"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " This layout splits `aaaaaaa[bbbbbbbb]` first assuming the whole statements exceeds the line width, resulting in"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " aaaaaaa["]
+    #[doc = "     bbbbbbbb"]
+    #[doc = " ] = some_long_value"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " This layout is preferred over [`Self::RightToLeft`] if the left is unsplittable (single"]
+    #[doc = " keyword like `return` or a Name) because it has better performance characteristics."]
     LeftToRight {
-        /// The right side of an assignment or the value returned in a return statement.
         value: &'a Expr,
 
-        /// The parent statement that encloses the `value` expression.
         statement: AnyNodeRef<'a>,
     },
 
-    /// Prefers parenthesizing the value before splitting the left side. Specific to assignments.
-    ///
-    /// Formats what's left of `value` together with the assignment operator and the assigned `value`.
-    /// This layout prefers parenthesizing the value over parenthesizing the left (target or type annotation):
-    ///
-    /// ```python
-    /// aaaaaaa[bbbbbbbb] = some_long_value
-    /// ```
-    ///
-    /// gets formatted to...
-    ///
-    /// ```python
-    /// aaaaaaa[bbbbbbbb] = (
-    ///     some_long_value
-    /// )
-    /// ```
-    ///
-    /// ... regardless whether the value will fit or not.
-    ///
-    /// The left only gets parenthesized if the left exceeds the configured line width on its own or
-    /// is forced to split because of a magical trailing comma or contains comments:
-    ///
-    /// ```python
-    /// aaaaaaa[bbbbbbbb_exceeds_the_line_width] = some_long_value
-    /// ```
-    ///
-    /// gets formatted to
-    /// ```python
-    /// aaaaaaa[
-    ///     bbbbbbbb_exceeds_the_line_width
-    /// ] = some_long_value
-    /// ```
-    ///
-    /// The layout avoids parenthesizing the value when the left splits to avoid
-    /// unnecessary parentheses. Adding the parentheses, as shown in the below example, reduces readability.
-    ///
-    /// ```python
-    /// aaaaaaa[
-    ///     bbbbbbbb_exceeds_the_line_width
-    /// ] = (
-    ///     some_long_value
-    /// )
-    ///
-    /// ## Non-fluent Call Expressions
-    /// Non-fluent call expressions in the `value` position are only parenthesized if the opening parentheses
-    /// exceeds the configured line length. The layout prefers splitting after the opening parentheses
-    /// if the `callee` expression and the opening parentheses fit.
-    /// fits on the line.
+    #[doc = " Prefers parenthesizing the value before splitting the left side. Specific to assignments."]
+    #[doc = ""]
+    #[doc = " Formats what's left of `value` together with the assignment operator and the assigned `value`."]
+    #[doc = " This layout prefers parenthesizing the value over parenthesizing the left (target or type annotation):"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " aaaaaaa[bbbbbbbb] = some_long_value"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " gets formatted to..."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " aaaaaaa[bbbbbbbb] = ("]
+    #[doc = "     some_long_value"]
+    #[doc = " )"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " ... regardless whether the value will fit or not."]
+    #[doc = ""]
+    #[doc = " The left only gets parenthesized if the left exceeds the configured line width on its own or"]
+    #[doc = " is forced to split because of a magical trailing comma or contains comments:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " aaaaaaa[bbbbbbbb_exceeds_the_line_width] = some_long_value"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " gets formatted to"]
+    #[doc = " ```python"]
+    #[doc = " aaaaaaa["]
+    #[doc = "     bbbbbbbb_exceeds_the_line_width"]
+    #[doc = " ] = some_long_value"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " The layout avoids parenthesizing the value when the left splits to avoid"]
+    #[doc = " unnecessary parentheses. Adding the parentheses, as shown in the below example, reduces readability."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " aaaaaaa["]
+    #[doc = "     bbbbbbbb_exceeds_the_line_width"]
+    #[doc = " ] = ("]
+    #[doc = "     some_long_value"]
+    #[doc = " )"]
+    #[doc = ""]
+    #[doc = " ## Non-fluent Call Expressions"]
+    #[doc = " Non-fluent call expressions in the `value` position are only parenthesized if the opening parentheses"]
+    #[doc = " exceeds the configured line length. The layout prefers splitting after the opening parentheses"]
+    #[doc = " if the `callee` expression and the opening parentheses fit."]
+    #[doc = " fits on the line."]
     RightToLeft {
-        /// The expression that comes before the assignment operator. This is either
-        /// the last target, or the type annotation of an annotated assignment.
         before_operator: AnyBeforeOperator<'a>,
 
-        /// The assignment operator. Either `Assign` (`=`) or the operator used by the augmented assignment statement.
         operator: AnyAssignmentOperator,
 
-        /// The assigned `value`.
         value: &'a Expr,
 
-        /// The assignment statement.
         statement: AnyNodeRef<'a>,
     },
 }
@@ -836,62 +826,62 @@ impl Format<PyFormatContext<'_>> for InterpolatedString<'_> {
     }
 }
 
-/// Formats an f/t-string that is at the value position of an assignment statement.
-///
-/// For legibility, we discuss only the case of f-strings below, but the
-/// same comments apply to t-strings.
-///
-/// This is just a wrapper around [`FormatFString`](crate::other::f_string::FormatFString) while
-/// considering a special case when the f-string is at an assignment statement's value position.
-/// This is necessary to prevent an instability where an f-string contains a multiline expression
-/// and the f-string fits on the line, but only when it's surrounded by parentheses.
-///
-/// ```python
-/// aaaaaaaaaaaaaaaaaa = f"testeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee{
-///     expression}moreeeeeeeeeeeeeeeee"
-/// ```
-///
-/// Without the special handling, this would get formatted to:
-/// ```python
-/// aaaaaaaaaaaaaaaaaa = f"testeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee{
-///     expression
-/// }moreeeeeeeeeeeeeeeee"
-/// ```
-///
-/// However, if the parentheses already existed in the source like:
-/// ```python
-/// aaaaaaaaaaaaaaaaaa = (
-///     f"testeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee{expression}moreeeeeeeeeeeeeeeee"
-/// )
-/// ```
-///
-/// Then, it would remain unformatted because it fits on the line. This means that even in the
-/// first example, the f-string should be formatted by surrounding it with parentheses.
-///
-/// One might ask why not just use the `BestFit` layout in this case. Consider the following
-/// example in which the f-string doesn't fit on the line even when surrounded by parentheses:
-/// ```python
-/// xxxxxxx = f"{
-///     {'aaaaaaaaaaaaaaaaaaaaaaaaa', 'bbbbbbbbbbbbbbbbbbbbbbbbbbb', 'cccccccccccccccccccccccccc'}
-/// }"
-/// ```
-///
-/// The `BestFit` layout will format this as:
-/// ```python
-/// xxxxxxx = (
-///     f"{
-///         {
-///             'aaaaaaaaaaaaaaaaaaaaaaaaa',
-///             'bbbbbbbbbbbbbbbbbbbbbbbbbbb',
-///             'cccccccccccccccccccccccccc',
-///         }
-///     }"
-/// )
-/// ```
-///
-/// The reason for this is because (a) f-string already has a multiline expression thus it tries to
-/// break the expression and (b) the `BestFit` layout doesn't considers the layout where the
-/// multiline f-string isn't surrounded by parentheses.
+#[doc = " Formats an f/t-string that is at the value position of an assignment statement."]
+#[doc = ""]
+#[doc = " For legibility, we discuss only the case of f-strings below, but the"]
+#[doc = " same comments apply to t-strings."]
+#[doc = ""]
+#[doc = " This is just a wrapper around [`FormatFString`](crate::other::f_string::FormatFString) while"]
+#[doc = " considering a special case when the f-string is at an assignment statement's value position."]
+#[doc = " This is necessary to prevent an instability where an f-string contains a multiline expression"]
+#[doc = " and the f-string fits on the line, but only when it's surrounded by parentheses."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " aaaaaaaaaaaaaaaaaa = f\"testeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee{"]
+#[doc = "     expression}moreeeeeeeeeeeeeeeee\""]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Without the special handling, this would get formatted to:"]
+#[doc = " ```python"]
+#[doc = " aaaaaaaaaaaaaaaaaa = f\"testeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee{"]
+#[doc = "     expression"]
+#[doc = " }moreeeeeeeeeeeeeeeee\""]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " However, if the parentheses already existed in the source like:"]
+#[doc = " ```python"]
+#[doc = " aaaaaaaaaaaaaaaaaa = ("]
+#[doc = "     f\"testeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee{expression}moreeeeeeeeeeeeeeeee\""]
+#[doc = " )"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Then, it would remain unformatted because it fits on the line. This means that even in the"]
+#[doc = " first example, the f-string should be formatted by surrounding it with parentheses."]
+#[doc = ""]
+#[doc = " One might ask why not just use the `BestFit` layout in this case. Consider the following"]
+#[doc = " example in which the f-string doesn't fit on the line even when surrounded by parentheses:"]
+#[doc = " ```python"]
+#[doc = " xxxxxxx = f\"{"]
+#[doc = "     {'aaaaaaaaaaaaaaaaaaaaaaaaa', 'bbbbbbbbbbbbbbbbbbbbbbbbbbb', 'cccccccccccccccccccccccccc'}"]
+#[doc = " }\""]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " The `BestFit` layout will format this as:"]
+#[doc = " ```python"]
+#[doc = " xxxxxxx = ("]
+#[doc = "     f\"{"]
+#[doc = "         {"]
+#[doc = "             'aaaaaaaaaaaaaaaaaaaaaaaaa',"]
+#[doc = "             'bbbbbbbbbbbbbbbbbbbbbbbbbbb',"]
+#[doc = "             'cccccccccccccccccccccccccc',"]
+#[doc = "         }"]
+#[doc = "     }\""]
+#[doc = " )"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " The reason for this is because (a) f-string already has a multiline expression thus it tries to"]
+#[doc = " break the expression and (b) the `BestFit` layout doesn't considers the layout where the"]
+#[doc = " multiline f-string isn't surrounded by parentheses."]
 fn format_interpolated_string_assignment<'a>(
     string: StringLike<'a>,
     context: &PyFormatContext,
@@ -1053,7 +1043,6 @@ impl Format<PyFormatContext<'_>> for AnyBeforeOperator<'_> {
     }
 }
 
-/// Returns `true` for unsplittable expressions for which comments should be inlined.
 fn should_inline_comments(
     expression: &Expr,
     parent: AnyNodeRef,
@@ -1079,7 +1068,6 @@ fn should_inline_comments(
     }
 }
 
-/// Tests whether an expression for which comments shouldn't be inlined should use the best fit layout
 fn should_non_inlineable_use_best_fit(
     expr: &Expr,
     parent: AnyNodeRef,
@@ -1097,8 +1085,6 @@ fn should_non_inlineable_use_best_fit(
     }
 }
 
-/// Returns `true` for targets that have their own set of parentheses when they split,
-/// in which case we want to avoid parenthesizing the assigned value.
 pub(super) fn has_target_own_parentheses(target: &Expr, context: &PyFormatContext) -> bool {
     matches!(target, Expr::Tuple(_)) || has_own_parentheses(target, context).is_some()
 }
@@ -1120,7 +1106,6 @@ fn is_attribute_with_parenthesized_value(target: &Expr, context: &PyFormatContex
     }
 }
 
-/// Like [`maybe_parenthesize_expression`] but with special handling for lambdas.
 fn maybe_parenthesize_value<'a>(
     expression: &'a Expr,
     parent: AnyNodeRef<'a>,

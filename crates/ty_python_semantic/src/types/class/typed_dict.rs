@@ -98,7 +98,6 @@ pub(super) fn synthesize_typed_dict_method<'db>(
     }
 }
 
-/// Enum unifying the field schema for both dynamic and static `TypedDict` representations.
 #[derive(Debug, Copy, Clone)]
 pub(super) enum TypedDictFields<'db> {
     Dynamic(&'db TypedDictSchema<'db>),
@@ -129,17 +128,6 @@ impl<'db> TypedDictFields<'db> {
     }
 }
 
-/// Synthesize the `__init__` method for a `TypedDict`.
-///
-/// overloads:
-/// 1. `__init__(self, __map: TD, /, *, field1: T1 = ..., field2: T2 = ...) -> None`
-///    Allows passing another instance of the `TypedDict` when creating a new instance.
-///    Technically, `__map` could accept a subset of the `TypedDict` if the remaining
-///    fields are provided as keyword arguments. Such mixed calls use dedicated constructor
-///    validation instead because this overload cannot describe the overwritten mapping entries.
-///    Fields that are not valid Python identifiers are collapsed into `**kwargs`.
-/// 2. `__init__(self, *, field1: T1, field2: T2 = ...) -> None`
-///    Keyword-only. Fields that are not valid Python identifiers are collapsed into `**kwargs`.
 fn synthesize_typed_dict_init<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -221,7 +209,6 @@ fn synthesize_typed_dict_init<'db>(
     ))
 }
 
-/// Synthesize the `__getitem__` method for a `TypedDict`.
 fn synthesize_typed_dict_getitem<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -262,7 +249,6 @@ fn synthesize_typed_dict_getitem<'db>(
     ))
 }
 
-/// Synthesize the `__setitem__` method for a `TypedDict`.
 fn synthesize_typed_dict_setitem<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -321,7 +307,6 @@ fn synthesize_typed_dict_setitem<'db>(
     ))
 }
 
-/// Synthesize the `__delitem__` method for a `TypedDict`.
 fn synthesize_typed_dict_delitem<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -374,7 +359,6 @@ fn synthesize_typed_dict_delitem<'db>(
     ))
 }
 
-/// Synthesize the `get` method for a `TypedDict`.
 fn synthesize_typed_dict_get<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -505,7 +489,6 @@ fn synthesize_typed_dict_get<'db>(
     ))
 }
 
-/// Synthesize the `update` method for a `TypedDict`.
 fn synthesize_typed_dict_update<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -576,7 +559,6 @@ fn synthesize_typed_dict_update<'db>(
     Type::function_like_callable(db, update_signature)
 }
 
-/// Synthesize the `pop` method for a `TypedDict`.
 fn synthesize_typed_dict_pop<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -652,7 +634,6 @@ fn synthesize_typed_dict_pop<'db>(
     ))
 }
 
-/// Synthesize the `setdefault` method for a `TypedDict`.
 fn synthesize_typed_dict_setdefault<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -717,7 +698,6 @@ fn synthesize_typed_dict_no_argument_method<'db>(
     )
 }
 
-/// Synthesize `items`, `keys`, or `values` for a closed or extra-items `TypedDict`.
 fn synthesize_typed_dict_view_method<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -742,7 +722,6 @@ fn synthesize_typed_dict_view_method<'db>(
     synthesize_typed_dict_no_argument_method(db, typed_dict, return_ty)
 }
 
-/// Synthesize a merge operator (`__or__`, `__ror__`, or `__ior__`) for a `TypedDict`.
 fn synthesize_typed_dict_merge<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -822,28 +801,10 @@ fn synthesize_typed_dict_merge<'db>(
     ))
 }
 
-/// Represents a `TypedDict` created via the functional form:
-/// ```python
-/// Movie = TypedDict("Movie", {"name": str, "year": int})
-/// Movie = TypedDict("Movie", {"name": str, "year": int}, total=False)
-/// ```
-///
-/// The type of `Movie` would be `type[Movie]` where `Movie` is a `DynamicTypedDictLiteral`.
-///
-/// The field schema is represented by a separate [`TypedDictSchema`].
 #[derive(Clone, Debug, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 pub enum DynamicTypedDictAnchor<'db> {
-    /// The `TypedDict()` call is assigned to a variable.
-    ///
-    /// The `Definition` uniquely identifies this `TypedDict`. Field types are computed lazily
-    /// during deferred inference so recursive `TypedDict` definitions can resolve correctly.
     Definition(Definition<'db>),
 
-    /// The `TypedDict()` call is "dangling" (not assigned to a variable).
-    ///
-    /// The [`DynamicClassScopeOffset`] locates the call relative to the enclosing scope.
-    /// The eagerly computed `spec` preserves field types for inline uses like
-    /// `TypedDict("Point", {"x": int})(x=1)`.
     ScopeOffset {
         scope: ScopeId<'db>,
         offset: DynamicClassScopeOffset,
@@ -879,16 +840,9 @@ impl<'db> DynamicTypedDictAnchor<'db> {
 
 #[salsa::interned(debug, heap_size = ruff_memory_usage::heap_size)]
 pub struct DynamicTypedDictLiteral<'db> {
-    /// The name of the TypedDict (from the first argument).
     #[returns(ref)]
     pub(crate) name: Name,
 
-    /// The anchor for this dynamic TypedDict, providing stable identity.
-    ///
-    /// - `Definition`: The call is assigned to a variable. The definition
-    ///   uniquely identifies this TypedDict and can be used to find the call.
-    /// - `ScopeOffset`: The call is "dangling" (not assigned). Its location
-    ///   is relative to the enclosing scope, and the eagerly computed spec is stored on the anchor.
     #[returns(ref)]
     pub(crate) anchor: DynamicTypedDictAnchor<'db>,
 
@@ -918,7 +872,6 @@ impl<'db> DynamicTypedDictLiteral<'db> {
 
 #[salsa::tracked]
 impl<'db> DynamicTypedDictLiteral<'db> {
-    /// Returns the definition where this `TypedDict` is created, if it was assigned to a variable.
     pub(crate) fn definition(self, db: &'db dyn Db) -> Option<Definition<'db>> {
         match self.anchor(db) {
             DynamicTypedDictAnchor::Definition(definition) => Some(*definition),
@@ -926,7 +879,6 @@ impl<'db> DynamicTypedDictLiteral<'db> {
         }
     }
 
-    /// Returns the scope in which this dynamic `TypedDict` was created.
     pub(crate) fn scope(self, db: &'db dyn Db) -> ScopeId<'db> {
         match self.anchor(db) {
             DynamicTypedDictAnchor::Definition(definition) => definition.scope(db),
@@ -934,7 +886,6 @@ impl<'db> DynamicTypedDictLiteral<'db> {
         }
     }
 
-    /// Returns the range of the `TypedDict` call expression.
     pub(crate) fn header_range(self, db: &'db dyn Db) -> TextRange {
         let anchor = match self.anchor(db) {
             DynamicTypedDictAnchor::Definition(definition) => {
@@ -947,7 +898,6 @@ impl<'db> DynamicTypedDictLiteral<'db> {
         dynamic_class_header_range(db, self.scope(db), anchor)
     }
 
-    /// Returns a [`Span`] pointing to the `TypedDict` call expression.
     pub(super) fn header_span(self, db: &'db dyn Db) -> Span {
         Span::from(self.scope(db).file(db)).with_range(self.header_range(db))
     }
@@ -970,10 +920,6 @@ impl<'db> DynamicTypedDictLiteral<'db> {
         }
     }
 
-    /// Get the MRO for this `TypedDict`.
-    ///
-    /// Functional `TypedDict` classes have the same MRO as class-based ones:
-    /// [self, `TypedDict`, object]
     #[salsa::tracked(returns(ref), heap_size = ruff_memory_usage::heap_size)]
     pub(crate) fn mro(self, db: &'db dyn Db) -> Mro<'db> {
         let self_base = ClassBase::Class(ClassType::NonGeneric(self.into()));
@@ -986,15 +932,11 @@ impl<'db> DynamicTypedDictLiteral<'db> {
         ])
     }
 
-    /// Returns the metaclass of this `TypedDict`.
-    ///
-    /// `TypedDict`s use `type` as their metaclass.
     pub(crate) fn metaclass(self, db: &'db dyn Db) -> Type<'db> {
         let env = ProgramEnvironment::from_scope(self.scope(db));
         KnownClass::Type.to_class_literal(db, &env)
     }
 
-    /// Look up a class-level member defined directly on this `TypedDict` (not inherited).
     pub(super) fn own_class_member(self, db: &'db dyn Db, name: &str) -> Member<'db> {
         let env = ProgramEnvironment::from_scope(self.scope(db));
         let typed_dict =
@@ -1005,7 +947,6 @@ impl<'db> DynamicTypedDictLiteral<'db> {
         .map_or_default(Member::definitely_declared)
     }
 
-    /// Look up a class-level member by name (including superclasses).
     pub(crate) fn class_member(
         self,
         db: &'db dyn Db,
@@ -1029,7 +970,6 @@ impl<'db> DynamicTypedDictLiteral<'db> {
     }
 }
 
-/// Resolves members of a schema that has no defining `TypedDict` class.
 pub(in crate::types) fn synthesized_typed_dict_class_member<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,

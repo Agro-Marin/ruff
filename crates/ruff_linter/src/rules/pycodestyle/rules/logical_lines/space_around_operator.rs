@@ -8,24 +8,24 @@ use crate::{AlwaysFixableViolation, Edit, Fix};
 
 use super::{LogicalLine, Whitespace};
 
-/// ## What it does
-/// Checks for extraneous tabs before an operator.
-///
-/// ## Why is this bad?
-/// According to [PEP 8], operators should be surrounded by at most a single space on either
-/// side.
-///
-/// ## Example
-/// ```python
-/// a = 4\t+ 5
-/// ```
-///
-/// Use instead:
-/// ```python
-/// a = 4 + 5
-/// ```
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#whitespace-in-expressions-and-statements
+#[doc = r#"## What it does
+Checks for extraneous tabs before an operator.
+
+## Why is this bad?
+According to [PEP 8], operators should be surrounded by at most a single space on either
+side.
+
+## Example
+```python
+a = 4\t+ 5
+```
+
+Use instead:
+```python
+a = 4 + 5
+```
+
+[PEP 8]: https://peps.python.org/pep-0008/#whitespace-in-expressions-and-statements"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.0.269", category = Category::Formatting)]
 pub(crate) struct TabBeforeOperator;
@@ -41,24 +41,24 @@ impl AlwaysFixableViolation for TabBeforeOperator {
     }
 }
 
-/// ## What it does
-/// Checks for extraneous whitespace before an operator.
-///
-/// ## Why is this bad?
-/// According to [PEP 8], operators should be surrounded by at most a single space on either
-/// side.
-///
-/// ## Example
-/// ```python
-/// a = 4  + 5
-/// ```
-///
-/// Use instead:
-/// ```python
-/// a = 4 + 5
-/// ```
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#whitespace-in-expressions-and-statements
+#[doc = r#"## What it does
+Checks for extraneous whitespace before an operator.
+
+## Why is this bad?
+According to [PEP 8], operators should be surrounded by at most a single space on either
+side.
+
+## Example
+```python
+a = 4  + 5
+```
+
+Use instead:
+```python
+a = 4 + 5
+```
+
+[PEP 8]: https://peps.python.org/pep-0008/#whitespace-in-expressions-and-statements"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.0.269", category = Category::Formatting)]
 pub(crate) struct MultipleSpacesBeforeOperator;
@@ -74,24 +74,24 @@ impl AlwaysFixableViolation for MultipleSpacesBeforeOperator {
     }
 }
 
-/// ## What it does
-/// Checks for extraneous tabs after an operator.
-///
-/// ## Why is this bad?
-/// According to [PEP 8], operators should be surrounded by at most a single space on either
-/// side.
-///
-/// ## Example
-/// ```python
-/// a = 4 +\t5
-/// ```
-///
-/// Use instead:
-/// ```python
-/// a = 4 + 5
-/// ```
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#whitespace-in-expressions-and-statements
+#[doc = r#"## What it does
+Checks for extraneous tabs after an operator.
+
+## Why is this bad?
+According to [PEP 8], operators should be surrounded by at most a single space on either
+side.
+
+## Example
+```python
+a = 4 +\t5
+```
+
+Use instead:
+```python
+a = 4 + 5
+```
+
+[PEP 8]: https://peps.python.org/pep-0008/#whitespace-in-expressions-and-statements"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.0.269", category = Category::Formatting)]
 pub(crate) struct TabAfterOperator;
@@ -107,24 +107,24 @@ impl AlwaysFixableViolation for TabAfterOperator {
     }
 }
 
-/// ## What it does
-/// Checks for extraneous whitespace after an operator.
-///
-/// ## Why is this bad?
-/// According to [PEP 8], operators should be surrounded by at most a single space on either
-/// side.
-///
-/// ## Example
-/// ```python
-/// a = 4 +  5
-/// ```
-///
-/// Use instead:
-/// ```python
-/// a = 4 + 5
-/// ```
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#whitespace-in-expressions-and-statements
+#[doc = r#"## What it does
+Checks for extraneous whitespace after an operator.
+
+## Why is this bad?
+According to [PEP 8], operators should be surrounded by at most a single space on either
+side.
+
+## Example
+```python
+a = 4 +  5
+```
+
+Use instead:
+```python
+a = 4 + 5
+```
+
+[PEP 8]: https://peps.python.org/pep-0008/#whitespace-in-expressions-and-statements"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.0.269", category = Category::Formatting)]
 pub(crate) struct MultipleSpacesAfterOperator;
@@ -140,22 +140,22 @@ impl AlwaysFixableViolation for MultipleSpacesAfterOperator {
     }
 }
 
-/// ## What it does
-/// Checks for extraneous tabs after a comma.
-///
-/// ## Why is this bad?
-/// Commas should be followed by one space, never tabs.
-///
-/// ## Example
-/// ```python
-/// a = 4,\t5
-/// ```
-///
-/// Use instead:
-/// ```python
-/// a = 4, 5
-/// ```
-///
+#[doc = r#"## What it does
+Checks for extraneous tabs after a comma.
+
+## Why is this bad?
+Commas should be followed by one space, never tabs.
+
+## Example
+```python
+a = 4,\t5
+```
+
+Use instead:
+```python
+a = 4, 5
+```
+"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.0.281", category = Category::Formatting)]
 pub(crate) struct TabAfterComma;
@@ -171,22 +171,22 @@ impl AlwaysFixableViolation for TabAfterComma {
     }
 }
 
-/// ## What it does
-/// Checks for extraneous whitespace after a comma.
-///
-/// ## Why is this bad?
-/// Consistency is good. This rule helps ensure you have a consistent
-/// formatting style across your project.
-///
-/// ## Example
-/// ```python
-/// a = 4,    5
-/// ```
-///
-/// Use instead:
-/// ```python
-/// a = 4, 5
-/// ```
+#[doc = r#"## What it does
+Checks for extraneous whitespace after a comma.
+
+## Why is this bad?
+Consistency is good. This rule helps ensure you have a consistent
+formatting style across your project.
+
+## Example
+```python
+a = 4,    5
+```
+
+Use instead:
+```python
+a = 4, 5
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.0.281", category = Category::Formatting)]
 pub(crate) struct MultipleSpacesAfterComma;
@@ -202,7 +202,6 @@ impl AlwaysFixableViolation for MultipleSpacesAfterComma {
     }
 }
 
-/// E221, E222, E223, E224
 pub(crate) fn space_around_operator(line: &LogicalLine, context: &LintContext) {
     let mut after_operator = false;
 
@@ -269,7 +268,6 @@ pub(crate) fn space_around_operator(line: &LogicalLine, context: &LintContext) {
     }
 }
 
-/// E241, E242
 pub(crate) fn space_after_comma(line: &LogicalLine, context: &LintContext) {
     for token in line.tokens() {
         if matches!(token.kind(), TokenKind::Comma) {

@@ -9,12 +9,7 @@ pub(crate) type ClientResponseHandler = Box<dyn FnOnce(&Client, lsp_server::Resp
 
 #[derive(Clone, Debug)]
 pub(crate) struct Client {
-    /// Channel to send messages back to the main loop.
     main_loop_sender: MainLoopSender,
-    /// Channel to send messages directly to the LSP client without going through the main loop.
-    ///
-    /// This is generally preferred because it reduces pressure on the main loop but it may not always be
-    /// possible if access to data on [`Session`] is required, which background tasks don't have.
     client_sender: ConnectionSender,
 }
 
@@ -26,18 +21,6 @@ impl Client {
         }
     }
 
-    /// Sends a request of kind `R` to the client, with associated parameters.
-    ///
-    /// The request is sent immediately.
-    /// The `response_handler` will be dispatched as soon as the client response
-    /// is processed on the main-loop. The handler always runs on the main-loop thread.
-    ///
-    /// # Note
-    /// This method takes a `session` so that we can register the pending-request
-    /// and send the response directly to the client. If this ever becomes too limiting (because we
-    /// need to send a request from somewhere where we don't have access to session), consider introducing
-    /// a new `send_deferred_request` method that doesn't take a session and instead sends
-    /// an `Action` to the main loop to send the request (the main loop has always access to session).
     pub(crate) fn send_request<R>(
         &self,
         session: &Session,
@@ -91,7 +74,6 @@ impl Client {
         Ok(())
     }
 
-    /// Sends a notification to the client.
     pub(crate) fn send_notification<N>(&self, params: N::Params) -> crate::Result<()>
     where
         N: lsp_types::Notification,
@@ -110,9 +92,6 @@ impl Client {
             })
     }
 
-    /// Sends a notification without any parameters to the client.
-    ///
-    /// This is useful for notifications that don't require any data.
     #[expect(dead_code)]
     fn send_notification_no_params(&self, method: &str) -> crate::Result<()> {
         self.client_sender
@@ -123,10 +102,6 @@ impl Client {
             .map_err(|error| anyhow!("Failed to send notification (method={method}): {error}"))
     }
 
-    /// Sends a response to the client for a given request ID.
-    ///
-    /// The response isn't sent immediately. Instead, it's queued up in the main loop
-    /// and checked for cancellation (each request must have exactly one response).
     pub(crate) fn respond<R>(
         &self,
         id: &RequestId,
@@ -147,9 +122,6 @@ impl Client {
             .map_err(|error| anyhow!("Failed to send response for request {id}: {error}"))
     }
 
-    /// Sends an error response to the client for a given request ID.
-    ///
-    /// The response isn't sent immediately. Instead, it's queued up in the main loop.
     pub(crate) fn respond_err(
         &self,
         id: RequestId,
@@ -165,9 +137,6 @@ impl Client {
             .map_err(|error| anyhow!("Failed to send response: {error}"))
     }
 
-    /// Shows a message to the user.
-    ///
-    /// This opens a pop up in VS Code showing `message`.
     pub(crate) fn show_message(
         &self,
         message: impl Display,
@@ -179,10 +148,6 @@ impl Client {
         })
     }
 
-    /// Sends a request to display a warning to the client with a formatted message. The warning is
-    /// sent in a `window/showMessage` notification.
-    ///
-    /// Logs an error if the message could not be sent.
     pub(crate) fn show_warning_message(&self, message: impl Display) {
         let result = self.show_message(message, lsp_types::MessageType::Warning);
 
@@ -191,10 +156,6 @@ impl Client {
         }
     }
 
-    /// Sends a request to display an error to the client with a formatted message. The error is
-    /// sent in a `window/showMessage` notification.
-    ///
-    /// Logs an error if the message could not be sent.
     pub(crate) fn show_error_message(&self, message: impl Display) {
         let result = self.show_message(message, lsp_types::MessageType::Error);
 

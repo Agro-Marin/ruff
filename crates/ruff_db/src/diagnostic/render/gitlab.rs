@@ -125,14 +125,6 @@ struct Message<'a> {
     location: Location,
 }
 
-/// The place in the source code where the issue was discovered.
-///
-/// According to the CodeClimate report format [specification] linked from the GitLab [docs], this
-/// field is required, so we fall back on a default `path` and position if the diagnostic doesn't
-/// have a primary span.
-///
-/// [specification]: https://github.com/codeclimate/platform/blob/master/spec/analyzers/SPEC.md#data-types
-/// [docs]: https://docs.gitlab.com/ci/testing/code_quality/#code-quality-report-format
 #[derive(Default, Serialize)]
 struct Location {
     path: String,
@@ -145,7 +137,6 @@ struct Positions {
     end: LineColumn,
 }
 
-/// Generate a unique fingerprint to identify a violation.
 fn fingerprint(diagnostic: &Diagnostic, project_path: &str, salt: u64) -> u64 {
     let mut hasher = DefaultHasher::new();
 
@@ -156,7 +147,6 @@ fn fingerprint(diagnostic: &Diagnostic, project_path: &str, salt: u64) -> u64 {
     hasher.finish()
 }
 
-/// Convert an absolute path to be relative to the specified project root.
 fn relativize_path_to<P: AsRef<Path>, R: AsRef<Path>>(path: P, project_root: R) -> String {
     format!(
         "{}",

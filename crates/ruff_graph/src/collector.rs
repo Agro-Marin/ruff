@@ -5,16 +5,11 @@ use ruff_python_ast::visitor::source_order::{
 use ruff_python_ast::{self as ast, Expr, Mod, Stmt};
 use ty_module_resolver::ModuleName;
 
-/// Collect all imports for a given Python file.
 #[derive(Default, Debug)]
 pub(crate) struct Collector<'a> {
-    /// The path to the current module.
     module_path: Option<&'a [String]>,
-    /// Whether to detect imports from string literals.
     string_imports: StringImports,
-    /// The collected imports from the Python AST.
     imports: Vec<CollectedImport>,
-    /// Whether to detect type checking imports
     type_checking_imports: bool,
 }
 
@@ -169,14 +164,6 @@ impl<'ast> SourceOrderVisitor<'ast> for Collector<'_> {
     }
 }
 
-/// Check if an expression is a `TYPE_CHECKING` condition.
-///
-/// Returns `true` for:
-/// - `TYPE_CHECKING`
-/// - `typing.TYPE_CHECKING`
-///
-/// NOTE: Aliased `TYPE_CHECKING`, i.e. `import typing.TYPE_CHECKING as TC; if TC: ...`
-/// will not be detected!
 fn is_type_checking_condition(expr: &Expr) -> bool {
     match expr {
         Expr::Name(ast::ExprName { id, .. }) => id.as_str() == "TYPE_CHECKING",
@@ -193,13 +180,7 @@ fn is_type_checking_condition(expr: &Expr) -> bool {
 
 #[derive(Debug)]
 pub(crate) enum CollectedImport {
-    /// The import was part of an `import` statement.
     Import(ModuleName),
-    /// The import was part of an `import from` statement.
     ImportFrom(ModuleName),
-    /// The import was detected from a string literal (e.g., `"a.b.c.MyClass"`).
-    ///
-    /// Unlike regular imports, the trailing components may refer to attributes rather than
-    /// modules. The resolver will try progressively shorter prefixes until one resolves.
     StringImport(ModuleName, usize),
 }

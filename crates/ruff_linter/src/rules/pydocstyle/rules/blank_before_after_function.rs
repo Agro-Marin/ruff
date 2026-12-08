@@ -13,35 +13,35 @@ use crate::docstrings::Docstring;
 use crate::registry::Rule;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for docstrings on functions that are separated by one or more blank
-/// lines from the function definition.
-///
-/// ## Why is this bad?
-/// Remove any blank lines between the function definition and its docstring,
-/// for consistency.
-///
-/// ## Example
-/// ```python
-/// def average(values: list[float]) -> float:
-///
-///     """Return the mean of the given values."""
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def average(values: list[float]) -> float:
-///     """Return the mean of the given values."""
-/// ```
-///
-/// ## Options
-///
-/// - `lint.pydocstyle.ignore-decorators`
-///
-/// ## References
-/// - [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
-/// - [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)
-/// - [Google Python Style Guide - Docstrings](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings)
+#[doc = r#"## What it does
+Checks for docstrings on functions that are separated by one or more blank
+lines from the function definition.
+
+## Why is this bad?
+Remove any blank lines between the function definition and its docstring,
+for consistency.
+
+## Example
+```python
+def average(values: list[float]) -> float:
+
+    """Return the mean of the given values."""
+```
+
+Use instead:
+```python
+def average(values: list[float]) -> float:
+    """Return the mean of the given values."""
+```
+
+## Options
+
+- `lint.pydocstyle.ignore-decorators`
+
+## References
+- [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
+- [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)
+- [Google Python Style Guide - Docstrings](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.70", category = Category::Formatting)]
 pub(crate) struct BlankLineBeforeFunction {
@@ -62,37 +62,37 @@ impl Violation for BlankLineBeforeFunction {
     }
 }
 
-/// ## What it does
-/// Checks for docstrings on functions that are separated by one or more blank
-/// lines from the function body.
-///
-/// ## Why is this bad?
-/// Remove any blank lines between the function body and the function
-/// docstring, for consistency.
-///
-/// ## Example
-/// ```python
-/// def average(values: list[float]) -> float:
-///     """Return the mean of the given values."""
-///
-///     return sum(values) / len(values)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def average(values: list[float]) -> float:
-///     """Return the mean of the given values."""
-///     return sum(values) / len(values)
-/// ```
-///
-/// ## Options
-///
-/// - `lint.pydocstyle.ignore-decorators`
-///
-/// ## References
-/// - [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
-/// - [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)
-/// - [Google Python Style Guide - Docstrings](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings)
+#[doc = r#"## What it does
+Checks for docstrings on functions that are separated by one or more blank
+lines from the function body.
+
+## Why is this bad?
+Remove any blank lines between the function body and the function
+docstring, for consistency.
+
+## Example
+```python
+def average(values: list[float]) -> float:
+    """Return the mean of the given values."""
+
+    return sum(values) / len(values)
+```
+
+Use instead:
+```python
+def average(values: list[float]) -> float:
+    """Return the mean of the given values."""
+    return sum(values) / len(values)
+```
+
+## Options
+
+- `lint.pydocstyle.ignore-decorators`
+
+## References
+- [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
+- [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)
+- [Google Python Style Guide - Docstrings](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.70", category = Category::Formatting)]
 pub(crate) struct BlankLineAfterFunction {
@@ -116,7 +116,6 @@ impl Violation for BlankLineAfterFunction {
 static INNER_FUNCTION_OR_CLASS_REGEX: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^\s+(?:(?:class|def|async def)\s|@)").unwrap());
 
-/// D201, D202
 pub(crate) fn blank_before_after_function(checker: &Checker, docstring: &Docstring) {
     let Some(function) = docstring.definition.as_function_def() else {
         return;

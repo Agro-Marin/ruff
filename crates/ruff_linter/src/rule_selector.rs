@@ -14,10 +14,6 @@ use crate::rule_redirects::{get_redirect, get_redirect_target};
 use crate::settings::types::PreviewMode;
 use crate::{warn_user_once_by_id, warn_user_once_by_message};
 
-/// A potential rule selector that has not yet been validated and tracks its source.
-///
-/// When adding a field of this type, update the list of selector settings in `toml::rule_selectors`
-/// so configuration lints also check the new field.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
 #[serde(transparent)]
 pub struct UnresolvedRuleSelector(RangedValue<String>);
@@ -93,7 +89,6 @@ impl RuleResolutionError {
         }
     }
 
-    /// Attach the configuration option where the error occurred.
     #[must_use]
     pub fn with_setting(mut self, setting: &'static str) -> Self {
         self.setting = Some(setting);
@@ -150,21 +145,12 @@ impl std::error::Error for RuleResolutionError {}
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum RuleSelector {
-    /// Select all rules (includes rules in preview if enabled)
     All,
-    /// Select all rules in a semantic category.
     Category(Category),
-    /// Legacy category to select both the `mccabe` and `flake8-comprehensions` linters
-    /// via a single selector.
     C,
-    /// Legacy category to select both the `flake8-debugger` and `flake8-print` linters
-    /// via a single selector.
     T,
-    /// Select all rules for a given linter.
     Linter(Linter),
-    /// Select all rules for a given linter with a given prefix.
     Prefix { prefix: RuleCodePrefix },
-    /// Select an individual rule.
     Rule { rule: Rule },
 }
 
@@ -195,8 +181,6 @@ impl FromStr for RuleSelector {
 }
 
 impl RuleCodePrefix {
-    /// Returns the rule if this prefix matches a single rule exactly
-    /// (e.g., `E225`, as opposed to `E2`).
     pub(crate) fn as_rule(&self) -> Option<Rule> {
         let mut rules = self.rules();
 
@@ -236,7 +220,6 @@ impl RuleSelector {
 }
 
 impl RuleSelector {
-    /// Return all matching rules, regardless of rule status filters like preview and deprecated.
     pub fn all_rules(&self) -> impl Iterator<Item = Rule> + use<> {
         match self {
             RuleSelector::All => RuleSelectorIter::All(Rule::iter()),
@@ -260,7 +243,6 @@ impl RuleSelector {
         }
     }
 
-    /// Returns rules matching the selector, taking into account rule statuses like preview and deprecated.
     pub fn rules<'a>(&'a self, preview: &PreviewOptions) -> impl Iterator<Item = Rule> + use<'a> {
         let preview_enabled = preview.mode.is_enabled();
         let preview_require_explicit = preview.require_explicit;
@@ -277,7 +259,6 @@ impl RuleSelector {
         })
     }
 
-    /// Returns true if this selector is exact i.e. selects a single rule by code
     pub fn is_exact(&self) -> bool {
         matches!(self, Self::Rule { .. })
     }
@@ -308,8 +289,6 @@ impl Iterator for RuleSelectorIter {
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct PreviewOptions {
     pub mode: PreviewMode,
-    /// If true, preview rule selection requires explicit codes e.g. not prefixes.
-    /// Generally this should be derived from the user-facing `explicit-preview-rules` option.
     pub require_explicit: bool,
 }
 
@@ -418,7 +397,6 @@ impl RuleSelector {
         }
     }
 
-    /// Parse [`RuleSelector`] from a string; but do not follow redirects.
     fn parse_no_redirect(s: &str) -> Result<Self, ParseError> {
         match s {
             "ALL" => Ok(Self::All),
@@ -447,23 +425,14 @@ impl RuleSelector {
 
 #[derive(EnumIter, PartialEq, Eq, PartialOrd, Ord, Copy, Clone, Debug)]
 pub enum Specificity {
-    /// The specificity when selecting all rules (e.g., `--select ALL`).
     All,
-    /// The specificity when selecting a category (e.g., `--select correctness`).
     Category,
-    /// The specificity when selecting a legacy linter group (e.g., `--select C` or `--select T`).
     LinterGroup,
-    /// The specificity when selecting a linter (e.g., `--select UP`).
     Linter,
-    /// The specificity when selecting via a rule prefix with a one-character code (e.g., `--select PLE1`).
     Prefix1Char,
-    /// The specificity when selecting via a rule prefix with a two-character code (e.g., `--select PLE12`).
     Prefix2Chars,
-    /// The specificity when selecting via a rule prefix with a three-character code (e.g., `--select PLE123`).
     Prefix3Chars,
-    /// The specificity when selecting via a rule prefix with a four-character code (e.g., `--select PLE1234`).
     Prefix4Chars,
-    /// The specificity when selecting an individual rule (e.g., `--select PLE1205`).
     Rule,
 }
 

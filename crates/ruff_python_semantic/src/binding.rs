@@ -20,101 +20,67 @@ use crate::reference::ResolvedReferenceId;
 pub struct Binding<'a> {
     pub kind: BindingKind<'a>,
     pub range: TextRange,
-    /// The [`ScopeId`] of the scope in which the [`Binding`] was defined.
     pub scope: ScopeId,
-    /// The context in which the [`Binding`] was created.
     pub context: ExecutionContext,
-    /// The statement in which the [`Binding`] was defined.
     pub source: Option<NodeId>,
-    /// The references to the [`Binding`].
     pub references: Vec<ResolvedReferenceId>,
-    /// The exceptions that were handled when the [`Binding`] was defined.
     pub exceptions: Exceptions,
-    /// Flags for the [`Binding`].
     pub flags: BindingFlags,
 }
 
 impl<'a> Binding<'a> {
-    /// Return `true` if this [`Binding`] is unused.
-    ///
-    /// This method is the opposite of [`Binding::is_used`].
     pub fn is_unused(&self) -> bool {
         self.references.is_empty()
     }
 
-    /// Return `true` if this [`Binding`] is used.
-    ///
-    /// This method is the opposite of [`Binding::is_unused`].
     pub fn is_used(&self) -> bool {
         !self.is_unused()
     }
 
-    /// Returns an iterator over all references for the current [`Binding`].
     pub fn references(&self) -> impl Iterator<Item = ResolvedReferenceId> + '_ {
         self.references.iter().copied()
     }
 
-    /// Return `true` if this [`Binding`] represents an explicit re-export
-    /// (e.g., `FastAPI` in `from fastapi import FastAPI as FastAPI`).
     pub const fn is_explicit_export(&self) -> bool {
         self.flags.intersects(BindingFlags::EXPLICIT_EXPORT)
     }
 
-    /// Return `true` if this [`Binding`] represents an external symbol
-    /// (e.g., `FastAPI` in `from fastapi import FastAPI`).
     pub const fn is_external(&self) -> bool {
         self.flags.intersects(BindingFlags::EXTERNAL)
     }
 
-    /// Return `true` if this binding was imported lazily, including through `__lazy_modules__`.
     pub const fn is_lazy(&self) -> bool {
         self.flags.intersects(BindingFlags::LAZY)
     }
 
-    /// Return `true` if this [`Binding`] represents an aliased symbol
-    /// (e.g., `app` in `from fastapi import FastAPI as app`).
     pub const fn is_alias(&self) -> bool {
         self.flags.intersects(BindingFlags::ALIAS)
     }
 
-    /// Return `true` if this [`Binding`] represents a `nonlocal`. A [`Binding`] is a `nonlocal`
-    /// if it's declared by a `nonlocal` statement, or shadows a [`Binding`] declared by a
-    /// `nonlocal` statement.
     pub const fn is_nonlocal(&self) -> bool {
         self.flags.intersects(BindingFlags::NONLOCAL)
     }
 
-    /// Return `true` if this [`Binding`] represents a `global`. A [`Binding`] is a `global` if it's
-    /// declared by a `global` statement, or shadows a [`Binding`] declared by a `global` statement.
     pub const fn is_global(&self) -> bool {
         self.flags.intersects(BindingFlags::GLOBAL)
     }
 
-    /// Return `true` if this [`Binding`] was deleted.
     pub const fn is_deleted(&self) -> bool {
         self.flags.intersects(BindingFlags::DELETED)
     }
 
-    /// Return `true` if this [`Binding`] represents an assignment to `__all__` with an invalid
-    /// value (e.g., `__all__ = "Foo"`).
     pub const fn is_invalid_all_format(&self) -> bool {
         self.flags.intersects(BindingFlags::INVALID_ALL_FORMAT)
     }
 
-    /// Return `true` if this [`Binding`] represents an assignment to `__all__` that includes an
-    /// invalid member (e.g., `__all__ = ["Foo", 1]`).
     pub const fn is_invalid_all_object(&self) -> bool {
         self.flags.intersects(BindingFlags::INVALID_ALL_OBJECT)
     }
 
-    /// Return `true` if this [`Binding`] represents an unpacked assignment (e.g., `x` in
-    /// `(x, y) = 1, 2`).
     pub const fn is_unpacked_assignment(&self) -> bool {
         self.flags.intersects(BindingFlags::UNPACKED_ASSIGNMENT)
     }
 
-    /// Return `true` if this [`Binding`] represents an unbound variable
-    /// (e.g., `x` in `x = 1; del x`).
     pub const fn is_unbound(&self) -> bool {
         matches!(
             self.kind,
@@ -122,64 +88,30 @@ impl<'a> Binding<'a> {
         )
     }
 
-    /// Return `true` if this [`Binding`] represents an private declaration
-    /// (e.g., `_x` in `_x = "private variable"`)
     pub const fn is_private_declaration(&self) -> bool {
         self.flags.contains(BindingFlags::PRIVATE_DECLARATION)
     }
 
-    /// Return `true` if this [`Binding`] took place inside an exception handler,
-    /// e.g. `y` in:
-    /// ```python
-    /// try:
-    ///      x = 42
-    /// except RuntimeError:
-    ///      y = 42
-    /// ```
     pub const fn in_exception_handler(&self) -> bool {
         self.flags.contains(BindingFlags::IN_EXCEPT_HANDLER)
     }
 
-    /// Return `true` if this [`Binding`] took place inside an `assert` statement,
-    /// e.g. `y` in:
-    /// ```python
-    /// assert (y := x**2), y
-    /// ```
     pub const fn in_assert_statement(&self) -> bool {
         self.flags.contains(BindingFlags::IN_ASSERT_STATEMENT)
     }
 
-    /// Return `true` if this [`Binding`] represents a [PEP 613] type alias
-    /// e.g. `OptString` in:
-    /// ```python
-    /// from typing import TypeAlias
-    ///
-    /// OptString: TypeAlias = str | None
-    /// ```
-    ///
-    /// [PEP 613]: https://peps.python.org/pep-0613/
     pub const fn is_annotated_type_alias(&self) -> bool {
         self.flags.intersects(BindingFlags::ANNOTATED_TYPE_ALIAS)
     }
 
-    /// Return `true` if this [`Binding`] represents a [PEP 695] type alias
-    /// e.g. `OptString` in:
-    /// ```python
-    /// type OptString = str | None
-    /// ```
-    ///
-    /// [PEP 695]: https://peps.python.org/pep-0695/#generic-type-alias
     pub const fn is_deferred_type_alias(&self) -> bool {
         self.flags.intersects(BindingFlags::DEFERRED_TYPE_ALIAS)
     }
 
-    /// Return `true` if this [`Binding`] represents either kind of type alias
     pub const fn is_type_alias(&self) -> bool {
         self.flags.intersects(BindingFlags::TYPE_ALIAS)
     }
 
-    /// Return `true` if this binding "redefines" the given binding, as per Pyflake's definition of
-    /// redefinition.
     pub fn redefines(&self, existing: &Binding) -> bool {
         match &self.kind {
             BindingKind::Import(Import {
@@ -247,27 +179,20 @@ impl<'a> Binding<'a> {
         )
     }
 
-    /// Returns the name of the binding (e.g., `x` in `x = 1`).
     pub fn name<'b>(&self, source: &'b str) -> &'b str {
         &source[self.range]
     }
 
-    /// Returns the statement in which the binding was defined.
     pub fn statement<'b>(&self, semantic: &SemanticModel<'b>) -> Option<&'b Stmt> {
         self.source
             .map(|statement_id| semantic.statement(statement_id))
     }
 
-    /// Returns the expression in which the binding was defined
-    /// (e.g. for the binding `x` in `y = (x := 1)`, return the node representing `x := 1`).
-    ///
-    /// This is only really applicable for assignment expressions.
     pub fn expression<'b>(&self, semantic: &SemanticModel<'b>) -> Option<&'b ast::Expr> {
         self.source
             .and_then(|expression_id| semantic.parent_expression(expression_id))
     }
 
-    /// Returns the range of the binding's parent.
     pub fn parent_range(&self, semantic: &SemanticModel) -> Option<TextRange> {
         self.statement(semantic).and_then(|parent| {
             if parent.is_import_from_stmt() {
@@ -289,136 +214,136 @@ impl<'a> Binding<'a> {
 }
 
 bitflags! {
-    /// Flags on a [`Binding`].
+    #[doc = " Flags on a [`Binding`]."]
     #[derive(Debug, Default, Copy, Clone, Eq, PartialEq)]
     pub struct BindingFlags: u16 {
-        /// The binding represents an explicit re-export.
-        ///
-        /// For example, the binding could be `FastAPI` in:
-        /// ```python
-        /// from fastapi import FastAPI as FastAPI
-        /// ```
+        #[doc = " The binding represents an explicit re-export."]
+        #[doc = ""]
+        #[doc = " For example, the binding could be `FastAPI` in:"]
+        #[doc = " ```python"]
+        #[doc = " from fastapi import FastAPI as FastAPI"]
+        #[doc = " ```"]
         const EXPLICIT_EXPORT = 1 << 0;
 
-        /// The binding represents an external symbol, like an import or a builtin.
-        ///
-        /// For example, the binding could be `FastAPI` in:
-        /// ```python
-        /// from fastapi import FastAPI
-        /// ```
+        #[doc = " The binding represents an external symbol, like an import or a builtin."]
+        #[doc = ""]
+        #[doc = " For example, the binding could be `FastAPI` in:"]
+        #[doc = " ```python"]
+        #[doc = " from fastapi import FastAPI"]
+        #[doc = " ```"]
         const EXTERNAL = 1 << 1;
 
-        /// The binding is an aliased symbol.
-        ///
-        /// For example, the binding could be `app` in:
-        /// ```python
-        /// from fastapi import FastAPI as app
-        /// ```
+        #[doc = " The binding is an aliased symbol."]
+        #[doc = ""]
+        #[doc = " For example, the binding could be `app` in:"]
+        #[doc = " ```python"]
+        #[doc = " from fastapi import FastAPI as app"]
+        #[doc = " ```"]
         const ALIAS = 1 << 2;
 
-        /// The binding is `nonlocal` to the declaring scope. This could be a binding created by
-        /// a `nonlocal` statement, or a binding that shadows such a binding.
-        ///
-        /// For example, both of the bindings in the following function are `nonlocal`:
-        /// ```python
-        /// def f():
-        ///     nonlocal x
-        ///     x = 1
-        /// ```
+        #[doc = " The binding is `nonlocal` to the declaring scope. This could be a binding created by"]
+        #[doc = " a `nonlocal` statement, or a binding that shadows such a binding."]
+        #[doc = ""]
+        #[doc = " For example, both of the bindings in the following function are `nonlocal`:"]
+        #[doc = " ```python"]
+        #[doc = " def f():"]
+        #[doc = "     nonlocal x"]
+        #[doc = "     x = 1"]
+        #[doc = " ```"]
         const NONLOCAL = 1 << 3;
 
-        /// The binding is `global`. This could be a binding created by a `global` statement, or a
-        /// binding that shadows such a binding.
-        ///
-        /// For example, both of the bindings in the following function are `global`:
-        /// ```python
-        /// def f():
-        ///     global x
-        ///     x = 1
-        /// ```
+        #[doc = " The binding is `global`. This could be a binding created by a `global` statement, or a"]
+        #[doc = " binding that shadows such a binding."]
+        #[doc = ""]
+        #[doc = " For example, both of the bindings in the following function are `global`:"]
+        #[doc = " ```python"]
+        #[doc = " def f():"]
+        #[doc = "     global x"]
+        #[doc = "     x = 1"]
+        #[doc = " ```"]
         const GLOBAL = 1 << 4;
 
-        /// The binding was deleted (i.e., the target of a `del` statement).
-        ///
-        /// For example, the binding could be `x` in:
-        /// ```python
-        /// del x
-        /// ```
-        ///
-        /// The semantic model will typically shadow a deleted binding via an additional binding
-        /// with [`BindingKind::Deletion`]; however, conditional deletions (e.g.,
-        /// `if condition: del x`) do _not_ generate a shadow binding. This flag is thus used to
-        /// detect whether a binding was _ever_ deleted, even conditionally.
+        #[doc = " The binding was deleted (i.e., the target of a `del` statement)."]
+        #[doc = ""]
+        #[doc = " For example, the binding could be `x` in:"]
+        #[doc = " ```python"]
+        #[doc = " del x"]
+        #[doc = " ```"]
+        #[doc = ""]
+        #[doc = " The semantic model will typically shadow a deleted binding via an additional binding"]
+        #[doc = " with [`BindingKind::Deletion`]; however, conditional deletions (e.g.,"]
+        #[doc = " `if condition: del x`) do _not_ generate a shadow binding. This flag is thus used to"]
+        #[doc = " detect whether a binding was _ever_ deleted, even conditionally."]
         const DELETED = 1 << 5;
 
-        /// The binding represents an export via `__all__`, but the assigned value uses an invalid
-        /// expression (i.e., a non-container type).
-        ///
-        /// For example:
-        /// ```python
-        /// __all__ = 1
-        /// ```
+        #[doc = " The binding represents an export via `__all__`, but the assigned value uses an invalid"]
+        #[doc = " expression (i.e., a non-container type)."]
+        #[doc = ""]
+        #[doc = " For example:"]
+        #[doc = " ```python"]
+        #[doc = " __all__ = 1"]
+        #[doc = " ```"]
         const INVALID_ALL_FORMAT = 1 << 6;
 
-        /// The binding represents an export via `__all__`, but the assigned value contains an
-        /// invalid member (i.e., a non-string).
-        ///
-        /// For example:
-        /// ```python
-        /// __all__ = [1]
-        /// ```
+        #[doc = " The binding represents an export via `__all__`, but the assigned value contains an"]
+        #[doc = " invalid member (i.e., a non-string)."]
+        #[doc = ""]
+        #[doc = " For example:"]
+        #[doc = " ```python"]
+        #[doc = " __all__ = [1]"]
+        #[doc = " ```"]
         const INVALID_ALL_OBJECT = 1 << 7;
 
-        /// The binding represents a private declaration.
-        ///
-        /// For example, the binding could be `_T` in:
-        /// ```python
-        /// _T = "This is a private variable"
-        /// ```
+        #[doc = " The binding represents a private declaration."]
+        #[doc = ""]
+        #[doc = " For example, the binding could be `_T` in:"]
+        #[doc = " ```python"]
+        #[doc = " _T = \"This is a private variable\""]
+        #[doc = " ```"]
         const PRIVATE_DECLARATION = 1 << 8;
 
-        /// The binding represents an unpacked assignment.
-        ///
-        /// For example, the binding could be `x` in:
-        /// ```python
-        /// (x, y) = 1, 2
-        /// ```
+        #[doc = " The binding represents an unpacked assignment."]
+        #[doc = ""]
+        #[doc = " For example, the binding could be `x` in:"]
+        #[doc = " ```python"]
+        #[doc = " (x, y) = 1, 2"]
+        #[doc = " ```"]
         const UNPACKED_ASSIGNMENT = 1 << 9;
 
-        /// The binding took place inside an exception handling.
-        ///
-        /// For example, the `x` binding in the following example
-        /// would *not* have this flag set, but the `y` binding *would*:
-        /// ```python
-        /// try:
-        ///     x = 42
-        /// except RuntimeError:
-        ///     y = 42
-        /// ```
+        #[doc = " The binding took place inside an exception handling."]
+        #[doc = ""]
+        #[doc = " For example, the `x` binding in the following example"]
+        #[doc = " would *not* have this flag set, but the `y` binding *would*:"]
+        #[doc = " ```python"]
+        #[doc = " try:"]
+        #[doc = "     x = 42"]
+        #[doc = " except RuntimeError:"]
+        #[doc = "     y = 42"]
+        #[doc = " ```"]
         const IN_EXCEPT_HANDLER = 1 << 10;
 
-        /// The binding represents a [PEP 613] explicit type alias.
-        ///
-        /// [PEP 613]: https://peps.python.org/pep-0613/
+        #[doc = " The binding represents a [PEP 613] explicit type alias."]
+        #[doc = ""]
+        #[doc = " [PEP 613]: https://peps.python.org/pep-0613/"]
         const ANNOTATED_TYPE_ALIAS = 1 << 11;
 
-        /// The binding represents a [PEP 695] type statement
-        ///
-        /// [PEP 695]: https://peps.python.org/pep-0695/#generic-type-alias
+        #[doc = " The binding represents a [PEP 695] type statement"]
+        #[doc = ""]
+        #[doc = " [PEP 695]: https://peps.python.org/pep-0695/#generic-type-alias"]
         const DEFERRED_TYPE_ALIAS = 1 << 12;
 
-        /// The binding took place inside an `assert` statement
-        ///
-        /// For example, `x` in the following snippet:
-        /// ```python
-        /// assert (x := y**2) > 42, x
-        /// ```
+        #[doc = " The binding took place inside an `assert` statement"]
+        #[doc = ""]
+        #[doc = " For example, `x` in the following snippet:"]
+        #[doc = " ```python"]
+        #[doc = " assert (x := y**2) > 42, x"]
+        #[doc = " ```"]
         const IN_ASSERT_STATEMENT = 1 << 13;
 
-        /// The import was lazy when its binding was created.
+        #[doc = " The import was lazy when its binding was created."]
         const LAZY = 1 << 14;
 
-        /// The binding represents any type alias.
+        #[doc = " The binding represents any type alias."]
         const TYPE_ALIAS = Self::ANNOTATED_TYPE_ALIAS.bits() | Self::DEFERRED_TYPE_ALIAS.bits();
     }
 }
@@ -429,27 +354,17 @@ impl Ranged for Binding<'_> {
     }
 }
 
-/// ID uniquely identifying a [Binding] in a program.
-///
-/// Using a `u32` to identify [Binding]s should be sufficient because Ruff only supports documents with a
-/// size smaller than or equal to `u32::MAX`. A document with the size of `u32::MAX` must have fewer than `u32::MAX`
-/// bindings because bindings must be separated by whitespace (and have an assignment).
 #[newtype_index]
 pub struct BindingId;
 
-/// The bindings in a program.
-///
-/// Bindings are indexed by [`BindingId`]
 #[derive(Debug, Clone, Default)]
 pub struct Bindings<'a>(IndexVec<BindingId, Binding<'a>>);
 
 impl<'a> Bindings<'a> {
-    /// Reserves capacity for at least `additional` more bindings.
     pub(crate) fn reserve_exact(&mut self, additional: usize) {
         self.0.raw.reserve_exact(additional);
     }
 
-    /// Pushes a new [`Binding`] and returns its [`BindingId`].
     pub(crate) fn push(&mut self, binding: Binding<'a>) -> BindingId {
         self.0.push(binding)
     }
@@ -477,202 +392,122 @@ impl<'a> FromIterator<Binding<'a>> for Bindings<'a> {
 
 #[derive(Debug, Clone)]
 pub struct Export<'a> {
-    /// The names of the bindings exported via `__all__`.
     pub names: Box<[DunderAllName<'a>]>,
 }
 
-/// A binding for an `import`, keyed on the name to which the import is bound.
-/// Ex) `import foo` would be keyed on "foo".
-/// Ex) `import foo as bar` would be keyed on "bar".
 #[derive(Debug, Clone)]
 pub struct Import<'a> {
-    /// The full name of the module being imported.
-    /// Ex) Given `import foo`, `qualified_name` would be "foo".
-    /// Ex) Given `import foo as bar`, `qualified_name` would be "foo".
     pub qualified_name: Box<QualifiedName<'a>>,
 }
 
-/// A binding for a member imported from a module, keyed on the name to which the member is bound.
-/// Ex) `from foo import bar` would be keyed on "bar".
-/// Ex) `from foo import bar as baz` would be keyed on "baz".
 #[derive(Debug, Clone)]
 pub struct FromImport<'a> {
-    /// The full name of the member being imported.
-    /// Ex) Given `from foo import bar`, `qualified_name` would be "foo.bar".
-    /// Ex) Given `from foo import bar as baz`, `qualified_name` would be "foo.bar".
     pub qualified_name: Box<QualifiedName<'a>>,
 }
 
-/// A binding for a submodule imported from a module, keyed on the name of the parent module.
-/// Ex) `import foo.bar` would be keyed on "foo".
 #[derive(Debug, Clone)]
 pub struct SubmoduleImport<'a> {
-    /// The full name of the submodule being imported.
-    /// Ex) Given `import foo.bar`, `qualified_name` would be "foo.bar".
     pub qualified_name: Box<QualifiedName<'a>>,
 }
 
 #[derive(Debug, Clone, is_macro::Is)]
 pub enum BindingKind<'a> {
-    /// A binding for an annotated assignment without a value, like `x` in:
-    /// ```python
-    /// x: int
-    /// ```
     Annotation,
 
-    /// A binding for a function argument, like `x` in:
-    /// ```python
-    /// def foo(x: int):
-    ///     ...
-    /// ```
+    #[doc = " A binding for a function argument, like `x` in:"]
+    #[doc = " ```python"]
+    #[doc = " def foo(x: int):"]
+    #[doc = "     ..."]
+    #[doc = " ```"]
     Argument,
 
-    /// A binding for a named expression assignment, like `x` in:
-    /// ```python
-    /// if (x := 1):
-    ///     ...
-    /// ```
+    #[doc = " A binding for a named expression assignment, like `x` in:"]
+    #[doc = " ```python"]
+    #[doc = " if (x := 1):"]
+    #[doc = "     ..."]
+    #[doc = " ```"]
     NamedExprAssignment,
 
-    /// A binding for a "standard" assignment, like `x` in:
-    /// ```python
-    /// x = 1
-    /// ```
     Assignment,
 
-    /// A binding for a generic type parameter, like `X` in:
-    /// ```python
-    /// def foo[X](x: X):
-    ///    ...
-    ///
-    /// class Foo[X](x: X):
-    ///   ...
-    ///
-    /// type Foo[X] = ...
-    /// ```
     TypeParam,
 
-    /// A binding for a for-loop variable, like `x` in:
-    /// ```python
-    /// for x in range(10):
-    ///     ...
-    /// ```
+    #[doc = " A binding for a for-loop variable, like `x` in:"]
+    #[doc = " ```python"]
+    #[doc = " for x in range(10):"]
+    #[doc = "     ..."]
+    #[doc = " ```"]
     LoopVar,
 
-    /// A binding for a with statement variable, like `x` in:
-    /// ```python
-    /// with open('foo.py') as x:
-    ///     ...
-    /// ```
+    #[doc = " A binding for a with statement variable, like `x` in:"]
+    #[doc = " ```python"]
+    #[doc = " with open('foo.py') as x:"]
+    #[doc = "     ..."]
+    #[doc = " ```"]
     WithItemVar,
 
-    /// A binding for a global variable, like `x` in:
-    /// ```python
-    /// def foo():
-    ///     global x
-    /// ```
+    #[doc = " A binding for a global variable, like `x` in:"]
+    #[doc = " ```python"]
+    #[doc = " def foo():"]
+    #[doc = "     global x"]
+    #[doc = " ```"]
     Global(Option<BindingId>),
 
-    /// A binding for a nonlocal variable, like `x` in:
-    /// ```python
-    /// def foo():
-    ///     nonlocal x
-    /// ```
+    #[doc = " A binding for a nonlocal variable, like `x` in:"]
+    #[doc = " ```python"]
+    #[doc = " def foo():"]
+    #[doc = "     nonlocal x"]
+    #[doc = " ```"]
     Nonlocal(BindingId, ScopeId),
 
-    /// A binding for a builtin, like `print` or `bool`.
     Builtin,
 
-    /// A binding for a class, like `Foo` in:
-    /// ```python
-    /// class Foo:
-    ///     ...
-    /// ```
+    #[doc = " A binding for a class, like `Foo` in:"]
+    #[doc = " ```python"]
+    #[doc = " class Foo:"]
+    #[doc = "     ..."]
+    #[doc = " ```"]
     ClassDefinition(ScopeId),
 
-    /// A binding for a function, like `foo` in:
-    /// ```python
-    /// def foo():
-    ///     ...
-    /// ```
+    #[doc = " A binding for a function, like `foo` in:"]
+    #[doc = " ```python"]
+    #[doc = " def foo():"]
+    #[doc = "     ..."]
+    #[doc = " ```"]
     FunctionDefinition(ScopeId),
 
-    /// A binding for an `__all__` export, like `__all__` in:
-    /// ```python
-    /// __all__ = ["foo", "bar"]
-    /// ```
     Export(Export<'a>),
 
-    /// A binding for a `__future__` import, like:
-    /// ```python
-    /// from __future__ import annotations
-    /// ```
     FutureImport,
 
-    /// A binding for a straight `import`, like `foo` in:
-    /// ```python
-    /// import foo
-    /// ```
     Import(Import<'a>),
 
-    /// A binding for a member imported from a module, like `bar` in:
-    /// ```python
-    /// from foo import bar
-    /// ```
     FromImport(FromImport<'a>),
 
-    /// A binding for a submodule imported from a module, like `bar` in:
-    /// ```python
-    /// import foo.bar
-    /// ```
     SubmoduleImport(SubmoduleImport<'a>),
 
-    /// A binding for a deletion, like `x` in:
-    /// ```python
-    /// del x
-    /// ```
     Deletion,
 
-    /// A binding to bind an exception to a local variable, like `x` in:
-    /// ```python
-    /// try:
-    ///    ...
-    /// except Exception as x:
-    ///   ...
-    /// ```
     BoundException,
 
-    /// A binding to unbind a bound local exception, like `x` in:
-    /// ```python
-    /// try:
-    ///    ...
-    /// except Exception as x:
-    ///   ...
-    /// ```
-    ///
-    /// After the `except` block, `x` is unbound, despite the lack
-    /// of an explicit `del` statement.
-    ///
-    /// Stores the ID of the binding that was shadowed in the enclosing
-    /// scope, if any.
     UnboundException(Option<BindingId>),
 
-    /// A binding to `__class__` in the implicit closure created around every method in a class
-    /// body, if any method refers to either `__class__` or `super`.
-    ///
-    /// ```python
-    /// class C:
-    ///     __class__  # NameError: name '__class__' is not defined
-    ///
-    ///     def f():
-    ///         print(__class__)  # allowed
-    ///
-    ///     def g():
-    ///         nonlocal __class__  # also allowed because the scope is *not* the function scope
-    /// ```
-    ///
-    /// See <https://docs.python.org/3/reference/datamodel.html#creating-the-class-object> for more
-    /// details.
+    #[doc = " A binding to `__class__` in the implicit closure created around every method in a class"]
+    #[doc = " body, if any method refers to either `__class__` or `super`."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " class C:"]
+    #[doc = "     __class__  # NameError: name '__class__' is not defined"]
+    #[doc = ""]
+    #[doc = "     def f():"]
+    #[doc = "         print(__class__)  # allowed"]
+    #[doc = ""]
+    #[doc = "     def g():"]
+    #[doc = "         nonlocal __class__  # also allowed because the scope is *not* the function scope"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " See <https://docs.python.org/3/reference/datamodel.html#creating-the-class-object> for more"]
+    #[doc = " details."]
     DunderClassCell,
 }
 
@@ -705,40 +540,25 @@ impl Exceptions {
     }
 }
 
-/// A trait for imported symbols.
 pub trait Imported<'a> {
-    /// Returns the call path to the imported symbol.
     fn qualified_name(&self) -> &QualifiedName<'a>;
 
-    /// Returns the module name of the imported symbol.
     fn module_name(&self) -> &[&'a str];
 
-    /// Returns the member name of the imported symbol. For a straight import, this is equivalent
-    /// to the qualified name; for a `from` import, this is the name of the imported symbol.
     fn member_name(&self) -> Cow<'a, str>;
 
-    /// Returns the source module of the imported symbol.
-    ///
-    /// For example:
-    ///
-    /// - `import foo` returns `["foo"]`
-    /// - `import foo.bar` returns `["foo","bar"]`
-    /// - `from foo import bar` returns `["foo"]`
     fn source_name(&self) -> &[&'a str];
 }
 
 impl<'a> Imported<'a> for Import<'a> {
-    /// For example, given `import foo`, returns `["foo"]`.
     fn qualified_name(&self) -> &QualifiedName<'a> {
         &self.qualified_name
     }
 
-    /// For example, given `import foo`, returns `["foo"]`.
     fn module_name(&self) -> &[&'a str] {
         &self.qualified_name.segments()[..1]
     }
 
-    /// For example, given `import foo`, returns `"foo"`.
     fn member_name(&self) -> Cow<'a, str> {
         Cow::Owned(self.qualified_name().to_string())
     }
@@ -749,17 +569,14 @@ impl<'a> Imported<'a> for Import<'a> {
 }
 
 impl<'a> Imported<'a> for SubmoduleImport<'a> {
-    /// For example, given `import foo.bar`, returns `["foo", "bar"]`.
     fn qualified_name(&self) -> &QualifiedName<'a> {
         &self.qualified_name
     }
 
-    /// For example, given `import foo.bar`, returns `["foo"]`.
     fn module_name(&self) -> &[&'a str] {
         &self.qualified_name.segments()[..1]
     }
 
-    /// For example, given `import foo.bar`, returns `"foo.bar"`.
     fn member_name(&self) -> Cow<'a, str> {
         Cow::Owned(self.qualified_name().to_string())
     }
@@ -770,17 +587,14 @@ impl<'a> Imported<'a> for SubmoduleImport<'a> {
 }
 
 impl<'a> Imported<'a> for FromImport<'a> {
-    /// For example, given `from foo import bar`, returns `["foo", "bar"]`.
     fn qualified_name(&self) -> &QualifiedName<'a> {
         &self.qualified_name
     }
 
-    /// For example, given `from foo import bar`, returns `["foo"]`.
     fn module_name(&self) -> &[&'a str] {
         &self.qualified_name.segments()[..self.qualified_name.segments().len() - 1]
     }
 
-    /// For example, given `from foo import bar`, returns `"bar"`.
     fn member_name(&self) -> Cow<'a, str> {
         Cow::Borrowed(self.qualified_name.segments()[self.qualified_name.segments().len() - 1])
     }
@@ -790,7 +604,6 @@ impl<'a> Imported<'a> for FromImport<'a> {
     }
 }
 
-/// A wrapper around an import [`BindingKind`] that can be any of the three types of imports.
 #[derive(Debug, Clone, is_macro::Is)]
 pub enum AnyImport<'a, 'ast> {
     Import(&'a Import<'ast>),

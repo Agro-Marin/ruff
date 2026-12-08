@@ -1,55 +1,55 @@
-//! Track live bindings per place, applicable constraints per binding, and live declarations.
-//!
-//! These data structures operate entirely on scope-local newtype-indices for definitions and
-//! constraints, referring to their location in the `all_definitions` and `all_constraints`
-//! indexvecs in [`super::UseDefMapBuilder`].
-//!
-//! We need to track arbitrary associations between bindings and constraints, not just a single set
-//! of currently dominating constraints (where "dominating" means "control flow must have passed
-//! through it to reach this point"), because we can have dominating constraints that apply to some
-//! bindings but not others, as in this code:
-//!
-//! ```python
-//! x = 1 if flag else None
-//! if x is not None:
-//!     if flag2:
-//!         x = 2 if flag else None
-//!     x
-//! ```
-//!
-//! The `x is not None` constraint dominates the final use of `x`, but it applies only to the first
-//! binding of `x`, not the second, so `None` is a possible value for `x`.
-//!
-//! And we can't just track, for each binding, an index into a list of dominating constraints,
-//! either, because we can have bindings which are still visible, but subject to constraints that
-//! are no longer dominating, as in this code:
-//!
-//! ```python
-//! x = 0
-//! if flag1:
-//!     x = 1 if flag2 else None
-//!     assert x is not None
-//! x
-//! ```
-//!
-//! From the point of view of the final use of `x`, the `x is not None` constraint no longer
-//! dominates, but it does dominate the `x = 1 if flag2 else None` binding, so we have to keep
-//! track of that.
-//!
-//! The data structures use `IndexVec` arenas to store all data compactly and contiguously, while
-//! supporting very cheap clones.
-//!
-//! Tracking live declarations is simpler, since narrowing constraints are not involved, but
-//! otherwise very similar to tracking live bindings.
-//!
-//! We also store tagged entries for member and wildcard imports, whose source might be `Final`.
-//! Semantic indexing cannot determine whether the imported value is actually `Final`, so type
-//! inference checks these entries later. Imports are bindings, not type declarations, but an
-//! inherited `Final` constrains later assignments even after an ordinary assignment replaces the
-//! imported value binding. Reusing declaration flow preserves this metadata and gives it the same
-//! reachability and branch-merging behavior without another flow channel. These entries neither
-//! establish nor shadow a declared type, and the use-def map exposes them through separate
-//! imported-`Final` queries.
+#![doc = " Track live bindings per place, applicable constraints per binding, and live declarations."]
+#![doc = ""]
+#![doc = " These data structures operate entirely on scope-local newtype-indices for definitions and"]
+#![doc = " constraints, referring to their location in the `all_definitions` and `all_constraints`"]
+#![doc = " indexvecs in [`super::UseDefMapBuilder`]."]
+#![doc = ""]
+#![doc = " We need to track arbitrary associations between bindings and constraints, not just a single set"]
+#![doc = " of currently dominating constraints (where \"dominating\" means \"control flow must have passed"]
+#![doc = " through it to reach this point\"), because we can have dominating constraints that apply to some"]
+#![doc = " bindings but not others, as in this code:"]
+#![doc = ""]
+#![doc = " ```python"]
+#![doc = " x = 1 if flag else None"]
+#![doc = " if x is not None:"]
+#![doc = "     if flag2:"]
+#![doc = "         x = 2 if flag else None"]
+#![doc = "     x"]
+#![doc = " ```"]
+#![doc = ""]
+#![doc = " The `x is not None` constraint dominates the final use of `x`, but it applies only to the first"]
+#![doc = " binding of `x`, not the second, so `None` is a possible value for `x`."]
+#![doc = ""]
+#![doc = " And we can't just track, for each binding, an index into a list of dominating constraints,"]
+#![doc = " either, because we can have bindings which are still visible, but subject to constraints that"]
+#![doc = " are no longer dominating, as in this code:"]
+#![doc = ""]
+#![doc = " ```python"]
+#![doc = " x = 0"]
+#![doc = " if flag1:"]
+#![doc = "     x = 1 if flag2 else None"]
+#![doc = "     assert x is not None"]
+#![doc = " x"]
+#![doc = " ```"]
+#![doc = ""]
+#![doc = " From the point of view of the final use of `x`, the `x is not None` constraint no longer"]
+#![doc = " dominates, but it does dominate the `x = 1 if flag2 else None` binding, so we have to keep"]
+#![doc = " track of that."]
+#![doc = ""]
+#![doc = " The data structures use `IndexVec` arenas to store all data compactly and contiguously, while"]
+#![doc = " supporting very cheap clones."]
+#![doc = ""]
+#![doc = " Tracking live declarations is simpler, since narrowing constraints are not involved, but"]
+#![doc = " otherwise very similar to tracking live bindings."]
+#![doc = ""]
+#![doc = " We also store tagged entries for member and wildcard imports, whose source might be `Final`."]
+#![doc = " Semantic indexing cannot determine whether the imported value is actually `Final`, so type"]
+#![doc = " inference checks these entries later. Imports are bindings, not type declarations, but an"]
+#![doc = " inherited `Final` constrains later assignments even after an ordinary assignment replaces the"]
+#![doc = " imported value binding. Reusing declaration flow preserves this metadata and gives it the same"]
+#![doc = " reachability and branch-merging behavior without another flow channel. These entries neither"]
+#![doc = " establish nor shadow a declared type, and the use-def map exposes them through separate"]
+#![doc = " imported-`Final` queries."]
 
 use itertools::{EitherOrBoth, Itertools};
 use ruff_index::newtype_index;
@@ -59,18 +59,11 @@ use crate::ReachabilityConstraintsBuilder;
 use crate::narrowing_constraints::{NarrowingConstraintsBuilder, ScopedNarrowingConstraint};
 use crate::reachability_constraints::ScopedReachabilityConstraintId;
 
-/// An index into a scope's use-def history. A combined definition can have separate declaration
-/// and binding entries when they take effect at different points in control flow.
 #[newtype_index]
 #[derive(Ord, PartialOrd, get_size2::GetSize)]
 pub struct ScopedDefinitionId;
 
 impl ScopedDefinitionId {
-    /// A special ID that is used to describe an implicit start-of-scope state. When
-    /// we see that this definition is live, we know that the place is (possibly)
-    /// unbound or undeclared at a given usage site.
-    /// When creating a use-def-map builder, we always add an empty `DefinitionState::Undefined` definition
-    /// at index 0, so this ID is always present.
     pub(super) const UNBOUND: ScopedDefinitionId = ScopedDefinitionId::from_u32(0);
 
     pub(crate) fn is_unbound(self) -> bool {
@@ -78,15 +71,11 @@ impl ScopedDefinitionId {
     }
 }
 
-/// Live declarations for a single place at some point in control flow, with their
-/// corresponding reachability constraints.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash, get_size2::GetSize)]
 pub(super) struct Declarations {
-    /// A list of live declarations for this place, sorted by their `ScopedDefinitionId`.
     live_declarations: SmallVec<[LiveDeclaration; 2]>,
 }
 
-/// One of the live declarations for a single place at some point in control flow.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, get_size2::GetSize)]
 pub(super) struct LiveDeclaration {
     declaration: PackedDeclarationId,
@@ -151,19 +140,12 @@ static_assertions::assert_eq_size!(LiveDeclaration, [u32; 2]);
 
 pub(super) type LiveDeclarationsIterator<'a> = std::slice::Iter<'a, LiveDeclaration>;
 
-/// What happens to any preexisting definitions when a new binding of the same place is added.
-/// `AreShadowed` is how normal assignments behave, but we model some features (loop headers,
-/// `nonlocal` writes from nested scopes) as "synthetic" bindings that don't shadow other bindings.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum PreviousDefinitions {
     AreShadowed,
     AreKept,
 }
 
-/// What will happen to a definition if/when a when a new binding of the same place is added later.
-/// `ShadowThisOne` is how normal assignments behave, and it's also how some "synthetic" bindings
-/// behave (loop headers), but there are other synthetic bindings (nested `nonlocal` writes) that
-/// cannot be shadowed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, get_size2::GetSize)]
 pub(crate) enum FutureDefinitions {
     ShadowThisOne,
@@ -201,7 +183,6 @@ impl Declarations {
         }
     }
 
-    /// Record a newly-encountered declaration for this place.
     pub(super) fn record_declaration(
         &mut self,
         declaration: ScopedDefinitionId,
@@ -218,10 +199,6 @@ impl Declarations {
         ));
     }
 
-    /// Record an import that may contribute qualifiers without declaring a type.
-    ///
-    /// Imports replace earlier imported qualifiers, but keep real declarations and the undeclared
-    /// sentinel so that an existing annotation or the absence of one remains visible.
     pub(super) fn record_imported_qualifier(
         &mut self,
         declaration: ScopedDefinitionId,
@@ -244,7 +221,6 @@ impl Declarations {
             .retain(|declaration| !declaration.is_imported_qualifier());
     }
 
-    /// Add given reachability constraint to all live declarations.
     fn record_reachability_constraint(
         &mut self,
         reachability_constraints: &mut ReachabilityConstraintsBuilder,
@@ -256,7 +232,6 @@ impl Declarations {
         }
     }
 
-    /// Return an iterator over live declarations for this place.
     pub(super) fn iter(&self) -> LiveDeclarationsIterator<'_> {
         self.live_declarations.iter()
     }
@@ -290,27 +265,15 @@ impl Declarations {
     }
 }
 
-/// A snapshot of a place state that can be used to resolve a reference in a nested scope.
-/// If there are bindings in a (non-class) scope, they are stored in `Bindings`.
-/// Even if it's a class scope (class variables are not visible to nested scopes) or there are no
-/// bindings, the current narrowing constraint is necessary for narrowing, so it's stored in
-/// `Constraint`.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, get_size2::GetSize)]
 pub(super) enum EnclosingSnapshot {
     Constraint(ScopedNarrowingConstraint),
     Bindings(Bindings),
 }
 
-/// Live bindings for a single place at some point in control flow. Each live binding comes
-/// with a set of narrowing constraints and a reachability constraint.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash, get_size2::GetSize)]
 pub(super) struct Bindings {
-    /// The narrowing constraint applicable to the "unbound" binding, if we need access to it even
-    /// when it's not visible. This happens in class scopes, where local name bindings are not visible
-    /// to nested scopes, but we still need to know what narrowing constraints were applied to the
-    /// "unbound" binding.
     unbound_narrowing_constraint: Option<ScopedNarrowingConstraint>,
-    /// A list of live bindings for this place, sorted by their `ScopedDefinitionId`
     live_bindings: SmallVec<[LiveBinding; 2]>,
 }
 
@@ -344,7 +307,6 @@ impl Bindings {
     }
 }
 
-/// One of the live bindings for a single place at some point in control flow.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, get_size2::GetSize)]
 pub struct LiveBinding {
     binding: PackedDefinitionId,
@@ -437,7 +399,6 @@ impl Bindings {
         }
     }
 
-    /// Record a newly-encountered binding for this place.
     pub(super) fn record_binding(
         &mut self,
         binding: ScopedDefinitionId,
@@ -466,7 +427,6 @@ impl Bindings {
         ));
     }
 
-    /// Add given constraint to all live bindings.
     fn record_narrowing_constraint(
         &mut self,
         narrowing_constraints: &mut NarrowingConstraintsBuilder,
@@ -478,7 +438,6 @@ impl Bindings {
         }
     }
 
-    /// Add given reachability constraint to all live bindings.
     fn record_reachability_constraint(
         &mut self,
         reachability_constraints: &mut ReachabilityConstraintsBuilder,
@@ -490,7 +449,6 @@ impl Bindings {
         }
     }
 
-    /// Iterate over currently live bindings for this place
     pub(super) fn iter(&self) -> LiveBindingsIterator<'_> {
         self.live_bindings.iter()
     }
@@ -549,7 +507,6 @@ pub(crate) struct PlaceState {
 }
 
 impl PlaceState {
-    /// Return a new [`PlaceState`] representing an unbound, undeclared place.
     pub(super) fn undefined(reachability: ScopedReachabilityConstraintId) -> Self {
         Self {
             declarations: Declarations::undeclared(reachability),
@@ -557,7 +514,6 @@ impl PlaceState {
         }
     }
 
-    /// Record a newly-encountered binding for this place.
     pub(super) fn record_binding(
         &mut self,
         binding_id: ScopedDefinitionId,
@@ -578,7 +534,6 @@ impl PlaceState {
         );
     }
 
-    /// Add given constraint to all live bindings.
     pub(super) fn record_narrowing_constraint(
         &mut self,
         narrowing_constraints: &mut NarrowingConstraintsBuilder,
@@ -588,7 +543,6 @@ impl PlaceState {
             .record_narrowing_constraint(narrowing_constraints, constraint);
     }
 
-    /// Add the given constraint to live bindings that were also present at an earlier use.
     pub(super) fn record_narrowing_constraint_for_bindings_at_use(
         &mut self,
         narrowing_constraints: &mut NarrowingConstraintsBuilder,
@@ -606,7 +560,6 @@ impl PlaceState {
         }
     }
 
-    /// Add the given constraint to live bindings selected by definition ID.
     pub(super) fn record_narrowing_constraint_for_bindings(
         &mut self,
         narrowing_constraints: &mut NarrowingConstraintsBuilder,
@@ -621,7 +574,6 @@ impl PlaceState {
         }
     }
 
-    /// Add given reachability constraint to all live bindings.
     pub(super) fn record_reachability_constraint(
         &mut self,
         reachability_constraints: &mut ReachabilityConstraintsBuilder,
@@ -633,7 +585,6 @@ impl PlaceState {
             .record_reachability_constraint(reachability_constraints, constraint);
     }
 
-    /// Record a newly-encountered declaration of this place.
     pub(super) fn record_declaration(
         &mut self,
         declaration_id: ScopedDefinitionId,
@@ -646,7 +597,6 @@ impl PlaceState {
         );
     }
 
-    /// Record an import that may contribute qualifiers independently of a declared type.
     pub(super) fn record_imported_qualifier(
         &mut self,
         declaration_id: ScopedDefinitionId,
@@ -663,7 +613,6 @@ impl PlaceState {
         self.declarations.clear_imported_qualifiers();
     }
 
-    /// Merge another [`PlaceState`] into this one.
     pub(super) fn merge(
         &mut self,
         b: PlaceState,
@@ -676,8 +625,6 @@ impl PlaceState {
             .merge(b.declarations, reachability_constraints);
     }
 
-    /// Return the sole binding and declaration if they share a reachability constraint and the
-    /// place has no separate narrowing constraint for an unbound name.
     fn singleton(&self) -> Option<(&LiveBinding, &LiveDeclaration)> {
         let [binding] = self.bindings.live_bindings.as_slice() else {
             return None;
@@ -690,18 +637,18 @@ impl PlaceState {
             .then_some((binding, declaration))
     }
 
-    /// Return each branch's constraints if both branches retain the same binding and declaration.
-    /// Different places can reuse the merged constraints when these inputs and the pending paths
-    /// match. In this example, `x` and `y` keep their own definitions but follow the same paths.
-    ///
-    /// ```python
-    /// def f(flag: bool, x: int, y: str):
-    ///     if flag:
-    ///         pair = (x, y)
-    ///     else:
-    ///         pair = (y, x)
-    ///     return pair
-    /// ```
+    #[doc = " Return each branch's constraints if both branches retain the same binding and declaration."]
+    #[doc = " Different places can reuse the merged constraints when these inputs and the pending paths"]
+    #[doc = " match. In this example, `x` and `y` keep their own definitions but follow the same paths."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def f(flag: bool, x: int, y: str):"]
+    #[doc = "     if flag:"]
+    #[doc = "         pair = (x, y)"]
+    #[doc = "     else:"]
+    #[doc = "         pair = (y, x)"]
+    #[doc = "     return pair"]
+    #[doc = " ```"]
     pub(super) fn singleton_merge_inputs(
         &self,
         other: &Self,
@@ -712,9 +659,6 @@ impl PlaceState {
             .then(|| (left.into(), right.into()))
     }
 
-    /// Merge a pair accepted by [`Self::singleton_merge_inputs`] after applying both branches'
-    /// pending paths. Each path applies the same reachability constraint to its binding and
-    /// declaration, so a single OR combines reachability for both.
     pub(super) fn merge_singleton(
         &mut self,
         other: &Self,
@@ -732,7 +676,6 @@ impl PlaceState {
         merged
     }
 
-    /// Apply a merged result to a matching singleton, preserving this place's definition IDs.
     pub(super) fn set_singleton_constraints(&mut self, constraints: SingletonConstraints) {
         let binding = &mut self.bindings.live_bindings[0];
         binding.narrowing_constraint = constraints.narrowing;
@@ -753,7 +696,6 @@ impl PlaceState {
     }
 }
 
-/// The binding's narrowing constraint and the reachability it shares with the declaration.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) struct SingletonConstraints {
     narrowing: ScopedNarrowingConstraint,

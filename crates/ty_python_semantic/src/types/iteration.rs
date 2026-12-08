@@ -24,7 +24,6 @@ use ty_module_resolver::{SearchPath, file_to_module};
 use ty_python_core::definition::{Definition, DefinitionKind};
 use ty_python_core::{EvaluationMode, semantic_index};
 
-/// Points to a coroutine declaration that may have been intended to describe an async generator.
 pub(super) fn add_async_generator_stub_help<'db>(
     db: &'db dyn Db,
     diagnostic: &mut LintDiagnosticGuard<'_, '_>,
@@ -55,8 +54,6 @@ pub(super) fn add_async_generator_stub_help<'db>(
     }
 }
 
-/// Only stub-like bodies warrant advice about changing the declaration. A coroutine with an
-/// implementation can intentionally return an async iterator, which its caller must await.
 #[salsa::tracked]
 fn async_generator_stub_declaration<'db>(
     db: &'db dyn Db,
@@ -86,10 +83,6 @@ fn async_generator_stub_declaration<'db>(
     ))
 }
 
-/// Finds the declaration for a directly called, non-overloaded iterable factory.
-///
-/// The iterable has already been inferred as a standalone expression. Reuse that result rather
-/// than inferring its enclosing scope while that scope's diagnostics are still being collected.
 fn iterable_factory_definition<'db>(
     context: &InferContext<'db, '_>,
     iterable_node: ast::AnyNodeRef,
@@ -107,10 +100,6 @@ fn iterable_factory_definition<'db>(
     overload.signature.definition()
 }
 
-/// Extract precise element types for membership in an immediately consumed list or set display.
-///
-/// The ordinary inferred container type remains unchanged. Set construction can remove duplicates,
-/// so these elements do not describe an iteration order or an exact length.
 pub(super) fn extract_literal_container_element_types<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -128,10 +117,6 @@ pub(super) fn extract_literal_container_element_types<'db>(
     }
 }
 
-/// Extract the element types from an expression with a statically known fixed-length iteration.
-///
-/// List and tuple literals are expanded directly so we preserve precise element types, including
-/// recursively unpacking starred elements whose iterables are also fixed-length.
 pub(crate) fn extract_fixed_length_iterable_element_types<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -181,10 +166,6 @@ pub(crate) fn extract_fixed_length_iterable_element_types<'db>(
 }
 
 impl<'db> Type<'db> {
-    /// Recognizes coroutines whose results can be iterated over asynchronously.
-    ///
-    /// These can arise from async generator stubs that omit `yield`, or from
-    /// coroutine functions whose results need to be awaited before iteration.
     pub(super) fn coroutine_returning_async_iterable(
         self,
         db: &'db dyn Db,
@@ -206,10 +187,6 @@ impl<'db> Type<'db> {
         Some(result)
     }
 
-    /// Returns a tuple spec describing the elements that are produced when iterating over `self`.
-    ///
-    /// This method should only be used outside of type checking because it omits any errors.
-    /// For type checking, use [`try_iterate`](Self::try_iterate) instead.
     pub(super) fn iterate(
         self,
         db: &'db dyn Db,
@@ -220,14 +197,6 @@ impl<'db> Type<'db> {
         })
     }
 
-    /// Given the type of an object that is iterated over in some way,
-    /// return a tuple spec describing the type of objects that are yielded by that iteration.
-    ///
-    /// E.g., for the following call, given the type of `x`, infer the types of the values that are
-    /// splatted into `y`'s positional arguments:
-    /// ```python
-    /// y(*x)
-    /// ```
     pub(super) fn try_iterate(
         self,
         db: &'db dyn Db,
@@ -569,53 +538,30 @@ impl<'db> Type<'db> {
     }
 }
 
-/// Error returned if a type is not (or may not be) iterable.
 #[derive(Debug)]
 pub(super) enum IterationError<'db> {
-    /// The object being iterated over has a bound `__(a)iter__` method,
-    /// but calling it with the expected arguments results in an error.
     IterCallError {
         kind: CallErrorKind,
         bindings: Box<Bindings<'db>>,
         mode: EvaluationMode,
     },
 
-    /// The object being iterated over has a bound `__(a)iter__` method that can be called
-    /// with the expected types, but it returns an object that is not a valid iterator.
     IterReturnsInvalidIterator {
-        /// The type of the object returned by the `__(a)iter__` method.
         iterator: Type<'db>,
-        /// The error we encountered when we tried to call `__(a)next__` on the type
-        /// returned by `__(a)iter__`
         dunder_error: CallDunderError<'db>,
-        /// Whether this is a synchronous or an asynchronous iterator.
         mode: EvaluationMode,
     },
 
-    /// The object being iterated over has a bound `__iter__` method that returns a
-    /// valid iterator. However, the `__iter__` method is possibly unbound, and there
-    /// either isn't a `__getitem__` method to fall back to, or calling the `__getitem__`
-    /// method returns some kind of error.
     PossiblyUnboundIterAndGetitemError {
-        /// The type of the object returned by the `__next__` method on the iterator.
-        /// (The iterator being the type returned by the `__iter__` method on the iterable.)
         dunder_next_return: Type<'db>,
-        /// For union types, the elements where `__iter__` was completely undefined.
-        /// Used to emit per-element info sub-diagnostics identifying the problematic members.
-        /// When this is omitted, it is because we don't care to track where exactly the methods were unbound.
         unbound_on_iter: Option<Box<[Type<'db>]>>,
-        /// The error we encountered when we tried to call `__getitem__` on the iterable.
         dunder_getitem_error: CallDunderError<'db>,
     },
 
-    /// The object being iterated over doesn't have an `__iter__` method.
-    /// It also either doesn't have a `__getitem__` method to fall back to,
-    /// or calling the `__getitem__` method returns some kind of error.
     UnboundIterAndGetitemError {
         dunder_getitem_error: CallDunderError<'db>,
     },
 
-    /// The asynchronous iterable has no `__aiter__` method.
     UnboundAiterError,
 }
 
@@ -628,7 +574,6 @@ impl<'db> IterationError<'db> {
         self.element_type(db, env).unwrap_or(Type::unknown())
     }
 
-    /// Returns the element type if it is known, or `None` if the type is never iterable.
     pub(super) fn element_type(
         &self,
         db: &'db dyn Db,
@@ -713,7 +658,6 @@ impl<'db> IterationError<'db> {
         }
     }
 
-    /// Does this error concern a synchronous or asynchronous iterable?
     fn mode(&self) -> EvaluationMode {
         match self {
             Self::IterCallError { mode, .. } => *mode,
@@ -724,7 +668,6 @@ impl<'db> IterationError<'db> {
         }
     }
 
-    /// Reports the diagnostic for this error.
     pub(super) fn report_diagnostic(
         &self,
         context: &InferContext<'db, '_>,
@@ -737,8 +680,6 @@ impl<'db> IterationError<'db> {
             Disabled,
         }
 
-        /// A little helper type for emitting a diagnostic
-        /// based on the variant of iteration error.
         struct Reporter<'env, 'a> {
             db: &'a dyn Db,
             env: &'env ProgramEnvironment<'a>,
@@ -748,9 +689,6 @@ impl<'db> IterationError<'db> {
         }
 
         impl<'a> Reporter<'_, 'a> {
-            /// Emit a diagnostic that is certain that `iterable_type` is not iterable.
-            ///
-            /// `because` should explain why `iterable_type` is not iterable.
             #[expect(clippy::wrong_self_convention)]
             fn is_not(
                 self,
@@ -779,9 +717,6 @@ impl<'db> IterationError<'db> {
                 diag
             }
 
-            /// Emit a diagnostic that is uncertain that `iterable_type` is not iterable.
-            ///
-            /// `because` should explain why `iterable_type` is likely not iterable.
             fn may_not(
                 self,
                 because: impl std::fmt::Display,

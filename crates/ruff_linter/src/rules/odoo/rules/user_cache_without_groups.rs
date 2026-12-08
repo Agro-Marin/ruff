@@ -10,20 +10,20 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::odoo::helpers::{callee_name, is_test_path};
 
-/// ## What it does
-/// Checks for an `@ormcache` keyed on the user (`uid`, `env.user`) but not on
-/// what the user holds.
-///
-/// ## Why is this bad?
-/// A membership change clears the users' group states and nothing else: a
-/// value cached per user survives a membership, a grant or a company switch.
-/// `self.env.access_signature` carries the uid, the groups the user holds in
-/// the companies in use and those companies, so a change reads a new key. A
-/// value that does not depend on the user's groups (a language, a password
-/// check, the user's own `ir.default` rows) says so with a `noqa`.
-///
-/// A cache in the `memberships` bucket is cleared by a membership and is not
-/// reported.
+#[doc = r#"## What it does
+Checks for an `@ormcache` keyed on the user (`uid`, `env.user`) but not on
+what the user holds.
+
+## Why is this bad?
+A membership change clears the users' group states and nothing else: a
+value cached per user survives a membership, a grant or a company switch.
+`self.env.access_signature` carries the uid, the groups the user holds in
+the companies in use and those companies, so a change reads a new key. A
+value that does not depend on the user's groups (a language, a password
+check, the user's own `ir.default` rows) says so with a `noqa`.
+
+A cache in the `memberships` bucket is cleared by a membership and is not
+reported."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Correctness)]
 pub(crate) struct UserCacheWithoutGroups {
@@ -49,7 +49,6 @@ static FOLLOWS_THE_GROUPS: LazyLock<Regex> = LazyLock::new(|| {
         .expect("valid regex")
 });
 
-/// E8540
 pub(crate) fn user_cache_without_groups(checker: &Checker, function: &ast::StmtFunctionDef) {
     if is_test_path(checker.path()) {
         return;

@@ -12,7 +12,6 @@ fn main() {
     commit_info(&workspace_root);
 }
 
-/// Retrieve commit information from the Git repository.
 fn commit_info(workspace_root: &Path) {
     let git_dir = workspace_root.join(".git");
     if !git_dir.exists() {
@@ -76,7 +75,6 @@ fn git_head(git_dir: &Path) -> Option<PathBuf> {
     Some(worktree_path.join("HEAD"))
 }
 
-/// Watch the loose or packed Git reference for the current branch.
 fn watch_git_ref(git_head_path: &Path, git_ref: &str) {
     let Some(worktree_git_dir) = git_head_path.parent() else {
         return;

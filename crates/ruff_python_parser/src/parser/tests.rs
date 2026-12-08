@@ -344,8 +344,6 @@ fn normal_python_unaffected() {
     parse_module(&src).unwrap();
 }
 
-/// The module range of a cell-wise parse matches a whole-source parse, so that offsets in the
-/// notebook's trailing newline (for example, past the end of an empty last cell) are inside it.
 #[test]
 fn cells_module_range_spans_source() {
     let source = "x = 1\n\n";

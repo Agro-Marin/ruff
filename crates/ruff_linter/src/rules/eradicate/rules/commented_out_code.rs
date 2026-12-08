@@ -10,26 +10,26 @@ use crate::{Edit, Fix, FixAvailability, Violation};
 
 use crate::rules::eradicate::detection::comment_contains_code;
 
-/// ## What it does
-/// Checks for commented-out Python code.
-///
-/// ## Why is this bad?
-/// Commented-out code is dead code, and is often included inadvertently.
-/// It should be removed.
-///
-/// ## Known problems
-/// Prone to false positives when checking comments that resemble Python code,
-/// but are not actually Python code ([#4845]).
-///
-/// ## Example
-/// ```python
-/// # print("Hello, world!")
-/// ```
-///
-/// ## Options
-/// - `lint.task-tags`
-///
-/// [#4845]: https://github.com/astral-sh/ruff/issues/4845
+#[doc = r#"## What it does
+Checks for commented-out Python code.
+
+## Why is this bad?
+Commented-out code is dead code, and is often included inadvertently.
+It should be removed.
+
+## Known problems
+Prone to false positives when checking comments that resemble Python code,
+but are not actually Python code ([#4845]).
+
+## Example
+```python
+# print("Hello, world!")
+```
+
+## Options
+- `lint.task-tags`
+
+[#4845]: https://github.com/astral-sh/ruff/issues/4845"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.145", category = Category::Pedantic)]
 pub(crate) struct CommentedOutCode;
@@ -47,7 +47,6 @@ impl Violation for CommentedOutCode {
     }
 }
 
-/// ERA001
 pub(crate) fn commented_out_code(
     context: &LintContext,
     locator: &Locator,
@@ -77,11 +76,6 @@ pub(crate) fn commented_out_code(
     }
 }
 
-/// Parses the rest of a [PEP 723](https://peps.python.org/pep-0723/)
-/// script comment and moves `comments` past the script comment's end unless
-/// the script comment is invalid.
-///
-/// Returns `true` if it is a valid script comment.
 fn skip_script_comments<I>(
     script_start: TextRange,
     comments: &mut std::iter::Peekable<I>,
@@ -132,7 +126,6 @@ fn script_line_content(line: &str) -> Option<&str> {
     rest.strip_prefix(' ')
 }
 
-/// Returns `true` if line contains an own-line comment.
 fn is_own_line_comment(line: &str) -> bool {
     for char in line.chars() {
         if char == '#' {
@@ -145,9 +138,6 @@ fn is_own_line_comment(line: &str) -> bool {
     unreachable!("Comment should contain '#' character")
 }
 
-/// Returns `true` if the line appears to start a script tag.
-///
-/// See: <https://peps.python.org/pep-0723/>
 fn is_script_tag_start(line: &str) -> bool {
     line == "# /// script"
 }

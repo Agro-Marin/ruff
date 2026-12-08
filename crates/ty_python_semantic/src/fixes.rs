@@ -22,21 +22,11 @@ use thiserror::Error;
 use crate::Db;
 
 pub struct FixAllResults {
-    /// The non-lint diagnostics that can't be fixed or the diagnostics of files
-    /// that couldn't be fixed because ty failed to write the result back to disk,
-    /// or the file contains a syntax errors after fixing.
     pub diagnostics: Vec<Diagnostic>,
 
-    /// The number of diagnostics that were fixed across all files.
     pub count: usize,
 }
 
-/// Adds suppressions to all lint diagnostics and writes the changed files back to disk.
-///
-/// Returns how many diagnostics were suppressed along the remaining, non-suppressed diagnostics.
-///
-/// ## Panics
-/// If the `db`'s system isn't [writable](WritableSystem).
 pub fn suppress_all_diagnostics(
     db: &mut dyn Db,
     diagnostics: Vec<Diagnostic>,
@@ -51,12 +41,6 @@ pub fn suppress_all_diagnostics(
     )
 }
 
-/// Applies the safe fixes for all diagnostics and writes the changed files back to disk.
-///
-/// Returns how many diagnostics were fixed along with the remaining, unfixed diagnostics.
-///
-/// ## Panics
-/// If the `db`'s system isn't [writable](WritableSystem).
 pub fn fix_all_diagnostics(
     db: &mut dyn Db,
     diagnostics: Vec<Diagnostic>,
@@ -74,9 +58,6 @@ pub fn fix_all_diagnostics(
 
 const MAX_ITERATIONS: usize = 10;
 
-/// Applies all fixes for the given fix mode.
-///
-/// `check_file` is a separate parameter so that tests can easily mock out a file's diagnostics.
 fn fix_all<F>(
     db: &mut dyn Db,
     mut diagnostics: Vec<Diagnostic>,
@@ -355,9 +336,7 @@ fn create_too_many_iterations_diagnostics(
 
 #[derive(Copy, Clone, Debug)]
 enum FixMode {
-    /// Adds suppression comments for every suppressable diagnostic.
     Suppress,
-    /// Applies the diagnostic's fixes that have at least the given applicability.
     ApplyFixes(Applicability),
 }
 
@@ -434,27 +413,6 @@ impl FixMode {
 struct ApplicableFix {
     fix: Fix,
 
-    /// The number of diagnostics this fix resolves.
-    ///
-    /// This is always 1 for `--fix`, but there are instances where `--add-ignore` can suppress
-    /// multiple diagnostics with a single suppression (fix).
-    ///
-    /// In the following example, the two `invalid-argument-type` diagnostics can be suppressed (fixed)
-    /// by inserting a single suppression comment at the end of the call expression:
-    ///
-    /// ```py
-    /// enumerate(0, "1")
-    /// #         ^ expected iterable
-    /// #            ^^^ expected int
-    /// ```
-    ///
-    /// Gets fixed to:
-    ///
-    /// ```py
-    /// enumerate(0, "1")  # ty: ignore[invalid-argument-type]
-    /// ```
-    ///
-    /// In which case `fixed_diagnostics` is 2.
     fixed_diagnostics: usize,
 }
 
@@ -485,9 +443,6 @@ enum WriteChangesError {
     FileWasModified,
 }
 
-/// Apply a series of fixes to `File` and returns the updated source code along with the source map.
-///
-/// Returns an error if not all fixes were applied because some fixes are overlapping.
 fn apply_fixes(source: &str, mut fixes: Vec<ApplicableFix>) -> FixedCode {
     let mut output = String::with_capacity(source.len());
     let mut last_pos: Option<TextSize> = None;
@@ -550,28 +505,21 @@ fn apply_fixes(source: &str, mut fixes: Vec<ApplicableFix>) -> FixedCode {
 }
 
 struct FixedCode {
-    /// Source map that allows mapping positions in the fixed code back to positions in the original
-    /// source code (useful for mapping fixed lines back to their original notebook cells).
     source_map: SourceMap,
 
-    /// The fixed source code
     source: String,
 
-    /// The number of fixes that were applied.
     applied_fixes: usize,
 }
 
-/// Tracks the source text overrides per file.
 #[derive(Default)]
 struct SourceTexts {
-    /// Stores the original source text for each file that has outstanding writes.
     originals: FxHashMap<File, SourceText>,
     unstaged_changes: FxHashMap<File, SourceText>,
     staged_changes: FxHashMap<File, SourceText>,
 }
 
 impl SourceTexts {
-    /// Returns the staged source text of `file`, ignoring any unstaged changes.
     fn staged(&self, db: &dyn Db, file: File) -> SourceText {
         if let Some(staged) = self.staged_changes.get(&file) {
             staged.clone()
@@ -580,18 +528,12 @@ impl SourceTexts {
         }
     }
 
-    /// Returns any uncommitted changes (staged or unstaged).
-    ///
-    /// Returns `None` if there are no uncommitted changes.
     fn uncommitted(&self, file: File) -> Option<&SourceText> {
         self.unstaged_changes
             .get(&file)
             .or_else(|| self.staged_changes.get(&file))
     }
 
-    /// Promotes any unstaged changes of `file` to staged.
-    ///
-    /// This is a no-op if there are no unstaged changes.
     fn stage(&mut self, file: File) {
         let Some(changes) = self.unstaged_changes.remove(&file) else {
             return;
@@ -600,7 +542,6 @@ impl SourceTexts {
         self.staged_changes.insert(file, changes);
     }
 
-    /// Sets unstaged changes for `file`.
     fn set_unstaged(&mut self, db: &mut dyn Db, file: File, new_text: SourceText) {
         self.originals
             .entry(file)
@@ -610,8 +551,6 @@ impl SourceTexts {
         self.unstaged_changes.insert(file, new_text);
     }
 
-    /// Reverts any unstaged changes and reverts the source text of `file` to
-    /// the last staged changed or its original content.
     fn reset_unstaged(&mut self, db: &mut dyn Db, file: File) {
         if self.unstaged_changes.remove(&file).is_none() {
             return;
@@ -628,7 +567,6 @@ impl SourceTexts {
         file.set_source_text_override(db).to(Some(source.clone()));
     }
 
-    /// Revert all files with a tracked override back to their original source text.
     fn revert_all(self, db: &mut dyn Db) {
         #[expect(
             clippy::iter_over_hash_type,
@@ -639,10 +577,6 @@ impl SourceTexts {
         }
     }
 
-    /// Revert `file` back to its original source text.
-    ///
-    /// ## Panics
-    /// If `file` has no override.
     fn revert(&mut self, db: &mut dyn Db, file: File) {
         let Some(original) = self.originals.remove(&file) else {
             return;
@@ -651,7 +585,6 @@ impl SourceTexts {
         file.set_source_text_override(db).to(Some(original));
     }
 
-    /// Commits any staged changes.
     fn commit(&mut self, file: File) {
         self.staged_changes.remove(&file);
 
@@ -661,16 +594,13 @@ impl SourceTexts {
     }
 }
 
-/// A file that's queued for fixing
 struct QueuedFile<'a> {
     file: File,
 
     path: SystemPathBuf,
 
-    /// The original diagnostics of the source text as on disk.
     original_diagnostics: &'a [Diagnostic],
 
-    /// The new diagnostics for this after fixes were applied or `None` if it's still the original diagnostics.
     diagnostics: Option<Vec<Diagnostic>>,
 
     applied_fixes: usize,
@@ -720,15 +650,12 @@ struct FixedFile {
 }
 
 enum CheckResult<'a> {
-    /// The unstaged fixes introduced a syntax error.
     SyntaxError {
         diagnostic: Diagnostic,
         file: QueuedFile<'a>,
     },
-    /// The fixes were successfully applied without introducing any syntax errors.
     Checked {
         file: QueuedFile<'a>,
-        /// The fixes for the next round (may be empty)
         fixes: Vec<ApplicableFix>,
     },
 }
@@ -1653,8 +1580,6 @@ class B(A):
         );
     }
 
-    /// Tests that the `fix_all` doesn't end up in an infinite loop
-    /// if the fixes never converge and that it emits a diagnostic in that case.
     #[test]
     fn fix_non_convergence() {
         const LINT_ID: DiagnosticId = DiagnosticId::lint("unsatisfiable-lint");
@@ -1724,7 +1649,6 @@ class B(A):
         assert_eq!(&*source_text(&db, file), "a = 10");
     }
 
-    /// Tests that `fix_all` reverts fixes that introduce a syntax error.
     #[test]
     fn fix_syntax_error() {
         const LINT_ID: DiagnosticId = DiagnosticId::lint("with-faulty-fix");

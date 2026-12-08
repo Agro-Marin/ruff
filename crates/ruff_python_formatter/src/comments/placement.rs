@@ -19,7 +19,6 @@ use crate::other::parameters::{
 };
 use crate::pattern::pattern_match_sequence::SequenceType;
 
-/// Manually attach comments to nodes that the default placement gets wrong.
 pub(super) fn place_comment<'a>(
     comment: DecoratedComment<'a>,
     trivia: &TriviaRanges,
@@ -31,44 +30,44 @@ pub(super) fn place_comment<'a>(
         .or_else(|comment| handle_enclosed_comment(comment, trivia, source))
 }
 
-/// Handle parenthesized comments. A parenthesized comment is a comment that appears within a
-/// parenthesis, but not within the range of the expression enclosed by the parenthesis.
-/// For example, the comment here is a parenthesized comment:
-/// ```python
-/// if (
-///     # comment
-///     True
-/// ):
-///     ...
-/// ```
-/// The parentheses enclose `True`, but the range of `True` doesn't include the `# comment`.
-///
-/// Default handling can get parenthesized comments wrong in a number of ways. For example, the
-/// comment here is marked (by default) as a trailing comment of `x`, when it should be a leading
-/// comment of `y`:
-/// ```python
-/// assert (
-///     x
-/// ), ( # comment
-///     y
-/// )
-/// ```
-///
-/// Similarly, this is marked as a leading comment of `y`, when it should be a trailing comment of
-/// `x`:
-/// ```python
-/// if (
-///     x
-///     # comment
-/// ):
-///    y
-/// ```
-///
-/// As a generalized solution, if a comment has a preceding node and a following node, we search for
-/// opening and closing parentheses between the two nodes. If we find a closing parenthesis between
-/// the preceding node and the comment, then the comment is a trailing comment of the preceding
-/// node. If we find an opening parenthesis between the comment and the following node, then the
-/// comment is a leading comment of the following node.
+#[doc = " Handle parenthesized comments. A parenthesized comment is a comment that appears within a"]
+#[doc = " parenthesis, but not within the range of the expression enclosed by the parenthesis."]
+#[doc = " For example, the comment here is a parenthesized comment:"]
+#[doc = " ```python"]
+#[doc = " if ("]
+#[doc = "     # comment"]
+#[doc = "     True"]
+#[doc = " ):"]
+#[doc = "     ..."]
+#[doc = " ```"]
+#[doc = " The parentheses enclose `True`, but the range of `True` doesn't include the `# comment`."]
+#[doc = ""]
+#[doc = " Default handling can get parenthesized comments wrong in a number of ways. For example, the"]
+#[doc = " comment here is marked (by default) as a trailing comment of `x`, when it should be a leading"]
+#[doc = " comment of `y`:"]
+#[doc = " ```python"]
+#[doc = " assert ("]
+#[doc = "     x"]
+#[doc = " ), ( # comment"]
+#[doc = "     y"]
+#[doc = " )"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Similarly, this is marked as a leading comment of `y`, when it should be a trailing comment of"]
+#[doc = " `x`:"]
+#[doc = " ```python"]
+#[doc = " if ("]
+#[doc = "     x"]
+#[doc = "     # comment"]
+#[doc = " ):"]
+#[doc = "    y"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " As a generalized solution, if a comment has a preceding node and a following node, we search for"]
+#[doc = " opening and closing parentheses between the two nodes. If we find a closing parenthesis between"]
+#[doc = " the preceding node and the comment, then the comment is a trailing comment of the preceding"]
+#[doc = " node. If we find an opening parenthesis between the comment and the following node, then the"]
+#[doc = " comment is a leading comment of the following node."]
 fn handle_parenthesized_comment<'a>(
     comment: DecoratedComment<'a>,
     source: &str,
@@ -132,7 +131,6 @@ fn handle_parenthesized_comment<'a>(
     CommentPlacement::Default(comment)
 }
 
-/// Handle a comment that is enclosed by a node.
 fn handle_enclosed_comment<'a>(
     comment: DecoratedComment<'a>,
     trivia: &TriviaRanges,
@@ -319,7 +317,6 @@ fn handle_enclosed_comment<'a>(
     }
 }
 
-/// Handle an end-of-line comment around a body.
 fn handle_end_of_line_comment_around_body<'a>(
     comment: DecoratedComment<'a>,
     source: &str,
@@ -352,25 +349,25 @@ fn handle_end_of_line_comment_around_body<'a>(
     CommentPlacement::Default(comment)
 }
 
-/// Handles own-line comments around a body (at the end of the body, at the end of the header
-/// preceding the body, or between bodies):
-///
-/// ```python
-/// for x in y:
-///     pass
-///     # This should be a trailing comment of `pass` and not a leading comment of the `print`
-/// # This is a dangling comment that should be remain before the `else`
-/// else:
-///     print("I have no comments")
-///     # This should be a trailing comment of the print
-/// # This is a trailing comment of the entire statement
-///
-/// if (
-///     True
-///     # This should be a trailing comment of `True` and not a leading comment of `pass`
-/// ):
-///     pass
-/// ```
+#[doc = " Handles own-line comments around a body (at the end of the body, at the end of the header"]
+#[doc = " preceding the body, or between bodies):"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " for x in y:"]
+#[doc = "     pass"]
+#[doc = "     # This should be a trailing comment of `pass` and not a leading comment of the `print`"]
+#[doc = " # This is a dangling comment that should be remain before the `else`"]
+#[doc = " else:"]
+#[doc = "     print(\"I have no comments\")"]
+#[doc = "     # This should be a trailing comment of the print"]
+#[doc = " # This is a trailing comment of the entire statement"]
+#[doc = ""]
+#[doc = " if ("]
+#[doc = "     True"]
+#[doc = "     # This should be a trailing comment of `True` and not a leading comment of `pass`"]
+#[doc = " ):"]
+#[doc = "     pass"]
+#[doc = " ```"]
 fn handle_own_line_comment_around_body<'a>(
     comment: DecoratedComment<'a>,
     source: &str,
@@ -398,26 +395,6 @@ fn handle_own_line_comment_around_body<'a>(
         .or_else(|comment| handle_own_line_comment_between_statements(comment, source))
 }
 
-/// Handles own-line comments between statements. If an own-line comment is between two statements,
-/// it's treated as a leading comment of the following statement _if_ there are no empty lines
-/// separating the comment and the statement; otherwise, it's treated as a trailing comment of the
-/// preceding statement.
-///
-/// For example, this comment would be a trailing comment of `x = 1`:
-/// ```python
-/// x = 1
-/// # comment
-///
-/// y = 2
-/// ```
-///
-/// However, this comment would be a leading comment of `y = 2`:
-/// ```python
-/// x = 1
-///
-/// # comment
-/// y = 2
-/// ```
 fn handle_own_line_comment_between_statements<'a>(
     comment: DecoratedComment<'a>,
     source: &str,
@@ -445,15 +422,15 @@ fn handle_own_line_comment_between_statements<'a>(
     }
 }
 
-/// Handles own line comments between two branches of a node.
-/// ```python
-/// for x in y:
-///     pass
-/// # This one ...
-/// else:
-///     print("I have no comments")
-/// # ... but not this one
-/// ```
+#[doc = " Handles own line comments between two branches of a node."]
+#[doc = " ```python"]
+#[doc = " for x in y:"]
+#[doc = "     pass"]
+#[doc = " # This one ..."]
+#[doc = " else:"]
+#[doc = "     print(\"I have no comments\")"]
+#[doc = " # ... but not this one"]
+#[doc = " ```"]
 fn handle_own_line_comment_between_branches<'a>(
     comment: DecoratedComment<'a>,
     preceding: AnyNodeRef<'a>,
@@ -496,7 +473,6 @@ fn handle_own_line_comment_between_branches<'a>(
     }
 }
 
-/// Determine where to attach an own line comment after a branch depending on its indentation
 fn handle_own_line_comment_after_branch<'a>(
     comment: DecoratedComment<'a>,
     preceding: AnyNodeRef<'a>,
@@ -555,10 +531,6 @@ fn handle_own_line_comment_after_branch<'a>(
     }
 }
 
-/// Attaches comments for the positional-only parameters separator `/` or the keywords-only
-/// parameters separator `*` as dangling comments to the enclosing [`Parameters`] node.
-///
-/// See [`assign_argument_separator_comment_placement`]
 fn handle_parameters_separator_comment<'a>(
     comment: DecoratedComment<'a>,
     parameters: &Parameters,
@@ -578,16 +550,6 @@ fn handle_parameters_separator_comment<'a>(
     CommentPlacement::Default(comment)
 }
 
-/// Associate comments that come before the `:` starting the type annotation or before the
-/// parameter's name for unannotated parameters as leading parameter-comments.
-///
-/// The parameter's name isn't a node to which comments can be associated.
-/// That's why we pull out all comments that come before the expression name or the type annotation
-/// and make them leading parameter comments. For example:
-/// * `* # comment\nargs`
-/// * `arg # comment\n : int`
-///
-/// Associate comments with the type annotation when possible.
 fn handle_parameter_comment<'a>(
     comment: DecoratedComment<'a>,
     parameter: &'a Parameter,
@@ -618,17 +580,17 @@ fn handle_parameter_comment<'a>(
     }
 }
 
-/// Handles comments between the left side and the operator of a binary expression (trailing comments of the left),
-/// and trailing end-of-line comments that are on the same line as the operator.
-///
-/// ```python
-/// a = (
-///     5 # trailing left comment
-///     + # trailing operator comment
-///     # leading right comment
-///     3
-/// )
-/// ```
+#[doc = " Handles comments between the left side and the operator of a binary expression (trailing comments of the left),"]
+#[doc = " and trailing end-of-line comments that are on the same line as the operator."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " a = ("]
+#[doc = "     5 # trailing left comment"]
+#[doc = "     + # trailing operator comment"]
+#[doc = "     # leading right comment"]
+#[doc = "     3"]
+#[doc = " )"]
+#[doc = " ```"]
 fn handle_trailing_binary_expression_left_or_operator_comment<'a>(
     comment: DecoratedComment<'a>,
     binary_expression: &'a ast::ExprBinOp,
@@ -670,15 +632,15 @@ fn handle_trailing_binary_expression_left_or_operator_comment<'a>(
     }
 }
 
-/// Attaches comments between two bool or compare expression operands to the preceding operand if the comment is before the operator.
-///
-/// ```python
-/// a = (
-///     5 > 3
-///     # trailing comment
-///     and 3 == 3
-/// )
-/// ```
+#[doc = " Attaches comments between two bool or compare expression operands to the preceding operand if the comment is before the operator."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " a = ("]
+#[doc = "     5 > 3"]
+#[doc = "     # trailing comment"]
+#[doc = "     and 3 == 3"]
+#[doc = " )"]
+#[doc = " ```"]
 fn handle_trailing_binary_like_comment<'a>(
     comment: DecoratedComment<'a>,
     source: &str,
@@ -710,20 +672,6 @@ fn handle_trailing_binary_like_comment<'a>(
     }
 }
 
-/// Handles trailing comments after the last statement in a module.
-/// Ruff's parser sets the module range to exclude trailing comments and the result is that
-/// [`CommentPlacement::Default`] makes these comments dangling comments.
-///
-/// This method overrides the handling to make these comments trailing comments of the last
-/// statement instead.
-///
-/// ```python
-/// a
-///
-/// # trailing comment
-/// ```
-///
-/// Comments of an all empty module are leading module comments
 fn handle_trailing_module_comment<'a>(
     module: &'a ModModule,
     comment: DecoratedComment<'a>,
@@ -739,42 +687,42 @@ fn handle_trailing_module_comment<'a>(
     }
 }
 
-/// Handles own line comments on the module level before a class or function statement.
-/// A comment only becomes the leading comment of a class or function if it isn't separated by an empty
-/// line from the class. Comments that are separated by at least one empty line from the header of the
-/// class are considered trailing comments of the previous statement.
-///
-/// This handling is necessary because Ruff inserts two empty lines before each class or function.
-/// Let's take this example:
-///
-/// ```python
-/// some = statement
-/// # This should be stick to the statement above
-///
-///
-/// # This should be split from the above by two lines
-/// class MyClassWithComplexLeadingComments:
-///     pass
-/// ```
-///
-/// By default, the `# This should be stick to the statement above` would become a leading comment
-/// of the `class` AND the `Suite` formatting separates the comment by two empty lines from the
-/// previous statement, so that the result becomes:
-///
-/// ```python
-/// some = statement
-///
-///
-/// # This should be stick to the statement above
-///
-///
-/// # This should be split from the above by two lines
-/// class MyClassWithComplexLeadingComments:
-///     pass
-/// ```
-///
-/// Which is not what we want. The work around is to make the `# This should be stick to the statement above`
-/// a trailing comment of the previous statement.
+#[doc = " Handles own line comments on the module level before a class or function statement."]
+#[doc = " A comment only becomes the leading comment of a class or function if it isn't separated by an empty"]
+#[doc = " line from the class. Comments that are separated by at least one empty line from the header of the"]
+#[doc = " class are considered trailing comments of the previous statement."]
+#[doc = ""]
+#[doc = " This handling is necessary because Ruff inserts two empty lines before each class or function."]
+#[doc = " Let's take this example:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " some = statement"]
+#[doc = " # This should be stick to the statement above"]
+#[doc = ""]
+#[doc = ""]
+#[doc = " # This should be split from the above by two lines"]
+#[doc = " class MyClassWithComplexLeadingComments:"]
+#[doc = "     pass"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " By default, the `# This should be stick to the statement above` would become a leading comment"]
+#[doc = " of the `class` AND the `Suite` formatting separates the comment by two empty lines from the"]
+#[doc = " previous statement, so that the result becomes:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " some = statement"]
+#[doc = ""]
+#[doc = ""]
+#[doc = " # This should be stick to the statement above"]
+#[doc = ""]
+#[doc = ""]
+#[doc = " # This should be split from the above by two lines"]
+#[doc = " class MyClassWithComplexLeadingComments:"]
+#[doc = "     pass"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Which is not what we want. The work around is to make the `# This should be stick to the statement above`"]
+#[doc = " a trailing comment of the previous statement."]
 fn handle_module_level_own_line_comment_before_class_or_function_comment<'a>(
     comment: DecoratedComment<'a>,
     source: &str,
@@ -803,15 +751,15 @@ fn handle_module_level_own_line_comment_before_class_or_function_comment<'a>(
     }
 }
 
-/// Handles the attaching comments left or right of the colon in a slice as trailing comment of the
-/// preceding node or leading comment of the following node respectively.
-/// ```python
-/// a = "input"[
-///     1 # c
-///     # d
-///     :2
-/// ]
-/// ```
+#[doc = " Handles the attaching comments left or right of the colon in a slice as trailing comment of the"]
+#[doc = " preceding node or leading comment of the following node respectively."]
+#[doc = " ```python"]
+#[doc = " a = \"input\"["]
+#[doc = "     1 # c"]
+#[doc = "     # d"]
+#[doc = "     :2"]
+#[doc = " ]"]
+#[doc = " ```"]
 fn handle_slice_comments<'a>(
     comment: DecoratedComment<'a>,
     expr_slice: &'a ast::ExprSlice,
@@ -858,16 +806,6 @@ fn handle_slice_comments<'a>(
     }
 }
 
-/// Handles own line comments between the last function decorator and the *header* of the function.
-/// It attaches these comments as dangling comments to the function instead of making them
-/// leading argument comments.
-///
-/// ```python
-/// @decorator
-/// # leading function comment
-/// def test():
-///      ...
-/// ```
 fn handle_leading_function_with_decorators_comment(comment: DecoratedComment) -> CommentPlacement {
     let is_preceding_decorator = comment
         .preceding_node()
@@ -884,18 +822,18 @@ fn handle_leading_function_with_decorators_comment(comment: DecoratedComment) ->
     }
 }
 
-/// Handle comments between decorators and the decorated node.
-///
-/// For example, given:
-/// ```python
-/// @dataclass
-/// # comment
-/// class Foo(Bar):
-///     ...
-/// ```
-///
-/// The comment should be attached to the enclosing [`ast::StmtClassDef`] as a dangling node,
-/// as opposed to being treated as a leading comment on `Bar` or similar.
+#[doc = " Handle comments between decorators and the decorated node."]
+#[doc = ""]
+#[doc = " For example, given:"]
+#[doc = " ```python"]
+#[doc = " @dataclass"]
+#[doc = " # comment"]
+#[doc = " class Foo(Bar):"]
+#[doc = "     ..."]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " The comment should be attached to the enclosing [`ast::StmtClassDef`] as a dangling node,"]
+#[doc = " as opposed to being treated as a leading comment on `Bar` or similar."]
 fn handle_leading_class_with_decorators_comment<'a>(
     comment: DecoratedComment<'a>,
     class_def: &'a ast::StmtClassDef,
@@ -910,17 +848,17 @@ fn handle_leading_class_with_decorators_comment<'a>(
     CommentPlacement::Default(comment)
 }
 
-/// Handles comments between a keyword's identifier and value:
-/// ```python
-/// func(
-///     x  # dangling
-///     =  # dangling
-///     # dangling
-///     1,
-///     **  # dangling
-///     y
-/// )
-/// ```
+#[doc = " Handles comments between a keyword's identifier and value:"]
+#[doc = " ```python"]
+#[doc = " func("]
+#[doc = "     x  # dangling"]
+#[doc = "     =  # dangling"]
+#[doc = "     # dangling"]
+#[doc = "     1,"]
+#[doc = "     **  # dangling"]
+#[doc = "     y"]
+#[doc = " )"]
+#[doc = " ```"]
 fn handle_keyword_comment<'a>(
     comment: DecoratedComment<'a>,
     keyword: &'a ast::Keyword,
@@ -936,15 +874,15 @@ fn handle_keyword_comment<'a>(
     CommentPlacement::leading(comment.enclosing_node(), comment)
 }
 
-/// Handles comments between a pattern keyword's identifier and value:
-/// ```python
-/// case Point2D(
-///     x  # dangling
-///     =  # dangling
-///     # dangling
-///     1
-/// )
-/// ```
+#[doc = " Handles comments between a pattern keyword's identifier and value:"]
+#[doc = " ```python"]
+#[doc = " case Point2D("]
+#[doc = "     x  # dangling"]
+#[doc = "     =  # dangling"]
+#[doc = "     # dangling"]
+#[doc = "     1"]
+#[doc = " )"]
+#[doc = " ```"]
 fn handle_pattern_keyword_comment<'a>(
     comment: DecoratedComment<'a>,
     pattern_keyword: &'a ast::PatternKeyword,
@@ -961,16 +899,16 @@ fn handle_pattern_keyword_comment<'a>(
     CommentPlacement::leading(comment.enclosing_node(), comment)
 }
 
-/// Handles comments between `**` and the variable name in dict unpacking
-/// It attaches these to the appropriate value node.
-///
-/// ```python
-/// {
-///     **  # comment between `**` and the variable name
-///     value
-///     ...
-/// }
-/// ```
+#[doc = " Handles comments between `**` and the variable name in dict unpacking"]
+#[doc = " It attaches these to the appropriate value node."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " {"]
+#[doc = "     **  # comment between `**` and the variable name"]
+#[doc = "     value"]
+#[doc = "     ..."]
+#[doc = " }"]
+#[doc = " ```"]
 fn handle_dict_unpacking_comment<'a>(
     comment: DecoratedComment<'a>,
     source: &str,
@@ -999,16 +937,16 @@ fn handle_dict_unpacking_comment<'a>(
     }
 }
 
-/// Handles comments around the `:` in a key-value pair:
-///
-/// ```python
-/// {
-///     key  # dangling
-///     :  # dangling
-///     # dangling
-///     value
-/// }
-/// ```
+#[doc = " Handles comments around the `:` in a key-value pair:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " {"]
+#[doc = "     key  # dangling"]
+#[doc = "     :  # dangling"]
+#[doc = "     # dangling"]
+#[doc = "     value"]
+#[doc = " }"]
+#[doc = " ```"]
 fn handle_key_value_comment<'a>(
     comment: DecoratedComment<'a>,
     source: &str,
@@ -1034,15 +972,6 @@ fn handle_key_value_comment<'a>(
     }
 }
 
-/// Handle comments between a function call and its arguments. For example, attach the following as
-/// dangling on the call:
-/// ```python
-/// (
-///   func
-///   # dangling
-///   ()
-/// )
-/// ```
 fn handle_call_comment(comment: DecoratedComment) -> CommentPlacement {
     if comment.line_position().is_own_line() {
         if comment.preceding_node().is_some_and(|preceding| {
@@ -1057,16 +986,6 @@ fn handle_call_comment(comment: DecoratedComment) -> CommentPlacement {
     CommentPlacement::Default(comment)
 }
 
-/// Own line comments coming after the node are always dangling comments
-/// ```python
-/// (
-///      a  # trailing comment on `a`
-///      # dangling comment on the attribute
-///      . # dangling comment on the attribute
-///      # dangling comment on the attribute
-///      b
-/// )
-/// ```
 fn handle_attribute_comment<'a>(
     comment: DecoratedComment<'a>,
     attribute: &'a ast::ExprAttribute,
@@ -1100,21 +1019,21 @@ fn handle_attribute_comment<'a>(
     CommentPlacement::dangling(comment.enclosing_node(), comment)
 }
 
-/// Assign comments between `if` and `test` and `else` and `orelse` as leading to the respective
-/// node.
-///
-/// ```python
-/// x = (
-///     "a"
-///     if # leading comment of `True`
-///     True
-///     else # leading comment of `"b"`
-///     "b"
-/// )
-/// ```
-///
-/// This placement ensures comments remain in their previous order. This an edge case that only
-/// happens if the comments are in a weird position but it also doesn't hurt handling it.
+#[doc = " Assign comments between `if` and `test` and `else` and `orelse` as leading to the respective"]
+#[doc = " node."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " x = ("]
+#[doc = "     \"a\""]
+#[doc = "     if # leading comment of `True`"]
+#[doc = "     True"]
+#[doc = "     else # leading comment of `\"b\"`"]
+#[doc = "     \"b\""]
+#[doc = " )"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " This placement ensures comments remain in their previous order. This an edge case that only"]
+#[doc = " happens if the comments are in a weird position but it also doesn't hurt handling it."]
 fn handle_expr_if_comment<'a>(
     comment: DecoratedComment<'a>,
     expr_if: &'a ast::ExprIf,
@@ -1153,18 +1072,18 @@ fn handle_expr_if_comment<'a>(
     CommentPlacement::Default(comment)
 }
 
-/// Handles trailing comments on between the `*` of a starred expression and the
-/// expression itself. For example, attaches the first two comments here as leading
-/// comments on the enclosing node, and the third to the `True` node.
-/// ``` python
-/// call(
-///     *  # dangling end-of-line comment
-///     # dangling own line comment
-///     (  # leading comment on the expression
-///        True
-///     )
-/// )
-/// ```
+#[doc = " Handles trailing comments on between the `*` of a starred expression and the"]
+#[doc = " expression itself. For example, attaches the first two comments here as leading"]
+#[doc = " comments on the enclosing node, and the third to the `True` node."]
+#[doc = " ``` python"]
+#[doc = " call("]
+#[doc = "     *  # dangling end-of-line comment"]
+#[doc = "     # dangling own line comment"]
+#[doc = "     (  # leading comment on the expression"]
+#[doc = "        True"]
+#[doc = "     )"]
+#[doc = " )"]
+#[doc = " ```"]
 fn handle_trailing_expression_starred_star_end_of_line_comment<'a>(
     comment: DecoratedComment<'a>,
     starred: &'a ast::ExprStarred,
@@ -1184,17 +1103,17 @@ fn handle_trailing_expression_starred_star_end_of_line_comment<'a>(
     CommentPlacement::Default(comment)
 }
 
-/// Handles trailing own line comments before the `as` keyword of a with item and
-/// end of line comments that are on the same line as the `as` keyword:
-///
-/// ```python
-/// with (
-///     a
-///     # trailing a own line comment
-///     as # trailing as same line comment
-///     b
-/// ): ...
-/// ```
+#[doc = " Handles trailing own line comments before the `as` keyword of a with item and"]
+#[doc = " end of line comments that are on the same line as the `as` keyword:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " with ("]
+#[doc = "     a"]
+#[doc = "     # trailing a own line comment"]
+#[doc = "     as # trailing as same line comment"]
+#[doc = "     b"]
+#[doc = " ): ..."]
+#[doc = " ```"]
 fn handle_with_item_comment<'a>(
     comment: DecoratedComment<'a>,
     source: &str,
@@ -1222,14 +1141,14 @@ fn handle_with_item_comment<'a>(
     }
 }
 
-/// Handles trailing comments between the class name and its arguments in:
-/// ```python
-/// case (
-///     Pattern
-///     # dangling
-///     (...)
-/// ): ...
-/// ```
+#[doc = " Handles trailing comments between the class name and its arguments in:"]
+#[doc = " ```python"]
+#[doc = " case ("]
+#[doc = "     Pattern"]
+#[doc = "     # dangling"]
+#[doc = "     (...)"]
+#[doc = " ): ..."]
+#[doc = " ```"]
 fn handle_pattern_match_class_comment<'a>(
     comment: DecoratedComment<'a>,
     class: &'a ast::PatternMatchClass,
@@ -1241,16 +1160,16 @@ fn handle_pattern_match_class_comment<'a>(
     }
 }
 
-/// Handles trailing comments after the `as` keyword of a pattern match item:
-///
-/// ```python
-/// case (
-///     pattern
-///     as # dangling end of line comment
-///     # dangling own line comment
-///     name
-/// ): ...
-/// ```
+#[doc = " Handles trailing comments after the `as` keyword of a pattern match item:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " case ("]
+#[doc = "     pattern"]
+#[doc = "     as # dangling end of line comment"]
+#[doc = "     # dangling own line comment"]
+#[doc = "     name"]
+#[doc = " ): ..."]
+#[doc = " ```"]
 fn handle_pattern_match_as_comment<'a>(
     comment: DecoratedComment<'a>,
     source: &str,
@@ -1279,32 +1198,22 @@ fn handle_pattern_match_as_comment<'a>(
     }
 }
 
-/// Handles dangling comments between the `*` token and identifier of a pattern match star:
-///
-/// ```python
-/// case [
-///   ...,
-///   *  # dangling end of line comment
-///   # dangling end of line comment
-///   rest,
-/// ]: ...
-/// ```
 fn handle_pattern_match_star_comment(comment: DecoratedComment) -> CommentPlacement {
     CommentPlacement::dangling(comment.enclosing_node(), comment)
 }
 
-/// Handles trailing comments after the `**` in a pattern match item. The comments can either
-/// appear between the `**` and the identifier, or after the identifier (which is just an
-/// identifier, not a node).
-///
-/// ```python
-/// case {
-///     **  # dangling end of line comment
-///     # dangling own line comment
-///     rest  # dangling end of line comment
-///     # dangling own line comment
-/// ): ...
-/// ```
+#[doc = " Handles trailing comments after the `**` in a pattern match item. The comments can either"]
+#[doc = " appear between the `**` and the identifier, or after the identifier (which is just an"]
+#[doc = " identifier, not a node)."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " case {"]
+#[doc = "     **  # dangling end of line comment"]
+#[doc = "     # dangling own line comment"]
+#[doc = "     rest  # dangling end of line comment"]
+#[doc = "     # dangling own line comment"]
+#[doc = " ): ..."]
+#[doc = " ```"]
 fn handle_pattern_match_mapping_comment<'a>(
     comment: DecoratedComment<'a>,
     pattern: &'a ast::PatternMatchMapping,
@@ -1336,23 +1245,23 @@ fn handle_pattern_match_mapping_comment<'a>(
     }
 }
 
-/// Handles comments around the `:=` token in a named expression (walrus operator).
-///
-/// For example, here, `# 1` and `# 2` will be marked as dangling comments on the named expression,
-/// while `# 3` and `4` will be attached `y` (via our general parenthesized comment handling), and
-/// `# 5` will be a trailing comment on the named expression.
-///
-/// ```python
-/// if (
-///     x
-///     :=  # 1
-///     # 2
-///     (  # 3
-///         y  # 4
-///     ) # 5
-/// ):
-///     pass
-/// ```
+#[doc = " Handles comments around the `:=` token in a named expression (walrus operator)."]
+#[doc = ""]
+#[doc = " For example, here, `# 1` and `# 2` will be marked as dangling comments on the named expression,"]
+#[doc = " while `# 3` and `4` will be attached `y` (via our general parenthesized comment handling), and"]
+#[doc = " `# 5` will be a trailing comment on the named expression."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " if ("]
+#[doc = "     x"]
+#[doc = "     :=  # 1"]
+#[doc = "     # 2"]
+#[doc = "     (  # 3"]
+#[doc = "         y  # 4"]
+#[doc = "     ) # 5"]
+#[doc = " ):"]
+#[doc = "     pass"]
+#[doc = " ```"]
 fn handle_named_expr_comment<'a>(
     comment: DecoratedComment<'a>,
     source: &str,
@@ -1376,35 +1285,35 @@ fn handle_named_expr_comment<'a>(
     }
 }
 
-/// Handles comments around the `:` token in a lambda expression.
-///
-/// For parameterized lambdas, both the comments between the `lambda` and the parameters, and the
-/// comments between the parameters and the body, are considered dangling, as is the case for all
-/// of the following:
-///
-/// ```python
-/// (
-///     lambda  # 1
-///     # 2
-///     x
-///     :  # 3
-///     # 4
-///     y
-/// )
-/// ```
-///
-/// For non-parameterized lambdas, all comments before the body are considered dangling, as is the
-/// case for all of the following:
-///
-/// ```python
-/// (
-///     lambda  # 1
-///     # 2
-///     :  # 3
-///     # 4
-///     y
-/// )
-/// ```
+#[doc = " Handles comments around the `:` token in a lambda expression."]
+#[doc = ""]
+#[doc = " For parameterized lambdas, both the comments between the `lambda` and the parameters, and the"]
+#[doc = " comments between the parameters and the body, are considered dangling, as is the case for all"]
+#[doc = " of the following:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " ("]
+#[doc = "     lambda  # 1"]
+#[doc = "     # 2"]
+#[doc = "     x"]
+#[doc = "     :  # 3"]
+#[doc = "     # 4"]
+#[doc = "     y"]
+#[doc = " )"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " For non-parameterized lambdas, all comments before the body are considered dangling, as is the"]
+#[doc = " case for all of the following:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " ("]
+#[doc = "     lambda  # 1"]
+#[doc = "     # 2"]
+#[doc = "     :  # 3"]
+#[doc = "     # 4"]
+#[doc = "     y"]
+#[doc = " )"]
+#[doc = " ```"]
 fn handle_lambda_comment<'a>(
     comment: DecoratedComment<'a>,
     lambda: &'a ast::ExprLambda,
@@ -1449,25 +1358,25 @@ fn handle_lambda_comment<'a>(
     CommentPlacement::Default(comment)
 }
 
-/// Move an end-of-line comment between a unary op and its operand after the operand by marking
-/// it as dangling.
-///
-/// For example, given:
-///
-/// ```python
-/// (
-///     not  # comment
-///     True
-/// )
-/// ```
-///
-/// the `# comment` will be attached as a dangling comment on the unary op and formatted as:
-///
-/// ```python
-/// (
-///      not True  # comment
-/// )
-/// ```
+#[doc = " Move an end-of-line comment between a unary op and its operand after the operand by marking"]
+#[doc = " it as dangling."]
+#[doc = ""]
+#[doc = " For example, given:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " ("]
+#[doc = "     not  # comment"]
+#[doc = "     True"]
+#[doc = " )"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " the `# comment` will be attached as a dangling comment on the unary op and formatted as:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " ("]
+#[doc = "      not True  # comment"]
+#[doc = " )"]
+#[doc = " ```"]
 fn handle_unary_op_comment<'a>(
     comment: DecoratedComment<'a>,
     unary_op: &'a ast::ExprUnaryOp,
@@ -1496,28 +1405,6 @@ fn handle_unary_op_comment<'a>(
     }
 }
 
-/// Attach an end-of-line comment immediately following an open bracket as a dangling comment on
-/// enclosing node.
-///
-/// For example, given  the following function call:
-/// ```python
-/// foo(  # comment
-///    bar,
-/// )
-/// ```
-///
-/// The comment will be attached to the [`Arguments`](ast::Arguments) node as a dangling comment, to
-/// ensure that it remains on the same line as open parenthesis.
-///
-/// Similarly, given:
-/// ```python
-/// type foo[  # comment
-///    bar,
-/// ] = ...
-/// ```
-///
-/// The comment will be attached to the [`TypeParams`](ast::TypeParams) node as a dangling comment,
-/// to ensure that it remains on the same line as open bracket.
 fn handle_bracketed_end_of_line_comment<'a>(
     comment: DecoratedComment<'a>,
     source: &str,
@@ -1545,44 +1432,44 @@ fn handle_bracketed_end_of_line_comment<'a>(
     CommentPlacement::Default(comment)
 }
 
-/// Attach an enclosed comment to a [`ast::StmtImportFrom`].
-///
-/// For example, given:
-/// ```python
-/// from foo import (  # comment
-///    bar,
-/// )
-/// ```
-///
-/// The comment will be attached to the [`ast::StmtImportFrom`] node as a dangling comment, to
-/// ensure that it remains on the same line as the [`ast::StmtImportFrom`] itself.
-///
-/// If the comment's preceding node is an alias, and the comment is *before* a comma:
-/// ```python
-/// from foo import (
-///     bar as baz  # comment
-///     ,
-/// )
-/// ```
-///
-/// The comment will then be attached to the [`ast::Alias`] node as a dangling comment instead,
-/// to ensure that it retains its position before the comma.
-///
-/// Otherwise, if the comment is *after* the comma or before a following alias:
-/// ```python
-/// from foo import (
-///     bar as baz,  # comment
-/// )
-///
-/// from foo import (
-///     bar,
-///     # comment
-///     baz,
-/// )
-/// ```
-///
-/// Then it will retain the default behavior of being attached to the relevant [`ast::Alias`] node
-/// as either a leading or trailing comment.
+#[doc = " Attach an enclosed comment to a [`ast::StmtImportFrom`]."]
+#[doc = ""]
+#[doc = " For example, given:"]
+#[doc = " ```python"]
+#[doc = " from foo import (  # comment"]
+#[doc = "    bar,"]
+#[doc = " )"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " The comment will be attached to the [`ast::StmtImportFrom`] node as a dangling comment, to"]
+#[doc = " ensure that it remains on the same line as the [`ast::StmtImportFrom`] itself."]
+#[doc = ""]
+#[doc = " If the comment's preceding node is an alias, and the comment is *before* a comma:"]
+#[doc = " ```python"]
+#[doc = " from foo import ("]
+#[doc = "     bar as baz  # comment"]
+#[doc = "     ,"]
+#[doc = " )"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " The comment will then be attached to the [`ast::Alias`] node as a dangling comment instead,"]
+#[doc = " to ensure that it retains its position before the comma."]
+#[doc = ""]
+#[doc = " Otherwise, if the comment is *after* the comma or before a following alias:"]
+#[doc = " ```python"]
+#[doc = " from foo import ("]
+#[doc = "     bar as baz,  # comment"]
+#[doc = " )"]
+#[doc = ""]
+#[doc = " from foo import ("]
+#[doc = "     bar,"]
+#[doc = "     # comment"]
+#[doc = "     baz,"]
+#[doc = " )"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Then it will retain the default behavior of being attached to the relevant [`ast::Alias`] node"]
+#[doc = " as either a leading or trailing comment."]
 fn handle_import_from_comment<'a>(
     comment: DecoratedComment<'a>,
     import_from: &'a ast::StmtImportFrom,
@@ -1613,27 +1500,27 @@ fn handle_import_from_comment<'a>(
     }
 }
 
-/// Attach an enclosed comment to the appropriate [`ast::Identifier`]  within an [`ast::Alias`].
-///
-/// For example:
-/// ```python
-/// from foo import (
-///     bar  # comment
-///     as baz,
-/// )
-/// ```
-///
-/// Will attach the comment as a trailing comment on the first name [`ast::Identifier`].
-///
-/// Whereas:
-/// ```python
-/// from foo import (
-///     bar as  # comment
-///     baz,
-/// )
-/// ```
-///
-/// Will attach the comment as a leading comment on the second name [`ast::Identifier`].
+#[doc = " Attach an enclosed comment to the appropriate [`ast::Identifier`]  within an [`ast::Alias`]."]
+#[doc = ""]
+#[doc = " For example:"]
+#[doc = " ```python"]
+#[doc = " from foo import ("]
+#[doc = "     bar  # comment"]
+#[doc = "     as baz,"]
+#[doc = " )"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Will attach the comment as a trailing comment on the first name [`ast::Identifier`]."]
+#[doc = ""]
+#[doc = " Whereas:"]
+#[doc = " ```python"]
+#[doc = " from foo import ("]
+#[doc = "     bar as  # comment"]
+#[doc = "     baz,"]
+#[doc = " )"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Will attach the comment as a leading comment on the second name [`ast::Identifier`]."]
 fn handle_alias_comment<'a>(
     comment: DecoratedComment<'a>,
     alias: &'a ruff_python_ast::Alias,
@@ -1657,20 +1544,20 @@ fn handle_alias_comment<'a>(
     CommentPlacement::Default(comment)
 }
 
-/// Attach an enclosed end-of-line comment to a [`ast::StmtWith`].
-///
-/// For example, given:
-/// ```python
-/// with ( # foo
-///     CtxManager1() as example1,
-///     CtxManager2() as example2,
-///     CtxManager3() as example3,
-/// ):
-///     ...
-/// ```
-///
-/// The comment will be attached to the [`ast::StmtWith`] node as a dangling comment, to ensure
-/// that it remains on the same line as the [`ast::StmtWith`] itself.
+#[doc = " Attach an enclosed end-of-line comment to a [`ast::StmtWith`]."]
+#[doc = ""]
+#[doc = " For example, given:"]
+#[doc = " ```python"]
+#[doc = " with ( # foo"]
+#[doc = "     CtxManager1() as example1,"]
+#[doc = "     CtxManager2() as example2,"]
+#[doc = "     CtxManager3() as example3,"]
+#[doc = " ):"]
+#[doc = "     ..."]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " The comment will be attached to the [`ast::StmtWith`] node as a dangling comment, to ensure"]
+#[doc = " that it remains on the same line as the [`ast::StmtWith`] itself."]
 fn handle_with_comment<'a>(
     comment: DecoratedComment<'a>,
     with_statement: &'a ast::StmtWith,
@@ -1686,22 +1573,6 @@ fn handle_with_comment<'a>(
     }
 }
 
-/// Handle comments inside comprehensions, e.g.
-///
-/// ```python
-/// [
-///      a
-///      for  # dangling on the comprehension
-///      b
-///      # dangling on the comprehension
-///      in  # dangling on comprehension.iter
-///      # leading on the iter
-///      c
-///      # dangling on comprehension.if.n
-///      if  # dangling on comprehension.if.n
-///      d
-/// ]
-/// ```
 fn handle_comprehension_comment<'a>(
     comment: DecoratedComment<'a>,
     comprehension: &'a Comprehension,
@@ -1760,37 +1631,37 @@ fn handle_comprehension_comment<'a>(
     CommentPlacement::Default(comment)
 }
 
-/// Handle end-of-line comments for parenthesized implicitly concatenated strings when used in
-/// a `FormatStatementLastExpression` context:
-///
-/// ```python
-/// a = (
-///     "a"
-///     "b"
-///     "c"  # comment
-/// )
-/// ```
-///
-/// `# comment` is a trailing comment of the last part and not a trailing comment of the entire f-string.
-/// Associating the comment with the last part is important or the assignment formatting might move
-/// the comment at the end of the assignment, making it impossible to suppress an error for the last part.
-///
-/// On the other hand, `# comment` is a trailing end-of-line f-string comment for:
-///
-/// ```python
-/// a = (
-///     "a" "b" "c"  # comment
-/// )
-///
-/// a = (
-///     "a"
-///     "b"
-///     "c"
-/// )  # comment
-/// ```
-///
-/// Associating the comment with the f-string is desired in those cases because it allows
-/// joining the string literals into a single string literal if it fits on the line.
+#[doc = " Handle end-of-line comments for parenthesized implicitly concatenated strings when used in"]
+#[doc = " a `FormatStatementLastExpression` context:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " a = ("]
+#[doc = "     \"a\""]
+#[doc = "     \"b\""]
+#[doc = "     \"c\"  # comment"]
+#[doc = " )"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " `# comment` is a trailing comment of the last part and not a trailing comment of the entire f-string."]
+#[doc = " Associating the comment with the last part is important or the assignment formatting might move"]
+#[doc = " the comment at the end of the assignment, making it impossible to suppress an error for the last part."]
+#[doc = ""]
+#[doc = " On the other hand, `# comment` is a trailing end-of-line f-string comment for:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " a = ("]
+#[doc = "     \"a\" \"b\" \"c\"  # comment"]
+#[doc = " )"]
+#[doc = ""]
+#[doc = " a = ("]
+#[doc = "     \"a\""]
+#[doc = "     \"b\""]
+#[doc = "     \"c\""]
+#[doc = " )  # comment"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Associating the comment with the f-string is desired in those cases because it allows"]
+#[doc = " joining the string literals into a single string literal if it fits on the line."]
 fn handle_trailing_implicit_concatenated_string_comment<'a>(
     comment: DecoratedComment<'a>,
     trivia: &TriviaRanges,
@@ -1831,13 +1702,10 @@ fn handle_trailing_implicit_concatenated_string_comment<'a>(
     CommentPlacement::Default(comment)
 }
 
-/// Returns `true` if the parameters are parenthesized (as in a function definition), or `false` if
-/// not (as in a lambda).
 fn are_parameters_parenthesized(parameters: &Parameters, contents: &str) -> bool {
     contents[parameters.range()].starts_with('(')
 }
 
-/// Counts the number of empty lines in `contents`.
 fn max_empty_lines(contents: &str) -> u32 {
     let mut newlines = 0u32;
     let mut max_new_lines = 0;

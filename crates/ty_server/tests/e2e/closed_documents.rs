@@ -1,5 +1,3 @@
-//! Requests for disk-backed targets must not require client document ownership.
-
 use anyhow::Result;
 use insta::assert_snapshot;
 use lsp_types::{

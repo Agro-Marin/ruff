@@ -14,67 +14,16 @@ use crate::types::{
 
 use itertools::{Either, Itertools};
 
-/// The inferred method resolution order of a given class.
-///
-/// An MRO cannot contain non-specialized generic classes. (This is why [`ClassBase`] contains a
-/// [`ClassType`], not a [`StaticClassLiteral`].) Any generic classes in a base class list are always
-/// specialized — either because the class is explicitly specialized if there is a subscript
-/// expression, or because we create the default specialization if there isn't.
-///
-/// The MRO of a non-specialized generic class can contain generic classes that are specialized
-/// with a typevar from the inheriting class. When the inheriting class is specialized, the MRO of
-/// the resulting generic alias will substitute those type variables accordingly. For instance, in
-/// the following example, the MRO of `D[int]` includes `C[int]`, and the MRO of `D[U]` includes
-/// `C[U]` (which is a generic alias, not a non-specialized generic class):
-///
-/// ```py
-/// class C[T]: ...
-/// class D[U](C[U]): ...
-/// ```
-///
-/// See [`ClassType::iter_mro`] for more details.
 #[derive(PartialEq, Eq, Clone, Debug, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) struct Mro<'db>(Box<[ClassBase<'db>]>);
 
 impl<'db> Mro<'db> {
-    /// Resolve a static class's ancestors in MRO order from the supplied base types. The iterator supplies the
-    /// class itself before requesting these entries. Because we derive the MRO from the list of
-    /// base classes in the class definition, this operation is performed on a [class
-    /// literal][StaticClassLiteral], not a [class type][ClassType]. (You can _also_ get the MRO of a
-    /// class type, but this is done by first getting the MRO of the underlying class literal, and
-    /// specializing each base class as needed if the class type is a generic alias.)
-    ///
-    /// In the event that a possible list of bases would (or could) lead to a `TypeError` being
-    /// raised at runtime due to an unresolvable MRO, we infer the MRO of the class as being `[<the
-    /// class in question>, Unknown, object]`. This seems most likely to reduce the possibility of
-    /// cascading errors elsewhere. (For a generic class, the first entry in this fallback MRO uses
-    /// the default specialization of the class's type variables.)
-    ///
-    /// (We emit a diagnostic warning about the runtime `TypeError` in
-    /// [`super::infer::infer_scope_types`].)
     pub(super) fn ancestors_of_static_class(
         db: &'db dyn Db,
         class_literal: StaticClassLiteral<'db>,
         specialization: Option<Specialization<'db>>,
         original_bases: &[Type<'db>],
     ) -> Result<Box<[ClassBase<'db>]>, StaticMroError<'db>> {
-        /// Possibly add `Generic` to the resolved bases list.
-        ///
-        /// This function is called in two cases:
-        /// - If we encounter a subscripted `Generic` in the original bases list
-        ///   (`Generic[T]` or similar)
-        /// - If the class has PEP-695 type parameters,
-        ///   `Generic` is [implicitly appended] to the bases list at runtime
-        ///
-        /// Whether or not `Generic` is added to the bases list depends on:
-        /// - Whether `Protocol` is present in the original bases list
-        /// - Whether any of the bases yet to be visited in the original bases list
-        ///   is a generic alias (which would therefore have `Generic` in its MRO)
-        ///
-        /// This function emulates the behavior of `typing._GenericAlias.__mro_entries__` at
-        /// <https://github.com/python/cpython/blob/ad42dc1909bdf8ec775b63fb22ed48ff42797a17/Lib/typing.py#L1487-L1500>.
-        ///
-        /// [implicitly inherits]: https://docs.python.org/3/reference/compound_stmts.html#generic-classes
         fn maybe_add_generic<'db>(
             resolved_bases: &mut Vec<ClassBase<'db>>,
             original_bases: &[Type<'db>],
@@ -306,9 +255,6 @@ impl<'db> Mro<'db> {
         ])
     }
 
-    /// Attempt to resolve the MRO of a dynamic class (created via `type(name, bases, dict)`).
-    ///
-    /// Uses C3 linearization when possible, returning an error if the MRO cannot be resolved.
     pub(super) fn of_dynamic_class(
         db: &'db dyn Db,
         dynamic: DynamicClassLiteral<'db>,
@@ -384,12 +330,6 @@ impl<'db> Mro<'db> {
         }
     }
 
-    /// Compute the MRO of a dynamic enum (created via the functional `Enum()`/`StrEnum()` API).
-    ///
-    /// Uses C3 linearization to correctly handle the optional `type=` mixin parameter.
-    /// For example, `Enum("Http", {"OK": 200}, type=int)` is equivalent to
-    /// `class Http(int, Enum)` at runtime, so the MRO must be C3-linearized from
-    /// both bases to produce `[Http, int, Enum, object]`
     pub(super) fn of_dynamic_enum(
         db: &'db dyn Db,
         dynamic_enum: DynamicEnumLiteral<'db>,
@@ -432,9 +372,6 @@ impl<'db> Mro<'db> {
         })
     }
 
-    /// Compute a fallback MRO for a dynamic class when `of_dynamic_class` fails.
-    ///
-    /// Preserves known bases even when an invalid base must be replaced with `Unknown`.
     fn dynamic_fallback(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -451,11 +388,6 @@ impl<'db> Mro<'db> {
         )
     }
 
-    /// Retain the first specialization of each class when C3 cannot determine a valid MRO.
-    ///
-    /// Visit the bases' MROs in order, but defer `object` until every other base has been added.
-    /// This preserves known members while keeping class identities unique and `object` last,
-    /// including when subclasses inherit this fallback MRO.
     fn fallback_from_bases(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -505,42 +437,16 @@ impl<'db> FromIterator<ClassBase<'db>> for Mro<'db> {
     }
 }
 
-/// Iterator that yields elements of a class's MRO.
-///
-/// We avoid materialising the *full* MRO unless it is actually necessary:
-/// - Materialising the full MRO is expensive
-/// - We need to do it for every class in the code that we're checking, as we need to make sure
-///   that there are no class definitions in the code we're checking that would cause an
-///   exception to be raised at runtime. But the same does *not* necessarily apply for every class
-///   in third-party and stdlib dependencies: we never emit diagnostics about non-first-party code.
-/// - However, we *do* need to resolve attribute accesses on classes/instances from
-///   third-party and stdlib dependencies. That requires iterating over the MRO of third-party/stdlib
-///   classes, but not necessarily the *whole* MRO: often just the first element is enough.
-///   Luckily we know that for any class `X`, the first element of `X`'s MRO will always be `X` itself.
-///   We can therefore avoid resolving the full MRO for many third-party/stdlib classes while still
-///   being faithful to the runtime semantics.
-///
-/// Even for first-party code, where we will have to resolve the MRO for every class we encounter,
-/// loading the cached MRO comes with a certain amount of overhead, so it's best to avoid calling the
-/// Salsa-tracked [`StaticClassLiteral::try_mro_ancestors`] method unless it's absolutely necessary.
 #[derive(Clone)]
 pub(crate) struct MroIterator<'db> {
     db: &'db dyn Db,
 
-    /// The class whose MRO we're iterating over
     class: ClassLiteral<'db>,
 
-    /// The specialization to apply to each MRO element, if any
     specialization: Option<Specialization<'db>>,
 
-    /// Whether or not we've already yielded the first element of the MRO
     first_element_yielded: bool,
 
-    /// Iterator over all elements of the MRO except the first.
-    ///
-    /// The full MRO is expensive to materialize, so this field is `None`
-    /// unless we actually *need* to iterate past the first element of the MRO,
-    /// at which point it is lazily materialized.
     subsequent_elements: Option<std::slice::Iter<'db, ClassBase<'db>>>,
 }
 
@@ -580,8 +486,6 @@ impl<'db> MroIterator<'db> {
         }
     }
 
-    /// Materialize the full MRO of the class.
-    /// Return an iterator over that MRO which skips the first element of the MRO.
     fn full_mro_except_first_element(&mut self) -> &mut std::slice::Iter<'db, ClassBase<'db>> {
         let db = self.db;
         self.subsequent_elements
@@ -656,8 +560,6 @@ impl DoubleEndedIterator for MroIterator<'_> {
 }
 
 impl<'db> ClassType<'db> {
-    /// Walk the bases that can match a nominal relation to `target`. The lazy first
-    /// entry always has the source's origin, even when a bare class is specialized.
     pub(super) fn relation_bases(
         self,
         db: &'db dyn Db,
@@ -690,7 +592,6 @@ impl<'db> ClassType<'db> {
     }
 }
 
-/// Boxed in cached MRO results so successful MROs do not reserve space for failure details.
 #[derive(Debug, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 pub(super) struct StaticMroError<'db> {
     kind: StaticMroErrorKind<'db>,
@@ -698,7 +599,6 @@ pub(super) struct StaticMroError<'db> {
 }
 
 impl<'db> StaticMroError<'db> {
-    /// Construct an MRO error of kind `InheritanceCycle`.
     pub(super) fn cycle(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -711,52 +611,27 @@ impl<'db> StaticMroError<'db> {
         matches!(self.kind, StaticMroErrorKind::InheritanceCycle)
     }
 
-    /// Return an [`StaticMroErrorKind`] variant describing why we could not resolve the MRO for this class.
     pub(super) fn reason(&self) -> &StaticMroErrorKind<'db> {
         &self.kind
     }
 
-    /// Return the ancestors used for lookup when this class has an invalid MRO.
     pub(super) fn fallback_ancestors(&self) -> &[ClassBase<'db>] {
         &self.fallback_mro[1..]
     }
 }
 
-/// Possible ways in which attempting to resolve the MRO of a statically-defined class might fail.
 #[derive(Debug, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 pub(super) enum StaticMroErrorKind<'db> {
-    /// The class inherits from one or more invalid bases.
-    ///
-    /// To avoid excessive complexity in our implementation,
-    /// we only permit classes to inherit from class-literal types,
-    /// `Todo`, `Unknown` or `Any`. Anything else results in us
-    /// emitting a diagnostic.
-    ///
-    /// This variant records the indices and types of class bases
-    /// that we deem to be invalid. The indices are the indices of nodes
-    /// in the bases list of the class's [`StmtClassDef`](ruff_python_ast::StmtClassDef) node.
-    /// Each index is the index of a node representing an invalid base.
     InvalidBases(Box<[(usize, Type<'db>)]>),
 
-    /// The class has one or more duplicate bases.
-    /// See [`DuplicateBaseError`] for more details.
     DuplicateBases(Box<[DuplicateBaseError<'db>]>),
 
-    /// The class uses PEP-695 parameters and also inherits from `Generic[]`.
     Pep695ClassWithGenericInheritance,
 
-    /// A cycle was encountered resolving the class' bases.
     InheritanceCycle,
 
-    /// The MRO is otherwise unresolvable through the C3-merge algorithm.
-    ///
-    /// See [`c3_merge`] for more details.
     UnresolvableMro {
         bases_list: Box<[Type<'db>]>,
-        /// If the error can be resolved by moving a `Generic[]` base
-        /// to the end of the MRO, this field indicates the index of
-        /// the `Generic[]` base. This allows us to provide an
-        /// autofix when the diagnostic is emitted.
         generic_index: Option<usize>,
     },
 }
@@ -775,22 +650,13 @@ impl<'db> StaticMroErrorKind<'db> {
     }
 }
 
-/// Error recording the fact that a class definition was found to have duplicate bases.
 #[derive(Debug, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 pub(super) struct DuplicateBaseError<'db> {
-    /// The base that is duplicated in the class's bases list.
     pub(super) duplicate_base: ClassBase<'db>,
-    /// The index of the first occurrence of the base in the class's bases list.
     pub(super) first_index: usize,
-    /// The indices of the base's later occurrences in the class's bases list.
     pub(super) later_indices: Box<[usize]>,
 }
 
-/// Implementation of the [C3-merge algorithm] for calculating a Python class's
-/// [method resolution order].
-///
-/// [C3-merge algorithm]: https://docs.python.org/3/howto/mro.html#python-2-3-mro
-/// [method resolution order]: https://docs.python.org/3/glossary.html#term-method-resolution-order
 fn c3_merge<'db>(db: &'db dyn Db, sequences: Vec<Vec<ClassBase<'db>>>) -> Option<Mro<'db>> {
     struct Candidate<'db> {
         base: ClassBase<'db>,
@@ -841,11 +707,6 @@ fn c3_merge<'db>(db: &'db dyn Db, sequences: Vec<Vec<ClassBase<'db>>>) -> Option
     Some(Mro::from(mro))
 }
 
-/// Determine if an `inconsistent-mro` error could be resolved by moving
-/// a `Generic[]` base to the end of the bases list.
-///
-/// If so, this function will return `Some(i)`, where `i` is the index of
-/// the `Generic[]` base. If not, this function will return `None`.
 fn check_generic_reorder_fixes_mro<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -884,9 +745,6 @@ fn check_generic_reorder_fixes_mro<'db>(
     Some(single_index)
 }
 
-/// Error for dynamic class MRO computation with fallback MRO.
-///
-/// Separate from [`StaticMroError`] because dynamic classes can only have a subset of MRO errors.
 #[derive(Debug, Clone, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) struct DynamicMroError<'db> {
     kind: DynamicMroErrorKind<'db>,
@@ -894,35 +752,23 @@ pub(crate) struct DynamicMroError<'db> {
 }
 
 impl<'db> DynamicMroError<'db> {
-    /// Return the error kind describing why we could not resolve the MRO.
     pub(crate) fn reason(&self) -> &DynamicMroErrorKind<'db> {
         &self.kind
     }
 
-    /// Return the fallback MRO to use for type inference.
     fn fallback_mro(&self) -> &Mro<'db> {
         &self.fallback_mro
     }
 }
 
-/// Error kinds for dynamic class MRO computation.
-///
-/// These mirror the relevant variants from `MroErrorKind` for static classes.
 #[derive(Debug, Clone, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) enum DynamicMroErrorKind<'db> {
-    /// The class inherits from one or more invalid bases.
-    ///
-    /// Similar to `StaticMroErrorKind::InvalidBases`, this records the indices
-    /// and types of bases that could not be converted to valid class bases.
     InvalidBases(Box<[(usize, Type<'db>)]>),
 
-    /// A cycle was encountered resolving the class' bases.
     InheritanceCycle,
 
-    /// The class has duplicate bases in its bases tuple.
     DuplicateBases(Box<[ClassBase<'db>]>),
 
-    /// The MRO is unresolvable through the C3-merge algorithm.
     UnresolvableMro,
 }
 

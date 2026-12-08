@@ -7,21 +7,21 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::odoo::helpers::is_test_path;
 
-/// ## What it does
-/// Checks for `Markup()` wrapping a string that was already interpolated: a
-/// concatenation, a gettext call given values, a `%` or `.format()` result, an
-/// f-string.
-///
-/// ## Why is this bad?
-/// `Markup(env._("...", x=value))`, `Markup("..." % value)` and
-/// `Markup(f"...{value}...")` interpolate first and then vouch for the result,
-/// so a value carrying markup reaches the page as markup. Wrapping the
-/// template, then formatting it, escapes every value:
-/// `Markup(env._("... %(x)s ...")) % {"x": value}` or
-/// `Markup("<b>{}</b>").format(value)`.
-///
-/// A value that is a constant, or already escaped by `escape()`,
-/// `html_escape()` or `Markup()`, is not reported.
+#[doc = r#"## What it does
+Checks for `Markup()` wrapping a string that was already interpolated: a
+concatenation, a gettext call given values, a `%` or `.format()` result, an
+f-string.
+
+## Why is this bad?
+`Markup(env._("...", x=value))`, `Markup("..." % value)` and
+`Markup(f"...{value}...")` interpolate first and then vouch for the result,
+so a value carrying markup reaches the page as markup. Wrapping the
+template, then formatting it, escapes every value:
+`Markup(env._("... %(x)s ...")) % {"x": value}` or
+`Markup("<b>{}</b>").format(value)`.
+
+A value that is a constant, or already escaped by `escape()`,
+`html_escape()` or `Markup()`, is not reported."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Security)]
 pub(crate) struct MarkupPreformatted {
@@ -114,7 +114,6 @@ fn call_values(call: &ast::ExprCall, skip: usize) -> Vec<&Expr> {
         .collect()
 }
 
-/// What the argument interpolated, and the values it interpolated.
 fn interpolated(argument: &Expr) -> Option<(&'static str, Vec<&Expr>)> {
     match argument {
         Expr::BinOp(ast::ExprBinOp {
@@ -164,7 +163,6 @@ fn interpolated(argument: &Expr) -> Option<(&'static str, Vec<&Expr>)> {
     }
 }
 
-/// E8538
 pub(crate) fn markup_preformatted(checker: &Checker, call: &ast::ExprCall) {
     if !is_markup(&call.func) || is_test_path(checker.path()) {
         return;

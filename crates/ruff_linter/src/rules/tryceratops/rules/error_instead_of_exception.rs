@@ -11,51 +11,51 @@ use crate::importer::ImportRequest;
 use crate::rules::tryceratops::helpers::LoggerCandidateVisitor;
 use crate::{Applicability, Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for uses of `logging.error` instead of `logging.exception` when
-/// logging an exception.
-///
-/// ## Why is this bad?
-/// `logging.exception` logs the exception and the traceback, while
-/// `logging.error` only logs the exception. The former is more appropriate
-/// when logging an exception, as the traceback is often useful for debugging.
-///
-/// ## Example
-/// ```python
-/// import logging
-///
-///
-/// def func():
-///     try:
-///         raise NotImplementedError
-///     except NotImplementedError:
-///         logging.error("Exception occurred")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import logging
-///
-///
-/// def func():
-///     try:
-///         raise NotImplementedError
-///     except NotImplementedError:
-///         logging.exception("Exception occurred")
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as safe when run against `logging.error` calls,
-/// but unsafe when marked against other logger-like calls (e.g.,
-/// `logger.error`), since the rule is prone to false positives when detecting
-/// logger-like calls outside of the `logging` module.
-///
-/// ## Options
-///
-/// - `lint.logger-objects`
-///
-/// ## References
-/// - [Python documentation: `logging.exception`](https://docs.python.org/3/library/logging.html#logging.exception)
+#[doc = r#"## What it does
+Checks for uses of `logging.error` instead of `logging.exception` when
+logging an exception.
+
+## Why is this bad?
+`logging.exception` logs the exception and the traceback, while
+`logging.error` only logs the exception. The former is more appropriate
+when logging an exception, as the traceback is often useful for debugging.
+
+## Example
+```python
+import logging
+
+
+def func():
+    try:
+        raise NotImplementedError
+    except NotImplementedError:
+        logging.error("Exception occurred")
+```
+
+Use instead:
+```python
+import logging
+
+
+def func():
+    try:
+        raise NotImplementedError
+    except NotImplementedError:
+        logging.exception("Exception occurred")
+```
+
+## Fix safety
+This rule's fix is marked as safe when run against `logging.error` calls,
+but unsafe when marked against other logger-like calls (e.g.,
+`logger.error`), since the rule is prone to false positives when detecting
+logger-like calls outside of the `logging` module.
+
+## Options
+
+- `lint.logger-objects`
+
+## References
+- [Python documentation: `logging.exception`](https://docs.python.org/3/library/logging.html#logging.exception)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.236", category = Category::Pedantic)]
 pub(crate) struct ErrorInsteadOfException;
@@ -73,7 +73,6 @@ impl Violation for ErrorInsteadOfException {
     }
 }
 
-/// TRY400
 pub(crate) fn error_instead_of_exception(checker: &Checker, handlers: &[ExceptHandler]) {
     for handler in handlers {
         let ExceptHandler::ExceptHandler(ast::ExceptHandlerExceptHandler { body, .. }) = handler;

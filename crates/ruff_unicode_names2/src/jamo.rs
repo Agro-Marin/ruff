@@ -1,4 +1,4 @@
-//! Algorithmic mapping for hangul syllables.
+#![doc = " Algorithmic mapping for hangul syllables."]
 
 pub static CHOSEONG: &[&str] = &[
     "G", "GG", "N", "D", "DD", "R", "M", "B", "BB", "S", "SS", "", "J", "JJ", "C", "K", "T", "P",

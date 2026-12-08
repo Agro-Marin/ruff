@@ -13,7 +13,6 @@ use ty_module_resolver::system_module_search_paths;
 use ty_python_core::program::FallibleStrategy;
 use ty_python_semantic::{PythonEnvironment, VirtualEnvironmentCandidates};
 
-/// Represents the result of applying changes to the project database.
 pub struct ChangeResult {
     project_changed: bool,
     project_sync_path: Option<SystemPathBuf>,
@@ -21,26 +20,14 @@ pub struct ChangeResult {
 }
 
 impl ChangeResult {
-    /// Returns `true` if the project structure has changed.
     pub fn project_changed(&self) -> bool {
         self.project_changed
     }
 
-    /// The directory whose uv project metadata needs refreshing, if any.
-    ///
-    /// This may be an ancestor of the previous project root if that directory was deleted.
     pub fn project_sync_path(&self) -> Option<&SystemPath> {
         self.project_sync_path.as_deref()
     }
 
-    /// Returns the scripts whose environments may need synchronization after these file events.
-    ///
-    /// Returns no scripts if the project was unindexed when the changes were applied.
-    /// Otherwise, only includes scripts in [`crate::Project::files`], reindexing if needed.
-    ///
-    /// The result may include scripts with unsaved changes to their PEP 723 metadata.
-    /// Callers must defer environment synchronization until those changes are saved:
-    /// uv reads the file from disk, not the editor buffer.
     pub fn scripts_to_synchronize(&self, db: &dyn Db) -> Vec<File> {
         if db.project().metadata(db).script_uv_override() == Some(false) {
             return Vec::new();
@@ -64,20 +51,8 @@ impl ChangeResult {
 }
 
 enum ChangedFiles {
-    /// The project was unindexed when the changes were applied.
     Unindexed,
-    /// The set of files that were created, opened, or modified. This set may be empty.
-    ///
-    /// For example, editing `main.py` includes that file. Files excluded by path or ignore rules
-    /// are not listed.
-    ///
-    /// The project's files are indexed and reflect these changes when
-    /// [`ProjectDatabase::apply_changes`] returns.
     Known(FxHashSet<File>),
-    /// The project was indexed, but the set of changed files is unknown.
-    ///
-    /// For example, a directory event may represent many new files, or editing `.gitignore`
-    /// or `src.exclude` may change which files belong to the project.
     Unknown,
 }
 
@@ -90,9 +65,6 @@ impl ChangedFiles {
 }
 
 impl ProjectDatabase {
-    /// Applies file changes to the database.
-    ///
-    /// Any required uv synchronization is returned in [`ChangeResult`] for the caller to schedule.
     #[tracing::instrument(level = "debug", skip_all)]
     pub fn apply_changes(&mut self, changes: &[ChangeEvent]) -> ChangeResult {
         let project = self.project();
@@ -486,24 +458,6 @@ fn is_ignore_file(path: &SystemPath) -> bool {
     matches!(path.file_name(), Some(".gitignore" | ".ignore"))
 }
 
-/// Returns whether a filesystem event should trigger Python environment discovery.
-///
-/// `pyvenv.cfg` records the environment's Python version and whether imports include system
-/// site-packages. Recreating an environment can change both without changing ty's configuration.
-///
-/// Compare events with the configured or candidate paths and with the last resolved prefix.
-/// When a Conda prefix is deleted, for example, discovery may already select the project's
-/// `.venv` by the time the deletion is reported.
-///
-/// uv writes `pyvenv.cfg` before creating `site-packages`. If these events arrive in separate
-/// batches, creating `site-packages` must retry resolution. A watcher may only report the creation
-/// of the `site-packages` parent `lib` or `lib/pythonX.Y` directory, so we also handle those
-/// directories (`lib64` on some Unix systems, `Lib` on Windows). We match `site-packages` by name;
-/// an unrelated directory only causes an extra refresh of the same settings.
-///
-/// Similar to `site-packages`, renaming a directory to `.venv` can change the inferred virtual
-/// environment without an event for `pyvenv.cfg`. That's why we need to rediscover the virtual
-/// environment when any ancestor path of a valid virtual environment location is created or deleted.
 fn affects_python_environment(
     change: &ChangeEvent,
     resolved_environment: Option<&SystemPath>,

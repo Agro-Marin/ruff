@@ -52,8 +52,6 @@ use ty_python_core::definition::{Definition, DefinitionKind};
 use ty_python_core::scope::{FileScopeId, NodeWithScopeKey, NodeWithScopeKind, ScopeId};
 use ty_python_core::{SemanticIndex, semantic_index};
 
-/// Returns an iterator of any generic context introduced by the given scope or any enclosing
-/// scope.
 pub(crate) fn enclosing_generic_contexts<'db>(
     db: &'db dyn Db,
     index: &SemanticIndex<'db>,
@@ -64,7 +62,6 @@ pub(crate) fn enclosing_generic_contexts<'db>(
         .filter_map(|(_, ancestor_scope)| GenericContext::of_node(db, ancestor_scope.node(), index))
 }
 
-/// Returns the binding contexts introduced by the given scope or any enclosing scope.
 pub(crate) fn enclosing_binding_contexts<'a, 'db>(
     index: &'a SemanticIndex<'db>,
     scope: FileScopeId,
@@ -79,20 +76,6 @@ pub(crate) fn enclosing_binding_contexts<'a, 'db>(
         })
 }
 
-/// Binds an unbound typevar.
-///
-/// When a typevar is first created, we will have a [`TypeVarInstance`] which does not have an
-/// associated binding context. When the typevar is used in a generic class or function, we "bind"
-/// it, adding the [`Definition`] of the generic class or function as its "binding context".
-///
-/// When an expression resolves to a typevar, our inferred type will refer to the unbound
-/// [`TypeVarInstance`] from when the typevar was first created. This function walks the scopes
-/// that enclosing the expression, looking for the innermost binding context that binds the
-/// typevar.
-///
-/// If no enclosing scope has already bound the typevar, we might be in a syntactic position that
-/// is about to bind it (indicated by a non-`None` `typevar_binding_context`), in which case we
-/// bind the typevar with that new binding context.
 pub(crate) fn bind_typevar<'db>(
     db: &'db dyn Db,
     index: &SemanticIndex<'db>,
@@ -114,13 +97,6 @@ pub(crate) fn bind_typevar<'db>(
     })
 }
 
-/// Resolves a reference to a type variable that must already be bound.
-///
-/// Unlike [`bind_typevar`], this function never introduces a binding in the current context. It
-/// also uses the lexical form of enclosing function signatures, in which type variables moved to
-/// a returned callable's public generic context are still visible within the function body. This
-/// lets `P.args` and `P.kwargs` validation establish that an enclosing `ParamSpec` is in scope
-/// without changing the binding selected for the current function's signature.
 pub(crate) fn resolve_typevar_reference<'db>(
     db: &'db dyn Db,
     index: &SemanticIndex<'db>,
@@ -136,13 +112,6 @@ pub(crate) fn resolve_typevar_reference<'db>(
     )
 }
 
-/// Finds the nearest visible binding under the requested treatment of return-only callable type
-/// variables.
-///
-/// Captured `ParamSpec` bindings are recovered from component annotations because those bindings
-/// are deliberately excluded from a nested function's own generic context. A legacy binding owned
-/// by a class is hidden after the search crosses a nested class boundary. PEP 695 type parameters
-/// remain visible in inner scopes.
 fn find_typevar_binding<'db>(
     db: &'db dyn Db,
     index: &SemanticIndex<'db>,
@@ -150,10 +119,6 @@ fn find_typevar_binding<'db>(
     typevar: TypeVarInstance<'db>,
     return_callable_typevar_scope: ReturnCallableTypeVarScope,
 ) -> Option<BoundTypeVarInstance<'db>> {
-    /// Returns whether a binding remains visible after crossing an inner class boundary.
-    ///
-    /// Class-owned bindings are hidden by the inner class; function-owned and synthetic bindings
-    /// remain visible.
     fn is_visible_across_class_boundary<'db>(
         db: &'db dyn Db,
         bound: BoundTypeVarInstance<'db>,
@@ -238,7 +203,6 @@ fn find_typevar_binding<'db>(
     None
 }
 
-/// Create a `typing.Self` type variable for a given class.
 pub(crate) fn typing_self<'db>(
     db: &'db dyn Db,
     scope_id: ScopeId<'db>,
@@ -287,14 +251,6 @@ pub(crate) fn typing_self<'db>(
     )
 }
 
-/// A list of formal type variables for a generic function, class, type alias, or fresh callable
-/// occurrence.
-///
-/// Variables are keyed by bound occurrence identity, so freshened copies of the same source-level
-/// generic context can coexist without collapsing into each other.
-///
-/// A generic context always contains at least one type variable. Use `Option<GenericContext>`
-/// to represent a context that may be absent or empty.
 #[salsa::interned(debug, constructor=new_internal, heap_size=ruff_memory_usage::heap_size)]
 pub struct GenericContext<'db> {
     #[returns(copy)]
@@ -318,7 +274,6 @@ impl get_size2::GetSize for GenericContext<'_> {}
 
 #[salsa::tracked]
 impl<'db> GenericContext<'db> {
-    /// Creates a generic context from a list of PEP-695 type parameters.
     pub(crate) fn from_type_params(
         db: &'db dyn Db,
         index: &SemanticIndex<'db>,
@@ -360,10 +315,6 @@ impl<'db> GenericContext<'db> {
         }
     }
 
-    /// Returns the generic context visible while checking the scope introduced by `node`.
-    ///
-    /// For functions, this retains type variables that are moved to a returned callable in the
-    /// externally visible signature. Other scope kinds have identical lexical and public contexts.
     fn lexical_of_node(
         db: &'db dyn Db,
         node: &NodeWithScopeKind,
@@ -380,12 +331,6 @@ impl<'db> GenericContext<'db> {
         }
     }
 
-    /// Creates a generic context from a nonempty list of `BoundTypeVarInstance`s.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `type_params` is empty. Use [`Self::try_from_typevar_instances`] to return `None`
-    /// instead of panicking on empty input.
     pub(crate) fn from_typevar_instances(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -394,7 +339,6 @@ impl<'db> GenericContext<'db> {
         Self::from_typevar_instances_in_program(db, env.program(db), type_params)
     }
 
-    /// Creates a generic context, returning `None` if there are no type variables.
     pub(crate) fn try_from_typevar_instances(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -431,8 +375,6 @@ impl<'db> GenericContext<'db> {
         Self::new_internal(db, program, variables)
     }
 
-    /// Merge this generic context with another, returning a new generic context that
-    /// contains type variables from both contexts.
     pub(crate) fn merge(self, db: &'db dyn Db, other: Self) -> Self {
         let program = self.program(db);
         debug_assert_eq!(program, other.program(db));
@@ -484,9 +426,6 @@ impl<'db> GenericContext<'db> {
         remove_self_inner(db, self, binding_context)
     }
 
-    /// Returns the typevars directly bound by this generic context.
-    ///
-    /// Argument inference reuses this set for each parameter of each candidate overload.
     #[salsa::tracked(returns(copy), heap_size=ruff_memory_usage::heap_size)]
     pub(crate) fn inferable_typevars(self, db: &'db dyn Db) -> TypeVarSet<'db> {
         TypeVarSet::from_typevars(db, self.variables(db))
@@ -519,15 +458,6 @@ impl<'db> GenericContext<'db> {
         };
         self.variables_inner(db).contains_key(&bound_typevar)
     }
-    /// Returns `true` if this generic context contains exactly one `ParamSpec` and no other type
-    /// variables.
-    ///
-    /// For example:
-    /// ```py
-    /// class Foo[**P]: ...  # true
-    /// class Bar[T, **P]: ...  # false
-    /// class Baz[T]: ...  # false
-    /// ```
     pub(crate) fn exactly_one_paramspec(self, db: &'db dyn Db) -> bool {
         self.variables(db)
             .exactly_one()
@@ -553,8 +483,6 @@ impl<'db> GenericContext<'db> {
         Some(typevar.with_binding_context(db, binding_context))
     }
 
-    /// Creates a generic context from the legacy `TypeVar`s that appear in a function parameter
-    /// list.
     pub(crate) fn from_function_params(
         db: &'db dyn Db,
         definition: Definition<'db>,
@@ -600,8 +528,6 @@ impl<'db> GenericContext<'db> {
         }
     }
 
-    /// Creates a generic context from the legacy `TypeVar`s that appear in class's base class
-    /// list.
     pub(crate) fn from_base_classes(
         db: &'db dyn Db,
         definition: Definition<'db>,
@@ -627,22 +553,12 @@ impl<'db> GenericContext<'db> {
     ) -> (Option<Self>, Type<'db>) {
         #[derive(Default)]
         struct TypeVarLocations<'db> {
-            /// The set of typevars that appear somewhere other than in a `Callable` in the return
-            /// type.
             found_outside_callable_return: FxHashSet<BoundTypeVarInstance<'db>>,
-            /// A map containing all of the `Callable`s in the return type, along with the typevars
-            /// that appear in each. (Note that at this point, we have not yet determined if those
-            /// typevars _only_ appear there.)
             found_inside_callable_return:
                 FxHashMap<CallableType<'db>, FxOrderSet<BoundTypeVarInstance<'db>>>,
         }
 
         impl<'db> TypeVarLocations<'db> {
-            /// Returns a set of all of the typevars that _only_ appear in a `Callable` in the
-            /// return type, along with a "replacement map" for those `Callable`s. (The key of the
-            /// map will be a `Callable` as it originally appears in the return type — i.e., with
-            /// no generic context. The corresponding value will be the updated `Callable` with a
-            /// generic context.)
             fn finalize(
                 self,
                 db: &'db dyn Db,
@@ -698,8 +614,6 @@ impl<'db> GenericContext<'db> {
             }
         }
 
-        /// A visitor that walks through the parameter and return type annotations, recording
-        /// whether each typevar appears inside and/or outside of a return type `Callable`.
         struct FindTypeVarLocations<'a, 'db> {
             env: &'a ProgramEnvironment<'db>,
             locations: RefCell<TypeVarLocations<'db>>,
@@ -839,13 +753,11 @@ impl<'db> GenericContext<'db> {
         }
     }
 
-    /// Returns a specialization of this generic context where each typevar is mapped to itself.
     pub(crate) fn identity_specialization(self, db: &'db dyn Db) -> Specialization<'db> {
         let types: Vec<Type> = self.variables(db).map(Type::TypeVar).collect();
         self.specialize(db, types)
     }
 
-    /// Returns a specialization of this generic context where each typevar is mapped to the same type.
     pub(crate) fn repeat_specialization(
         self,
         db: &'db dyn Db,
@@ -855,10 +767,6 @@ impl<'db> GenericContext<'db> {
         self.specialize(db, types)
     }
 
-    /// Specializes every type parameter to its unknown form.
-    ///
-    /// The built-in `tuple` also needs an explicit variable-length tuple shape so that
-    /// materialization can preserve its element type.
     pub(crate) fn unknown_specialization(
         self,
         db: &'db dyn Db,
@@ -902,17 +810,6 @@ impl<'db> GenericContext<'db> {
         })
     }
 
-    /// Creates a specialization of this generic context. Panics if the length of `types` does not
-    /// match the number of typevars in the generic context.
-    ///
-    /// You must provide a specific type for each typevar; no defaults are used. (Use
-    /// [`specialize_partial`](Self::specialize_partial) if you might not have types for every
-    /// typevar.)
-    ///
-    /// The types you provide should not mention any of the typevars in this generic context;
-    /// otherwise, you will be left with a partial specialization. (Use
-    /// [`specialize_recursive`](Self::specialize_recursive) if your types might mention typevars
-    /// in this generic context.)
     pub(crate) fn specialize<'t, T>(self, db: &'db dyn Db, types: T) -> Specialization<'db>
     where
         T: Into<Cow<'t, [Type<'db>]>>,
@@ -924,11 +821,6 @@ impl<'db> GenericContext<'db> {
         Specialization::new(db, self, types, None, None)
     }
 
-    /// Creates a specialization of this generic context. Panics if the length of `types` does not
-    /// match the number of typevars in the generic context.
-    ///
-    /// If any provided type is `None`, we will use the corresponding typevar's default type. You
-    /// are allowed to provide types that mention the typevars in this generic context.
     pub(crate) fn specialize_recursive<I>(self, db: &'db dyn Db, types: I) -> Specialization<'db>
     where
         I: IntoIterator<Item = Option<Type<'db>>>,
@@ -1002,9 +894,6 @@ impl<'db> GenericContext<'db> {
         Specialization::new(db, self, types, None, None)
     }
 
-    /// Substitution can leave several variables bound to one another: for `T = S, S = T`,
-    /// both slots end up containing whichever variable was eliminated last. If `S: int`
-    /// and `T` is unbounded, only `S` preserves what we know about both slots.
     fn alias_cycle_representative(
         self,
         db: &'db dyn Db,
@@ -1025,7 +914,6 @@ impl<'db> GenericContext<'db> {
             .unwrap_or(last)
     }
 
-    /// Creates a specialization of this generic context for the `tuple` class.
     pub(crate) fn specialize_tuple(
         self,
         db: &'db dyn Db,
@@ -1069,9 +957,6 @@ impl<'db> GenericContext<'db> {
         expanded.into_boxed_slice()
     }
 
-    /// Creates a specialization of this generic context. Panics if the length of `types` does not
-    /// match the number of typevars in the generic context. If any provided type is `None`, we
-    /// will use the corresponding typevar's default type.
     pub(crate) fn specialize_partial<I>(self, db: &'db dyn Db, types: I) -> Specialization<'db>
     where
         I: IntoIterator<Item = Option<Type<'db>>>,
@@ -1081,35 +966,21 @@ impl<'db> GenericContext<'db> {
     }
 }
 
-/// An assignment of a specific type to each type variable in a generic scope.
-///
-/// TODO: Handle nested specializations better, with actual parent links to the specialization of
-/// the lexically containing context.
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 pub struct Specialization<'db> {
     #[returns(copy)]
     pub(crate) generic_context: GenericContext<'db>,
     #[returns(deref)]
     pub(crate) types: Box<[Type<'db>]>,
-    /// The materialization kind of the specialization. For example, given an invariant
-    /// generic type `A`, `Top[A[Any]]` is a supertype of all materializations of `A[Any]`,
-    /// and is represented here with `Some(MaterializationKind::Top)`. Similarly,
-    /// `Bottom[A[Any]]` is a subtype of all materializations of `A[Any]`, and is represented
-    /// with `Some(MaterializationKind::Bottom)`.
-    /// The `materialization_kind` field may be non-`None` only if the specialization contains
-    /// dynamic types in invariant positions or positions with constrained type variables.
     #[returns(copy)]
     pub(crate) materialization_kind: Option<MaterializationKind>,
 
-    /// For specializations of `tuple`, we also store more detailed information about the tuple's
-    /// elements, above what the class's (single) typevar can represent.
     #[returns(copy)]
     tuple_inner: Option<TupleType<'db>>,
 }
 
 impl get_size2::GetSize for Specialization<'_> {}
 
-/// Visit specialization arguments and the generic declaration.
 pub(super) fn walk_specialization<'db, V: TypeVisitor<'db> + ?Sized>(
     db: &'db dyn Db,
     specialization: Specialization<'db>,
@@ -1119,7 +990,6 @@ pub(super) fn walk_specialization<'db, V: TypeVisitor<'db> + ?Sized>(
     walk_specialization_types(db, specialization, visitor);
 }
 
-/// Visit specialization arguments without walking the generic declaration.
 pub(super) fn walk_specialization_types<'db, V: TypeVisitor<'db> + ?Sized>(
     db: &'db dyn Db,
     specialization: Specialization<'db>,
@@ -1134,10 +1004,6 @@ pub(super) fn walk_specialization_types<'db, V: TypeVisitor<'db> + ?Sized>(
 }
 
 impl<'db> Specialization<'db> {
-    /// Merge cycle iterations that differ only by gradual `Unknown` type arguments.
-    ///
-    /// Known argument mismatches are not merged because doing so would be unsound for invariant
-    /// type variables; the caller must retain the outer semantic union in that case.
     pub(super) fn merge_cycle_recovery(self, db: &'db dyn Db, previous: Self) -> Option<Self> {
         if self.generic_context(db) != previous.generic_context(db)
             || self.materialization_kind(db) != previous.materialization_kind(db)
@@ -1170,8 +1036,6 @@ impl<'db> Specialization<'db> {
         ))
     }
 
-    /// Maps the specialization's types, returning [`Cow::Borrowed`] without allocating if every
-    /// type is unchanged and [`Cow::Owned`] otherwise.
     fn map_types(
         self,
         db: &'db dyn Db,
@@ -1200,11 +1064,6 @@ impl<'db> Specialization<'db> {
         mapped_types.map_or(Cow::Borrowed(types), Cow::Owned)
     }
 
-    /// Intersects gradual type arguments with their type parameters' upper bounds.
-    ///
-    /// For example, in a protocol `P[T: str]`, a member typed as `T` remains bounded by
-    /// `str` when the argument is `Any`. Using `Any & str` lets structural comparisons
-    /// materialize the member in either direction without losing that bound.
     pub(super) fn with_typevar_bounds(self, db: &'db dyn Db) -> Self {
         let env = ProgramEnvironment::from_program(self.generic_context(db).program(db));
         let types = self.map_types(db, |_, typevar, ty| {
@@ -1228,8 +1087,6 @@ impl<'db> Specialization<'db> {
         )
     }
 
-    /// Restricts this specialization to only include the typevars in a generic context. If the
-    /// specialization does not include all of those typevars, returns `None`.
     pub(crate) fn restrict(
         self,
         db: &'db dyn Db,
@@ -1253,18 +1110,10 @@ impl<'db> Specialization<'db> {
         ))
     }
 
-    /// Returns the tuple spec for a specialization of the `tuple` class.
     pub(crate) fn tuple(self, db: &'db dyn Db) -> Option<&'db TupleSpec<'db>> {
         self.tuple_inner(db).map(|tuple_type| tuple_type.tuple(db))
     }
 
-    /// Returns the specialization to use when the builtin tuple type parameter represents an
-    /// individual runtime element.
-    ///
-    /// The builtin tuple class's type parameter describes the type produced by runtime element
-    /// access. An unpacked `TypeVarTuple` describes those elements collectively, so project it to
-    /// `object` for tuple members and base classes while retaining the symbolic pack in the tuple's
-    /// own specialization.
     pub(crate) fn tuple_runtime_element_specialization(self, db: &'db dyn Db) -> Self {
         let Some(tuple) = self.tuple_inner(db) else {
             return self;
@@ -1287,8 +1136,6 @@ impl<'db> Specialization<'db> {
         )
     }
 
-    /// Returns the type that a typevar is mapped to, or None if the typevar isn't part of this
-    /// mapping.
     pub(crate) fn get(
         self,
         db: &'db dyn Db,
@@ -1300,25 +1147,11 @@ impl<'db> Specialization<'db> {
         self.types(db).get(index).copied()
     }
 
-    /// Applies a specialization to this specialization. This is used, for instance, when a generic
-    /// class inherits from a generic alias:
-    ///
-    /// ```py
-    /// class A[T]: ...
-    /// class B[U](A[U]): ...
-    /// ```
-    ///
-    /// `B` is a generic class, whose MRO includes the generic alias `A[U]`, which specializes `A`
-    /// with the specialization `{T: U}`. If `B` is specialized to `B[int]`, with specialization
-    /// `{U: int}`, we can apply the second specialization to the first, resulting in `T: int`.
-    /// That lets us produce the generic alias `A[int]`, which is the corresponding entry in the
-    /// MRO of `B[int]`.
     fn apply_specialization(self, db: &'db dyn Db, other: Specialization<'db>) -> Self {
         let env = &ProgramEnvironment::from_program(other.generic_context(db).program(db));
         self.apply_specialization_impl(db, other, false, &ApplyTypeMappingVisitor::new(env))
     }
 
-    /// Compose specializations while preserving the enclosing transformation's recursion guard.
     pub(super) fn apply_specialization_impl(
         self,
         db: &'db dyn Db,
@@ -1425,7 +1258,6 @@ impl<'db> Specialization<'db> {
         }
     }
 
-    /// Applies an optional specialization to this specialization.
     pub(crate) fn apply_optional_specialization(
         self,
         db: &'db dyn Db,
@@ -1717,13 +1549,6 @@ impl<'c, 'db> TypeRelationChecker<'_, 'c, 'db> {
         )
     }
 
-    /// Materializes a constrained covariant or contravariant argument for a relation check.
-    ///
-    /// A constrained type variable can only take one of its declared alternatives. For example,
-    /// replacing `Any` with `int | str` for `class C[T: (int, str)]` would create the invalid
-    /// specialization `C[int | str]`. The caller preserves the enclosing `Top[C[Any]]`; this
-    /// helper combines the reachable constraints into `int | str` only for the relation check,
-    /// without constructing `C[int | str]`.
     fn materialize_constrained_type_argument(
         &self,
         db: &'db dyn Db,
@@ -1795,9 +1620,6 @@ impl<'c, 'db> TypeRelationChecker<'_, 'c, 'db> {
         }
     }
 
-    /// Whether two types encountered in an invariant position
-    /// have a relation (subtyping or assignability), taking into account
-    /// that the two types may come from a top or bottom materialization.
     pub(super) fn check_relation_in_invariant_position(
         &self,
         db: &'db dyn Db,
@@ -2082,33 +1904,16 @@ impl<'c, 'db> DisjointnessChecker<'_, 'c, 'db> {
     }
 }
 
-/// How single-variable substitution handles a type alias such as `Tree[T]`.
-///
-/// TODO: Remove this enum and always use `Preserve`. Alias specializations need to record
-/// substitutions for captured variables, such as the enclosing `T` in `type Items = tuple[T, ...]`.
-/// Constraint propagation must also avoid reprocessing equivalent bounds when successive
-/// substitutions into a recursive alias produce structurally different types.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, get_size2::GetSize)]
 pub enum AliasPolicy {
-    /// Keep the alias and substitute into its type arguments.
     Preserve,
-    /// Expand the alias body to substitute occurrences of the variable there.
     Expand,
 }
 
-/// A mapping between type variables and types.
-///
-/// You will usually use [`Specialization`] instead of this type. This type is used when we need to
-/// substitute types for type variables before we have fully constructed a [`Specialization`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq, get_size2::GetSize)]
 pub enum ApplySpecialization<'a, 'db> {
     Specialization {
         specialization: Specialization<'db>,
-        /// Whether to substitute free owner variables in the declared domain of a retained
-        /// synthetic `Self`.
-        ///
-        /// This is only set when projecting a member from its enclosing generic owner. Ordinary
-        /// specialization preserves that domain as fixed evidence.
         specialize_self_domain: bool,
     },
     TypeAlias(Specialization<'db>),
@@ -2117,10 +1922,7 @@ pub enum ApplySpecialization<'a, 'db> {
         types: &'a [Type<'db>],
     },
     ReturnCallables(&'a FxIndexMap<BoundTypeVarInstance<'db>, BoundTypeVarInstance<'db>>),
-    /// Maps a single type variable to its replacement.
     Single(BoundTypeVarInstance<'db>, Type<'db>, AliasPolicy),
-    /// Selects parameter lists for the current callable's outer signatures. Ordinary type
-    /// variable lookups still use the underlying specialization.
     WithBindings {
         specialization: &'a ApplySpecialization<'a, 'db>,
         bindings: &'a [(BoundTypeVarInstance<'db>, Type<'db>)],
@@ -2146,7 +1948,6 @@ impl<'db> ApplySpecialization<'_, 'db> {
         }
     }
 
-    /// Returns `true` if this mapping should leave unevaluated function signatures unchanged.
     pub(super) fn preserves_lazy_signatures(self) -> bool {
         match self {
             Self::ReturnCallables(_) | Self::TypeAlias(_) => true,
@@ -2155,13 +1956,6 @@ impl<'db> ApplySpecialization<'_, 'db> {
         }
     }
 
-    /// Returns the parameter list to substitute for `paramspec` in the current callable signature.
-    ///
-    /// Choosing one parameter list for a signature must preserve the full `ParamSpec` in nested types.
-    ///
-    /// For example, if `f` has type `Callable[P, Callable[P, None]]` and `P` supports both
-    /// `(int, /)` and `(str, /)`, then `f(1)("text")` is valid. Narrowing both occurrences
-    /// of `P` to `(int, /)` would incorrectly reject the second call.
     pub(super) fn get_parameter_list(
         self,
         db: &'db dyn Db,
@@ -2183,8 +1977,6 @@ impl<'db> ApplySpecialization<'_, 'db> {
         self.get(db, paramspec)
     }
 
-    /// Returns the type that a typevar is mapped to, or None if the typevar isn't part of this
-    /// mapping.
     pub(crate) fn get(
         &self,
         db: &'db dyn Db,
@@ -2220,7 +2012,6 @@ impl<'db> ApplySpecialization<'_, 'db> {
         }
     }
 
-    /// Convert this specialization mapping to a concrete specialization over its own generic context.
     pub(crate) fn as_specialization(self, db: &'db dyn Db) -> Option<Specialization<'db>> {
         match self {
             ApplySpecialization::Specialization { specialization, .. }
@@ -2266,7 +2057,6 @@ impl<'db> Type<'db> {
     }
 }
 
-/// Tracks recursive inference separately for each pair of types and variance polarity.
 type InferSpecializationVisitor<'db> = CycleDetector<
     'db,
     InferSpecialization<'db>,
@@ -2284,9 +2074,6 @@ struct InferSpecialization<'db> {
 }
 
 impl<'db> InferSpecialization<'db> {
-    /// Keep parameter positions and variances when abstracting a growing specialization.
-    /// A variable can first become visible after moving through several recursive arguments.
-    /// Each position has only four variances, so this still gives a finite recursion guard.
     fn type_identity(
         self,
         db: &'db dyn Db,
@@ -2341,8 +2128,6 @@ impl<'db> HasIdentity<'db> for InferSpecialization<'db> {
     }
 }
 
-/// Performs type inference between parameter annotations and argument types, producing a
-/// specialization of a generic function.
 pub(crate) struct SpecializationBuilder<'db, 'c> {
     db: &'db dyn Db,
     env: &'c ProgramEnvironment<'db>,
@@ -2353,27 +2138,15 @@ pub(crate) struct SpecializationBuilder<'db, 'c> {
     types: LegacyTypeMappings<'db>,
 }
 
-/// The legacy mapping is usable only if no accepted relation was omitted in its entirety.
-/// Missing evidence from one argument can make the other arguments' inferred types too narrow.
 enum LegacyTypeMappings<'db> {
     Available(FxHashMap<BoundTypeVarIdentity<'db>, UnionAccumulator<'db>>),
     BudgetExceeded,
 }
 
-/// Correlated type-variable inference, together with the merged projection used by consumers
-/// that still require a single specialization.
-///
-/// A `None` entry means no type was inferred for that variable. Defaults are applied only when a
-/// consumer requests a specialization, after selecting its projection.
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 pub(crate) struct TypeVarInference<'db> {
     #[returns(copy)]
     pub(crate) generic_context: GenericContext<'db>,
-    /// Inferred types in generic-context order. Multiple solutions are union-merged per variable,
-    /// including fallback types from incomplete solution families. This projection loses
-    /// correlations and completeness; `solutions` retains that information. When correlated
-    /// solutions are unavailable, this holds the compatibility or diagnostic recovery mapping.
-    /// For ParamSpec, we currently hold the first parameter-list.
     #[returns(deref)]
     merged_types: Box<[Option<Type<'db>>]>,
     #[returns(ref)]
@@ -2383,7 +2156,6 @@ pub(crate) struct TypeVarInference<'db> {
 impl get_size2::GetSize for TypeVarInference<'_> {}
 
 impl<'db> TypeVarInference<'db> {
-    /// Whether inference supplied a type for this variable, before applying defaults.
     pub(super) fn has_inferred_type(
         self,
         db: &'db dyn Db,
@@ -2394,8 +2166,6 @@ impl<'db> TypeVarInference<'db> {
             .is_some_and(|index| self.merged_types(db)[index].is_some())
     }
 
-    /// Merge the alternatives into one closed specialization, discarding their correlations and
-    /// completeness. Compatibility and diagnostic results use their recovery mapping.
     pub(crate) fn merged_specialization(self, db: &'db dyn Db) -> Specialization<'db> {
         #[salsa::tracked(
             returns(copy),
@@ -2422,12 +2192,6 @@ impl<'db> TypeVarInference<'db> {
         merged_specialization_inner(db, self)
     }
 
-    /// Project the merged inference result into a specialization with explicit handling for each
-    /// type variable. Alternatives are merged before applying defaults or the projection hook.
-    ///
-    /// The hook receives the type variable and its inferred type, if any. Returning `Some` overrides
-    /// the projection for that variable. Returning `None` uses the inferred type if present,
-    /// otherwise the type variable's default.
     pub(crate) fn merged_specialization_with(
         self,
         db: &'db dyn Db,
@@ -2443,37 +2207,11 @@ impl<'db> TypeVarInference<'db> {
     }
 }
 
-/// The alternatives retained when solving the pending constraints, before merging each
-/// variable's inferred types.
-///
-/// These describe the constraints recorded in `SpecializationBuilder::pending`. Argument inference
-/// can simplify argument and parameter types first: for example, it drops `None` when comparing
-/// `list[int] | None` with `list[T]`. A complete solve of the resulting constraints does not imply
-/// that the original argument is assignable to the parameter.
-///
-/// Each alternative stores bindings in the generic context's variable order, with `None` when
-/// no evidence selects a type. References to inferable variables are resolved within each path,
-/// without applying defaults. A binding is unresolved if it depends on missing evidence or a
-/// cycle; references to outer, non-inferable variables preserve their identity.
-///
-/// Completeness means all retained paths were solved without budget-exhaustion fallback, not
-/// that every variable has a resolved binding. Defaults are applied only when a consumer creates
-/// a specialization.
-///
-/// If a retained path exhausts its budget, the family is incomplete even if its siblings were
-/// solved without fallback. Such a family cannot be treated as an exhaustive account of the
-/// constraint set's specializations.
 #[derive(Clone, Debug, Eq, Hash, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) enum TypeVarInferenceSolutions<'db> {
-    /// The sole solution is already stored in `merged_types`, and every present binding is resolved.
     Single,
-    /// Correlated alternatives, none relying on budget-exhaustion fallback. A sole solution is
-    /// retained here when it has unresolved bindings or differs from the merged projection.
     Alternatives(Box<[Box<[Option<SolutionType<'db>>]>]>),
-    /// Retained alternatives, including fallback bindings from budget-exhausted solutions.
-    /// Siblings solved without fallback are kept, but the family as a whole is incomplete.
     Incomplete(Box<[Box<[Option<SolutionType<'db>>]>]>),
-    /// Only a compatibility or diagnostic mapping is available, not correlated solutions.
     Unavailable(TypeVarInferenceFallback),
 }
 
@@ -2485,39 +2223,19 @@ pub(crate) enum TypeVarInferenceFallback {
     BudgetExceeded,
 }
 
-/// An owned projection before allocating a cached inference result. Correlated callers retain
-/// `SolutionPaths`; merged-only callers use `()` and never allocate an alternative family.
 struct PendingInference<'db, T> {
     merged_types: FxHashMap<BoundTypeVarIdentity<'db>, Type<'db>>,
     solutions: Result<T, TypeVarInferenceFallback>,
 }
 
-/// The available solutions of a constraint set, or evidence for why it is unsatisfiable.
-///
-/// Failed paths can occur alongside valid paths, but their declaration failures matter only when
-/// every path is rejected. Preserve that evidence exclusively for unsatisfiable constraint sets.
-/// Per-variable budget exhaustion retains fallback bindings and completeness information. If
-/// collecting the whole relation exceeds a limit, no partial family is available for projection.
 enum ConstraintSetAnalysis<'db> {
     Unsatisfiable(SmallVec<[ConstraintFailure<'db>; 1]>),
     Unconstrained,
     Constrained(SolutionPaths<'db>),
-    /// A collection or result limit was exceeded. No partial family is safe to project.
     BudgetExceeded,
 }
 
 impl<'db> ConstraintSetAnalysis<'db> {
-    /// Reports why a type variable's declared bound or constraints cannot be satisfied.
-    ///
-    /// Paths whose lower bounds violate the same declared upper bound in a contravariant position
-    /// are combined into an intersection. For example, paths rejecting `int` and `bool` for
-    /// `T: bytes` report `bool`, their intersection.
-    ///
-    /// The inference API returns at most one declaration error per relation. Failures involving
-    /// declared constraints describe alternatives across paths, so only the first path's evidence
-    /// is reported. Intersecting rejected lower bounds could produce a type that satisfies the
-    /// constraints. Invariant paths and failures involving different declarations or type variables
-    /// also report only the first failure.
     fn specialization_error(
         &self,
         db: &'db dyn Db,
@@ -2556,19 +2274,11 @@ impl<'db> ConstraintSetAnalysis<'db> {
     }
 }
 
-/// A declared type-variable bound or constraint rejected while solving one alternative.
-///
-/// The variance identifies whether rejected lower-bound evidence can be combined across paths.
 struct ConstraintFailure<'db> {
     error: SpecializationError<'db>,
     variance: TypeVarVariance,
 }
 
-/// Returns the directional comparisons required by this comparison's polarity.
-///
-/// A covariant comparison requires `actual <= formal`, a contravariant comparison requires
-/// `formal <= actual`, and an invariant comparison requires both. Bivariant comparisons add
-/// no constraints.
 fn relation_directions<T: Copy>(
     formal: T,
     actual: T,
@@ -2600,8 +2310,6 @@ impl<'db, 'c> SpecializationBuilder<'db, 'c> {
         }
     }
 
-    /// Adds a constraint set to the pending specialization and projects its valid solutions into
-    /// the legacy type mappings.
     pub(crate) fn add_constraint_set(
         &mut self,
         set: ConstraintSet<'db, 'c>,
@@ -2609,16 +2317,6 @@ impl<'db, 'c> SpecializationBuilder<'db, 'c> {
         self.infer_from_constraint_set(set)
     }
 
-    /// Build a merged specialization, using a caller-provided hook to select the solution for
-    /// each typevar. This compatibility API discards correlations and solving completeness.
-    ///
-    /// The `choose` hook is called for each typevar on the generic context with the typevar's
-    /// explicit lower and upper bounds.
-    /// Unmapped typevars receive `None` for their bounds and fall back to their default
-    /// specialization if an alternative default type is not chosen.
-    ///
-    /// The hook should return `Some(ty)` to use `ty` as the specialization for this typevar, or
-    /// `None` to use the inferred type unchanged.
     pub(crate) fn build_merged_with(
         &mut self,
         mut choose: impl FnMut(
@@ -2686,10 +2384,6 @@ impl<'db, 'c> SpecializationBuilder<'db, 'c> {
         self.generic_context.specialize_recursive(db, types)
     }
 
-    /// Build correlated type-variable inference, preserving missing evidence and incomplete
-    /// solutions. The hook must retain whether an override is only a fallback.
-    ///
-    /// Returns an error if the call-wide pending constraints are unsatisfiable.
     pub(crate) fn build_inference_with(
         &mut self,
         report_diagnostics: ReportDiagnostics,
@@ -2701,11 +2395,6 @@ impl<'db, 'c> SpecializationBuilder<'db, 'c> {
         self.solve_pending_with(SolutionBudget::default(), report_diagnostics, &mut choose)
     }
 
-    /// Build a diagnostic specialization after the call-wide constraints were unsatisfiable.
-    ///
-    /// Each argument relation is solved independently, then its solutions are merged into the
-    /// legacy type map. This preserves enough information to report the conflicting arguments
-    /// even when a migrated inference path only populated `pending`.
     pub(crate) fn build_diagnostic_inference_with(
         &mut self,
         argument_relations: impl IntoIterator<Item = (Type<'db>, Type<'db>)>,
@@ -2737,8 +2426,6 @@ impl<'db, 'c> SpecializationBuilder<'db, 'c> {
         self.finish_inference(inference, SolutionBudget::default())
     }
 
-    /// Builds a recovery mapping from the already accumulated per-relation solutions. This must
-    /// not rerun the call-wide solver or present a merged legacy mapping as a correlated solution.
     fn compatibility_inference_with<T>(
         &mut self,
         reason: TypeVarInferenceFallback,
@@ -2785,8 +2472,6 @@ impl<'db, 'c> SpecializationBuilder<'db, 'c> {
             .collect()
     }
 
-    /// Solves the call once, retaining correlated alternatives and deriving their compatibility
-    /// projection from the same bindings.
     fn solve_pending_with(
         &mut self,
         budget: SolutionBudget,
@@ -2881,8 +2566,6 @@ impl<'db, 'c> SpecializationBuilder<'db, 'c> {
         }
     }
 
-    /// Shares recovery and normalization between streaming merged projection and correlated
-    /// solution collection. The projection decides which solved evidence it needs to retain.
     fn solve_pending_projection<T, Choose>(
         &mut self,
         choose: &mut Choose,
@@ -3084,8 +2767,6 @@ impl<'db, 'c> SpecializationBuilder<'db, 'c> {
         })
     }
 
-    /// Remove inferable type variables introduced by transitivity within the target's binding
-    /// context while preserving intentional relationships to other generic contexts.
     pub(crate) fn remove_inferable_typevar_artifacts_from_solution(
         &self,
         target: BoundTypeVarInstance<'db>,
@@ -3166,9 +2847,6 @@ impl<'db, 'c> SpecializationBuilder<'db, 'c> {
             .collect()
     }
 
-    /// Solving argument relations independently can introduce a cycle when their solutions are
-    /// merged. For example, if `A = int | list[B]` and `B = A`, keep the independent evidence
-    /// for `A` so we can still diagnose arguments that require an incompatible type.
     fn remove_expanding_cycles(&self, types: &mut FxHashMap<BoundTypeVarIdentity<'db>, Type<'db>>) {
         let db = self.db;
         let mut replacements = Vec::new();
@@ -3275,8 +2953,6 @@ impl<'db, 'c> SpecializationBuilder<'db, 'c> {
         })
     }
 
-    /// Add a type mapping for a bound typevar using the given variance to determine how the
-    /// inferred type constrains the typevar.
     pub(crate) fn add_type_mapping(
         &mut self,
         bound_typevar: BoundTypeVarInstance<'db>,
@@ -3323,7 +2999,6 @@ impl<'db, 'c> SpecializationBuilder<'db, 'c> {
         self.intersect_pending_typevar_constraint(constraint);
     }
 
-    /// Solves one relation without recording it or changing the legacy type mappings.
     fn analyze_constraint_set(&self, set: ConstraintSet<'db, 'c>) -> ConstraintSetAnalysis<'db> {
         let db = self.db;
         let solutions = set.solutions_with(
@@ -3353,8 +3028,6 @@ impl<'db, 'c> SpecializationBuilder<'db, 'c> {
         }
     }
 
-    /// Adds available solutions, including fallback bindings, to the legacy recovery mapping.
-    /// Only accepted relations can contribute; omitted evidence makes precise recovery unsafe.
     fn project_for_legacy_fallback(&mut self, analysis: &ConstraintSetAnalysis<'db>) {
         if matches!(analysis, ConstraintSetAnalysis::BudgetExceeded) {
             self.types = LegacyTypeMappings::BudgetExceeded;
@@ -3378,7 +3051,6 @@ impl<'db, 'c> SpecializationBuilder<'db, 'c> {
         }
     }
 
-    /// Converts a solver-reported solution violation into a diagnostic failure.
     fn constraint_failure_from_violation(
         &self,
         violation: &SolutionViolation<'db>,
@@ -3408,18 +3080,10 @@ impl<'db, 'c> SpecializationBuilder<'db, 'c> {
         })
     }
 
-    /// Records one relation in the call-wide constraint set.
-    ///
-    /// Generic unsatisfiability is retained in `pending` rather than reported as a misleading
-    /// type-variable declaration error.
     pub(super) fn record_constraint_set(&mut self, when: ConstraintSet<'db, 'c>) {
         self.pending.intersect(self.db, self.constraints, when);
     }
 
-    /// Records a relation and projects its solutions into the legacy type mapping.
-    ///
-    /// Contextual preference checks, variadic inference, and recursive-specialization recovery
-    /// require the projected mapping while processing the call.
     fn infer_from_constraint_set(
         &mut self,
         when: ConstraintSet<'db, 'c>,
@@ -3434,7 +3098,6 @@ impl<'db, 'c> SpecializationBuilder<'db, 'c> {
         Ok(())
     }
 
-    /// Returns the assignability constraints required by this comparison's polarity.
     fn constraint_for_relation(
         &self,
         formal: Type<'db>,
@@ -3452,8 +3115,6 @@ impl<'db, 'c> SpecializationBuilder<'db, 'c> {
         )
     }
 
-    /// Returns common protocol constraints for the `TypedDict` members of a union when every such
-    /// member has the same constraints as their shared `Mapping[str, object]` fallback.
     fn common_typed_dict_protocol_constraints(
         &self,
         formal: Type<'db>,
@@ -3634,10 +3295,6 @@ impl<'db, 'c> SpecializationBuilder<'db, 'c> {
         }))
     }
 
-    /// Infer type mappings by comparing formal callable signatures against actual callables.
-    ///
-    /// Unsatisfiable relations are recorded in `pending`; only type-variable declaration failures
-    /// are returned for immediate diagnosis.
     fn infer_from_callable_signature(
         &mut self,
         formal: CallableType<'db>,
@@ -3710,7 +3367,6 @@ impl<'db, 'c> SpecializationBuilder<'db, 'c> {
         Ok(())
     }
 
-    /// Infer type mappings for the specialization based on a given type and its declared type.
     pub(crate) fn infer(
         &mut self,
         formal: Type<'db>,
@@ -3724,10 +3380,6 @@ impl<'db, 'c> SpecializationBuilder<'db, 'c> {
         )
     }
 
-    /// Conservatively checks whether union matching may discard gradual evidence.
-    ///
-    /// The formal type limits which gradual types we look for in the actual type; we do not
-    /// match corresponding positions to determine whether that evidence reaches a type variable.
     fn has_gradual_union_evidence(&self, formal: Type<'db>, actual: Type<'db>) -> bool {
         let db = self.db;
         let formal = formal.resolve_type_alias(db);
@@ -3861,7 +3513,6 @@ impl<'db, 'c> SpecializationBuilder<'db, 'c> {
         })
     }
 
-    /// Infer constraints for a pair already protected by `infer_map_impl`'s recursion guard.
     fn infer_map_inner(
         &mut self,
         formal: Type<'db>,

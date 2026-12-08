@@ -34,42 +34,42 @@ use crate::{Applicability, Edit, Fix, FixAvailability, Violation};
 
 use super::unittest_assert::UnittestAssert;
 
-/// ## What it does
-/// Checks for assertions that combine multiple independent conditions.
-///
-/// ## Why is this bad?
-/// Composite assertion statements are harder to debug upon failure, as the
-/// failure message will not indicate which condition failed.
-///
-/// ## Example
-/// ```python
-/// def test_foo():
-///     assert something and something_else
-///
-///
-/// def test_bar():
-///     assert not (something or something_else)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def test_foo():
-///     assert something
-///     assert something_else
-///
-///
-/// def test_bar():
-///     assert not something
-///     assert not something_else
-/// ```
-///
-/// ## Fix safety
-///
-/// On stable, the rule's fix is always unsafe and not offered when it would remove comments in the
-/// compound assertion. In [preview], the fix is only unsafe when it would delete such comments and
-/// safe otherwise.
-///
-/// [preview]: https://docs.astral.sh/ruff/preview/
+#[doc = r#"## What it does
+Checks for assertions that combine multiple independent conditions.
+
+## Why is this bad?
+Composite assertion statements are harder to debug upon failure, as the
+failure message will not indicate which condition failed.
+
+## Example
+```python
+def test_foo():
+    assert something and something_else
+
+
+def test_bar():
+    assert not (something or something_else)
+```
+
+Use instead:
+```python
+def test_foo():
+    assert something
+    assert something_else
+
+
+def test_bar():
+    assert not something
+    assert not something_else
+```
+
+## Fix safety
+
+On stable, the rule's fix is always unsafe and not offered when it would remove comments in the
+compound assertion. In [preview], the fix is only unsafe when it would delete such comments and
+safe otherwise.
+
+[preview]: https://docs.astral.sh/ruff/preview/"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.208", category = Category::Pedantic)]
 pub(crate) struct PytestCompositeAssertion;
@@ -87,47 +87,47 @@ impl Violation for PytestCompositeAssertion {
     }
 }
 
-/// ## What it does
-/// Checks for `assert` statements in `except` clauses.
-///
-/// ## Why is this bad?
-/// When testing for exceptions, `pytest.raises()` should be used instead of
-/// `assert` statements in `except` clauses, as it's more explicit and
-/// idiomatic. Further, `pytest.raises()` will fail if the exception is _not_
-/// raised, unlike the `assert` statement.
-///
-/// ## Example
-/// ```python
-/// def test_foo():
-///     try:
-///         1 / 0
-///     except ZeroDivisionError as e:
-///         assert e.args
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import pytest
-///
-///
-/// def test_foo():
-///     with pytest.raises(ZeroDivisionError) as exc_info:
-///         1 / 0
-///     assert exc_info.value.args
-/// ```
-///
-/// Or, for pytest 8.4.0 and later:
-/// ```python
-/// import pytest
-///
-///
-/// def test_foo():
-///     with pytest.raises(ZeroDivisionError, check=lambda e: e.args):
-///         1 / 0
-/// ```
-///
-/// ## References
-/// - [`pytest` documentation: `pytest.raises`](https://docs.pytest.org/en/latest/reference/reference.html#pytest-raises)
+#[doc = r#"## What it does
+Checks for `assert` statements in `except` clauses.
+
+## Why is this bad?
+When testing for exceptions, `pytest.raises()` should be used instead of
+`assert` statements in `except` clauses, as it's more explicit and
+idiomatic. Further, `pytest.raises()` will fail if the exception is _not_
+raised, unlike the `assert` statement.
+
+## Example
+```python
+def test_foo():
+    try:
+        1 / 0
+    except ZeroDivisionError as e:
+        assert e.args
+```
+
+Use instead:
+```python
+import pytest
+
+
+def test_foo():
+    with pytest.raises(ZeroDivisionError) as exc_info:
+        1 / 0
+    assert exc_info.value.args
+```
+
+Or, for pytest 8.4.0 and later:
+```python
+import pytest
+
+
+def test_foo():
+    with pytest.raises(ZeroDivisionError, check=lambda e: e.args):
+        1 / 0
+```
+
+## References
+- [`pytest` documentation: `pytest.raises`](https://docs.pytest.org/en/latest/reference/reference.html#pytest-raises)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.208", category = Category::Pedantic)]
 pub(crate) struct PytestAssertInExcept {
@@ -144,32 +144,32 @@ impl Violation for PytestAssertInExcept {
     }
 }
 
-/// ## What it does
-/// Checks for `assert` statements whose test expression is a falsy value.
-///
-/// ## Why is this bad?
-/// `pytest.fail` conveys the intent more clearly than `assert falsy_value`.
-///
-/// ## Example
-/// ```python
-/// def test_foo():
-///     if some_condition:
-///         assert False, "some_condition was True"
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import pytest
-///
-///
-/// def test_foo():
-///     if some_condition:
-///         pytest.fail("some_condition was True")
-///     ...
-/// ```
-///
-/// ## References
-/// - [`pytest` documentation: `pytest.fail`](https://docs.pytest.org/en/latest/reference/reference.html#pytest-fail)
+#[doc = r#"## What it does
+Checks for `assert` statements whose test expression is a falsy value.
+
+## Why is this bad?
+`pytest.fail` conveys the intent more clearly than `assert falsy_value`.
+
+## Example
+```python
+def test_foo():
+    if some_condition:
+        assert False, "some_condition was True"
+```
+
+Use instead:
+```python
+import pytest
+
+
+def test_foo():
+    if some_condition:
+        pytest.fail("some_condition was True")
+    ...
+```
+
+## References
+- [`pytest` documentation: `pytest.fail`](https://docs.pytest.org/en/latest/reference/reference.html#pytest-fail)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.208", category = Category::Pedantic)]
 pub(crate) struct PytestAssertAlwaysFalse;
@@ -181,35 +181,35 @@ impl Violation for PytestAssertAlwaysFalse {
     }
 }
 
-/// ## What it does
-/// Checks for uses of assertion methods from the `unittest` module.
-///
-/// ## Why is this bad?
-/// To make use of `pytest`'s assertion rewriting, a regular `assert` statement
-/// is preferred over `unittest`'s assertion methods.
-///
-/// ## Example
-/// ```python
-/// import unittest
-///
-///
-/// class TestFoo(unittest.TestCase):
-///     def test_foo(self):
-///         self.assertEqual(a, b)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import unittest
-///
-///
-/// class TestFoo(unittest.TestCase):
-///     def test_foo(self):
-///         assert a == b
-/// ```
-///
-/// ## References
-/// - [`pytest` documentation: Assertion introspection details](https://docs.pytest.org/en/7.1.x/how-to/assert.html#assertion-introspection-details)
+#[doc = r#"## What it does
+Checks for uses of assertion methods from the `unittest` module.
+
+## Why is this bad?
+To make use of `pytest`'s assertion rewriting, a regular `assert` statement
+is preferred over `unittest`'s assertion methods.
+
+## Example
+```python
+import unittest
+
+
+class TestFoo(unittest.TestCase):
+    def test_foo(self):
+        self.assertEqual(a, b)
+```
+
+Use instead:
+```python
+import unittest
+
+
+class TestFoo(unittest.TestCase):
+    def test_foo(self):
+        assert a == b
+```
+
+## References
+- [`pytest` documentation: Assertion introspection details](https://docs.pytest.org/en/7.1.x/how-to/assert.html#assertion-introspection-details)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.208", category = Category::Pedantic)]
 pub(crate) struct PytestUnittestAssertion {
@@ -231,14 +231,8 @@ impl Violation for PytestUnittestAssertion {
     }
 }
 
-/// Visitor that tracks assert statements and checks if they reference
-/// the exception name.
 struct ExceptionHandlerVisitor<'a, 'b> {
     exception_name: &'a str,
-    /// The `assert` statement that is currently being visited, if it has not been reported yet.
-    ///
-    /// This is set to `None` as soon as a diagnostic is reported, so that an `assert` that refers
-    /// to the exception more than once is only reported once.
     pending_assert: Option<&'a Stmt>,
     checker: &'a Checker<'b>,
 }
@@ -292,7 +286,6 @@ fn check_assert_in_except(checker: &Checker, name: &str, body: &[Stmt]) {
     }
 }
 
-/// PT009
 pub(crate) fn unittest_assertion(
     checker: &Checker,
     expr: &Expr,
@@ -333,40 +326,40 @@ pub(crate) fn unittest_assertion(
     }
 }
 
-/// ## What it does
-/// Checks for uses of exception-related assertion methods from the `unittest`
-/// module.
-///
-/// ## Why is this bad?
-/// To enforce the assertion style recommended by `pytest`, `pytest.raises` is
-/// preferred over the exception-related assertion methods in `unittest`, like
-/// `assertRaises`.
-///
-/// ## Example
-/// ```python
-/// import unittest
-///
-///
-/// class TestFoo(unittest.TestCase):
-///     def test_foo(self):
-///         with self.assertRaises(ValueError):
-///             raise ValueError("foo")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import unittest
-/// import pytest
-///
-///
-/// class TestFoo(unittest.TestCase):
-///     def test_foo(self):
-///         with pytest.raises(ValueError):
-///             raise ValueError("foo")
-/// ```
-///
-/// ## References
-/// - [`pytest` documentation: Assertions about expected exceptions](https://docs.pytest.org/en/latest/how-to/assert.html#assertions-about-expected-exceptions)
+#[doc = r#"## What it does
+Checks for uses of exception-related assertion methods from the `unittest`
+module.
+
+## Why is this bad?
+To enforce the assertion style recommended by `pytest`, `pytest.raises` is
+preferred over the exception-related assertion methods in `unittest`, like
+`assertRaises`.
+
+## Example
+```python
+import unittest
+
+
+class TestFoo(unittest.TestCase):
+    def test_foo(self):
+        with self.assertRaises(ValueError):
+            raise ValueError("foo")
+```
+
+Use instead:
+```python
+import unittest
+import pytest
+
+
+class TestFoo(unittest.TestCase):
+    def test_foo(self):
+        with pytest.raises(ValueError):
+            raise ValueError("foo")
+```
+
+## References
+- [`pytest` documentation: Assertions about expected exceptions](https://docs.pytest.org/en/latest/how-to/assert.html#assertions-about-expected-exceptions)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.285", category = Category::Pedantic)]
 pub(crate) struct PytestUnittestRaisesAssertion {
@@ -388,7 +381,6 @@ impl Violation for PytestUnittestRaisesAssertion {
     }
 }
 
-/// PT027
 pub(crate) fn unittest_raises_assertion_call(checker: &Checker, call: &ast::ExprCall) {
     if let Stmt::With(ast::StmtWith { items, .. }) = checker.semantic().current_statement() {
         let call_ref = AnyNodeRef::from(call);
@@ -403,7 +395,6 @@ pub(crate) fn unittest_raises_assertion_call(checker: &Checker, call: &ast::Expr
     unittest_raises_assertion(call, vec![], checker);
 }
 
-/// PT027
 pub(crate) fn unittest_raises_assertion_binding(checker: &Checker, binding: &Binding) {
     if !matches!(binding.kind, BindingKind::WithItemVar) {
         return;
@@ -580,7 +571,6 @@ fn to_pytest_raises_args<'a>(
     Some(args)
 }
 
-/// PT015
 pub(crate) fn assert_falsy(checker: &Checker, stmt: &Stmt, test: &Expr) {
     let truthiness = Truthiness::from_expr(test, |id| checker.semantic().has_builtin_binding(id));
     if truthiness.into_bool() == Some(false) {
@@ -588,7 +578,6 @@ pub(crate) fn assert_falsy(checker: &Checker, stmt: &Stmt, test: &Expr) {
     }
 }
 
-/// PT017
 pub(crate) fn assert_in_exception_handler(checker: &Checker, handlers: &[ExceptHandler]) {
     for handler in handlers {
         let ExceptHandler::ExceptHandler(ast::ExceptHandlerExceptHandler { name, body, .. }) =
@@ -606,11 +595,6 @@ enum CompositionKind {
     Mixed,
 }
 
-/// Check if the test expression is a composite condition, and whether it can
-/// be split into multiple independent conditions.
-///
-/// For example, `a and b` or `not (a or b)`. The latter is equivalent to
-/// `not a and not b` by De Morgan's laws.
 fn is_composite_condition(test: &Expr) -> CompositionKind {
     match test {
         Expr::BoolOp(ast::ExprBoolOp {
@@ -651,20 +635,20 @@ fn is_composite_condition(test: &Expr) -> CompositionKind {
     CompositionKind::None
 }
 
-/// Propagate parentheses from a parent to a child expression, if necessary.
-///
-/// For example, when splitting:
-/// ```python
-/// assert (a and b ==
-///     """)
-/// ```
-///
-/// The parentheses need to be propagated to the right-most expression:
-/// ```python
-/// assert a
-/// assert (b ==
-///     "")
-/// ```
+#[doc = " Propagate parentheses from a parent to a child expression, if necessary."]
+#[doc = ""]
+#[doc = " For example, when splitting:"]
+#[doc = " ```python"]
+#[doc = " assert (a and b =="]
+#[doc = "     \"\"\")"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " The parentheses need to be propagated to the right-most expression:"]
+#[doc = " ```python"]
+#[doc = " assert a"]
+#[doc = " assert (b =="]
+#[doc = "     \"\")"]
+#[doc = " ```"]
 fn parenthesize<'a>(expression: &Expression<'a>, parent: &Expression<'a>) -> Expression<'a> {
     if matches!(
         expression,
@@ -699,8 +683,6 @@ fn parenthesize<'a>(expression: &Expression<'a>, parent: &Expression<'a>) -> Exp
     expression.clone()
 }
 
-/// Replace composite condition `assert a == "hello" and b == "world"` with two statements
-/// `assert a == "hello"` and `assert b == "world"`.
 fn fix_composite_condition(stmt: &Stmt, locator: &Locator, stylist: &Stylist) -> Result<Edit> {
     let outer_indent = whitespace::indentation(locator.contents(), stmt)
         .context("Unable to fix multiline statement")?;
@@ -803,7 +785,6 @@ fn fix_composite_condition(stmt: &Stmt, locator: &Locator, stylist: &Stylist) ->
     Ok(Edit::range_replacement(contents, range))
 }
 
-/// PT018
 pub(crate) fn composite_condition(checker: &Checker, stmt: &Stmt, test: &Expr, msg: Option<&Expr>) {
     let composite = is_composite_condition(test);
     if matches!(composite, CompositionKind::Simple | CompositionKind::Mixed) {

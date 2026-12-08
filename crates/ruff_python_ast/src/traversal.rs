@@ -1,7 +1,5 @@
-//! Utilities for manually traversing a Python AST.
 use crate::{self as ast, AnyNodeRef, ExceptHandler, Stmt};
 
-/// Given a [`Stmt`] and its parent, return the [`ast::Suite`] that contains the [`Stmt`].
 pub fn suite<'a>(
     stmt: impl Into<AnyNodeRef<'a>>,
     parent: impl Into<AnyNodeRef<'a>>,

@@ -9,8 +9,6 @@ use crate::session::{ClientOptions, WorkspaceOptionsMap};
 pub(crate) struct Workspaces(Vec<Workspace>);
 
 impl Workspaces {
-    /// Create the workspaces from the provided workspace folders as provided by the client during
-    /// initialization.
     pub(crate) fn from_workspace_folders(
         workspace_folders: Option<WorkspaceFolders>,
         mut workspace_options: WorkspaceOptionsMap,
@@ -71,17 +69,12 @@ pub(crate) enum WorkspacesError {
 
 #[derive(Debug)]
 pub(crate) struct Workspace {
-    /// The [`Uri`] pointing to the root of the workspace.
     uri: Uri,
-    /// The client options for this workspace.
     options: Option<ClientOptions>,
-    /// Whether this is the default workspace as created by the server. This will be the case when
-    /// no workspace folders were provided during initialization.
     is_default: bool,
 }
 
 impl Workspace {
-    /// Create a new workspace with the given root URI.
     pub(crate) fn new(uri: Uri) -> Self {
         Self {
             uri,
@@ -90,7 +83,6 @@ impl Workspace {
         }
     }
 
-    /// Create a new default workspace with the given root URI.
     fn default(uri: Uri) -> Self {
         Self {
             uri,
@@ -99,24 +91,20 @@ impl Workspace {
         }
     }
 
-    /// Set the client options for this workspace.
     #[must_use]
     fn with_options(mut self, options: ClientOptions) -> Self {
         self.options = Some(options);
         self
     }
 
-    /// Returns the root URI of the workspace.
     pub(crate) fn uri(&self) -> &Uri {
         &self.uri
     }
 
-    /// Returns the client options for this workspace.
     pub(crate) fn options(&self) -> Option<&ClientOptions> {
         self.options.as_ref()
     }
 
-    /// Returns true if this is the default workspace.
     pub(crate) fn is_default(&self) -> bool {
         self.is_default
     }

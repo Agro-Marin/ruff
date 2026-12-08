@@ -1,31 +1,3 @@
-//! This module walks the AST and collects a set of "semantic tokens" for a file
-//! or a range within a file. Each semantic token provides a "token type" and zero
-//! or more "modifiers". This information can be used by an editor to provide
-//! color coding based on semantic meaning.
-//!
-//! Visual Studio has a very useful debugger that allows you to inspect the
-//! semantic tokens for any given position in the code. Not only is this useful
-//! to debug our semantic highlighting, it also allows easy comparison with
-//! how Pylance (or other LSPs) highlight a certain token. You can open the scope inspector,
-//! with the Command Palette (Command/Ctrl+Shift+P), then select the
-//!  `Developer: Inspect Editor Tokens and Scopes` command.
-//!
-//! Current limitations and areas for future improvement:
-//!
-//! TODO: Need to handle semantic tokens within quoted annotations.
-//!
-//! TODO: Properties (or perhaps more generally, descriptor objects?) should be
-//! classified as property tokens rather than just variables.
-//!
-//! TODO: Special forms like `Protocol` and `TypedDict` should probably be classified
-//! as class tokens, but they are currently classified as variables.
-//!
-//! TODO: Type aliases (including those defined with the Python 3.12 "type" statement)
-//! do not currently have a dedicated semantic token type, but they maybe should.
-//!
-//! TODO: Additional token modifiers might be added (e.g. for static methods,
-//! abstract methods and classes).
-
 use crate::Db;
 use bitflags::bitflags;
 use ruff_db::parsed::parsed_module;
@@ -55,7 +27,6 @@ use ty_python_semantic::{
     types::{KnownInstanceType, MethodDecorator, SpecialFormType, Type, TypeVarKind},
 };
 
-/// Semantic token types supported by the language server.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SemanticTokenType {
     Namespace,
@@ -78,7 +49,6 @@ pub enum SemanticTokenType {
 }
 
 impl SemanticTokenType {
-    /// Returns all supported semantic token types as enum variants.
     pub const fn all() -> [SemanticTokenType; 17] {
         [
             SemanticTokenType::Namespace,
@@ -101,13 +71,6 @@ impl SemanticTokenType {
         ]
     }
 
-    /// Converts this semantic token type to its LSP string representation.
-    /// Some of these are standardized terms in the LSP specification,
-    /// while others are specific to the ty language server. It's important
-    /// to use the standardized ones where possible because clients can
-    /// use these for standardized color coding and syntax highlighting.
-    /// For details, refer to this LSP specification:
-    /// <https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#semanticTokenTypes>
     pub const fn as_lsp_concept(&self) -> &'static str {
         match self {
             SemanticTokenType::Namespace => "namespace",
@@ -132,7 +95,7 @@ impl SemanticTokenType {
 }
 
 bitflags! {
-    /// Semantic token modifiers using bit flags.
+    #[doc = " Semantic token modifiers using bit flags."]
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
     pub struct SemanticTokenModifier: u32 {
         const DEFINITION = 1 << 0;
@@ -143,19 +106,11 @@ bitflags! {
 }
 
 impl SemanticTokenModifier {
-    /// Returns all supported token modifiers for LSP capabilities.
-    /// Some of these are standardized terms in the LSP specification,
-    /// while others may be specific to the ty language server. It's
-    /// important to use the standardized ones where possible because
-    /// clients can use these for standardized color coding and syntax
-    /// highlighting. For details, refer to this LSP specification:
-    /// <https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#semanticTokenModifiers>
     pub fn all_names() -> Vec<&'static str> {
         vec!["definition", "readonly", "async", "documentation"]
     }
 }
 
-/// A semantic token with its position and classification.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SemanticToken {
     pub range: TextRange,
@@ -169,14 +124,12 @@ impl Ranged for SemanticToken {
     }
 }
 
-/// The result of semantic tokenization.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SemanticTokens {
     tokens: Vec<SemanticToken>,
 }
 
 impl SemanticTokens {
-    /// Create a new `SemanticTokens` instance.
     fn new(tokens: Vec<SemanticToken>) -> Self {
         Self { tokens }
     }
@@ -190,8 +143,6 @@ impl Deref for SemanticTokens {
     }
 }
 
-/// Generates semantic tokens for a Python file within the specified range.
-/// Pass None to get tokens for the entire file.
 pub fn semantic_tokens(
     db: &dyn Db,
     file: ProgramFile<'_>,
@@ -216,7 +167,6 @@ pub fn semantic_tokens(
     SemanticTokens::new(visitor.tokens)
 }
 
-/// Highlights embedded TOML without treating its Python comment prefixes as TOML content.
 fn script_metadata_tokens(tag: &ScriptTag, range: Option<TextRange>) -> Vec<SemanticToken> {
     let metadata = tag.metadata();
     let tokens = toml_parser::Source::new(metadata).lex().collect::<Vec<_>>();
@@ -300,7 +250,6 @@ fn script_metadata_tokens(tag: &ScriptTag, range: Option<TextRange>) -> Vec<Sema
     semantic_tokens
 }
 
-/// AST visitor that collects semantic tokens.
 #[expect(clippy::struct_excessive_bools)]
 struct SemanticTokenVisitor<'db> {
     model: &'db SemanticModel<'db>,
@@ -571,9 +520,7 @@ impl<'db> SemanticTokenVisitor<'db> {
     ) -> Option<(SemanticTokenType, SemanticTokenModifier)> {
         enum UnifiedTokenType {
             None,
-            /// All types have the same semantic token type
             Uniform(SemanticTokenType),
-            /// The elements have different semantic token types
             Fallback,
         }
 
@@ -1016,7 +963,6 @@ impl SourceOrderVisitor<'_> for SemanticTokenVisitor<'_> {
         }
     }
 
-    /// Visit an annotation or other expression that should be interpreted as a type form.
     fn visit_annotation(&mut self, expr: &'_ Expr) {
         self.visit_expr_with_type_form(expr, true);
     }
@@ -1161,7 +1107,6 @@ impl SourceOrderVisitor<'_> for SemanticTokenVisitor<'_> {
         }
     }
 
-    /// Visit decorators, handling simple name decorators vs complex expressions
     fn visit_decorator(&mut self, decorator: &ast::Decorator) {
         match &decorator.expression {
             ast::Expr::Name(name) => {
@@ -2097,8 +2042,6 @@ def function2():
         }
     }
 
-    /// When a token starts right at where the requested range ends,
-    /// don't include it in the semantic tokens.
     #[test]
     fn semantic_tokens_range_excludes_boundary_tokens() {
         let test = SemanticTokenTest::new(
@@ -4788,7 +4731,6 @@ generator = (x for x in range(10))
         "#);
     }
 
-    /// Regression test for <https://github.com/astral-sh/ty/issues/1406>
     #[test]
     fn invalid_kwargs() {
         let test = SemanticTokenTest::new(
@@ -4921,7 +4863,6 @@ from pathlib import Missing as Alias
             Self { db, file }
         }
 
-        /// Get semantic tokens for the entire file
         fn highlight_file(&self) -> SemanticTokens {
             semantic_tokens(
                 &self.db,
@@ -4934,7 +4875,6 @@ from pathlib import Missing as Alias
             )
         }
 
-        /// Get semantic tokens for a specific range in the file
         fn highlight_range(&self, range: TextRange) -> SemanticTokens {
             semantic_tokens(
                 &self.db,
@@ -4947,7 +4887,6 @@ from pathlib import Missing as Alias
             )
         }
 
-        /// Helper function to convert semantic tokens to a snapshot-friendly text format
         fn to_snapshot(&self, tokens: &SemanticTokens) -> String {
             use std::fmt::Write;
             let source = ruff_db::source::source_text(&self.db, self.file);

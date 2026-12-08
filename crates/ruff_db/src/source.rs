@@ -11,7 +11,6 @@ use crate::Db;
 use crate::files::{File, FilePath};
 use crate::system::System;
 
-/// Reads the source text of a python text file (must be valid UTF8) or notebook.
 #[salsa::tracked(returns(clone), heap_size=ruff_memory_usage::heap_size)]
 pub fn source_text(db: &dyn Db, file: File) -> SourceText {
     read_source_text(db, file)
@@ -51,7 +50,6 @@ pub(crate) fn read_source_text(db: &dyn Db, file: File) -> SourceText {
     }
 }
 
-/// Returns whether a file is a notebook without reading its contents.
 pub fn is_notebook(db: &dyn Db, file: File) -> bool {
     if let Some(source) = file.source_text_override(db) {
         return source.is_notebook();
@@ -75,18 +73,12 @@ fn is_notebook_path(system: &dyn System, path: &FilePath) -> bool {
     with_extension_fallback == Some(PySourceType::Ipynb)
 }
 
-/// The source text of a file containing python code.
-///
-/// The file containing the source text can either be a text file or a notebook.
-///
-/// Cheap cloneable in `O(1)`.
 #[derive(Clone, Eq, PartialEq, get_size2::GetSize)]
 pub struct SourceText {
     inner: Arc<SourceTextInner>,
 }
 
 impl SourceText {
-    /// Returns the python code as a `str`.
     pub fn as_str(&self) -> &str {
         match &self.inner.kind {
             SourceTextKind::Text(source) => source,
@@ -94,7 +86,6 @@ impl SourceText {
         }
     }
 
-    /// Returns the underlying notebook if this is a notebook file.
     pub fn as_notebook(&self) -> Option<&Notebook> {
         match &self.inner.kind {
             SourceTextKind::Notebook { notebook } => Some(notebook),
@@ -102,19 +93,14 @@ impl SourceText {
         }
     }
 
-    /// Returns `true` if this is a notebook source file.
     pub fn is_notebook(&self) -> bool {
         matches!(&self.inner.kind, SourceTextKind::Notebook { .. })
     }
 
-    /// Returns `true` if there was an error when reading the content of the file.
     pub fn read_error(&self) -> Option<&SourceTextError> {
         self.inner.read_error.as_ref()
     }
 
-    /// Returns a new instance for this file with the updated source text (Python code).
-    ///
-    /// Uses the `source_map` to preserve the cell-boundaries.
     #[must_use]
     pub fn with_text(&self, new_text: String, source_map: &SourceMap) -> Self {
         let new_kind = match &self.inner.kind {
@@ -214,7 +200,6 @@ pub enum SourceTextError {
     FailedToReadFile(String),
 }
 
-/// Computes the [`LineIndex`] for `file`.
 #[salsa::tracked(returns(clone), heap_size=ruff_memory_usage::heap_size)]
 pub fn line_index(db: &dyn Db, file: File) -> LineIndex {
     let _span = tracing::trace_span!("line_index", ?file).entered();

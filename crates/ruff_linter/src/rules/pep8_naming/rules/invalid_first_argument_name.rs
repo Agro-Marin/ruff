@@ -15,50 +15,50 @@ use crate::registry::Rule;
 use crate::renamer::{Renamer, ShadowedKind};
 use crate::{Fix, Violation};
 
-/// ## What it does
-/// Checks for instance methods that use a name other than `self` for their
-/// first argument.
-///
-/// ## Why is this bad?
-/// [PEP 8] recommends the use of `self` as first argument for all instance
-/// methods:
-///
-/// > Always use self for the first argument to instance methods.
-/// >
-/// > If a function argument’s name clashes with a reserved keyword, it is generally better to
-/// > append a single trailing underscore rather than use an abbreviation or spelling corruption.
-/// > Thus `class_` is better than `clss`. (Perhaps better is to avoid such clashes by using a synonym.)
-///
-/// Names can be excluded from this rule using the [`lint.pep8-naming.ignore-names`]
-/// or [`lint.pep8-naming.extend-ignore-names`] configuration options. For example,
-/// to allow the use of `this` as the first argument to instance methods, set
-/// the [`lint.pep8-naming.extend-ignore-names`] option to `["this"]`.
-///
-/// ## Example
-///
-/// ```python
-/// class Example:
-///     def function(cls, data): ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// class Example:
-///     def function(self, data): ...
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe, as renaming a method parameter
-/// can change the behavior of the program.
-///
-/// ## Options
-/// - `lint.pep8-naming.classmethod-decorators`
-/// - `lint.pep8-naming.staticmethod-decorators`
-/// - `lint.pep8-naming.ignore-names`
-/// - `lint.pep8-naming.extend-ignore-names`
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#function-and-method-arguments
+#[doc = r#"## What it does
+Checks for instance methods that use a name other than `self` for their
+first argument.
+
+## Why is this bad?
+[PEP 8] recommends the use of `self` as first argument for all instance
+methods:
+
+> Always use self for the first argument to instance methods.
+>
+> If a function argument’s name clashes with a reserved keyword, it is generally better to
+> append a single trailing underscore rather than use an abbreviation or spelling corruption.
+> Thus `class_` is better than `clss`. (Perhaps better is to avoid such clashes by using a synonym.)
+
+Names can be excluded from this rule using the [`lint.pep8-naming.ignore-names`]
+or [`lint.pep8-naming.extend-ignore-names`] configuration options. For example,
+to allow the use of `this` as the first argument to instance methods, set
+the [`lint.pep8-naming.extend-ignore-names`] option to `["this"]`.
+
+## Example
+
+```python
+class Example:
+    def function(cls, data): ...
+```
+
+Use instead:
+
+```python
+class Example:
+    def function(self, data): ...
+```
+
+## Fix safety
+This rule's fix is marked as unsafe, as renaming a method parameter
+can change the behavior of the program.
+
+## Options
+- `lint.pep8-naming.classmethod-decorators`
+- `lint.pep8-naming.staticmethod-decorators`
+- `lint.pep8-naming.ignore-names`
+- `lint.pep8-naming.extend-ignore-names`
+
+[PEP 8]: https://peps.python.org/pep-0008/#function-and-method-arguments"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.77", category = Category::Pedantic)]
 pub(crate) struct InvalidFirstArgumentNameForMethod {
@@ -79,57 +79,57 @@ impl Violation for InvalidFirstArgumentNameForMethod {
     }
 }
 
-/// ## What it does
-/// Checks for class methods that use a name other than `cls` for their
-/// first argument.
-///
-/// The method `__new__` is exempted from this
-/// check and the corresponding violation is caught by
-/// [`bad-staticmethod-argument`][PLW0211].
-///
-/// ## Why is this bad?
-/// [PEP 8] recommends the use of `cls` as the first argument for all class
-/// methods:
-///
-/// > Always use `cls` for the first argument to class methods.
-/// >
-/// > If a function argument’s name clashes with a reserved keyword, it is generally better to
-/// > append a single trailing underscore rather than use an abbreviation or spelling corruption.
-/// > Thus `class_` is better than `clss`. (Perhaps better is to avoid such clashes by using a synonym.)
-///
-/// Names can be excluded from this rule using the [`lint.pep8-naming.ignore-names`]
-/// or [`lint.pep8-naming.extend-ignore-names`] configuration options. For example,
-/// to allow the use of `klass` as the first argument to class methods, set
-/// the [`lint.pep8-naming.extend-ignore-names`] option to `["klass"]`.
-///
-/// ## Example
-///
-/// ```python
-/// class Example:
-///     @classmethod
-///     def function(self, data): ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// class Example:
-///     @classmethod
-///     def function(cls, data): ...
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe, as renaming a method parameter
-/// can change the behavior of the program.
-///
-/// ## Options
-/// - `lint.pep8-naming.classmethod-decorators`
-/// - `lint.pep8-naming.staticmethod-decorators`
-/// - `lint.pep8-naming.ignore-names`
-/// - `lint.pep8-naming.extend-ignore-names`
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#function-and-method-arguments
-/// [PLW0211]: https://docs.astral.sh/ruff/rules/bad-staticmethod-argument/
+#[doc = r#"## What it does
+Checks for class methods that use a name other than `cls` for their
+first argument.
+
+The method `__new__` is exempted from this
+check and the corresponding violation is caught by
+[`bad-staticmethod-argument`][PLW0211].
+
+## Why is this bad?
+[PEP 8] recommends the use of `cls` as the first argument for all class
+methods:
+
+> Always use `cls` for the first argument to class methods.
+>
+> If a function argument’s name clashes with a reserved keyword, it is generally better to
+> append a single trailing underscore rather than use an abbreviation or spelling corruption.
+> Thus `class_` is better than `clss`. (Perhaps better is to avoid such clashes by using a synonym.)
+
+Names can be excluded from this rule using the [`lint.pep8-naming.ignore-names`]
+or [`lint.pep8-naming.extend-ignore-names`] configuration options. For example,
+to allow the use of `klass` as the first argument to class methods, set
+the [`lint.pep8-naming.extend-ignore-names`] option to `["klass"]`.
+
+## Example
+
+```python
+class Example:
+    @classmethod
+    def function(self, data): ...
+```
+
+Use instead:
+
+```python
+class Example:
+    @classmethod
+    def function(cls, data): ...
+```
+
+## Fix safety
+This rule's fix is marked as unsafe, as renaming a method parameter
+can change the behavior of the program.
+
+## Options
+- `lint.pep8-naming.classmethod-decorators`
+- `lint.pep8-naming.staticmethod-decorators`
+- `lint.pep8-naming.ignore-names`
+- `lint.pep8-naming.extend-ignore-names`
+
+[PEP 8]: https://peps.python.org/pep-0008/#function-and-method-arguments
+[PLW0211]: https://docs.astral.sh/ruff/rules/bad-staticmethod-argument/"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.77", category = Category::Pedantic)]
 pub(crate) struct InvalidFirstArgumentNameForClassMethod {
@@ -157,9 +157,7 @@ impl Violation for InvalidFirstArgumentNameForClassMethod {
 
 #[derive(Debug, Copy, Clone)]
 enum FunctionType {
-    /// The function is an instance method.
     Method,
-    /// The function is a class method.
     ClassMethod,
 }
 
@@ -198,7 +196,6 @@ impl FunctionType {
     }
 }
 
-/// N804, N805
 pub(crate) fn invalid_first_argument_name(checker: &Checker, scope: &Scope) {
     let ScopeKind::Function(ast::StmtFunctionDef {
         name,
@@ -281,7 +278,6 @@ pub(crate) fn invalid_first_argument_name(checker: &Checker, scope: &Scope) {
     });
 }
 
-/// Rename the first parameter to `self` or `cls`, if no other parameter has the target name.
 fn rename_parameter(
     checker: &Checker,
     scope: &Scope<'_>,

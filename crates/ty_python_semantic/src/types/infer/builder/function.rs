@@ -85,7 +85,6 @@ fn function_has_deferred_annotations(function: &ast::StmtFunctionDef) -> bool {
                 .any(|param| param.annotation().is_some()))
 }
 
-/// Whether a non-static method receives an instance or the class itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum MethodReceiverKind {
     Instance,
@@ -93,18 +92,18 @@ enum MethodReceiverKind {
 }
 
 impl MethodReceiverKind {
-    /// Classifies methods by their decorators and implicit class-receiver rules.
-    ///
-    /// Free functions and ordinary static methods have no receiver; `__new__` receives the class.
-    ///
-    /// ```python
-    /// class Example:
-    ///     def instance(self): ...
-    ///     @classmethod
-    ///     def class_method(cls): ...
-    ///     @staticmethod
-    ///     def static_method(): ...
-    /// ```
+    #[doc = " Classifies methods by their decorators and implicit class-receiver rules."]
+    #[doc = ""]
+    #[doc = " Free functions and ordinary static methods have no receiver; `__new__` receives the class."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " class Example:"]
+    #[doc = "     def instance(self): ..."]
+    #[doc = "     @classmethod"]
+    #[doc = "     def class_method(cls): ..."]
+    #[doc = "     @staticmethod"]
+    #[doc = "     def static_method(): ..."]
+    #[doc = " ```"]
     fn from_function<'db>(
         db: &'db dyn Db,
         definition: Definition<'db>,
@@ -133,7 +132,6 @@ impl MethodReceiverKind {
         }
     }
 
-    /// Accepts only `Self` for an instance receiver and `type[Self]` for a class receiver.
     fn accepts_annotation(self, db: &dyn Db, annotation: Type<'_>) -> bool {
         match (self, annotation) {
             (Self::Instance, Type::TypeVar(typevar)) => typevar.typevar(db).is_self(db),
@@ -148,7 +146,6 @@ impl MethodReceiverKind {
     }
 }
 
-/// The type that a return expression must produce for a given annotation.
 fn expected_return_type<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -803,13 +800,13 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         self.typevar_binding_context = previous_typevar_binding_context;
     }
 
-    /// Infer an annotated method receiver before the rest of its signature so `Self` can be
-    /// validated where it occurs, including inside parsed string annotations.
-    ///
-    /// ```python
-    /// class Example:
-    ///     def method(self: object) -> "Self | object": ...
-    /// ```
+    #[doc = " Infer an annotated method receiver before the rest of its signature so `Self` can be"]
+    #[doc = " validated where it occurs, including inside parsed string annotations."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " class Example:"]
+    #[doc = "     def method(self: object) -> \"Self | object\": ..."]
+    #[doc = " ```"]
     fn infer_function_signature_annotations(
         &mut self,
         function: &ast::StmtFunctionDef,
@@ -833,10 +830,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         );
     }
 
-    /// Infers an explicitly annotated method receiver before the rest of its signature.
-    ///
-    /// Returns whether the annotation is incompatible with `Self`, or `None` for functions without
-    /// an annotated instance or class receiver.
     fn infer_method_receiver_annotation(
         &mut self,
         function: &ast::StmtFunctionDef,
@@ -1025,25 +1018,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         }
     }
 
-    /// Check a parameter's annotation and default. When a definition is supplied, record the
-    /// declared and inferred types of the parameter in the function body scope.
-    ///
-    /// The declared type is the annotated type, if any, or `Unknown`.
-    ///
-    /// The inferred type is the annotated type, if any. If there is no annotation, it is the union
-    /// of `Unknown` and the type of the default value, if any.
-    ///
-    /// Parameter definitions are odd in that they define a symbol in the function-body scope, so
-    /// the Definition belongs to the function body scope, but the expressions (annotation and
-    /// default value) both belong to outer scopes. (The default value always belongs to the outer
-    /// scope in which the function is defined, the annotation belongs either to the outer scope,
-    /// or maybe to an intervening type-params scope, if it's a generic function.) So we don't use
-    /// `self.infer_expression` or store any expression types here, we just query for the types of
-    /// the expressions from their respective scopes.
-    ///
-    /// It is safe (non-cycle-causing) to query the annotation type via `file_expression_type`
-    /// here, because an outer scope can't depend on a definition from an inner scope, so we
-    /// shouldn't be in-process of inferring the outer scope here.
     pub(super) fn infer_parameter_definition(
         &mut self,
         parameter_with_default: &'ast ast::ParameterWithDefault,
@@ -1136,8 +1110,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         }
     }
 
-    /// Check that a `ParamSpec` component annotates the corresponding variadic parameter.
-    /// A misplaced component or a bare `ParamSpec` gives the parameter an unknown element type.
     fn variadic_parameter_annotation(
         &self,
         annotation: &ast::Expr,
@@ -1175,13 +1147,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         Type::unknown()
     }
 
-    /// Set initial declared/inferred types for a `*args` variadic positional parameter.
-    ///
-    /// The annotated type is implicitly wrapped in a homogeneous tuple.
-    ///
-    /// See [`infer_parameter_definition`] doc comment for some relevant observations about scopes.
-    ///
-    /// [`infer_parameter_definition`]: Self::infer_parameter_definition
     pub(super) fn infer_variadic_positional_parameter_definition(
         &mut self,
         parameter: &'ast ast::Parameter,
@@ -1225,7 +1190,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         }
     }
 
-    /// Special case for unannotated `cls` and `self` arguments to class methods and instance methods.
     fn special_first_method_parameter_type(
         &mut self,
         parameter: &ast::Parameter,
@@ -1277,13 +1241,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         }
     }
 
-    /// Set initial declared/inferred types for a `**kwargs` keyword-variadic parameter.
-    ///
-    /// The annotated type is implicitly wrapped in a string-keyed dictionary.
-    ///
-    /// See [`infer_parameter_definition`] doc comment for some relevant observations about scopes.
-    ///
-    /// [`infer_parameter_definition`]: Self::infer_parameter_definition
     pub(super) fn infer_variadic_keyword_parameter_definition(
         &mut self,
         parameter: &'ast ast::Parameter,
@@ -1328,8 +1285,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         }
     }
 
-    /// Set initial declared type (if annotated) and inferred type for a lambda-parameter symbol,
-    /// in the lambda body scope.
     pub(super) fn infer_lambda_parameter_definition(
         &mut self,
         index: u32,
@@ -1363,8 +1318,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
             .insert(self, ty);
     }
 
-    /// Set initial declared/inferred types for a `*args` variadic positional parameter
-    /// in a lambda expression.
     pub(super) fn infer_variadic_positional_lambda_parameter_definition(
         &mut self,
         index: u32,
@@ -1386,8 +1339,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
             .insert(self, ty);
     }
 
-    /// Set initial declared/inferred types for a `**kwargs` keyword-variadic parameter
-    /// in a lambda expression.
     pub(super) fn infer_variadic_keyword_lambda_parameter_definition(
         &mut self,
         parameter: &'ast ast::Parameter,
@@ -1408,8 +1359,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
             .insert(self, inferred_ty);
     }
 
-    /// Returns the annotated type of the lambda parameter at the given index in the provided
-    /// lambda expression, based on a `Callable` type annotation, if present.
     fn annotated_lambda_parameter_type(
         &mut self,
         index: u32,
@@ -1560,8 +1509,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
 }
 
 impl KnownFunction {
-    /// Evaluate a call to this known function, and emit any diagnostics that are necessary
-    /// as a result of the call.
     pub(super) fn check_call<'db>(
         self,
         builder: &TypeInferenceBuilder<'db, '_>,
@@ -2101,15 +2048,6 @@ fn call_argument_node<'a>(
         })
 }
 
-/// Check the second argument to `isinstance()` or `issubclass()` for types that cannot be used
-/// at runtime (protocol classes, typed dicts, `typing.Any` in `isinstance`, and invalid
-/// `UnionType` elements). Handles class literals, tuples (including nested tuples), and
-/// recursively validates each element.
-///
-/// `classinfo_expr` is the AST expression corresponding to `classinfo`, if available. It is
-/// used for precise annotation spans (e.g., highlighting just the `UnionType` inside a tuple
-/// rather than the whole tuple). It may be `None` when the tuple is not a literal in the AST
-/// (e.g., when it's stored in a variable).
 fn check_classinfo_in_isinstance<'db>(
     db: &'db dyn Db,
     context: &InferContext<'db, '_>,
@@ -2187,15 +2125,15 @@ fn check_classinfo_in_isinstance<'db>(
     }
 }
 
-/// Return whether a fixed `isinstance` tuple covers every possible type of an input.
-///
-/// Each class in the tuple uses the same truthiness inference as a single-class `isinstance` check.
-///
-/// ```python
-/// def f(x: A | B) -> bool:
-///     if isinstance(x, (A, B)):
-///         return True
-/// ```
+#[doc = " Return whether a fixed `isinstance` tuple covers every possible type of an input."]
+#[doc = ""]
+#[doc = " Each class in the tuple uses the same truthiness inference as a single-class `isinstance` check."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " def f(x: A | B) -> bool:"]
+#[doc = "     if isinstance(x, (A, B)):"]
+#[doc = "         return True"]
+#[doc = " ```"]
 fn is_instance_tuple_exhaustive<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -2252,10 +2190,6 @@ fn is_instance_tuple_covers<'db>(
     }
 }
 
-/// Evaluate an `isinstance` call. Return `Truthiness::AlwaysTrue` if we can definitely infer that
-/// this will return `True` at runtime, `Truthiness::AlwaysFalse` if we can definitely infer
-/// that this will return `False` at runtime, or `Truthiness::Ambiguous` if we should infer `bool`
-/// instead.
 fn is_instance_truthiness<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -2399,8 +2333,6 @@ fn is_instance_truthiness<'db>(
     }
 }
 
-/// Report an error if a `types.UnionType` instance passed to `isinstance()`/`issubclass()`
-/// contains elements that are not class objects.
 fn report_invalid_union_type_elements<'db>(
     db: &'db dyn Db,
     context: &InferContext<'db, '_>,

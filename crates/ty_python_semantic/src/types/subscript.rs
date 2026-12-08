@@ -1,5 +1,3 @@
-//! Inference for subscript expressions (e.g., `x[0]`, `list[int]`).
-
 use crate::Db;
 use crate::{Program, ProgramEnvironment};
 use std::fmt::{self, Display};
@@ -27,7 +25,6 @@ use super::{
     TypeVarBoundOrConstraints, TypedDictType, UnionBuilder, todo_type,
 };
 
-/// The kind of subscriptable type that had an out-of-bounds index.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SubscriptKind {
     Tuple,
@@ -51,7 +48,6 @@ impl Display for SubscriptKind {
     }
 }
 
-/// A dunder method used for subscripting.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum DunderMethod {
     GetItem,
@@ -158,7 +154,6 @@ impl DunderMethod {
     }
 }
 
-/// The origin of a legacy generic subscription (`Generic` or `Protocol`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum LegacyGenericOrigin {
     Generic,
@@ -182,25 +177,19 @@ pub(crate) struct SubscriptError<'db> {
 
 #[derive(Debug)]
 pub(crate) enum SubscriptErrorKind<'db> {
-    /// An index is out of bounds for a literal tuple/string/bytes subscript.
     IndexOutOfBounds {
         kind: SubscriptKind,
         tuple_ty: Type<'db>,
         length: Box<str>,
         index: i64,
     },
-    /// A slice literal used a step size of zero.
     SliceStepSizeZero,
-    /// A non-generic PEP 695 type alias was subscripted.
     NonGenericTypeAlias { alias: TypeAliasType<'db> },
-    /// A non-generic subclass of a generic class was subscripted.
     NonGenericClass { class: ClassLiteral<'db> },
-    /// `__getitem__` or `__class_getitem__` exists but is possibly unbound.
     DunderPossiblyUnbound {
         method: DunderMethod,
         value_ty: Type<'db>,
     },
-    /// `__getitem__` or `__class_getitem__` exists but can't be called with the given arguments.
     DunderCallError {
         method: DunderMethod,
         value_ty: Type<'db>,
@@ -208,30 +197,24 @@ pub(crate) enum SubscriptErrorKind<'db> {
         kind: CallErrorKind,
         callable_ty: Type<'db>,
     },
-    /// A `TypedDict` was subscripted with an invalid key.
     InvalidTypedDictKey {
         typed_dict: TypedDictType<'db>,
         slice_ty: Type<'db>,
         full_object_ty: Option<Type<'db>>,
     },
-    /// The type does not support subscripting via the expected dunder.
     NotSubscriptable {
         value_ty: Type<'db>,
         method: DunderMethod,
     },
-    /// An invalid argument was provided to `Generic` or `Protocol`.
     InvalidLegacyGenericArgument {
         origin: LegacyGenericOrigin,
         argument_ty: Type<'db>,
     },
-    /// A duplicate typevar was provided to `Generic` or `Protocol`.
     DuplicateTypevar {
         origin: LegacyGenericOrigin,
         typevar_name: &'db str,
     },
-    /// A `TypeVarTuple` was provided to `Generic` or `Protocol` without being unpacked.
     TypeVarTupleNotUnpacked { origin: LegacyGenericOrigin },
-    /// More than one `TypeVarTuple` was provided to `Generic` or `Protocol`.
     MultipleTypeVarTuples { origin: LegacyGenericOrigin },
 }
 
@@ -255,7 +238,6 @@ impl<'db> SubscriptError<'db> {
         self.errors
     }
 
-    /// Returns `true` if any error indicates the subscript method was available.
     fn any_method_available(&self) -> bool {
         self.errors.iter().any(SubscriptErrorKind::method_available)
     }
@@ -462,14 +444,11 @@ impl<'db> SubscriptErrorKind<'db> {
         }
     }
 
-    /// Returns `true` if this error indicates the subscript method was available
-    /// (even if the call failed). Returns `false` for `NotSubscriptable` errors.
     fn method_available(&self) -> bool {
         !matches!(self, Self::NotSubscriptable { .. })
     }
 }
 
-/// Preserve a constrained type variable when each alternative's result matches that constraint.
 fn map_subscript_alternatives<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,

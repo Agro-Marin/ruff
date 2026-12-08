@@ -1,5 +1,3 @@
-/// Match an imported member against the ban policy. For example, given `from foo import bar`,
-/// `foo` is the module and `bar` is the member. Performs an exact match.
 #[derive(Debug)]
 pub(crate) struct MatchName<'a> {
     pub(crate) module: &'a str,
@@ -16,8 +14,6 @@ impl MatchName<'_> {
     }
 }
 
-/// Match an imported module against the ban policy. For example, given `import foo.bar`,
-/// `foo.bar` is the module. Matches against the module name or any of its parents.
 #[derive(Debug)]
 pub(crate) struct MatchNameOrParent<'a> {
     pub(crate) module: &'a str,
@@ -43,10 +39,7 @@ impl MatchNameOrParent<'_> {
 
 #[derive(Debug)]
 pub(crate) enum NameMatchPolicy<'a> {
-    /// Only match an exact module name (e.g., given `import foo.bar`, only match `foo.bar`).
     MatchName(MatchName<'a>),
-    /// Match an exact module name or any of its parents (e.g., given `import foo.bar`, match
-    /// `foo.bar` or `foo`).
     MatchNameOrParent(MatchNameOrParent<'a>),
 }
 

@@ -7,28 +7,28 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for immediate uses of `raise` within exception handlers.
-///
-/// ## Why is this bad?
-/// Capturing an exception, only to immediately reraise it, has no effect.
-/// Instead, remove the error-handling code and let the exception propagate
-/// upwards without the unnecessary `try`-`except` block.
-///
-/// ## Example
-/// ```python
-/// def foo():
-///     try:
-///         bar()
-///     except NotImplementedError:
-///         raise
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def foo():
-///     bar()
-/// ```
+#[doc = r#"## What it does
+Checks for immediate uses of `raise` within exception handlers.
+
+## Why is this bad?
+Capturing an exception, only to immediately reraise it, has no effect.
+Instead, remove the error-handling code and let the exception propagate
+upwards without the unnecessary `try`-`except` block.
+
+## Example
+```python
+def foo():
+    try:
+        bar()
+    except NotImplementedError:
+        raise
+```
+
+Use instead:
+```python
+def foo():
+    bar()
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.7.0", category = Category::Complexity)]
 pub(crate) struct UselessTryExcept;
@@ -40,7 +40,6 @@ impl Violation for UselessTryExcept {
     }
 }
 
-/// TRY203 (previously TRY302)
 pub(crate) fn useless_try_except(checker: &Checker, handlers: &[ExceptHandler]) {
     if handlers.iter().all(|handler| {
         let ExceptHandler::ExceptHandler(ExceptHandlerExceptHandler { name, body, .. }) = handler;

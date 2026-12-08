@@ -1,5 +1,3 @@
-//! See: <https://github.com/PyCQA/isort/blob/12cc5fbd67eebf92eb2213b03c07b138ae1fb448/isort/sorting.py#L13>
-
 use std::{borrow::Cow, cmp::Ordering, cmp::Reverse};
 
 use natord;
@@ -72,8 +70,6 @@ pub(crate) enum ImportStyle {
     From,
 }
 
-/// A comparable key to capture the desired sorting order for an imported module (e.g.,
-/// `foo` in `from foo import bar`).
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq)]
 pub(crate) struct ModuleKey<'a> {
     force_to_top: bool,
@@ -135,8 +131,6 @@ impl<'a> ModuleKey<'a> {
     }
 }
 
-/// A comparable key to capture the desired sorting order for an imported member (e.g., `bar` in
-/// `from foo import bar`).
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq)]
 pub(crate) struct MemberKey<'a> {
     not_star_import: bool,
@@ -172,7 +166,6 @@ impl<'a> MemberKey<'a> {
     }
 }
 
-/// Lowercase the given string, if it contains any uppercase characters.
 fn maybe_lowercase(name: &str) -> Cow<'_, str> {
     if name.chars().all(char::is_lowercase) {
         Cow::Borrowed(name)

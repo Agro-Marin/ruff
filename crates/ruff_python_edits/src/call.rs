@@ -3,18 +3,6 @@ use ruff_python_ast::{self as ast, AnyNodeRef, Expr, ExprCall, OperatorPrecedenc
 use ruff_source_file::LineRanges;
 use ruff_text_size::Ranged;
 
-/// Returns source code that replaces a call with one of its arguments.
-///
-/// Preserve the argument's optional parentheses, including any comments inside them. Otherwise, add
-/// parentheses when needed for grouping, line continuation, or separation from adjacent tokens.
-/// Compound expressions can remain unparenthesized in expression statements, assignment or return
-/// values, and call arguments. In other contexts, including when `parent` is unknown, group them
-/// conservatively.
-///
-/// The parent can be the enclosing expression or statement, or an `Arguments` or `Keyword` node.
-///
-/// Callers are responsible for determining whether removing the call is valid and whether discarding
-/// its other arguments or comments affects the applicability of a fix.
 pub fn unwrapped_call_argument(
     call: &ExprCall,
     argument: &Expr,

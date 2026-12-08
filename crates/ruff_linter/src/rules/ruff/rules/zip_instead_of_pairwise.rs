@@ -6,40 +6,40 @@ use crate::codes::Category;
 use crate::{Edit, Fix, FixAvailability, Violation};
 use crate::{checkers::ast::Checker, importer::ImportRequest};
 
-/// ## What it does
-/// Checks for use of `zip()` to iterate over successive pairs of elements.
-///
-/// ## Why is this bad?
-/// When iterating over successive pairs of elements, prefer
-/// `itertools.pairwise()` over `zip()`.
-///
-/// `itertools.pairwise()` is more readable and conveys the intent of the code
-/// more clearly.
-///
-/// ## Example
-/// ```python
-/// letters = "ABCD"
-/// zip(letters, letters[1:])  # ("A", "B"), ("B", "C"), ("C", "D")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from itertools import pairwise
-///
-/// letters = "ABCD"
-/// pairwise(letters)  # ("A", "B"), ("B", "C"), ("C", "D")
-/// ```
-///
-/// ## Fix safety
-///
-/// The fix is always marked unsafe because it assumes that slicing an object
-/// (e.g., `obj[1:]`) produces a value with the same type and iteration behavior
-/// as the original object, which is not guaranteed for user-defined types that
-/// override `__getitem__` without properly handling slices. Moreover, the fix
-/// could delete comments.
-///
-/// ## References
-/// - [Python documentation: `itertools.pairwise`](https://docs.python.org/3/library/itertools.html#itertools.pairwise)
+#[doc = r#"## What it does
+Checks for use of `zip()` to iterate over successive pairs of elements.
+
+## Why is this bad?
+When iterating over successive pairs of elements, prefer
+`itertools.pairwise()` over `zip()`.
+
+`itertools.pairwise()` is more readable and conveys the intent of the code
+more clearly.
+
+## Example
+```python
+letters = "ABCD"
+zip(letters, letters[1:])  # ("A", "B"), ("B", "C"), ("C", "D")
+```
+
+Use instead:
+```python
+from itertools import pairwise
+
+letters = "ABCD"
+pairwise(letters)  # ("A", "B"), ("B", "C"), ("C", "D")
+```
+
+## Fix safety
+
+The fix is always marked unsafe because it assumes that slicing an object
+(e.g., `obj[1:]`) produces a value with the same type and iteration behavior
+as the original object, which is not guaranteed for user-defined types that
+override `__getitem__` without properly handling slices. Moreover, the fix
+could delete comments.
+
+## References
+- [Python documentation: `itertools.pairwise`](https://docs.python.org/3/library/itertools.html#itertools.pairwise)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.257", category = Category::Complexity)]
 pub(crate) struct ZipInsteadOfPairwise;
@@ -64,7 +64,6 @@ struct SliceInfo {
     slice_start: Option<i32>,
 }
 
-/// Return the argument name, lower bound, and upper bound for an expression, if it's a slice.
 fn match_slice_info(expr: &Expr) -> Option<SliceInfo> {
     let Expr::Subscript(ast::ExprSubscript { value, slice, .. }) = expr else {
         return None;
@@ -110,7 +109,6 @@ fn match_slice_info(expr: &Expr) -> Option<SliceInfo> {
     })
 }
 
-/// RUF007
 pub(crate) fn zip_instead_of_pairwise(checker: &Checker, call: &ast::ExprCall) {
     let ast::ExprCall {
         func,

@@ -13,48 +13,48 @@ use crate::{Applicability, Edit, Fix, FixAvailability, Violation};
 
 use super::generate_union_fix;
 
-/// ## What it does
-/// Checks for parameter annotations that contain redundant unions between
-/// builtin numeric types (e.g., `int | float`).
-///
-/// ## Why is this bad?
-/// The [typing specification] states:
-///
-/// > Python’s numeric types `complex`, `float` and `int` are not subtypes of
-/// > each other, but to support common use cases, the type system contains a
-/// > straightforward shortcut: when an argument is annotated as having type
-/// > `float`, an argument of type `int` is acceptable; similar, for an
-/// > argument annotated as having type `complex`, arguments of type `float` or
-/// > `int` are acceptable.
-///
-/// As such, a union that includes both `int` and `float` is redundant in the
-/// specific context of a parameter annotation, as it is equivalent to a union
-/// that only includes `float`. For readability and clarity, unions should omit
-/// redundant elements.
-///
-/// ## Example
-///
-/// ```pyi
-/// def foo(x: float | int | str) -> None: ...
-/// ```
-///
-/// Use instead:
-///
-/// ```pyi
-/// def foo(x: float | str) -> None: ...
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as safe, unless the type annotation contains comments.
-///
-/// Note that while the fix may flatten nested unions into a single top-level union,
-/// the semantics of the annotation will remain unchanged.
-///
-/// ## References
-/// - [Python documentation: The numeric tower](https://docs.python.org/3/library/numbers.html#the-numeric-tower)
-/// - [PEP 484: The numeric tower](https://peps.python.org/pep-0484/#the-numeric-tower)
-///
-/// [typing specification]: https://typing.python.org/en/latest/spec/special-types.html#special-cases-for-float-and-complex
+#[doc = r#"## What it does
+Checks for parameter annotations that contain redundant unions between
+builtin numeric types (e.g., `int | float`).
+
+## Why is this bad?
+The [typing specification] states:
+
+> Python’s numeric types `complex`, `float` and `int` are not subtypes of
+> each other, but to support common use cases, the type system contains a
+> straightforward shortcut: when an argument is annotated as having type
+> `float`, an argument of type `int` is acceptable; similar, for an
+> argument annotated as having type `complex`, arguments of type `float` or
+> `int` are acceptable.
+
+As such, a union that includes both `int` and `float` is redundant in the
+specific context of a parameter annotation, as it is equivalent to a union
+that only includes `float`. For readability and clarity, unions should omit
+redundant elements.
+
+## Example
+
+```pyi
+def foo(x: float | int | str) -> None: ...
+```
+
+Use instead:
+
+```pyi
+def foo(x: float | str) -> None: ...
+```
+
+## Fix safety
+This rule's fix is marked as safe, unless the type annotation contains comments.
+
+Note that while the fix may flatten nested unions into a single top-level union,
+the semantics of the annotation will remain unchanged.
+
+## References
+- [Python documentation: The numeric tower](https://docs.python.org/3/library/numbers.html#the-numeric-tower)
+- [PEP 484: The numeric tower](https://peps.python.org/pep-0484/#the-numeric-tower)
+
+[typing specification]: https://typing.python.org/en/latest/spec/special-types.html#special-cases-for-float-and-complex"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.279", category = Category::Complexity)]
 pub(crate) struct RedundantNumericUnion {
@@ -80,7 +80,6 @@ impl Violation for RedundantNumericUnion {
     }
 }
 
-/// PYI041
 pub(crate) fn redundant_numeric_union(checker: &Checker, function_def: &StmtFunctionDef) {
     let skip_dispatch_annotation =
         is_singledispatch_implementation(function_def, checker.semantic());
@@ -195,11 +194,6 @@ where
     }
 }
 
-/// Given a type annotation [`Expr`], abstracting over the fact that the annotation expression
-/// might be "stringized".
-///
-/// A stringized annotation is one enclosed in string quotes:
-/// `foo: "typing.Any"` means the same thing to a type checker as `foo: typing.Any`.
 fn map_maybe_stringized_annotation<'a, 'b>(
     checker: &Checker<'a>,
     expr: &'b Expr,
@@ -224,15 +218,8 @@ where
 }
 
 enum AnnotationKind<'a> {
-    /// A simple non-string annotation like `x: int`.
     Simple(&'a Expr),
-    /// A simple string annotation like `x: "Union[int, str]"`.
     String(&'a Expr),
-    /// A complex string annotation with a concatenated string, escaped
-    /// character, or other complication.
-    ///
-    /// See [`ruff_python_parser::typing::AnnotationKind::Complex`] for more
-    /// details.
     Complex(&'a Expr),
 }
 
@@ -285,11 +272,11 @@ impl Redundancy {
 bitflags! {
     #[derive(Copy, Clone, Debug, PartialEq, Eq)]
     pub(super) struct NumericFlags: u8 {
-        /// `int`
+        #[doc = " `int`"]
         const INT = 1 << 0;
-        /// `float`
+        #[doc = " `float`"]
         const FLOAT = 1 << 1;
-        /// `complex`
+        #[doc = " `complex`"]
         const COMPLEX = 1 << 2;
     }
 }
@@ -310,13 +297,10 @@ impl NumericFlags {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum UnionKind {
-    /// E.g., `typing.Union[int, str]`
     TypingUnion,
-    /// E.g., `int | str`
     PEP604,
 }
 
-/// Generate a [`Fix`] for two or more type expressions, e.g. `int | float | complex`.
 fn generate_pep604_fix(
     checker: &Checker,
     nodes: Vec<&Expr>,
@@ -348,7 +332,6 @@ fn generate_pep604_fix(
     )
 }
 
-/// Check whether the proposed fix starts with two `None` literals.
 fn fix_starts_with_none_none(nodes: &[&Expr]) -> bool {
     nodes.len() >= 2 && nodes.iter().take(2).all(|node| node.is_none_literal_expr())
 }

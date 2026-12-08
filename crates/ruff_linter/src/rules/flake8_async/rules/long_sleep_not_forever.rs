@@ -9,36 +9,36 @@ use crate::importer::ImportRequest;
 use crate::rules::flake8_async::helpers::AsyncModule;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for uses of `trio.sleep()` or `anyio.sleep()` with a delay greater than 24 hours.
-///
-/// ## Why is this bad?
-/// Calling `sleep()` with a delay greater than 24 hours is usually intended
-/// to sleep indefinitely. Instead of using a large delay,
-/// `trio.sleep_forever()` or `anyio.sleep_forever()` better conveys the intent.
-///
-///
-/// ## Example
-/// ```python
-/// import trio
-///
-///
-/// async def func():
-///     await trio.sleep(86401)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import trio
-///
-///
-/// async def func():
-///     await trio.sleep_forever()
-/// ```
-///
-/// ## Fix safety
-///
-/// This fix is marked as unsafe as it changes program behavior.
+#[doc = r#"## What it does
+Checks for uses of `trio.sleep()` or `anyio.sleep()` with a delay greater than 24 hours.
+
+## Why is this bad?
+Calling `sleep()` with a delay greater than 24 hours is usually intended
+to sleep indefinitely. Instead of using a large delay,
+`trio.sleep_forever()` or `anyio.sleep_forever()` better conveys the intent.
+
+
+## Example
+```python
+import trio
+
+
+async def func():
+    await trio.sleep(86401)
+```
+
+Use instead:
+```python
+import trio
+
+
+async def func():
+    await trio.sleep_forever()
+```
+
+## Fix safety
+
+This fix is marked as unsafe as it changes program behavior."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.13.0", category = Category::Style)]
 pub(crate) struct LongSleepNotForever {
@@ -61,7 +61,6 @@ impl Violation for LongSleepNotForever {
     }
 }
 
-/// ASYNC116
 pub(crate) fn long_sleep_not_forever(checker: &Checker, call: &ExprCall) {
     if !(checker.semantic().seen_module(Modules::TRIO)
         || checker.semantic().seen_module(Modules::ANYIO))

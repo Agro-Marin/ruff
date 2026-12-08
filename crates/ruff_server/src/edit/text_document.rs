@@ -10,20 +10,11 @@ use super::RangeExt;
 
 pub(crate) type DocumentVersion = i32;
 
-/// The state of an individual document in the server. Stays up-to-date
-/// with changes made by the user, including unsaved changes.
 #[derive(Debug, Clone)]
 pub struct TextDocument {
-    /// The string contents of the document.
     contents: String,
-    /// A computed line index for the document. This should always reflect
-    /// the current version of `contents`. Using a function like [`Self::modify`]
-    /// will re-calculate the line index automatically when the `contents` value is updated.
     index: LineIndex,
-    /// The latest version of the document, set by the LSP client. The server will panic in
-    /// debug mode if we attempt to update the document with an 'older' version.
     version: DocumentVersion,
-    /// The language ID of the document as provided by the client.
     language_id: Option<LanguageId>,
 }
 

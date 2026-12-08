@@ -120,9 +120,6 @@ impl Server {
         Ok(())
     }
 
-    /// Waits for the next message from the client or action.
-    ///
-    /// Returns `Ok(None)` if the client connection is closed.
     fn next_event(&self) -> Result<Option<Event>, crossbeam::channel::RecvError> {
         select!(
             recv(self.connection.receiver) -> msg => {
@@ -264,9 +261,7 @@ impl Server {
 
 #[derive(Debug)]
 pub(crate) enum Event {
-    /// An incoming message from the LSP client.
     Message(lsp_server::Message),
 
-    /// Send a response to the client
     SendResponse(lsp_server::Response),
 }

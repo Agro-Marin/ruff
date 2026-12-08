@@ -13,7 +13,6 @@ use crate::context::NodeLevel;
 use crate::prelude::*;
 use crate::statement::suite::should_insert_blank_line_after_class_in_stub_file;
 
-/// Formats the leading comments of a node.
 pub(crate) fn leading_node_comments<'a, T>(node: T) -> FormatLeadingComments<'a>
 where
     T: Into<AnyNodeRef<'a>>,
@@ -21,7 +20,6 @@ where
     FormatLeadingComments::Node(node.into())
 }
 
-/// Formats the passed comments as leading comments
 pub(crate) const fn leading_comments(comments: &[SourceComment]) -> FormatLeadingComments<'_> {
     FormatLeadingComments::Comments(comments)
 }
@@ -61,11 +59,6 @@ impl Format<PyFormatContext<'_>> for FormatLeadingComments<'_> {
     }
 }
 
-/// Formats the leading `comments` of an alternate branch and ensures that it preserves the right
-/// number of empty lines before. The `last_node` is the last node of the preceding body.
-///
-/// For example, `last_node` is the last statement in the if body when formatting the leading
-/// comments of the `else` branch.
 pub(crate) fn leading_alternate_branch_comments<'a, T>(
     comments: &'a [SourceComment],
     last_node: Option<T>,
@@ -114,7 +107,6 @@ impl Format<PyFormatContext<'_>> for FormatLeadingAlternateBranchComments<'_> {
     }
 }
 
-/// Formats the passed comments as trailing comments
 pub(crate) fn trailing_comments(comments: &[SourceComment]) -> FormatTrailingComments<'_> {
     FormatTrailingComments(comments)
 }
@@ -155,7 +147,6 @@ impl Format<PyFormatContext<'_>> for FormatTrailingComments<'_> {
     }
 }
 
-/// Formats the dangling comments of `node`.
 pub(crate) fn dangling_node_comments<'a, T>(node: T) -> FormatDanglingComments<'a>
 where
     T: Into<AnyNodeRef<'a>>,
@@ -214,14 +205,14 @@ impl Format<PyFormatContext<'_>> for FormatDanglingComments<'_> {
     }
 }
 
-/// Formats the dangling comments within a parenthesized expression, for example:
-/// ```python
-/// [  # comment
-///     1,
-///     2,
-///     3,
-/// ]
-/// ```
+#[doc = " Formats the dangling comments within a parenthesized expression, for example:"]
+#[doc = " ```python"]
+#[doc = " [  # comment"]
+#[doc = "     1,"]
+#[doc = "     2,"]
+#[doc = "     3,"]
+#[doc = " ]"]
+#[doc = " ```"]
 pub(crate) fn dangling_open_parenthesis_comments(
     comments: &[SourceComment],
 ) -> FormatDanglingOpenParenthesisComments<'_> {
@@ -252,10 +243,6 @@ impl Format<PyFormatContext<'_>> for FormatDanglingOpenParenthesisComments<'_> {
     }
 }
 
-/// Formats the content of the passed comment.
-///
-/// * Adds a whitespace between `#` and the comment text except if the first character is a `#`, `:`, `'`, `!`, or `|`
-/// * Replaces non breaking whitespaces with regular whitespaces except if in front of a `types:` comment
 pub(crate) const fn format_comment(comment: &SourceComment) -> FormatComment<'_> {
     FormatComment { comment }
 }
@@ -275,10 +262,6 @@ impl Format<PyFormatContext<'_>> for FormatComment<'_> {
     }
 }
 
-/// Helper that inserts the appropriate number of empty lines before a comment, depending on the node level:
-/// - Top-level: Up to two empty lines.
-/// - Parenthesized: A single empty line.
-/// - Otherwise: Up to a single empty line.
 pub(crate) const fn empty_lines(lines: u32) -> FormatEmptyLines {
     FormatEmptyLines { lines }
 }
@@ -316,12 +299,6 @@ impl Format<PyFormatContext<'_>> for FormatEmptyLines {
     }
 }
 
-/// A helper that constructs a formattable element using a reserved-width line-suffix
-/// for normalized comments.
-///
-/// * Black normalization of `SourceComment`.
-/// * Line suffix with reserved width for the final, normalized content.
-/// * Expands parent node.
 const fn trailing_end_of_line_comment(
     comment: &SourceComment,
 ) -> FormatTrailingEndOfLineComment<'_> {
@@ -373,13 +350,6 @@ impl Format<PyFormatContext<'_>> for FormatTrailingEndOfLineComment<'_> {
     }
 }
 
-/// A helper that constructs formattable normalized comment text as efficiently as
-/// possible.
-///
-/// * If the content is unaltered then format with source text slice strategy and no
-///   unnecessary allocations.
-/// * If the content is modified then make as few allocations as possible and use
-///   a dynamic text element at the original slice's start position.
 const fn format_normalized_comment(
     comment: Cow<'_, str>,
     range: TextRange,
@@ -416,15 +386,6 @@ impl Format<PyFormatContext<'_>> for FormatNormalizedComment<'_> {
     }
 }
 
-/// A helper for normalizing comments by:
-/// * Trimming any trailing whitespace.
-/// * Adding a leading space after the `#`, if necessary.
-///
-/// For example:
-/// * `#comment` is normalized to `# comment`.
-/// * `# comment ` is normalized to `# comment`.
-/// * `#  comment` is left as-is.
-/// * `#!comment` is left as-is.
 fn normalize_comment<'a>(
     comment: &'a SourceComment,
     source: SourceCode<'a>,
@@ -458,7 +419,6 @@ fn normalize_comment<'a>(
     }
 }
 
-/// A helper for stripping '#' from comments.
 fn strip_comment_prefix(comment_text: &str) -> FormatResult<&str> {
     let Some(content) = comment_text.strip_prefix('#') else {
         return Err(FormatError::syntax_error(
@@ -469,30 +429,30 @@ fn strip_comment_prefix(comment_text: &str) -> FormatResult<&str> {
     Ok(content)
 }
 
-/// Format the empty lines between a node and its trailing comments.
-///
-/// For example, given:
-/// ```python
-/// class Class:
-///     ...
-/// # comment
-/// ```
-///
-/// This builder will insert two empty lines before the comment.
-///
-/// # Preview
-///
-/// For preview style, this builder will insert a single empty line after a
-/// class definition in a stub file.
-///
-/// For example, given:
-/// ```python
-/// class Foo:
-///     pass
-/// # comment
-/// ```
-///
-/// This builder will insert a single empty line before the comment.
+#[doc = " Format the empty lines between a node and its trailing comments."]
+#[doc = ""]
+#[doc = " For example, given:"]
+#[doc = " ```python"]
+#[doc = " class Class:"]
+#[doc = "     ..."]
+#[doc = " # comment"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " This builder will insert two empty lines before the comment."]
+#[doc = ""]
+#[doc = " # Preview"]
+#[doc = ""]
+#[doc = " For preview style, this builder will insert a single empty line after a"]
+#[doc = " class definition in a stub file."]
+#[doc = ""]
+#[doc = " For example, given:"]
+#[doc = " ```python"]
+#[doc = " class Foo:"]
+#[doc = "     pass"]
+#[doc = " # comment"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " This builder will insert a single empty line before the comment."]
 pub(crate) fn empty_lines_before_trailing_comments(
     comments: &[SourceComment],
     node_kind: NodeKind,
@@ -505,7 +465,6 @@ pub(crate) fn empty_lines_before_trailing_comments(
 
 #[derive(Copy, Clone, Debug)]
 pub(crate) struct FormatEmptyLinesBeforeTrailingComments<'a> {
-    /// The trailing comments of the node.
     comments: &'a [SourceComment],
     node_kind: NodeKind,
 }
@@ -533,18 +492,18 @@ impl Format<PyFormatContext<'_>> for FormatEmptyLinesBeforeTrailingComments<'_> 
     }
 }
 
-/// Format the empty lines between a node and its leading comments.
-///
-/// For example, given:
-/// ```python
-/// # comment
-///
-/// class Class:
-///     ...
-/// ```
-///
-/// While `leading_comments` will preserve the existing empty line, this builder will insert an
-/// additional empty line before the comment.
+#[doc = " Format the empty lines between a node and its leading comments."]
+#[doc = ""]
+#[doc = " For example, given:"]
+#[doc = " ```python"]
+#[doc = " # comment"]
+#[doc = ""]
+#[doc = " class Class:"]
+#[doc = "     ..."]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " While `leading_comments` will preserve the existing empty line, this builder will insert an"]
+#[doc = " additional empty line before the comment."]
 pub(crate) fn empty_lines_after_leading_comments(
     comments: &[SourceComment],
 ) -> FormatEmptyLinesAfterLeadingComments<'_> {
@@ -553,7 +512,6 @@ pub(crate) fn empty_lines_after_leading_comments(
 
 #[derive(Copy, Clone, Debug)]
 pub(crate) struct FormatEmptyLinesAfterLeadingComments<'a> {
-    /// The leading comments of the node.
     comments: &'a [SourceComment],
 }
 

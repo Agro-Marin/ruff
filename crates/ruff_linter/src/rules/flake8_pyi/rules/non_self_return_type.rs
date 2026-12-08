@@ -12,108 +12,108 @@ use ruff_python_semantic::analyze::visibility::{is_abstract, is_final, is_overlo
 use ruff_python_semantic::{ScopeKind, SemanticModel};
 use ruff_text_size::Ranged;
 
-/// ## What it does
-/// Checks for methods that are annotated with a fixed return type which
-/// should instead be returning `Self`.
-///
-/// ## Why is this bad?
-/// If methods that generally return `self` at runtime are annotated with a
-/// fixed return type, and the class is subclassed, type checkers will not be
-/// able to infer the correct return type.
-///
-/// For example:
-/// ```python
-/// class Shape:
-///     def set_scale(self, scale: float) -> Shape:
-///         self.scale = scale
-///         return self
-///
-/// class Circle(Shape):
-///     def set_radius(self, radius: float) -> Circle:
-///         self.radius = radius
-///         return self
-///
-/// # Type checker infers return type as `Shape`, not `Circle`.
-/// Circle().set_scale(0.5)
-///
-/// # Thus, this expression is invalid, as `Shape` has no attribute `set_radius`.
-/// Circle().set_scale(0.5).set_radius(2.7)
-/// ```
-///
-/// Specifically, this check enforces that the return type of the following
-/// methods is `Self`:
-///
-/// 1. In-place binary-operation dunder methods, like `__iadd__`, `__imul__`, etc.,
-///    if those methods return the class name.
-/// 1. `__new__`, `__enter__`, and `__aenter__`, if those methods return the
-///    class name.
-/// 1. `__iter__` methods that return `Iterator`, despite the class inheriting
-///    directly from `Iterator`.
-/// 1. `__aiter__` methods that return `AsyncIterator`, despite the class
-///    inheriting directly from `AsyncIterator`.
-///
-/// The rule attempts to avoid flagging methods on metaclasses, since
-/// [PEP 673] specifies that `Self` is disallowed in metaclasses. Ruff can
-/// detect a class as being a metaclass if it inherits from a stdlib
-/// metaclass such as `builtins.type` or `abc.ABCMeta`, and additionally
-/// infers that a class may be a metaclass if it has a `__new__` method
-/// with a similar signature to `type.__new__`. The heuristic used to
-/// identify a metaclass-like `__new__` method signature is that it:
-///
-/// 1. Has exactly 5 parameters (including `cls`)
-/// 1. Has a second parameter annotated with `str`
-/// 1. Has a third parameter annotated with a `tuple` type
-/// 1. Has a fourth parameter annotated with a `dict` type
-/// 1. Has a fifth parameter is keyword-variadic (`**kwargs`)
-///
-/// For example, the following class would be detected as a metaclass, disabling
-/// the rule:
-///
-/// ```python
-/// class MyMetaclass(django.db.models.base.ModelBase):
-///     def __new__(cls, name: str, bases: tuple[Any, ...], attrs: dict[str, Any], **kwargs: Any) -> MyMetaclass:
-///         ...
-/// ```
-///
-/// ## Example
-///
-/// ```pyi
-/// class Foo:
-///     def __new__(cls, *args: Any, **kwargs: Any) -> Foo: ...
-///     def __enter__(self) -> Foo: ...
-///     async def __aenter__(self) -> Foo: ...
-///     def __iadd__(self, other: Foo) -> Foo: ...
-/// ```
-///
-/// Use instead:
-///
-/// ```pyi
-/// from typing_extensions import Self
-///
-/// class Foo:
-///     def __new__(cls, *args: Any, **kwargs: Any) -> Self: ...
-///     def __enter__(self) -> Self: ...
-///     async def __aenter__(self) -> Self: ...
-///     def __iadd__(self, other: Foo) -> Self: ...
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe as it changes the meaning of your type annotations.
-///
-/// ## Availability
-///
-/// Because this rule relies on the third-party `typing_extensions` module for Python versions
-/// before 3.11, its diagnostic will not be emitted, and no fix will be offered, if
-/// `typing_extensions` imports have been disabled by the [`lint.typing-extensions`] linter option.
-///
-/// ## Options
-///
-/// - `lint.typing-extensions`
-///
-/// ## References
-/// - [Python documentation: `typing.Self`](https://docs.python.org/3/library/typing.html#typing.Self)
-///
-/// [PEP 673]: https://peps.python.org/pep-0673/#valid-locations-for-self
+#[doc = r#"## What it does
+Checks for methods that are annotated with a fixed return type which
+should instead be returning `Self`.
+
+## Why is this bad?
+If methods that generally return `self` at runtime are annotated with a
+fixed return type, and the class is subclassed, type checkers will not be
+able to infer the correct return type.
+
+For example:
+```python
+class Shape:
+    def set_scale(self, scale: float) -> Shape:
+        self.scale = scale
+        return self
+
+class Circle(Shape):
+    def set_radius(self, radius: float) -> Circle:
+        self.radius = radius
+        return self
+
+# Type checker infers return type as `Shape`, not `Circle`.
+Circle().set_scale(0.5)
+
+# Thus, this expression is invalid, as `Shape` has no attribute `set_radius`.
+Circle().set_scale(0.5).set_radius(2.7)
+```
+
+Specifically, this check enforces that the return type of the following
+methods is `Self`:
+
+1. In-place binary-operation dunder methods, like `__iadd__`, `__imul__`, etc.,
+   if those methods return the class name.
+1. `__new__`, `__enter__`, and `__aenter__`, if those methods return the
+   class name.
+1. `__iter__` methods that return `Iterator`, despite the class inheriting
+   directly from `Iterator`.
+1. `__aiter__` methods that return `AsyncIterator`, despite the class
+   inheriting directly from `AsyncIterator`.
+
+The rule attempts to avoid flagging methods on metaclasses, since
+[PEP 673] specifies that `Self` is disallowed in metaclasses. Ruff can
+detect a class as being a metaclass if it inherits from a stdlib
+metaclass such as `builtins.type` or `abc.ABCMeta`, and additionally
+infers that a class may be a metaclass if it has a `__new__` method
+with a similar signature to `type.__new__`. The heuristic used to
+identify a metaclass-like `__new__` method signature is that it:
+
+1. Has exactly 5 parameters (including `cls`)
+1. Has a second parameter annotated with `str`
+1. Has a third parameter annotated with a `tuple` type
+1. Has a fourth parameter annotated with a `dict` type
+1. Has a fifth parameter is keyword-variadic (`**kwargs`)
+
+For example, the following class would be detected as a metaclass, disabling
+the rule:
+
+```python
+class MyMetaclass(django.db.models.base.ModelBase):
+    def __new__(cls, name: str, bases: tuple[Any, ...], attrs: dict[str, Any], **kwargs: Any) -> MyMetaclass:
+        ...
+```
+
+## Example
+
+```pyi
+class Foo:
+    def __new__(cls, *args: Any, **kwargs: Any) -> Foo: ...
+    def __enter__(self) -> Foo: ...
+    async def __aenter__(self) -> Foo: ...
+    def __iadd__(self, other: Foo) -> Foo: ...
+```
+
+Use instead:
+
+```pyi
+from typing_extensions import Self
+
+class Foo:
+    def __new__(cls, *args: Any, **kwargs: Any) -> Self: ...
+    def __enter__(self) -> Self: ...
+    async def __aenter__(self) -> Self: ...
+    def __iadd__(self, other: Foo) -> Self: ...
+```
+
+## Fix safety
+This rule's fix is marked as unsafe as it changes the meaning of your type annotations.
+
+## Availability
+
+Because this rule relies on the third-party `typing_extensions` module for Python versions
+before 3.11, its diagnostic will not be emitted, and no fix will be offered, if
+`typing_extensions` imports have been disabled by the [`lint.typing-extensions`] linter option.
+
+## Options
+
+- `lint.typing-extensions`
+
+## References
+- [Python documentation: `typing.Self`](https://docs.python.org/3/library/typing.html#typing.Self)
+
+[PEP 673]: https://peps.python.org/pep-0673/#valid-locations-for-self"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.271", category = Category::Suspicious)]
 pub(crate) struct NonSelfReturnType {
@@ -145,7 +145,6 @@ impl Violation for NonSelfReturnType {
     }
 }
 
-/// PYI034
 pub(crate) fn non_self_return_type(
     checker: &Checker,
     stmt: &ast::Stmt,
@@ -215,7 +214,6 @@ pub(crate) fn non_self_return_type(
     }
 }
 
-/// Add a diagnostic for the given method.
 fn add_diagnostic(
     checker: &Checker,
     stmt: &ast::Stmt,
@@ -279,7 +277,6 @@ fn replace_with_self_fix(
     Ok(Fix::applicable_edits(self_import, others, applicability))
 }
 
-/// Return true if `annotation` is either `ClassName` or `type[ClassName]`
 fn is_class_reference(semantic: &SemanticModel, annotation: &ast::Expr, expected: &str) -> bool {
     if is_name(annotation, expected) {
         return true;
@@ -296,7 +293,6 @@ fn is_class_reference(semantic: &SemanticModel, annotation: &ast::Expr, expected
     is_name(slice, expected)
 }
 
-/// Returns `true` if the method is an in-place binary operator.
 fn is_inplace_bin_op(name: &str) -> bool {
     matches!(
         name,
@@ -316,7 +312,6 @@ fn is_inplace_bin_op(name: &str) -> bool {
     )
 }
 
-/// Return `true` if the given expression resolves to the given name.
 fn is_name(expr: &ast::Expr, name: &str) -> bool {
     let ast::Expr::Name(ast::ExprName { id, .. }) = expr else {
         return false;
@@ -324,12 +319,10 @@ fn is_name(expr: &ast::Expr, name: &str) -> bool {
     id.as_str() == name
 }
 
-/// Return `true` if the given expression resolves to the given name,
 fn is_name_or_stringized_name(expr: &ast::Expr, name: &str, checker: &Checker) -> bool {
     checker.match_maybe_stringized_annotation(expr, |expr| is_name(expr, name))
 }
 
-/// Return `true` if the given class extends `collections.abc.Iterator`.
 fn subclasses_iterator(class_def: &ast::StmtClassDef, semantic: &SemanticModel) -> bool {
     analyze::class::any_qualified_base_class(class_def, semantic, |qualified_name| {
         matches!(
@@ -339,7 +332,6 @@ fn subclasses_iterator(class_def: &ast::StmtClassDef, semantic: &SemanticModel) 
     })
 }
 
-/// Return `true` if the given expression resolves to `collections.abc.Iterable` or `collections.abc.Iterator`.
 fn is_iterable_or_iterator(expr: &ast::Expr, semantic: &SemanticModel) -> bool {
     semantic
         .resolve_qualified_name(map_subscript(expr))
@@ -352,7 +344,6 @@ fn is_iterable_or_iterator(expr: &ast::Expr, semantic: &SemanticModel) -> bool {
         })
 }
 
-/// Return `true` if the given class extends `collections.abc.AsyncIterator`.
 fn subclasses_async_iterator(class_def: &ast::StmtClassDef, semantic: &SemanticModel) -> bool {
     analyze::class::any_qualified_base_class(class_def, semantic, |qualified_name| {
         matches!(
@@ -362,7 +353,6 @@ fn subclasses_async_iterator(class_def: &ast::StmtClassDef, semantic: &SemanticM
     })
 }
 
-/// Return `true` if the given expression resolves to `collections.abc.AsyncIterable` or `collections.abc.AsyncIterator`.
 fn is_async_iterable_or_iterator(expr: &ast::Expr, semantic: &SemanticModel) -> bool {
     semantic
         .resolve_qualified_name(map_subscript(expr))

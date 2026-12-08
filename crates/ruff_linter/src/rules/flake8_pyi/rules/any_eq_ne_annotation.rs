@@ -7,43 +7,43 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for `__eq__` and `__ne__` implementations that use `typing.Any` as
-/// the type annotation for their second parameter.
-///
-/// ## Why is this bad?
-/// The Python documentation recommends the use of `object` to "indicate that a
-/// value could be any type in a typesafe manner". `Any`, on the other hand,
-/// should be seen as an "escape hatch when you need to mix dynamically and
-/// statically typed code". Since using `Any` allows you to write highly unsafe
-/// code, you should generally only use `Any` when the semantics of your code
-/// would otherwise be inexpressible to the type checker.
-///
-/// The expectation in Python is that a comparison of two arbitrary objects
-/// using `==` or `!=` should never raise an exception. This contract can be
-/// fully expressed in the type system and does not involve requesting unsound
-/// behaviour from a type checker. As such, `object` is a more appropriate
-/// annotation than `Any` for the second parameter of the methods implementing
-/// these comparison operators -- `__eq__` and `__ne__`.
-///
-/// ## Example
-///
-/// ```pyi
-/// from typing import Any
-///
-/// class Foo:
-///     def __eq__(self, obj: Any) -> bool: ...
-/// ```
-///
-/// Use instead:
-///
-/// ```pyi
-/// class Foo:
-///     def __eq__(self, obj: object) -> bool: ...
-/// ```
-/// ## References
-/// - [Python documentation: The `Any` type](https://docs.python.org/3/library/typing.html#the-any-type)
-/// - [Mypy documentation: Any vs. object](https://mypy.readthedocs.io/en/latest/dynamic_typing.html#any-vs-object)
+#[doc = r#"## What it does
+Checks for `__eq__` and `__ne__` implementations that use `typing.Any` as
+the type annotation for their second parameter.
+
+## Why is this bad?
+The Python documentation recommends the use of `object` to "indicate that a
+value could be any type in a typesafe manner". `Any`, on the other hand,
+should be seen as an "escape hatch when you need to mix dynamically and
+statically typed code". Since using `Any` allows you to write highly unsafe
+code, you should generally only use `Any` when the semantics of your code
+would otherwise be inexpressible to the type checker.
+
+The expectation in Python is that a comparison of two arbitrary objects
+using `==` or `!=` should never raise an exception. This contract can be
+fully expressed in the type system and does not involve requesting unsound
+behaviour from a type checker. As such, `object` is a more appropriate
+annotation than `Any` for the second parameter of the methods implementing
+these comparison operators -- `__eq__` and `__ne__`.
+
+## Example
+
+```pyi
+from typing import Any
+
+class Foo:
+    def __eq__(self, obj: Any) -> bool: ...
+```
+
+Use instead:
+
+```pyi
+class Foo:
+    def __eq__(self, obj: object) -> bool: ...
+```
+## References
+- [Python documentation: The `Any` type](https://docs.python.org/3/library/typing.html#the-any-type)
+- [Mypy documentation: Any vs. object](https://mypy.readthedocs.io/en/latest/dynamic_typing.html#any-vs-object)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.271", category = Category::Style)]
 pub(crate) struct AnyEqNeAnnotation {
@@ -62,7 +62,6 @@ impl AlwaysFixableViolation for AnyEqNeAnnotation {
     }
 }
 
-/// PYI032
 pub(crate) fn any_eq_ne_annotation(checker: &Checker, name: &str, parameters: &Parameters) {
     if !matches!(name, "__eq__" | "__ne__") {
         return;

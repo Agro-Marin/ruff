@@ -77,8 +77,6 @@ impl NeedsParentheses for ExprUnaryOp {
     }
 }
 
-/// Returns `true` if the unary operator will have a hard line break between the operator and its
-/// operand and thus requires parentheses.
 fn needs_line_break(item: &ExprUnaryOp, context: &PyFormatContext) -> bool {
     let comments = context.comments();
     let parenthesized_operand_range =

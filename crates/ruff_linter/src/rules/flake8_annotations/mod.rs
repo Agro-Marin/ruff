@@ -1,4 +1,3 @@
-//! Rules from [flake8-annotations](https://pypi.org/project/flake8-annotations/).
 pub(crate) mod helpers;
 pub(crate) mod rules;
 pub mod settings;

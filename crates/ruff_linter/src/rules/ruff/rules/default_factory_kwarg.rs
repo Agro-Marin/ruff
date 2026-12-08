@@ -15,43 +15,43 @@ use crate::fix::edits::{Parentheses, remove_argument};
 use crate::fix::snippet::SourceCodeSnippet;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for incorrect usages of `default_factory` as a keyword argument when
-/// initializing a `defaultdict`.
-///
-/// ## Why is this bad?
-/// The `defaultdict` constructor accepts a callable as its first argument.
-/// For example, it's common to initialize a `defaultdict` with `int` or `list`
-/// via `defaultdict(int)` or `defaultdict(list)`, to create a dictionary that
-/// returns `0` or `[]` respectively when a key is missing.
-///
-/// The default factory _must_ be provided as a positional argument, as all
-/// keyword arguments to `defaultdict` are interpreted as initial entries in
-/// the dictionary. For example, `defaultdict(foo=1, bar=2)` will create a
-/// dictionary with `{"foo": 1, "bar": 2}` as its initial entries.
-///
-/// As such, `defaultdict(default_factory=list)` will create a dictionary with
-/// `{"default_factory": list}` as its initial entry, instead of a dictionary
-/// that returns `[]` when a key is missing. Specifying a `default_factory`
-/// keyword argument is almost always a mistake, and one that type checkers
-/// can't reliably detect.
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe, as converting `default_factory` from a
-/// keyword to a positional argument will change the behavior of the code, even
-/// if the keyword argument was used erroneously.
-///
-/// ## Example
-/// ```python
-/// defaultdict(default_factory=int)
-/// defaultdict(default_factory=list)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// defaultdict(int)
-/// defaultdict(list)
-/// ```
+#[doc = r#"## What it does
+Checks for incorrect usages of `default_factory` as a keyword argument when
+initializing a `defaultdict`.
+
+## Why is this bad?
+The `defaultdict` constructor accepts a callable as its first argument.
+For example, it's common to initialize a `defaultdict` with `int` or `list`
+via `defaultdict(int)` or `defaultdict(list)`, to create a dictionary that
+returns `0` or `[]` respectively when a key is missing.
+
+The default factory _must_ be provided as a positional argument, as all
+keyword arguments to `defaultdict` are interpreted as initial entries in
+the dictionary. For example, `defaultdict(foo=1, bar=2)` will create a
+dictionary with `{"foo": 1, "bar": 2}` as its initial entries.
+
+As such, `defaultdict(default_factory=list)` will create a dictionary with
+`{"default_factory": list}` as its initial entry, instead of a dictionary
+that returns `[]` when a key is missing. Specifying a `default_factory`
+keyword argument is almost always a mistake, and one that type checkers
+can't reliably detect.
+
+## Fix safety
+This rule's fix is marked as unsafe, as converting `default_factory` from a
+keyword to a positional argument will change the behavior of the code, even
+if the keyword argument was used erroneously.
+
+## Example
+```python
+defaultdict(default_factory=int)
+defaultdict(default_factory=list)
+```
+
+Use instead:
+```python
+defaultdict(int)
+defaultdict(list)
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.5.0", category = Category::Correctness)]
 pub(crate) struct DefaultFactoryKwarg {
@@ -76,7 +76,6 @@ impl Violation for DefaultFactoryKwarg {
     }
 }
 
-/// RUF026
 pub(crate) fn default_factory_kwarg(
     checker: &Checker,
     call: &ast::ExprCall,
@@ -108,7 +107,6 @@ pub(crate) fn default_factory_kwarg(
         .try_set_fix(|| convert_to_positional(call, keyword, checker.locator(), checker.tokens()));
 }
 
-/// Returns `true` if a value is definitively not callable (e.g., `1` or `[]`).
 fn is_non_callable_value(value: &Expr) -> bool {
     is_constant(value)
         || matches!(value, |Expr::List(_)| Expr::Dict(_)
@@ -123,10 +121,6 @@ fn is_non_callable_value(value: &Expr) -> bool {
             | Expr::TString(_))
 }
 
-/// Generate an [`Expr`] to replace `defaultdict(default_factory=callable)` with
-/// `defaultdict(callable)`.
-///
-/// For example, given `defaultdict(default_factory=list)`, generate `defaultdict(list)`.
 fn convert_to_positional(
     call: &ast::ExprCall,
     default_factory: &Keyword,

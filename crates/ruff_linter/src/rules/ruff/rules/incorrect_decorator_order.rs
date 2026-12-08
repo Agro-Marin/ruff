@@ -10,40 +10,40 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for incorrect ordering of decorators on functions and methods.
-///
-/// ## Why is this bad?
-/// Decorators are applied bottom-up. Certain decorator combinations cause
-/// runtime errors or silent wrong behavior when placed in the wrong order.
-/// For example, `@abstractmethod` must be the innermost (bottom) decorator
-/// when combined with `@property`, `@classmethod`, or `@staticmethod`.
-///
-/// ## Example
-/// ```python
-/// from abc import abstractmethod
-///
-///
-/// class Foo:
-///     @abstractmethod
-///     @property
-///     def bar(self): ...
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from abc import abstractmethod
-///
-///
-/// class Foo:
-///     @property
-///     @abstractmethod
-///     def bar(self): ...
-/// ```
-///
-/// ## References
-/// - [Python documentation: `abc.abstractmethod`](https://docs.python.org/3/library/abc.html#abc.abstractmethod)
-/// - [Python documentation: `contextlib.contextmanager`](https://docs.python.org/3/library/contextlib.html#contextlib.contextmanager)
+#[doc = r#"## What it does
+Checks for incorrect ordering of decorators on functions and methods.
+
+## Why is this bad?
+Decorators are applied bottom-up. Certain decorator combinations cause
+runtime errors or silent wrong behavior when placed in the wrong order.
+For example, `@abstractmethod` must be the innermost (bottom) decorator
+when combined with `@property`, `@classmethod`, or `@staticmethod`.
+
+## Example
+```python
+from abc import abstractmethod
+
+
+class Foo:
+    @abstractmethod
+    @property
+    def bar(self): ...
+```
+
+Use instead:
+```python
+from abc import abstractmethod
+
+
+class Foo:
+    @property
+    @abstractmethod
+    def bar(self): ...
+```
+
+## References
+- [Python documentation: `abc.abstractmethod`](https://docs.python.org/3/library/abc.html#abc.abstractmethod)
+- [Python documentation: `contextlib.contextmanager`](https://docs.python.org/3/library/contextlib.html#contextlib.contextmanager)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.15.14", category = Category::Correctness)]
 pub(crate) struct IncorrectDecoratorOrder {
@@ -62,7 +62,6 @@ impl Violation for IncorrectDecoratorOrder {
     }
 }
 
-/// RUF074
 pub(crate) fn incorrect_decorator_order(checker: &Checker, decorator_list: &[Decorator]) {
     for (outer_decorator, inner_decorator) in decorator_list.iter().tuple_windows() {
         let (Some(outer), Some(inner)) = (
@@ -136,7 +135,6 @@ fn classify_decorator(checker: &Checker, decorator: &Decorator) -> Option<KnownD
     }
 }
 
-/// Returns `true` if `outer` above `inner` is a known-bad ordering.
 fn is_incorrect_order(outer: KnownDecorator, inner: KnownDecorator, checker: &Checker) -> bool {
     match (outer, inner) {
         (

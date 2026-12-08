@@ -1,59 +1,59 @@
-//! Finds known implementations of classes and class members.
-//!
-//! This module implements the `textDocument/implementation` request, commonly exposed as **Go to
-//! Implementation** in an editor. It follows nominal inheritance and uses receiver type to decide
-//! where to start searching.
-//!
-//! For example, consider this class hierarchy:
-//!
-//! ```python
-//! class Animal:
-//!     sound = "unknown"
-//!
-//!     def speak(self) -> str:
-//!         return self.sound
-//!
-//! class Dog(Animal):
-//!     sound = "woof"
-//!
-//!     def speak(self) -> str:
-//!         return self.sound
-//!
-//! def make_sound(animal: Animal) -> str:
-//!     return animal.speak()
-//! ```
-//!
-//! A request on `animal.speak()` starts from `Animal`, so it returns both `Animal.speak` and
-//! `Dog.speak`. A request on a value known to be a `Dog` returns only the implementation selected
-//! for `Dog`.
-//!
-//! # Supported request locations
-//!
-//! - A method or data attribute use, such as `animal.speak()` or `animal.sound`.
-//! - The name in a method declaration, such as `speak` in the definition of `Animal` above. The
-//!   containing class becomes the starting point.
-//! - The name in a class declaration. The result includes that class and its known subclasses.
-//! - A class name used as a base class, type annotation, or constructor call. Qualified names such
-//!   as `module.Animal` and `Outer.Inner` are also supported.
-//!
-//! # Selecting results
-//!
-//! - An overloaded method resolves to its implementation body when one is available.
-//! - Reading, assigning, or deleting a property selects its getter, setter, or deleter (the
-//!   corresponding property accessor).
-//! - A declaration in a `.pyi` stub file maps to the corresponding source definition when
-//!   possible.
-//! - A class or member definition that cannot run in the configured Python environment is
-//!   excluded. A request directly on an unreachable class, method, property getter, setter, or
-//!   deleter returns no result.
-//!
-//! # Limits
-//!
-//! - Classes are not discovered just because they provide the methods required by a
-//!   `typing.Protocol` (structural subtyping); they must explicitly inherit from that protocol.
-//! - Properties created with Python's built-in `property` are recognized. Other objects that
-//!   customize what happens when an attribute is read, assigned, or deleted (descriptors) are not
-//!   interpreted as properties.
+#![doc = " Finds known implementations of classes and class members."]
+#![doc = ""]
+#![doc = " This module implements the `textDocument/implementation` request, commonly exposed as **Go to"]
+#![doc = " Implementation** in an editor. It follows nominal inheritance and uses receiver type to decide"]
+#![doc = " where to start searching."]
+#![doc = ""]
+#![doc = " For example, consider this class hierarchy:"]
+#![doc = ""]
+#![doc = " ```python"]
+#![doc = " class Animal:"]
+#![doc = "     sound = \"unknown\""]
+#![doc = ""]
+#![doc = "     def speak(self) -> str:"]
+#![doc = "         return self.sound"]
+#![doc = ""]
+#![doc = " class Dog(Animal):"]
+#![doc = "     sound = \"woof\""]
+#![doc = ""]
+#![doc = "     def speak(self) -> str:"]
+#![doc = "         return self.sound"]
+#![doc = ""]
+#![doc = " def make_sound(animal: Animal) -> str:"]
+#![doc = "     return animal.speak()"]
+#![doc = " ```"]
+#![doc = ""]
+#![doc = " A request on `animal.speak()` starts from `Animal`, so it returns both `Animal.speak` and"]
+#![doc = " `Dog.speak`. A request on a value known to be a `Dog` returns only the implementation selected"]
+#![doc = " for `Dog`."]
+#![doc = ""]
+#![doc = " # Supported request locations"]
+#![doc = ""]
+#![doc = " - A method or data attribute use, such as `animal.speak()` or `animal.sound`."]
+#![doc = " - The name in a method declaration, such as `speak` in the definition of `Animal` above. The"]
+#![doc = "   containing class becomes the starting point."]
+#![doc = " - The name in a class declaration. The result includes that class and its known subclasses."]
+#![doc = " - A class name used as a base class, type annotation, or constructor call. Qualified names such"]
+#![doc = "   as `module.Animal` and `Outer.Inner` are also supported."]
+#![doc = ""]
+#![doc = " # Selecting results"]
+#![doc = ""]
+#![doc = " - An overloaded method resolves to its implementation body when one is available."]
+#![doc = " - Reading, assigning, or deleting a property selects its getter, setter, or deleter (the"]
+#![doc = "   corresponding property accessor)."]
+#![doc = " - A declaration in a `.pyi` stub file maps to the corresponding source definition when"]
+#![doc = "   possible."]
+#![doc = " - A class or member definition that cannot run in the configured Python environment is"]
+#![doc = "   excluded. A request directly on an unreachable class, method, property getter, setter, or"]
+#![doc = "   deleter returns no result."]
+#![doc = ""]
+#![doc = " # Limits"]
+#![doc = ""]
+#![doc = " - Classes are not discovered just because they provide the methods required by a"]
+#![doc = "   `typing.Protocol` (structural subtyping); they must explicitly inherit from that protocol."]
+#![doc = " - Properties created with Python's built-in `property` are recognized. Other objects that"]
+#![doc = "   customize what happens when an attribute is read, assigned, or deleted (descriptors) are not"]
+#![doc = "   interpreted as properties."]
 
 use crate::goto::{Definitions, GotoTarget, find_goto_target};
 use crate::{Db, NavigationTarget, NavigationTargets, RangedValue};
@@ -67,10 +67,6 @@ use ty_python_semantic::{
     ImplementationsFinder, ImportAliasResolution, ResolvedDefinition, SemanticModel,
 };
 
-/// Returns the known implementations for the supported target at `offset`.
-///
-/// Returns `None` when the cursor is not on a supported target or no implementation can be
-/// identified.
 pub fn goto_implementation(
     db: &dyn Db,
     file: ProgramFile<'_>,
@@ -120,7 +116,6 @@ pub fn goto_implementation(
     })
 }
 
-/// Select and prepare the appropriate `ImplementationsFinder` for `goto_target`.
 fn prepare_implementations_finder_for_goto_target<'a>(
     model: &SemanticModel<'a>,
     goto_target: &GotoTarget<'a>,

@@ -8,11 +8,6 @@ use crate::session::client::Client;
 
 use super::LazyWorkDoneProgress;
 
-/// Shows completed/total script synchronizations and the last started script in one indicator.
-///
-/// The indicator starts when the first request is scheduled, including time spent queued.
-/// Only request guards own the shared state. The session keeps a weak reference so the indicator
-/// ends when the last request is applied or dropped, including requests that have not started yet.
 #[derive(Clone, Default)]
 pub(crate) struct ScriptProgress {
     current: Arc<Mutex<Weak<SharedProgress>>>,

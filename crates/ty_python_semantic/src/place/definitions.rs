@@ -12,7 +12,6 @@ use crate::place_load::{
 };
 use crate::reachability::ReachabilityConstraintsExtension;
 
-/// Returns the definitions that may supply a module global at the end of its scope.
 pub(crate) fn definitions_for_module_global<'db>(
     db: &'db dyn Db,
     file: ProgramFile<'db>,
@@ -26,16 +25,10 @@ pub(crate) fn definitions_for_module_global<'db>(
     ))
 }
 
-/// The result of querying the definitions that may supply a name's value.
 #[derive(Debug)]
 pub struct DefinitionResolution<'db> {
-    /// The definitions found for the name.
     definitions: SmallVec<[Definition<'db>; 2]>,
-    /// Whether resolving this use of a name requires crossing a `global` or `nonlocal` declaration.
     crosses_scope_declaration: bool,
-    /// Whether or not `definitions` identifies all bindings that can supply the value of the name.
-    /// For instance, this is false when the name's value can come from an implicit value such as a
-    /// builtin, or when `definitions` contains a synthetic definition.
     identifies_all_bindings: bool,
 }
 
@@ -152,25 +145,14 @@ impl<'db> DefinitionResolution<'db> {
         has_definitions
     }
 
-    /// Returns the definitions found for the name.
     pub fn definitions(&self) -> &[Definition<'db>] {
         &self.definitions
     }
 
-    /// Returns whether this resolution required crossing a `global` or `nonlocal` declaration.
     pub fn crosses_scope_declaration(&self) -> bool {
         self.crosses_scope_declaration
     }
 
-    /// Returns whether [`Self::definitions()`] identifies the Python code that binds the name
-    /// on every path where the name can have a value.
-    ///
-    /// For example, if a module conditionally assigns to `len`, a later call to `len(items)`
-    /// can use either the assignment or the builtin. Python supplies the builtin implicitly,
-    /// so the returned definitions identify only the assignment and this method returns `false`.
-    ///
-    /// A synthetic definition also makes this method return `false`. A path on which the name
-    /// is unbound has no binding to identify.
     pub fn identifies_all_bindings(&self) -> bool {
         self.identifies_all_bindings
     }

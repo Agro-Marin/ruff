@@ -1,10 +1,3 @@
-//! Routines and types to list all members present on a given type or in a given scope.
-//!
-//! These two concepts are closely related, since listing all members of a given
-//! module-literal type requires listing all members in the module's scope, and
-//! listing all members on a nominal-instance type or a class-literal type requires
-//! listing all members in the class's body scope.
-
 use std::cmp::Ordering;
 
 use itertools::Itertools;
@@ -29,8 +22,6 @@ use ty_python_core::{
     scope::ScopeId, semantic_index, use_def_map,
 };
 
-/// Iterate over all declarations and bindings that exist at the end
-/// of the given scope.
 pub(crate) fn all_end_of_scope_members<'db>(
     db: &'db dyn Db,
     scope_id: ScopeId<'db>,
@@ -85,8 +76,6 @@ pub(crate) fn all_end_of_scope_members<'db>(
         ))
 }
 
-/// Iterate over all declarations and bindings that are reachable anywhere
-/// in the given scope.
 pub(crate) fn all_reachable_members<'db>(
     db: &'db dyn Db,
     scope_id: ScopeId<'db>,
@@ -467,27 +456,27 @@ impl<'db> AllMembers<'db> {
         }
     }
 
-    /// Add members from `class_literal` (including following its
-    /// parent classes).
-    ///
-    /// `ty` should be the original type that we're adding members for.
-    /// For example, in:
-    ///
-    /// ```text
-    /// class Meta(type):
-    ///     @property
-    ///     def meta_attr(self) -> int:
-    ///         return 0
-    ///
-    /// class C(metaclass=Meta): ...
-    ///
-    /// C.<CURSOR>
-    /// ```
-    ///
-    /// then `class_literal` might be `Meta`, but `ty` should be the
-    /// type of `C`. This ensures that the descriptor protocol is
-    /// correctly used (or not used) to get the type of each member of
-    /// `C`.
+    #[doc = " Add members from `class_literal` (including following its"]
+    #[doc = " parent classes)."]
+    #[doc = ""]
+    #[doc = " `ty` should be the original type that we're adding members for."]
+    #[doc = " For example, in:"]
+    #[doc = ""]
+    #[doc = " ```text"]
+    #[doc = " class Meta(type):"]
+    #[doc = "     @property"]
+    #[doc = "     def meta_attr(self) -> int:"]
+    #[doc = "         return 0"]
+    #[doc = ""]
+    #[doc = " class C(metaclass=Meta): ..."]
+    #[doc = ""]
+    #[doc = " C.<CURSOR>"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " then `class_literal` might be `Meta`, but `ty` should be the"]
+    #[doc = " type of `C`. This ensures that the descriptor protocol is"]
+    #[doc = " correctly used (or not used) to get the type of each member of"]
+    #[doc = " `C`."]
     fn extend_with_class_members(
         &mut self,
         db: &'db dyn Db,
@@ -517,14 +506,14 @@ impl<'db> AllMembers<'db> {
         }
     }
 
-    /// Includes slot descriptors that are generated outside the class-body symbol table.
-    ///
-    /// ```python
-    /// class Example:
-    ///     __slots__ = ("value",)
-    /// ```
-    ///
-    /// Both `Example` and `Example()` expose `value` even without an explicit attribute binding.
+    #[doc = " Includes slot descriptors that are generated outside the class-body symbol table."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " class Example:"]
+    #[doc = "     __slots__ = (\"value\",)"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Both `Example` and `Example()` expose `value` even without an explicit attribute binding."]
     fn extend_with_slot_members(
         &mut self,
         db: &'db dyn Db,
@@ -549,10 +538,6 @@ impl<'db> AllMembers<'db> {
         }
     }
 
-    /// Extend a class object's members with members set by its metaclass.
-    ///
-    /// A static metaclass can also assign attributes onto the class objects that it creates,
-    /// so those implicit instance members are available on the class object as well.
     fn extend_with_metaclass_members(
         &mut self,
         db: &'db dyn Db,
@@ -570,7 +555,6 @@ impl<'db> AllMembers<'db> {
         }
     }
 
-    /// Extend with instance members from a single class (not its MRO).
     fn extend_with_instance_members_for_class(
         &mut self,
         db: &'db dyn Db,
@@ -614,7 +598,6 @@ impl<'db> AllMembers<'db> {
         }
     }
 
-    /// Extend with instance members from a class and all classes in its MRO.
     fn extend_with_instance_members(
         &mut self,
         db: &'db dyn Db,
@@ -682,40 +665,20 @@ impl<'db> AllMembers<'db> {
     }
 }
 
-/// A member of a type or scope, with the first reachable definition of that member.
 #[derive(Clone, Debug, Eq, PartialEq, Hash)]
 pub struct MemberWithDefinition<'db> {
     pub(crate) member: Member<'db>,
     pub(crate) first_reachable_definition: Definition<'db>,
 }
 
-/// A member of a type or scope.
-///
-/// In the context of the `all_members` routine, this represents
-/// a single item in (ideally) the list returned by `dir(object)`.
-///
-/// The equality, comparison and hashing traits implemented for
-/// this type are done so by taking only the name into account. At
-/// present, this is because we assume the name is enough to uniquely
-/// identify each attribute on an object. This is perhaps complicated
-/// by overloads, but they only get represented by one member for
-/// now. Moreover, it is convenient to be able to sort collections of
-/// members, and a [`Type`] currently (as of 2025-07-09) has no way to do
-/// ordered comparisons.
 #[derive(Clone, Debug)]
 pub struct Member<'db> {
     pub(crate) name: Name,
     pub(crate) ty: Type<'db>,
-    /// Whether this member is known to exist only during type checking.
     pub(crate) is_type_check_only: bool,
 }
 
 impl<'db> Member<'db> {
-    /// Pairs source methods with the alternatives that remain in this member's exposed type.
-    ///
-    /// Keeping definitions separate lets callers apply exclusions without exempting other
-    /// definitions of the same name. Alternatives absorbed by a wider type, such as `object`,
-    /// no longer contribute a method signature.
     pub(super) fn local_function_bindings(
         &self,
         db: &'db dyn Db,
@@ -752,8 +715,6 @@ impl<'db> Member<'db> {
             })
     }
 
-    /// Recover local functions retained in the exposed type, including aliases and property accessors.
-    /// Unlike [`Self::local_functions`], this does not recover definitions replaced by decorators.
     fn local_functions_from_type(
         &self,
         db: &'db dyn Db,
@@ -791,12 +752,6 @@ impl<'db> Member<'db> {
             .collect()
     }
 
-    /// Recover source methods for a class member, including retained property accessors.
-    ///
-    /// The exposed type and the source functions serve different purposes: decorators can replace
-    /// a function's type while its definition still carries exclusions or diagnostic locations.
-    /// Functions recovered from the type must belong to this member, so aliases and replacements
-    /// from another class are not treated as local method definitions.
     pub(super) fn local_functions(
         &self,
         db: &'db dyn Db,
@@ -854,7 +809,6 @@ impl<'db> PartialOrd for Member<'db> {
     }
 }
 
-/// Return reachable function definitions that bind `member_name` at the end of `subclass_scope`.
 fn end_of_scope_function_definitions<'db>(
     db: &'db dyn Db,
     subclass_scope: ScopeId<'db>,
@@ -883,8 +837,6 @@ fn end_of_scope_function_definitions<'db>(
         .collect()
 }
 
-/// Extract callable functions represented by a type.
-/// These may be defined in files other than the one being checked.
 pub(super) fn extract_underlying_functions<'db>(
     db: &'db dyn Db,
     ty: Type<'db>,
@@ -907,8 +859,6 @@ pub(super) fn extract_underlying_functions<'db>(
     }
 }
 
-/// List all members of a given type: anything that would be valid when accessed
-/// as an attribute on an object of the given type.
 pub(crate) fn all_members<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,

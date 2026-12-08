@@ -15,22 +15,17 @@ use crate::script::Script;
 use crate::uv::UvMetadata;
 use crate::watch::Watcher;
 
-/// Wrapper around a [`Watcher`] that watches the relevant paths of a project.
 pub struct ProjectWatcher {
     watcher: Watcher,
 
-    /// The paths currently watched, in registration order.
     watched_paths: Vec<SystemPathBuf>,
 
-    /// True if registering a watcher for any path failed.
     has_errored_paths: bool,
 
-    /// Cache key over the paths requested by the project and its scripts.
     cache_key: Option<u64>,
 }
 
 impl ProjectWatcher {
-    /// Create a new project watcher.
     pub fn new(watcher: Watcher, db: &mut ProjectDatabase) -> Self {
         let mut watcher = Self {
             watcher,
@@ -62,7 +57,6 @@ impl ProjectWatcher {
         );
     }
 
-    /// Returns whether newly covered paths were refreshed.
     fn update_once(&mut self, db: &mut ProjectDatabase) -> bool {
         let watch_plan = watch_paths(db, db.project());
 
@@ -131,7 +125,6 @@ impl ProjectWatcher {
         true
     }
 
-    /// Returns `true` if setting up watching for any path failed.
     pub fn has_errored_paths(&self) -> bool {
         self.has_errored_paths
     }
@@ -145,7 +138,6 @@ impl ProjectWatcher {
     }
 }
 
-/// The paths watched for a project and its scripts, with a key for detecting changes.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct WatchPaths {
     cache_key: u64,
@@ -153,91 +145,15 @@ pub struct WatchPaths {
 }
 
 impl WatchPaths {
-    /// A key for changes to the watched paths.
     pub fn cache_key(&self) -> u64 {
         self.cache_key
     }
 
-    /// Paths whose changes need watching.
     pub fn paths(&self) -> &[SystemPathBuf] {
         &self.paths
     }
 }
 
-/// Workspace and project watches come first, followed by Python environment, module, and
-/// configuration watches. On Linux, the last registered watch determines the path reported for
-/// overlapping symlinks.
-///
-/// uv discovers the workspace root from `pyproject.toml`, so a successful metadata request tells
-/// us where to watch even if `uv.lock` is created later. A member's ty project root may be inside
-/// that workspace; changes to the lockfile at the workspace root can then change `members` and
-/// `resolution` in `uv workspace metadata`.
-///
-/// The workspace root, project root, and explicitly included paths share recursive watches where
-/// possible. A virtual environment outside the project needs its own watch because
-/// `pyvenv.cfg` can change the inferred Python version and import search paths. Watching its
-/// `site-packages` alone does not cover that file. System environment roots are excluded to
-/// avoid recursively watching a system prefix such as `/usr`.
-///
-/// Module search paths follow the environment so imports are reported relative to their
-/// search roots, rather than through symlinks inside the project. Configuration paths come last
-/// so their events use the explicit paths checked for configuration changes.
-///
-/// # Known limitations
-///
-/// ## Virtual environments
-///
-/// These limitations apply to virtual environments outside the project directory unless another
-/// watch already covers the relevant paths. Environments inside the project are covered by the project watch.
-///
-/// - Creating an initially missing environment: If environment resolution fails, there is no
-///   resolved root to add to the watch list. Supporting later creation would require choosing an
-///   existing ancestor to watch from an unresolved `environment.python` path, which can name
-///   either a directory or an interpreter. We accept this limitation to avoid additional path
-///   discovery and watch-registration logic for environments that could not be resolved.
-/// - Deleting and recreating an environment: Deleting the environment can remove its native
-///   watch, so its recreation goes unnoticed. Watching a surviving parent would cover this, but
-///   our watches are recursive: the parent could contain every environment in a shared Poetry
-///   directory, or even be the user's home directory. We accept this limitation to avoid watching
-///   those unrelated directories. A nonrecursive parent watch would need additional logic to
-///   register the environment watch again after recreation.
-///
-/// ## Conda and Pixi environments
-///
-/// When discovering Python from `CONDA_PREFIX`, we intentionally skip dedicated watches for
-/// interpreter executables. Reliably detecting their creation would require watching even a
-/// prefix that ty skipped in favor of the project's `.venv`. Even when a project watch covers
-/// the prefix, creating or deleting an interpreter alone does not trigger environment discovery.
-/// If the prefix gains its first interpreter or loses its last, the language server or
-/// `ty check --watch` may need a restart to switch to or from that prefix. If an existing watch
-/// reports deletion of the selected prefix directory itself, ty reruns environment discovery.
-///
-/// ## uv workspace metadata
-///
-/// Metadata refreshes use the existing workspace, project, environment, and module search-path
-/// watches. We do not register additional watches for every local dependency's source directory.
-/// Deleting or moving an ancestor of an external search path may go unnoticed unless another
-/// watch, such as the workspace watch, covers that ancestor.
-///
-/// - Non-editable local dependencies: For a dependency installed from `../helper`, the search
-///   path points to its installed copy in `site-packages`. Moving or deleting `../helper` can
-///   affect uv's resolution without producing an event on a watched path.
-/// - Initial metadata failure: uv may fail before reporting the workspace root or dependencies.
-///   Creating or repairing an external dependency then goes unnoticed unless an existing watch
-///   covers it. Directory changes under ty's project root can still request a retry.
-/// - Excluded workspace members: We use `src.include` and `src.exclude` to avoid refreshing uv
-///   metadata for unrelated directory changes, such as creating a package directory inside `.venv`.
-///   We intentionally make an exception for directories containing a module search path:
-///   excluding a dependency from checking does not stop the application from importing it.
-///   For example, an app can import an editable dependency at `packages/lib/src` while
-///   `src.include` selects only `packages/app`. Deleting `packages/lib` removes dependency
-///   sources and can change uv's resolution, so it should trigger a refresh.
-///   For excluded members with no module search path, a directory event alone does not trigger
-///   a refresh, so the cached uv member list can become stale. A separate event for the member's
-///   `pyproject.toml` or the workspace's `uv.lock` still triggers a refresh.
-///
-/// We accept these gaps to avoid retaining additional dependency paths, repeating uv's discovery
-/// after errors, or refreshing metadata for every directory change under the workspace root.
 #[salsa::tracked(returns(ref))]
 pub fn watch_paths(db: &dyn Db, project: Project) -> WatchPaths {
     let project_path = project.root(db);

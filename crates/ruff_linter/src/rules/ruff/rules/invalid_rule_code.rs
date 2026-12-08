@@ -27,40 +27,40 @@ impl InvalidRuleCodeKind {
     }
 }
 
-/// ## What it does
-/// Checks for `noqa` codes that are invalid.
-///
-/// ## Why is this bad?
-/// Invalid rule codes serve no purpose and may indicate outdated code suppressions.
-///
-/// ## Example
-/// ```python
-/// import os  # noqa: XYZ999
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import os
-/// ```
-///
-/// Or if there are still valid codes needed:
-/// ```python
-/// import os  # noqa: E402
-/// ```
-///
-/// ## Fix safety
-///
-/// The rule's fix is marked as unsafe when a full suppression comment would be removed and there
-/// are other nested comments on the same line. Removing such a comment can change the behavior of
-/// other suppression comments before or after the removed comment.
-///
-/// ## Options
-///
-/// This rule will flag rule codes that are unknown to Ruff, even if they are
-/// valid for other tools. You can tell Ruff to ignore such codes by configuring
-/// the list of known "external" rule codes with the following option:
-///
-/// - `lint.external`
+#[doc = r#"## What it does
+Checks for `noqa` codes that are invalid.
+
+## Why is this bad?
+Invalid rule codes serve no purpose and may indicate outdated code suppressions.
+
+## Example
+```python
+import os  # noqa: XYZ999
+```
+
+Use instead:
+```python
+import os
+```
+
+Or if there are still valid codes needed:
+```python
+import os  # noqa: E402
+```
+
+## Fix safety
+
+The rule's fix is marked as unsafe when a full suppression comment would be removed and there
+are other nested comments on the same line. Removing such a comment can change the behavior of
+other suppression comments before or after the removed comment.
+
+## Options
+
+This rule will flag rule codes that are unknown to Ruff, even if they are
+valid for other tools. You can tell Ruff to ignore such codes by configuring
+the list of known "external" rule codes with the following option:
+
+- `lint.external`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.15.0", category = Category::Suspicious)]
 pub(crate) struct InvalidRuleCode {
@@ -88,7 +88,6 @@ impl AlwaysFixableViolation for InvalidRuleCode {
     }
 }
 
-/// RUF102 for invalid noqa codes
 pub(crate) fn invalid_noqa_code(
     context: &LintContext,
     file_noqa_directives: &FileNoqaDirectives,

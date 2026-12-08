@@ -9,39 +9,39 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for function definitions that use a loop variable.
-///
-/// ## Why is this bad?
-/// The loop variable is not bound in the function definition, so it will always
-/// have the value it had in the last iteration when the function is called.
-///
-/// Instead, consider using a default argument to bind the loop variable at
-/// function definition time. Or, use `functools.partial`.
-///
-/// ## Example
-/// ```python
-/// adders = [lambda x: x + i for i in range(3)]
-/// values = [adder(1) for adder in adders]  # [3, 3, 3]
-/// ```
-///
-/// Use instead:
-/// ```python
-/// adders = [lambda x, i=i: x + i for i in range(3)]
-/// values = [adder(1) for adder in adders]  # [1, 2, 3]
-/// ```
-///
-/// Or:
-/// ```python
-/// from functools import partial
-///
-/// adders = [partial(lambda x, i: x + i, i=i) for i in range(3)]
-/// values = [adder(1) for adder in adders]  # [1, 2, 3]
-/// ```
-///
-/// ## References
-/// - [The Hitchhiker's Guide to Python: Late Binding Closures](https://docs.python-guide.org/writing/gotchas/#late-binding-closures)
-/// - [Python documentation: `functools.partial`](https://docs.python.org/3/library/functools.html#functools.partial)
+#[doc = r#"## What it does
+Checks for function definitions that use a loop variable.
+
+## Why is this bad?
+The loop variable is not bound in the function definition, so it will always
+have the value it had in the last iteration when the function is called.
+
+Instead, consider using a default argument to bind the loop variable at
+function definition time. Or, use `functools.partial`.
+
+## Example
+```python
+adders = [lambda x: x + i for i in range(3)]
+values = [adder(1) for adder in adders]  # [3, 3, 3]
+```
+
+Use instead:
+```python
+adders = [lambda x, i=i: x + i for i in range(3)]
+values = [adder(1) for adder in adders]  # [1, 2, 3]
+```
+
+Or:
+```python
+from functools import partial
+
+adders = [partial(lambda x, i: x + i, i=i) for i in range(3)]
+values = [adder(1) for adder in adders]  # [1, 2, 3]
+```
+
+## References
+- [The Hitchhiker's Guide to Python: Late Binding Closures](https://docs.python-guide.org/writing/gotchas/#late-binding-closures)
+- [Python documentation: `functools.partial`](https://docs.python.org/3/library/functools.html#functools.partial)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.139", category = Category::Suspicious)]
 pub(crate) struct FunctionUsesLoopVariable {
@@ -62,7 +62,6 @@ struct LoadedNamesVisitor<'a> {
     stored: Vec<&'a ast::ExprName>,
 }
 
-/// `Visitor` to collect all used identifiers in a statement.
 impl<'a> Visitor<'a> for LoadedNamesVisitor<'a> {
     fn visit_expr(&mut self, expr: &'a Expr) {
         match expr {
@@ -82,8 +81,6 @@ struct SuspiciousVariablesVisitor<'a> {
     safe_functions: Vec<&'a Expr>,
 }
 
-/// `Visitor` to collect all suspicious variables (those referenced in
-/// functions, but not bound as arguments).
 impl<'a> Visitor<'a> for SuspiciousVariablesVisitor<'a> {
     fn visit_stmt(&mut self, stmt: &'a Stmt) {
         match stmt {
@@ -202,7 +199,6 @@ struct NamesFromAssignmentsVisitor<'a> {
     names: Vec<&'a str>,
 }
 
-/// `Visitor` to collect all names used in an assignment expression.
 impl<'a> Visitor<'a> for NamesFromAssignmentsVisitor<'a> {
     fn visit_expr(&mut self, expr: &'a Expr) {
         match expr {
@@ -227,7 +223,6 @@ struct AssignedNamesVisitor<'a> {
     names: Vec<&'a str>,
 }
 
-/// `Visitor` to collect all used identifiers in a statement.
 impl<'a> Visitor<'a> for AssignedNamesVisitor<'a> {
     fn visit_stmt(&mut self, stmt: &'a Stmt) {
         if stmt.is_function_def_stmt() {
@@ -272,7 +267,6 @@ impl<'a> Visitor<'a> for AssignedNamesVisitor<'a> {
     }
 }
 
-/// B023
 pub(crate) fn function_uses_loop_variable(checker: &Checker, node: &Node) {
     let suspicious_variables = {
         let mut visitor = SuspiciousVariablesVisitor::default();

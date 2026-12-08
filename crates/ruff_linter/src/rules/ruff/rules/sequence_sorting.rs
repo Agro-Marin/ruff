@@ -1,8 +1,3 @@
-/// Utilities for sorting constant lists of string literals.
-///
-/// Examples where these are useful:
-/// - Sorting `__all__` in the global scope,
-/// - Sorting `__slots__` in a class scope
 use std::borrow::Cow;
 use std::cmp::Ordering;
 
@@ -18,21 +13,9 @@ use ruff_text_size::{Ranged, TextRange, TextSize};
 
 use crate::Locator;
 
-/// An enumeration of the different sorting styles
-/// currently supported for displays of string literals
 #[derive(Debug, Clone, Copy)]
 pub(super) enum SortingStyle {
-    /// Sort string-literal items according to a
-    /// [natural sort](https://en.wikipedia.org/wiki/Natural_sort_order).
     Natural,
-    /// Sort string-literal items "isort-style".
-    ///
-    /// An isort-style sort orders items first according to their casing:
-    /// SCREAMING_SNAKE_CASE names (conventionally used for global constants)
-    /// come first, followed by CamelCase names (conventionally used for
-    /// classes), followed by anything else. Within each category,
-    /// a [natural sort](https://en.wikipedia.org/wiki/Natural_sort_order)
-    /// is used to order the elements.
     Isort,
 }
 
@@ -45,15 +28,6 @@ impl SortingStyle {
     }
 }
 
-/// A struct to implement logic necessary to achieve
-/// an "isort-style sort".
-///
-/// An isort-style sort sorts items first according to their casing:
-/// SCREAMING_SNAKE_CASE names (conventionally used for global constants)
-/// come first, followed by CamelCase names (conventionally used for
-/// classes), followed by anything else. Within each category,
-/// a [natural sort](https://en.wikipedia.org/wiki/Natural_sort_order)
-/// is used to order the elements.
 struct IsortSortKey<'a> {
     category: InferredMemberType,
     value: &'a str,
@@ -90,16 +64,6 @@ impl<'a> From<&'a str> for IsortSortKey<'a> {
     }
 }
 
-/// Classification for the casing of an element in a
-/// sequence of literal strings.
-///
-/// This is necessary to achieve an "isort-style" sort,
-/// where elements are sorted first by category,
-/// then, within categories, are sorted according
-/// to a natural sort.
-///
-/// You'll notice that a very similar enum exists
-/// in ruff's reimplementation of isort.
 #[derive(Debug, Ord, PartialOrd, Eq, PartialEq, Clone, Copy)]
 enum InferredMemberType {
     Constant,
@@ -119,19 +83,6 @@ impl InferredMemberType {
     }
 }
 
-/// An enumeration of the various kinds of sequences for which Python has
-/// [display literals](https://docs.python.org/3/reference/expressions.html#displays-for-lists-sets-and-dictionaries).
-///
-/// (I'm aware a set isn't actually a "sequence",
-/// *but* for our purposes it's conceptually a sequence,
-/// since in terms of the AST structure it's almost identical
-/// to tuples/lists.)
-///
-/// Whereas list, dict and set literals are always parenthesized
-/// (e.g. lists always start with `[` and end with `]`),
-/// single-line tuple literals *can* be unparenthesized.
-/// We keep the original AST node around for the
-/// Tuple variant so that this can be queried later.
 #[derive(Copy, Clone, Debug)]
 pub(super) enum SequenceKind {
     List,
@@ -171,14 +122,6 @@ impl SequenceKind {
     }
 }
 
-/// A newtype that zips together the string values of a display literal's elts,
-/// together with the original AST nodes for that display literal's elts.
-///
-/// The main purpose of separating this out into a separate struct
-/// is to enforce the invariants that:
-///
-/// 1. The two iterables that are zipped together have the same length; and,
-/// 2. The length of both iterables is >= 2
 struct SequenceElements<'a>(Vec<(&'a &'a str, &'a ast::Expr)>);
 
 impl<'a> SequenceElements<'a> {
@@ -205,10 +148,6 @@ impl<'a> SequenceElements<'a> {
     }
 }
 
-/// Create a string representing a fixed-up single-line
-/// definition of `__all__` or `__slots__` (etc.),
-/// that can be inserted into the
-/// source code as a `range_replacement` autofix.
 pub(super) fn sort_single_line_elements_sequence(
     kind: SequenceKind,
     elts: &[ast::Expr],
@@ -230,22 +169,11 @@ pub(super) fn sort_single_line_elements_sequence(
     result
 }
 
-/// An enumeration of the possible conclusions we could come to
-/// regarding the ordering of the elements in a display of string literals
 #[derive(Debug, is_macro::Is)]
 pub(super) enum SortClassification<'a> {
-    /// It's a display of string literals that is already sorted
     Sorted,
-    /// It's an unsorted display of string literals,
-    /// but we wouldn't be able to autofix it
     UnsortedButUnfixable,
-    /// It's an unsorted display of string literals,
-    /// and it's possible we could generate a fix for it;
-    /// here's the values of the elts so we can use them to
-    /// generate an autofix:
     UnsortedAndMaybeFixable { items: Vec<&'a str> },
-    /// The display contains one or more items that are not string
-    /// literals.
     NotAListOfStringLiterals,
 }
 
@@ -288,40 +216,40 @@ impl<'a> SortClassification<'a> {
     }
 }
 
-/// The complexity of the comments in a multiline sequence.
-///
-/// A sequence like this has "simple" comments: it's unambiguous
-/// which item each comment refers to, so there's no "risk" in sorting it:
-///
-/// ```py
-/// __all__ = [
-///     "foo",  # comment1
-///     "bar",  # comment2
-/// ]
-/// ```
-///
-/// This sequence has complex comments: we can't safely autofix the sort here,
-/// as the own-line comments might be used to create sections in `__all__`:
-///
-/// ```py
-/// __all__ = [
-///     # fooey things
-///     "foo1",
-///     "foo2",
-///     # barey things
-///     "bar1",
-///     "foobar",
-/// ]
-/// ```
-///
-/// This sequence also has complex comments -- it's ambiguous which item
-/// each comment should belong to:
-///
-/// ```py
-/// __all__ = [
-///     "foo1", "foo", "barfoo",  # fooey things
-///     "baz", bazz2", "fbaz",  # barrey things
-/// ]
+#[doc = " The complexity of the comments in a multiline sequence."]
+#[doc = ""]
+#[doc = " A sequence like this has \"simple\" comments: it's unambiguous"]
+#[doc = " which item each comment refers to, so there's no \"risk\" in sorting it:"]
+#[doc = ""]
+#[doc = " ```py"]
+#[doc = " __all__ = ["]
+#[doc = "     \"foo\",  # comment1"]
+#[doc = "     \"bar\",  # comment2"]
+#[doc = " ]"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " This sequence has complex comments: we can't safely autofix the sort here,"]
+#[doc = " as the own-line comments might be used to create sections in `__all__`:"]
+#[doc = ""]
+#[doc = " ```py"]
+#[doc = " __all__ = ["]
+#[doc = "     # fooey things"]
+#[doc = "     \"foo1\","]
+#[doc = "     \"foo2\","]
+#[doc = "     # barey things"]
+#[doc = "     \"bar1\","]
+#[doc = "     \"foobar\","]
+#[doc = " ]"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " This sequence also has complex comments -- it's ambiguous which item"]
+#[doc = " each comment should belong to:"]
+#[doc = ""]
+#[doc = " ```py"]
+#[doc = " __all__ = ["]
+#[doc = "     \"foo1\", \"foo\", \"barfoo\",  # fooey things"]
+#[doc = "     \"baz\", bazz2\", \"fbaz\",  # barrey things"]
+#[doc = " ]"]
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub(super) enum CommentComplexity {
     Simple,
@@ -334,8 +262,6 @@ impl CommentComplexity {
     }
 }
 
-/// of a multiline Python tuple/list that represents an
-/// `__all__`/`__slots__`/etc. definition or augmentation.
 pub(super) struct MultilineStringSequenceValue<'a> {
     items: Vec<StringSequenceItem<'a>>,
     range: TextRange,
@@ -347,7 +273,6 @@ impl<'a> MultilineStringSequenceValue<'a> {
         self.items.len()
     }
 
-    /// Determine the [`CommentComplexity`] of this multiline string sequence.
     pub(super) fn comment_complexity(&self) -> CommentComplexity {
         if self.items.iter().tuple_windows().any(|(first, second)| {
             first.has_own_line_comments()
@@ -365,9 +290,6 @@ impl<'a> MultilineStringSequenceValue<'a> {
         }
     }
 
-    /// Analyse the source range for a multiline Python tuple/list that
-    /// represents an `__all__`/`__slots__`/etc. definition or augmentation.
-    /// Return `None` if the analysis fails for whatever reason.
     pub(super) fn from_source_range(
         range: TextRange,
         kind: SequenceKind,
@@ -387,13 +309,6 @@ impl<'a> MultilineStringSequenceValue<'a> {
         })
     }
 
-    /// Sort a multiline sequence of literal strings
-    /// that is known to be unsorted.
-    ///
-    /// This function panics if it is called and `self.items`
-    /// has length < 2. It's redundant to call this method in this case,
-    /// since lists with < 2 items cannot be unsorted,
-    /// so this is a logic error.
     pub(super) fn into_sorted_source_code(
         mut self,
         sorting_style: SortingStyle,
@@ -448,24 +363,6 @@ impl Ranged for MultilineStringSequenceValue<'_> {
     }
 }
 
-/// Collect data on each line of a multiline string sequence.
-/// Return `None` if the sequence appears to be invalid,
-/// or if it's an edge case we don't support.
-///
-/// Why do we need to do this using the raw tokens,
-/// when we already have the AST? The AST strips out
-/// crucial information that we need to track here for
-/// a multiline string sequence, such as:
-/// - The value of comments
-/// - The amount of whitespace between the end of a line
-///   and an inline comment
-/// - Whether or not the final item in the tuple/list has a
-///   trailing comma
-///
-/// All of this information is necessary to have at a later
-/// stage if we're to sort items without doing unnecessary
-/// brutality to the comments and pre-existing style choices
-/// in the original source code.
 fn collect_string_sequence_lines<'a>(
     range: TextRange,
     kind: SequenceKind,
@@ -516,27 +413,6 @@ fn collect_string_sequence_lines<'a>(
     Some((lines, ends_with_trailing_comma))
 }
 
-/// This struct is for keeping track of state
-/// regarding a single line in a multiline string sequence
-/// It is purely internal to `collect_string_sequence_lines()`,
-/// and should not be used outside that function.
-///
-/// There are three possible kinds of line in a multiline
-/// string sequence, and we don't know what kind of a line
-/// we're in until all tokens in that line have been processed:
-///
-/// - A line with just a comment
-///   (`StringSequenceLine::JustAComment)`)
-/// - A line with one or more string items in it
-///   (`StringSequenceLine::OneOrMoreItems`)
-/// - An empty line (`StringSequenceLine::Empty`)
-///
-/// As we process the tokens in a single line,
-/// this struct accumulates the necessary state for us
-/// to be able to determine what kind of a line we're in.
-/// Once the entire line has been processed,
-/// `into_string_sequence_line()` is called, which consumes
-/// `self` and produces the classification for the line.
 #[derive(Debug, Default)]
 struct LineState<'a> {
     first_item_in_line: Option<(&'a str, TextRange)>,
@@ -560,16 +436,6 @@ impl<'a> LineState<'a> {
         self.comment_range_start = Some(token_range.end());
     }
 
-    /// If this is a comment on its own line,
-    /// record the range of that comment.
-    ///
-    /// *If*, however, we've already seen a comma
-    /// or a string in this line, that means that we're
-    /// in a line with items. In that case, we want to
-    /// record the range of the comment, *plus* the whitespace
-    /// (if any) preceding the comment. This is so that we don't
-    /// unnecessarily apply opinionated formatting changes
-    /// where they might not be welcome.
     fn visit_comment_token(&mut self, token_range: TextRange) {
         self.comment_in_line = {
             if let Some(comment_range_start) = self.comment_range_start {
@@ -596,16 +462,9 @@ impl<'a> LineState<'a> {
     }
 }
 
-/// Instances of this struct represent source-code lines in the middle
-/// of multiline tuples/lists/sets where the line contains
-/// 0 elements of the sequence, but the line does have a comment in it.
 #[derive(Debug)]
 struct LineWithJustAComment(TextRange);
 
-/// Instances of this struct represent source-code lines in
-/// multiline tuples/lists/sets where the line contains at least
-/// 1 element of the sequence. The line may contain > 1 element of the
-/// sequence, and may also have a trailing comment after the element(s).
 #[derive(Debug)]
 struct LineWithItems<'a> {
     first_item: (&'a str, TextRange),
@@ -619,13 +478,6 @@ impl LineWithItems<'_> {
     }
 }
 
-/// An enumeration of the possible kinds of source-code lines
-/// that can exist in a multiline string sequence:
-///
-/// - A line that has no string elements, but does have a comment.
-/// - A line that has one or more string elements,
-///   and may also have a trailing comment.
-/// - An entirely empty line.
 #[derive(Debug)]
 enum StringSequenceLine<'a> {
     JustAComment(LineWithJustAComment),
@@ -633,16 +485,6 @@ enum StringSequenceLine<'a> {
     Empty,
 }
 
-/// Given data on each line in a multiline string sequence,
-/// group lines together into "items".
-///
-/// Each item contains exactly one string element,
-/// but might contain multiple comments attached to that element
-/// that must move with the element when the string sequence is sorted.
-///
-/// Note that any comments following the last item are discarded here,
-/// but that doesn't matter: we add them back in `into_sorted_source_code()`
-/// as part of the `postlude` (see comments in that function)
 fn collect_string_sequence_items<'a>(
     lines: Vec<StringSequenceLine<'a>>,
     dunder_all_range: TextRange,
@@ -686,41 +528,41 @@ fn collect_string_sequence_items<'a>(
     all_items
 }
 
-/// An instance of this struct represents a single element
-/// from a multiline string sequence, *and* any comments that
-/// are "attached" to it. The comments "attached" to the element
-/// will move with the element when the tuple/list/set is sorted.
-///
-/// Comments on their own line immediately preceding the element will
-/// always form a contiguous range with the range of the element itself;
-/// however, inline comments won't necessary form a contiguous range.
-/// Consider the following scenario, where both `# comment0` and `# comment1`
-/// will move with the "a" element when the list is sorted:
-///
-/// ```python
-/// __all__ = [
-///     "b",
-///     # comment0
-///     "a", "c",  # comment1
-/// ]
-/// ```
-///
-/// The desired outcome here is:
-///
-/// ```python
-/// __all__ = [
-///     # comment0
-///     "a",  # comment1
-///     "b",
-///     "c",
-/// ]
-/// ```
-///
-/// To achieve this, both `# comment0` and `# comment1`
-/// are grouped into the `StringSequenceItem` instance
-/// where the value is `"a"`, even though the source-code range
-/// of `# comment1` does not form a contiguous range with the
-/// source-code range of `"a"`.
+#[doc = " An instance of this struct represents a single element"]
+#[doc = " from a multiline string sequence, *and* any comments that"]
+#[doc = " are \"attached\" to it. The comments \"attached\" to the element"]
+#[doc = " will move with the element when the tuple/list/set is sorted."]
+#[doc = ""]
+#[doc = " Comments on their own line immediately preceding the element will"]
+#[doc = " always form a contiguous range with the range of the element itself;"]
+#[doc = " however, inline comments won't necessary form a contiguous range."]
+#[doc = " Consider the following scenario, where both `# comment0` and `# comment1`"]
+#[doc = " will move with the \"a\" element when the list is sorted:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " __all__ = ["]
+#[doc = "     \"b\","]
+#[doc = "     # comment0"]
+#[doc = "     \"a\", \"c\",  # comment1"]
+#[doc = " ]"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " The desired outcome here is:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " __all__ = ["]
+#[doc = "     # comment0"]
+#[doc = "     \"a\",  # comment1"]
+#[doc = "     \"b\","]
+#[doc = "     \"c\","]
+#[doc = " ]"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " To achieve this, both `# comment0` and `# comment1`"]
+#[doc = " are grouped into the `StringSequenceItem` instance"]
+#[doc = " where the value is `\"a\"`, even though the source-code range"]
+#[doc = " of `# comment1` does not form a contiguous range with the"]
+#[doc = " source-code range of `\"a\"`."]
 #[derive(Debug)]
 struct StringSequenceItem<'a> {
     value: &'a str,
@@ -768,12 +610,6 @@ impl Ranged for StringSequenceItem<'_> {
     }
 }
 
-/// Return a string representing the "prelude" for a
-/// multiline string sequence.
-///
-/// See inline comments in
-/// `MultilineStringSequenceValue::into_sorted_source_code()`
-/// for a definition of the term "prelude" in this context.
 fn multiline_string_sequence_prelude<'a>(
     first_item_start_offset: TextSize,
     newline: &str,
@@ -796,15 +632,6 @@ fn multiline_string_sequence_prelude<'a>(
     }
 }
 
-/// Join the elements and comments of a multiline string sequence
-/// definition into a single string.
-///
-/// The resulting string does not include the "prelude" or
-/// "postlude" of the tuple/set/list.
-/// (See inline comments in
-/// `MultilineStringSequence::into_sorted_source_code()` for
-/// definitions of the terms "prelude" and "postlude" in this
-/// context.)
 fn join_multiline_string_sequence_items(
     sorted_items: &[StringSequenceItem],
     locator: &Locator,
@@ -841,12 +668,6 @@ fn join_multiline_string_sequence_items(
     new_dunder_all
 }
 
-/// Return a string representing the "postlude" for a
-/// multiline string sequence.
-///
-/// See inline comments in
-/// `MultilineStringSequence::into_sorted_source_code()`
-/// for a definition of the term "postlude" in this context.
 fn multiline_string_sequence_postlude<'a>(
     last_item_end_offset: TextSize,
     newline: &str,

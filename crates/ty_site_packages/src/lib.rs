@@ -1,13 +1,3 @@
-//! Utilities for finding the `site-packages` directory,
-//! into which third-party packages are installed.
-//!
-//! The routines exposed by this module have different behaviour depending
-//! on the platform of the *host machine*, which may be
-//! different from the *target platform for type checking*. (A user
-//! might be running ty on a Windows machine, but might
-//! reasonably ask us to type-check code assuming that the code runs
-//! on Linux.)
-
 mod version;
 
 use std::debug_assert_matches;
@@ -33,31 +23,12 @@ pub use version::{PythonVersionFileSource, PythonVersionSource, PythonVersionWit
 type SitePackagesDiscoveryResult<T> = Result<T, SitePackagesDiscoveryError>;
 type StdlibDiscoveryResult<T> = Result<T, StdlibDiscoveryError>;
 
-/// An ordered, deduplicated set of `site-packages` search paths.
-///
-/// Most environments will only have one `site-packages` directory.
-/// Some virtual environments created with `--system-site-packages`
-/// will also have the system installation's `site-packages` packages
-/// available, however. Ephemeral environments created with `uv` in
-/// `uv run --with` invocations, meanwhile, "extend" a parent environment
-/// (which could be another virtual environment or a system installation,
-/// and which could itself have multiple `site-packages` directories).
-///
-/// We use an `IndexSet` here to guard against the (very remote)
-/// possibility that an environment might somehow be marked as being
-/// both a `--system-site-packages` virtual environment *and* an
-/// ephemeral environment that extends the system environment. If this
-/// were the case, the system environment's `site-packages` directory
-/// *might* be added to the `SitePackagesPaths` twice, but we wouldn't
-/// want duplicates to appear in this set.
 #[derive(Debug, PartialEq, Eq, Default)]
 pub struct SitePackagesPaths(IndexSet<SitePackagesPath>);
 
 #[derive(Debug, Clone)]
 struct SitePackagesPath {
-    /// The resolved `site-packages` or `dist-packages` directory.
     path: SystemPathBuf,
-    /// A file to use when anchoring diagnostics for settings inferred from this path.
     settings_diagnostic_path: Option<SystemPathBuf>,
 }
 
@@ -106,7 +77,6 @@ impl SitePackagesPaths {
         self.0.extend(other.0);
     }
 
-    /// Concatenate two instances of [`SitePackagesPaths`].
     #[must_use]
     pub fn concatenate(mut self, other: Self) -> Self {
         for path in other.0 {
@@ -115,7 +85,6 @@ impl SitePackagesPaths {
         self
     }
 
-    /// Tries to detect the version from the layout of the `site-packages` directory.
     pub fn python_version_from_layout(&self) -> Option<PythonVersionWithSource> {
         if cfg!(windows) {
             return None;
@@ -177,8 +146,6 @@ impl fmt::Display for SitePackagesPaths {
     }
 }
 
-/// Return a [`SystemPathBuf`] to use for anchoring settings diagnostics surfaced while analyzing
-/// the interpreter at the given `sys.prefix`.
 fn settings_diagnostic_path_from_sys_prefix(
     sys_prefix: &SystemPath,
     system: &dyn System,
@@ -197,8 +164,6 @@ fn settings_diagnostic_path_from_sys_prefix(
     find_interpreter_in_directory(&bin_dir, system)
 }
 
-/// Tries common interpreter names such as `python3`, `pypy`, and `graalpy` before scanning for
-/// names that include a minor version, such as `python3.13`.
 fn find_interpreter_in_directory(
     bin_dir: &SystemPath,
     system: &dyn System,
@@ -226,8 +191,6 @@ fn find_interpreter_in_directory(
     None
 }
 
-/// Returns `true` if the file name appears to be that of a versioned interpreter
-/// (e.g., `python3.15`).
 fn is_versioned_interpreter_path(file_name: &str) -> bool {
     #[cfg(windows)]
     let file_name = &file_name.to_ascii_lowercase();
@@ -274,7 +237,6 @@ impl PartialEq<&[SystemPathBuf]> for SitePackagesPaths {
     }
 }
 
-/// Candidate paths for [`PythonEnvironment::discover`], collected before checking the filesystem.
 #[derive(Debug)]
 pub enum VirtualEnvironmentCandidates {
     VirtualEnvVar(SystemPathBuf),
@@ -291,16 +253,6 @@ pub enum PythonEnvironment {
 }
 
 impl PythonEnvironment {
-    /// Discovers the Python environment in order of priority:
-    ///
-    /// 1. An activated virtual environment.
-    /// 2. An active child Conda or Pixi environment containing Python.
-    /// 3. A `.venv` in the project root, if provided.
-    /// 4. An active base Conda environment containing Python.
-    /// 5. A Python interpreter on `PATH`.
-    ///
-    /// If the project's `.venv` fails to resolve, discovery continues. An error resolving a
-    /// selected Conda environment or `VIRTUAL_ENV` is returned to the caller.
     pub fn discover(
         project_root: Option<&SystemPath>,
         system: &dyn System,
@@ -357,9 +309,6 @@ impl PythonEnvironment {
         Ok(None)
     }
 
-    /// Returns the path from `VIRTUAL_ENV` if it is nonempty. Otherwise, the candidates are
-    /// `CONDA_PREFIX` if nonempty and `.venv` if a project root was supplied. The paths need
-    /// not exist. [`Self::discover`] resolves them in priority order.
     pub fn virtual_environment_candidates(
         project_root: Option<&SystemPath>,
         system: &dyn System,
@@ -402,7 +351,6 @@ impl PythonEnvironment {
         }
     }
 
-    /// Returns the canonical, absolute `sys.prefix` of this environment.
     pub fn sys_prefix(&self) -> &SysPrefixPath {
         match self {
             Self::Virtual(env) => &env.root_path,
@@ -410,9 +358,6 @@ impl PythonEnvironment {
         }
     }
 
-    /// Returns the Python version that was used to create this environment
-    /// (will only be available for virtual environments that specify
-    /// the metadata in their `pyvenv.cfg` files).
     pub fn python_version_from_metadata(&self) -> Option<&PythonVersionWithSource> {
         match self {
             Self::Virtual(venv) => venv.version.as_ref(),
@@ -444,19 +389,11 @@ impl PythonEnvironment {
         }
     }
 
-    /// Returns `true` if this is a virtual environment (has a `pyvenv.cfg` file).
     pub fn is_virtual(&self) -> bool {
         matches!(self, Self::Virtual(_))
     }
 }
 
-/// Enumeration of the subdirectories of `sys.prefix` that could contain a
-/// `site-packages` directory if the host system is Unix-like.
-///
-/// For example, if `sys.prefix` is `.venv` and the Python version is 3.10,
-/// the `site-packages` directory could be located at `.venv/lib/python3.10/site-packages`,
-/// or at `.venv/lib64/python3.10/site-packages`, or there could indeed be `site-packages`
-/// directories at both of these locations.
 #[derive(Debug, Clone, Copy, Eq, PartialEq, strum_macros::EnumIter)]
 enum UnixLibDir {
     Lib,
@@ -496,11 +433,6 @@ impl PartialEq<UnixLibDir> for &str {
     }
 }
 
-/// The subdirectory name under a version-specific Python lib directory
-/// that contains installed packages.
-///
-/// For example, `site-packages` (the standard layout) or `dist-packages`
-/// (used by Debian/Ubuntu for system-managed packages).
 #[derive(Debug, Clone, Copy, Eq, PartialEq, strum_macros::EnumIter)]
 enum InstallationDir {
     SitePackages,
@@ -522,17 +454,11 @@ impl std::fmt::Display for InstallationDir {
     }
 }
 
-/// The Python runtime that produced the venv.
-///
-/// We only need to distinguish cases that change the on-disk layout.
-/// Everything else can be treated like CPython.
 #[derive(Debug, Copy, Clone, Eq, PartialEq, Default, get_size2::GetSize)]
 pub(crate) enum PythonImplementation {
     CPython,
     PyPy,
     GraalPy,
-    /// Fallback when the value is missing or unrecognised.
-    /// We treat it like CPython but keep the information for diagnostics.
     #[default]
     Unknown,
 }
@@ -648,8 +574,6 @@ impl PythonInterpreterLayout {
         })
     }
 
-    /// Return the relative path from `sys.prefix` to the directory containing the Python stdlib's
-    /// `.py` files if the interpreter layout is known.
     fn relative_stdlib_path(self) -> Option<String> {
         let version = self.version?;
 
@@ -705,34 +629,15 @@ impl PythonBuildVariant {
     }
 }
 
-/// Abstraction for a Python virtual environment.
-///
-/// Most of this information is derived from the virtual environment's `pyvenv.cfg` file.
-/// The format of this file is not defined anywhere, and exactly which keys are present
-/// depends on the tool that was used to create the virtual environment.
 #[derive(Debug, Clone, PartialEq, Eq, get_size2::GetSize)]
 pub struct VirtualEnvironment {
     root_path: SysPrefixPath,
     base_executable_home_path: Option<PythonHomePath>,
     include_system_site_packages: bool,
 
-    /// The version of the Python executable that was used to create this virtual environment.
-    ///
-    /// The Python version is encoded under different keys and in different formats
-    /// by different virtual-environment creation tools,
-    /// and the key is never read by the standard-library `site.py` module,
-    /// so it's possible that we might not be able to find this information
-    /// in an acceptable format under any of the keys we expect.
-    /// This field will be `None` if so.
     version: Option<PythonVersionWithSource>,
     implementation: PythonImplementation,
 
-    /// If this virtual environment was created using uv,
-    /// it may be an "ephemeral" virtual environment that dynamically adds the `site-packages`
-    /// directories of its parent environment to `sys.path` at runtime.
-    /// Newer versions of uv record the parent environment in the `pyvenv.cfg` file;
-    /// we'll want to add the `site-packages` directories of the parent environment
-    /// as search paths as well as the `site-packages` directories of this virtual environment.
     parent_environment: Option<Box<PythonEnvironment>>,
 }
 
@@ -848,9 +753,6 @@ impl VirtualEnvironment {
         Ok(metadata)
     }
 
-    /// Return a list of `site-packages` directories that are available from this virtual environment
-    ///
-    /// See the documentation for [`site_packages_directories_from_sys_prefix`] for more details.
     fn site_packages_directories(
         &self,
         system: &dyn System,
@@ -918,9 +820,6 @@ impl VirtualEnvironment {
         Ok(site_packages_directories)
     }
 
-    /// Return the real stdlib path (containing actual .py files, and not some variation of typeshed).
-    ///
-    /// See the documentation for [`real_stdlib_directory_from_sys_prefix`] for more details.
     fn real_stdlib_directory(&self, system: &dyn System) -> StdlibDiscoveryResult<SystemPathBuf> {
         let VirtualEnvironment {
             base_executable_home_path,
@@ -960,24 +859,13 @@ impl VirtualEnvironment {
     }
 }
 
-/// Different kinds of conda environment
 #[derive(Debug, PartialEq, Eq, Copy, Clone)]
 pub(crate) enum CondaEnvironmentKind {
-    /// The base Conda environment; treated like a system Python environment.
     Base,
-    /// Any other Conda environment; treated like a virtual environment.
     Child,
 }
 
 impl CondaEnvironmentKind {
-    /// Compute the kind of `CONDA_PREFIX` we have.
-    ///
-    /// The base environment is typically stored in a location matching the `_CONDA_ROOT` path.
-    ///
-    /// Additionally, when the base environment is active, `CONDA_DEFAULT_ENV` will be set to a
-    /// name, e.g., `base`, which does not match the `CONDA_PREFIX`, e.g., `/usr/local` instead of
-    /// `/usr/local/conda/envs/<name>`. Note that the name `CONDA_DEFAULT_ENV` is misleading, it's
-    /// the active environment name, not a constant base environment name.
     fn from_prefix_path(system: &dyn System, path: &SystemPath) -> Self {
         if system.is_file(&path.join("conda-meta/pixi")) {
             return Self::Child;
@@ -1033,11 +921,6 @@ fn environment_from_binary(system: &dyn System, binary: &str) -> Option<PythonEn
     Some(env)
 }
 
-/// A parser for `pyvenv.cfg` files: metadata files for virtual environments.
-///
-/// Note that a `pyvenv.cfg` file *looks* like a `.ini` file, but actually isn't valid `.ini` syntax!
-///
-/// See also: <https://snarky.ca/how-virtual-environments-work/>
 #[derive(Debug)]
 struct PyvenvCfgParser<'s> {
     source: &'s str,
@@ -1056,7 +939,6 @@ impl<'s> PyvenvCfgParser<'s> {
         }
     }
 
-    /// Parse the `pyvenv.cfg` file and return the parsed data.
     fn parse(mut self) -> Result<RawPyvenvCfg<'s>, PyvenvCfgParseErrorKind> {
         while !self.cursor.is_eof() {
             self.parse_line()?;
@@ -1065,8 +947,6 @@ impl<'s> PyvenvCfgParser<'s> {
         Ok(self.data)
     }
 
-    /// Parse a single line of the `pyvenv.cfg` file and advance the cursor
-    /// to the beginning of the next line.
     fn parse_line(&mut self) -> Result<(), PyvenvCfgParseErrorKind> {
         let PyvenvCfgParser {
             source,
@@ -1129,9 +1009,6 @@ impl<'s> PyvenvCfgParser<'s> {
     }
 }
 
-/// A `key:value` mapping derived from parsing a `pyvenv.cfg` file.
-///
-/// This data contained within is still mostly raw and unvalidated.
 #[derive(Debug, Default)]
 struct RawPyvenvCfg<'s> {
     include_system_site_packages: bool,
@@ -1142,19 +1019,12 @@ struct RawPyvenvCfg<'s> {
     parent_environment: Option<&'s str>,
 }
 
-/// A Python environment that is _not_ a virtual environment.
-///
-/// This environment may or may not be one that is managed by the operating system itself, e.g.,
-/// this captures both Homebrew-installed Python versions and the bundled macOS Python installation.
 #[derive(Debug, Clone, PartialEq, Eq, get_size2::GetSize)]
 pub struct SystemEnvironment {
     path: PythonEnvironmentPath,
 }
 
 impl SystemEnvironment {
-    /// Return a list of `site-packages` directories that are available from this environment.
-    ///
-    /// See the documentation for [`site_packages_directories_from_sys_prefix`] for more details.
     fn site_packages_directories(
         &self,
         system: &dyn System,
@@ -1172,9 +1042,6 @@ impl SystemEnvironment {
         Ok(site_packages_directories)
     }
 
-    /// Return a list of `site-packages` directories that are available from this environment.
-    ///
-    /// See the documentation for [`site_packages_directories_from_sys_prefix`] for more details.
     fn real_stdlib_directory(&self, system: &dyn System) -> StdlibDiscoveryResult<SystemPathBuf> {
         let stdlib_directory = real_stdlib_directory_from_sys_prefix(
             self.path.sys_prefix(),
@@ -1189,10 +1056,8 @@ impl SystemEnvironment {
     }
 }
 
-/// Enumeration of ways in which `site-packages` discovery can fail.
 #[derive(Debug)]
 pub enum SitePackagesDiscoveryError {
-    /// `site-packages` discovery failed because the provided path couldn't be canonicalized.
     CanonicalizationError(
         SystemPathBuf,
         SysPrefixPathOrigin,
@@ -1200,8 +1065,6 @@ pub enum SitePackagesDiscoveryError {
         Box<dyn System>,
     ),
 
-    /// `site-packages` discovery failed because the provided path doesn't appear to point to
-    /// a Python executable or a `sys.prefix` directory.
     PathNotExecutableOrDirectory(
         SystemPathBuf,
         SysPrefixPathOrigin,
@@ -1209,39 +1072,19 @@ pub enum SitePackagesDiscoveryError {
         Box<dyn System>,
     ),
 
-    /// `site-packages` discovery failed because the [`SysPrefixPathOrigin`] indicated that
-    /// the provided path should point to the `sys.prefix` of a virtual environment,
-    /// but there was no file at `<sys.prefix>/pyvenv.cfg`.
     NoPyvenvCfgFile(SysPrefixPath, io::Error, Box<dyn System>),
 
-    /// `site-packages` discovery failed because the `pyvenv.cfg` file could not be parsed.
     PyvenvCfgParseError(SystemPathBuf, PyvenvCfgParseErrorKind),
 
-    /// `site-packages` discovery failed because we're on a Unix system,
-    /// we weren't able to figure out from the `pyvenv.cfg` file exactly where `site-packages`
-    /// would be relative to the `sys.prefix` path, and we tried to fallback to iterating
-    /// through the `<sys.prefix>/lib` directory looking for a `site-packages` directory,
-    /// but we came across some I/O error while trying to do so.
     CouldNotReadLibDirectory(SysPrefixPath, Box<dyn System>),
 
-    /// We looked everywhere we could think of for the `site-packages` directory,
-    /// but none could be found despite our best endeavours.
     NoSitePackagesDirFound(SysPrefixPath, Box<dyn System>),
 }
 
-/// Enumeration of ways in which stdlib discovery can fail.
 #[derive(Debug)]
 pub enum StdlibDiscoveryError {
-    /// We looked everywhere we could think of for the standard library's directory,
-    /// but none could be found despite our best endeavours.
     NoStdlibFound(SysPrefixPath, Box<dyn System>),
-    /// Stdlib discovery failed because we're on a Unix system,
-    /// we weren't able to figure out from the `pyvenv.cfg` file exactly where the stdlib
-    /// would be relative to the `sys.prefix` path, and we tried to fallback to iterating
-    /// through the `<sys.prefix>/lib` directory looking for a stdlib directory,
-    /// but we came across some I/O error while trying to do so.
     CouldNotReadLibDirectory(SysPrefixPath, io::Error, Box<dyn System>),
-    /// We failed to resolve the value of `sys.prefix`.
     NoSysPrefixFound(SystemPathBuf),
 }
 
@@ -1440,7 +1283,6 @@ fn display_error(
     writeln!(f, "{}", renderer.render(&[message]))
 }
 
-/// The various ways in which parsing a `pyvenv.cfg` file could fail
 #[derive(Debug)]
 pub enum PyvenvCfgParseErrorKind {
     MalformedKeyValuePair { line_number: NonZeroUsize },
@@ -1468,12 +1310,6 @@ impl fmt::Display for PyvenvCfgParseErrorKind {
     }
 }
 
-/// Probe exact package directories under `prefix_dir` for a known Python version.
-///
-/// Discovers directories in the form `{prefix_dir}/{python,pypy}X.Y[t]/{suffix}`, where `suffix`
-/// will typically be `site-packages` (but sometimes `dist-packages` on Debian).
-///
-/// If implementation is `Unknown`, probe CPython-style paths first, then PyPy-style paths.
 fn probe_package_dirs(
     prefix_dir: &SystemPath,
     suffix: InstallationDir,
@@ -1546,10 +1382,6 @@ fn probe_package_dirs(
     }
 }
 
-/// Discover package directories under `prefix_dir` when the Python version is unknown.
-///
-/// Scans `prefix_dir` for subdirectories matching `{python,pypy}3.X` and checks each
-/// for the given `suffixes` (typically `site-packages` and `dist-packages`).
 fn discover_package_dirs(
     prefix_dir: &SystemPath,
     suffixes: &(impl IntoIterator<Item = InstallationDir> + Clone),
@@ -1599,11 +1431,6 @@ fn discover_package_dirs(
     }
 }
 
-/// Attempt to retrieve the `site-packages` directories
-/// associated with a given Python installation.
-///
-/// The location of the `site-packages` directories can vary according to the
-/// interpreter layout represented by this installation.
 fn site_packages_directories_from_sys_prefix(
     sys_prefix_path: &SysPrefixPath,
     layout: PythonInterpreterLayout,
@@ -1715,11 +1542,6 @@ fn site_packages_directories_from_sys_prefix(
     }
 }
 
-/// Attempt to retrieve the real stdlib directory
-/// associated with a given Python installation.
-///
-/// The location of the stdlib directory can vary according to the interpreter
-/// layout represented by this installation.
 fn real_stdlib_directory_from_sys_prefix(
     sys_prefix_path: &SysPrefixPath,
     layout: PythonInterpreterLayout,
@@ -1787,19 +1609,6 @@ fn real_stdlib_directory_from_sys_prefix(
     ))
 }
 
-/// A path that represents the value of [`sys.prefix`] at runtime in Python
-/// for a given Python executable.
-///
-/// For the case of a virtual environment, where a
-/// Python binary is at `/.venv/bin/python`, `sys.prefix` is the path to
-/// the virtual environment the Python binary lies inside, i.e. `/.venv`,
-/// and `site-packages` will be at `.venv/lib/python3.X/site-packages`.
-/// System Python installations generally work the same way: if a system
-/// Python installation lies at `/opt/homebrew/bin/python`, `sys.prefix`
-/// will be `/opt/homebrew`, and `site-packages` will be at
-/// `/opt/homebrew/lib/python3.X/site-packages`.
-///
-/// [`sys.prefix`]: https://docs.python.org/3/library/sys.html#sys.prefix
 #[derive(Debug, PartialEq, Eq, Clone, get_size2::GetSize)]
 pub struct SysPrefixPath {
     inner: SystemPathBuf,
@@ -1819,7 +1628,6 @@ fn sys_prefix_from_executable_path(path: &SystemPath) -> Option<&SystemPath> {
     }
 }
 
-/// A selected Python environment path resolved to its `sys.prefix`.
 #[derive(Debug, Clone, PartialEq, Eq, get_size2::GetSize)]
 enum PythonEnvironmentPath {
     Prefix(SysPrefixPath),
@@ -1967,8 +1775,6 @@ impl SysPrefixPath {
             })
         }
     }
-    /// Like `from_executable_home_path` but attempts to resolve through symlink facades
-    /// to find a sys prefix that will actually contain the stdlib.
     fn from_executable_home_path_real(system: &dyn System, path: &PythonHomePath) -> Option<Self> {
         let mut home_path = path.0.clone();
 
@@ -2028,39 +1834,22 @@ impl Deref for SysPrefixPath {
     }
 }
 
-/// Enumeration of sources a `sys.prefix` path can come from.
 #[derive(Debug, PartialEq, Eq, Clone, get_size2::GetSize)]
 pub enum SysPrefixPathOrigin {
-    /// The `sys.prefix` path came from a configuration file setting: `pyproject.toml` or `ty.toml`
     ConfigFileSetting(Arc<SystemPathBuf>, Option<TextRange>),
-    /// The `sys.prefix` path came from a standalone script's inline metadata.
     ScriptMetadataSetting,
-    /// The `sys.prefix` path came from a `--python` CLI flag
     PythonCliFlag,
-    /// The selected interpreter in the user's editor.
     Editor,
-    /// The `sys.prefix` path was provided by uv metadata.
     UvMetadata,
-    /// The `sys.prefix` path came from the `VIRTUAL_ENV` environment variable
     VirtualEnvVar,
-    /// The `sys.prefix` path came from the `CONDA_PREFIX` environment variable
     CondaPrefixVar,
-    /// The `sys.prefix` path was derived from a value in a `pyvenv.cfg` file:
-    /// either the value associated with the `home` key
-    /// or the value associated with the `extends-environment` key
     DerivedFromPyvenvCfg,
-    /// A `.venv` directory was found in the current working directory,
-    /// and the `sys.prefix` path is the path to that virtual environment.
     LocalVenv,
-    /// The `sys.prefix` path came from the environment ty is installed in.
     SelfEnvironment,
-    /// The Python binary discovered in $PATH
     PythonBinary,
 }
 
 impl SysPrefixPathOrigin {
-    /// Whether the given `sys.prefix` path must be a virtual environment (rather than a system
-    /// Python environment).
     const fn must_be_virtual_env(&self) -> bool {
         match self {
             Self::LocalVenv | Self::VirtualEnvVar => true,
@@ -2076,10 +1865,6 @@ impl SysPrefixPathOrigin {
         }
     }
 
-    /// Whether paths with this origin always point directly to the `sys.prefix` directory.
-    ///
-    /// Some variants can point either directly to `sys.prefix` or to a Python executable inside
-    /// the `sys.prefix` directory, e.g. the `--python` CLI flag.
     const fn must_point_directly_to_sys_prefix(&self) -> bool {
         match self {
             Self::PythonCliFlag
@@ -2096,8 +1881,6 @@ impl SysPrefixPathOrigin {
         }
     }
 
-    /// Whether paths with this origin should allow combination with paths with a
-    /// [`SysPrefixPathOrigin::SelfEnvironment`] origin.
     pub const fn allows_concatenation_with_self_environment(&self) -> bool {
         match self {
             Self::SelfEnvironment
@@ -2135,32 +1918,6 @@ impl std::fmt::Display for SysPrefixPathOrigin {
     }
 }
 
-/// The value given by the `home` key in `pyvenv.cfg` files.
-///
-/// This is equivalent to `{sys_prefix_path}/bin`, and points
-/// to a directory in which a Python executable can be found.
-/// Confusingly, it is *not* the same as the [`PYTHONHOME`]
-/// environment variable that Python provides! However, it's
-/// consistent among all mainstream creators of Python virtual
-/// environments (the stdlib Python `venv` module, the third-party
-/// `virtualenv` library, and `uv`), was specified by
-/// [the original PEP adding the `venv` module],
-/// and it's one of the few fields that's read by the Python
-/// standard library's `site.py` module.
-///
-/// Although it doesn't appear to be specified anywhere,
-/// all existing virtual environment tools always use an absolute path
-/// for the `home` value, and the Python standard library also assumes
-/// that the `home` value will be an absolute path.
-///
-/// Other values, such as the path to the Python executable or the
-/// base-executable `sys.prefix` value, are either only provided in
-/// `pyvenv.cfg` files by some virtual-environment creators,
-/// or are included under different keys depending on which
-/// virtual-environment creation tool you've used.
-///
-/// [`PYTHONHOME`]: https://docs.python.org/3/using/cmdline.html#envvar-PYTHONHOME
-/// [the original PEP adding the `venv` module]: https://peps.python.org/pep-0405/
 #[derive(Debug, PartialEq, Eq, Clone, get_size2::GetSize)]
 struct PythonHomePath(SystemPathBuf);
 
@@ -2220,9 +1977,6 @@ mod tests {
         }
     }
 
-    /// Discovery selects the project's `.venv` when an unnamed Conda prefix contains only
-    /// `python3.13-config`. Adding `python3.13` makes the prefix take precedence.
-    /// A Conda environment created with `conda create -p` uses its full path as its name.
     #[test]
     fn unnamed_conda_environment_with_and_without_python() -> Result<(), Box<dyn std::error::Error>>
     {
@@ -2240,8 +1994,6 @@ mod tests {
         assert_conda_precedence(&system, prefix, python)
     }
 
-    /// Even when `_CONDA_ROOT` matches the prefix, a Pixi environment takes precedence over
-    /// the project's `.venv` only when it contains Python.
     #[test]
     fn pixi_environment_with_and_without_python() -> Result<(), Box<dyn std::error::Error>> {
         let system = TestSystem::default();
@@ -2259,7 +2011,6 @@ mod tests {
         assert_conda_precedence(&system, prefix, python)
     }
 
-    /// Checks that discovery selects the project's `.venv` until the prefix contains an interpreter.
     #[track_caller]
     fn assert_conda_precedence(
         system: &TestSystem,
@@ -2283,7 +2034,6 @@ mod tests {
         Ok(())
     }
 
-    /// Discovery finds no environment when neither the active base Conda prefix nor PATH supplies Python.
     #[test]
     fn base_conda_without_python() {
         let system = TestSystem::default();
@@ -2331,7 +2081,6 @@ mod tests {
     }
 
     impl PythonEnvironmentTestCase {
-        /// Builds a mock environment, and returns the path to the environment root.
         fn build(&self) -> SystemPathBuf {
             let PythonEnvironmentTestCase {
                 system,
@@ -3131,7 +2880,6 @@ mod tests {
         );
     }
 
-    /// Test that dist-packages directories (Debian/Ubuntu) are discovered alongside site-packages
     #[test]
     #[cfg(not(target_os = "windows"))]
     fn finds_dist_packages_in_system_environment() {
@@ -3174,7 +2922,6 @@ mod tests {
         );
     }
 
-    /// Test that Debian's version-agnostic dist-packages directory is discovered
     #[test]
     #[cfg(not(target_os = "windows"))]
     fn finds_debian_python3_dist_packages() {
@@ -3216,8 +2963,6 @@ mod tests {
         );
     }
 
-    /// Test that the `PyPy` layout is probed directly when both the implementation and version are
-    /// known, without falling back to the sibling CPython layout.
     #[test]
     #[cfg(not(target_os = "windows"))]
     fn finds_pypy_site_packages_when_version_known() {
@@ -3264,7 +3009,6 @@ mod tests {
         );
     }
 
-    /// Test that /usr/local/lib/pythonX.Y/dist-packages is discovered when sys.prefix=/usr
     #[test]
     #[cfg(not(target_os = "windows"))]
     fn finds_usr_local_dist_packages_in_system_environment() {
@@ -3307,9 +3051,6 @@ mod tests {
         );
     }
 
-    /// Test that /usr/local/lib/pythonX.Y/dist-packages appears before
-    /// /usr/lib/pythonX.Y/dist-packages, matching the runtime sys.path precedence
-    /// where pip-installed packages take priority over apt-installed packages.
     #[test]
     #[cfg(not(target_os = "windows"))]
     fn usr_local_dist_packages_precedes_sys_prefix_dist_packages() {
@@ -3356,7 +3097,6 @@ mod tests {
         );
     }
 
-    /// Test that /usr/local/lib paths are NOT added when sys.prefix != "/usr"
     #[test]
     #[cfg(not(target_os = "windows"))]
     fn does_not_add_usr_local_when_sys_prefix_is_not_usr() {
@@ -3395,8 +3135,6 @@ mod tests {
         );
     }
 
-    /// Test that dist-packages are found during fallback enumeration (when version is unknown
-    /// and Debian's python3/dist-packages does not exist)
     #[test]
     #[cfg(not(target_os = "windows"))]
     fn finds_dist_packages_in_fallback_enumeration() {
@@ -3434,7 +3172,6 @@ mod tests {
         );
     }
 
-    /// Test that Debian's python3/dist-packages is found during fallback enumeration
     #[test]
     #[cfg(not(target_os = "windows"))]
     fn finds_debian_dist_packages_in_fallback_enumeration() {
@@ -3470,7 +3207,6 @@ mod tests {
         );
     }
 
-    /// Test that /usr/local/lib/pythonX.Y/dist-packages is found during fallback enumeration
     #[test]
     #[cfg(not(target_os = "windows"))]
     fn finds_usr_local_dist_packages_in_fallback_enumeration() {
@@ -3504,8 +3240,6 @@ mod tests {
         );
     }
 
-    /// Test that when the implementation is known to be CPython, fallback enumeration does not
-    /// discover `PyPy` package directories even if they exist alongside the CPython layout.
     #[test]
     #[cfg(not(target_os = "windows"))]
     fn fallback_enumeration_for_cpython_excludes_pypy_directories() {
@@ -3546,8 +3280,6 @@ mod tests {
         );
     }
 
-    /// Test that when the implementation is known to be `PyPy`, fallback enumeration does not
-    /// discover CPython package directories even if they exist alongside the `PyPy` layout.
     #[test]
     #[cfg(not(target_os = "windows"))]
     fn fallback_enumeration_for_pypy_excludes_cpython_directories() {
@@ -3588,8 +3320,6 @@ mod tests {
         );
     }
 
-    /// Test that /usr/local/lib is NOT enumerated when version+implementation are both known,
-    /// preventing packages from a different Python version from being included.
     #[test]
     #[cfg(not(target_os = "windows"))]
     fn does_not_enumerate_usr_local_for_wrong_version_when_version_known() {
@@ -3634,8 +3364,6 @@ mod tests {
         );
     }
 
-    /// Test that when version is known but implementation is Unknown, probing /usr/local/lib
-    /// still excludes wrong-version directories.
     #[test]
     #[cfg(not(target_os = "windows"))]
     fn does_not_include_wrong_version_when_implementation_unknown() {
@@ -3680,8 +3408,6 @@ mod tests {
         );
     }
 
-    /// Test that when the version is known but the implementation is Unknown, CPython-style
-    /// paths are preferred over PyPy-style paths if both layouts exist.
     #[test]
     #[cfg(not(target_os = "windows"))]
     fn unknown_known_version_prefers_cpython_layout() {
@@ -3722,9 +3448,6 @@ mod tests {
         );
     }
 
-    /// Test that when the version is known but the implementation is Unknown, we can still
-    /// discover a matching-version `PyPy` site-packages directory without widening to a
-    /// wrong-version CPython directory.
     #[test]
     #[cfg(not(target_os = "windows"))]
     fn includes_matching_version_pypy_without_wrong_version_cpython_when_unknown() {
@@ -3769,8 +3492,6 @@ mod tests {
         );
     }
 
-    /// Test that when the version is known, finding the matching site-packages directory does not
-    /// cause exact-path probing for dist-packages to widen to a wrong-version directory.
     #[test]
     #[cfg(not(target_os = "windows"))]
     fn does_not_include_wrong_version_dist_packages_when_exact_dist_missing() {
@@ -3817,7 +3538,6 @@ mod tests {
         );
     }
 
-    /// Regression test for <https://github.com/astral-sh/ty/issues/3424>.
     #[cfg(not(windows))]
     #[test]
     fn uses_selected_system_interpreter_layout() {
@@ -3876,8 +3596,6 @@ mod tests {
         }
     }
 
-    /// ty discovers a Conda prefix containing only `bin/graalpy`. Selecting that executable
-    /// explicitly also locates its `lib/pythonX.Y/site-packages`.
     #[cfg(not(windows))]
     #[test]
     fn recognizes_unversioned_graalpy_executable() {

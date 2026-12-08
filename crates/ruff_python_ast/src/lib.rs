@@ -36,14 +36,10 @@ pub mod types;
 pub mod visitor;
 pub mod whitespace;
 
-/// The type of a source file.
 #[derive(Clone, Copy, Debug, PartialEq, is_macro::Is)]
 pub enum SourceType {
-    /// The file contains Python source code.
     Python(PySourceType),
-    /// The file contains TOML.
     Toml(TomlSourceType),
-    /// The file contains Markdown.
     Markdown,
 }
 
@@ -84,41 +80,27 @@ impl<P: AsRef<Path>> From<P> for SourceType {
 
 #[derive(Clone, Copy, Debug, PartialEq, is_macro::Is)]
 pub enum TomlSourceType {
-    /// The source is a `pyproject.toml`.
     Pyproject,
-    /// The source is a `ruff.toml` or `.ruff.toml`.
     Ruff,
-    /// The source is a `Pipfile`.
     Pipfile,
-    /// The source is a `poetry.lock`.
     Poetry,
-    /// The source is an unrecognized TOML file.
     Unrecognized,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum PySourceType {
-    /// The source is a Python file (`.py`, `.pyw`).
-    /// Note: `.pyw` files contain Python code, but do not represent importable namespaces.
-    /// Consider adding a separate source type later if combining the two causes issues.
     #[default]
     Python,
-    /// The source is a Python stub file (`.pyi`).
     Stub,
-    /// The source is a Jupyter notebook (`.ipynb`).
     Ipynb,
 }
 
 impl PySourceType {
-    /// Infers the source type from the file extension.
-    ///
-    /// Falls back to `Python` if the extension is not recognized.
     pub fn from_extension(extension: &str) -> Self {
         Self::try_from_extension(extension).unwrap_or_default()
     }
 
-    /// Infers the source type from the file extension.
     pub fn try_from_extension(extension: &str) -> Option<Self> {
         let ty = match extension {
             "py" => Self::Python,

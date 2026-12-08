@@ -13,34 +13,34 @@ use crate::codes::Category;
 use crate::fix::edits::pad_start;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for invalid escape sequences.
-///
-/// ## Why is this bad?
-/// Invalid escape sequences are deprecated in Python 3.6.
-///
-/// ## Example
-/// ```python
-/// regex = "\.png$"
-/// ```
-///
-/// Use instead:
-/// ```python
-/// regex = r"\.png$"
-/// ```
-///
-/// Or, if the string already contains a valid escape sequence:
-/// ```python
-/// value = "new line\nand invalid escape \_ here"
-/// ```
-///
-/// Use instead:
-/// ```python
-/// value = "new line\nand invalid escape \\_ here"
-/// ```
-///
-/// ## References
-/// - [Python documentation: String and Bytes literals](https://docs.python.org/3/reference/lexical_analysis.html#string-and-bytes-literals)
+#[doc = r#"## What it does
+Checks for invalid escape sequences.
+
+## Why is this bad?
+Invalid escape sequences are deprecated in Python 3.6.
+
+## Example
+```python
+regex = "\.png$"
+```
+
+Use instead:
+```python
+regex = r"\.png$"
+```
+
+Or, if the string already contains a valid escape sequence:
+```python
+value = "new line\nand invalid escape \_ here"
+```
+
+Use instead:
+```python
+value = "new line\nand invalid escape \\_ here"
+```
+
+## References
+- [Python documentation: String and Bytes literals](https://docs.python.org/3/reference/lexical_analysis.html#string-and-bytes-literals)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.85", category = Category::Correctness)]
 pub(crate) struct InvalidEscapeSequence {
@@ -63,7 +63,6 @@ impl AlwaysFixableViolation for InvalidEscapeSequence {
     }
 }
 
-/// W605
 pub(crate) fn invalid_escape_sequence(checker: &Checker, string_like: StringLike) {
     let locator = checker.locator();
 
@@ -110,8 +109,6 @@ impl EscapeCharsState {
     }
 }
 
-/// Traverses string, collects invalid escape characters, and flags if a valid
-/// escape character is found.
 fn analyze_escape_chars(
     locator: &Locator,
     source_range: TextRange,
@@ -218,11 +215,6 @@ fn analyze_escape_chars_in_interpolated_string(
     escape_chars_state
 }
 
-/// Pushes a diagnostic and fix depending on escape characters seen so far.
-///
-/// If we have not seen any valid escape characters, we convert to
-/// a raw string. If we have seen valid escape characters,
-/// we manually add backslashes to each invalid escape character found.
 fn check(
     checker: &Checker,
     locator: &Locator,

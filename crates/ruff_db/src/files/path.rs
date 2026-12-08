@@ -4,25 +4,14 @@ use crate::system::{SystemPath, SystemPathBuf, SystemVirtualPath, SystemVirtualP
 use crate::vendored::{VendoredPath, VendoredPathBuf};
 use std::fmt::{Display, Formatter};
 
-/// Path to a file.
-///
-/// The path abstracts that files in Ruff can come from different sources:
-///
-/// * a file stored on the [host system](crate::system::System).
-/// * a virtual file stored on the [host system](crate::system::System).
-/// * a vendored file stored in the [vendored file system](crate::vendored::VendoredFileSystem).
 #[derive(Clone, Debug, Eq, PartialEq, Hash, get_size2::GetSize)]
 pub enum FilePath {
-    /// Path to a file on the [host system](crate::system::System).
     System(Box<SystemPath>),
-    /// Path to a virtual file on the [host system](crate::system::System).
     SystemVirtual(Box<SystemVirtualPath>),
-    /// Path to a file vendored as part of Ruff. Stored in the [vendored file system](crate::vendored::VendoredFileSystem).
     Vendored(Box<VendoredPath>),
 }
 
 impl FilePath {
-    /// Create a new path to a file on the file system.
     #[must_use]
     pub fn system(path: impl AsRef<SystemPath>) -> Self {
         FilePath::from(path.as_ref())
@@ -37,22 +26,18 @@ impl FilePath {
         }
     }
 
-    /// Returns `true` if the path is a file system path that points to a path on disk.
     #[must_use]
     #[inline]
     pub const fn is_system_path(&self) -> bool {
         matches!(self, FilePath::System(_))
     }
 
-    /// Returns `true` if the path is a file system path that is virtual i.e., it doesn't exists on
-    /// disk.
     #[must_use]
     #[inline]
     pub const fn is_system_virtual_path(&self) -> bool {
         matches!(self, FilePath::SystemVirtual(_))
     }
 
-    /// Returns `true` if the path is a vendored path.
     #[must_use]
     #[inline]
     pub const fn is_vendored_path(&self) -> bool {
@@ -68,7 +53,6 @@ impl FilePath {
         }
     }
 
-    /// Yields the underlying [`str`] slice.
     pub fn as_str(&self) -> &str {
         match self {
             FilePath::System(path) => path.as_str(),
@@ -77,12 +61,6 @@ impl FilePath {
         }
     }
 
-    /// Interns a virtual file system path and returns a salsa [`File`] ingredient.
-    ///
-    /// Returns `Some` if a file for `path` exists and is accessible by the user. Returns `None` otherwise.
-    ///
-    /// See [`system_path_to_file`] or [`vendored_path_to_file`] if you always have either a file
-    /// system or vendored path.
     #[inline]
     pub fn to_file(&self, db: &dyn Db) -> Option<File> {
         match self {

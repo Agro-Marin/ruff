@@ -11,48 +11,48 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for uses of `sorted()` to retrieve the minimum or maximum value in
-/// a sequence.
-///
-/// ## Why is this bad?
-/// Using `sorted()` to compute the minimum or maximum value in a sequence is
-/// inefficient and less readable than using `min()` or `max()` directly.
-///
-/// ## Example
-/// ```python
-/// nums = [3, 1, 4, 1, 5]
-/// lowest = sorted(nums)[0]
-/// highest = sorted(nums)[-1]
-/// highest = sorted(nums, reverse=True)[0]
-/// ```
-///
-/// Use instead:
-/// ```python
-/// nums = [3, 1, 4, 1, 5]
-/// lowest = min(nums)
-/// highest = max(nums)
-/// ```
-///
-/// ## Fix safety
-/// In some cases, migrating to `min` or `max` can lead to a change in behavior,
-/// notably when breaking ties.
-///
-/// As an example, `sorted(data, key=itemgetter(0), reverse=True)[0]` will return
-/// the _last_ "minimum" element in the list, if there are multiple elements with
-/// the same key. However, `min(data, key=itemgetter(0))` will return the _first_
-/// "minimum" element in the list in the same scenario.
-///
-/// The fix also changes which exception is raised for an empty sequence:
-/// `sorted([])[0]` raises `IndexError`, but `min([])` and `max([])` raise
-/// `ValueError`. Code that catches one specific exception type will need to
-/// be updated after the fix is applied.
-///
-/// As such, this rule's fix is marked as unsafe.
-///
-/// ## References
-/// - [Python documentation: `min`](https://docs.python.org/3/library/functions.html#min)
-/// - [Python documentation: `max`](https://docs.python.org/3/library/functions.html#max)
+#[doc = r#"## What it does
+Checks for uses of `sorted()` to retrieve the minimum or maximum value in
+a sequence.
+
+## Why is this bad?
+Using `sorted()` to compute the minimum or maximum value in a sequence is
+inefficient and less readable than using `min()` or `max()` directly.
+
+## Example
+```python
+nums = [3, 1, 4, 1, 5]
+lowest = sorted(nums)[0]
+highest = sorted(nums)[-1]
+highest = sorted(nums, reverse=True)[0]
+```
+
+Use instead:
+```python
+nums = [3, 1, 4, 1, 5]
+lowest = min(nums)
+highest = max(nums)
+```
+
+## Fix safety
+In some cases, migrating to `min` or `max` can lead to a change in behavior,
+notably when breaking ties.
+
+As an example, `sorted(data, key=itemgetter(0), reverse=True)[0]` will return
+the _last_ "minimum" element in the list, if there are multiple elements with
+the same key. However, `min(data, key=itemgetter(0))` will return the _first_
+"minimum" element in the list in the same scenario.
+
+The fix also changes which exception is raised for an empty sequence:
+`sorted([])[0]` raises `IndexError`, but `min([])` and `max([])` raise
+`ValueError`. Code that catches one specific exception type will need to
+be updated after the fix is applied.
+
+As such, this rule's fix is marked as unsafe.
+
+## References
+- [Python documentation: `min`](https://docs.python.org/3/library/functions.html#min)
+- [Python documentation: `max`](https://docs.python.org/3/library/functions.html#max)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.0", category = Category::Complexity)]
 pub(crate) struct SortedMinMax {
@@ -85,7 +85,6 @@ impl Violation for SortedMinMax {
     }
 }
 
-/// FURB192
 pub(crate) fn sorted_min_max(checker: &Checker, subscript: &ast::ExprSubscript) {
     if subscript.ctx.is_store() || subscript.ctx.is_del() {
         return;
@@ -193,9 +192,7 @@ pub(crate) fn sorted_min_max(checker: &Checker, subscript: &ast::ExprSubscript) 
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 enum MinMax {
-    /// E.g., `min(nums)`
     Min,
-    /// E.g., `max(nums)`
     Max,
 }
 
@@ -219,8 +216,6 @@ impl std::fmt::Display for MinMax {
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 enum Index {
-    /// E.g., `sorted(nums)[0]`
     First,
-    /// E.g., `sorted(nums)[-1]`
     Last,
 }

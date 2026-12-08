@@ -172,9 +172,6 @@ impl Server {
         Ok(())
     }
 
-    /// Waits for the next message from the client or action.
-    ///
-    /// Returns `Ok(None)` if the client connection is closed.
     fn next_event(&mut self) -> Result<Option<Event>, crossbeam::channel::RecvError> {
         if let Ok(event) = self.main_loop_receiver.try_recv() {
             return Ok(Some(event));
@@ -206,18 +203,6 @@ impl Server {
     }
 }
 
-/// Dispatches a new request or retries one interrupted by Salsa.
-///
-/// Synchronous requests such as `shutdown` run directly on the main loop. Background
-/// requests such as hover need a slot in the worker queue. If the queue is full, the
-/// main loop replies to a new background request with `RequestFailed`. Waiting for a
-/// slot would prevent the main loop from forwarding completed responses and could
-/// cause the editor to time out waiting for `shutdown` during a restart.
-///
-/// An edit can also interrupt a completion that's already running. Normally we retry it.
-/// If shutdown has started, we return `ContentModified` so we don't restart work that
-/// shutdown just cancelled. We also return `ContentModified` if the queue is full.
-/// Posting another retry could keep the main loop busy until a worker frees a slot.
 fn dispatch_request(
     scheduler: &mut Scheduler,
     request: Request,
@@ -269,28 +254,21 @@ enum RequestAttempt {
     Retry,
 }
 
-/// An action that should be performed on the main loop.
 #[derive(Debug)]
 pub(crate) enum Action {
-    /// Send a response to the client
     SendResponse(lsp_server::Response),
 
-    /// Retry a request that previously failed due to a salsa cancellation.
     RetryRequest(lsp_server::Request),
 
-    /// Send a request from the server to the client.
     SendRequest(SendRequest),
 
     SuspendWorkspaceDiagnostics(Box<SuspendedWorkspaceDiagnosticRequest>),
 
-    /// Initialize the workspace after the server received
-    /// the options from the client.
     InitializeWorkspaces(Vec<(Uri, ClientOptions)>),
 }
 
 #[derive(Debug)]
 pub(crate) enum Event {
-    /// An incoming message from the LSP client.
     Message(lsp_server::Message),
 
     Action(Action),
@@ -315,11 +293,9 @@ impl std::fmt::Debug for SendRequest {
     }
 }
 
-/// Uv-environment wakeups for the currently active project databases.
 struct UvSyncWakeups(Vec<(SystemPathBuf, crossbeam::channel::Receiver<()>)>);
 
 impl UvSyncWakeups {
-    /// Waits for a main-loop action, project wakeup, or client message, in that order.
     fn select(
         &self,
         connection: &crossbeam::channel::Receiver<Message>,

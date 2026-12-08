@@ -116,7 +116,6 @@ impl fmt::Display for TypingModule {
     }
 }
 
-/// Generate a [`Fix`] for two or more type expressions, e.g. `typing.Union[int, float, complex]`.
 fn generate_union_fix(
     generator: Generator,
     importer: &TypingImporter,

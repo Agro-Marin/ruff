@@ -19,11 +19,6 @@ use crate::{
 pub(crate) struct GlobalClientSettings {
     pub(super) options: ClientOptions,
 
-    /// Lazily initialized client settings to avoid showing error warnings
-    /// when a field of the global settings has any errors but the field is overridden
-    /// in the workspace settings. This can avoid showing unnecessary errors
-    /// when the workspace settings e.g. select some rules that aren't available in a specific workspace
-    /// and said workspace overrides the selected rules.
     pub(super) settings: std::cell::OnceCell<Arc<ClientSettings>>,
 
     pub(super) client: Client,
@@ -51,20 +46,15 @@ impl GlobalClientSettings {
         })
     }
 
-    /// Lazily resolves the client options to the settings.
     pub(super) fn to_settings(&self) -> &ClientSettings {
         self.settings_impl()
     }
 
-    /// Lazily resolves the client options to the settings.
     pub(super) fn to_settings_arc(&self) -> Arc<ClientSettings> {
         self.settings_impl().clone()
     }
 }
 
-/// Resolved client settings for a specific document. These settings are meant to be
-/// used directly by the server, and are *not* a 1:1 representation with how the client
-/// sends them.
 #[derive(Clone, Debug)]
 #[cfg_attr(test, derive(PartialEq, Eq))]
 #[expect(clippy::struct_excessive_bools)]
@@ -78,9 +68,6 @@ pub(crate) struct ClientSettings {
     pub(super) editor_settings: EditorSettings,
 }
 
-/// Contains the resolved values of 'editor settings' - Ruff configuration for the linter/formatter that was passed in via
-/// LSP client settings. These fields are optional because we don't want to override file-based linter/formatting settings
-/// if these were un-set.
 #[derive(Clone, Debug)]
 #[cfg_attr(test, derive(Default, PartialEq, Eq))]
 pub(crate) struct EditorSettings {
@@ -96,7 +83,6 @@ pub(crate) struct EditorSettings {
     pub(super) configuration_preference: ConfigurationPreference,
 }
 
-/// The resolved configuration from the client settings.
 #[derive(Clone, Debug)]
 #[cfg_attr(test, derive(PartialEq, Eq))]
 pub(crate) enum ResolvedConfiguration {
@@ -125,8 +111,6 @@ impl TryFrom<ClientConfiguration> for ResolvedConfiguration {
     }
 }
 
-/// An error that can occur when trying to resolve the `configuration` value from the client
-/// settings.
 #[derive(Debug, Error)]
 pub(crate) enum ResolvedConfigurationError {
     #[error(transparent)]

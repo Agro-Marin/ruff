@@ -11,29 +11,29 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for `Decimal` calls passing a float literal.
-///
-/// ## Why is this bad?
-/// Float literals have limited precision that can lead to unexpected results.
-/// The `Decimal` class is designed to handle numbers with fixed-point precision,
-/// so a string literal should be used instead.
-///
-/// ## Example
-///
-/// ```python
-/// num = Decimal(1.2345)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// num = Decimal("1.2345")
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe because it changes the underlying value
-/// of the `Decimal` instance that is constructed. This can lead to unexpected
-/// behavior if your program relies on the previous value (whether deliberately or not).
+#[doc = r#"## What it does
+Checks for `Decimal` calls passing a float literal.
+
+## Why is this bad?
+Float literals have limited precision that can lead to unexpected results.
+The `Decimal` class is designed to handle numbers with fixed-point precision,
+so a string literal should be used instead.
+
+## Example
+
+```python
+num = Decimal(1.2345)
+```
+
+Use instead:
+```python
+num = Decimal("1.2345")
+```
+
+## Fix safety
+This rule's fix is marked as unsafe because it changes the underlying value
+of the `Decimal` instance that is constructed. This can lead to unexpected
+behavior if your program relies on the previous value (whether deliberately or not)."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.9.0", category = Category::Suspicious)]
 pub(crate) struct DecimalFromFloatLiteral;
@@ -49,7 +49,6 @@ impl AlwaysFixableViolation for DecimalFromFloatLiteral {
     }
 }
 
-/// RUF032: `Decimal()` called with float literal argument
 pub(crate) fn decimal_from_float_literal_syntax(
     checker: &Checker,
     call: &ast::ExprCall,
@@ -103,10 +102,7 @@ impl fmt::Display for Sign {
 
 #[derive(Debug, Copy, Clone)]
 struct Float {
-    /// The range of the float excluding the sign.
-    /// E.g. for `+--+-+-4.3`, this will be the range of `4.3`
     value_range: TextRange,
-    /// The resolved sign of the float (either `-` or `+`)
     sign: Sign,
 }
 

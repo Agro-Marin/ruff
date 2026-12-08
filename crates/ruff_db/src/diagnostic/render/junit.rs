@@ -13,12 +13,6 @@ use crate::diagnostic::{
     render::{FileResolver, FmtAdapter, Renderer},
 };
 
-/// Print diagnostics as a JUnit-style XML report.
-///
-/// See [`junit.xsd`] for the specification in the JUnit repository and an annotated [version].
-///
-/// [`junit.xsd`]: https://github.com/junit-team/junit-framework/blob/2870b7d8fd5bf7c1efe489d3991d3ed3900e82bb/platform-tests/src/test/resources/jenkins-junit.xsd
-/// [version]: https://llg.cubic.org/docs/junit/
 pub struct JunitRenderer<'a> {
     resolver: &'a dyn FileResolver,
     config: &'a DisplayDiagnosticConfig,
@@ -173,8 +167,6 @@ fn write_failure_case<W: std::io::Write>(
     Ok(())
 }
 
-/// Preserve quick-junit's string sanitization. Filenames and diagnostic messages can contain
-/// terminal escapes; XML 1.0 forbids ESC, and removing the entire sequence avoids stray text.
 fn xml_string(value: &str) -> String {
     strip_ansi_escapes::strip_str(value).replace(
         |c| matches!(c, '\x00'..='\x08' | '\x0b' | '\x0c' | '\x0e'..='\x1f'),

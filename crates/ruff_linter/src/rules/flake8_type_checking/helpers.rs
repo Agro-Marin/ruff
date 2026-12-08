@@ -21,31 +21,16 @@ use crate::checkers::ast::Checker;
 use crate::rules::flake8_type_checking::settings::RuntimeSemantics;
 use crate::settings::LinterSettings;
 
-/// Represents the kind of an existing or potential typing-only annotation.
-///
-/// Note that the order of variants is important here. `Runtime` has the highest precedence when
-/// calling [`TypingReference::combine`] on two references, followed by `Future`, `Quote`, and
-/// `TypingOnly` with the lowest precedence.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum TypingReference {
-    /// The reference is in a runtime-evaluated context.
     Runtime,
-    /// The reference is in a runtime-ambiguous context.
     RuntimeAmbiguous,
-    /// The reference is in a runtime-evaluated context, but the
-    /// `lint.future-annotations` setting is enabled.
-    ///
-    /// This takes precedence if both quoting and future imports are enabled.
     Future,
-    /// The reference is in a runtime-evaluated context, but the
-    /// `lint.flake8-type-checking.quote-annotations` setting is enabled.
     Quote,
-    /// The reference is in a typing-only context.
     TypingOnly,
 }
 
 impl TypingReference {
-    /// Determine the kind of [`TypingReference`] for all references to a binding.
     pub(crate) fn from_references(
         binding: &Binding,
         semantic: &SemanticModel,
@@ -96,10 +81,6 @@ impl TypingReference {
         kind
     }
 
-    /// Logically combine two `TypingReference`s into one.
-    ///
-    /// `TypingReference::Runtime` has the highest precedence, followed by
-    /// `TypingReference::Future`, `TypingReference::Quote`, and then `TypingReference::TypingOnly`.
     fn combine(self, other: TypingReference) -> TypingReference {
         self.min(other)
     }
@@ -109,7 +90,6 @@ impl TypingReference {
     }
 }
 
-/// Returns `true` if the [`Binding`] represents a runtime-required import.
 pub(crate) fn is_valid_runtime_import(
     binding: &Binding,
     semantic: &SemanticModel,
@@ -126,7 +106,6 @@ pub(crate) fn is_valid_runtime_import(
     }
 }
 
-/// Returns the desired `RuntimeSemantics` for a function's annotations
 pub(crate) fn function_annotation_runtime_semantics(
     function_def: &ast::StmtFunctionDef,
     semantic: &SemanticModel,
@@ -135,7 +114,6 @@ pub(crate) fn function_annotation_runtime_semantics(
     decorator_runtime_semantics(&function_def.decorator_list, semantic, settings)
 }
 
-/// Returns the desired `RuntimeSemantics` for a class's annotations
 pub(crate) fn class_annotation_runtime_semantics(
     class_def: &ast::StmtClassDef,
     semantic: &SemanticModel,
@@ -152,7 +130,6 @@ pub(crate) fn class_annotation_runtime_semantics(
     ))
 }
 
-/// Returns `RuntimeSemantics` based on a class's base class.
 fn base_class_runtime_semantics(
     class_def: &ast::StmtClassDef,
     semantic: &SemanticModel,
@@ -214,12 +191,6 @@ fn decorator_runtime_semantics(
     result
 }
 
-/// Returns `true` if an annotation will be inspected at runtime by the `dataclasses` module.
-///
-/// Specifically, detects whether an annotation is to either `dataclasses.InitVar` or
-/// `typing.ClassVar` within a `@dataclass` class definition.
-///
-/// See: <https://docs.python.org/3/library/dataclasses.html#init-only-variables>
 pub(crate) fn is_dataclass_meta_annotation(annotation: &Expr, semantic: &SemanticModel) -> bool {
     if !semantic.seen_module(Modules::DATACLASSES) {
         return false;
@@ -246,17 +217,17 @@ pub(crate) fn is_dataclass_meta_annotation(annotation: &Expr, semantic: &Semanti
     false
 }
 
-/// Returns `true` if a function is registered as a `singledispatch` or `singledispatchmethod` interface.
-///
-/// For example, `fun` below is a `singledispatch` interface:
-/// ```python
-/// from functools import singledispatch
-///
-///
-/// @singledispatch
-/// def fun(arg, verbose=False):
-///     ...
-/// ```
+#[doc = " Returns `true` if a function is registered as a `singledispatch` or `singledispatchmethod` interface."]
+#[doc = ""]
+#[doc = " For example, `fun` below is a `singledispatch` interface:"]
+#[doc = " ```python"]
+#[doc = " from functools import singledispatch"]
+#[doc = ""]
+#[doc = ""]
+#[doc = " @singledispatch"]
+#[doc = " def fun(arg, verbose=False):"]
+#[doc = "     ..."]
+#[doc = " ```"]
 fn is_singledispatch_interface(
     function_def: &ast::StmtFunctionDef,
     semantic: &SemanticModel,
@@ -273,21 +244,21 @@ fn is_singledispatch_interface(
     })
 }
 
-/// Returns `true` if a function is registered as a `singledispatch` or `singledispatchmethod` implementation.
-///
-/// For example, `_` below is a `singledispatch` implementation:
-/// ```python
-/// from functools import singledispatch
-///
-///
-/// @singledispatch
-/// def fun(arg, verbose=False):
-///     ...
-///
-/// @fun.register
-/// def _(arg: int, verbose=False):
-///     ...
-/// ```
+#[doc = " Returns `true` if a function is registered as a `singledispatch` or `singledispatchmethod` implementation."]
+#[doc = ""]
+#[doc = " For example, `_` below is a `singledispatch` implementation:"]
+#[doc = " ```python"]
+#[doc = " from functools import singledispatch"]
+#[doc = ""]
+#[doc = ""]
+#[doc = " @singledispatch"]
+#[doc = " def fun(arg, verbose=False):"]
+#[doc = "     ..."]
+#[doc = ""]
+#[doc = " @fun.register"]
+#[doc = " def _(arg: int, verbose=False):"]
+#[doc = "     ..."]
+#[doc = " ```"]
 pub(crate) fn is_singledispatch_implementation(
     function_def: &ast::StmtFunctionDef,
     semantic: &SemanticModel,
@@ -319,15 +290,6 @@ pub(crate) fn is_singledispatch_implementation(
     })
 }
 
-/// Wrap a type annotation in quotes.
-///
-/// This requires more than just wrapping the reference itself in quotes. For example:
-/// - When quoting `Series` in `Series[pd.Timestamp]`, we want `"Series[pd.Timestamp]"`.
-/// - When quoting `kubernetes` in `kubernetes.SecurityContext`, we want `"kubernetes.SecurityContext"`.
-/// - When quoting `Series` in `Series["pd.Timestamp"]`, we want `"Series[pd.Timestamp]"`.
-/// - When quoting `Series` in `Series[Literal["pd.Timestamp"]]`, we want `"Series[Literal['pd.Timestamp']]"`.
-///
-/// In general, when expanding a component of a call chain, we want to quote the entire call chain.
 pub(crate) fn quote_annotation(
     node_id: NodeId,
     semantic: &SemanticModel,
@@ -357,14 +319,6 @@ pub(crate) fn quote_annotation(
     quote_type_expression(expr, semantic, stylist, locator, flags)
 }
 
-/// Wrap a type expression in quotes.
-///
-/// This function assumes that the callee already expanded expression components
-/// to the minimum acceptable range for quoting, i.e. the parent node may not be
-/// a [`Expr::Subscript`], [`Expr::Attribute`], `[Expr::Call]` or `[Expr::BinOp]`.
-///
-/// In most cases you want to call [`quote_annotation`] instead, which provides
-/// that guarantee by expanding the expression before calling into this function.
 pub(crate) fn quote_type_expression(
     expr: &Expr,
     semantic: &SemanticModel,
@@ -377,10 +331,6 @@ pub(crate) fn quote_type_expression(
     Edit::range_replacement(quote_annotator.into_annotation(expr), expr.range())
 }
 
-/// Safely remove quotes from a type expression.
-///
-/// This function handles edge cases like multiline strings correctly
-/// by checking for and potentially adding missing parentheses.
 pub(crate) fn unquote_annotation_string(
     expr: &Expr,
     annotation_expr: &ast::ExprStringLiteral,
@@ -409,7 +359,6 @@ pub(crate) fn unquote_annotation_string(
     Edit::range_replacement(fix_string, annotation_expr.range())
 }
 
-/// Filter out any [`Edit`]s that are completely contained by any other [`Edit`].
 pub(crate) fn filter_contained(edits: Vec<Edit>) -> Vec<Edit> {
     let mut edits = edits;
 
@@ -508,8 +457,6 @@ impl Transformer for QuoteAnnotator<'_> {
     }
 }
 
-/// A [`Transformer`] struct that rewrites all strings in an expression
-/// to use a specified quotation style
 #[derive(Debug)]
 struct QuoteRewriter {
     preferred_inner_quote: Quote,
@@ -529,8 +476,6 @@ impl Transformer for QuoteRewriter {
     }
 }
 
-/// Traverses the type expression and checks if the expression can safely
-/// be unquoted
 pub(crate) fn quotes_are_unremovable(
     semantic: &SemanticModel,
     expr: &Expr,

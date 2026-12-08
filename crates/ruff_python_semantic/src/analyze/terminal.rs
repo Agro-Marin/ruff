@@ -5,29 +5,20 @@ use crate::model::SemanticModel;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Terminal {
-    /// There is no known terminal.
     None,
-    /// There is an implicit return (e.g., a path that doesn't return).
     Implicit,
-    /// Every path through the function ends with a `raise` statement.
     Raise,
-    /// Every path through the function ends with a `raise NotImplementedError` statement.
     RaiseNotImplemented,
-    /// No path through the function ends with a `return` statement.
     Return,
-    /// Every path through the function ends with a `return` or `raise` statement.
     RaiseOrReturn,
-    /// At least one path through the function ends with a `return` statement.
     ConditionalReturn,
 }
 
 impl Terminal {
-    /// Returns the [`Terminal`] behavior of the function, if it can be determined.
     pub fn from_function(function: &ast::StmtFunctionDef, semantic: &SemanticModel) -> Terminal {
         Self::from_body(&function.body, semantic)
     }
 
-    /// Returns `true` if the [`Terminal`] behavior includes at least one `return` path.
     fn has_any_return(self) -> bool {
         matches!(
             self,
@@ -35,17 +26,14 @@ impl Terminal {
         )
     }
 
-    /// Returns `true` if the [`Terminal`] behavior includes at least one implicit `return` path.
     pub fn has_implicit_return(self) -> bool {
         matches!(self, Self::None | Self::Implicit | Self::ConditionalReturn)
     }
 
-    /// Returns `true` if the [`Terminal`] behavior is `Raise` or `RaiseNotImplemented`.
     pub fn is_always_raise(self) -> bool {
         matches!(self, Self::Raise | Self::RaiseNotImplemented)
     }
 
-    /// Returns the [`Terminal`] behavior of the body, if it can be determined.
     fn from_body(stmts: &[Stmt], semantic: &SemanticModel) -> Terminal {
         let mut terminal = Terminal::None;
 
@@ -157,7 +145,6 @@ impl Terminal {
         }
     }
 
-    /// Combine two [`Terminal`] operators, with one appearing after the other.
     fn and_then(self, other: Self) -> Self {
         match (self, other) {
             (Self::None, other) => other,
@@ -195,7 +182,6 @@ impl Terminal {
         }
     }
 
-    /// Combine two [`Terminal`] operators from different branches.
     fn branch(self, other: Self) -> Self {
         match (self, other) {
             (Self::None, other) => other,
@@ -236,13 +222,11 @@ impl Terminal {
         }
     }
 
-    /// Combine a series of [`Terminal`] operators.
     fn branches(iter: impl Iterator<Item = Terminal>) -> Terminal {
         iter.fold(Terminal::None, Terminal::branch)
     }
 }
 
-/// Returns `true` if the body may break via a `break` statement.
 fn sometimes_breaks(stmts: &[Stmt], semantic: &SemanticModel) -> bool {
     for stmt in stmts {
         match stmt {
@@ -309,7 +293,6 @@ fn sometimes_breaks(stmts: &[Stmt], semantic: &SemanticModel) -> bool {
     false
 }
 
-/// Returns `true` if the body may break via a `break` statement.
 fn always_breaks(stmts: &[Stmt]) -> bool {
     for stmt in stmts {
         match stmt {
@@ -322,9 +305,7 @@ fn always_breaks(stmts: &[Stmt]) -> bool {
     false
 }
 
-/// Returns true if the [`MatchCase`] is a wildcard pattern.
 fn is_wildcard(pattern: &ast::MatchCase) -> bool {
-    /// Returns true if the [`Pattern`] is a wildcard pattern.
     fn is_wildcard_pattern(pattern: &ast::Pattern) -> bool {
         match pattern {
             ast::Pattern::MatchValue(_)

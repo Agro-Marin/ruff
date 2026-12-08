@@ -8,38 +8,38 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use ruff_python_ast::PythonVersion;
 
-/// ## What it does
-/// Checks for the presence of [PEP 484]-style positional-only parameters.
-///
-/// ## Why is this bad?
-/// Historically, [PEP 484] recommended prefixing parameter names with double
-/// underscores (`__`) to indicate to a type checker that they were
-/// positional-only. However, [PEP 570] (introduced in Python 3.8) introduced
-/// dedicated syntax for positional-only arguments. If a forward slash (`/`) is
-/// present in a function signature on Python 3.8+, all parameters prior to the
-/// slash are interpreted as positional-only.
-///
-/// The new syntax should be preferred as it is more widely used, more concise
-/// and more readable. It is also respected by Python at runtime, whereas the
-/// old-style syntax was only understood by type checkers.
-///
-/// ## Example
-///
-/// ```pyi
-/// def foo(__x: int) -> None: ...
-/// ```
-///
-/// Use instead:
-///
-/// ```pyi
-/// def foo(x: int, /) -> None: ...
-/// ```
-///
-/// ## Options
-/// - `target-version`
-///
-/// [PEP 484]: https://peps.python.org/pep-0484/#positional-only-arguments
-/// [PEP 570]: https://peps.python.org/pep-0570
+#[doc = r#"## What it does
+Checks for the presence of [PEP 484]-style positional-only parameters.
+
+## Why is this bad?
+Historically, [PEP 484] recommended prefixing parameter names with double
+underscores (`__`) to indicate to a type checker that they were
+positional-only. However, [PEP 570] (introduced in Python 3.8) introduced
+dedicated syntax for positional-only arguments. If a forward slash (`/`) is
+present in a function signature on Python 3.8+, all parameters prior to the
+slash are interpreted as positional-only.
+
+The new syntax should be preferred as it is more widely used, more concise
+and more readable. It is also respected by Python at runtime, whereas the
+old-style syntax was only understood by type checkers.
+
+## Example
+
+```pyi
+def foo(__x: int) -> None: ...
+```
+
+Use instead:
+
+```pyi
+def foo(x: int, /) -> None: ...
+```
+
+## Options
+- `target-version`
+
+[PEP 484]: https://peps.python.org/pep-0484/#positional-only-arguments
+[PEP 570]: https://peps.python.org/pep-0570"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.8.0", category = Category::Style)]
 pub(crate) struct Pep484StylePositionalOnlyParameter;
@@ -55,7 +55,6 @@ impl Violation for Pep484StylePositionalOnlyParameter {
     }
 }
 
-/// PYI063
 pub(crate) fn pep_484_positional_parameter(checker: &Checker, function_def: &ast::StmtFunctionDef) {
     if checker.target_version() < PythonVersion::PY38 {
         return;

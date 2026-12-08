@@ -9,61 +9,61 @@ use crate::fix::edits::{Parentheses, remove_argument};
 use crate::rules::fastapi::rules::is_fastapi_route_decorator;
 use crate::{AlwaysFixableViolation, Fix};
 
-/// ## What it does
-/// Checks for FastAPI routes that use the optional `response_model` parameter
-/// with the same type as the return type.
-///
-/// ## Why is this bad?
-/// FastAPI routes automatically infer the response model type from the return
-/// type, so specifying it explicitly is redundant.
-///
-/// The `response_model` parameter is used to override the default response
-/// model type. For example, `response_model` can be used to specify that
-/// a non-serializable response type should instead be serialized via an
-/// alternative type.
-///
-/// For more information, see the [FastAPI documentation](https://fastapi.tiangolo.com/tutorial/response-model/).
-///
-/// ## Example
-///
-/// ```python
-/// from fastapi import FastAPI
-/// from pydantic import BaseModel
-///
-/// app = FastAPI()
-///
-///
-/// class Item(BaseModel):
-///     name: str
-///
-///
-/// @app.post("/items/", response_model=Item)
-/// async def create_item(item: Item) -> Item:
-///     return item
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// from fastapi import FastAPI
-/// from pydantic import BaseModel
-///
-/// app = FastAPI()
-///
-///
-/// class Item(BaseModel):
-///     name: str
-///
-///
-/// @app.post("/items/")
-/// async def create_item(item: Item) -> Item:
-///     return item
-/// ```
-///
-/// ## Fix safety
-/// This fix is always unsafe, as removing the `response_model` argument can change
-/// runtime behavior and API documentation generation. Additionally, comments inside
-/// the decorator might be removed when the argument is deleted.
+#[doc = r#"## What it does
+Checks for FastAPI routes that use the optional `response_model` parameter
+with the same type as the return type.
+
+## Why is this bad?
+FastAPI routes automatically infer the response model type from the return
+type, so specifying it explicitly is redundant.
+
+The `response_model` parameter is used to override the default response
+model type. For example, `response_model` can be used to specify that
+a non-serializable response type should instead be serialized via an
+alternative type.
+
+For more information, see the [FastAPI documentation](https://fastapi.tiangolo.com/tutorial/response-model/).
+
+## Example
+
+```python
+from fastapi import FastAPI
+from pydantic import BaseModel
+
+app = FastAPI()
+
+
+class Item(BaseModel):
+    name: str
+
+
+@app.post("/items/", response_model=Item)
+async def create_item(item: Item) -> Item:
+    return item
+```
+
+Use instead:
+
+```python
+from fastapi import FastAPI
+from pydantic import BaseModel
+
+app = FastAPI()
+
+
+class Item(BaseModel):
+    name: str
+
+
+@app.post("/items/")
+async def create_item(item: Item) -> Item:
+    return item
+```
+
+## Fix safety
+This fix is always unsafe, as removing the `response_model` argument can change
+runtime behavior and API documentation generation. Additionally, comments inside
+the decorator might be removed when the argument is deleted."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.8.0", category = Category::Complexity)]
 pub(crate) struct FastApiRedundantResponseModel;
@@ -79,7 +79,6 @@ impl AlwaysFixableViolation for FastApiRedundantResponseModel {
     }
 }
 
-/// FAST001
 pub(crate) fn fastapi_redundant_response_model(checker: &Checker, function_def: &StmtFunctionDef) {
     if !checker.semantic().seen_module(Modules::FASTAPI) {
         return;

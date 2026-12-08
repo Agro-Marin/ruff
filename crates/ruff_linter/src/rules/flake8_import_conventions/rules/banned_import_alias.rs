@@ -9,31 +9,31 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::flake8_import_conventions::settings::BannedAliases;
 
-/// ## What it does
-/// Checks for imports that use non-standard naming conventions, like
-/// `import tensorflow.keras.backend as K`.
-///
-/// ## Why is this bad?
-/// Consistency is good. Avoid using a non-standard naming convention for
-/// imports, and, in particular, choosing import aliases that violate PEP 8.
-///
-/// For example, aliasing via `import tensorflow.keras.backend as K` violates
-/// the guidance of PEP 8, and is thus avoided in some projects.
-///
-/// ## Example
-/// ```python
-/// import tensorflow.keras.backend as K
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import tensorflow as tf
-///
-/// tf.keras.backend
-/// ```
-///
-/// ## Options
-/// - `lint.flake8-import-conventions.banned-aliases`
+#[doc = r#"## What it does
+Checks for imports that use non-standard naming conventions, like
+`import tensorflow.keras.backend as K`.
+
+## Why is this bad?
+Consistency is good. Avoid using a non-standard naming convention for
+imports, and, in particular, choosing import aliases that violate PEP 8.
+
+For example, aliasing via `import tensorflow.keras.backend as K` violates
+the guidance of PEP 8, and is thus avoided in some projects.
+
+## Example
+```python
+import tensorflow.keras.backend as K
+```
+
+Use instead:
+```python
+import tensorflow as tf
+
+tf.keras.backend
+```
+
+## Options
+- `lint.flake8-import-conventions.banned-aliases`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.262", category = Category::Pedantic)]
 pub(crate) struct BannedImportAlias {
@@ -49,7 +49,6 @@ impl Violation for BannedImportAlias {
     }
 }
 
-/// ICN002
 pub(crate) fn banned_import_alias(
     checker: &Checker,
     stmt: &Stmt,

@@ -1,5 +1,3 @@
-//! Generate CLI help.
-
 use std::path::PathBuf;
 use std::{fs, str};
 
@@ -30,7 +28,6 @@ fn trim_lines(s: &str) -> String {
     s.lines().map(str::trim_end).collect::<Vec<_>>().join("\n")
 }
 
-/// Takes the existing file contents, inserts the section, returns the transformed content
 fn replace_docs_section(
     existing: &str,
     section: &str,
@@ -104,7 +101,6 @@ pub(super) fn main(args: &Args) -> Result<()> {
     Ok(())
 }
 
-/// Returns the output of `ruff help`.
 fn help_text() -> String {
     args::Args::command()
         .term_width(79)
@@ -112,7 +108,6 @@ fn help_text() -> String {
         .to_string()
 }
 
-/// Returns the output of a given subcommand (e.g., `ruff help check`).
 fn subcommand_help_text(subcommand: &str) -> Result<String> {
     let mut cmd = args::Args::command().term_width(79);
 

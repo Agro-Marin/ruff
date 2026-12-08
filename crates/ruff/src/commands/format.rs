@@ -47,11 +47,8 @@ use crate::{ExitStatus, resolve_default_files};
 
 #[derive(Debug, Copy, Clone, is_macro::Is)]
 pub(crate) enum FormatMode {
-    /// Write the formatted contents back to the file.
     Write,
-    /// Check if the file is formatted, but do not write the formatted contents back.
     Check,
-    /// Check if the file is formatted, show a diff if not.
     Diff,
 }
 
@@ -67,7 +64,6 @@ impl FormatMode {
     }
 }
 
-/// Format a set of files, and return the exit status.
 pub(crate) fn format(
     cli: FormatArguments,
     config_arguments: &ConfigArguments,
@@ -235,7 +231,6 @@ pub(crate) fn format(
     }
 }
 
-/// Format the file at the given [`Path`].
 #[tracing::instrument(level = "debug", skip_all, fields(path = %path.display()))]
 pub(crate) fn format_path(
     path: &Path,
@@ -312,9 +307,7 @@ pub(crate) fn format_path(
 
 #[derive(Debug)]
 pub(crate) enum FormattedSource {
-    /// The source was formatted, and the [`SourceKind`] contains the transformed source code.
     Formatted(SourceKind),
-    /// The source was unchanged.
     Unchanged,
 }
 
@@ -327,8 +320,6 @@ impl From<FormattedSource> for FormatResult {
     }
 }
 
-/// Format a [`SourceKind`], returning the transformed [`SourceKind`], or `None` if the source was
-/// unchanged.
 pub(crate) fn format_source(
     source_kind: &SourceKind,
     path: Option<&Path>,
@@ -467,38 +458,29 @@ pub(crate) fn format_source(
     }
 }
 
-/// The result of an individual formatting operation.
 #[derive(Debug, Clone, is_macro::Is)]
 pub(crate) enum FormatResult {
-    /// The file was formatted and written back to disk.
     Formatted,
 
-    /// The file needs to be formatted, as the `formatted` and `unformatted` contents differ.
     Diff {
         unformatted: SourceKind,
         formatted: SourceKind,
     },
 
-    /// The file was unchanged, as the formatted contents matched the existing contents.
     Unchanged,
 
-    /// Skipped formatting because its an unsupported file format
     Skipped,
 }
 
-/// The coupling of a [`FormatResult`] with the path of the file that was analyzed.
 #[derive(Debug)]
 struct FormatPathResult {
     path: PathBuf,
     result: FormatResult,
 }
 
-/// The results of formatting a set of files
 #[derive(Debug)]
 struct FormatResults<'a> {
-    /// The individual formatting results.
     results: &'a [FormatPathResult],
-    /// The format mode that was used.
     mode: FormatMode,
 }
 
@@ -507,7 +489,6 @@ impl<'a> FormatResults<'a> {
         Self { results, mode }
     }
 
-    /// Returns `true` if any of the files require formatting.
     fn any_formatted(&self) -> bool {
         self.results.iter().any(|result| match result.result {
             FormatResult::Formatted | FormatResult::Diff { .. } => true,
@@ -515,7 +496,6 @@ impl<'a> FormatResults<'a> {
         })
     }
 
-    /// Write a diff of the formatting changes to the given writer.
     fn write_diff(&self, f: &mut impl Write) -> io::Result<()> {
         for (path, unformatted, formatted) in self
             .results
@@ -539,7 +519,6 @@ impl<'a> FormatResults<'a> {
         Ok(())
     }
 
-    /// Write a list of the files that would be changed and any errors to the given writer.
     fn write_changed(
         &self,
         f: &mut impl Write,
@@ -579,7 +558,6 @@ impl<'a> FormatResults<'a> {
         render_diagnostics(f, output_format, &config, &context, &diagnostics)
     }
 
-    /// Write a summary of the formatting results to the given writer.
     fn write_summary(&self, f: &mut impl Write) -> io::Result<()> {
         let mut changed = 0u32;
         let mut unchanged = 0u32;
@@ -640,16 +618,10 @@ impl<'a> FormatResults<'a> {
         }
     }
 
-    /// Convert formatted files into [`Diagnostic`]s.
     fn to_diagnostics(
         &self,
         notebook_index: &mut FxHashMap<String, NotebookIndex>,
     ) -> impl Iterator<Item = Diagnostic> {
-        /// The number of unmodified context lines rendered in diffs.
-        ///
-        /// Note that this should be kept in sync with the argument to `TextDiff::grouped_ops` in
-        /// the diff rendering in `ruff_db` (currently 3). The `similar` crate uses two times that
-        /// argument as a cutoff for rendering unmodified lines.
         const CONTEXT_LINES: u32 = 6;
 
         self.results.iter().filter_map(|result| {
@@ -758,7 +730,6 @@ impl<'a> FormatResults<'a> {
     }
 }
 
-/// An error that can occur while formatting a set of files.
 #[derive(Error, Debug)]
 pub(crate) enum FormatCommandError {
     Ignore(#[from] ignore::Error),
@@ -976,9 +947,6 @@ struct ModifiedRange {
 }
 
 impl ModifiedRange {
-    /// Determine the range that differs between `unformatted` and `formatted`.
-    ///
-    /// If the two inputs are equal, the returned ranges will be empty.
     fn new(unformatted: &SourceKind, formatted: &SourceKind) -> Self {
         let unformatted = unformatted.source_code();
         let formatted = formatted.source_code();

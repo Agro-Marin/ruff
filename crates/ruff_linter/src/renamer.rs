@@ -1,5 +1,3 @@
-//! Code modification struct to support symbol renaming within a scope.
-
 use anyhow::{Result, anyhow};
 use itertools::Itertools;
 
@@ -15,100 +13,100 @@ use crate::checkers::ast::Checker;
 pub(crate) struct Renamer;
 
 impl Renamer {
-    /// Rename a symbol (from `name` to `target`).
-    ///
-    /// ## How it works
-    ///
-    /// The renaming algorithm is as follows:
-    ///
-    /// 1. Determine the scope in which the rename should occur. This is typically the scope passed
-    ///    in by the caller. However, if a symbol is `nonlocal` or `global`, then the rename needs
-    ///    to occur in the scope in which the symbol is declared. For example, attempting to rename
-    ///    `x` in `foo` below should trigger a rename in the module scope:
-    ///
-    /// ```python
-    /// x = 1
-    ///
-    /// def foo():
-    ///     global x
-    ///     x = 2
-    /// ```
-    ///
-    /// 1. Determine whether the symbol is rebound in another scope. This is effectively the inverse
-    ///    of the previous step: when attempting to rename `x` in the module scope, we need to
-    ///    detect that `x` is rebound in the `foo` scope. Determine every scope in which the symbol
-    ///    is rebound, and add it to the set of scopes in which the rename should occur.
-    ///
-    /// 1. Start with the first scope in the stack. Take the first [`Binding`] in the scope, for the
-    ///    given name. For example, in the following snippet, we'd start by examining the `x = 1`
-    ///    binding:
-    ///
-    /// ```python
-    /// if True:
-    ///     x = 1
-    ///     print(x)
-    /// else:
-    ///     x = 2
-    ///     print(x)
-    ///
-    /// print(x)
-    /// ```
-    ///
-    /// 1. Rename the [`Binding`]. In most cases, this is a simple replacement. For example,
-    ///    renaming `x` to `y` above would require replacing `x = 1` with `y = 1`. After the
-    ///    first replacement in the snippet above, we'd have:
-    ///
-    /// ```python
-    /// if True:
-    ///     y = 1
-    ///     print(x)
-    /// else:
-    ///     x = 2
-    ///     print(x)
-    ///
-    /// print(x)
-    /// ```
-    ///
-    ///    Note that, when renaming imports, we need to instead rename (or add) an alias. For
-    ///    example, to rename `pandas` to `pd`, we may need to rewrite `import pandas` to
-    ///    `import pandas as pd`, rather than `import pd`.
-    ///
-    /// 1. Check to see if the binding is assigned to a known special call where the first argument
-    ///    must be a string that is the same as the binding's name. For example,
-    ///    `T = TypeVar("_T")` will be rejected by a type checker; only `T = TypeVar("T")` will do.
-    ///    If it *is* one of these calls, we rename the relevant argument as well.
-    ///
-    /// 1. Rename every reference to the [`Binding`]. For example, renaming the references to the
-    ///    `x = 1` binding above would give us:
-    ///
-    /// ```python
-    /// if True:
-    ///     y = 1
-    ///     print(y)
-    /// else:
-    ///     x = 2
-    ///     print(x)
-    ///
-    /// print(x)
-    /// ```
-    ///
-    /// 1. Rename every delayed annotation. (See [`SemanticModel::delayed_annotations`].)
-    ///
-    /// 1. Repeat the above process for every [`Binding`] in the scope with the given name.
-    ///    After renaming the `x = 2` binding, we'd have:
-    ///
-    /// ```python
-    /// if True:
-    ///     y = 1
-    ///     print(y)
-    /// else:
-    ///     y = 2
-    ///     print(y)
-    ///
-    /// print(y)
-    /// ```
-    ///
-    /// 1. Repeat the above process for every scope in the stack.
+    #[doc = " Rename a symbol (from `name` to `target`)."]
+    #[doc = ""]
+    #[doc = " ## How it works"]
+    #[doc = ""]
+    #[doc = " The renaming algorithm is as follows:"]
+    #[doc = ""]
+    #[doc = " 1. Determine the scope in which the rename should occur. This is typically the scope passed"]
+    #[doc = "    in by the caller. However, if a symbol is `nonlocal` or `global`, then the rename needs"]
+    #[doc = "    to occur in the scope in which the symbol is declared. For example, attempting to rename"]
+    #[doc = "    `x` in `foo` below should trigger a rename in the module scope:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " x = 1"]
+    #[doc = ""]
+    #[doc = " def foo():"]
+    #[doc = "     global x"]
+    #[doc = "     x = 2"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " 1. Determine whether the symbol is rebound in another scope. This is effectively the inverse"]
+    #[doc = "    of the previous step: when attempting to rename `x` in the module scope, we need to"]
+    #[doc = "    detect that `x` is rebound in the `foo` scope. Determine every scope in which the symbol"]
+    #[doc = "    is rebound, and add it to the set of scopes in which the rename should occur."]
+    #[doc = ""]
+    #[doc = " 1. Start with the first scope in the stack. Take the first [`Binding`] in the scope, for the"]
+    #[doc = "    given name. For example, in the following snippet, we'd start by examining the `x = 1`"]
+    #[doc = "    binding:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " if True:"]
+    #[doc = "     x = 1"]
+    #[doc = "     print(x)"]
+    #[doc = " else:"]
+    #[doc = "     x = 2"]
+    #[doc = "     print(x)"]
+    #[doc = ""]
+    #[doc = " print(x)"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " 1. Rename the [`Binding`]. In most cases, this is a simple replacement. For example,"]
+    #[doc = "    renaming `x` to `y` above would require replacing `x = 1` with `y = 1`. After the"]
+    #[doc = "    first replacement in the snippet above, we'd have:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " if True:"]
+    #[doc = "     y = 1"]
+    #[doc = "     print(x)"]
+    #[doc = " else:"]
+    #[doc = "     x = 2"]
+    #[doc = "     print(x)"]
+    #[doc = ""]
+    #[doc = " print(x)"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = "    Note that, when renaming imports, we need to instead rename (or add) an alias. For"]
+    #[doc = "    example, to rename `pandas` to `pd`, we may need to rewrite `import pandas` to"]
+    #[doc = "    `import pandas as pd`, rather than `import pd`."]
+    #[doc = ""]
+    #[doc = " 1. Check to see if the binding is assigned to a known special call where the first argument"]
+    #[doc = "    must be a string that is the same as the binding's name. For example,"]
+    #[doc = "    `T = TypeVar(\"_T\")` will be rejected by a type checker; only `T = TypeVar(\"T\")` will do."]
+    #[doc = "    If it *is* one of these calls, we rename the relevant argument as well."]
+    #[doc = ""]
+    #[doc = " 1. Rename every reference to the [`Binding`]. For example, renaming the references to the"]
+    #[doc = "    `x = 1` binding above would give us:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " if True:"]
+    #[doc = "     y = 1"]
+    #[doc = "     print(y)"]
+    #[doc = " else:"]
+    #[doc = "     x = 2"]
+    #[doc = "     print(x)"]
+    #[doc = ""]
+    #[doc = " print(x)"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " 1. Rename every delayed annotation. (See [`SemanticModel::delayed_annotations`].)"]
+    #[doc = ""]
+    #[doc = " 1. Repeat the above process for every [`Binding`] in the scope with the given name."]
+    #[doc = "    After renaming the `x = 2` binding, we'd have:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " if True:"]
+    #[doc = "     y = 1"]
+    #[doc = "     print(y)"]
+    #[doc = " else:"]
+    #[doc = "     y = 2"]
+    #[doc = "     print(y)"]
+    #[doc = ""]
+    #[doc = " print(y)"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " 1. Repeat the above process for every scope in the stack."]
     pub(crate) fn rename(
         name: &str,
         target: &str,
@@ -155,7 +153,6 @@ impl Renamer {
         Ok((edit, edits))
     }
 
-    /// Rename a symbol in a single [`Scope`].
     fn rename_in_scope(
         name: &str,
         target: &str,
@@ -206,32 +203,6 @@ impl Renamer {
         edits
     }
 
-    /// If the r.h.s. of a call expression is a call expression,
-    /// we may need to fixup some arguments passed to that call expression.
-    ///
-    /// It's impossible to do this entirely rigorously;
-    /// we only special-case some common standard-library constructors here.
-    ///
-    /// For example, in this `TypeVar` definition:
-    /// ```py
-    /// from typing import TypeVar
-    ///
-    /// _T = TypeVar("_T")
-    /// ```
-    ///
-    /// If we're renaming it from `_T` to `T`, we want this to be the end result:
-    /// ```py
-    /// from typing import TypeVar
-    ///
-    /// T = TypeVar("T")
-    /// ```
-    ///
-    /// Not this, which a type checker will reject:
-    /// ```py
-    /// from typing import TypeVar
-    ///
-    /// T = TypeVar("_T")
-    /// ```
     fn fixup_assigned_value(
         binding: &Binding,
         semantic: &SemanticModel,
@@ -290,7 +261,6 @@ impl Renamer {
         ))
     }
 
-    /// Rename a [`Binding`] reference.
     fn rename_binding(binding: &Binding, name: &str, target: &str) -> Option<Edit> {
         match &binding.kind {
             BindingKind::Import(_) | BindingKind::FromImport(_) => {
@@ -334,24 +304,15 @@ impl Renamer {
     }
 }
 
-/// Enumeration of various ways in which a binding can shadow other variables
 #[derive(Debug, PartialEq, Eq, Copy, Clone)]
 pub(crate) enum ShadowedKind {
-    /// The variable shadows a global, nonlocal or local symbol
     Some,
-    /// The variable shadows a builtin symbol
     BuiltIn,
-    /// The variable shadows a keyword
     Keyword,
-    /// The variable does not shadow any other symbols
     None,
 }
 
 impl ShadowedKind {
-    /// Determines the kind of shadowing or conflict for the proposed new name of a given [`Binding`].
-    ///
-    /// This function is useful for checking whether or not the `target` of a [`Renamer::rename`]
-    /// will shadow another binding.
     pub(crate) fn new(binding: &Binding, new_name: &str, checker: &Checker) -> ShadowedKind {
         if is_keyword(new_name) {
             return ShadowedKind::Keyword;
@@ -383,7 +344,6 @@ impl ShadowedKind {
         ShadowedKind::None
     }
 
-    /// Returns `true` if `self` shadows any global, nonlocal, or local symbol, keyword, or builtin.
     pub(crate) const fn shadows_any(self) -> bool {
         matches!(
             self,

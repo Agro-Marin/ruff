@@ -1,70 +1,3 @@
-//! Loads, matches, and writes diagnostic baselines.
-//!
-//! Baselines let you adopt ty or enable a new rule without first fixing every existing error or
-//! adding individual suppression comments. A baseline records those errors in a project-wide JSON
-//! file, so you can focus on new diagnostics while working through the old ones over time.
-//! Only lint diagnostics can go in the baseline. Other diagnostics, such as syntax errors and
-//! messages from `reveal_type`, still appear.
-//!
-//! When a diagnostic matches a baseline entry, ty lowers its severity to [`Severity::Hint`].
-//! The CLI hides these hints, but the language server still shows them in your editor so you can
-//! fix the code as you work. If you suppress a baselined diagnostic with an inline comment,
-//! the comment takes precedence and the next baseline update drops the entry.
-//!
-//! # Recognizing an existing diagnostic
-//!
-//! As code changes, an existing error can move. For example, adding this import shifts the
-//! assignment down by two lines but does nothing to fix the error:
-//!
-//! ```diff
-//! +import logging
-//! +
-//!  def get_name() -> str: ...
-//!
-//!  name: int = get_name()
-//! ```
-//!
-//! ty records the rule, the start and end columns of the primary diagnostic range, and the number
-//! of lines it spans. Adding the import changes the line number of `get_name()`, but preserves all
-//! four values. Reindenting the assignment changes the columns and can make the error reappear.
-//! Each entry can suppress one diagnostic in its original file. Renaming the file makes its errors
-//! reappear.
-//!
-//! # Why match in source order?
-//!
-//! Suppose the baseline already covers an unresolved reference to `missing` and the assignment to
-//! `name`. Then someone adds a second assignment with the same error above both of them:
-//!
-//! ```diff
-//! +size: int = get_name()
-//!  print(missing)
-//!  name: int = get_name()
-//! ```
-//!
-//! Both calls to `get_name()` have the same rule and range shape. Matching the first one would hide
-//! the new error on `size` and report the old error on `name`. Like [basedpyright], ty uses a Myers
-//! diff to find the longest sequence of matching entries that still appear in the same order.
-//! Since `missing` still precedes the call on `name`, both old errors match and ty reports only the
-//! assignment to `size`.
-//!
-//! Order can't distinguish a new error that replaces an old one with the same rule and range shape.
-//! Suppressing that new error is a false negative. Conversely, swapping two functions can break the
-//! relative order of their diagnostics and cause an existing error to reappear (a false positive).
-//!
-//! Including surrounding code in each entry could distinguish some otherwise identical errors, but
-//! it would also increase baseline churn. An edit near an unchanged error could then rewrite its
-//! entry on the next baseline update. Recording just the rule and range shape keeps those edits out
-//! of the baseline and makes updates on different branches easier to merge.
-//!
-//! # Format versions
-//!
-//! Baseline support is experimental and uses format version 0, which may change between ty releases.
-//! We will bump the format version to 1 when promoting the feature to stable. From then on, ty must
-//! be able to read and match baselines written by the previous ty version. Updating a baseline
-//! may always write the current format.
-//!
-//! [basedpyright]: https://github.com/DetachHead/basedpyright/blob/fa4b52d9428c0f355c95af2056cfd4edd4e6e5da/packages/pyright-internal/src/baseline.ts#L212-L225
-
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -85,13 +18,11 @@ use crate::Db;
 
 const BASELINE_VERSION: u32 = 0;
 
-/// Returns a diagnostic if the configured baseline cannot be loaded.
 pub(crate) fn settings_diagnostic(db: &dyn Db) -> Option<Diagnostic> {
     db.project().settings(db).baseline()?;
     baselines(db).err().map(Error::to_diagnostic)
 }
 
-/// Demotes matched diagnostics to hints and adds a note identifying the baseline.
 pub(crate) fn demote_diagnostics(db: &dyn Db, file: File, diagnostics: &mut [Diagnostic]) {
     let Some(baseline) = baseline(db, file) else {
         return;
@@ -148,16 +79,10 @@ pub(crate) fn demote_diagnostics(db: &dyn Db, file: File, diagnostics: &mut [Dia
 
 #[derive(Debug)]
 pub struct WriteResult {
-    /// The number of diagnostics written to the baseline.
     pub count: usize,
-    /// Diagnostics that still need to be reported because the baseline cannot suppress them,
-    /// such as syntax errors. A successful write clears any error from loading the old baseline.
     pub diagnostics: Vec<Diagnostic>,
 }
 
-/// Writes a new baseline containing lint diagnostics with a primary source range in the project.
-///
-/// Returns the number of entries written and the diagnostics still to report.
 pub fn write(
     db: &dyn Db,
     path: &SystemPath,
@@ -172,15 +97,12 @@ pub fn write(
     })
 }
 
-/// A borrowed view of the entries in a project-wide [`BaselineFile`] for one source file.
 #[derive(Debug)]
 struct FileBaseline<'a> {
-    /// Path to the baseline file shown in diagnostic notes.
     display_path: &'a SystemPath,
     entries: &'a [BaselineEntry],
 }
 
-/// Returns the baseline for `file` without depending on the query when baselines are disabled.
 fn baseline(db: &dyn Db, file: File) -> Option<FileBaseline<'_>> {
     let project = db.project();
     let path = project.settings(db).baseline()?;
@@ -195,7 +117,6 @@ fn baseline(db: &dyn Db, file: File) -> Option<FileBaseline<'_>> {
     })
 }
 
-/// Loads and validates the configured baseline.
 #[salsa::tracked(returns(as_ref), heap_size = ruff_memory_usage::heap_size)]
 fn baselines(db: &dyn Db) -> Result<Option<BaselineFile>, Error> {
     let project = db.project();
@@ -235,12 +156,10 @@ fn baselines(db: &dyn Db) -> Result<Option<BaselineFile>, Error> {
     Ok(Some(baseline))
 }
 
-/// The project-wide diagnostic baseline as stored in JSON.
 #[derive(Debug, Clone, Eq, PartialEq, Serialize, Deserialize, get_size2::GetSize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct BaselineFile {
     version: u32,
-    /// Map from source file path to its baseline entries. Paths are relative to the project root.
     files: BTreeMap<SystemPathBuf, Box<[BaselineEntry]>>,
 }
 
@@ -250,7 +169,6 @@ impl BaselineFile {
         self.files.get(path).map(Box::as_ref)
     }
 
-    /// Builds a baseline and returns the diagnostics it cannot record.
     fn from_diagnostics(db: &dyn Db, mut diagnostics: Vec<Diagnostic>) -> (Self, Vec<Diagnostic>) {
         let mut by_file = FxHashMap::default();
         diagnostics.retain(|diagnostic| {
@@ -317,15 +235,12 @@ impl BaselineFile {
     }
 }
 
-/// The rule and shape of a diagnostic's primary range, independent of its line number.
 #[derive(Debug, Clone, Eq, PartialEq, Hash, Serialize, Deserialize, get_size2::GetSize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct BaselineEntry {
     rule: CompactString,
-    /// Zero-based columns counted in Unicode scalar values. The end is exclusive.
     start_column: usize,
     end_column: usize,
-    /// Includes both the start and end lines.
     line_count: usize,
 }
 
@@ -399,7 +314,6 @@ impl BaselineDiagnostic {
         })
     }
 
-    /// Sort by source range, breaking ties by the current rule name.
     fn sort_key(&self) -> (TextSize, TextSize, LintName) {
         (self.range.start(), self.range.end(), self.rule)
     }

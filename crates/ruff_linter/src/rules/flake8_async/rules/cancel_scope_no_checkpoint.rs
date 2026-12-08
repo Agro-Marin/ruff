@@ -8,43 +8,43 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::flake8_async::helpers::MethodName;
 
-/// ## What it does
-/// Checks for timeout context managers which do not contain a checkpoint.
-///
-/// For the purposes of this check, `yield` is considered a checkpoint,
-/// since checkpoints may occur in the caller to which we yield.
-///
-/// ## Why is this bad?
-/// Some asynchronous context managers, such as `asyncio.timeout` and
-/// `trio.move_on_after`, have no effect unless they contain a checkpoint.
-/// The use of such context managers without an `await`, `async with` or
-/// `async for` statement is likely a mistake.
-///
-/// ## Example
-/// ```python
-/// import asyncio
-///
-///
-/// async def func():
-///     async with asyncio.timeout(2):
-///         do_something()
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import asyncio
-///
-///
-/// async def func():
-///     async with asyncio.timeout(2):
-///         do_something()
-///         await awaitable()
-/// ```
-///
-/// ## References
-/// - [`asyncio` timeouts](https://docs.python.org/3/library/asyncio-task.html#timeouts)
-/// - [`anyio` timeouts](https://anyio.readthedocs.io/en/stable/cancellation.html)
-/// - [`trio` timeouts](https://trio.readthedocs.io/en/stable/reference-core.html#cancellation-and-timeouts)
+#[doc = r#"## What it does
+Checks for timeout context managers which do not contain a checkpoint.
+
+For the purposes of this check, `yield` is considered a checkpoint,
+since checkpoints may occur in the caller to which we yield.
+
+## Why is this bad?
+Some asynchronous context managers, such as `asyncio.timeout` and
+`trio.move_on_after`, have no effect unless they contain a checkpoint.
+The use of such context managers without an `await`, `async with` or
+`async for` statement is likely a mistake.
+
+## Example
+```python
+import asyncio
+
+
+async def func():
+    async with asyncio.timeout(2):
+        do_something()
+```
+
+Use instead:
+```python
+import asyncio
+
+
+async def func():
+    async with asyncio.timeout(2):
+        do_something()
+        await awaitable()
+```
+
+## References
+- [`asyncio` timeouts](https://docs.python.org/3/library/asyncio-task.html#timeouts)
+- [`anyio` timeouts](https://anyio.readthedocs.io/en/stable/cancellation.html)
+- [`trio` timeouts](https://trio.readthedocs.io/en/stable/reference-core.html#cancellation-and-timeouts)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.269", category = Category::Suspicious)]
 pub(crate) struct CancelScopeNoCheckpoint {
@@ -61,7 +61,6 @@ impl Violation for CancelScopeNoCheckpoint {
     }
 }
 
-/// ASYNC100
 pub(crate) fn cancel_scope_no_checkpoint(
     checker: &Checker,
     with_stmt: &StmtWith,

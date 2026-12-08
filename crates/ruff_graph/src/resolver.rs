@@ -8,7 +8,6 @@ use ty_module_resolver::{
 use crate::ModuleDb;
 use crate::collector::CollectedImport;
 
-/// Collect all imports for a given Python file.
 pub(crate) struct Resolver<'a> {
     db: &'a ModuleDb,
     file: Option<File>,
@@ -16,7 +15,6 @@ pub(crate) struct Resolver<'a> {
 }
 
 impl<'a> Resolver<'a> {
-    /// Initialize a [`Resolver`] with a given [`ModuleDb`].
     pub(crate) fn new(
         db: &'a ModuleDb,
         path: &SystemPath,
@@ -30,7 +28,6 @@ impl<'a> Resolver<'a> {
         }
     }
 
-    /// Resolve the [`CollectedImport`] into a [`FilePath`].
     pub(crate) fn resolve(&self, import: CollectedImport) -> impl Iterator<Item = &'a FilePath> {
         match import {
             CollectedImport::Import(import) => {
@@ -96,7 +93,6 @@ impl<'a> Resolver<'a> {
         }
     }
 
-    /// Resolves a module name to a module.
     fn resolve_module(&self, module_name: &ModuleName) -> Option<&'a FilePath> {
         let module = if let Some(file) = self.file {
             resolve_module(
@@ -110,7 +106,6 @@ impl<'a> Resolver<'a> {
         Some(module.file(self.db)?.path(self.db))
     }
 
-    /// Resolves a module name to a module (stubs not allowed).
     fn resolve_real_module(&self, module_name: &ModuleName) -> Option<&'a FilePath> {
         let module = if let Some(file) = self.file {
             resolve_real_module(

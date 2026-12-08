@@ -178,11 +178,6 @@ fn test_format_title() {
     assert_data_eq!(renderer.render(input), expected_unicode);
 }
 
-/// Tests that we can format a message *without* a header.
-///
-/// This uses `Level::None`, which is somewhat of a hacky API addition I made
-/// to our vendored copy of `annotate-snippets` in order to do exactly what
-/// this test asserts: skip the header.
 #[test]
 fn test_format_skip_title() {
     let source =

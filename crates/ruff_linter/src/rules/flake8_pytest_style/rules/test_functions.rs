@@ -6,31 +6,31 @@ use ruff_macros::{ViolationMetadata, derive_message_formats};
 use ruff_python_ast::StmtFunctionDef;
 use ruff_text_size::Ranged;
 
-/// ## What it does
-/// Checks for parameters of test functions with default arguments.
-///
-/// ## Why is this bad?
-/// Such a parameter will always have the default value during the test
-/// regardless of whether a fixture with the same name is defined.
-///
-/// ## Example
-///
-/// ```python
-/// def test_foo(a=1): ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// def test_foo(a): ...
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe, as modifying a function signature can
-/// change the behavior of the code.
-///
-/// ## References
-/// - [Original Pytest issue](https://github.com/pytest-dev/pytest/issues/12693)
+#[doc = r#"## What it does
+Checks for parameters of test functions with default arguments.
+
+## Why is this bad?
+Such a parameter will always have the default value during the test
+regardless of whether a fixture with the same name is defined.
+
+## Example
+
+```python
+def test_foo(a=1): ...
+```
+
+Use instead:
+
+```python
+def test_foo(a): ...
+```
+
+## Fix safety
+This rule's fix is marked as unsafe, as modifying a function signature can
+change the behavior of the code.
+
+## References
+- [Original Pytest issue](https://github.com/pytest-dev/pytest/issues/12693)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.12.0", category = Category::Suspicious)]
 pub(crate) struct PytestParameterWithDefaultArgument {
@@ -51,7 +51,6 @@ impl Violation for PytestParameterWithDefaultArgument {
     }
 }
 
-/// PT028
 pub(crate) fn parameter_with_default_argument(checker: &Checker, function_def: &StmtFunctionDef) {
     if !is_likely_pytest_test(function_def, checker) {
         return;

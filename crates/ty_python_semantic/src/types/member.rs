@@ -10,11 +10,8 @@ use ty_python_core::{
     place_table, scope::ScopeId, semantic_index, symbol::ScopedSymbolId, use_def_map,
 };
 
-/// The return type of certain member-lookup operations. Contains information
-/// about the type, type qualifiers, boundness/declaredness.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, get_size2::GetSize, Default, salsa::SalsaValue)]
 pub(super) struct Member<'db> {
-    /// Type, qualifiers, and boundness information of this member
     pub(super) inner: PlaceAndQualifiers<'db>,
 }
 
@@ -31,22 +28,18 @@ impl<'db> Member<'db> {
         }
     }
 
-    /// Returns the type qualifiers of this member.
     pub(super) fn qualifiers(&self) -> crate::types::TypeQualifiers {
         self.inner.qualifiers
     }
 
-    /// Returns `true` if the inner place is undefined (i.e. there is no such member).
     pub(super) fn is_undefined(&self) -> bool {
         self.inner.place.is_undefined()
     }
 
-    /// Returns the inner type, unless it is definitely undefined.
     pub(super) fn ignore_possibly_undefined(&self) -> Option<Type<'db>> {
         self.inner.place.ignore_possibly_undefined()
     }
 
-    /// Map a type transformation function over the type of this member.
     #[must_use]
     pub(super) fn map_type(self, f: impl FnOnce(Type<'db>) -> Type<'db>) -> Self {
         Self {
@@ -55,18 +48,12 @@ impl<'db> Member<'db> {
     }
 }
 
-/// A class-body annotation together with the class that declares it.
-///
-/// The declaring class is retained even when several declarations contribute to the member's
-/// type, or an unannotated default inherits the annotation through an intermediate base.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 pub(super) struct ClassBodyDeclaration<'db> {
     pub(super) member: PlaceAndQualifiers<'db>,
     pub(super) class: StaticClassLiteral<'db>,
 }
 
-/// Infer the public type of a class member/symbol (its type as seen from outside its scope) in the given
-/// `scope`.
 pub(super) fn class_member<'db>(db: &'db dyn Db, scope: ScopeId<'db>, name: &str) -> Member<'db> {
     class_member_with_symbol(db, scope, place_table(db, scope).symbol_id(name))
 }
@@ -138,11 +125,6 @@ pub(super) fn class_member_with_symbol<'db>(
     })
 }
 
-/// Returns the inherited class-body annotation governing an unannotated class attribute.
-///
-/// A subclass assignment such as `items = []` retains an inherited `items: list[int]`
-/// declaration. Both initializer inference and public member lookup use that declaration,
-/// while an explicit annotation or a new method definition supplies its own public type.
 #[salsa::tracked(returns(copy), cycle_initial=|_, _, _, _| None, heap_size=ruff_memory_usage::heap_size)]
 pub(super) fn inherited_class_body_declaration<'db>(
     db: &'db dyn Db,

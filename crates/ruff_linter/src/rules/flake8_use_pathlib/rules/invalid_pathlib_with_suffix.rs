@@ -7,56 +7,56 @@ use ruff_python_semantic::SemanticModel;
 use ruff_python_semantic::analyze::typing::{self, PathlibPathChecker, TypeChecker};
 use ruff_text_size::Ranged;
 
-/// ## What it does
-/// Checks for `pathlib.Path.with_suffix()` calls where
-/// the given suffix does not have a leading dot
-/// or the given suffix is a single dot `"."` and the
-/// Python version is less than 3.14.
-///
-/// ## Why is this bad?
-/// `Path.with_suffix()` will raise an error at runtime
-/// if the given suffix is not prefixed with a dot
-/// or, in versions prior to Python 3.14, if it is a single dot `"."`.
-///
-/// ## Example
-///
-/// ```python
-/// from pathlib import Path
-///
-/// path = Path()
-///
-/// path.with_suffix("py")
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// from pathlib import Path
-///
-/// path = Path()
-///
-/// path.with_suffix(".py")
-/// ```
-///
-/// ## Known problems
-/// This rule is likely to have false negatives, as Ruff can only emit the
-/// lint if it can say for sure that a binding refers to a `Path` object at
-/// runtime. Due to type inference limitations, Ruff is currently only
-/// confident about this if it can see that the binding originates from a
-/// function parameter annotated with `Path` or from a direct assignment to a
-/// `Path()` constructor call.
-///
-/// ## Fix safety
-/// The fix for this rule adds a leading period to the string passed
-/// to the `with_suffix()` call. This fix is marked as unsafe, as it
-/// changes runtime behaviour: the call would previously always have
-/// raised an exception, but no longer will.
-///
-/// Moreover, it's impossible to determine if this is the correct fix
-/// for a given situation (it's possible that the string was correct
-/// but was being passed to the wrong method entirely, for example).
-///
-/// No fix is offered if the suffix `"."` is given, since the intent is unclear.
+#[doc = r#"## What it does
+Checks for `pathlib.Path.with_suffix()` calls where
+the given suffix does not have a leading dot
+or the given suffix is a single dot `"."` and the
+Python version is less than 3.14.
+
+## Why is this bad?
+`Path.with_suffix()` will raise an error at runtime
+if the given suffix is not prefixed with a dot
+or, in versions prior to Python 3.14, if it is a single dot `"."`.
+
+## Example
+
+```python
+from pathlib import Path
+
+path = Path()
+
+path.with_suffix("py")
+```
+
+Use instead:
+
+```python
+from pathlib import Path
+
+path = Path()
+
+path.with_suffix(".py")
+```
+
+## Known problems
+This rule is likely to have false negatives, as Ruff can only emit the
+lint if it can say for sure that a binding refers to a `Path` object at
+runtime. Due to type inference limitations, Ruff is currently only
+confident about this if it can see that the binding originates from a
+function parameter annotated with `Path` or from a direct assignment to a
+`Path()` constructor call.
+
+## Fix safety
+The fix for this rule adds a leading period to the string passed
+to the `with_suffix()` call. This fix is marked as unsafe, as it
+changes runtime behaviour: the call would previously always have
+raised an exception, but no longer will.
+
+Moreover, it's impossible to determine if this is the correct fix
+for a given situation (it's possible that the string was correct
+but was being passed to the wrong method entirely, for example).
+
+No fix is offered if the suffix `"."` is given, since the intent is unclear."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.10.0", category = Category::Correctness)]
 pub(crate) struct InvalidPathlibWithSuffix {
@@ -85,7 +85,6 @@ impl Violation for InvalidPathlibWithSuffix {
     }
 }
 
-/// PTH210
 pub(crate) fn invalid_pathlib_with_suffix(checker: &Checker, call: &ast::ExprCall) {
     let (func, arguments) = (&call.func, &call.arguments);
 

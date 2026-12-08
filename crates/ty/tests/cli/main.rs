@@ -216,21 +216,21 @@ fn test_respect_ignore_files() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Paths specified on the CLI are relative to the current working directory and not the project root.
-///
-/// We test this by adding an extra search path from the CLI to the libs directory when
-/// running the CLI from the child directory (using relative paths).
-///
-/// Project layout:
-/// ```
-///  - libs
-///    |- utils.py
-///  - child
-///    | - test.py
-/// - pyproject.toml
-/// ```
-///
-/// And the command is run in the `child` directory.
+#[doc = " Paths specified on the CLI are relative to the current working directory and not the project root."]
+#[doc = ""]
+#[doc = " We test this by adding an extra search path from the CLI to the libs directory when"]
+#[doc = " running the CLI from the child directory (using relative paths)."]
+#[doc = ""]
+#[doc = " Project layout:"]
+#[doc = " ```"]
+#[doc = "  - libs"]
+#[doc = "    |- utils.py"]
+#[doc = "  - child"]
+#[doc = "    | - test.py"]
+#[doc = " - pyproject.toml"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " And the command is run in the `child` directory."]
 #[test]
 fn cli_arguments_are_relative_to_the_current_directory() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -289,19 +289,19 @@ fn cli_arguments_are_relative_to_the_current_directory() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Paths specified in a configuration file are relative to the project root.
-///
-/// We test this by adding `libs` (as a relative path) to the extra search path in the configuration and run
-/// the CLI from a subdirectory.
-///
-/// Project layout:
-/// ```
-///  - libs
-///    |- utils.py
-///  - child
-///    | - test.py
-/// - pyproject.toml
-/// ```
+#[doc = " Paths specified in a configuration file are relative to the project root."]
+#[doc = ""]
+#[doc = " We test this by adding `libs` (as a relative path) to the extra search path in the configuration and run"]
+#[doc = " the CLI from a subdirectory."]
+#[doc = ""]
+#[doc = " Project layout:"]
+#[doc = " ```"]
+#[doc = "  - libs"]
+#[doc = "    |- utils.py"]
+#[doc = "  - child"]
+#[doc = "    | - test.py"]
+#[doc = " - pyproject.toml"]
+#[doc = " ```"]
 #[test]
 fn paths_in_configuration_files_are_relative_to_the_project_root() -> anyhow::Result<()> {
     let case = CliTest::with_files([
@@ -626,7 +626,6 @@ fn concise_diagnostics() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Check which CLI and environment settings force ANSI styling in a piped diagnostic.
 #[test_case(None,           &[]                                             => false; "automatic detection")]
 #[test_case(None,           &[("FORCE_COLOR", "0")]                         => true;  "force color")]
 #[test_case(None,           &[("FORCE_COLOR", ""), ("CLICOLOR_FORCE", "0")] => true;  "empty force color defers")]
@@ -1027,14 +1026,6 @@ fn sarif_diagnostics() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// This tests the diagnostic format for revealed type.
-///
-/// This test was introduced because changes were made to
-/// how the revealed type diagnostic was constructed and
-/// formatted in "verbose" mode. But it required extra
-/// logic to ensure the concise version didn't regress on
-/// information content. So this test was introduced to
-/// capture that.
 #[test]
 fn concise_revealed_type() -> anyhow::Result<()> {
     let case = CliTest::with_file(

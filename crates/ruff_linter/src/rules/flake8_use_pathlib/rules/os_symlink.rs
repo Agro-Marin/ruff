@@ -13,41 +13,41 @@ use crate::rules::flake8_use_pathlib::helpers::{
 };
 use crate::{FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for uses of `os.symlink`.
-///
-/// ## Why is this bad?
-/// `pathlib` offers a high-level API for path manipulation, as compared to
-/// the lower-level API offered by `os.symlink`.
-///
-/// ## Example
-/// ```python
-/// import os
-///
-/// os.symlink("usr/bin/python", "tmp/python", target_is_directory=False)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from pathlib import Path
-///
-/// Path("tmp/python").symlink_to("usr/bin/python")
-/// ```
-///
-/// ## Known issues
-/// While using `pathlib` can improve the readability and type safety of your code,
-/// it can be less performant than the lower-level alternatives that work directly with strings,
-/// especially on older versions of Python.
-///
-/// ## Fix Safety
-/// This rule's fix is marked as unsafe if the replacement would remove comments attached to the original expression.
-///
-/// ## References
-/// - [Python documentation: `Path.symlink_to`](https://docs.python.org/3/library/pathlib.html#pathlib.Path.symlink_to)
-/// - [PEP 428 – The pathlib module – object-oriented filesystem paths](https://peps.python.org/pep-0428/)
-/// - [Correspondence between `os` and `pathlib`](https://docs.python.org/3/library/pathlib.html#corresponding-tools)
-/// - [Why you should be using pathlib](https://treyhunner.com/2018/12/why-you-should-be-using-pathlib/)
-/// - [No really, pathlib is great](https://treyhunner.com/2019/01/no-really-pathlib-is-great/)
+#[doc = r#"## What it does
+Checks for uses of `os.symlink`.
+
+## Why is this bad?
+`pathlib` offers a high-level API for path manipulation, as compared to
+the lower-level API offered by `os.symlink`.
+
+## Example
+```python
+import os
+
+os.symlink("usr/bin/python", "tmp/python", target_is_directory=False)
+```
+
+Use instead:
+```python
+from pathlib import Path
+
+Path("tmp/python").symlink_to("usr/bin/python")
+```
+
+## Known issues
+While using `pathlib` can improve the readability and type safety of your code,
+it can be less performant than the lower-level alternatives that work directly with strings,
+especially on older versions of Python.
+
+## Fix Safety
+This rule's fix is marked as unsafe if the replacement would remove comments attached to the original expression.
+
+## References
+- [Python documentation: `Path.symlink_to`](https://docs.python.org/3/library/pathlib.html#pathlib.Path.symlink_to)
+- [PEP 428 – The pathlib module – object-oriented filesystem paths](https://peps.python.org/pep-0428/)
+- [Correspondence between `os` and `pathlib`](https://docs.python.org/3/library/pathlib.html#corresponding-tools)
+- [Why you should be using pathlib](https://treyhunner.com/2018/12/why-you-should-be-using-pathlib/)
+- [No really, pathlib is great](https://treyhunner.com/2019/01/no-really-pathlib-is-great/)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.13.0", category = Category::Pedantic)]
 pub(crate) struct OsSymlink;
@@ -65,7 +65,6 @@ impl Violation for OsSymlink {
     }
 }
 
-/// PTH211
 pub(crate) fn os_symlink(checker: &Checker, call: &ExprCall, segments: &[&str]) {
     if segments != ["os", "symlink"] {
         return;

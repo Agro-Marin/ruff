@@ -1,10 +1,3 @@
-//! Build script to package our vendored typeshed files
-//! into a zip archive that can be included in the Ruff binary.
-//!
-//! This script should be automatically run at build time
-//! whenever the script itself changes, or whenever any files
-//! in `crates/ty_vendored/vendor/typeshed` change.
-
 use std::fs::File;
 use std::io::Write;
 use std::path::Path;
@@ -31,11 +24,6 @@ const TY_EXTENSIONS_STUBS: &[(&str, &str)] = &[
 ];
 const TYPESHED_ZIP_LOCATION: &str = "/zipped_typeshed.zip";
 
-/// Recursively zip the contents of the entire typeshed directory and patch typeshed
-/// on the fly to include the `ty_extensions` module.
-///
-/// This routine is adapted from a recipe at
-/// <https://github.com/zip-rs/zip-old/blob/5d0f198124946b7be4e5969719a7f29f363118cd/examples/write_dir.rs>
 fn write_zipped_typeshed_to(writer: File) -> ZipResult<File> {
     let mut zip = ZipWriter::new(writer);
 

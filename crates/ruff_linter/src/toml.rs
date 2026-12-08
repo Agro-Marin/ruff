@@ -46,7 +46,6 @@ pub fn lint_toml(
     context.into_diagnostics()
 }
 
-/// Generate [`Diagnostic`]s for a TOML configuration file, iteratively fixing until stable.
 pub fn lint_fix_toml<'a>(
     path: &Path,
     source: &'a str,

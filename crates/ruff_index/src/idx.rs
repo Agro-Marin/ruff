@@ -1,8 +1,5 @@
 use std::hash::Hash;
 
-/// Represents a newtype wrapper used to index into a Vec or a slice.
-///
-/// You can use the [`newtype_index`](crate::newtype_index) macro to define your own index.
 pub trait Idx: Copy + PartialEq + Eq + Hash + std::fmt::Debug + 'static {
     fn new(value: usize) -> Self;
 

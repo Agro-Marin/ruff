@@ -143,51 +143,51 @@ impl FormatRule<Expr, PyFormatContext<'_>> for FormatExpr {
     }
 }
 
-/// The comments below are trailing on the addition, but it's also outside the
-/// parentheses
-/// ```python
-/// x = [
-///     # comment leading
-///     (1 + 2)  # comment trailing
-/// ]
-/// ```
-/// as opposed to
-/// ```python
-/// x = [(
-///     # comment leading
-///     1 + 2  # comment trailing
-/// )]
-/// ```
-/// , where the comments are inside the parentheses. That is also affects list
-/// formatting, where we want to avoid moving the comments after the comma inside
-/// the parentheses:
-/// ```python
-/// data = [
-///     (
-///         b"\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00"
-///         b"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
-///     ),  # Point (0 0)
-/// ]
-/// ```
-/// We could mark those comments as trailing in list but it's easier to handle
-/// them here too.
-///
-/// So given
-/// ```python
-/// x = [
-///     # comment leading outer
-///     (
-///         # comment leading inner
-///         1 + 2 # comment trailing inner
-///     ) # comment trailing outer
-/// ]
-/// ```
-/// we want to keep the inner an outer comments outside the parentheses and the inner ones inside.
-/// This is independent of whether they are own line or end-of-line comments, though end-of-line
-/// comments can become own line comments when we discard nested parentheses.
-///
-/// Style decision: When there are multiple nested parentheses around an expression, we consider the
-/// outermost parentheses the relevant ones and discard the others.
+#[doc = " The comments below are trailing on the addition, but it's also outside the"]
+#[doc = " parentheses"]
+#[doc = " ```python"]
+#[doc = " x = ["]
+#[doc = "     # comment leading"]
+#[doc = "     (1 + 2)  # comment trailing"]
+#[doc = " ]"]
+#[doc = " ```"]
+#[doc = " as opposed to"]
+#[doc = " ```python"]
+#[doc = " x = [("]
+#[doc = "     # comment leading"]
+#[doc = "     1 + 2  # comment trailing"]
+#[doc = " )]"]
+#[doc = " ```"]
+#[doc = " , where the comments are inside the parentheses. That is also affects list"]
+#[doc = " formatting, where we want to avoid moving the comments after the comma inside"]
+#[doc = " the parentheses:"]
+#[doc = " ```python"]
+#[doc = " data = ["]
+#[doc = "     ("]
+#[doc = "         b\"\\x01\\x01\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\""]
+#[doc = "         b\"\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\""]
+#[doc = "     ),  # Point (0 0)"]
+#[doc = " ]"]
+#[doc = " ```"]
+#[doc = " We could mark those comments as trailing in list but it's easier to handle"]
+#[doc = " them here too."]
+#[doc = ""]
+#[doc = " So given"]
+#[doc = " ```python"]
+#[doc = " x = ["]
+#[doc = "     # comment leading outer"]
+#[doc = "     ("]
+#[doc = "         # comment leading inner"]
+#[doc = "         1 + 2 # comment trailing inner"]
+#[doc = "     ) # comment trailing outer"]
+#[doc = " ]"]
+#[doc = " ```"]
+#[doc = " we want to keep the inner an outer comments outside the parentheses and the inner ones inside."]
+#[doc = " This is independent of whether they are own line or end-of-line comments, though end-of-line"]
+#[doc = " comments can become own line comments when we discard nested parentheses."]
+#[doc = ""]
+#[doc = " Style decision: When there are multiple nested parentheses around an expression, we consider the"]
+#[doc = " outermost parentheses the relevant ones and discard the others."]
 fn format_with_parentheses_comments(
     expression: &Expr,
     node_comments: &LeadingDanglingTrailingComments,
@@ -280,9 +280,6 @@ fn format_with_parentheses_comments(
     )
 }
 
-/// Wraps an expression in optional parentheses except if its [`NeedsParentheses::needs_parentheses`] implementation
-/// indicates that it is okay to omit the parentheses. For example, parentheses can always be omitted for lists,
-/// because they already bring their own parentheses.
 pub(crate) fn maybe_parenthesize_expression<'a, T>(
     expression: &'a Expr,
     parent: T,
@@ -457,15 +454,6 @@ impl<'ast> IntoFormat<PyFormatContext<'ast>> for Expr {
     }
 }
 
-/// Tests if it is safe to omit the optional parentheses.
-///
-/// We prefer parentheses at least in the following cases:
-/// * The expression contains more than one unparenthesized expression with the same precedence. For example,
-///   the expression `a * b * c` contains two multiply operations. We prefer parentheses in that case.
-///   `(a * b) * c` or `a * b + c` are okay, because the subexpression is parenthesized, or the expression uses operands with a lower precedence
-/// * The expression contains at least one parenthesized sub expression (optimization to avoid unnecessary work)
-///
-/// This mimics Black's [`_maybe_split_omitting_optional_parens`](https://github.com/psf/black/blob/d1248ca9beaf0ba526d265f4108836d89cf551b7/src/black/linegen.py#L746-L820)
 pub(crate) fn can_omit_optional_parentheses(expr: &Expr, context: &PyFormatContext) -> bool {
     let mut visitor = CanOmitOptionalParenthesesVisitor::new(context);
     visitor.visit_subexpression(expr);
@@ -684,7 +672,6 @@ impl<'input> SourceOrderVisitor<'input> for CanOmitOptionalParenthesesVisitor<'i
 enum First<'a> {
     None,
 
-    /// Expression starts with a non-parentheses token. E.g. `not a`
     Token,
 
     Expression(&'a Expr),
@@ -706,96 +693,68 @@ impl<'a> First<'a> {
     }
 }
 
-/// A call chain consists only of attribute access (`.` operator), function/method calls and
-/// subscripts. We use fluent style for the call chain if there are at least two attribute dots
-/// after call parentheses or subscript brackets. In case of fluent style the parentheses/bracket
-/// will close on the previous line and the dot gets its own line, otherwise the line will start
-/// with the closing parentheses/bracket and the dot follows immediately after.
-///
-/// Below, the left hand side of the addition has only a single attribute access after a call, the
-/// second `.filter`. The first `.filter` is a call, but it doesn't follow a call. The right hand
-/// side has two, the `.limit_results` after the call and the `.filter` after the subscript, so it
-/// gets formatted in fluent style. The outer expression we assign to `blogs` has zero since the
-/// `.all` follows attribute parentheses and not call parentheses.
-///
-/// ```python
-/// blogs = (
-///     Blog.objects.filter(
-///         entry__headline__contains="Lennon",
-///     ).filter(
-///         entry__pub_date__year=2008,
-///     )
-///     + Blog.objects.filter(
-///         entry__headline__contains="McCartney",
-///     )
-///     .limit_results[:10]
-///     .filter(
-///         entry__pub_date__year=2010,
-///     )
-/// ).all()
-/// ```
-///
-/// In [`preview`](crate::preview::is_fluent_layout_split_first_call_enabled), we also track the position of the leftmost call or
-/// subscript on an attribute in the chain and break just before the dot.
-///
-/// So, for example, the right-hand summand in the above expression
-/// would get formatted as:
-/// ```python
-///     Blog.objects
-///     .filter(
-///         entry__headline__contains="McCartney",
-///     )
-///     .limit_results[:10]
-///     .filter(
-///         entry__pub_date__year=2010,
-///     )
-/// ```
+#[doc = " A call chain consists only of attribute access (`.` operator), function/method calls and"]
+#[doc = " subscripts. We use fluent style for the call chain if there are at least two attribute dots"]
+#[doc = " after call parentheses or subscript brackets. In case of fluent style the parentheses/bracket"]
+#[doc = " will close on the previous line and the dot gets its own line, otherwise the line will start"]
+#[doc = " with the closing parentheses/bracket and the dot follows immediately after."]
+#[doc = ""]
+#[doc = " Below, the left hand side of the addition has only a single attribute access after a call, the"]
+#[doc = " second `.filter`. The first `.filter` is a call, but it doesn't follow a call. The right hand"]
+#[doc = " side has two, the `.limit_results` after the call and the `.filter` after the subscript, so it"]
+#[doc = " gets formatted in fluent style. The outer expression we assign to `blogs` has zero since the"]
+#[doc = " `.all` follows attribute parentheses and not call parentheses."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " blogs = ("]
+#[doc = "     Blog.objects.filter("]
+#[doc = "         entry__headline__contains=\"Lennon\","]
+#[doc = "     ).filter("]
+#[doc = "         entry__pub_date__year=2008,"]
+#[doc = "     )"]
+#[doc = "     + Blog.objects.filter("]
+#[doc = "         entry__headline__contains=\"McCartney\","]
+#[doc = "     )"]
+#[doc = "     .limit_results[:10]"]
+#[doc = "     .filter("]
+#[doc = "         entry__pub_date__year=2010,"]
+#[doc = "     )"]
+#[doc = " ).all()"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " In [`preview`](crate::preview::is_fluent_layout_split_first_call_enabled), we also track the position of the leftmost call or"]
+#[doc = " subscript on an attribute in the chain and break just before the dot."]
+#[doc = ""]
+#[doc = " So, for example, the right-hand summand in the above expression"]
+#[doc = " would get formatted as:"]
+#[doc = " ```python"]
+#[doc = "     Blog.objects"]
+#[doc = "     .filter("]
+#[doc = "         entry__headline__contains=\"McCartney\","]
+#[doc = "     )"]
+#[doc = "     .limit_results[:10]"]
+#[doc = "     .filter("]
+#[doc = "         entry__pub_date__year=2010,"]
+#[doc = "     )"]
+#[doc = " ```"]
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
 pub enum CallChainLayout {
-    /// The root of a call chain
     #[default]
     Default,
 
-    /// A nested call chain element that uses fluent style.
     Fluent(AttributeState),
 
-    /// A nested call chain element not using fluent style.
     NonFluent,
 }
 
-/// Records information about the current position within
-/// a call chain.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AttributeState {
-    /// Stores the number of calls or subscripts
-    /// to the left of the current position in a chain.
-    ///
-    /// Consecutive calls/subscripts on a single
-    /// object only count once. For example, if we are at
-    /// `c` in `a.b()[0]()().c()` then this number would be 1.
-    ///
-    /// Caveat: If the root of the chain is parenthesized,
-    /// it contributes +1 to this count, even if it is not
-    /// a call or subscript. But the name
-    /// `CallLikeOrParenthesizedRootPreceding`
-    /// is a tad unwieldy, and this also rarely occurs.
     CallLikePreceding(u32),
-    /// Indicates that we are at the first called or
-    /// subscripted object in the chain
-    ///
-    /// For example, if we are at `b` in `a.b()[0]()().c()`
     FirstCallLike,
-    /// Indicates that we are to the left of the first
-    /// called or subscripted object in the chain, and therefore
-    /// need not break.
-    ///
-    /// For example, if we are at `a` in `a.b()[0]()().c()`
     BeforeFirstCallLike,
 }
 
 impl CallChainLayout {
-    /// Returns new state decreasing count of remaining calls/subscripts
-    /// to traverse, or the state `FirstCallOrSubscript`, as appropriate.
     #[must_use]
     fn decrement_call_like_count(self) -> Self {
         match self {
@@ -810,9 +769,6 @@ impl CallChainLayout {
         }
     }
 
-    /// Returns with state change
-    /// `FirstCallOrSubscript` -> `BeforeFirstCallOrSubscript`
-    /// and otherwise returns unchanged.
     #[must_use]
     fn transition_after_attribute(self) -> Self {
         match self {
@@ -827,24 +783,6 @@ impl CallChainLayout {
         matches!(self, Self::Fluent(AttributeState::FirstCallLike))
     }
 
-    /// Returns either `Fluent` or `NonFluent` depending on a
-    /// heuristic computed for the whole chain.
-    ///
-    /// Explicitly, the criterion to return `Fluent` is
-    /// as follows:
-    ///
-    /// 1. Beginning from the right (i.e. the `expr` itself),
-    ///    traverse inwards past calls, subscripts, and attribute
-    ///    expressions until we meet the first expression that is
-    ///    either none of these or else is parenthesized. This will
-    ///    be the _root_ of the call chain.
-    /// 2. Count the number of _attribute values_ that are _called
-    ///    or subscripted_ in the chain (note that this includes the
-    ///    root but excludes the rightmost attribute in the chain since
-    ///    it is not the _value_ of some attribute).
-    /// 3. If the root is parenthesized, add 1 to that value.
-    /// 4. If the total is at least 2, return `Fluent`. Otherwise
-    ///    return `NonFluent`
     fn from_expression(mut expr: ExprRef, context: &PyFormatContext) -> Self {
 
         let mut computed_attribute_values_after_parentheses = 0;
@@ -891,8 +829,6 @@ impl CallChainLayout {
         }
     }
 
-    /// Determine whether to actually apply fluent layout in attribute, call and subscript
-    /// formatting
     fn apply_in_node<'a>(
         self,
         item: impl Into<ExprRef<'a>>,
@@ -917,9 +853,7 @@ impl CallChainLayout {
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub(crate) enum OwnParentheses {
-    /// The node has parentheses, but they are empty (e.g., `[]` or `f()`).
     Empty,
-    /// The node has parentheses, and they are non-empty (e.g., `[1]` or `f(1)`).
     NonEmpty,
 }
 
@@ -929,12 +863,6 @@ impl OwnParentheses {
     }
 }
 
-/// Returns the [`OwnParentheses`] value for a given [`Expr`], to indicate whether it has its
-/// own parentheses or is itself parenthesized.
-///
-/// Differs from [`has_own_parentheses`] in that it returns [`OwnParentheses::NonEmpty`] for
-/// parenthesized expressions, like `(1)` or `([1])`, regardless of whether those expression have
-/// their _own_ parentheses.
 pub(crate) fn has_parentheses(expr: &Expr, context: &PyFormatContext) -> Option<OwnParentheses> {
     let own_parentheses = has_own_parentheses(expr, context);
 
@@ -949,13 +877,6 @@ pub(crate) fn has_parentheses(expr: &Expr, context: &PyFormatContext) -> Option<
     own_parentheses
 }
 
-/// Returns the [`OwnParentheses`] value for a given [`Expr`], to indicate whether it has its
-/// own parentheses, and whether those parentheses are empty.
-///
-/// A node is considered to have its own parentheses if it includes a `[]`, `()`, or `{}` pair
-/// that is inherent to the node (e.g., as in `f()`, `[]`, or `{1: 2}`, but not `(a.b.c)`).
-///
-/// Parentheses are considered to be non-empty if they contain any elements or comments.
 pub(crate) fn has_own_parentheses(
     expr: &Expr,
     context: &PyFormatContext,
@@ -1007,33 +928,33 @@ pub(crate) fn has_own_parentheses(
     }
 }
 
-/// Returns `true` if the expression can hug directly to enclosing parentheses, as in Black's
-/// `hug_parens_with_braces_and_square_brackets` or `multiline_string_handling` preview styles behavior.
-///
-/// For example, in preview style, given:
-/// ```python
-/// ([1, 2, 3,])
-/// ```
-///
-/// We want to format it as:
-/// ```python
-/// ([
-///     1,
-///     2,
-///     3,
-/// ])
-/// ```
-///
-/// As opposed to:
-/// ```python
-/// (
-///     [
-///         1,
-///         2,
-///         3,
-///     ]
-/// )
-/// ```
+#[doc = " Returns `true` if the expression can hug directly to enclosing parentheses, as in Black's"]
+#[doc = " `hug_parens_with_braces_and_square_brackets` or `multiline_string_handling` preview styles behavior."]
+#[doc = ""]
+#[doc = " For example, in preview style, given:"]
+#[doc = " ```python"]
+#[doc = " ([1, 2, 3,])"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " We want to format it as:"]
+#[doc = " ```python"]
+#[doc = " (["]
+#[doc = "     1,"]
+#[doc = "     2,"]
+#[doc = "     3,"]
+#[doc = " ])"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " As opposed to:"]
+#[doc = " ```python"]
+#[doc = " ("]
+#[doc = "     ["]
+#[doc = "         1,"]
+#[doc = "         2,"]
+#[doc = "         3,"]
+#[doc = "     ]"]
+#[doc = " )"]
+#[doc = " ```"]
 pub(crate) fn is_expression_huggable(expr: &Expr, context: &PyFormatContext) -> bool {
     match expr {
         Expr::Tuple(_)
@@ -1074,12 +995,6 @@ pub(crate) fn is_expression_huggable(expr: &Expr, context: &PyFormatContext) -> 
     }
 }
 
-/// The precedence of [python operators](https://docs.python.org/3/reference/expressions.html#operator-precedence) from
-/// highest to lowest priority.
-///
-/// Ruff uses the operator precedence to decide in which order to split operators:
-/// Operators with a lower precedence split before higher-precedence operators.
-/// Splitting by precedence ensures that the visual grouping reflects the precedence.
 #[derive(Debug, Copy, Clone, Ord, PartialOrd, Eq, PartialEq)]
 enum OperatorPrecedence {
     None,
@@ -1115,9 +1030,6 @@ impl From<Operator> for OperatorPrecedence {
     }
 }
 
-/// Returns `true` if `expr` is an expression that can be split into multiple lines.
-///
-/// Returns `false` for expressions that are guaranteed to never split.
 pub(crate) fn is_splittable_expression(expr: &Expr, context: &PyFormatContext) -> bool {
     match expr {
         Expr::Named(_)
@@ -1173,8 +1085,6 @@ pub(crate) fn is_splittable_expression(expr: &Expr, context: &PyFormatContext) -
     }
 }
 
-/// Returns `true` if `expr` is invalid in a type-expression position unless the source keeps it
-/// parenthesized.
 pub(crate) const fn is_invalid_type_expression(expr: &Expr) -> bool {
     matches!(
         expr,
@@ -1182,14 +1092,6 @@ pub(crate) const fn is_invalid_type_expression(expr: &Expr) -> bool {
     )
 }
 
-/// Returns the sub-expression to which the left-most character in expression belongs.
-///
-/// For example, in the expression `a + b * c`, the left-most subexpression is `a`. But for
-/// the expression `{ "a": 1 }`, the left-most subexpression is the dictionary, and not `"a"` because
-/// the `{` belongs to the dictionary.
-///
-/// Parenthesized expressions are treated as belonging to the enclosing expression. Therefore, the left
-/// most expression for `(a + b) * c` is `a + b` and not `a`.
 pub(crate) fn left_most<'expr>(expression: &'expr Expr, trivia: &TriviaRanges) -> &'expr Expr {
     let mut current = expression;
     loop {

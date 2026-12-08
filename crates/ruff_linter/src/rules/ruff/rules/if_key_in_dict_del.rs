@@ -9,29 +9,29 @@ use crate::{AlwaysFixableViolation, Applicability, Edit, Fix};
 type Key = Expr;
 type Dict = ExprName;
 
-/// ## What it does
-/// Checks for `if key in dictionary: del dictionary[key]`.
-///
-/// ## Why is this bad?
-/// To remove a key-value pair from a dictionary, it's more concise to use `.pop(..., None)`.
-///
-/// ## Example
-///
-/// ```python
-/// dictionary = {}
-/// if key in dictionary:
-///     del dictionary[key]
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// dictionary = {}
-/// dictionary.pop(key, None)
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as safe, unless the if statement contains comments.
+#[doc = r#"## What it does
+Checks for `if key in dictionary: del dictionary[key]`.
+
+## Why is this bad?
+To remove a key-value pair from a dictionary, it's more concise to use `.pop(..., None)`.
+
+## Example
+
+```python
+dictionary = {}
+if key in dictionary:
+    del dictionary[key]
+```
+
+Use instead:
+
+```python
+dictionary = {}
+dictionary.pop(key, None)
+```
+
+## Fix safety
+This rule's fix is marked as safe, unless the if statement contains comments."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.10.0", category = Category::Complexity)]
 pub(crate) struct IfKeyInDictDel;
@@ -47,7 +47,6 @@ impl AlwaysFixableViolation for IfKeyInDictDel {
     }
 }
 
-/// RUF051
 pub(crate) fn if_key_in_dict_del(checker: &Checker, stmt: &StmtIf) {
     if !stmt.elif_else_clauses.is_empty() {
         return;

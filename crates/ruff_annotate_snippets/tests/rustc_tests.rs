@@ -1,7 +1,3 @@
-//! These tests have been adapted from [Rust's parser tests][parser-tests].
-//!
-//! [parser-tests]: https://github.com/rust-lang/rust/blob/894f7a4ba6554d3797404bbf550d9919df060b97/compiler/rustc_parse/src/parser/tests.rs
-
 use annotate_snippets::{AnnotationKind, Group, Level, Origin, Padding, Patch, Renderer, Snippet};
 
 use annotate_snippets::renderer::DecorStyle;

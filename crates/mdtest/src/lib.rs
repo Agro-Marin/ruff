@@ -17,17 +17,10 @@ use ruff_text_size::{Ranged, TextRange};
 use crate::matcher::Failure;
 use crate::parser::{BacktickOffsets, EmbeddedFileSourceMap, MarkdownTest};
 
-/// Filter which tests to run in mdtest.
-///
-/// Only tests whose names contain this filter string will be executed.
 const MDTEST_TEST_FILTER: &str = "MDTEST_TEST_FILTER";
 
-/// If set to a value other than "0", updates the content of inline snapshots.
 const MDTEST_UPDATE_SNAPSHOTS: &str = "MDTEST_UPDATE_SNAPSHOTS";
 
-/// Switch mdtest output format to GitHub Actions annotations.
-///
-/// If set (to any value), mdtest will output errors in GitHub Actions format.
 const MDTEST_GITHUB_ANNOTATIONS_FORMAT: &str = "MDTEST_GITHUB_ANNOTATIONS_FORMAT";
 
 mod assertion;
@@ -35,16 +28,11 @@ mod diagnostic;
 pub mod matcher;
 pub mod parser;
 
-/// Options that customize how an mdtest suite is run.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct RunOptions {
-    /// The rule expected by an otherwise unqualified `# error` assertion.
     pub default_error_rule: Option<&'static str>,
 }
 
-/// Run `path` as a markdown test suite with given `title`.
-///
-/// Panic on test failure, and print failure details.
 pub fn run<C>(
     absolute_fixture_path: &Utf8Path,
     relative_fixture_path: &Utf8Path,
@@ -155,7 +143,6 @@ pub fn run<C>(
     Ok(())
 }
 
-/// Determine the output format from the `MDTEST_GITHUB_ANNOTATIONS_FORMAT` environment variable.
 fn output_format() -> OutputFormat {
     if std::env::var(MDTEST_GITHUB_ANNOTATIONS_FORMAT).is_ok() {
         OutputFormat::GitHub
@@ -164,14 +151,9 @@ fn output_format() -> OutputFormat {
     }
 }
 
-/// Defines the format in which mdtest should print an error to the terminal
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OutputFormat {
-    /// The format `cargo test` should use by default.
     Cli,
-    /// A format that will provide annotations from GitHub Actions
-    /// if mdtest fails on a PR.
-    /// See <https://docs.github.com/en/actions/writing-workflows/choosing-what-your-workflow-does/workflow-commands-for-github-actions#setting-an-error-message>
     GitHub,
 }
 
@@ -180,14 +162,6 @@ impl OutputFormat {
         matches!(self, OutputFormat::Cli)
     }
 
-    /// Write a test error in the appropriate format.
-    ///
-    /// For CLI format, errors are appended to `assertion_buf` so they appear
-    /// in the assertion-failure message.
-    ///
-    /// For GitHub format, errors are printed directly to stdout so that GitHub
-    /// Actions can detect them as workflow commands. Workflow commands must
-    /// appear at the beginning of a line in stdout to be parsed by GitHub.
     #[expect(clippy::print_stdout)]
     fn write_error(
         self,
@@ -217,10 +191,6 @@ impl OutputFormat {
         }
     }
 
-    /// Write a module-resolution inconsistency in the appropriate format.
-    ///
-    /// See `write_error` for details on why GitHub-format
-    /// messages must be printed directly to stdout.
     #[expect(clippy::print_stdout)]
     pub fn write_inconsistency(
         self,
@@ -240,17 +210,6 @@ impl OutputFormat {
     }
 }
 
-/// Indents every line except the first when formatting `T` by four spaces.
-///
-/// ## Examples
-/// Wrapping the message part indents the `error[...]` diagnostic frame by four spaces:
-///
-/// ```text
-/// crates/ty_python_semantic/resources/mdtest/mro.md:465 Fixing the diagnostics caused a fatal error:
-///        error[internal-error]: Applying fixes introduced a syntax error. Reverting changes.
-///        --> src/mdtest_snippet.py:1:1
-///        info: This indicates a bug in ty.
-/// ```
 struct Indented<T>(T);
 
 impl<T> std::fmt::Display for Indented<T>
@@ -287,20 +246,15 @@ impl Write for IndentingWriter<'_, '_> {
 
 pub type Failures = Vec<FileFailures>;
 
-/// The failures for a single file in a test by line number.
 pub struct FileFailures {
-    /// Positional information about the code block(s) to reconstruct absolute line numbers.
     pub backtick_offsets: Vec<BacktickOffsets>,
 
-    /// The failures by lines in the file.
     pub by_line: matcher::FailuresByLine,
 }
 
-/// File in a test.
 pub struct TestFile<'a> {
     pub file: ruff_db::files::File,
 
-    /// Information about the checkable code block(s) that compose this file.
     pub code_blocks: Vec<parser::CodeBlock<'a>>,
 }
 
@@ -568,12 +522,6 @@ pub struct MarkdownEdit {
     replacement: String,
 }
 
-/// Run a function over an embedded test file, catching any panics that occur in the process.
-///
-/// If no panic occurs, the result of the function is returned as an `Ok()` variant.
-///
-/// If a panic occurs, a nicely formatted [`FileFailures`] is returned as an `Err()` variant to
-/// be formatted into a diagnostic message by callers.
 pub fn attempt_test<'a, T, F>(
     test_fn: F,
     test_file: &'a TestFile<'a>,
@@ -728,10 +676,6 @@ pub(crate) mod tests {
     use ruff_db::system::{DbWithTestSystem, System, TestSystem};
     use ruff_db::vendored::VendoredFileSystem;
 
-    /// Database that can be used for testing.
-    ///
-    /// Uses an in-memory filesystem and an empty vendored filesystem. Since the
-    /// parser only needs source text and line info, no typeshed stubs are required.
     #[salsa::db]
     #[derive(Default, Clone)]
     pub(crate) struct TestDb {

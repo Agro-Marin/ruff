@@ -9,9 +9,7 @@ use ty_python_core::definition::Definition;
 #[derive(Debug, PartialEq, Eq, Hash)]
 pub enum TypeDefinition<'db> {
     Module(Module<'db>),
-    /// A class created via a `class` statement.
     StaticClass(Definition<'db>),
-    /// A class created dynamically via `type(name, bases, dict)`.
     DynamicClass(Definition<'db>),
     Function(Definition<'db>),
     TypeVar(Definition<'db>),

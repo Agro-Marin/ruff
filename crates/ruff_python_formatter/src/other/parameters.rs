@@ -15,21 +15,9 @@ use crate::prelude::*;
 
 #[derive(Debug, Copy, Clone, Eq, PartialEq, Default)]
 pub enum ParametersParentheses {
-    /// By default, parameters will always preserve their surrounding parentheses.
     #[default]
     Preserve,
 
-    /// Handle special cases where parentheses should never be used.
-    ///
-    /// An example where parentheses are never used for parameters would be with lambda
-    /// expressions. The following is invalid syntax:
-    /// ```python
-    /// lambda (x, y, z): ...
-    /// ```
-    /// Instead the lambda here should be:
-    /// ```python
-    /// lambda x, y, z: ...
-    /// ```
     Never,
 }
 
@@ -245,30 +233,13 @@ impl Format<PyFormatContext<'_>> for CommentsAroundText<'_> {
     }
 }
 
-/// `/` and `*` in a function signature
-///
-/// ```text
-/// def f(arg_a, /, arg_b, *, arg_c): pass
-///            ^ ^  ^    ^ ^  ^ slash preceding end
-///              ^  ^    ^ ^  ^ slash (a separator)
-///                 ^    ^ ^  ^ slash following start
-///                      ^ ^  ^ star preceding end
-///                        ^  ^ star (a separator)
-///                           ^ star following start
-/// ```
 #[derive(Debug)]
 pub(crate) struct ParameterSeparator {
-    /// The end of the last node or separator before this separator
     preceding_end: TextSize,
-    /// The range of the separator itself
     separator: TextRange,
-    /// The start of the first node or separator following this separator
     following_start: TextSize,
 }
 
-/// Finds slash and star in `f(a, /, b, *, c)` or `lambda a, /, b, *, c: 1`.
-///
-/// Returns the location of the slash and star separators, if any.
 pub(crate) fn find_parameter_separators(
     contents: &str,
     parameters: &Parameters,
@@ -360,96 +331,96 @@ pub(crate) fn find_parameter_separators(
     (slash, star)
 }
 
-/// Locates positional only parameters separator `/` or the keywords only parameters
-/// separator `*` comments.
-///
-/// ```python
-/// def test(
-///     a,
-///     # Positional only parameters after here
-///     /, # trailing positional argument comment.
-///     b,
-/// ):
-///     pass
-/// ```
-/// or
-/// ```python
-/// def f(
-///     a="",
-///     # Keyword only parameters only after here
-///     *, # trailing keyword argument comment.
-///     b="",
-/// ):
-///     pass
-/// ```
-/// or
-/// ```python
-/// def f(
-///     a,
-///     # positional only comment, leading
-///     /,  # positional only comment, trailing
-///     b,
-///     # keyword only comment, leading
-///     *, # keyword only comment, trailing
-///     c,
-/// ):
-///     pass
-/// ```
-/// Notably, the following is possible:
-/// ```python
-/// def f32(
-///     a,
-///     # positional only comment, leading
-///     /,  # positional only comment, trailing
-///     # keyword only comment, leading
-///     *, # keyword only comment, trailing
-///     c,
-/// ):
-///     pass
-/// ```
-///
-/// ## Background
-///
-/// ```text
-/// def f(a1, a2): pass
-///       ^^^^^^ parameters (args)
-/// ```
-/// Use a star to separate keyword only parameters:
-/// ```text
-/// def f(a1, a2, *, a3, a4): pass
-///       ^^^^^^            parameters (args)
-///                  ^^^^^^ keyword only parameters (kwargs)
-/// ```
-/// Use a slash to separate positional only parameters. Note that this changes the parameters left
-/// of the slash while the star change the parameters right of it:
-/// ```text
-/// def f(a1, a2, /, a3, a4): pass
-///       ^^^^^^            positional only parameters (posonlyargs)
-///                  ^^^^^^ parameters (args)
-/// ```
-/// You can combine both:
-/// ```text
-/// def f(a1, a2, /, a3, a4, *, a5, a6): pass
-///       ^^^^^^                       positional only parameters (posonlyargs)
-///                  ^^^^^^            parameters (args)
-///                             ^^^^^^ keyword only parameters (kwargs)
-/// ```
-/// They can all have defaults, meaning that the preceding node ends at the default instead of the
-/// argument itself:
-/// ```text
-/// def f(a1=1, a2=2, /, a3=3, a4=4, *, a5=5, a6=6): pass
-///          ^     ^        ^     ^        ^     ^ defaults
-///       ^^^^^^^^^^                               positional only parameters (posonlyargs)
-///                      ^^^^^^^^^^                parameters (args)
-///                                     ^^^^^^^^^^ keyword only parameters (kwargs)
-/// ```
-/// An especially difficult case is having no regular parameters, so comments from both slash and
-/// star will attach to either a2 or a3 and the next token is incorrect.
-/// ```text
-/// def f(a1, a2, /, *, a3, a4): pass
-///       ^^^^^^               positional only parameters (posonlyargs)
-///                     ^^^^^^ keyword only parameters (kwargs)
-/// ```
+#[doc = " Locates positional only parameters separator `/` or the keywords only parameters"]
+#[doc = " separator `*` comments."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " def test("]
+#[doc = "     a,"]
+#[doc = "     # Positional only parameters after here"]
+#[doc = "     /, # trailing positional argument comment."]
+#[doc = "     b,"]
+#[doc = " ):"]
+#[doc = "     pass"]
+#[doc = " ```"]
+#[doc = " or"]
+#[doc = " ```python"]
+#[doc = " def f("]
+#[doc = "     a=\"\","]
+#[doc = "     # Keyword only parameters only after here"]
+#[doc = "     *, # trailing keyword argument comment."]
+#[doc = "     b=\"\","]
+#[doc = " ):"]
+#[doc = "     pass"]
+#[doc = " ```"]
+#[doc = " or"]
+#[doc = " ```python"]
+#[doc = " def f("]
+#[doc = "     a,"]
+#[doc = "     # positional only comment, leading"]
+#[doc = "     /,  # positional only comment, trailing"]
+#[doc = "     b,"]
+#[doc = "     # keyword only comment, leading"]
+#[doc = "     *, # keyword only comment, trailing"]
+#[doc = "     c,"]
+#[doc = " ):"]
+#[doc = "     pass"]
+#[doc = " ```"]
+#[doc = " Notably, the following is possible:"]
+#[doc = " ```python"]
+#[doc = " def f32("]
+#[doc = "     a,"]
+#[doc = "     # positional only comment, leading"]
+#[doc = "     /,  # positional only comment, trailing"]
+#[doc = "     # keyword only comment, leading"]
+#[doc = "     *, # keyword only comment, trailing"]
+#[doc = "     c,"]
+#[doc = " ):"]
+#[doc = "     pass"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " ## Background"]
+#[doc = ""]
+#[doc = " ```text"]
+#[doc = " def f(a1, a2): pass"]
+#[doc = "       ^^^^^^ parameters (args)"]
+#[doc = " ```"]
+#[doc = " Use a star to separate keyword only parameters:"]
+#[doc = " ```text"]
+#[doc = " def f(a1, a2, *, a3, a4): pass"]
+#[doc = "       ^^^^^^            parameters (args)"]
+#[doc = "                  ^^^^^^ keyword only parameters (kwargs)"]
+#[doc = " ```"]
+#[doc = " Use a slash to separate positional only parameters. Note that this changes the parameters left"]
+#[doc = " of the slash while the star change the parameters right of it:"]
+#[doc = " ```text"]
+#[doc = " def f(a1, a2, /, a3, a4): pass"]
+#[doc = "       ^^^^^^            positional only parameters (posonlyargs)"]
+#[doc = "                  ^^^^^^ parameters (args)"]
+#[doc = " ```"]
+#[doc = " You can combine both:"]
+#[doc = " ```text"]
+#[doc = " def f(a1, a2, /, a3, a4, *, a5, a6): pass"]
+#[doc = "       ^^^^^^                       positional only parameters (posonlyargs)"]
+#[doc = "                  ^^^^^^            parameters (args)"]
+#[doc = "                             ^^^^^^ keyword only parameters (kwargs)"]
+#[doc = " ```"]
+#[doc = " They can all have defaults, meaning that the preceding node ends at the default instead of the"]
+#[doc = " argument itself:"]
+#[doc = " ```text"]
+#[doc = " def f(a1=1, a2=2, /, a3=3, a4=4, *, a5=5, a6=6): pass"]
+#[doc = "          ^     ^        ^     ^        ^     ^ defaults"]
+#[doc = "       ^^^^^^^^^^                               positional only parameters (posonlyargs)"]
+#[doc = "                      ^^^^^^^^^^                parameters (args)"]
+#[doc = "                                     ^^^^^^^^^^ keyword only parameters (kwargs)"]
+#[doc = " ```"]
+#[doc = " An especially difficult case is having no regular parameters, so comments from both slash and"]
+#[doc = " star will attach to either a2 or a3 and the next token is incorrect."]
+#[doc = " ```text"]
+#[doc = " def f(a1, a2, /, *, a3, a4): pass"]
+#[doc = "       ^^^^^^               positional only parameters (posonlyargs)"]
+#[doc = "                     ^^^^^^ keyword only parameters (kwargs)"]
+#[doc = " ```"]
 pub(crate) fn assign_argument_separator_comment_placement(
     slash: Option<&ParameterSeparator>,
     star: Option<&ParameterSeparator>,
@@ -500,18 +471,18 @@ pub(crate) fn assign_argument_separator_comment_placement(
     None
 }
 
-/// ```python
-/// def f(
-///     a,
-///     # before slash
-///     /,  # after slash
-///     b,
-///     # before star
-///     *, # after star
-///     c,
-/// ):
-///     pass
-/// ```
+#[doc = " ```python"]
+#[doc = " def f("]
+#[doc = "     a,"]
+#[doc = "     # before slash"]
+#[doc = "     /,  # after slash"]
+#[doc = "     b,"]
+#[doc = "     # before star"]
+#[doc = "     *, # after star"]
+#[doc = "     c,"]
+#[doc = " ):"]
+#[doc = "     pass"]
+#[doc = " ```"]
 #[derive(Debug)]
 pub(crate) enum ArgumentSeparatorCommentLocation {
     SlashLeading,

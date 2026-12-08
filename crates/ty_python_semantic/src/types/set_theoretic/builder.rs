@@ -1,43 +1,43 @@
-//! Smart builders for union and intersection types.
-//!
-//! Invariants we maintain here:
-//!   * No single-element union types (should just be the contained type instead.)
-//!   * No single-positive-element intersection types. Single-negative-element are OK, we don't
-//!     have a standalone negation type so there's no other representation for this.
-//!   * The same type should never appear more than once in a union or intersection. (This should
-//!     be expanded to cover subtyping -- see below -- but for now we only implement it for type
-//!     identity.)
-//!   * Disjunctive normal form (DNF): the tree of unions and intersections can never be deeper
-//!     than a union-of-intersections. Unions cannot contain other unions (the inner union just
-//!     flattens into the outer one), intersections cannot contain other intersections (also
-//!     flattens), and intersections cannot contain unions (the intersection distributes over the
-//!     union, inverting it into a union-of-intersections).
-//!   * No type in a union can be a subtype of any other type in the union (just eliminate the
-//!     subtype from the union).
-//!   * No type in an intersection can be a supertype of any other type in the intersection (just
-//!     eliminate the supertype from the intersection).
-//!   * An intersection containing two non-overlapping types simplifies to [`Type::Never`].
-//!
-//! Relation-based intersection simplifications require a non-circular proof. During inference
-//! cycles, an intersection can retain redundant or contradictory elements instead.
-//!
-//! The implication of these invariants is that a [`UnionBuilder`] does not necessarily build a
-//! [`Type::Union`]. For example, if only one type is added to the [`UnionBuilder`], `build()` will
-//! just return that type directly. The same is true for [`IntersectionBuilder`]; for example, if a
-//! union type is added to the intersection, it will distribute and [`IntersectionBuilder::build`]
-//! may end up returning a [`Type::Union`] of intersections.
-//!
-//! ## Performance
-//!
-//! In practice, there are two kinds of unions found in the wild: relatively-small unions made up
-//! of normal user types (classes, etc), and large unions made up of literals, which can occur via
-//! large enums or from string/integer/bytes literals, which can grow due to literal arithmetic or
-//! operations on literal strings/bytes. For normal unions, it's most efficient to just store the
-//! member types in a vector, and do O(n^2) redundancy checks to maintain the union in simplified
-//! form. But literal unions can grow to a size where this becomes a performance problem. For this
-//! reason, we group literal types in `UnionBuilder`. For example, every string literal is a
-//! subtype of `str`, so checking one member suffices to remove the entire group. When a type can
-//! distinguish individual literals, we check each member of the group.
+#![doc = " Smart builders for union and intersection types."]
+#![doc = ""]
+#![doc = " Invariants we maintain here:"]
+#![doc = "   * No single-element union types (should just be the contained type instead.)"]
+#![doc = "   * No single-positive-element intersection types. Single-negative-element are OK, we don't"]
+#![doc = "     have a standalone negation type so there's no other representation for this."]
+#![doc = "   * The same type should never appear more than once in a union or intersection. (This should"]
+#![doc = "     be expanded to cover subtyping -- see below -- but for now we only implement it for type"]
+#![doc = "     identity.)"]
+#![doc = "   * Disjunctive normal form (DNF): the tree of unions and intersections can never be deeper"]
+#![doc = "     than a union-of-intersections. Unions cannot contain other unions (the inner union just"]
+#![doc = "     flattens into the outer one), intersections cannot contain other intersections (also"]
+#![doc = "     flattens), and intersections cannot contain unions (the intersection distributes over the"]
+#![doc = "     union, inverting it into a union-of-intersections)."]
+#![doc = "   * No type in a union can be a subtype of any other type in the union (just eliminate the"]
+#![doc = "     subtype from the union)."]
+#![doc = "   * No type in an intersection can be a supertype of any other type in the intersection (just"]
+#![doc = "     eliminate the supertype from the intersection)."]
+#![doc = "   * An intersection containing two non-overlapping types simplifies to [`Type::Never`]."]
+#![doc = ""]
+#![doc = " Relation-based intersection simplifications require a non-circular proof. During inference"]
+#![doc = " cycles, an intersection can retain redundant or contradictory elements instead."]
+#![doc = ""]
+#![doc = " The implication of these invariants is that a [`UnionBuilder`] does not necessarily build a"]
+#![doc = " [`Type::Union`]. For example, if only one type is added to the [`UnionBuilder`], `build()` will"]
+#![doc = " just return that type directly. The same is true for [`IntersectionBuilder`]; for example, if a"]
+#![doc = " union type is added to the intersection, it will distribute and [`IntersectionBuilder::build`]"]
+#![doc = " may end up returning a [`Type::Union`] of intersections."]
+#![doc = ""]
+#![doc = " ## Performance"]
+#![doc = ""]
+#![doc = " In practice, there are two kinds of unions found in the wild: relatively-small unions made up"]
+#![doc = " of normal user types (classes, etc), and large unions made up of literals, which can occur via"]
+#![doc = " large enums or from string/integer/bytes literals, which can grow due to literal arithmetic or"]
+#![doc = " operations on literal strings/bytes. For normal unions, it's most efficient to just store the"]
+#![doc = " member types in a vector, and do O(n^2) redundancy checks to maintain the union in simplified"]
+#![doc = " form. But literal unions can grow to a size where this becomes a performance problem. For this"]
+#![doc = " reason, we group literal types in `UnionBuilder`. For example, every string literal is a"]
+#![doc = " subtype of `str`, so checking one member suffices to remove the entire group. When a type can"]
+#![doc = " distinguish individual literals, we check each member of the group."]
 
 use std::convert::Infallible;
 use std::hint::cold_path;
@@ -57,15 +57,6 @@ use crate::{Db, FxIndexSet, FxOrderMap, FxOrderSet, ProgramEnvironment};
 use rustc_hash::FxHashSet;
 use smallvec::SmallVec;
 
-/// Extract `(core, guard)` from truthiness-guarded intersections.
-///
-/// e.g.
-/// - `A & ~AlwaysTruthy` -> `Some((A, ~AlwaysTruthy))`
-/// - `A & ~AlwaysFalsy` -> `Some((A, ~AlwaysFalsy))`
-/// - `A` -> `None`
-/// - `A & ~AlwaysTruthy & ~AlwaysFalsy` -> `None` (not a single-guard shape)
-///
-/// This only recognizes the "single truthiness guard" forms used by truthiness narrowing.
 fn split_truthiness_guarded_intersection<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -101,20 +92,6 @@ fn split_truthiness_guarded_intersection<'db>(
     Some((core.build(), guard))
 }
 
-/// Try to merge a complementary guarded pair into an unguarded core.
-///
-/// e.g.
-/// - `(A & ~AlwaysTruthy, A & ~AlwaysFalsy)` -> `Some(A)`
-/// - `(A & ~AlwaysTruthy, B & ~AlwaysFalsy)` -> `Some(A | B)` if reconstruction is exact
-/// - `(A & ~AlwaysTruthy, C)` -> `None`
-///
-/// Safety rule:
-/// The candidate merge is accepted only if adding each original guard back reconstructs
-/// exactly the original operands (`left` and `right`).
-///
-/// TODO: This processing is specialized for `AlwaysTruthy/AlwaysFalsy`.
-/// It would be nice to generalize this in the future.
-/// Discussion: <https://github.com/astral-sh/ty/issues/224>
 fn merge_truthiness_guarded_pair<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -141,12 +118,6 @@ fn merge_truthiness_guarded_pair<'db>(
     }
 }
 
-/// Fold `(T & ~A) | (T & ~B)` to `T` when `A` and `B` are disjoint.
-///
-/// The common part can itself contain exclusions. For example,
-/// `(Unknown & ~str & ~A) | (Unknown & ~str & ~B)` simplifies to `Unknown & ~str`.
-/// `A` and `B` can each be unions: all exclusions unique to one side must be disjoint
-/// from every exclusion unique to the other side.
 fn merge_disjoint_exclusions<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -199,17 +170,12 @@ fn merge_disjoint_exclusions<'db>(
     Some(common.build())
 }
 
-/// Prove coverage without circular inference. Unlike intersection simplification, coverage
-/// only needs subtyping; checking disjointness after a failed subtype check adds unnecessary work.
 #[salsa::tracked(returns(copy), cycle_result=|_, _, _| false, heap_size=ruff_memory_usage::heap_size)]
 fn exclusion_is_covered<'db>(db: &'db dyn Db, types: TypePair<'db>) -> bool {
     let env = ProgramEnvironment::from_program(types.program(db));
     types.first(db).is_subtype_of(db, &env, types.second(db))
 }
 
-/// Remove exclusions already covered by another union element: `A | (B & ~A) = A | B`.
-///
-/// The coverage predicate must account for every materialization of a gradual exclusion.
 fn remove_covered_exclusions<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -237,8 +203,6 @@ fn remove_covered_exclusions<'db>(
     Some(widened.build())
 }
 
-/// Literal groups bypass pairwise union simplification. Match their exclusions in one pass so
-/// that restoring many excluded literals does not require comparing every pair of literals.
 fn normalize_covered_literal_exclusions<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -275,11 +239,6 @@ fn normalize_covered_literal_exclusions<'db>(
     changed
 }
 
-/// Return `true` if union simplification should preserve this pair because one element is
-/// `Hashable` and the other is a non-final nominal instance.
-///
-/// Hashability does not obey normal inheritance rules: subclasses of hashable classes can be
-/// unhashable. Keeping the non-final type allows downstream checks to consider it independently.
 fn should_preserve_hashable_union(
     db: &dyn Db,
     env: &ProgramEnvironment<'_>,
@@ -295,21 +254,21 @@ fn should_preserve_hashable_union(
         || (is_hashable(right) && is_non_final_nominal_instance(left))
 }
 
-/// Combine union elements that cover more of the same enum class.
-///
-/// Enum complements are intersections like `Color & ~Literal[Color.RED]`. When a union contains
-/// such a complement plus other complements or literals from the same enum, this rewrites the
-/// element list to a single complement with the shared exclusions removed.
-///
-/// ```python
-/// from enum import Enum
-///
-/// class Color(Enum):
-///     RED = 1
-///     BLUE = 2
-///
-/// # (Color excluding RED) | Literal[Color.RED] simplifies to Color.
-/// ```
+#[doc = " Combine union elements that cover more of the same enum class."]
+#[doc = ""]
+#[doc = " Enum complements are intersections like `Color & ~Literal[Color.RED]`. When a union contains"]
+#[doc = " such a complement plus other complements or literals from the same enum, this rewrites the"]
+#[doc = " element list to a single complement with the shared exclusions removed."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " from enum import Enum"]
+#[doc = ""]
+#[doc = " class Color(Enum):"]
+#[doc = "     RED = 1"]
+#[doc = "     BLUE = 2"]
+#[doc = ""]
+#[doc = " # (Color excluding RED) | Literal[Color.RED] simplifies to Color."]
+#[doc = " ```"]
 fn normalize_enum_complement_unions<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -398,7 +357,6 @@ enum LiteralKind<'db> {
 }
 
 impl<'db> Type<'db> {
-    /// Return `true` if this type can be a supertype of some literals of `kind` and not others.
     fn splits_literals(self, db: &'db dyn Db, kind: LiteralKind) -> bool {
         match (self, kind) {
             (Type::AlwaysFalsy | Type::AlwaysTruthy, _) => true,
@@ -458,7 +416,6 @@ impl<'db> UnionElement<'db> {
         }
     }
 
-    /// Try reducing this `UnionElement` given the presence in the same union of `other_type`.
     fn try_reduce(
         &mut self,
         db: &'db dyn Db,
@@ -590,26 +547,13 @@ impl<'db> UnionElement<'db> {
 }
 
 enum ReduceResult<'db> {
-    /// Reduction of this `UnionElement` is complete; keep it in the union if the nested
-    /// boolean is true, eliminate it from the union if false.
     KeepIf(bool),
-    /// Collapse this entire union to `object`.
     CollapseToObject,
-    /// The new element is a subtype of an existing part of the `UnionElement`, ignore it.
     Ignore,
-    /// The given `Type` can stand-in for the entire `UnionElement` for further union
-    /// simplification checks.
     Type(Type<'db>),
 }
 
-/// If the value ​​is defined recursively, widening is performed from fewer literal elements,
-/// resulting in faster convergence of the fixed-point iteration.
 const MAX_RECURSIVE_UNION_LITERALS: usize = 5;
-/// If the value ​​is defined non-recursively, the fixed-point iteration will converge in one go,
-/// so in principle we can have as many literal elements as we want.
-/// We set a large limit for union and enum literals.
-/// Huge enums and string literal sets are not uncommon (especially in generated code), and it's annoying
-/// if reachability analysis etc. fails when analysing these enums.
 const MAX_NON_RECURSIVE_UNION_LITERALS: usize = 8192;
 #[derive(Clone)]
 pub(crate) struct UnionBuilder<'db> {
@@ -617,16 +561,10 @@ pub(crate) struct UnionBuilder<'db> {
     db: &'db dyn Db,
     env: ProgramEnvironment<'db>,
     unpack_aliases: bool,
-    /// This is enabled when joining types in a `cycle_recovery` function. Because recovery cannot
-    /// introduce a new cycle, relation-based union simplifications are skipped in this mode.
     cycle_recovery: bool,
     recursively_defined: RecursivelyDefined,
 }
 
-/// Accumulates types into a union.
-///
-/// Most real-world type variables only accumulate one or two constraints. We keep those cases as
-/// plain `Type`s and only allocate a `UnionBuilder` once we know the accumulation is larger.
 pub(crate) enum UnionAccumulator<'db> {
     One(Type<'db>),
     Two(Type<'db>, Type<'db>),
@@ -711,7 +649,6 @@ impl<'db> UnionBuilder<'db> {
         self
     }
 
-    /// Preserve recursion from both the source union and any transformed elements already added.
     pub(crate) fn or_recursively_defined(mut self, val: RecursivelyDefined) -> Self {
         self.recursively_defined = self.recursively_defined.or(val);
         self
@@ -721,7 +658,6 @@ impl<'db> UnionBuilder<'db> {
         self.elements.is_empty()
     }
 
-    /// Collapse the union to a single type: `object`.
     fn collapse_to_object(&mut self) {
         self.elements.clear();
         self.elements.push(UnionElement::Type(Type::object()));
@@ -753,13 +689,11 @@ impl<'db> UnionBuilder<'db> {
         }
     }
 
-    /// Adds a type to this union.
     pub(crate) fn add(mut self, ty: Type<'db>) -> Self {
         self.add_in_place(ty);
         self
     }
 
-    /// Adds a type to this union.
     pub(crate) fn add_in_place(&mut self, ty: Type<'db>) {
         ty.assert_not_recursive_var();
         self.add_in_place_impl(ty, &mut vec![]);
@@ -1074,32 +1008,32 @@ impl<'db> UnionBuilder<'db> {
         }
     }
 
-    /// Return whether two distinct types can skip union redundancy and complement checks.
-    ///
-    /// A `true` result guarantees that neither type subsumes the other under union redundancy,
-    /// and that their union cannot cover `object`. The caller must handle equal types first.
-    /// A `false` result leaves the decision to the general relation checks.
-    ///
-    /// Distinct class and module literals identify different objects. Methods bound to distinct
-    /// singleton literals also remain distinct because `__self__` exposes their captured receiver:
-    ///
-    /// ```python
-    /// from typing import Literal, LiteralString, reveal_type
-    ///
-    /// def select(s: Literal["a", "b"], other: LiteralString, flag: bool):
-    ///     method = s.isalpha
-    ///     reveal_type(method.__self__)  # Literal["a", "b"]
-    ///
-    ///     mixed = method if flag else other.isalpha
-    ///     reveal_type(mixed.__self__)  # LiteralString
-    /// ```
-    ///
-    /// `LiteralString` is excluded because it is not a singleton: its bound method can subsume
-    /// methods bound to particular strings, as in `mixed` above.
-    ///
-    /// Dynamic types remain alongside non-`object` nominal instances: assignability to `Any`
-    /// does not make a union element redundant. `object` is excluded because it subsumes every
-    /// other type.
+    #[doc = " Return whether two distinct types can skip union redundancy and complement checks."]
+    #[doc = ""]
+    #[doc = " A `true` result guarantees that neither type subsumes the other under union redundancy,"]
+    #[doc = " and that their union cannot cover `object`. The caller must handle equal types first."]
+    #[doc = " A `false` result leaves the decision to the general relation checks."]
+    #[doc = ""]
+    #[doc = " Distinct class and module literals identify different objects. Methods bound to distinct"]
+    #[doc = " singleton literals also remain distinct because `__self__` exposes their captured receiver:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " from typing import Literal, LiteralString, reveal_type"]
+    #[doc = ""]
+    #[doc = " def select(s: Literal[\"a\", \"b\"], other: LiteralString, flag: bool):"]
+    #[doc = "     method = s.isalpha"]
+    #[doc = "     reveal_type(method.__self__)  # Literal[\"a\", \"b\"]"]
+    #[doc = ""]
+    #[doc = "     mixed = method if flag else other.isalpha"]
+    #[doc = "     reveal_type(mixed.__self__)  # LiteralString"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " `LiteralString` is excluded because it is not a singleton: its bound method can subsume"]
+    #[doc = " methods bound to particular strings, as in `mixed` above."]
+    #[doc = ""]
+    #[doc = " Dynamic types remain alongside non-`object` nominal instances: assignability to `Any`"]
+    #[doc = " does not make a union element redundant. `object` is excluded because it subsumes every"]
+    #[doc = " other type."]
     fn is_incomparable_for_union(db: &'db dyn Db, left: Type<'db>, right: Type<'db>) -> bool {
         match (left, right) {
             (Type::ClassLiteral(_), Type::ClassLiteral(_))
@@ -1397,7 +1331,6 @@ impl<'db> UnionBuilder<'db> {
     }
 }
 
-/// Controls expansion without making ordinary intersection construction fallible.
 trait IntersectionLimits {
     type Break;
     const BOUNDED: bool;
@@ -1452,24 +1385,11 @@ impl<'db> IntersectionBuilder<'db> {
         }
     }
 
-    /// Retain positive aliases when rebuilding mapped intersections.
-    ///
-    /// A positive alias can represent a type on its own, while `~A` is represented as an
-    /// intersection with `A` as a negative element. Negative aliases that survive simplification
-    /// are retained by default to preserve recursive self-references. Positive aliases are unfolded
-    /// by default to preserve existing intersection normalization.
-    ///
-    /// Unfolding aliases after their mapping has completed can repeatedly insert a recursive
-    /// type into itself, so mapped intersections retain positive aliases as well. Direct unions and
-    /// intersections still distribute and flatten, and elements are simplified using their alias
-    /// values.
     pub(crate) fn preserve_positive_aliases(mut self, preserve: bool) -> Self {
         self.preserve_positive_aliases = preserve;
         self
     }
 
-    /// Add DNF branches, dropping `Never` and duplicate branches so later distribution does not
-    /// multiply dead or repeated branches.
     fn extend_distributed<L: IntersectionLimits>(
         &self,
         distributed: &mut FxIndexSet<InnerIntersectionBuilder<'db>>,
@@ -1542,7 +1462,6 @@ impl<'db> IntersectionBuilder<'db> {
         Some(builder.build())
     }
 
-    /// Whether expanding a factor can introduce alternatives, including through De Morgan's law.
     fn is_disjunctive(db: &'db dyn Db, env: &ProgramEnvironment<'db>, ty: Type<'db>) -> bool {
         let mut pending = SmallVec::<[_; 4]>::from_slice(&[(ty, false)]);
         let mut seen_aliases = FxHashSet::default();
@@ -1653,9 +1572,6 @@ impl<'db> IntersectionBuilder<'db> {
         self
     }
 
-    /// Add a negative element without expanding multiple disjunctions beyond the intersection budget.
-    ///
-    /// Returns `None` if the exact result exceeds the budget.
     pub(crate) fn bounded_add_negative(mut self, ty: Type<'db>) -> Option<Self> {
         self.add_negative_impl::<BoundedIntersection>(ty, &mut vec![])
             .continue_value()?;
@@ -1758,7 +1674,6 @@ impl<'db> IntersectionBuilder<'db> {
     }
 }
 
-/// The signs of a pair of intersection elements. For `Mixed`, the first is positive.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, salsa::SalsaValue)]
 enum IntersectionPolarity {
     Positive,
@@ -1766,7 +1681,6 @@ enum IntersectionPolarity {
     Mixed,
 }
 
-/// Describes the signed intersection elements, so `Disjoint` also covers `S & ~T` when `S <: T`.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, salsa::SalsaValue, get_size2::GetSize)]
 enum IntersectionSimplification {
     Unchanged,
@@ -1825,21 +1739,21 @@ fn simplify_intersection_pair<'db>(
     )
 }
 
-/// Simplify a pair of intersection elements using non-circular relation checks.
-///
-/// If this simplification participates in an inference cycle, retain both signed
-/// elements. Ordinary type relations keep their usual cycle handling, including for
-/// recursive protocols.
-///
-/// ```python
-/// class C:
-///     def __init__(self):
-///         if not hasattr(self, "x"):
-///             self.x = self.__str__
-/// ```
-///
-/// Inferring `C.x` needs the guarded type of `self`. The guard cannot use that unfinished
-/// inference to prove that `C` already satisfies the protocol for `x` and erase the branch.
+#[doc = " Simplify a pair of intersection elements using non-circular relation checks."]
+#[doc = ""]
+#[doc = " If this simplification participates in an inference cycle, retain both signed"]
+#[doc = " elements. Ordinary type relations keep their usual cycle handling, including for"]
+#[doc = " recursive protocols."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " class C:"]
+#[doc = "     def __init__(self):"]
+#[doc = "         if not hasattr(self, \"x\"):"]
+#[doc = "             self.x = self.__str__"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Inferring `C.x` needs the guarded type of `self`. The guard cannot use that unfinished"]
+#[doc = " inference to prove that `C` already satisfies the protocol for `x` and erase the branch."]
 #[salsa::tracked(
     returns(copy),
     cycle_result=|_, _, _, _| IntersectionSimplification::Unchanged,
@@ -1899,7 +1813,6 @@ impl<'db> InnerIntersectionBuilder<'db> {
         self.positive.contains(&Type::Never)
     }
 
-    /// Test the underlying value without discarding an unchanged alias from the intersection.
     fn contains_positive(&self, db: &'db dyn Db, ty: Type<'db>) -> bool {
         self.positive.contains(&ty)
             || self
@@ -1908,7 +1821,6 @@ impl<'db> InnerIntersectionBuilder<'db> {
                 .any(|existing| existing.resolve_type_alias(db) == ty)
     }
 
-    /// Remove the actual stored element when its resolved value satisfies a simplification rule.
     fn remove_positive(&mut self, db: &'db dyn Db, ty: Type<'db>) -> bool {
         if self.positive.swap_remove(&ty) {
             return true;
@@ -1931,22 +1843,22 @@ impl<'db> InnerIntersectionBuilder<'db> {
         index.is_some_and(|index| self.negative.swap_remove_index(index).is_some())
     }
 
-    /// Return `true` when an intersection excludes every member of an enum class.
-    ///
-    /// This recognizes enum complements that have become empty, such as
-    /// `Color & ~Literal[Color.RED] & ~Literal[Color.BLUE]` for a two-member enum.
-    ///
-    /// ```python
-    /// from enum import Enum
-    ///
-    /// class Color(Enum):
-    ///     RED = 1
-    ///     BLUE = 2
-    ///
-    /// def f(color: Color):
-    ///     if color is not Color.RED and color is not Color.BLUE:
-    ///         reveal_type(color)  # Never
-    /// ```
+    #[doc = " Return `true` when an intersection excludes every member of an enum class."]
+    #[doc = ""]
+    #[doc = " This recognizes enum complements that have become empty, such as"]
+    #[doc = " `Color & ~Literal[Color.RED] & ~Literal[Color.BLUE]` for a two-member enum."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " from enum import Enum"]
+    #[doc = ""]
+    #[doc = " class Color(Enum):"]
+    #[doc = "     RED = 1"]
+    #[doc = "     BLUE = 2"]
+    #[doc = ""]
+    #[doc = " def f(color: Color):"]
+    #[doc = "     if color is not Color.RED and color is not Color.BLUE:"]
+    #[doc = "         reveal_type(color)  # Never"]
+    #[doc = " ```"]
     fn has_empty_enum_complement(&self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> bool {
         for positive in &self.positive {
             let Type::NominalInstance(instance) = positive.resolve_type_alias(db) else {
@@ -1992,7 +1904,6 @@ impl<'db> InnerIntersectionBuilder<'db> {
         false
     }
 
-    /// Adds a positive type to this intersection.
     fn add_positive(
         &mut self,
         db: &'db dyn Db,
@@ -2223,7 +2134,6 @@ impl<'db> InnerIntersectionBuilder<'db> {
         }
     }
 
-    /// Adds a negative type to this intersection.
     fn add_negative(
         &mut self,
         db: &'db dyn Db,
@@ -2382,17 +2292,6 @@ impl<'db> InnerIntersectionBuilder<'db> {
         }
     }
 
-    /// Tries to simplify any constrained typevars in the intersection.
-    ///
-    /// We must preserve the constrained `TypeVar` itself in the result, even if only a single
-    /// compatible constraint remains, because other occurrences of the same `TypeVar` still need
-    /// to correlate with it (for example, when returning a narrowed value as `T`).
-    ///
-    /// - If the intersection contains negative entries for all but one of the constraints, we can
-    ///   add that remaining constraint as a positive entry.
-    ///
-    /// - If the intersection contains negative entries for all of the constraints, the overall
-    ///   intersection is `Never`.
     fn simplify_constrained_typevars(&mut self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) {
         let mut to_add = SmallVec::<[Type<'db>; 1]>::new();
 

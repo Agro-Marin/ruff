@@ -9,7 +9,6 @@ use crate::{
     node_key::NodeKey, semantic_index,
 };
 
-/// A cross-module identifier of a scope that can be used as a salsa query parameter.
 #[salsa::tracked(debug, heap_size=ruff_memory_usage::heap_size)]
 pub struct ScopeId<'db> {
     #[returns(copy)]
@@ -42,7 +41,6 @@ impl<'db> ScopeId<'db> {
         self.scope(db).node()
     }
 
-    /// Returns `true` if this scope may require type context from its parent scope.
     pub fn accepts_type_context(self, db: &'db dyn Db) -> bool {
         matches!(
             self.node(db),
@@ -58,7 +56,6 @@ impl<'db> ScopeId<'db> {
         semantic_index(db, self.program_file(db)).scope(self.file_scope_id(db))
     }
 
-    /// Returns the class definition for the enclosing class if this scope is a method body.
     fn class_definition_of_method(self, db: &'db dyn Db) -> Option<Definition<'db>> {
         semantic_index(db, self.program_file(db)).class_definition_of_method(self.file_scope_id(db))
     }
@@ -93,13 +90,11 @@ impl<'db> ScopeId<'db> {
     }
 }
 
-/// ID that uniquely identifies a scope inside of a module.
 #[newtype_index]
 #[derive(Ord, PartialOrd, get_size2::GetSize)]
 pub struct FileScopeId;
 
 impl FileScopeId {
-    /// Returns the scope id of the module-global scope.
     pub fn global() -> Self {
         FileScopeId::from_u32(0)
     }
@@ -123,13 +118,10 @@ impl FileScopeId {
 
 #[derive(Debug, get_size2::GetSize)]
 pub struct Scope {
-    /// The parent scope, if any.
     parent: Option<FileScopeId>,
 
-    /// The node that introduces this scope.
     node: NodeWithScopeKind,
 
-    /// The range of [`FileScopeId`]s that are descendants of this scope.
     descendants: Range<FileScopeId>,
 }
 
@@ -177,9 +169,7 @@ impl Scope {
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy, Hash, get_size2::GetSize)]
 pub enum ScopeVisibility {
-    /// The scope is private (e.g. function, type alias, comprehension scope).
     Private,
-    /// The scope is public (e.g. module, class scope).
     Public,
 }
 
@@ -195,9 +185,7 @@ impl ScopeVisibility {
 
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Copy, Hash, get_size2::GetSize)]
 pub(crate) enum ScopeLaziness {
-    /// The scope is evaluated lazily (e.g. function, type alias scope).
     Lazy,
-    /// The scope is evaluated eagerly (e.g. module, class, comprehension scope).
     Eager,
 }
 
@@ -276,7 +264,6 @@ impl ScopeKind {
     }
 }
 
-/// Reference to a node that introduces a new scope.
 #[derive(Copy, Clone, Debug)]
 pub enum NodeWithScopeRef<'a> {
     Module,
@@ -294,9 +281,6 @@ pub enum NodeWithScopeRef<'a> {
 }
 
 impl NodeWithScopeRef<'_> {
-    /// Converts the unowned reference to an owned [`NodeWithScopeKind`].
-    ///
-    /// Note that node wrapped by `self` must be a child of `module`.
     pub(super) fn to_kind(self, module: &ParsedModuleRef) -> NodeWithScopeKind {
         match self {
             NodeWithScopeRef::Module => NodeWithScopeKind::Module,
@@ -374,7 +358,6 @@ impl NodeWithScopeRef<'_> {
     }
 }
 
-/// Node that introduces a new scope.
 #[derive(Clone, Debug, get_size2::GetSize)]
 pub enum NodeWithScopeKind {
     Module,
@@ -442,10 +425,6 @@ impl NodeWithScopeKind {
         self.as_type_alias().expect("expected type alias")
     }
 
-    /// Returns the anchor node index for this scope, or `None` for the module scope.
-    ///
-    /// This is used to compute relative node indices for expressions within the scope,
-    /// providing a stable anchor that only changes when the scope-introducing node changes.
     pub fn node_index(&self) -> Option<NodeIndex> {
         match self {
             Self::Module => None,

@@ -12,44 +12,44 @@ use crate::codes::Category;
 use crate::importer::ImportRequest;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for generator expressions, list and set comprehensions that can
-/// be replaced with `itertools.starmap`.
-///
-/// ## Why is this bad?
-/// When unpacking values from iterators to pass them directly to
-/// a function, prefer `itertools.starmap`.
-///
-/// Using `itertools.starmap` is more concise and readable. Furthermore, it is
-/// more efficient than generator expressions, and in some versions of Python,
-/// it is more efficient than comprehensions.
-///
-/// ## Known problems
-/// Since Python 3.12, `itertools.starmap` is less efficient than
-/// comprehensions ([#7771]). This is due to [PEP 709], which made
-/// comprehensions faster.
-///
-/// ## Example
-/// ```python
-/// all(predicate(a, b) for a, b in some_iterable)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from itertools import starmap
-///
-///
-/// all(starmap(predicate, some_iterable))
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as safe, unless the expression contains comments.
-///
-/// ## References
-/// - [Python documentation: `itertools.starmap`](https://docs.python.org/3/library/itertools.html#itertools.starmap)
-///
-/// [PEP 709]: https://peps.python.org/pep-0709/
-/// [#7771]: https://github.com/astral-sh/ruff/issues/7771
+#[doc = r#"## What it does
+Checks for generator expressions, list and set comprehensions that can
+be replaced with `itertools.starmap`.
+
+## Why is this bad?
+When unpacking values from iterators to pass them directly to
+a function, prefer `itertools.starmap`.
+
+Using `itertools.starmap` is more concise and readable. Furthermore, it is
+more efficient than generator expressions, and in some versions of Python,
+it is more efficient than comprehensions.
+
+## Known problems
+Since Python 3.12, `itertools.starmap` is less efficient than
+comprehensions ([#7771]). This is due to [PEP 709], which made
+comprehensions faster.
+
+## Example
+```python
+all(predicate(a, b) for a, b in some_iterable)
+```
+
+Use instead:
+```python
+from itertools import starmap
+
+
+all(starmap(predicate, some_iterable))
+```
+
+## Fix safety
+This rule's fix is marked as safe, unless the expression contains comments.
+
+## References
+- [Python documentation: `itertools.starmap`](https://docs.python.org/3/library/itertools.html#itertools.starmap)
+
+[PEP 709]: https://peps.python.org/pep-0709/
+[#7771]: https://github.com/astral-sh/ruff/issues/7771"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.0.291", category = Category::Pedantic)]
 pub(crate) struct ReimplementedStarmap;
@@ -67,7 +67,6 @@ impl Violation for ReimplementedStarmap {
     }
 }
 
-/// FURB140
 pub(crate) fn reimplemented_starmap(checker: &Checker, target: &StarmapCandidate) {
     let [comprehension] = target.generators() else {
         return;
@@ -150,7 +149,6 @@ pub(crate) fn reimplemented_starmap(checker: &Checker, target: &StarmapCandidate
     });
 }
 
-/// An enum for a node that can be considered a candidate for replacement with `starmap`.
 #[derive(Debug)]
 pub(crate) enum StarmapCandidate<'a> {
     Generator(&'a ast::ExprGenerator),
@@ -187,7 +185,6 @@ impl Ranged for StarmapCandidate<'_> {
 }
 
 impl StarmapCandidate<'_> {
-    /// Return the generated element for the candidate.
     fn element(&self) -> &Expr {
         match self {
             Self::Generator(generator) => generator.elt.as_ref(),
@@ -196,7 +193,6 @@ impl StarmapCandidate<'_> {
         }
     }
 
-    /// Return the generator comprehensions for the candidate.
     fn generators(&self) -> &[ast::Comprehension] {
         match self {
             Self::Generator(generator) => generator.generators.as_slice(),
@@ -205,7 +201,6 @@ impl StarmapCandidate<'_> {
         }
     }
 
-    /// Try to produce a fix suggestion transforming this node into a call to `starmap`.
     fn try_make_suggestion(
         &self,
         name: Name,
@@ -228,7 +223,6 @@ impl StarmapCandidate<'_> {
     }
 }
 
-/// Try constructing the call to `itertools.starmap` and wrapping it with the given builtin.
 fn try_construct_call(
     name: Name,
     iter: &Expr,
@@ -245,7 +239,6 @@ fn try_construct_call(
     Ok(checker.generator().expr(&wrapped.into()))
 }
 
-/// Construct the call to `itertools.starmap` for suggestion.
 fn construct_starmap_call(starmap_binding: Name, iter: &Expr, func: &Expr) -> ast::ExprCall {
     let starmap = ast::ExprName {
         id: starmap_binding,
@@ -266,7 +259,6 @@ fn construct_starmap_call(starmap_binding: Name, iter: &Expr, func: &Expr) -> as
     }
 }
 
-/// Wrap given function call with yet another call.
 fn wrap_with_call_to(call: ast::ExprCall, func_name: Name) -> ast::ExprCall {
     let name = ast::ExprName {
         id: func_name,
@@ -289,13 +281,10 @@ fn wrap_with_call_to(call: ast::ExprCall, func_name: Name) -> ast::ExprCall {
 
 #[derive(Debug)]
 enum ComprehensionTarget<'a> {
-    /// E.g., `(x, y, z, ...)` in `(x, y, z, ...) in iter`.
     Tuple(&'a ast::ExprTuple),
-    /// E.g., `x` in `x in iter`.
     Name(&'a ast::ExprName),
 }
 
-/// Extract the target from the comprehension (e.g., `(x, y, z)` in `(x, y, z, ...) in iter`).
 fn match_comprehension_target(
     comprehension: &ast::Comprehension,
 ) -> Option<ComprehensionTarget<'_>> {
@@ -309,7 +298,6 @@ fn match_comprehension_target(
     }
 }
 
-/// Match that the given expression is `func(x, y, z, ...)`.
 fn match_call(element: &Expr) -> Option<(&[Expr], &Expr)> {
     let ast::ExprCall {
         func,

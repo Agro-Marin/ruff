@@ -1,14 +1,11 @@
 use ruff_python_ast::token::{Token, TokenKind};
 use ruff_text_size::{Ranged, TextRange};
 
-/// Stores the range of all multiline strings in a file sorted by
-/// [`TextRange::start`].
 pub struct MultilineRanges {
     ranges: Vec<TextRange>,
 }
 
 impl MultilineRanges {
-    /// Returns `true` if the given range is inside a multiline string.
     pub fn contains_range(&self, target: TextRange) -> bool {
         self.ranges
             .binary_search_by(|range| {
@@ -23,7 +20,6 @@ impl MultilineRanges {
             .is_ok()
     }
 
-    /// Returns `true` if the given range intersects with any multiline string.
     pub fn intersects(&self, target: TextRange) -> bool {
         self.ranges
             .binary_search_by(|range| {

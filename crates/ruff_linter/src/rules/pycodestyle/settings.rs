@@ -1,5 +1,3 @@
-//! Settings for the `pycodestyle` plugin.
-
 use crate::display_settings;
 use ruff_macros::CacheKey;
 use std::fmt;

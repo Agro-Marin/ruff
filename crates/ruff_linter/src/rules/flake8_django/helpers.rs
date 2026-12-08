@@ -2,7 +2,6 @@ use ruff_python_ast::{self as ast, Expr};
 
 use ruff_python_semantic::{SemanticModel, analyze};
 
-/// Return `true` if a Python class appears to be a Django model, based on its base classes.
 pub(super) fn is_model(class_def: &ast::StmtClassDef, semantic: &SemanticModel) -> bool {
     analyze::class::any_qualified_base_class(class_def, semantic, |qualified_name| {
         matches!(
@@ -12,7 +11,6 @@ pub(super) fn is_model(class_def: &ast::StmtClassDef, semantic: &SemanticModel) 
     })
 }
 
-/// Return `true` if a Python class appears to be a Django model form, based on its base classes.
 pub(super) fn is_model_form(class_def: &ast::StmtClassDef, semantic: &SemanticModel) -> bool {
     analyze::class::any_qualified_base_class(class_def, semantic, |qualified_name| {
         matches!(
@@ -22,7 +20,6 @@ pub(super) fn is_model_form(class_def: &ast::StmtClassDef, semantic: &SemanticMo
     })
 }
 
-/// Return `true` if the expression is constructor for a Django model field.
 pub(super) fn is_model_field(expr: &Expr, semantic: &SemanticModel) -> bool {
     semantic
         .resolve_qualified_name(expr)
@@ -33,7 +30,6 @@ pub(super) fn is_model_field(expr: &Expr, semantic: &SemanticModel) -> bool {
         })
 }
 
-/// Return the name of the field type, if the expression is constructor for a Django model field.
 pub(super) fn get_model_field_name<'a>(
     expr: &'a Expr,
     semantic: &'a SemanticModel,

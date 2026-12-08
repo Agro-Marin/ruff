@@ -7,36 +7,36 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::pep8_naming::helpers;
 
-/// ## What it does
-/// Checks for the use of non-lowercase variable names in functions.
-///
-/// ## Why is this bad?
-/// [PEP 8] recommends that all function variables use lowercase names:
-///
-/// > Function names should be lowercase, with words separated by underscores as necessary to
-/// > improve readability. Variable names follow the same convention as function names. mixedCase
-/// > is allowed only in contexts where that's already the prevailing style (e.g. threading.py),
-/// > to retain backwards compatibility.
-///
-/// ## Example
-/// ```python
-/// def my_function(a):
-///     B = a + 3
-///     return B
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def my_function(a):
-///     b = a + 3
-///     return b
-/// ```
-///
-/// ## Options
-/// - `lint.pep8-naming.ignore-names`
-/// - `lint.pep8-naming.extend-ignore-names`
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#function-and-variable-names
+#[doc = r#"## What it does
+Checks for the use of non-lowercase variable names in functions.
+
+## Why is this bad?
+[PEP 8] recommends that all function variables use lowercase names:
+
+> Function names should be lowercase, with words separated by underscores as necessary to
+> improve readability. Variable names follow the same convention as function names. mixedCase
+> is allowed only in contexts where that's already the prevailing style (e.g. threading.py),
+> to retain backwards compatibility.
+
+## Example
+```python
+def my_function(a):
+    B = a + 3
+    return B
+```
+
+Use instead:
+```python
+def my_function(a):
+    b = a + 3
+    return b
+```
+
+## Options
+- `lint.pep8-naming.ignore-names`
+- `lint.pep8-naming.extend-ignore-names`
+
+[PEP 8]: https://peps.python.org/pep-0008/#function-and-variable-names"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.89", category = Category::Pedantic)]
 pub(crate) struct NonLowercaseVariableInFunction {
@@ -51,7 +51,6 @@ impl Violation for NonLowercaseVariableInFunction {
     }
 }
 
-/// N806
 pub(crate) fn non_lowercase_variable_in_function(checker: &Checker, range: TextRange, name: &str) {
     if str::is_lowercase(name) {
         return;

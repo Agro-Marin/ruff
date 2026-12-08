@@ -1,5 +1,3 @@
-//! Abstractions for Google-style docstrings.
-
 use crate::docstrings::sections::SectionKind;
 
 pub(crate) static GOOGLE_SECTIONS: &[SectionKind] = &[

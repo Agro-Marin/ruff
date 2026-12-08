@@ -9,51 +9,51 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::airflow::helpers::is_airflow_task;
 
-/// ## What it does
-/// Checks for `Variable.get()` calls outside of Airflow task execution
-/// context (i.e., outside `@task`-decorated functions and operator
-/// `execute()` methods).
-///
-/// ## Why is this bad?
-/// Calling `Variable.get()` at module level or in operator constructor
-/// arguments causes a database query every time the Dag file is parsed
-/// by the scheduler. This can degrade Dag parsing performance and, in
-/// some cases, cause the Dag file to time out before it is fully parsed.
-///
-/// Instead, pass Airflow Variables to operators via Jinja templates
-/// (`{{ var.value.my_var }}` or `{{ var.json.my_var }}`), which defer
-/// the lookup until task execution.
-///
-/// `Variable.get()` inside `@task`-decorated functions and operator
-/// `execute()` methods is fine because those only run during task
-/// execution, not during Dag parsing.
-///
-/// Note that this rule may produce false positives for helper functions
-/// that are only invoked at task execution time (e.g., passed as
-/// `python_callable` to `PythonOperator`). In such cases, suppress the
-/// diagnostic with `# noqa: AIR003`.
-///
-/// ## Example
-/// ```python
-/// from airflow.sdk import Variable
-/// from airflow.operators.bash import BashOperator
-///
-///
-/// foo = Variable.get("foo")
-/// BashOperator(task_id="bad", bash_command="echo $FOO", env={"FOO": foo})
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from airflow.operators.bash import BashOperator
-///
-///
-/// BashOperator(
-///     task_id="good",
-///     bash_command="echo $FOO",
-///     env={"FOO": "{{ var.value.foo }}"},
-/// )
-/// ```
+#[doc = r#"## What it does
+Checks for `Variable.get()` calls outside of Airflow task execution
+context (i.e., outside `@task`-decorated functions and operator
+`execute()` methods).
+
+## Why is this bad?
+Calling `Variable.get()` at module level or in operator constructor
+arguments causes a database query every time the Dag file is parsed
+by the scheduler. This can degrade Dag parsing performance and, in
+some cases, cause the Dag file to time out before it is fully parsed.
+
+Instead, pass Airflow Variables to operators via Jinja templates
+(`{{ var.value.my_var }}` or `{{ var.json.my_var }}`), which defer
+the lookup until task execution.
+
+`Variable.get()` inside `@task`-decorated functions and operator
+`execute()` methods is fine because those only run during task
+execution, not during Dag parsing.
+
+Note that this rule may produce false positives for helper functions
+that are only invoked at task execution time (e.g., passed as
+`python_callable` to `PythonOperator`). In such cases, suppress the
+diagnostic with `# noqa: AIR003`.
+
+## Example
+```python
+from airflow.sdk import Variable
+from airflow.operators.bash import BashOperator
+
+
+foo = Variable.get("foo")
+BashOperator(task_id="bad", bash_command="echo $FOO", env={"FOO": foo})
+```
+
+Use instead:
+```python
+from airflow.operators.bash import BashOperator
+
+
+BashOperator(
+    task_id="good",
+    bash_command="echo $FOO",
+    env={"FOO": "{{ var.value.foo }}"},
+)
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.15.6", category = Category::Suspicious)]
 pub(crate) struct AirflowVariableGetOutsideTask {
@@ -75,7 +75,6 @@ impl Violation for AirflowVariableGetOutsideTask {
     }
 }
 
-/// AIR003
 pub(crate) fn variable_get_outside_task(checker: &Checker, expr: &Expr) {
     if !checker.semantic().seen_module(Modules::AIRFLOW) {
         return;
@@ -105,8 +104,6 @@ pub(crate) fn variable_get_outside_task(checker: &Checker, expr: &Expr) {
     checker.report_diagnostic(AirflowVariableGetOutsideTask { in_function }, expr.range());
 }
 
-/// Returns `true` if the file imports `DAG` or `dag` from airflow, which
-/// indicates it is a Dag definition file.
 fn is_dag_file(semantic: &SemanticModel) -> bool {
     semantic.global_scope().binding_ids().any(|binding_id| {
         semantic
@@ -121,7 +118,6 @@ fn is_dag_file(semantic: &SemanticModel) -> bool {
     })
 }
 
-/// Returns `true` if `func` resolves to `Variable.get`.
 fn is_variable_get(func: &Expr, semantic: &SemanticModel) -> bool {
     semantic
         .resolve_qualified_name(func)
@@ -133,8 +129,6 @@ fn is_variable_get(func: &Expr, semantic: &SemanticModel) -> bool {
         })
 }
 
-/// Returns `true` if the current location is inside a `@task`-decorated function
-/// or a task-execution-time method on an Airflow operator subclass.
 fn in_task_execution_context(semantic: &SemanticModel) -> bool {
     semantic
         .current_statements()
@@ -145,14 +139,6 @@ fn in_task_execution_context(semantic: &SemanticModel) -> bool {
         })
 }
 
-/// Returns `true` if the function is a task-execution-time method (`execute`,
-/// `pre_execute`, or `post_execute`) defined inside a class that inherits from
-/// an Airflow operator.
-///
-/// This is similar to `helpers::is_method_in_subclass` but can't reuse it
-/// directly because we're called from inside the function body (need to walk up
-/// to the parent class scope), whereas `is_method_in_subclass` expects to already
-/// be at the class scope.
 fn is_operator_task_method(function_def: &StmtFunctionDef, semantic: &SemanticModel) -> bool {
     if !matches!(
         function_def.name.as_str(),

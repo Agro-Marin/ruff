@@ -16,42 +16,42 @@ use crate::codes::Category;
 use crate::fix::edits::adjust_indentation;
 use crate::{Applicability, Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for `else` clauses on loops without a `break` statement.
-///
-/// ## Why is this bad?
-/// When a loop includes an `else` statement, the code inside the `else` clause
-/// will be executed if the loop terminates "normally" (i.e., without a
-/// `break`).
-///
-/// If a loop _always_ terminates "normally" (i.e., does _not_ contain a
-/// `break`), then the `else` clause is redundant, as the code inside the
-/// `else` clause will always be executed.
-///
-/// In such cases, the code inside the `else` clause can be moved outside the
-/// loop entirely, and the `else` clause can be removed.
-///
-/// ## Example
-/// ```python
-/// for item in items:
-///     print(item)
-/// else:
-///     print("All items printed")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// for item in items:
-///     print(item)
-/// print("All items printed")
-/// ```
-///
-/// ## Fix safety
-/// This fix is marked unsafe if the `else` line has a trailing comment (e.g., `else:  # comment`),
-/// since the fix deletes the comment.
-///
-/// ## References
-/// - [Python documentation: `break` and `continue` Statements, and `else` Clauses on Loops](https://docs.python.org/3/tutorial/controlflow.html#break-and-continue-statements-and-else-clauses-on-loops)
+#[doc = r#"## What it does
+Checks for `else` clauses on loops without a `break` statement.
+
+## Why is this bad?
+When a loop includes an `else` statement, the code inside the `else` clause
+will be executed if the loop terminates "normally" (i.e., without a
+`break`).
+
+If a loop _always_ terminates "normally" (i.e., does _not_ contain a
+`break`), then the `else` clause is redundant, as the code inside the
+`else` clause will always be executed.
+
+In such cases, the code inside the `else` clause can be moved outside the
+loop entirely, and the `else` clause can be removed.
+
+## Example
+```python
+for item in items:
+    print(item)
+else:
+    print("All items printed")
+```
+
+Use instead:
+```python
+for item in items:
+    print(item)
+print("All items printed")
+```
+
+## Fix safety
+This fix is marked unsafe if the `else` line has a trailing comment (e.g., `else:  # comment`),
+since the fix deletes the comment.
+
+## References
+- [Python documentation: `break` and `continue` Statements, and `else` Clauses on Loops](https://docs.python.org/3/tutorial/controlflow.html#break-and-continue-statements-and-else-clauses-on-loops)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.156", category = Category::Suspicious)]
 pub(crate) struct UselessElseOnLoop;
@@ -71,7 +71,6 @@ impl Violation for UselessElseOnLoop {
     }
 }
 
-/// PLW0120
 pub(crate) fn useless_else_on_loop(checker: &Checker, stmt: &Stmt, body: &[Stmt], orelse: &[Stmt]) {
     if orelse.is_empty() || loop_exits_early(body) {
         return;
@@ -93,7 +92,6 @@ pub(crate) fn useless_else_on_loop(checker: &Checker, stmt: &Stmt, body: &[Stmt]
     });
 }
 
-/// Returns `true` if the given body contains a `break` statement.
 fn loop_exits_early(body: &[Stmt]) -> bool {
     body.iter().any(|stmt| match stmt {
         Stmt::If(ast::StmtIf {
@@ -134,7 +132,6 @@ fn loop_exits_early(body: &[Stmt]) -> bool {
     })
 }
 
-/// Generate a [`Fix`] to remove the `else` clause from the given statement.
 fn remove_else(
     stmt: &Stmt,
     orelse: &[Stmt],

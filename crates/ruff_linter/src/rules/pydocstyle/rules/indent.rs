@@ -12,50 +12,50 @@ use crate::{AlwaysFixableViolation, Violation};
 use crate::{Edit, Fix};
 
 #[expect(clippy::tabs_in_doc_comments)]
-/// ## What it does
-/// Checks for docstrings that are indented with tabs.
-///
-/// ## Why is this bad?
-/// [PEP 8] recommends using spaces over tabs for indentation.
-///
-/// ## Example
-/// ```python
-/// def sort_list(l: list[int]) -> list[int]:
-///     """Return a sorted copy of the list.
-///
-/// 	Sort the list in ascending order and return a copy of the result using the bubble
-/// 	sort algorithm.
-///     """
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def sort_list(l: list[int]) -> list[int]:
-///     """Return a sorted copy of the list.
-///
-///     Sort the list in ascending order and return a copy of the result using the bubble
-///     sort algorithm.
-///     """
-/// ```
-///
-/// ## Formatter compatibility
-/// We recommend against using this rule alongside the [formatter]. The
-/// formatter enforces consistent indentation, making the rule redundant.
-///
-/// The rule is also incompatible with the [formatter] when using
-/// `format.indent-style="tab"`.
-///
-/// ## Options
-///
-/// - `lint.pydocstyle.ignore-decorators`
-///
-/// ## References
-/// - [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
-/// - [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)
-/// - [Google Python Style Guide - Docstrings](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings)
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#tabs-or-spaces
-/// [formatter]: https://docs.astral.sh/ruff/formatter
+#[doc = r#"## What it does
+Checks for docstrings that are indented with tabs.
+
+## Why is this bad?
+[PEP 8] recommends using spaces over tabs for indentation.
+
+## Example
+```python
+def sort_list(l: list[int]) -> list[int]:
+    """Return a sorted copy of the list.
+
+	Sort the list in ascending order and return a copy of the result using the bubble
+	sort algorithm.
+    """
+```
+
+Use instead:
+```python
+def sort_list(l: list[int]) -> list[int]:
+    """Return a sorted copy of the list.
+
+    Sort the list in ascending order and return a copy of the result using the bubble
+    sort algorithm.
+    """
+```
+
+## Formatter compatibility
+We recommend against using this rule alongside the [formatter]. The
+formatter enforces consistent indentation, making the rule redundant.
+
+The rule is also incompatible with the [formatter] when using
+`format.indent-style="tab"`.
+
+## Options
+
+- `lint.pydocstyle.ignore-decorators`
+
+## References
+- [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
+- [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)
+- [Google Python Style Guide - Docstrings](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings)
+
+[PEP 8]: https://peps.python.org/pep-0008/#tabs-or-spaces
+[formatter]: https://docs.astral.sh/ruff/formatter"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.75", category = Category::Formatting)]
 pub(crate) struct DocstringTabIndentation;
@@ -67,48 +67,48 @@ impl Violation for DocstringTabIndentation {
     }
 }
 
-/// ## What it does
-/// Checks for under-indented docstrings.
-///
-/// ## Why is this bad?
-/// [PEP 257] recommends that docstrings be indented to the same level as their
-/// opening quotes. Avoid under-indenting docstrings, for consistency.
-///
-/// ## Example
-/// ```python
-/// def sort_list(l: list[int]) -> list[int]:
-///     """Return a sorted copy of the list.
-///
-/// Sort the list in ascending order and return a copy of the result using the bubble sort
-/// algorithm.
-///     """
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def sort_list(l: list[int]) -> list[int]:
-///     """Return a sorted copy of the list.
-///
-///     Sort the list in ascending order and return a copy of the result using the bubble
-///     sort algorithm.
-///     """
-/// ```
-///
-/// ## Formatter compatibility
-/// We recommend against using this rule alongside the [formatter]. The
-/// formatter enforces consistent indentation, making the rule redundant.
-///
-/// ## Options
-///
-/// - `lint.pydocstyle.ignore-decorators`
-///
-/// ## References
-/// - [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
-/// - [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)
-/// - [Google Python Style Guide - Docstrings](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings)
-///
-/// [PEP 257]: https://peps.python.org/pep-0257/
-/// [formatter]: https://docs.astral.sh/ruff/formatter/
+#[doc = r#"## What it does
+Checks for under-indented docstrings.
+
+## Why is this bad?
+[PEP 257] recommends that docstrings be indented to the same level as their
+opening quotes. Avoid under-indenting docstrings, for consistency.
+
+## Example
+```python
+def sort_list(l: list[int]) -> list[int]:
+    """Return a sorted copy of the list.
+
+Sort the list in ascending order and return a copy of the result using the bubble sort
+algorithm.
+    """
+```
+
+Use instead:
+```python
+def sort_list(l: list[int]) -> list[int]:
+    """Return a sorted copy of the list.
+
+    Sort the list in ascending order and return a copy of the result using the bubble
+    sort algorithm.
+    """
+```
+
+## Formatter compatibility
+We recommend against using this rule alongside the [formatter]. The
+formatter enforces consistent indentation, making the rule redundant.
+
+## Options
+
+- `lint.pydocstyle.ignore-decorators`
+
+## References
+- [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
+- [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)
+- [Google Python Style Guide - Docstrings](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings)
+
+[PEP 257]: https://peps.python.org/pep-0257/
+[formatter]: https://docs.astral.sh/ruff/formatter/"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.75", category = Category::Formatting)]
 pub(crate) struct UnderIndentation;
@@ -124,48 +124,48 @@ impl AlwaysFixableViolation for UnderIndentation {
     }
 }
 
-/// ## What it does
-/// Checks for over-indented docstrings.
-///
-/// ## Why is this bad?
-/// [PEP 257] recommends that docstrings be indented to the same level as their
-/// opening quotes. Avoid over-indenting docstrings, for consistency.
-///
-/// ## Example
-/// ```python
-/// def sort_list(l: list[int]) -> list[int]:
-///     """Return a sorted copy of the list.
-///
-///         Sort the list in ascending order and return a copy of the result using the
-///         bubble sort algorithm.
-///     """
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def sort_list(l: list[int]) -> list[int]:
-///     """Return a sorted copy of the list.
-///
-///     Sort the list in ascending order and return a copy of the result using the bubble
-///     sort algorithm.
-///     """
-/// ```
-///
-/// ## Formatter compatibility
-/// We recommend against using this rule alongside the [formatter]. The
-/// formatter enforces consistent indentation, making the rule redundant.
-///
-/// ## Options
-///
-/// - `lint.pydocstyle.ignore-decorators`
-///
-/// ## References
-/// - [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
-/// - [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)
-/// - [Google Python Style Guide - Docstrings](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings)
-///
-/// [PEP 257]: https://peps.python.org/pep-0257/
-/// [formatter]:https://docs.astral.sh/ruff/formatter/
+#[doc = r#"## What it does
+Checks for over-indented docstrings.
+
+## Why is this bad?
+[PEP 257] recommends that docstrings be indented to the same level as their
+opening quotes. Avoid over-indenting docstrings, for consistency.
+
+## Example
+```python
+def sort_list(l: list[int]) -> list[int]:
+    """Return a sorted copy of the list.
+
+        Sort the list in ascending order and return a copy of the result using the
+        bubble sort algorithm.
+    """
+```
+
+Use instead:
+```python
+def sort_list(l: list[int]) -> list[int]:
+    """Return a sorted copy of the list.
+
+    Sort the list in ascending order and return a copy of the result using the bubble
+    sort algorithm.
+    """
+```
+
+## Formatter compatibility
+We recommend against using this rule alongside the [formatter]. The
+formatter enforces consistent indentation, making the rule redundant.
+
+## Options
+
+- `lint.pydocstyle.ignore-decorators`
+
+## References
+- [PEP 257 – Docstring Conventions](https://peps.python.org/pep-0257/)
+- [NumPy Style Guide](https://numpydoc.readthedocs.io/en/latest/format.html)
+- [Google Python Style Guide - Docstrings](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings)
+
+[PEP 257]: https://peps.python.org/pep-0257/
+[formatter]:https://docs.astral.sh/ruff/formatter/"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.75", category = Category::Formatting)]
 pub(crate) struct OverIndentation;
@@ -181,7 +181,6 @@ impl AlwaysFixableViolation for OverIndentation {
     }
 }
 
-/// D206, D207, D208
 pub(crate) fn indent(checker: &Checker, docstring: &Docstring) {
     let body = docstring.body();
 

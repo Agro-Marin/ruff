@@ -9,48 +9,48 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for dictionary unpacking in a for loop without calling `.items()`.
-///
-/// ## Why is this bad?
-/// When iterating over a dictionary in a for loop, if a dictionary is unpacked
-/// without calling `.items()`, it could lead to a runtime error if the keys are not
-/// a tuple of two elements.
-///
-/// It is likely that you're looking for an iteration over (key, value) pairs which
-/// can only be achieved when calling `.items()`.
-///
-/// ## Example
-/// ```python
-/// data = {"Paris": 2_165_423, "New York City": 8_804_190, "Tokyo": 13_988_129}
-///
-/// for city, population in data:
-///     print(f"{city} has population {population}.")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// data = {"Paris": 2_165_423, "New York City": 8_804_190, "Tokyo": 13_988_129}
-///
-/// for city, population in data.items():
-///     print(f"{city} has population {population}.")
-/// ```
-///
-/// ## Known problems
-/// If the dictionary key is a tuple, e.g.:
-///
-/// ```python
-/// d = {(1, 2): 3, (3, 4): 5}
-/// for x, y in d:
-///     print(x, y)
-/// ```
-///
-/// The tuple key is unpacked into `x` and `y` instead of the key and values. This means that
-/// the suggested fix of using `d.items()` would result in different runtime behavior. Ruff
-/// cannot consistently infer the type of a dictionary's keys.
-///
-/// ## Fix safety
-/// Due to the known problem with tuple keys, this fix is unsafe.
+#[doc = r#"## What it does
+Checks for dictionary unpacking in a for loop without calling `.items()`.
+
+## Why is this bad?
+When iterating over a dictionary in a for loop, if a dictionary is unpacked
+without calling `.items()`, it could lead to a runtime error if the keys are not
+a tuple of two elements.
+
+It is likely that you're looking for an iteration over (key, value) pairs which
+can only be achieved when calling `.items()`.
+
+## Example
+```python
+data = {"Paris": 2_165_423, "New York City": 8_804_190, "Tokyo": 13_988_129}
+
+for city, population in data:
+    print(f"{city} has population {population}.")
+```
+
+Use instead:
+```python
+data = {"Paris": 2_165_423, "New York City": 8_804_190, "Tokyo": 13_988_129}
+
+for city, population in data.items():
+    print(f"{city} has population {population}.")
+```
+
+## Known problems
+If the dictionary key is a tuple, e.g.:
+
+```python
+d = {(1, 2): 3, (3, 4): 5}
+for x, y in d:
+    print(x, y)
+```
+
+The tuple key is unpacked into `x` and `y` instead of the key and values. This means that
+the suggested fix of using `d.items()` would result in different runtime behavior. Ruff
+cannot consistently infer the type of a dictionary's keys.
+
+## Fix safety
+Due to the known problem with tuple keys, this fix is unsafe."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.3.0", category = Category::Suspicious)]
 pub(crate) struct DictIterMissingItems;
@@ -66,7 +66,6 @@ impl AlwaysFixableViolation for DictIterMissingItems {
     }
 }
 
-/// PLE1141
 pub(crate) fn dict_iter_missing_items(checker: &Checker, target: &Expr, iter: &Expr) {
     let Expr::Tuple(tuple) = target else {
         return;
@@ -102,7 +101,6 @@ pub(crate) fn dict_iter_missing_items(checker: &Checker, target: &Expr, iter: &E
     )));
 }
 
-/// Returns true if the binding is a dictionary where each key is a tuple with two elements.
 fn is_dict_key_tuple_with_two_elements(binding: &Binding, semantic: &SemanticModel) -> bool {
     let Some(statement) = binding.statement(semantic) else {
         return false;
@@ -134,7 +132,6 @@ fn is_dict_key_tuple_with_two_elements(binding: &Binding, semantic: &SemanticMod
         .all(|key| matches!(key, Some(Expr::Tuple(tuple)) if tuple.len() == 2))
 }
 
-/// Returns true if the annotation is `dict[tuple[T1, T2], ...]` where tuple has exactly 2 elements.
 fn is_annotation_dict_with_tuple_keys(annotation: &Expr, semantic: &SemanticModel) -> bool {
     let Expr::Subscript(subscript) = annotation else {
         return false;
@@ -157,7 +154,6 @@ fn is_annotation_dict_with_tuple_keys(annotation: &Expr, semantic: &SemanticMode
     false
 }
 
-/// Returns true if the expression represents a tuple type with exactly 2 elements.
 fn is_tuple_type_with_two_elements(expr: &Expr, semantic: &SemanticModel) -> bool {
     if let Expr::Subscript(subscript) = expr {
         if semantic.match_builtin_expr(subscript.value.as_ref(), "tuple")

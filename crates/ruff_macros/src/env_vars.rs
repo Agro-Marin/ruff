@@ -51,7 +51,7 @@ pub(crate) fn attribute_env_vars_metadata(mut input: ItemImpl) -> TokenStream {
 
     let metadata_impl = quote! {
         impl #impl_type {
-            /// Returns metadata for all non-hidden environment variables.
+            #[doc = " Returns metadata for all non-hidden environment variables."]
             pub fn metadata() -> Vec<(&'static str, &'static str)> {
                 vec![
                     #(#metadata_entries),*
@@ -66,7 +66,6 @@ pub(crate) fn attribute_env_vars_metadata(mut input: ItemImpl) -> TokenStream {
     }
 }
 
-/// Extract documentation from doc attributes into a single string
 fn extract_doc_string(attrs: &[&syn::Attribute]) -> String {
     attrs
         .iter()

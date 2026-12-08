@@ -7,40 +7,40 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks that `append`, `extend` and `remove` methods are not called on
-/// `__all__`.
-///
-/// ## Why is this bad?
-/// Different type checkers have varying levels of support for calling these
-/// methods on `__all__`. Instead, use the `+=` operator to add items to
-/// `__all__`, which is known to be supported by all major type checkers.
-///
-/// ## Example
-/// ```pyi
-/// import sys
-///
-/// __all__ = ["A", "B"]
-///
-/// if sys.version_info >= (3, 10):
-///     __all__.append("C")
-///
-/// if sys.version_info >= (3, 11):
-///     __all__.remove("B")
-/// ```
-///
-/// Use instead:
-/// ```pyi
-/// import sys
-///
-/// __all__ = ["A"]
-///
-/// if sys.version_info < (3, 11):
-///     __all__ += ["B"]
-///
-/// if sys.version_info >= (3, 10):
-///     __all__ += ["C"]
-/// ```
+#[doc = r#"## What it does
+Checks that `append`, `extend` and `remove` methods are not called on
+`__all__`.
+
+## Why is this bad?
+Different type checkers have varying levels of support for calling these
+methods on `__all__`. Instead, use the `+=` operator to add items to
+`__all__`, which is known to be supported by all major type checkers.
+
+## Example
+```pyi
+import sys
+
+__all__ = ["A", "B"]
+
+if sys.version_info >= (3, 10):
+    __all__.append("C")
+
+if sys.version_info >= (3, 11):
+    __all__.remove("B")
+```
+
+Use instead:
+```pyi
+import sys
+
+__all__ = ["A"]
+
+if sys.version_info < (3, 11):
+    __all__ += ["B"]
+
+if sys.version_info >= (3, 10):
+    __all__ += ["C"]
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.281", category = Category::Pedantic)]
 pub(crate) struct UnsupportedMethodCallOnAll {
@@ -57,7 +57,6 @@ impl Violation for UnsupportedMethodCallOnAll {
     }
 }
 
-/// PYI056
 pub(crate) fn unsupported_method_call_on_all(checker: &Checker, func: &Expr) {
     let Expr::Attribute(ast::ExprAttribute { value, attr, .. }) = func else {
         return;

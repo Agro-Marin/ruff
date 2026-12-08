@@ -20,29 +20,29 @@ use ruff_source_file::LineRanges;
 use ruff_text_size::Ranged;
 use ruff_text_size::TextRange;
 
-/// ## What it does
-/// Checks for uses of deprecated Airflow functions and values.
-///
-/// ## Why is this bad?
-/// Airflow 3.0 removed various deprecated functions, members, and other
-/// values. Some have more modern replacements. Others are considered too niche
-/// and not worth continued maintenance in Airflow.
-///
-/// ## Example
-/// ```python
-/// from airflow.utils.dates import days_ago
-///
-///
-/// yesterday = days_ago(today, 1)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from datetime import timedelta
-///
-///
-/// yesterday = today - timedelta(days=1)
-/// ```
+#[doc = r#"## What it does
+Checks for uses of deprecated Airflow functions and values.
+
+## Why is this bad?
+Airflow 3.0 removed various deprecated functions, members, and other
+values. Some have more modern replacements. Others are considered too niche
+and not worth continued maintenance in Airflow.
+
+## Example
+```python
+from airflow.utils.dates import days_ago
+
+
+yesterday = days_ago(today, 1)
+```
+
+Use instead:
+```python
+from datetime import timedelta
+
+
+yesterday = today - timedelta(days=1)
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.13.0", category = Category::Pedantic)]
 pub(crate) struct Airflow3Removal {
@@ -90,7 +90,6 @@ impl Violation for Airflow3Removal {
     }
 }
 
-/// AIR301
 pub(crate) fn airflow_3_removal_expr(checker: &Checker, expr: &Expr) {
     if !checker.semantic().seen_module(Modules::AIRFLOW) {
         return;
@@ -133,7 +132,6 @@ pub(crate) fn airflow_3_removal_expr(checker: &Checker, expr: &Expr) {
     }
 }
 
-/// AIR301
 pub(crate) fn airflow_3_removal_function_def(checker: &Checker, function_def: &StmtFunctionDef) {
     if !checker.semantic().seen_module(Modules::AIRFLOW) {
         return;
@@ -158,19 +156,19 @@ const REMOVED_CONTEXT_KEYS: [&str; 12] = [
     "yesterday_ds_nodash",
 ];
 
-/// Check the function parameters for removed context keys.
-///
-/// For example:
-///
-/// ```python
-/// from airflow.decorators import task
-///
-/// @task
-/// def another_task(execution_date, **kwargs):
-///     #            ^^^^^^^^^^^^^^
-///     #            'execution_date' is removed in Airflow 3.0
-///     pass
-/// ```
+#[doc = " Check the function parameters for removed context keys."]
+#[doc = ""]
+#[doc = " For example:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " from airflow.decorators import task"]
+#[doc = ""]
+#[doc = " @task"]
+#[doc = " def another_task(execution_date, **kwargs):"]
+#[doc = "     #            ^^^^^^^^^^^^^^"]
+#[doc = "     #            'execution_date' is removed in Airflow 3.0"]
+#[doc = "     pass"]
+#[doc = " ```"]
 fn check_function_parameters(checker: &Checker, function_def: &StmtFunctionDef) {
     if !is_airflow_task(function_def, checker.semantic())
         && !is_execute_method_inherits_from_airflow_operator(function_def, checker.semantic())
@@ -192,15 +190,6 @@ fn check_function_parameters(checker: &Checker, function_def: &StmtFunctionDef) 
     }
 }
 
-/// Check whether a removed Airflow argument is passed.
-///
-/// For example:
-///
-/// ```python
-/// from airflow import DAG
-///
-/// DAG(schedule_interval="@daily")
-/// ```
 fn check_call_arguments(checker: &Checker, qualified_name: &QualifiedName, arguments: &Arguments) {
     match qualified_name.segments() {
         ["airflow", .., "DAG" | "dag"] => {
@@ -285,16 +274,6 @@ fn check_call_arguments(checker: &Checker, qualified_name: &QualifiedName, argum
     }
 }
 
-/// Check whether a removed Airflow class attribute (include property) is called.
-///
-/// For example:
-///
-/// ```python
-/// from airflow.linesage.hook import DatasetLineageInfo
-///
-/// info = DatasetLineageInfo()
-/// info.dataset
-/// ```
 fn check_class_attribute(checker: &Checker, attribute_expr: &ExprAttribute) {
     let ExprAttribute { value, attr, .. } = attribute_expr;
 
@@ -358,7 +337,6 @@ fn check_deprecated_context_key_value_access(
     false
 }
 
-/// Check for deprecated/renamed context key access and report diagnostics.
 fn check_deprecated_context_key(checker: &Checker, key: &str, range: TextRange) {
     if REMOVED_CONTEXT_KEYS.contains(&key) {
         checker.report_diagnostic(
@@ -386,34 +364,34 @@ fn check_deprecated_context_key(checker: &Checker, key: &str, range: TextRange) 
     }
 }
 
-/// Checks whether an Airflow 3.0–removed context key is used in a function decorated with `@task`.
-///
-/// Specifically, it flags the following two scenarios:
-///
-/// 1. A removed context key accessed via `context.get("...")` where context is coming from
-///    `get_current_context` function.
-///
-/// ```python
-/// from airflow.decorators import task
-/// from airflow.utils.context import get_current_context
-///
-///
-/// @task
-/// def my_task():
-///     context = get_current_context()
-///     context.get("conf")  # 'conf' is removed in Airflow 3.0
-/// ```
-///
-/// 2. A removed context key accessed via `context.get("...")` where context is a kwarg parameter.
-///
-/// ```python
-/// from airflow.decorators import task
-///
-///
-/// @task
-/// def my_task(**context):
-///     context.get("conf")  # 'conf' is removed in Airflow 3.0
-/// ```
+#[doc = " Checks whether an Airflow 3.0–removed context key is used in a function decorated with `@task`."]
+#[doc = ""]
+#[doc = " Specifically, it flags the following two scenarios:"]
+#[doc = ""]
+#[doc = " 1. A removed context key accessed via `context.get(\"...\")` where context is coming from"]
+#[doc = "    `get_current_context` function."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " from airflow.decorators import task"]
+#[doc = " from airflow.utils.context import get_current_context"]
+#[doc = ""]
+#[doc = ""]
+#[doc = " @task"]
+#[doc = " def my_task():"]
+#[doc = "     context = get_current_context()"]
+#[doc = "     context.get(\"conf\")  # 'conf' is removed in Airflow 3.0"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " 2. A removed context key accessed via `context.get(\"...\")` where context is a kwarg parameter."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " from airflow.decorators import task"]
+#[doc = ""]
+#[doc = ""]
+#[doc = " @task"]
+#[doc = " def my_task(**context):"]
+#[doc = "     context.get(\"conf\")  # 'conf' is removed in Airflow 3.0"]
+#[doc = " ```"]
 fn check_context_key_usage_in_call(checker: &Checker, call_expr: &ExprCall) {
     if !in_airflow_task_function(checker.semantic()) {
         return;
@@ -447,8 +425,6 @@ fn check_context_key_usage_in_call(checker: &Checker, call_expr: &ExprCall) {
     check_deprecated_context_key(checker, key.to_str(), *range);
 }
 
-/// Check if a subscript expression accesses a removed Airflow context variable.
-/// If a removed key is found, push a corresponding diagnostic.
 fn check_context_key_usage_in_subscript(checker: &Checker, subscript: &ExprSubscript) {
     if !in_airflow_task_function(checker.semantic()) {
         return;
@@ -471,7 +447,6 @@ fn check_context_key_usage_in_subscript(checker: &Checker, subscript: &ExprSubsc
     check_deprecated_context_key(checker, key.to_str(), slice.range());
 }
 
-/// Check for removed attribute access on context key value.
 fn check_removed_attribute_access_on_context_key(checker: &Checker, attr_expr: &ExprAttribute) {
     if !in_airflow_task_function(checker.semantic()) {
         return;
@@ -512,7 +487,6 @@ fn check_removed_attribute_access_on_context_key(checker: &Checker, attr_expr: &
     }
 }
 
-/// Finds the parameter definition for a given name expression in a function.
 fn is_kwarg_parameter(semantic: &SemanticModel, name: &ExprName) -> bool {
     let Some(binding_id) = semantic.only_binding(name) else {
         return false;
@@ -528,16 +502,6 @@ fn is_kwarg_parameter(semantic: &SemanticModel, name: &ExprName) -> bool {
         .is_some_and(|kwarg| kwarg.name.as_str() == name.id.as_str())
 }
 
-/// Check whether a removed Airflow class method is called.
-///
-/// For example:
-///
-/// ```python
-/// from airflow.datasets.manager import DatasetManager
-///
-/// manager = DatasetManager()
-/// manager.register_dataset_change()
-/// ```
 fn check_method(checker: &Checker, call_expr: &ExprCall) {
     let Expr::Attribute(ExprAttribute { attr, value, .. }) = &*call_expr.func else {
         return;
@@ -633,20 +597,6 @@ fn check_method(checker: &Checker, call_expr: &ExprCall) {
     }
 }
 
-/// Check whether a removed Airflow name is used.
-///
-/// For example:
-///
-/// ```python
-/// from airflow.operators import subdag
-/// from airflow.operators.subdag import SubDagOperator
-///
-/// # Accessing via attribute
-/// subdag.SubDagOperator()
-///
-/// # Or, directly
-/// SubDagOperator()
-/// ```
 fn check_name(checker: &Checker, expr: &Expr, range: TextRange) {
     let semantic = checker.semantic();
 
@@ -1062,17 +1012,17 @@ fn check_name(checker: &Checker, expr: &Expr, range: TextRange) {
     }
 }
 
-/// Check whether a customized Airflow plugin contains removed extensions.
-///
-/// For example:
-///
-/// ```python
-/// from airflow.plugins_manager import AirflowPlugin
-///
-///
-/// class CustomizePlugin(AirflowPlugin)
-///     executors = "some.third.party.executor"
-/// ```
+#[doc = " Check whether a customized Airflow plugin contains removed extensions."]
+#[doc = ""]
+#[doc = " For example:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " from airflow.plugins_manager import AirflowPlugin"]
+#[doc = ""]
+#[doc = ""]
+#[doc = " class CustomizePlugin(AirflowPlugin)"]
+#[doc = "     executors = \"some.third.party.executor\""]
+#[doc = " ```"]
 fn check_airflow_plugin_extension(
     checker: &Checker,
     expr: &Expr,
@@ -1099,8 +1049,6 @@ fn check_airflow_plugin_extension(
     }
 }
 
-/// Check if the `deprecated` keyword argument is being used and create a diagnostic if so along
-/// with a possible `replacement`.
 fn diagnostic_for_argument(
     checker: &Checker,
     arguments: &Arguments,
@@ -1133,26 +1081,18 @@ fn diagnostic_for_argument(
     }
 }
 
-/// Check whether the symbol is coming from the `secrets` builtin or provider module which ends
-/// with `Backend`.
 fn is_airflow_secret_backend(segments: &[&str]) -> bool {
     is_airflow_builtin_or_provider(segments, "secrets", "Backend")
 }
 
-/// Check whether the symbol is coming from the `hooks` builtin or provider module which ends
-/// with `Hook`.
 fn is_airflow_hook(segments: &[&str]) -> bool {
     is_airflow_builtin_or_provider(segments, "hooks", "Hook")
 }
 
-/// Check whether the symbol is coming from the `log` builtin or provider module which ends
-/// with `TaskHandler`.
 fn is_airflow_task_handler(segments: &[&str]) -> bool {
     is_airflow_builtin_or_provider(segments, "log", "TaskHandler")
 }
 
-/// Check whether the symbol is coming from the `auth.manager` builtin or provider `auth_manager` module which ends
-/// with `AuthManager`.
 fn is_airflow_auth_manager(segments: &[&str]) -> bool {
     match segments {
         ["airflow", "auth", "manager", rest @ ..] => {
@@ -1177,17 +1117,17 @@ fn is_airflow_auth_manager(segments: &[&str]) -> bool {
     }
 }
 
-/// Check it's "execute" method inherits from Airflow base operator
-///
-/// For example:
-///
-/// ```python
-/// from airflow.models.baseoperator import BaseOperator
-///
-/// class CustomOperator(BaseOperator):
-///     def execute(self):
-///         pass
-/// ```
+#[doc = " Check it's \"execute\" method inherits from Airflow base operator"]
+#[doc = ""]
+#[doc = " For example:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " from airflow.models.baseoperator import BaseOperator"]
+#[doc = ""]
+#[doc = " class CustomOperator(BaseOperator):"]
+#[doc = "     def execute(self):"]
+#[doc = "         pass"]
+#[doc = " ```"]
 fn is_execute_method_inherits_from_airflow_operator(
     function_def: &StmtFunctionDef,
     semantic: &SemanticModel,
@@ -1197,7 +1137,6 @@ fn is_execute_method_inherits_from_airflow_operator(
     })
 }
 
-/// Check if an expression is a valid Airflow context variable.
 fn is_context_variable(checker: &Checker, expr: &Expr) -> bool {
     let is_kwarg = expr
         .as_name_expr()
@@ -1214,9 +1153,6 @@ fn is_context_variable(checker: &Checker, expr: &Expr) -> bool {
     is_kwarg || is_from_get_current_context
 }
 
-/// Check if an expression accesses a specific context key. It returns `true` if `expr`
-/// accesses the given `key` from an Airflow context variable via either subscript or
-/// `.get()` method.
 fn is_context_key_access(checker: &Checker, expr: &Expr, key: &str) -> bool {
     if let Expr::Subscript(ExprSubscript { value, slice, .. }) = expr {
         if let Some(ExprStringLiteral {
@@ -1248,11 +1184,6 @@ fn is_context_key_access(checker: &Checker, expr: &Expr, key: &str) -> bool {
     false
 }
 
-/// Check if an expression is or resolves to an access of a specific context key.
-///
-/// Returns `true` if `expr` is:
-/// - Direct access: `context["key"]` or `context.get("key")`
-/// - Variable bound to context key: `x = context["key"]; x`
 fn is_value_from_context_key(checker: &Checker, expr: &Expr, context_key: &str) -> bool {
     if is_context_key_access(checker, expr, context_key) {
         return true;
@@ -1266,17 +1197,6 @@ fn is_value_from_context_key(checker: &Checker, expr: &Expr, context_key: &str) 
         .is_some_and(|bound_value| is_context_key_access(checker, bound_value, context_key))
 }
 
-/// Check for removed attributes on context key values.
-///
-/// Returns `true` if `attr_expr` accesses a removed attribute on a context key value,
-/// which can be used to determine whether to report a diagnostic.
-///
-/// Examples for `context_key="dag_run"`, `removed_attr="external_trigger"`:
-/// ```python
-/// context["dag_run"].external_trigger
-/// context.get("dag_run").external_trigger
-/// dag_run = context["dag_run"]; dag_run.external_trigger
-/// ```
 fn is_removed_context_key_attribute(
     checker: &Checker,
     attr_expr: &ExprAttribute,
@@ -1292,22 +1212,22 @@ fn is_removed_context_key_attribute(
     is_value_from_context_key(checker, value, context_key)
 }
 
-/// Check for the use of the `@apply_defaults` decorator.
-///
-/// `apply_defaults` is now unconditionally done in Airflow 3.0 and can be safely removed.
-///
-/// For example:
-///
-/// ```python
-/// from airflow.models.baseoperator import BaseOperator
-/// from airflow.utils.decorators import apply_defaults
-///
-/// class ExampleOperator(BaseOperator):
-///     @apply_defaults
-///     def __init__(self, message, **kwargs):
-///         super().__init__(**kwargs)
-///         self.message = message
-/// ```
+#[doc = " Check for the use of the `@apply_defaults` decorator."]
+#[doc = ""]
+#[doc = " `apply_defaults` is now unconditionally done in Airflow 3.0 and can be safely removed."]
+#[doc = ""]
+#[doc = " For example:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " from airflow.models.baseoperator import BaseOperator"]
+#[doc = " from airflow.utils.decorators import apply_defaults"]
+#[doc = ""]
+#[doc = " class ExampleOperator(BaseOperator):"]
+#[doc = "     @apply_defaults"]
+#[doc = "     def __init__(self, message, **kwargs):"]
+#[doc = "         super().__init__(**kwargs)"]
+#[doc = "         self.message = message"]
+#[doc = " ```"]
 fn check_apply_defaults_decorator(checker: &Checker, function_def: &StmtFunctionDef) {
     for decorator in &function_def.decorator_list {
         if checker.semantic().matches_qualified_name(
@@ -1329,20 +1249,6 @@ fn check_apply_defaults_decorator(checker: &Checker, function_def: &StmtFunction
     }
 }
 
-/// Check if `trigger_rule` argument contains a deprecated value.
-///
-/// Check both string literal and `TriggerRule` enum usages:
-///
-/// ```python
-/// from airflow.operators.empty import EmptyOperator
-/// from airflow.utils.trigger_rule import TriggerRule
-///
-/// # String literal
-/// EmptyOperator(task_id="my_task", trigger_rule="none_failed_or_skipped")
-///
-/// # Enum value
-/// EmptyOperator(task_id="my_task", trigger_rule=TriggerRule.NONE_FAILED_OR_SKIPPED)
-/// ```
 fn check_trigger_rule_argument_value(checker: &Checker, arguments: &Arguments) {
     let Some(keyword) = arguments.find_keyword("trigger_rule") else {
         return;

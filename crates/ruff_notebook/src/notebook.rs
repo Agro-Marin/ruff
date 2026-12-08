@@ -19,7 +19,6 @@ use crate::index::NotebookIndex;
 use crate::schema::{Cell, RawNotebook, SortAlphabetically, SourceValue};
 use crate::{CellMetadata, CellStart, RawNotebookMetadata, SYNTHETIC_CELL_SEPARATOR, schema};
 
-/// Run round-trip source code generation on a given Jupyter notebook file path.
 pub fn round_trip(path: &Path) -> anyhow::Result<String> {
     let mut notebook = Notebook::from_path(path).map_err(|err| {
         anyhow::anyhow!(
@@ -39,7 +38,6 @@ pub fn round_trip(path: &Path) -> anyhow::Result<String> {
     Ok(String::from_utf8(writer)?)
 }
 
-/// An error that can occur while deserializing a Jupyter Notebook.
 #[derive(Error, Debug)]
 pub enum NotebookError {
     #[error(transparent)]
@@ -58,29 +56,15 @@ pub enum NotebookError {
 
 #[derive(Clone, Debug)]
 pub struct Notebook {
-    /// Python source code of the notebook.
-    ///
-    /// This is the concatenation of all valid code cells in the notebook
-    /// separated by a newline and a trailing newline. The trailing newline
-    /// is added to make sure that each cell ends with a newline which will
-    /// be removed when updating the cell content.
     source_code: String,
-    /// The index of the notebook. This is used to map between the concatenated
-    /// source code and the original notebook.
     index: OnceLock<NotebookIndex>,
-    /// The raw notebook i.e., the deserialized version of JSON string.
     raw: RawNotebook,
-    /// The offsets of each cell in the concatenated source code. This includes
-    /// the first and last character offsets as well.
     cell_offsets: CellOffsets,
-    /// The cell index of all valid code cells in the notebook.
     valid_code_cells: Vec<u32>,
-    /// Flag to indicate if the JSON string of the notebook has a trailing newline.
     trailing_newline: bool,
 }
 
 impl Notebook {
-    /// Read the Jupyter Notebook from its JSON string.
     pub fn from_source_code(source_code: &str) -> Result<Self, NotebookError> {
         Self::from_json(
             serde_json::from_str(source_code),
@@ -88,10 +72,6 @@ impl Notebook {
         )
     }
 
-    /// Read the Jupyter Notebook from the given [`Path`].
-    ///
-    /// See also the black implementation
-    /// <https://github.com/psf/black/blob/69ca0a4c7a365c5f5eea519a90980bab72cab764/src/black/__init__.py#L1017-L1046>
     pub fn from_path(path: &Path) -> Result<Self, NotebookError> {
         let mut reader = BufReader::new(File::open(path)?);
         let trailing_newline = reader.seek(SeekFrom::End(-1)).is_ok_and(|_| {
@@ -187,7 +167,6 @@ impl Notebook {
         })
     }
 
-    /// Creates an empty notebook with a single code cell.
     pub fn empty() -> Self {
         Self::from_raw_notebook(
             RawNotebook {
@@ -207,7 +186,6 @@ impl Notebook {
         .unwrap()
     }
 
-    /// Build the concatenated source code and cell offsets from the raw notebook.
     fn source_code_and_cell_offsets(
         raw_notebook: &RawNotebook,
         valid_code_cells: &[u32],
@@ -236,7 +214,6 @@ impl Notebook {
         (source_code, cell_offsets)
     }
 
-    /// Update the cell offsets as per the given [`SourceMap`].
     fn update_cell_offsets(&mut self, source_map: &SourceMap) {
         let mut last_marker: Option<&SourceMarker> = None;
 
@@ -269,16 +246,6 @@ impl Notebook {
         }
     }
 
-    /// Update the cell contents with the transformed content.
-    ///
-    /// Returns `true` if a cell separator was removed and the source code and
-    /// cell offsets need to be rebuilt.
-    ///
-    /// ## Panics
-    ///
-    /// Panics if the transformed content is out of bounds for any cell. This
-    /// can happen only if the cell offsets were not updated before calling
-    /// this method or the offsets were updated incorrectly.
     fn update_cell_content(&mut self, transformed: &str) -> bool {
         let mut missing_separator = false;
 
@@ -307,22 +274,6 @@ impl Notebook {
         missing_separator
     }
 
-    /// Build and return the [`NotebookIndex`].
-    ///
-    /// ## Notes
-    ///
-    /// Each cell range includes its synthetic newline separator. Counting the
-    /// lines in the concatenated source accounts for empty cells and for cells
-    /// that already end in a newline.
-    ///
-    /// For example, the source array:
-    /// ```text
-    /// ["import os\n", "import sys\n"]
-    /// ```
-    /// is joined with the synthetic separator to form `"import os\nimport sys\n\n"`,
-    /// which occupies three rows. Array entries aren't necessarily lines, though:
-    /// `["p", "a", "s", "s"]` is joined with the separator to form `"pass\n"` and
-    /// occupies one row.
     fn build_index(&self) -> NotebookIndex {
         let mut cell_starts = Vec::with_capacity(self.valid_code_cells.len());
 
@@ -343,42 +294,22 @@ impl Notebook {
         NotebookIndex { cell_starts }
     }
 
-    /// Return the notebook content.
-    ///
-    /// This is the concatenation of all Python code cells.
     pub fn source_code(&self) -> &str {
         &self.source_code
     }
 
-    /// Return the Jupyter notebook index.
-    ///
-    /// The index is built only once when required. This is only used to
-    /// report diagnostics, so by that time all of the fixes must have
-    /// been applied if `--fix` was passed.
     pub fn index(&self) -> &NotebookIndex {
         self.index.get_or_init(|| self.build_index())
     }
 
-    /// Return the Jupyter notebook index, consuming the notebook.
-    ///
-    /// The index is built only once when required. This is only used to
-    /// report diagnostics, so by that time all of the fixes must have
-    /// been applied if `--fix` was passed.
     pub fn into_index(mut self) -> NotebookIndex {
         self.index.take().unwrap_or_else(|| self.build_index())
     }
 
-    /// Return the [`CellOffsets`] for the concatenated source code corresponding
-    /// the Jupyter notebook.
     pub fn cell_offsets(&self) -> &CellOffsets {
         &self.cell_offsets
     }
 
-    /// Returns the text range in the concatenated document of the cell with index `cell`.
-    ///
-    /// `cell` is the cell's index among all of the notebook's cells, the same index that
-    /// [`NotebookIndex::cell`] returns. Returns `None` for cells that aren't part of the
-    /// concatenated document, such as Markdown cells and code cells that use a cell magic.
     pub fn cell_range(&self, cell: OneIndexed) -> Option<TextRange> {
         let raw_cell_index = u32::try_from(cell.to_zero_indexed()).ok()?;
         let code_cell_index = self.valid_code_cells.binary_search(&raw_cell_index).ok()?;
@@ -389,11 +320,6 @@ impl Notebook {
         Some(TextRange::new(start, end))
     }
 
-    /// Returns the text range in the concatenated document of the contents of the cell with
-    /// index `cell`, excluding the synthetic newline that separates it from the next cell.
-    ///
-    /// Like [`Notebook::cell_range`], `cell` is the cell's index among all of the notebook's
-    /// cells.
     pub fn cell_content_range(&self, cell: OneIndexed) -> Option<TextRange> {
         let range = self.cell_range(cell)?;
         let end = range
@@ -403,12 +329,10 @@ impl Notebook {
         Some(TextRange::new(range.start(), end))
     }
 
-    /// Return `true` if the notebook has a trailing newline, `false` otherwise.
     pub fn trailing_newline(&self) -> bool {
         self.trailing_newline
     }
 
-    /// Update the notebook with the given sourcemap and transformed content.
     pub fn update(&mut self, source_map: &SourceMap, transformed: String) {
         self.index.take();
         self.update_cell_offsets(source_map);
@@ -423,15 +347,10 @@ impl Notebook {
         }
     }
 
-    /// Return a slice of [`Cell`] in the Jupyter notebook.
     pub fn cells(&self) -> &[Cell] {
         &self.raw.cells
     }
 
-    /// Check if it's a Python notebook.
-    ///
-    /// This is determined by checking the `language_info` or `kernelspec` in the notebook
-    /// metadata. If neither is present, it's assumed to be a Python notebook.
     pub fn is_python_notebook(&self) -> bool {
         if let Some(language_info) = self.raw.metadata.language_info.as_ref() {
             return language_info.name == "python";
@@ -442,7 +361,6 @@ impl Notebook {
         true
     }
 
-    /// Write the notebook back to the given [`Write`] implementer.
     pub fn write(&self, writer: &mut dyn Write) -> Result<(), NotebookError> {
         let formatter = serde_json::ser::PrettyFormatter::with_indent(b" ");
         let mut serializer = serde_json::Serializer::with_formatter(writer, formatter);
@@ -482,7 +400,6 @@ mod tests {
 
     use crate::{Cell, CellStart, Notebook, NotebookError, NotebookIndex};
 
-    /// Construct a path to a Jupyter notebook in the `resources/test/fixtures/jupyter` directory.
     fn notebook_path(path: impl AsRef<Path>) -> std::path::PathBuf {
         Path::new("./resources/test/fixtures/jupyter").join(path)
     }
@@ -568,7 +485,6 @@ mod tests {
     #[test_case("vscode_language_id_python", true)]
     #[test_case("vscode_language_id_javascript", false)]
     fn test_is_valid_python_code_cell(cell: &str, expected: bool) -> Result<()> {
-        /// Read a Jupyter cell from the `resources/test/fixtures/jupyter/cell` directory.
         fn read_jupyter_cell(path: impl AsRef<Path>) -> Result<Cell> {
             let path = notebook_path("cell").join(path);
             let source_code = std::fs::read_to_string(path)?;
@@ -645,8 +561,6 @@ print("after empty cells")
         Ok(())
     }
 
-    /// Cell ranges are looked up by the cell's index among all cells, including the cells that
-    /// aren't part of the concatenated source, like the Markdown cells in this notebook.
     #[test]
     fn cell_range_by_raw_cell_index() -> Result<(), NotebookError> {
         let notebook = Notebook::from_path(&notebook_path("valid.ipynb"))?;

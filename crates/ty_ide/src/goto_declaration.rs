@@ -6,11 +6,6 @@ use ruff_text_size::{Ranged, TextSize};
 use ty_python_core::ProgramFile;
 use ty_python_semantic::{ImportAliasResolution, SemanticModel};
 
-/// Navigate to the declaration of a symbol.
-///
-/// A "declaration" includes both formal declarations (class statements, def statements,
-/// and variable annotations) but also variable assignments. This expansive definition
-/// is needed because Python doesn't require formal declarations of variables like most languages do.
 pub fn goto_declaration(
     db: &dyn Db,
     file: ProgramFile<'_>,

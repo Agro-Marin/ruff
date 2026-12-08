@@ -16,35 +16,35 @@ use crate::cst::matchers::{
 };
 use crate::{Applicability, Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for uses of `str()`, `repr()`, and `ascii()` as explicit type
-/// conversions within f-strings.
-///
-/// ## Why is this bad?
-/// f-strings support dedicated conversion flags for these types, which are
-/// more succinct and idiomatic.
-///
-/// Note that, in many cases, calling `str()` within an f-string is
-/// unnecessary and can be removed entirely, as the value will be converted
-/// to a string automatically, the notable exception being for classes that
-/// implement a custom `__format__` method.
-///
-/// ## Example
-/// ```python
-/// a = "some string"
-/// f"{repr(a)}"
-/// ```
-///
-/// Use instead:
-/// ```python
-/// a = "some string"
-/// f"{a!r}"
-/// ```
-///
-/// ## Fix safety
-///
-/// This rule's fix is marked as unsafe if the call expression contains
-/// comments that would be deleted by applying the fix.
+#[doc = r#"## What it does
+Checks for uses of `str()`, `repr()`, and `ascii()` as explicit type
+conversions within f-strings.
+
+## Why is this bad?
+f-strings support dedicated conversion flags for these types, which are
+more succinct and idiomatic.
+
+Note that, in many cases, calling `str()` within an f-string is
+unnecessary and can be removed entirely, as the value will be converted
+to a string automatically, the notable exception being for classes that
+implement a custom `__format__` method.
+
+## Example
+```python
+a = "some string"
+f"{repr(a)}"
+```
+
+Use instead:
+```python
+a = "some string"
+f"{a!r}"
+```
+
+## Fix safety
+
+This rule's fix is marked as unsafe if the call expression contains
+comments that would be deleted by applying the fix."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.267", category = Category::Complexity)]
 pub(crate) struct ExplicitFStringTypeConversion;
@@ -62,7 +62,6 @@ impl Violation for ExplicitFStringTypeConversion {
     }
 }
 
-/// RUF010
 pub(crate) fn explicit_f_string_type_conversion(checker: &Checker, f_string: &ast::FString) {
     for (index, element) in f_string.elements.iter().enumerate() {
         let Some(ast::InterpolatedElement {
@@ -128,7 +127,6 @@ pub(crate) fn explicit_f_string_type_conversion(checker: &Checker, f_string: &as
     }
 }
 
-/// Generate a [`Fix`] to replace an explicit type conversion with a conversion flag.
 fn convert_call_to_conversion_flag(
     checker: &Checker,
     conversion: Conversion,
@@ -205,8 +203,6 @@ fn needs_paren_expr(arg: &Expr) -> bool {
     needs_paren(OperatorPrecedence::from_expr(arg))
 }
 
-/// Represents the three built-in Python conversion functions that can be replaced
-/// with f-string conversion flags.
 #[derive(Copy, Clone)]
 enum Conversion {
     Ascii,

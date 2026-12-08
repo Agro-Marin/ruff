@@ -13,64 +13,64 @@ use itertools::Itertools;
 use regex::Regex;
 use seahash::SeaHasher;
 
-/// A type that be used as part of a cache key.
-///
-/// A cache looks up artefacts by a cache key. Many cache keys are composed of sub-keys. For example,
-/// caching the lint results of a file depend at least on the file content, the user settings, and linter version.
-/// Types implementing the [`CacheKey`] trait can be used as part of a cache key by which artefacts are queried.
-///
-/// ## Implementing `CacheKey`
-///
-/// You can derive [`CacheKey`] with `#[derive(CacheKey)]` if all fields implement [`CacheKey`]. The resulting
-/// cache key will be the combination of the values from calling `cache_key` on each field.
-///
-/// ```
-/// # use ruff_macros::CacheKey;
-///
-/// #[derive(CacheKey)]
-/// struct Test {
-///     name: String,
-///     version: u32,
-/// }
-/// ```
-///
-/// If you need more control over computing the cache key, you can of course implement the [`CacheKey]` yourself:
-///
-/// ```
-///  use ruff_cache::{CacheKey, CacheKeyHasher};
-///
-/// struct Test {
-///     name: String,
-///     version: u32,
-///     other: String
-/// }
-///
-/// impl CacheKey for Test {
-///     fn cache_key(&self, state: &mut CacheKeyHasher) {
-///         self.name.cache_key(state);
-///         self.version.cache_key(state);
-///     }
-/// }
-/// ```
-///
-/// ## Portability
-///
-/// Ideally, the cache key is portable across platforms but this is not yet a strict requirement.
-///
-/// ## Using [`Hash`]
-///
-/// You can defer to the [`Hash`] implementation for non-composite types.
-/// Be aware, that the [`Hash`] implementation may not be portable.
-///
-/// ## Why a new trait rather than reusing [`Hash`]?
-/// The main reason is that hashes and cache keys have different constraints:
-///
-/// * Cache keys are less performance sensitive: Hashes must be super fast to compute for performant hashed-collections. That's
-///   why some standard types don't implement [`Hash`] where it would be safe to implement [`CacheKey`], e.g. `HashSet`
-/// * Cache keys must be deterministic where hash keys do not have this constraint. That's why pointers don't implement [`CacheKey`] but they implement [`Hash`].
-/// * Ideally, cache keys are portable
-///
-/// [`Hash`](Hash)
+#[doc = " A type that be used as part of a cache key."]
+#[doc = ""]
+#[doc = " A cache looks up artefacts by a cache key. Many cache keys are composed of sub-keys. For example,"]
+#[doc = " caching the lint results of a file depend at least on the file content, the user settings, and linter version."]
+#[doc = " Types implementing the [`CacheKey`] trait can be used as part of a cache key by which artefacts are queried."]
+#[doc = ""]
+#[doc = " ## Implementing `CacheKey`"]
+#[doc = ""]
+#[doc = " You can derive [`CacheKey`] with `#[derive(CacheKey)]` if all fields implement [`CacheKey`]. The resulting"]
+#[doc = " cache key will be the combination of the values from calling `cache_key` on each field."]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = " # use ruff_macros::CacheKey;"]
+#[doc = ""]
+#[doc = " #[derive(CacheKey)]"]
+#[doc = " struct Test {"]
+#[doc = "     name: String,"]
+#[doc = "     version: u32,"]
+#[doc = " }"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " If you need more control over computing the cache key, you can of course implement the [`CacheKey]` yourself:"]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = "  use ruff_cache::{CacheKey, CacheKeyHasher};"]
+#[doc = ""]
+#[doc = " struct Test {"]
+#[doc = "     name: String,"]
+#[doc = "     version: u32,"]
+#[doc = "     other: String"]
+#[doc = " }"]
+#[doc = ""]
+#[doc = " impl CacheKey for Test {"]
+#[doc = "     fn cache_key(&self, state: &mut CacheKeyHasher) {"]
+#[doc = "         self.name.cache_key(state);"]
+#[doc = "         self.version.cache_key(state);"]
+#[doc = "     }"]
+#[doc = " }"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " ## Portability"]
+#[doc = ""]
+#[doc = " Ideally, the cache key is portable across platforms but this is not yet a strict requirement."]
+#[doc = ""]
+#[doc = " ## Using [`Hash`]"]
+#[doc = ""]
+#[doc = " You can defer to the [`Hash`] implementation for non-composite types."]
+#[doc = " Be aware, that the [`Hash`] implementation may not be portable."]
+#[doc = ""]
+#[doc = " ## Why a new trait rather than reusing [`Hash`]?"]
+#[doc = " The main reason is that hashes and cache keys have different constraints:"]
+#[doc = ""]
+#[doc = " * Cache keys are less performance sensitive: Hashes must be super fast to compute for performant hashed-collections. That's"]
+#[doc = "   why some standard types don't implement [`Hash`] where it would be safe to implement [`CacheKey`], e.g. `HashSet`"]
+#[doc = " * Cache keys must be deterministic where hash keys do not have this constraint. That's why pointers don't implement [`CacheKey`] but they implement [`Hash`]."]
+#[doc = " * Ideally, cache keys are portable"]
+#[doc = ""]
+#[doc = " [`Hash`](Hash)"]
 pub trait CacheKey {
     fn cache_key(&self, state: &mut CacheKeyHasher);
 

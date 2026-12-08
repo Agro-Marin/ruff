@@ -8,32 +8,32 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::pandas_vet::helpers::{Resolution, test_expression};
 
-/// ## What it does
-/// Checks for uses of `.values` on Pandas Series and Index objects.
-///
-/// ## Why is this bad?
-/// The `.values` attribute is ambiguous as its return type is unclear. As
-/// such, it is no longer recommended by the Pandas documentation.
-///
-/// Instead, use `.to_numpy()` to return a NumPy array, or `.array` to return a
-/// Pandas `ExtensionArray`.
-///
-/// ## Example
-/// ```python
-/// import pandas as pd
-///
-/// animals = pd.read_csv("animals.csv").values  # Ambiguous.
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import pandas as pd
-///
-/// animals = pd.read_csv("animals.csv").to_numpy()  # Explicit.
-/// ```
-///
-/// ## References
-/// - [Pandas documentation: Accessing the values in a Series or Index](https://pandas.pydata.org/pandas-docs/stable/whatsnew/v0.24.0.html#accessing-the-values-in-a-series-or-index)
+#[doc = r#"## What it does
+Checks for uses of `.values` on Pandas Series and Index objects.
+
+## Why is this bad?
+The `.values` attribute is ambiguous as its return type is unclear. As
+such, it is no longer recommended by the Pandas documentation.
+
+Instead, use `.to_numpy()` to return a NumPy array, or `.array` to return a
+Pandas `ExtensionArray`.
+
+## Example
+```python
+import pandas as pd
+
+animals = pd.read_csv("animals.csv").values  # Ambiguous.
+```
+
+Use instead:
+```python
+import pandas as pd
+
+animals = pd.read_csv("animals.csv").to_numpy()  # Explicit.
+```
+
+## References
+- [Pandas documentation: Accessing the values in a Series or Index](https://pandas.pydata.org/pandas-docs/stable/whatsnew/v0.24.0.html#accessing-the-values-in-a-series-or-index)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.188", category = Category::Pedantic)]
 pub(crate) struct PandasUseOfDotValues;
@@ -45,7 +45,6 @@ impl Violation for PandasUseOfDotValues {
     }
 }
 
-/// PD011
 pub(crate) fn attr(checker: &Checker, attribute: &ast::ExprAttribute) {
     if !checker.semantic().seen_module(Modules::PANDAS) {
         return;

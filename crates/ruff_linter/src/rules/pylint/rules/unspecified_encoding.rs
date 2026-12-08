@@ -11,49 +11,49 @@ use crate::codes::Category;
 use crate::fix::edits::add_argument;
 use crate::{AlwaysFixableViolation, Fix};
 
-/// ## What it does
-/// Checks for uses of `open` and related calls without an explicit `encoding`
-/// argument.
-///
-/// ## Why is this bad?
-/// Using `open` in text mode without an explicit encoding can lead to
-/// non-portable code, with differing behavior across platforms. While readers
-/// may assume that UTF-8 is the default encoding, in reality, the default
-/// is locale-specific.
-///
-/// Instead, consider using the `encoding` parameter to enforce a specific
-/// encoding. [PEP 597] recommends the use of `encoding="utf-8"` as a default,
-/// and suggests that it may become the default in future versions of Python.
-///
-/// If a locale-specific encoding is intended, use `encoding="locale"`  on
-/// Python 3.10 and later, or `locale.getpreferredencoding()` on earlier versions,
-/// to make the encoding explicit.
-///
-/// ## Fix safety
-/// This fix is always unsafe and may change the program's behavior. It forces
-/// `encoding="utf-8"` as the default, regardless of the platform’s actual default
-/// encoding, which may cause `UnicodeDecodeError` on non-UTF-8 systems.
-/// ```python
-/// with open("test.txt") as f:
-///     print(f.read()) # before fix (on UTF-8 systems): 你好，世界！
-/// with open("test.txt", encoding="utf-8") as f:
-///     print(f.read()) # after fix (on Windows): UnicodeDecodeError
-/// ```
-///
-/// ## Example
-/// ```python
-/// open("file.txt")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// open("file.txt", encoding="utf-8")
-/// ```
-///
-/// ## References
-/// - [Python documentation: `open`](https://docs.python.org/3/library/functions.html#open)
-///
-/// [PEP 597]: https://peps.python.org/pep-0597/
+#[doc = r#"## What it does
+Checks for uses of `open` and related calls without an explicit `encoding`
+argument.
+
+## Why is this bad?
+Using `open` in text mode without an explicit encoding can lead to
+non-portable code, with differing behavior across platforms. While readers
+may assume that UTF-8 is the default encoding, in reality, the default
+is locale-specific.
+
+Instead, consider using the `encoding` parameter to enforce a specific
+encoding. [PEP 597] recommends the use of `encoding="utf-8"` as a default,
+and suggests that it may become the default in future versions of Python.
+
+If a locale-specific encoding is intended, use `encoding="locale"`  on
+Python 3.10 and later, or `locale.getpreferredencoding()` on earlier versions,
+to make the encoding explicit.
+
+## Fix safety
+This fix is always unsafe and may change the program's behavior. It forces
+`encoding="utf-8"` as the default, regardless of the platform’s actual default
+encoding, which may cause `UnicodeDecodeError` on non-UTF-8 systems.
+```python
+with open("test.txt") as f:
+    print(f.read()) # before fix (on UTF-8 systems): 你好，世界！
+with open("test.txt", encoding="utf-8") as f:
+    print(f.read()) # after fix (on Windows): UnicodeDecodeError
+```
+
+## Example
+```python
+open("file.txt")
+```
+
+Use instead:
+```python
+open("file.txt", encoding="utf-8")
+```
+
+## References
+- [Python documentation: `open`](https://docs.python.org/3/library/functions.html#open)
+
+[PEP 597]: https://peps.python.org/pep-0597/"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.1.1", category = Category::Pedantic)]
 pub(crate) struct UnspecifiedEncoding {
@@ -84,7 +84,6 @@ impl AlwaysFixableViolation for UnspecifiedEncoding {
     }
 }
 
-/// PLW1514
 pub(crate) fn unspecified_encoding(checker: &Checker, call: &ast::ExprCall) {
     let Some((function_name, mode)) = Callee::try_from_call_expression(call, checker.semantic())
         .filter(|segments| is_violation(call, segments))
@@ -103,12 +102,8 @@ pub(crate) fn unspecified_encoding(checker: &Checker, call: &ast::ExprCall) {
     diagnostic.set_fix(generate_keyword_fix(checker, call));
 }
 
-/// Represents the path of the function or method being called.
 enum Callee<'a> {
-    /// Fully-qualified symbol name of the callee.
     Qualified(QualifiedName<'a>),
-    /// Attribute value for the `pathlib.Path(...)` call e.g., `open` in
-    /// `pathlib.Path(...).open(...)`.
     Pathlib(&'a str),
 }
 
@@ -174,7 +169,6 @@ impl Display for Callee<'_> {
     }
 }
 
-/// Generate an [`Edit`] to set `encoding="utf-8"`.
 fn generate_keyword_fix(checker: &Checker, call: &ast::ExprCall) -> Fix {
     Fix::unsafe_edit(add_argument(
         &format!(
@@ -191,7 +185,6 @@ fn generate_keyword_fix(checker: &Checker, call: &ast::ExprCall) -> Fix {
     ))
 }
 
-/// Returns `true` if the given expression is a string literal containing a `b` character.
 fn is_binary_mode(expr: &Expr) -> Option<bool> {
     Some(
         expr.as_string_literal_expr()?
@@ -201,7 +194,6 @@ fn is_binary_mode(expr: &Expr) -> Option<bool> {
     )
 }
 
-/// Returns `true` if the given call lacks an explicit `encoding`.
 fn is_violation(call: &ast::ExprCall, qualified_name: &Callee) -> bool {
     if call.arguments.args.iter().any(Expr::is_starred_expr) {
         return false;
@@ -271,8 +263,6 @@ fn is_violation(call: &ast::ExprCall, qualified_name: &Callee) -> bool {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ModeArgument {
-    /// The call supports a `mode` argument.
     Supported,
-    /// The call does not support a `mode` argument.
     Unsupported,
 }

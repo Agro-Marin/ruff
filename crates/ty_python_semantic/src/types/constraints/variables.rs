@@ -1,4 +1,3 @@
-//! The different conditions that can be checked by an interior node in a constraint set BDD
 #![expect(dead_code)]
 
 use std::fmt::Display;
@@ -15,7 +14,6 @@ use crate::types::typevar::{BoundTypeVarInstance, TypeVarDomain};
 use crate::types::{ApplyTypeMappingVisitor, Type, TypeContext, TypeMapping};
 use crate::{Db, ProgramEnvironment};
 
-/// The solver policy for handling unspecialized type variables as inference evidence.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, salsa::SalsaValue)]
 pub(super) enum UnspecializedTypeVarPolicy {
     Retain,
@@ -39,22 +37,22 @@ impl UnspecializedTypeVarPolicy {
 }
 
 bitflags::bitflags! {
-    /// The _provenance_ of a BDD constraint.
-    ///
-    /// Most bounds come from specific relationships found at the call site. For example, the
-    /// relationship between the argument type and parameter annotation when invoking a generic
-    /// function is an _inferred_ bound. On the other hand, the relationship between the return type
-    /// of the function and the declared type of the call expression is a _declared_ bound. Both
-    /// inferred and declared bounds are types of _evidence_ bounds, as they express actual
-    /// user intent, although the solver may prefer one source of evidence over another based on
-    /// heuristics.
-    ///
-    /// Other bounds are background limitations on which specializations are valid, such as a
-    /// typevar's declared `bound_or_constraints`. These are called _validity_ bounds. Importantly, we
-    /// don't want to choose a validity bound as a solution unless we have no other choice, as there is
-    /// often an evidence bound that is a better choice.
-    ///
-    /// Derived constraints retain the union of their inputs' provenance.
+    #[doc = " The _provenance_ of a BDD constraint."]
+    #[doc = ""]
+    #[doc = " Most bounds come from specific relationships found at the call site. For example, the"]
+    #[doc = " relationship between the argument type and parameter annotation when invoking a generic"]
+    #[doc = " function is an _inferred_ bound. On the other hand, the relationship between the return type"]
+    #[doc = " of the function and the declared type of the call expression is a _declared_ bound. Both"]
+    #[doc = " inferred and declared bounds are types of _evidence_ bounds, as they express actual"]
+    #[doc = " user intent, although the solver may prefer one source of evidence over another based on"]
+    #[doc = " heuristics."]
+    #[doc = ""]
+    #[doc = " Other bounds are background limitations on which specializations are valid, such as a"]
+    #[doc = " typevar's declared `bound_or_constraints`. These are called _validity_ bounds. Importantly, we"]
+    #[doc = " don't want to choose a validity bound as a solution unless we have no other choice, as there is"]
+    #[doc = " often an evidence bound that is a better choice."]
+    #[doc = ""]
+    #[doc = " Derived constraints retain the union of their inputs' provenance."]
     #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, salsa::SalsaValue)]
     pub(crate) struct ConstraintProvenance: u8 {
         const INFERRED = 1 << 0;
@@ -66,7 +64,6 @@ bitflags::bitflags! {
 impl get_size2::GetSize for ConstraintProvenance {}
 
 impl ConstraintProvenance {
-    /// Returns the provenance of a constraint derived from two existing constraints.
     pub(super) const fn derived(left: Self, right: Self) -> Self {
         left.union(right)
     }
@@ -75,13 +72,6 @@ impl ConstraintProvenance {
         self.intersects(Self::INFERRED.union(Self::DECLARED))
     }
 
-    /// Returns the provenance of a bound produced by simplifying two existing bounds.
-    ///
-    /// Simplifying bounds can make one input redundant, and a redundant input must not affect
-    /// provenance. In particular, allowing redundant evidence to promote a surviving validity
-    /// bound to evidence could make the solver choose a specialization that the call site does not
-    /// actually support. When neither input alone
-    /// determines the combined bound, its provenance must reflect both inputs.
     pub(super) fn simplified<'db>(
         left_provenance: Self,
         left_bound: Type<'db>,
@@ -99,22 +89,6 @@ impl ConstraintProvenance {
 
 pub(super) struct UnsatisfiableBound;
 
-/// One condition that can be checked by an interior node in a constraint set BDD.
-///
-/// When adding a new kind of constraint, choose whether to add it to `Constraint` or
-/// [`AtomicConstraint`] based on how it participates in solving:
-///
-/// - Add a variant to [`AtomicConstraint`] if it directly restricts typevar solutions. These
-///   constraints are recorded as true or false in
-///   [`PathAssignments`][super::paths::PathAssignments] and can be antecedents or consequents in a
-///   [`SequentMap`][super::sequents::SequentMap]. Both `T ≤ int` and `T ≤ U` are atomic: an atomic
-///   constraint can mention multiple typevars.
-/// - Add a variant to [`Constraint`] if it needs its own interpretation during BDD traversal
-///   instead of being recorded as an ordinary path assignment. For example, an existential
-///   constraint quantifies a body with local typevars. The atomic constraints found inside the
-///   existential body, and in its surrounding context, are merged together into a single set of
-///   path assignments. The existential itself is not recorded on the path. This custom behavior
-///   makes `Constraint` the right place for it.
 #[derive(Clone, Debug, Eq, Hash, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub(super) enum Constraint<'db> {
     Atomic(AtomicConstraint<'db>),
@@ -187,12 +161,6 @@ impl<'db> Constraint<'db> {
     }
 }
 
-/// An atomic [`Constraint`]. These are the constraints that directly restrict solutions for
-/// typevars. They are allowed to appear in a [`SequentMap`][super::sequents::SequentMap], and are
-/// the elements of the BDD paths that are discovered via
-/// [`PathAssignments`][super::paths::PathAssignments].
-///
-/// See [`Constraint`] to choose whether new kinds of constraint belong here or in `Constraint`.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub(super) enum AtomicConstraint<'db> {
     ConcreteLower(ConcreteLowerBound<'db>),
@@ -209,9 +177,6 @@ impl<'db> From<AtomicConstraint<'db>> for Constraint<'db> {
 }
 
 impl<'db> AtomicConstraint<'db> {
-    /// Returns the constraints that model the requirement that `bound` must be assignable to
-    /// `typevar`. Union lower bounds are broken apart into separate constraints. Returns no
-    /// constraints when the relationship always holds (e.g. when comparing a typevar with itself).
     pub(super) fn new_lower_bound(
         db: &'db dyn Db,
         provenance: ConstraintProvenance,
@@ -278,11 +243,6 @@ impl<'db> AtomicConstraint<'db> {
         }
     }
 
-    /// Returns the constraints that model the requirement that `typevar` must be assignable to
-    /// `bound`. Intersection upper bounds are broken apart into separate constraints. We also
-    /// return whether each constraint should hold (for positive intersection elements) or not hold
-    /// (for negative). Returns no constraints when the relationship always holds (e.g. when
-    /// comparing a typevar with itself).
     pub(super) fn new_upper_bound(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -338,13 +298,6 @@ impl<'db> AtomicConstraint<'db> {
         }
     }
 
-    /// Returns the constraints that model the requirement that `typevar` must be equivalent to
-    /// `bound`.
-    ///
-    /// An equality is represented by one equivalence constraint when possible. We break the
-    /// constraint apart into separate lower- and upper-bound constraints when a top-level union or
-    /// intersection refers to `typevar` itself, so that the tautological half of the equality can
-    /// be removed without discarding the other half.
     pub(super) fn new_equivalence_bound(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -434,7 +387,6 @@ impl<'db> AtomicConstraint<'db> {
         }
     }
 
-    /// Whether this constraint provides useful inference evidence.
     pub(super) fn provides_candidate_evidence(
         self,
         db: &'db dyn Db,
@@ -449,7 +401,6 @@ impl<'db> AtomicConstraint<'db> {
         unspecialized_type_var_policy.should_retain_constraint(db, env, bound)
     }
 
-    /// Whether this constraint provides a useful bound to the solver.
     pub(super) fn provides_candidate_bound(
         self,
         db: &'db dyn Db,
@@ -475,9 +426,6 @@ impl<'db> AtomicConstraint<'db> {
         self
     }
 
-    /// Detect self-relations that hold for every specialization, such as `T & X ≤ T` or
-    /// `T ≤ T | X`. Propagation can introduce these even though the constraint constructors
-    /// discard them. Retaining them as inference evidence can produce a self-referential solution.
     pub(super) fn is_trivial_self_relation(self, db: &'db dyn Db) -> bool {
         let is_same_typevar = |typevar: BoundTypeVarInstance<'db>, bound: Type<'db>| {
             bound
@@ -714,12 +662,6 @@ pub(super) trait ProvidesTypeVarEquivalenceBound<'db>:
 {
 }
 
-/// Restricts a single typevar so that a concrete lower bound is assignable to it. (A concrete type
-/// is not a bare typevar. [`TypeVarRangeBound`] is used to model an assignability relationship
-/// between two typevars.)
-///
-/// The bound will never be a union type, since union lower bounds can be broken apart into
-/// separate constraints for each union element.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub(super) struct ConcreteLowerBound<'db> {
     pub(super) provenance: ConstraintProvenance,
@@ -832,12 +774,6 @@ impl<'db> ProvidesConcreteLowerBound<'db> for ConcreteLowerBound<'db> {
     }
 }
 
-/// Restricts a single typevar so that it is assignable to a concrete upper bound. (A concrete type
-/// is not a bare typevar. [`TypeVarRangeBound`] is used to model an assignability relationship
-/// between two typevars.)
-///
-/// The bound will never be an intersection type, since intersection upper bounds can be broken
-/// apart into separate constraints for each intersection element.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub(super) struct ConcreteUpperBound<'db> {
     pub(super) provenance: ConstraintProvenance,
@@ -950,9 +886,6 @@ impl<'db> ProvidesConcreteUpperBound<'db> for ConcreteUpperBound<'db> {
     }
 }
 
-/// Restricts a single typevar so that it is equivalent to some concrete type. (A concrete type is
-/// not a bare typevar. [`TypeVarEquivalenceBound`] is used to model an equivalence relationship
-/// between two typevars.)
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub(super) struct ConcreteEquivalenceBound<'db> {
     pub(super) provenance: ConstraintProvenance,
@@ -1086,8 +1019,6 @@ impl<'db> ProvidesConcreteUpperBound<'db> for ConcreteEquivalenceBound<'db> {
     }
 }
 
-/// Restricts two typevars so that `left` must be assignable to `right`. Both typevars must have
-/// the same domain.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub(super) struct TypeVarRangeBound<'db> {
     pub(super) provenance: ConstraintProvenance,
@@ -1192,12 +1123,6 @@ impl<'db> ProvidesTypeVarBound<'db> for TypeVarRangeBound<'db> {
 
 impl<'db> ProvidesTypeVarRangeBound<'db> for TypeVarRangeBound<'db> {}
 
-/// Restricts two typevars so that `left` must be equivalent to `right`. Both typevars must have
-/// the same domain.
-///
-/// (As an invariant, we canonicalize `left` and `right` so that these bounds are always created
-/// with a consistent typevar ordering across the process. This does _not_ affect the BDD variable
-/// ordering assigned to this constraint in a particular builder.)
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub(super) struct TypeVarEquivalenceBound<'db> {
     pub(super) provenance: ConstraintProvenance,
@@ -1243,7 +1168,6 @@ impl<'db> TypeVarEquivalenceBound<'db> {
         }
     }
 
-    /// Returns the builder-specific order that the typevars in this bound should be added in.
     pub(super) fn in_builder(
         self,
         db: &'db dyn Db,

@@ -11,25 +11,25 @@ use crate::{AlwaysFixableViolation, Edit, Fix};
 
 use super::LogicalLine;
 
-/// ## What it does
-/// Checks for redundant backslashes between brackets.
-///
-/// ## Why is this bad?
-/// Explicit line joins using a backslash are redundant between brackets.
-///
-/// ## Example
-/// ```python
-/// x = (2 + \
-///     2)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// x = (2 +
-///     2)
-/// ```
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#maximum-line-length
+#[doc = r#"## What it does
+Checks for redundant backslashes between brackets.
+
+## Why is this bad?
+Explicit line joins using a backslash are redundant between brackets.
+
+## Example
+```python
+x = (2 + \
+    2)
+```
+
+Use instead:
+```python
+x = (2 +
+    2)
+```
+
+[PEP 8]: https://peps.python.org/pep-0008/#maximum-line-length"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.3.3", category = Category::Formatting)]
 pub(crate) struct RedundantBackslash;
@@ -45,7 +45,6 @@ impl AlwaysFixableViolation for RedundantBackslash {
     }
 }
 
-/// E502
 pub(crate) fn redundant_backslash(
     line: &LogicalLine,
     locator: &Locator,

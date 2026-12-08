@@ -16,9 +16,9 @@ use crate::{MagicTrailingComma, PreviewMode, PyFormatOptions, format_module_ast}
 
 #[derive(ValueEnum, Clone, Debug)]
 pub enum Emit {
-    /// Write back to the original files
+    #[doc = " Write back to the original files"]
     Files,
-    /// Write to stdout
+    #[doc = " Write to stdout"]
     Stdout,
 }
 
@@ -26,12 +26,12 @@ pub enum Emit {
 #[command(author, version, about, long_about = None)]
 #[expect(clippy::struct_excessive_bools)]
 pub struct Cli {
-    /// Python files to format. If there are none, stdin will be used. `-` as stdin is not supported
+    #[doc = " Python files to format. If there are none, stdin will be used. `-` as stdin is not supported"]
     pub files: Vec<PathBuf>,
     #[clap(long)]
     pub emit: Option<Emit>,
-    /// Run in 'check' mode. Exits with 0 if input is formatted correctly. Exits with 1 and prints
-    /// a diff if formatting is required.
+    #[doc = " Run in 'check' mode. Exits with 0 if input is formatted correctly. Exits with 1 and prints"]
+    #[doc = " a diff if formatting is required."]
     #[clap(long)]
     pub check: bool,
     #[clap(long)]

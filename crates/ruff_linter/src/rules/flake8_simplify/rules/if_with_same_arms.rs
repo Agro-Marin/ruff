@@ -16,26 +16,26 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for `if` branches with identical arm bodies.
-///
-/// ## Why is this bad?
-/// If multiple arms of an `if` statement have the same body, using `or`
-/// better signals the intent of the statement.
-///
-/// ## Example
-/// ```python
-/// if x == 1:
-///     print("Hello")
-/// elif x == 2:
-///     print("Hello")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// if x == 1 or x == 2:
-///     print("Hello")
-/// ```
+#[doc = r#"## What it does
+Checks for `if` branches with identical arm bodies.
+
+## Why is this bad?
+If multiple arms of an `if` statement have the same body, using `or`
+better signals the intent of the statement.
+
+## Example
+```python
+if x == 1:
+    print("Hello")
+elif x == 2:
+    print("Hello")
+```
+
+Use instead:
+```python
+if x == 1 or x == 2:
+    print("Hello")
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.246", category = Category::Suspicious)]
 pub(crate) struct IfWithSameArms;
@@ -53,7 +53,6 @@ impl Violation for IfWithSameArms {
     }
 }
 
-/// SIM114
 pub(crate) fn if_with_same_arms(checker: &Checker, stmt_if: &ast::StmtIf) {
     let mut branches_iter = if_elif_branches(stmt_if).peekable();
     while let Some(current_branch) = branches_iter.next() {
@@ -104,7 +103,6 @@ pub(crate) fn if_with_same_arms(checker: &Checker, stmt_if: &ast::StmtIf) {
     }
 }
 
-/// Generate a [`Fix`] to merge two [`IfElifBranch`] branches.
 fn merge_branches(
     stmt_if: &ast::StmtIf,
     current_branch: &IfElifBranch,
@@ -162,8 +160,6 @@ fn merge_branches(
     ))
 }
 
-/// Return the [`TextRange`] of an [`IfElifBranch`]'s body (from the end of the test to the end of
-/// the body).
 fn body_range(branch: &IfElifBranch, locator: &Locator) -> TextRange {
     TextRange::new(
         locator.line_end(branch.test.end()),

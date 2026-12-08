@@ -7,35 +7,13 @@ use crate::settings::LinterSettings;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum AnnotationContext {
-    /// Python will evaluate the annotation at runtime, but it's not _required_ and, as such, could
-    /// be quoted to convert it into a typing-only annotation.
-    ///
-    /// For example:
-    /// ```python
-    /// from pandas import DataFrame
-    ///
-    /// def foo() -> DataFrame:
-    ///    ...
-    /// ```
-    ///
-    /// Above, Python will evaluate `DataFrame` at runtime in order to add it to `__annotations__`.
     RuntimeEvaluated,
-    /// Python will evaluate the annotation at runtime, and it's required to be available at
-    /// runtime, as a library (like Pydantic) needs access to it.
     RuntimeRequired,
-    /// Python may evaluate the annotation at runtime and may be required
-    /// but we are not allowed to make any assumptions about it. This is
-    /// necessary to support partially required annotations like SQLAlchemy's
-    /// `Mapped` which may contain forward references to models, which are not
-    /// available at runtime. We have to trust the code is already correct.
     RuntimeAmbiguous,
-    /// The annotation is only evaluated at type-checking time.
     TypingOnly,
 }
 
 impl AnnotationContext {
-    /// Determine the [`AnnotationContext`] for an annotation based on the current scope of the
-    /// semantic model.
     pub(super) fn from_model(
         semantic: &SemanticModel,
         settings: &LinterSettings,
@@ -69,7 +47,6 @@ impl AnnotationContext {
         Self::TypingOnly
     }
 
-    /// Determine the [`AnnotationContext`] to use for annotations in a function signature.
     pub(super) fn from_function(
         function_def: &StmtFunctionDef,
         semantic: &SemanticModel,

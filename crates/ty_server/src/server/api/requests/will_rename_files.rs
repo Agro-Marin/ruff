@@ -14,7 +14,6 @@ use crate::server::api::traits::{
 use crate::session::client::Client;
 use crate::session::{Session, SessionSnapshot};
 
-/// Handles `workspace/willRenameFiles` for Python module files and package directories.
 pub(crate) struct WillRenameFilesHandler;
 
 impl RequestHandler for WillRenameFilesHandler {
@@ -58,14 +57,12 @@ impl RetriableRequestHandler for WillRenameFilesHandler {
     const RETRY_ON_CANCELLATION: bool = true;
 }
 
-/// Converts an LSP rename request into our internal representation of the same.
 fn prepare_rename(rename: &LspFileRename) -> Option<FileRename> {
     let old_path = file_uri_to_path(&rename.old_uri)?;
     let new_path = file_uri_to_path(&rename.new_uri)?;
     Some(FileRename { old_path, new_path })
 }
 
-/// Deduplicates edits and drops files with overlapping edits.
 fn normalize_lsp_edits(changes: &mut HashMap<Uri, Vec<TextEdit>>) {
     changes.retain(|_, edits| {
         edits.sort_unstable_by(|left, right| {

@@ -50,16 +50,16 @@ use ruff_ranged_value::ValueSourceGuard;
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct Options {
-    /// A path to the cache directory.
-    ///
-    /// By default, Ruff stores cache results in a `.ruff_cache` directory in
-    /// the current project root.
-    ///
-    /// However, Ruff will also respect the `RUFF_CACHE_DIR` environment
-    /// variable, which takes precedence over that default.
-    ///
-    /// This setting will override even the `RUFF_CACHE_DIR` environment
-    /// variable, if set.
+    #[doc = " A path to the cache directory."]
+    #[doc = ""]
+    #[doc = " By default, Ruff stores cache results in a `.ruff_cache` directory in"]
+    #[doc = " the current project root."]
+    #[doc = ""]
+    #[doc = " However, Ruff will also respect the `RUFF_CACHE_DIR` environment"]
+    #[doc = " variable, which takes precedence over that default."]
+    #[doc = ""]
+    #[doc = " This setting will override even the `RUFF_CACHE_DIR` environment"]
+    #[doc = " variable, if set."]
     #[option(
         default = r#"".ruff_cache""#,
         value_type = "str",
@@ -67,20 +67,20 @@ pub struct Options {
     )]
     pub cache_dir: Option<String>,
 
-    /// A path to a local `pyproject.toml` or `ruff.toml` file to merge into this
-    /// configuration. User home directory and environment variables will be
-    /// expanded.
-    ///
-    /// To resolve the current configuration file, Ruff will first load
-    /// this base configuration file, then merge in properties defined
-    /// in the current configuration file. Most settings follow simple override
-    /// behavior where the child value replaces the parent value. However,
-    /// rule selection (`lint.select` and `lint.ignore`) has special merging
-    /// behavior: if the child configuration specifies `lint.select`, it
-    /// establishes a new baseline rule set and the parent's `lint.ignore`
-    /// rules are discarded; if the child configuration omits `lint.select`,
-    /// the parent's rule selection is inherited and both parent and child
-    /// `lint.ignore` rules are accumulated together.
+    #[doc = " A path to a local `pyproject.toml` or `ruff.toml` file to merge into this"]
+    #[doc = " configuration. User home directory and environment variables will be"]
+    #[doc = " expanded."]
+    #[doc = ""]
+    #[doc = " To resolve the current configuration file, Ruff will first load"]
+    #[doc = " this base configuration file, then merge in properties defined"]
+    #[doc = " in the current configuration file. Most settings follow simple override"]
+    #[doc = " behavior where the child value replaces the parent value. However,"]
+    #[doc = " rule selection (`lint.select` and `lint.ignore`) has special merging"]
+    #[doc = " behavior: if the child configuration specifies `lint.select`, it"]
+    #[doc = " establishes a new baseline rule set and the parent's `lint.ignore`"]
+    #[doc = " rules are discarded; if the child configuration omits `lint.select`,"]
+    #[doc = " the parent's rule selection is inherited and both parent and child"]
+    #[doc = " `lint.ignore` rules are accumulated together."]
     #[option(
         default = r#"null"#,
         value_type = "str",
@@ -93,11 +93,11 @@ pub struct Options {
     )]
     pub extend: Option<String>,
 
-    /// The style in which violation messages should be formatted: `"full"` (default)
-    /// (shows source), `"concise"`, `"grouped"` (group messages by file), `"json"`
-    /// (machine-readable), `"junit"` (machine-readable XML), `"github"` (GitHub
-    /// Actions annotations), `"gitlab"` (GitLab CI code quality report),
-    /// `"pylint"` (Pylint text format) or `"azure"` (Azure Pipeline logging commands).
+    #[doc = " The style in which violation messages should be formatted: `\"full\"` (default)"]
+    #[doc = " (shows source), `\"concise\"`, `\"grouped\"` (group messages by file), `\"json\"`"]
+    #[doc = " (machine-readable), `\"junit\"` (machine-readable XML), `\"github\"` (GitHub"]
+    #[doc = " Actions annotations), `\"gitlab\"` (GitLab CI code quality report),"]
+    #[doc = " `\"pylint\"` (Pylint text format) or `\"azure\"` (Azure Pipeline logging commands)."]
     #[option(
         default = r#""full""#,
         value_type = r#""full" | "concise" | "grouped" | "json" | "junit" | "github" | "gitlab" | "pylint" | "azure""#,
@@ -108,20 +108,20 @@ pub struct Options {
     )]
     pub output_format: Option<OutputFormat>,
 
-    /// Whether to prefer rule codes over human-readable rule names in diagnostic output, even
-    /// when preview mode is enabled.
-    ///
-    /// Diagnostics without rule codes, such as syntax errors and formatting diagnostics, will
-    /// continue to use the human-readable name, but those corresponding to lint rules will use the
-    /// rule's code. For example, the concise diagnostic for an unused import will use the code
-    /// `F401` instead of the name `unused-import`:
-    ///
-    /// ```console
-    /// $ ruff check --preview --config 'output-prefer-rule-codes = true' --output-format=concise example.py
-    /// example.py:1:8: F401 [*] `math` imported but unused
-    /// $ ruff check --preview --config 'output-prefer-rule-codes = false' --output-format=concise example.py
-    /// example.py:1:8: unused-import: [*] `math` imported but unused
-    /// ```
+    #[doc = " Whether to prefer rule codes over human-readable rule names in diagnostic output, even"]
+    #[doc = " when preview mode is enabled."]
+    #[doc = ""]
+    #[doc = " Diagnostics without rule codes, such as syntax errors and formatting diagnostics, will"]
+    #[doc = " continue to use the human-readable name, but those corresponding to lint rules will use the"]
+    #[doc = " rule's code. For example, the concise diagnostic for an unused import will use the code"]
+    #[doc = " `F401` instead of the name `unused-import`:"]
+    #[doc = ""]
+    #[doc = " ```console"]
+    #[doc = " $ ruff check --preview --config 'output-prefer-rule-codes = true' --output-format=concise example.py"]
+    #[doc = " example.py:1:8: F401 [*] `math` imported but unused"]
+    #[doc = " $ ruff check --preview --config 'output-prefer-rule-codes = false' --output-format=concise example.py"]
+    #[doc = " example.py:1:8: unused-import: [*] `math` imported but unused"]
+    #[doc = " ```"]
     #[option(
         default = "false",
         value_type = "bool",
@@ -132,15 +132,15 @@ pub struct Options {
     )]
     pub output_prefer_rule_codes: Option<bool>,
 
-    /// Enable fix behavior by-default when running `ruff` (overridden
-    /// by the `--fix` and `--no-fix` command-line flags).
-    /// Only includes automatic fixes unless `--unsafe-fixes` is provided.
+    #[doc = " Enable fix behavior by-default when running `ruff` (overridden"]
+    #[doc = " by the `--fix` and `--no-fix` command-line flags)."]
+    #[doc = " Only includes automatic fixes unless `--unsafe-fixes` is provided."]
     #[option(default = "false", value_type = "bool", example = "fix = true")]
     pub fix: Option<bool>,
 
-    /// Enable application of unsafe fixes.
-    /// If excluded, a hint will be displayed when unsafe fixes are available.
-    /// If set to false, the hint will be hidden.
+    #[doc = " Enable application of unsafe fixes."]
+    #[doc = " If excluded, a hint will be displayed when unsafe fixes are available."]
+    #[doc = " If set to false, the hint will be hidden."]
     #[option(
         default = r#"null"#,
         value_type = "bool",
@@ -148,12 +148,12 @@ pub struct Options {
     )]
     pub unsafe_fixes: Option<bool>,
 
-    /// Like [`fix`](#fix), but disables reporting on leftover violation. Implies [`fix`](#fix).
+    #[doc = " Like [`fix`](#fix), but disables reporting on leftover violation. Implies [`fix`](#fix)."]
     #[option(default = "false", value_type = "bool", example = "fix-only = true")]
     pub fix_only: Option<bool>,
 
-    /// Whether to show an enumeration of all fixed lint violations
-    /// (overridden by the `--show-fixes` command-line flag).
+    #[doc = " Whether to show an enumeration of all fixed lint violations"]
+    #[doc = " (overridden by the `--show-fixes` command-line flag)."]
     #[option(
         default = "false",
         value_type = "bool",
@@ -164,14 +164,14 @@ pub struct Options {
     )]
     pub show_fixes: Option<bool>,
 
-    /// Enforce a requirement on the version of Ruff, to enforce at runtime.
-    /// If the version of Ruff does not meet the requirement, Ruff will exit
-    /// with an error.
-    ///
-    /// Useful for unifying results across many environments, e.g., with a
-    /// `pyproject.toml` file.
-    ///
-    /// Accepts a [PEP 440](https://peps.python.org/pep-0440/) specifier, like `==0.3.1` or `>=0.3.1`.
+    #[doc = " Enforce a requirement on the version of Ruff, to enforce at runtime."]
+    #[doc = " If the version of Ruff does not meet the requirement, Ruff will exit"]
+    #[doc = " with an error."]
+    #[doc = ""]
+    #[doc = " Useful for unifying results across many environments, e.g., with a"]
+    #[doc = " `pyproject.toml` file."]
+    #[doc = ""]
+    #[doc = " Accepts a [PEP 440](https://peps.python.org/pep-0440/) specifier, like `==0.3.1` or `>=0.3.1`."]
     #[option(
         default = "null",
         value_type = "str",
@@ -181,8 +181,8 @@ pub struct Options {
     )]
     pub required_version: Option<RequiredVersion>,
 
-    /// Whether to enable preview mode. When preview mode is enabled, Ruff will
-    /// use unstable rules, fixes, and formatting.
+    #[doc = " Whether to enable preview mode. When preview mode is enabled, Ruff will"]
+    #[doc = " use unstable rules, fixes, and formatting."]
     #[option(
         default = "false",
         value_type = "bool",
@@ -193,22 +193,22 @@ pub struct Options {
     )]
     pub preview: Option<bool>,
 
-    /// A list of file patterns to exclude from formatting and linting.
-    ///
-    /// Exclusions are based on globs, and can be either:
-    ///
-    /// - Single-path patterns, like `.mypy_cache` (to exclude any directory
-    ///   named `.mypy_cache` in the tree), `foo.py` (to exclude any file named
-    ///   `foo.py`), or `foo_*.py` (to exclude any file matching `foo_*.py` ).
-    /// - Relative patterns, like `directory/foo.py` (to exclude that specific
-    ///   file) or `directory/*.py` (to exclude any Python files in
-    ///   `directory`). Note that these paths are relative to the project root
-    ///   (e.g., the directory containing your `pyproject.toml`).
-    ///
-    /// For more information on the glob syntax, refer to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax).
-    ///
-    /// Note that you'll typically want to use
-    /// [`extend-exclude`](#extend-exclude) to modify the excluded paths.
+    #[doc = " A list of file patterns to exclude from formatting and linting."]
+    #[doc = ""]
+    #[doc = " Exclusions are based on globs, and can be either:"]
+    #[doc = ""]
+    #[doc = " - Single-path patterns, like `.mypy_cache` (to exclude any directory"]
+    #[doc = "   named `.mypy_cache` in the tree), `foo.py` (to exclude any file named"]
+    #[doc = "   `foo.py`), or `foo_*.py` (to exclude any file matching `foo_*.py` )."]
+    #[doc = " - Relative patterns, like `directory/foo.py` (to exclude that specific"]
+    #[doc = "   file) or `directory/*.py` (to exclude any Python files in"]
+    #[doc = "   `directory`). Note that these paths are relative to the project root"]
+    #[doc = "   (e.g., the directory containing your `pyproject.toml`)."]
+    #[doc = ""]
+    #[doc = " For more information on the glob syntax, refer to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax)."]
+    #[doc = ""]
+    #[doc = " Note that you'll typically want to use"]
+    #[doc = " [`extend-exclude`](#extend-exclude) to modify the excluded paths."]
     #[option(
         default = r#"[".bzr", ".direnv", ".eggs", ".git", ".git-rewrite", ".hg", ".mypy_cache", ".nox", ".pants.d", ".pytype", ".ruff_cache", ".svn", ".tox", ".venv", "__pypackages__", "_build", "buck-out", "dist", "node_modules", "venv"]"#,
         value_type = "list[str]",
@@ -218,20 +218,20 @@ pub struct Options {
     )]
     pub exclude: Option<Vec<String>>,
 
-    /// A list of file patterns to omit from formatting and linting, in addition to those
-    /// specified by [`exclude`](#exclude).
-    ///
-    /// Exclusions are based on globs, and can be either:
-    ///
-    /// - Single-path patterns, like `.mypy_cache` (to exclude any directory
-    ///   named `.mypy_cache` in the tree), `foo.py` (to exclude any file named
-    ///   `foo.py`), or `foo_*.py` (to exclude any file matching `foo_*.py` ).
-    /// - Relative patterns, like `directory/foo.py` (to exclude that specific
-    ///   file) or `directory/*.py` (to exclude any Python files in
-    ///   `directory`). Note that these paths are relative to the project root
-    ///   (e.g., the directory containing your `pyproject.toml`).
-    ///
-    /// For more information on the glob syntax, refer to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax).
+    #[doc = " A list of file patterns to omit from formatting and linting, in addition to those"]
+    #[doc = " specified by [`exclude`](#exclude)."]
+    #[doc = ""]
+    #[doc = " Exclusions are based on globs, and can be either:"]
+    #[doc = ""]
+    #[doc = " - Single-path patterns, like `.mypy_cache` (to exclude any directory"]
+    #[doc = "   named `.mypy_cache` in the tree), `foo.py` (to exclude any file named"]
+    #[doc = "   `foo.py`), or `foo_*.py` (to exclude any file matching `foo_*.py` )."]
+    #[doc = " - Relative patterns, like `directory/foo.py` (to exclude that specific"]
+    #[doc = "   file) or `directory/*.py` (to exclude any Python files in"]
+    #[doc = "   `directory`). Note that these paths are relative to the project root"]
+    #[doc = "   (e.g., the directory containing your `pyproject.toml`)."]
+    #[doc = ""]
+    #[doc = " For more information on the glob syntax, refer to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax)."]
     #[option(
         default = "[]",
         value_type = "list[str]",
@@ -242,13 +242,13 @@ pub struct Options {
     )]
     pub extend_exclude: Option<Vec<String>>,
 
-    /// A list of file patterns to include when linting, in addition to those
-    /// specified by [`include`](#include).
-    ///
-    /// Inclusion are based on globs, and should be single-path patterns, like
-    /// `*.pyw`, to include any file with the `.pyw` extension.
-    ///
-    /// For more information on the glob syntax, refer to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax).
+    #[doc = " A list of file patterns to include when linting, in addition to those"]
+    #[doc = " specified by [`include`](#include)."]
+    #[doc = ""]
+    #[doc = " Inclusion are based on globs, and should be single-path patterns, like"]
+    #[doc = " `*.pyw`, to include any file with the `.pyw` extension."]
+    #[doc = ""]
+    #[doc = " For more information on the glob syntax, refer to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax)."]
     #[option(
         default = "[]",
         value_type = "list[str]",
@@ -259,16 +259,16 @@ pub struct Options {
     )]
     pub extend_include: Option<Vec<String>>,
 
-    /// Whether to enforce [`exclude`](#exclude) and [`extend-exclude`](#extend-exclude) patterns,
-    /// even for paths that are passed to Ruff explicitly. Typically, Ruff will lint
-    /// any paths passed in directly, even if they would typically be
-    /// excluded. Setting `force-exclude = true` will cause Ruff to
-    /// respect these exclusions unequivocally.
-    ///
-    /// This is useful for [`pre-commit`](https://pre-commit.com/), which explicitly passes all
-    /// changed files to the [`ruff-pre-commit`](https://github.com/astral-sh/ruff-pre-commit)
-    /// plugin, regardless of whether they're marked as excluded by Ruff's own
-    /// settings.
+    #[doc = " Whether to enforce [`exclude`](#exclude) and [`extend-exclude`](#extend-exclude) patterns,"]
+    #[doc = " even for paths that are passed to Ruff explicitly. Typically, Ruff will lint"]
+    #[doc = " any paths passed in directly, even if they would typically be"]
+    #[doc = " excluded. Setting `force-exclude = true` will cause Ruff to"]
+    #[doc = " respect these exclusions unequivocally."]
+    #[doc = ""]
+    #[doc = " This is useful for [`pre-commit`](https://pre-commit.com/), which explicitly passes all"]
+    #[doc = " changed files to the [`ruff-pre-commit`](https://github.com/astral-sh/ruff-pre-commit)"]
+    #[doc = " plugin, regardless of whether they're marked as excluded by Ruff's own"]
+    #[doc = " settings."]
     #[option(
         default = r#"false"#,
         value_type = "bool",
@@ -278,17 +278,17 @@ pub struct Options {
     )]
     pub force_exclude: Option<bool>,
 
-    /// A list of file patterns to include when linting.
-    ///
-    /// Inclusion are based on globs, and should be single-path patterns, like
-    /// `*.pyw`, to include any file with the `.pyw` extension.
-    /// `pyproject.toml`, `ruff.toml`, and `.ruff.toml` are included here not for
-    /// configuration but because we lint whether e.g. the `[project]` matches
-    /// the schema in `pyproject.toml` or that rule names are used as selectors.
-    ///
-    /// Notebook files (`.ipynb` extension) are included by default on Ruff 0.6.0+.
-    ///
-    /// For more information on the glob syntax, refer to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax).
+    #[doc = " A list of file patterns to include when linting."]
+    #[doc = ""]
+    #[doc = " Inclusion are based on globs, and should be single-path patterns, like"]
+    #[doc = " `*.pyw`, to include any file with the `.pyw` extension."]
+    #[doc = " `pyproject.toml`, `ruff.toml`, and `.ruff.toml` are included here not for"]
+    #[doc = " configuration but because we lint whether e.g. the `[project]` matches"]
+    #[doc = " the schema in `pyproject.toml` or that rule names are used as selectors."]
+    #[doc = ""]
+    #[doc = " Notebook files (`.ipynb` extension) are included by default on Ruff 0.6.0+."]
+    #[doc = ""]
+    #[doc = " For more information on the glob syntax, refer to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax)."]
     #[option(
         default = r#"["*.py", "*.pyi", "*.pyw", "*.ipynb", "*.md", "**/pyproject.toml", "**/ruff.toml", "**/.ruff.toml"]"#,
         value_type = "list[str]",
@@ -298,9 +298,9 @@ pub struct Options {
     )]
     pub include: Option<Vec<String>>,
 
-    /// Whether to automatically exclude files that are ignored by `.ignore`,
-    /// `.gitignore`, `.git/info/exclude`, and global `gitignore` files.
-    /// Enabled by default.
+    #[doc = " Whether to automatically exclude files that are ignored by `.ignore`,"]
+    #[doc = " `.gitignore`, `.git/info/exclude`, and global `gitignore` files."]
+    #[doc = " Enabled by default."]
     #[option(
         default = "true",
         value_type = "bool",
@@ -310,14 +310,14 @@ pub struct Options {
     )]
     pub respect_gitignore: Option<bool>,
 
-    /// A mapping of custom file extensions to known file types (overridden
-    /// by the `--extension` command-line flag).
-    ///
-    /// Supported file types include `python`, `pyi`, `ipynb`, and `markdown`.
-    ///
-    /// Any file extensions listed here will be automatically added to the
-    /// default `include` list as a `*.{ext}` glob, so that they are linted
-    /// and formatted without needing any additional configuration settings.
+    #[doc = " A mapping of custom file extensions to known file types (overridden"]
+    #[doc = " by the `--extension` command-line flag)."]
+    #[doc = ""]
+    #[doc = " Supported file types include `python`, `pyi`, `ipynb`, and `markdown`."]
+    #[doc = ""]
+    #[doc = " Any file extensions listed here will be automatically added to the"]
+    #[doc = " default `include` list as a `*.{ext}` glob, so that they are linted"]
+    #[doc = " and formatted without needing any additional configuration settings."]
     #[option(
         default = "{}",
         value_type = "dict[str, Language]",
@@ -328,8 +328,8 @@ pub struct Options {
     )]
     pub extension: Option<FxHashMap<String, Language>>,
 
-    /// A list of builtins to treat as defined references, in addition to the
-    /// system builtins.
+    #[doc = " A list of builtins to treat as defined references, in addition to the"]
+    #[doc = " system builtins."]
     #[option(
         default = r#"[]"#,
         value_type = "list[str]",
@@ -339,9 +339,9 @@ pub struct Options {
     )]
     pub builtins: Option<Vec<String>>,
 
-    /// Mark the specified directories as namespace packages. For the purpose of
-    /// module resolution, Ruff will treat those directories and all their subdirectories
-    /// as if they contained an `__init__.py` file.
+    #[doc = " Mark the specified directories as namespace packages. For the purpose of"]
+    #[doc = " module resolution, Ruff will treat those directories and all their subdirectories"]
+    #[doc = " as if they contained an `__init__.py` file."]
     #[option(
         default = r#"[]"#,
         value_type = "list[str]",
@@ -351,37 +351,37 @@ pub struct Options {
     )]
     pub namespace_packages: Option<Vec<String>>,
 
-    /// The minimum Python version to target, e.g., when considering automatic
-    /// code upgrades, like rewriting type annotations. Ruff will not propose
-    /// changes using features that are not available in the given version.
-    ///
-    /// For example, to represent supporting Python >=3.12 or ==3.12
-    /// specify `target-version = "py312"`.
-    ///
-    /// If you're already using a `pyproject.toml` file, we recommend
-    /// `project.requires-python` instead, as it's based on Python packaging
-    /// standards, and will be respected by other tools. For example, Ruff
-    /// treats the following as identical to `target-version = "py38"`:
-    ///
-    /// ```toml
-    /// [project]
-    /// requires-python = ">=3.8"
-    /// ```
-    ///
-    /// If both are specified, `target-version` takes precedence over
-    /// `requires-python`. See [_Inferring the Python version_](https://docs.astral.sh/ruff/configuration/#inferring-the-python-version)
-    /// for a complete description of how the `target-version` is determined
-    /// when left unspecified.
-    ///
-    /// Note that a stub file can [sometimes make use of a typing feature](https://typing.python.org/en/latest/spec/distributing.html#syntax)
-    /// before it is available at runtime, as long as the stub does not make
-    /// use of new *syntax*. For example, a type checker will understand
-    /// `int | str` in a stub as being a `Union` type annotation, even if the
-    /// type checker is run using Python 3.9, despite the fact that the `|`
-    /// operator can only be used to create union types at runtime on Python
-    /// 3.10+. As such, Ruff will often recommend newer features in a stub
-    /// file than it would for an equivalent runtime file with the same target
-    /// version.
+    #[doc = " The minimum Python version to target, e.g., when considering automatic"]
+    #[doc = " code upgrades, like rewriting type annotations. Ruff will not propose"]
+    #[doc = " changes using features that are not available in the given version."]
+    #[doc = ""]
+    #[doc = " For example, to represent supporting Python >=3.12 or ==3.12"]
+    #[doc = " specify `target-version = \"py312\"`."]
+    #[doc = ""]
+    #[doc = " If you're already using a `pyproject.toml` file, we recommend"]
+    #[doc = " `project.requires-python` instead, as it's based on Python packaging"]
+    #[doc = " standards, and will be respected by other tools. For example, Ruff"]
+    #[doc = " treats the following as identical to `target-version = \"py38\"`:"]
+    #[doc = ""]
+    #[doc = " ```toml"]
+    #[doc = " [project]"]
+    #[doc = " requires-python = \">=3.8\""]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " If both are specified, `target-version` takes precedence over"]
+    #[doc = " `requires-python`. See [_Inferring the Python version_](https://docs.astral.sh/ruff/configuration/#inferring-the-python-version)"]
+    #[doc = " for a complete description of how the `target-version` is determined"]
+    #[doc = " when left unspecified."]
+    #[doc = ""]
+    #[doc = " Note that a stub file can [sometimes make use of a typing feature](https://typing.python.org/en/latest/spec/distributing.html#syntax)"]
+    #[doc = " before it is available at runtime, as long as the stub does not make"]
+    #[doc = " use of new *syntax*. For example, a type checker will understand"]
+    #[doc = " `int | str` in a stub as being a `Union` type annotation, even if the"]
+    #[doc = " type checker is run using Python 3.9, despite the fact that the `|`"]
+    #[doc = " operator can only be used to create union types at runtime on Python"]
+    #[doc = " 3.10+. As such, Ruff will often recommend newer features in a stub"]
+    #[doc = " file than it would for an equivalent runtime file with the same target"]
+    #[doc = " version."]
     #[option(
         default = r#""py311""#,
         value_type = r#""py37" | "py38" | "py39" | "py310" | "py311" | "py312" | "py313" | "py314" | "py315""#,
@@ -392,18 +392,18 @@ pub struct Options {
     )]
     pub target_version: Option<PythonVersion>,
 
-    /// A list of mappings from glob-style file pattern to Python version to use when checking the
-    /// corresponding file(s).
-    ///
-    /// This may be useful for overriding the global Python version settings in `target-version` or
-    /// `requires-python` for a subset of files. For example, if you have a project with a minimum
-    /// supported Python version of 3.9 but a subdirectory of developer scripts that want to use a
-    /// newer feature like the `match` statement from Python 3.10, you can use
-    /// `per-file-target-version` to specify `"developer_scripts/*.py" = "py310"`.
-    ///
-    /// This setting is used by the linter to enforce any enabled version-specific lint rules, as
-    /// well as by the formatter for any version-specific formatting options, such as parenthesizing
-    /// context managers on Python 3.10+.
+    #[doc = " A list of mappings from glob-style file pattern to Python version to use when checking the"]
+    #[doc = " corresponding file(s)."]
+    #[doc = ""]
+    #[doc = " This may be useful for overriding the global Python version settings in `target-version` or"]
+    #[doc = " `requires-python` for a subset of files. For example, if you have a project with a minimum"]
+    #[doc = " supported Python version of 3.9 but a subdirectory of developer scripts that want to use a"]
+    #[doc = " newer feature like the `match` statement from Python 3.10, you can use"]
+    #[doc = " `per-file-target-version` to specify `\"developer_scripts/*.py\" = \"py310\"`."]
+    #[doc = ""]
+    #[doc = " This setting is used by the linter to enforce any enabled version-specific lint rules, as"]
+    #[doc = " well as by the formatter for any version-specific formatting options, such as parenthesizing"]
+    #[doc = " context managers on Python 3.10+."]
     #[option(
         default = "{}",
         value_type = "dict[str, PythonVersion]",
@@ -415,38 +415,38 @@ pub struct Options {
     )]
     pub per_file_target_version: Option<FxHashMap<String, PythonVersion>>,
 
-    /// The directories to consider when resolving first- vs. third-party
-    /// imports.
-    ///
-    /// When omitted, the `src` directory will typically default to including both:
-    ///
-    /// 1. The directory containing the nearest `pyproject.toml`, `ruff.toml`, or `.ruff.toml` file (the "project root").
-    /// 2. The `"src"` subdirectory of the project root.
-    ///
-    /// These defaults ensure that Ruff supports both flat layouts and `src` layouts out-of-the-box.
-    /// (If a configuration file is explicitly provided (e.g., via the `--config` command-line
-    /// flag), the current working directory will be considered the project root.)
-    ///
-    /// As an example, consider an alternative project structure, like:
-    ///
-    /// ```text
-    /// my_project
-    /// ├── pyproject.toml
-    /// └── lib
-    ///     └── my_package
-    ///         ├── __init__.py
-    ///         ├── foo.py
-    ///         └── bar.py
-    /// ```
-    ///
-    /// In this case, the `./lib` directory should be included in the `src` option
-    /// (e.g., `src = ["lib"]`), such that when resolving imports, `my_package.foo`
-    /// is considered first-party.
-    ///
-    /// This field supports globs. For example, if you have a series of Python
-    /// packages in a `python_modules` directory, `src = ["python_modules/*"]`
-    /// would expand to incorporate all packages in that directory. User home
-    /// directory and environment variables will also be expanded.
+    #[doc = " The directories to consider when resolving first- vs. third-party"]
+    #[doc = " imports."]
+    #[doc = ""]
+    #[doc = " When omitted, the `src` directory will typically default to including both:"]
+    #[doc = ""]
+    #[doc = " 1. The directory containing the nearest `pyproject.toml`, `ruff.toml`, or `.ruff.toml` file (the \"project root\")."]
+    #[doc = " 2. The `\"src\"` subdirectory of the project root."]
+    #[doc = ""]
+    #[doc = " These defaults ensure that Ruff supports both flat layouts and `src` layouts out-of-the-box."]
+    #[doc = " (If a configuration file is explicitly provided (e.g., via the `--config` command-line"]
+    #[doc = " flag), the current working directory will be considered the project root.)"]
+    #[doc = ""]
+    #[doc = " As an example, consider an alternative project structure, like:"]
+    #[doc = ""]
+    #[doc = " ```text"]
+    #[doc = " my_project"]
+    #[doc = " ├── pyproject.toml"]
+    #[doc = " └── lib"]
+    #[doc = "     └── my_package"]
+    #[doc = "         ├── __init__.py"]
+    #[doc = "         ├── foo.py"]
+    #[doc = "         └── bar.py"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " In this case, the `./lib` directory should be included in the `src` option"]
+    #[doc = " (e.g., `src = [\"lib\"]`), such that when resolving imports, `my_package.foo`"]
+    #[doc = " is considered first-party."]
+    #[doc = ""]
+    #[doc = " This field supports globs. For example, if you have a series of Python"]
+    #[doc = " packages in a `python_modules` directory, `src = [\"python_modules/*\"]`"]
+    #[doc = " would expand to incorporate all packages in that directory. User home"]
+    #[doc = " directory and environment variables will also be expanded."]
     #[option(
         default = r#"[".", "src"]"#,
         value_type = "list[str]",
@@ -457,19 +457,19 @@ pub struct Options {
     )]
     pub src: Option<Vec<String>>,
 
-    /// The line length to use when enforcing long-lines violations (like `E501`)
-    /// and at which `isort` and the formatter prefers to wrap lines.
-    ///
-    /// The length is determined by the number of characters per line, except for lines containing East Asian characters or emojis.
-    /// For these lines, the [unicode width](https://unicode.org/reports/tr11/) of each character is added up to determine the length.
-    ///
-    /// The value must be greater than `0`.
-    ///
-    /// Note: While the formatter will attempt to format lines such that they remain
-    /// within the `line-length`, it isn't a hard upper bound, and formatted lines may
-    /// exceed the `line-length`.
-    ///
-    /// See [`pycodestyle.max-line-length`](#lint_pycodestyle_max-line-length) to configure different lengths for `E501` and the formatter.
+    #[doc = " The line length to use when enforcing long-lines violations (like `E501`)"]
+    #[doc = " and at which `isort` and the formatter prefers to wrap lines."]
+    #[doc = ""]
+    #[doc = " The length is determined by the number of characters per line, except for lines containing East Asian characters or emojis."]
+    #[doc = " For these lines, the [unicode width](https://unicode.org/reports/tr11/) of each character is added up to determine the length."]
+    #[doc = ""]
+    #[doc = " The value must be greater than `0`."]
+    #[doc = ""]
+    #[doc = " Note: While the formatter will attempt to format lines such that they remain"]
+    #[doc = " within the `line-length`, it isn't a hard upper bound, and formatted lines may"]
+    #[doc = " exceed the `line-length`."]
+    #[doc = ""]
+    #[doc = " See [`pycodestyle.max-line-length`](#lint_pycodestyle_max-line-length) to configure different lengths for `E501` and the formatter."]
     #[option(
         default = "88",
         value_type = "int",
@@ -480,15 +480,15 @@ pub struct Options {
     )]
     pub line_length: Option<LineLength>,
 
-    /// The number of spaces per indentation level (tab).
-    ///
-    /// Used by the formatter and when enforcing long-line violations (like `E501`) to determine the visual
-    /// width of a tab.
-    ///
-    /// This option changes the number of spaces the formatter inserts when
-    /// using soft-tabs (`indent-style = space`).
-    ///
-    /// PEP 8 recommends using 4 spaces per [indentation level](https://peps.python.org/pep-0008/#indentation).
+    #[doc = " The number of spaces per indentation level (tab)."]
+    #[doc = ""]
+    #[doc = " Used by the formatter and when enforcing long-line violations (like `E501`) to determine the visual"]
+    #[doc = " width of a tab."]
+    #[doc = ""]
+    #[doc = " This option changes the number of spaces the formatter inserts when"]
+    #[doc = " using soft-tabs (`indent-style = space`)."]
+    #[doc = ""]
+    #[doc = " PEP 8 recommends using 4 spaces per [indentation level](https://peps.python.org/pep-0008/#indentation)."]
     #[option(
         default = "4",
         value_type = "int",
@@ -501,29 +501,28 @@ pub struct Options {
     #[option_group]
     pub lint: Option<LintOptions>,
 
-    /// The lint sections specified at the top level.
+    #[doc = " The lint sections specified at the top level."]
     #[serde(flatten)]
     pub lint_top_level: DeprecatedTopLevelLintOptions,
 
-    /// Options to configure code formatting.
+    #[doc = " Options to configure code formatting."]
     #[option_group]
     pub format: Option<FormatOptions>,
 
-    /// Options to configure import map generation.
+    #[doc = " Options to configure import map generation."]
     #[option_group]
     pub analyze: Option<AnalyzeOptions>,
 }
 
 impl Options {
-    /// Deserialize inline configuration in one crate, avoiding repeated code generation.
     pub fn from_toml_table(table: toml::Table) -> Result<Self, toml::de::Error> {
         table.try_into()
     }
 }
 
-/// Configures how Ruff checks your code.
-///
-/// Options specified in the `lint` section take precedence over the deprecated top-level settings.
+#[doc = " Configures how Ruff checks your code."]
+#[doc = ""]
+#[doc = " Options specified in the `lint` section take precedence over the deprecated top-level settings."]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 #[derive(Clone, Debug, PartialEq, Eq, Default, OptionsMetadata, Serialize, Deserialize)]
 #[serde(
@@ -536,19 +535,19 @@ pub struct LintOptions {
     #[serde(flatten)]
     pub common: LintCommonOptions,
 
-    /// A list of file patterns to exclude from linting in addition to the files excluded globally (see [`exclude`](#exclude), and [`extend-exclude`](#extend-exclude)).
-    ///
-    /// Exclusions are based on globs, and can be either:
-    ///
-    /// - Single-path patterns, like `.mypy_cache` (to exclude any directory
-    ///   named `.mypy_cache` in the tree), `foo.py` (to exclude any file named
-    ///   `foo.py`), or `foo_*.py` (to exclude any file matching `foo_*.py` ).
-    /// - Relative patterns, like `directory/foo.py` (to exclude that specific
-    ///   file) or `directory/*.py` (to exclude any Python files in
-    ///   `directory`). Note that these paths are relative to the project root
-    ///   (e.g., the directory containing your `pyproject.toml`).
-    ///
-    /// For more information on the glob syntax, refer to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax).
+    #[doc = " A list of file patterns to exclude from linting in addition to the files excluded globally (see [`exclude`](#exclude), and [`extend-exclude`](#extend-exclude))."]
+    #[doc = ""]
+    #[doc = " Exclusions are based on globs, and can be either:"]
+    #[doc = ""]
+    #[doc = " - Single-path patterns, like `.mypy_cache` (to exclude any directory"]
+    #[doc = "   named `.mypy_cache` in the tree), `foo.py` (to exclude any file named"]
+    #[doc = "   `foo.py`), or `foo_*.py` (to exclude any file matching `foo_*.py` )."]
+    #[doc = " - Relative patterns, like `directory/foo.py` (to exclude that specific"]
+    #[doc = "   file) or `directory/*.py` (to exclude any Python files in"]
+    #[doc = "   `directory`). Note that these paths are relative to the project root"]
+    #[doc = "   (e.g., the directory containing your `pyproject.toml`)."]
+    #[doc = ""]
+    #[doc = " For more information on the glob syntax, refer to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax)."]
     #[option(
         default = r#"[]"#,
         value_type = "list[str]",
@@ -558,16 +557,16 @@ pub struct LintOptions {
     )]
     pub exclude: Option<Vec<String>>,
 
-    /// Options for the `pydoclint` plugin.
+    #[doc = " Options for the `pydoclint` plugin."]
     #[option_group]
     pub pydoclint: Option<PydoclintOptions>,
 
-    /// Options for the `ruff` plugin
+    #[doc = " Options for the `ruff` plugin"]
     #[option_group]
     pub ruff: Option<RuffOptions>,
 
-    /// Whether to enable preview mode. When preview mode is enabled, Ruff will
-    /// use unstable rules and fixes.
+    #[doc = " Whether to enable preview mode. When preview mode is enabled, Ruff will"]
+    #[doc = " use unstable rules and fixes."]
     #[option(
         default = "false",
         value_type = "bool",
@@ -578,12 +577,12 @@ pub struct LintOptions {
     )]
     pub preview: Option<bool>,
 
-    /// Whether to allow imports from the third-party `typing_extensions` module for Python versions
-    /// before a symbol was added to the first-party `typing` module.
-    ///
-    /// Many rules try to import symbols from the `typing` module but fall back to
-    /// `typing_extensions` for earlier versions of Python. This option can be used to disable this
-    /// fallback behavior in cases where `typing_extensions` is not installed.
+    #[doc = " Whether to allow imports from the third-party `typing_extensions` module for Python versions"]
+    #[doc = " before a symbol was added to the first-party `typing` module."]
+    #[doc = ""]
+    #[doc = " Many rules try to import symbols from the `typing` module but fall back to"]
+    #[doc = " `typing_extensions` for earlier versions of Python. This option can be used to disable this"]
+    #[doc = " fallback behavior in cases where `typing_extensions` is not installed."]
     #[option(
         default = "true",
         value_type = "bool",
@@ -594,12 +593,12 @@ pub struct LintOptions {
     )]
     pub typing_extensions: Option<bool>,
 
-    /// Whether to allow rules to add `from __future__ import annotations` in cases where this would
-    /// simplify a fix or enable a new diagnostic.
-    ///
-    /// For example, `TC001`, `TC002`, and `TC003` can move more imports into `TYPE_CHECKING` blocks
-    /// if `__future__` annotations are enabled.
-    ///
+    #[doc = " Whether to allow rules to add `from __future__ import annotations` in cases where this would"]
+    #[doc = " simplify a fix or enable a new diagnostic."]
+    #[doc = ""]
+    #[doc = " For example, `TC001`, `TC002`, and `TC003` can move more imports into `TYPE_CHECKING` blocks"]
+    #[doc = " if `__future__` annotations are enabled."]
+    #[doc = ""]
     #[option(
         default = "false",
         value_type = "bool",
@@ -623,7 +622,6 @@ pub(crate) fn validate_required_version(required_version: &RequiredVersion) -> a
     Ok(())
 }
 
-/// Newtype wrapper for [`LintCommonOptions`] that allows customizing the JSON schema and omitting the fields from the [`OptionsMetadata`].
 #[derive(Clone, Debug, PartialEq, Eq, Default, Serialize)]
 #[serde(transparent)]
 pub struct DeprecatedTopLevelLintOptions(pub(crate) LintCommonOptions);
@@ -683,8 +681,8 @@ impl schemars::JsonSchema for DeprecatedTopLevelLintOptions {
 )]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 pub struct LintCommonOptions {
-    /// A list of allowed "confusable" Unicode characters to ignore when
-    /// enforcing `RUF001`, `RUF002`, and `RUF003`.
+    #[doc = " A list of allowed \"confusable\" Unicode characters to ignore when"]
+    #[doc = " enforcing `RUF001`, `RUF002`, and `RUF003`."]
     #[option(
         default = r#"[]"#,
         value_type = "list[str]",
@@ -696,10 +694,10 @@ pub struct LintCommonOptions {
     )]
     pub allowed_confusables: Option<Vec<char>>,
 
-    /// A regular expression used to identify "dummy" variables, or those which
-    /// should be ignored when enforcing (e.g.) unused-variable rules. The
-    /// default expression matches `_`, `__`, `_var`, and `_次`, but not `_var_`
-    /// or `_次_`.
+    #[doc = " A regular expression used to identify \"dummy\" variables, or those which"]
+    #[doc = " should be ignored when enforcing (e.g.) unused-variable rules. The"]
+    #[doc = " default expression matches `_`, `__`, `_var`, and `_次`, but not `_var_`"]
+    #[doc = " or `_次_`."]
     #[option(
         default = r#""^(_+|(_+[\\p{XID_Continue}]*[\\p{XID_Continue}--_]+?))$""#,
         value_type = "str",
@@ -710,16 +708,16 @@ pub struct LintCommonOptions {
     )]
     pub dummy_variable_rgx: Option<String>,
 
-    /// A list of rule codes or prefixes to ignore, in addition to those
-    /// specified by `ignore`.
-    ///
-    /// This option is deprecated because it is now interchangeable with
-    /// [`ignore`](#lint_ignore). In earlier versions of Ruff, `ignore` would
-    /// _replace_ the set of ignored rules when using configuration inheritance
-    /// (via the top-level [`extend`](https://docs.astral.sh/ruff/settings/#extend)
-    /// setting), while `extend-ignore` would _add_ to the inherited set. Ruff
-    /// now merges both `ignore` and `extend-ignore` into a single set, so the
-    /// distinction no longer applies. Use [`ignore`](#lint_ignore) instead.
+    #[doc = " A list of rule codes or prefixes to ignore, in addition to those"]
+    #[doc = " specified by `ignore`."]
+    #[doc = ""]
+    #[doc = " This option is deprecated because it is now interchangeable with"]
+    #[doc = " [`ignore`](#lint_ignore). In earlier versions of Ruff, `ignore` would"]
+    #[doc = " _replace_ the set of ignored rules when using configuration inheritance"]
+    #[doc = " (via the top-level [`extend`](https://docs.astral.sh/ruff/settings/#extend)"]
+    #[doc = " setting), while `extend-ignore` would _add_ to the inherited set. Ruff"]
+    #[doc = " now merges both `ignore` and `extend-ignore` into a single set, so the"]
+    #[doc = " distinction no longer applies. Use [`ignore`](#lint_ignore) instead."]
     #[option(
         default = "[]",
         value_type = "list[RuleSelector]",
@@ -733,25 +731,25 @@ pub struct LintCommonOptions {
         [`ignore`](#lint_ignore) option instead.")]
     pub extend_ignore: Option<Vec<UnresolvedRuleSelector>>,
 
-    /// A list of rule codes or prefixes to enable, in addition to those
-    /// specified by [`select`](#lint_select).
-    ///
-    /// Unlike [`select`](#lint_select), which _replaces_ the default rule set
-    /// when specified, `extend-select` _adds_ to whatever rules are already
-    /// active. This makes `extend-select` the preferred option when you want
-    /// to enable additional rules on top of the defaults without having to
-    /// enumerate them.
-    ///
-    /// For example, to enable the defaults plus flake8-bugbear:
-    ///
-    /// ```toml
-    /// [tool.ruff.lint]
-    /// # Adds flake8-bugbear on top of the default rules.
-    /// extend-select = ["B"]
-    /// ```
-    ///
-    /// Using `select = ["B"]` instead would _replace_ the defaults, enabling
-    /// only flake8-bugbear.
+    #[doc = " A list of rule codes or prefixes to enable, in addition to those"]
+    #[doc = " specified by [`select`](#lint_select)."]
+    #[doc = ""]
+    #[doc = " Unlike [`select`](#lint_select), which _replaces_ the default rule set"]
+    #[doc = " when specified, `extend-select` _adds_ to whatever rules are already"]
+    #[doc = " active. This makes `extend-select` the preferred option when you want"]
+    #[doc = " to enable additional rules on top of the defaults without having to"]
+    #[doc = " enumerate them."]
+    #[doc = ""]
+    #[doc = " For example, to enable the defaults plus flake8-bugbear:"]
+    #[doc = ""]
+    #[doc = " ```toml"]
+    #[doc = " [tool.ruff.lint]"]
+    #[doc = " # Adds flake8-bugbear on top of the default rules."]
+    #[doc = " extend-select = [\"B\"]"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Using `select = [\"B\"]` instead would _replace_ the defaults, enabling"]
+    #[doc = " only flake8-bugbear."]
     #[option(
         default = "[]",
         value_type = "list[RuleSelector]",
@@ -762,8 +760,8 @@ pub struct LintCommonOptions {
     )]
     pub extend_select: Option<Vec<UnresolvedRuleSelector>>,
 
-    /// A list of rule codes or prefixes to consider fixable, in addition to those
-    /// specified by [`fixable`](#lint_fixable).
+    #[doc = " A list of rule codes or prefixes to consider fixable, in addition to those"]
+    #[doc = " specified by [`fixable`](#lint_fixable)."]
     #[option(
         default = r#"[]"#,
         value_type = "list[RuleSelector]",
@@ -774,17 +772,17 @@ pub struct LintCommonOptions {
     )]
     pub extend_fixable: Option<Vec<UnresolvedRuleSelector>>,
 
-    /// A list of rule codes or prefixes to consider non-auto-fixable, in addition to those
-    /// specified by [`unfixable`](#lint_unfixable).
+    #[doc = " A list of rule codes or prefixes to consider non-auto-fixable, in addition to those"]
+    #[doc = " specified by [`unfixable`](#lint_unfixable)."]
     #[deprecated(note = "The `extend-unfixable` option is now interchangeable with \
         [`unfixable`](#lint_unfixable). Please update your configuration to \
         use the `unfixable` option instead.")]
     pub extend_unfixable: Option<Vec<UnresolvedRuleSelector>>,
 
-    /// A list of rule codes or prefixes that are unsupported by Ruff, but should be
-    /// preserved when (e.g.) validating `# noqa` directives. Useful for
-    /// retaining `# noqa` directives that cover plugins not yet implemented
-    /// by Ruff.
+    #[doc = " A list of rule codes or prefixes that are unsupported by Ruff, but should be"]
+    #[doc = " preserved when (e.g.) validating `# noqa` directives. Useful for"]
+    #[doc = " retaining `# noqa` directives that cover plugins not yet implemented"]
+    #[doc = " by Ruff."]
     #[option(
         default = "[]",
         value_type = "list[str]",
@@ -796,8 +794,8 @@ pub struct LintCommonOptions {
     )]
     pub external: Option<Vec<String>>,
 
-    /// A list of rule codes or prefixes to consider fixable. By default,
-    /// all rules are considered fixable.
+    #[doc = " A list of rule codes or prefixes to consider fixable. By default,"]
+    #[doc = " all rules are considered fixable."]
     #[option(
         default = r#"["ALL"]"#,
         value_type = "list[RuleSelector]",
@@ -808,17 +806,17 @@ pub struct LintCommonOptions {
     )]
     pub fixable: Option<Vec<UnresolvedRuleSelector>>,
 
-    /// A list of rule codes or prefixes to ignore. Prefixes can specify exact
-    /// rules (like `F841`), entire groups (like `F`), or anything in
-    /// between.
-    ///
-    /// When breaking ties between enabled and disabled rules (via `select` and
-    /// `ignore`, respectively), more specific prefixes override less
-    /// specific prefixes. `ignore` takes precedence over `select` if the same
-    /// prefix appears in both.
-    ///
-    /// In preview, categories like `correctness` and `suspicious` can be used
-    /// in addition to rule codes and linter group prefixes.
+    #[doc = " A list of rule codes or prefixes to ignore. Prefixes can specify exact"]
+    #[doc = " rules (like `F841`), entire groups (like `F`), or anything in"]
+    #[doc = " between."]
+    #[doc = ""]
+    #[doc = " When breaking ties between enabled and disabled rules (via `select` and"]
+    #[doc = " `ignore`, respectively), more specific prefixes override less"]
+    #[doc = " specific prefixes. `ignore` takes precedence over `select` if the same"]
+    #[doc = " prefix appears in both."]
+    #[doc = ""]
+    #[doc = " In preview, categories like `correctness` and `suspicious` can be used"]
+    #[doc = " in addition to rule codes and linter group prefixes."]
     #[option(
         default = "[]",
         value_type = "list[RuleSelector]",
@@ -829,8 +827,8 @@ pub struct LintCommonOptions {
     )]
     pub ignore: Option<Vec<UnresolvedRuleSelector>>,
 
-    /// A list of rule codes or prefixes for which unsafe fixes should be considered
-    /// safe.
+    #[doc = " A list of rule codes or prefixes for which unsafe fixes should be considered"]
+    #[doc = " safe."]
     #[option(
         default = "[]",
         value_type = "list[RuleSelector]",
@@ -841,8 +839,8 @@ pub struct LintCommonOptions {
     )]
     pub extend_safe_fixes: Option<Vec<UnresolvedRuleSelector>>,
 
-    /// A list of rule codes or prefixes for which safe fixes should be considered
-    /// unsafe.
+    #[doc = " A list of rule codes or prefixes for which safe fixes should be considered"]
+    #[doc = " unsafe."]
     #[option(
         default = "[]",
         value_type = "list[RuleSelector]",
@@ -853,13 +851,13 @@ pub struct LintCommonOptions {
     )]
     pub extend_unsafe_fixes: Option<Vec<UnresolvedRuleSelector>>,
 
-    /// Avoid automatically removing unused imports in `__init__.py` files. Such
-    /// imports will still be flagged, but with a dedicated message suggesting
-    /// that the import is either added to the module's `__all__` symbol, or
-    /// re-exported with a redundant alias (e.g., `import os as os`).
-    ///
-    /// This option is enabled by default, but you can opt-in to removal of imports
-    /// via an unsafe fix.
+    #[doc = " Avoid automatically removing unused imports in `__init__.py` files. Such"]
+    #[doc = " imports will still be flagged, but with a dedicated message suggesting"]
+    #[doc = " that the import is either added to the module's `__all__` symbol, or"]
+    #[doc = " re-exported with a redundant alias (e.g., `import os as os`)."]
+    #[doc = ""]
+    #[doc = " This option is enabled by default, but you can opt-in to removal of imports"]
+    #[doc = " via an unsafe fix."]
     #[option(
         default = "true",
         value_type = "bool",
@@ -876,24 +874,24 @@ pub struct LintCommonOptions {
     )]
     pub ignore_init_module_imports: Option<bool>,
 
-    /// A list of objects that should be treated equivalently to a
-    /// `logging.Logger` object.
-    ///
-    /// This is useful for ensuring proper diagnostics (e.g., to identify
-    /// `logging` deprecations and other best-practices) for projects that
-    /// re-export a `logging.Logger` object from a common module.
-    ///
-    /// For example, if you have a module `logging_setup.py` with the following
-    /// contents:
-    /// ```python
-    /// import logging
-    ///
-    /// logger = logging.getLogger(__name__)
-    /// ```
-    ///
-    /// Adding `"logging_setup.logger"` to `logger-objects` will ensure that
-    /// `logging_setup.logger` is treated as a `logging.Logger` object when
-    /// imported from other modules (e.g., `from logging_setup import logger`).
+    #[doc = " A list of objects that should be treated equivalently to a"]
+    #[doc = " `logging.Logger` object."]
+    #[doc = ""]
+    #[doc = " This is useful for ensuring proper diagnostics (e.g., to identify"]
+    #[doc = " `logging` deprecations and other best-practices) for projects that"]
+    #[doc = " re-export a `logging.Logger` object from a common module."]
+    #[doc = ""]
+    #[doc = " For example, if you have a module `logging_setup.py` with the following"]
+    #[doc = " contents:"]
+    #[doc = " ```python"]
+    #[doc = " import logging"]
+    #[doc = ""]
+    #[doc = " logger = logging.getLogger(__name__)"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Adding `\"logging_setup.logger\"` to `logger-objects` will ensure that"]
+    #[doc = " `logging_setup.logger` is treated as a `logging.Logger` object when"]
+    #[doc = " imported from other modules (e.g., `from logging_setup import logger`)."]
     #[option(
         default = r#"[]"#,
         value_type = "list[str]",
@@ -901,17 +899,17 @@ pub struct LintCommonOptions {
     )]
     pub logger_objects: Option<Vec<String>>,
 
-    /// A list of rule codes or prefixes to enable. Prefixes can specify exact
-    /// rules (like `F841`), entire groups (like `F`), or anything in
-    /// between.
-    ///
-    /// When breaking ties between enabled and disabled rules (via `select` and
-    /// `ignore`, respectively), more specific prefixes override less
-    /// specific prefixes. `ignore` takes precedence over `select` if the
-    /// same prefix appears in both.
-    ///
-    /// In preview, categories like `correctness` and `suspicious` can be used
-    /// in addition to rule codes and linter group prefixes.
+    #[doc = " A list of rule codes or prefixes to enable. Prefixes can specify exact"]
+    #[doc = " rules (like `F841`), entire groups (like `F`), or anything in"]
+    #[doc = " between."]
+    #[doc = ""]
+    #[doc = " When breaking ties between enabled and disabled rules (via `select` and"]
+    #[doc = " `ignore`, respectively), more specific prefixes override less"]
+    #[doc = " specific prefixes. `ignore` takes precedence over `select` if the"]
+    #[doc = " same prefix appears in both."]
+    #[doc = ""]
+    #[doc = " In preview, categories like `correctness` and `suspicious` can be used"]
+    #[doc = " in addition to rule codes and linter group prefixes."]
     #[option(
         default = r#"See https://docs.astral.sh/ruff/default-rules/ or run `ruff check --show-settings --isolated`"#,
         value_type = "list[RuleSelector]",
@@ -922,9 +920,9 @@ pub struct LintCommonOptions {
     )]
     pub select: Option<Vec<UnresolvedRuleSelector>>,
 
-    /// Whether to require exact codes to select preview rules. When enabled,
-    /// preview rules will not be selected by prefixes — the full code of each
-    /// preview rule will be required to enable the rule.
+    #[doc = " Whether to require exact codes to select preview rules. When enabled,"]
+    #[doc = " preview rules will not be selected by prefixes — the full code of each"]
+    #[doc = " preview rule will be required to enable the rule."]
     #[option(
         default = "false",
         value_type = "bool",
@@ -935,11 +933,11 @@ pub struct LintCommonOptions {
     )]
     pub explicit_preview_rules: Option<bool>,
 
-    /// A list of task tags to recognize (e.g., "TODO", "FIXME", "XXX").
-    ///
-    /// Comments starting with these tags will be ignored by commented-out code
-    /// detection (`ERA`), and skipped by line-length rules (`E501`) if
-    /// [`ignore-overlong-task-comments`](#lint_pycodestyle_ignore-overlong-task-comments) is set to `true`.
+    #[doc = " A list of task tags to recognize (e.g., \"TODO\", \"FIXME\", \"XXX\")."]
+    #[doc = ""]
+    #[doc = " Comments starting with these tags will be ignored by commented-out code"]
+    #[doc = " detection (`ERA`), and skipped by line-length rules (`E501`) if"]
+    #[doc = " [`ignore-overlong-task-comments`](#lint_pycodestyle_ignore-overlong-task-comments) is set to `true`."]
     #[option(
         default = r#"["TODO", "FIXME", "XXX"]"#,
         value_type = "list[str]",
@@ -949,14 +947,14 @@ pub struct LintCommonOptions {
     )]
     pub task_tags: Option<Vec<String>>,
 
-    /// A list of modules whose exports should be treated equivalently to
-    /// members of the `typing` module.
-    ///
-    /// This is useful for ensuring proper type annotation inference for
-    /// projects that re-export `typing` and `typing_extensions` members
-    /// from a compatibility module. If omitted, any members imported from
-    /// modules apart from `typing` and `typing_extensions` will be treated
-    /// as ordinary Python objects.
+    #[doc = " A list of modules whose exports should be treated equivalently to"]
+    #[doc = " members of the `typing` module."]
+    #[doc = ""]
+    #[doc = " This is useful for ensuring proper type annotation inference for"]
+    #[doc = " projects that re-export `typing` and `typing_extensions` members"]
+    #[doc = " from a compatibility module. If omitted, any members imported from"]
+    #[doc = " modules apart from `typing` and `typing_extensions` will be treated"]
+    #[doc = " as ordinary Python objects."]
     #[option(
         default = r#"[]"#,
         value_type = "list[str]",
@@ -964,7 +962,7 @@ pub struct LintCommonOptions {
     )]
     pub typing_modules: Option<Vec<String>>,
 
-    /// A list of rule codes or prefixes to consider non-fixable.
+    #[doc = " A list of rule codes or prefixes to consider non-fixable."]
     #[option(
         default = "[]",
         value_type = "list[RuleSelector]",
@@ -975,112 +973,112 @@ pub struct LintCommonOptions {
     )]
     pub unfixable: Option<Vec<UnresolvedRuleSelector>>,
 
-    /// Options for the `flake8-annotations` plugin.
+    #[doc = " Options for the `flake8-annotations` plugin."]
     #[option_group]
     pub flake8_annotations: Option<Flake8AnnotationsOptions>,
 
-    /// Options for the `flake8-bandit` plugin.
+    #[doc = " Options for the `flake8-bandit` plugin."]
     #[option_group]
     pub flake8_bandit: Option<Flake8BanditOptions>,
 
-    /// Options for the `flake8-boolean-trap` plugin.
+    #[doc = " Options for the `flake8-boolean-trap` plugin."]
     #[option_group]
     pub flake8_boolean_trap: Option<Flake8BooleanTrapOptions>,
 
-    /// Options for the `flake8-bugbear` plugin.
+    #[doc = " Options for the `flake8-bugbear` plugin."]
     #[option_group]
     pub flake8_bugbear: Option<Flake8BugbearOptions>,
 
-    /// Options for the `flake8-builtins` plugin.
+    #[doc = " Options for the `flake8-builtins` plugin."]
     #[option_group]
     pub flake8_builtins: Option<Flake8BuiltinsOptions>,
 
-    /// Options for the `flake8-comprehensions` plugin.
+    #[doc = " Options for the `flake8-comprehensions` plugin."]
     #[option_group]
     pub flake8_comprehensions: Option<Flake8ComprehensionsOptions>,
 
-    /// Options for the `flake8-copyright` plugin.
+    #[doc = " Options for the `flake8-copyright` plugin."]
     #[option_group]
     pub flake8_copyright: Option<Flake8CopyrightOptions>,
 
-    /// Options for the `flake8-errmsg` plugin.
+    #[doc = " Options for the `flake8-errmsg` plugin."]
     #[option_group]
     pub flake8_errmsg: Option<Flake8ErrMsgOptions>,
 
-    /// Options for the `flake8-quotes` plugin.
+    #[doc = " Options for the `flake8-quotes` plugin."]
     #[option_group]
     pub flake8_quotes: Option<Flake8QuotesOptions>,
 
-    /// Options for the `flake8_self` plugin.
+    #[doc = " Options for the `flake8_self` plugin."]
     #[option_group]
     pub flake8_self: Option<Flake8SelfOptions>,
 
-    /// Options for the `flake8-tidy-imports` plugin.
+    #[doc = " Options for the `flake8-tidy-imports` plugin."]
     #[option_group]
     pub flake8_tidy_imports: Option<Flake8TidyImportsOptions>,
 
-    /// Options for the `flake8-type-checking` plugin.
+    #[doc = " Options for the `flake8-type-checking` plugin."]
     #[option_group]
     pub flake8_type_checking: Option<Flake8TypeCheckingOptions>,
 
-    /// Options for the `flake8-gettext` plugin.
+    #[doc = " Options for the `flake8-gettext` plugin."]
     #[option_group]
     pub flake8_gettext: Option<Flake8GetTextOptions>,
 
-    /// Options for the `flake8-implicit-str-concat` plugin.
+    #[doc = " Options for the `flake8-implicit-str-concat` plugin."]
     #[option_group]
     pub flake8_implicit_str_concat: Option<Flake8ImplicitStrConcatOptions>,
 
-    /// Options for the `flake8-import-conventions` plugin.
+    #[doc = " Options for the `flake8-import-conventions` plugin."]
     #[option_group]
     pub flake8_import_conventions: Option<Flake8ImportConventionsOptions>,
 
-    /// Options for the `flake8-pytest-style` plugin.
+    #[doc = " Options for the `flake8-pytest-style` plugin."]
     #[option_group]
     pub flake8_pytest_style: Option<Flake8PytestStyleOptions>,
 
-    /// Options for the `flake8-unused-arguments` plugin.
+    #[doc = " Options for the `flake8-unused-arguments` plugin."]
     #[option_group]
     pub flake8_unused_arguments: Option<Flake8UnusedArgumentsOptions>,
 
-    /// Options for the `isort` plugin.
+    #[doc = " Options for the `isort` plugin."]
     #[option_group]
     pub isort: Option<IsortOptions>,
 
-    /// Options for the `mccabe` plugin.
+    #[doc = " Options for the `mccabe` plugin."]
     #[option_group]
     pub mccabe: Option<McCabeOptions>,
 
-    /// Options for the `pep8-naming` plugin.
+    #[doc = " Options for the `pep8-naming` plugin."]
     #[option_group]
     pub pep8_naming: Option<Pep8NamingOptions>,
 
-    /// Options for the `pycodestyle` plugin.
+    #[doc = " Options for the `pycodestyle` plugin."]
     #[option_group]
     pub pycodestyle: Option<PycodestyleOptions>,
 
-    /// Options for the `pydocstyle` plugin.
+    #[doc = " Options for the `pydocstyle` plugin."]
     #[option_group]
     pub pydocstyle: Option<PydocstyleOptions>,
 
-    /// Options for the `pyflakes` plugin.
+    #[doc = " Options for the `pyflakes` plugin."]
     #[option_group]
     pub pyflakes: Option<PyflakesOptions>,
 
-    /// Options for the `pylint` plugin.
+    #[doc = " Options for the `pylint` plugin."]
     #[option_group]
     pub pylint: Option<PylintOptions>,
 
-    /// Options for the `pyupgrade` plugin.
+    #[doc = " Options for the `pyupgrade` plugin."]
     #[option_group]
     pub pyupgrade: Option<PyUpgradeOptions>,
 
 
-    /// A list of mappings from file pattern to rule codes or prefixes to
-    /// exclude, when considering any matching files. An initial '!' negates
-    /// the file pattern.
-    ///
-    /// For more information on the glob syntax, refer to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax).
+    #[doc = " A list of mappings from file pattern to rule codes or prefixes to"]
+    #[doc = " exclude, when considering any matching files. An initial '!' negates"]
+    #[doc = " the file pattern."]
+    #[doc = ""]
+    #[doc = " For more information on the glob syntax, refer to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax)."]
     #[option(
         default = "{}",
         value_type = "dict[str, list[RuleSelector]]",
@@ -1097,8 +1095,8 @@ pub struct LintCommonOptions {
     )]
     pub per_file_ignores: Option<FxHashMap<String, Vec<UnresolvedRuleSelector>>>,
 
-    /// A list of mappings from file pattern to rule codes or prefixes to
-    /// exclude, in addition to any rules excluded by [`per-file-ignores`](#lint_per-file-ignores).
+    #[doc = " A list of mappings from file pattern to rule codes or prefixes to"]
+    #[doc = " exclude, in addition to any rules excluded by [`per-file-ignores`](#lint_per-file-ignores)."]
     #[option(
         default = "{}",
         value_type = "dict[str, list[RuleSelector]]",
@@ -1111,15 +1109,15 @@ pub struct LintCommonOptions {
     pub extend_per_file_ignores: Option<FxHashMap<String, Vec<UnresolvedRuleSelector>>>,
 }
 
-/// Options for the `flake8-annotations` plugin.
+#[doc = " Options for the `flake8-annotations` plugin."]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 #[derive(
     Clone, Debug, PartialEq, Eq, Default, OptionsMetadata, CombineOptions, Serialize, Deserialize,
 )]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 pub struct Flake8AnnotationsOptions {
-    /// Whether to allow the omission of a return type hint for `__init__` if at
-    /// least one argument is annotated.
+    #[doc = " Whether to allow the omission of a return type hint for `__init__` if at"]
+    #[doc = " least one argument is annotated."]
     #[option(
         default = "false",
         value_type = "bool",
@@ -1127,8 +1125,8 @@ pub struct Flake8AnnotationsOptions {
     )]
     mypy_init_return: Option<bool>,
 
-    /// Whether to suppress `ANN000`-level violations for arguments matching the
-    /// "dummy" variable regex (like `_`).
+    #[doc = " Whether to suppress `ANN000`-level violations for arguments matching the"]
+    #[doc = " \"dummy\" variable regex (like `_`)."]
     #[option(
         default = "false",
         value_type = "bool",
@@ -1136,12 +1134,12 @@ pub struct Flake8AnnotationsOptions {
     )]
     suppress_dummy_args: Option<bool>,
 
-    /// Whether to suppress `ANN200`-level violations for functions that meet
-    /// either of the following criteria:
-    ///
-    /// - Contain no `return` statement.
-    /// - Explicit `return` statement(s) all return `None` (explicitly or
-    ///   implicitly).
+    #[doc = " Whether to suppress `ANN200`-level violations for functions that meet"]
+    #[doc = " either of the following criteria:"]
+    #[doc = ""]
+    #[doc = " - Contain no `return` statement."]
+    #[doc = " - Explicit `return` statement(s) all return `None` (explicitly or"]
+    #[doc = "   implicitly)."]
     #[option(
         default = "false",
         value_type = "bool",
@@ -1149,8 +1147,8 @@ pub struct Flake8AnnotationsOptions {
     )]
     suppress_none_returning: Option<bool>,
 
-    /// Whether to suppress `ANN401` for dynamically typed `*args` and
-    /// `**kwargs` arguments.
+    #[doc = " Whether to suppress `ANN401` for dynamically typed `*args` and"]
+    #[doc = " `**kwargs` arguments."]
     #[option(
         default = "false",
         value_type = "bool",
@@ -1158,9 +1156,9 @@ pub struct Flake8AnnotationsOptions {
     )]
     allow_star_arg_any: Option<bool>,
 
-    /// Whether to suppress `ANN*` rules for any declaration
-    /// that hasn't been typed at all.
-    /// This makes it easier to gradually add types to a codebase.
+    #[doc = " Whether to suppress `ANN*` rules for any declaration"]
+    #[doc = " that hasn't been typed at all."]
+    #[doc = " This makes it easier to gradually add types to a codebase."]
     #[option(
         default = "false",
         value_type = "bool",
@@ -1183,14 +1181,14 @@ impl Flake8AnnotationsOptions {
     }
 }
 
-/// Options for the `flake8-bandit` plugin.
+#[doc = " Options for the `flake8-bandit` plugin."]
 #[derive(
     Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize, OptionsMetadata, CombineOptions,
 )]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct Flake8BanditOptions {
-    /// A list of directories to consider temporary (see `S108`).
+    #[doc = " A list of directories to consider temporary (see `S108`)."]
     #[option(
         default = "[\"/tmp\", \"/var/tmp\", \"/dev/shm\"]",
         value_type = "list[str]",
@@ -1198,8 +1196,8 @@ pub struct Flake8BanditOptions {
     )]
     hardcoded_tmp_directory: Option<Vec<String>>,
 
-    /// A list of directories to consider temporary, in addition to those
-    /// specified by [`hardcoded-tmp-directory`](#lint_flake8-bandit_hardcoded-tmp-directory) (see `S108`).
+    #[doc = " A list of directories to consider temporary, in addition to those"]
+    #[doc = " specified by [`hardcoded-tmp-directory`](#lint_flake8-bandit_hardcoded-tmp-directory) (see `S108`)."]
     #[option(
         default = "[]",
         value_type = "list[str]",
@@ -1207,9 +1205,9 @@ pub struct Flake8BanditOptions {
     )]
     hardcoded_tmp_directory_extend: Option<Vec<String>>,
 
-    /// Whether to disallow `try`-`except`-`pass` (`S110`) for specific
-    /// exception types. By default, `try`-`except`-`pass` is only
-    /// disallowed for `Exception` and `BaseException`.
+    #[doc = " Whether to disallow `try`-`except`-`pass` (`S110`) for specific"]
+    #[doc = " exception types. By default, `try`-`except`-`pass` is only"]
+    #[doc = " disallowed for `Exception` and `BaseException`."]
     #[option(
         default = "false",
         value_type = "bool",
@@ -1217,11 +1215,11 @@ pub struct Flake8BanditOptions {
     )]
     check_typed_exception: Option<bool>,
 
-    /// A list of additional callable names that behave like
-    /// [`markupsafe.Markup`](https://markupsafe.palletsprojects.com/en/stable/escaping/#markupsafe.Markup).
-    ///
-    /// Expects to receive a list of fully-qualified names (e.g., `webhelpers.html.literal`, rather than
-    /// `literal`).
+    #[doc = " A list of additional callable names that behave like"]
+    #[doc = " [`markupsafe.Markup`](https://markupsafe.palletsprojects.com/en/stable/escaping/#markupsafe.Markup)."]
+    #[doc = ""]
+    #[doc = " Expects to receive a list of fully-qualified names (e.g., `webhelpers.html.literal`, rather than"]
+    #[doc = " `literal`)."]
     #[option(
         default = "[]",
         value_type = "list[str]",
@@ -1229,31 +1227,31 @@ pub struct Flake8BanditOptions {
     )]
     extend_markup_names: Option<Vec<String>>,
 
-    /// A list of callable names, whose result may be safely passed into
-    /// [`markupsafe.Markup`](https://markupsafe.palletsprojects.com/en/stable/escaping/#markupsafe.Markup).
-    ///
-    /// Expects to receive a list of fully-qualified names (e.g., `bleach.clean`, rather than `clean`).
-    ///
-    /// This setting helps you avoid false positives in code like:
-    ///
-    /// ```python
-    /// from bleach import clean
-    /// from markupsafe import Markup
-    ///
-    /// cleaned_markup = Markup(clean(some_user_input))
-    /// ```
-    ///
-    /// Where the use of [`bleach.clean`](https://bleach.readthedocs.io/en/latest/clean.html)
-    /// usually ensures that there's no XSS vulnerability.
-    ///
-    /// Although it is not recommended, you may also use this setting to whitelist other
-    /// kinds of calls, e.g. calls to i18n translation functions, where how safe that is
-    /// will depend on the implementation and how well the translations are audited.
-    ///
-    /// Another common use-case is to wrap the output of functions that generate markup
-    /// like [`xml.etree.ElementTree.tostring`](https://docs.python.org/3/library/xml.etree.elementtree.html#xml.etree.ElementTree.tostring)
-    /// or template rendering engines where sanitization of potential user input is either
-    /// already baked in or has to happen before rendering.
+    #[doc = " A list of callable names, whose result may be safely passed into"]
+    #[doc = " [`markupsafe.Markup`](https://markupsafe.palletsprojects.com/en/stable/escaping/#markupsafe.Markup)."]
+    #[doc = ""]
+    #[doc = " Expects to receive a list of fully-qualified names (e.g., `bleach.clean`, rather than `clean`)."]
+    #[doc = ""]
+    #[doc = " This setting helps you avoid false positives in code like:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " from bleach import clean"]
+    #[doc = " from markupsafe import Markup"]
+    #[doc = ""]
+    #[doc = " cleaned_markup = Markup(clean(some_user_input))"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Where the use of [`bleach.clean`](https://bleach.readthedocs.io/en/latest/clean.html)"]
+    #[doc = " usually ensures that there's no XSS vulnerability."]
+    #[doc = ""]
+    #[doc = " Although it is not recommended, you may also use this setting to whitelist other"]
+    #[doc = " kinds of calls, e.g. calls to i18n translation functions, where how safe that is"]
+    #[doc = " will depend on the implementation and how well the translations are audited."]
+    #[doc = ""]
+    #[doc = " Another common use-case is to wrap the output of functions that generate markup"]
+    #[doc = " like [`xml.etree.ElementTree.tostring`](https://docs.python.org/3/library/xml.etree.elementtree.html#xml.etree.ElementTree.tostring)"]
+    #[doc = " or template rendering engines where sanitization of potential user input is either"]
+    #[doc = " already baked in or has to happen before rendering."]
     #[option(
         default = "[]",
         value_type = "list[str]",
@@ -1293,17 +1291,17 @@ impl Flake8BanditOptions {
     }
 }
 
-/// Options for the `flake8-boolean-trap` plugin
+#[doc = " Options for the `flake8-boolean-trap` plugin"]
 #[derive(
     Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize, OptionsMetadata, CombineOptions,
 )]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct Flake8BooleanTrapOptions {
-    /// Additional callable functions with which to allow boolean traps.
-    ///
-    /// Expects to receive a list of fully-qualified names (e.g., `pydantic.Field`, rather than
-    /// `Field`).
+    #[doc = " Additional callable functions with which to allow boolean traps."]
+    #[doc = ""]
+    #[doc = " Expects to receive a list of fully-qualified names (e.g., `pydantic.Field`, rather than"]
+    #[doc = " `Field`)."]
     #[option(
         default = "[]",
         value_type = "list[str]",
@@ -1322,19 +1320,19 @@ impl Flake8BooleanTrapOptions {
     }
 }
 
-/// Options for the `flake8-bugbear` plugin.
+#[doc = " Options for the `flake8-bugbear` plugin."]
 #[derive(
     Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize, OptionsMetadata, CombineOptions,
 )]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct Flake8BugbearOptions {
-    /// Additional callable functions to consider "immutable" when evaluating, e.g., the
-    /// `function-call-in-default-argument` rule (`B008`) or `function-call-in-dataclass-defaults`
-    /// rule (`RUF009`).
-    ///
-    /// Expects to receive a list of fully-qualified names (e.g., `fastapi.Query`, rather than
-    /// `Query`).
+    #[doc = " Additional callable functions to consider \"immutable\" when evaluating, e.g., the"]
+    #[doc = " `function-call-in-default-argument` rule (`B008`) or `function-call-in-dataclass-defaults`"]
+    #[doc = " rule (`RUF009`)."]
+    #[doc = ""]
+    #[doc = " Expects to receive a list of fully-qualified names (e.g., `fastapi.Query`, rather than"]
+    #[doc = " `Query`)."]
     #[option(
         default = r#"[]"#,
         value_type = "list[str]",
@@ -1354,18 +1352,18 @@ impl Flake8BugbearOptions {
     }
 }
 
-/// Options for the `flake8-builtins` plugin.
+#[doc = " Options for the `flake8-builtins` plugin."]
 #[derive(
     Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize, OptionsMetadata, CombineOptions,
 )]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct Flake8BuiltinsOptions {
-    /// DEPRECATED: This option has been renamed to `ignorelist`. Use `ignorelist` instead.
-    ///
-    /// Ignore list of builtins.
-    ///
-    /// This option is ignored if both `ignorelist` and `builtins-ignorelist` are set.
+    #[doc = " DEPRECATED: This option has been renamed to `ignorelist`. Use `ignorelist` instead."]
+    #[doc = ""]
+    #[doc = " Ignore list of builtins."]
+    #[doc = ""]
+    #[doc = " This option is ignored if both `ignorelist` and `builtins-ignorelist` are set."]
     #[option(
         default = r#"[]"#,
         value_type = "list[str]",
@@ -1377,7 +1375,7 @@ pub struct Flake8BuiltinsOptions {
     )]
     pub(crate) builtins_ignorelist: Option<Vec<String>>,
 
-    /// Ignore list of builtins.
+    #[doc = " Ignore list of builtins."]
     #[option(
         default = r#"[]"#,
         value_type = "list[str]",
@@ -1385,11 +1383,11 @@ pub struct Flake8BuiltinsOptions {
     )]
     pub(crate) ignorelist: Option<Vec<String>>,
 
-    /// DEPRECATED: This option has been renamed to `allowed-modules`. Use `allowed-modules` instead.
-    ///
-    /// List of builtin module names to allow.
-    ///
-    /// This option is ignored if both `allowed-modules` and `builtins-allowed-modules` are set.
+    #[doc = " DEPRECATED: This option has been renamed to `allowed-modules`. Use `allowed-modules` instead."]
+    #[doc = ""]
+    #[doc = " List of builtin module names to allow."]
+    #[doc = ""]
+    #[doc = " This option is ignored if both `allowed-modules` and `builtins-allowed-modules` are set."]
     #[option(
         default = r#"[]"#,
         value_type = "list[str]",
@@ -1402,7 +1400,7 @@ pub struct Flake8BuiltinsOptions {
     )]
     pub(crate) builtins_allowed_modules: Option<Vec<String>>,
 
-    /// List of builtin module names to allow.
+    #[doc = " List of builtin module names to allow."]
     #[option(
         default = r#"[]"#,
         value_type = "list[str]",
@@ -1410,11 +1408,11 @@ pub struct Flake8BuiltinsOptions {
     )]
     pub(crate) allowed_modules: Option<Vec<String>>,
 
-    /// DEPRECATED: This option has been renamed to `strict-checking`. Use `strict-checking` instead.
-    ///
-    /// Compare module names instead of full module paths.
-    ///
-    /// This option is ignored if both `strict-checking` and `builtins-strict-checking` are set.
+    #[doc = " DEPRECATED: This option has been renamed to `strict-checking`. Use `strict-checking` instead."]
+    #[doc = ""]
+    #[doc = " Compare module names instead of full module paths."]
+    #[doc = ""]
+    #[doc = " This option is ignored if both `strict-checking` and `builtins-strict-checking` are set."]
     #[option(
         default = r#"false"#,
         value_type = "bool",
@@ -1427,9 +1425,9 @@ pub struct Flake8BuiltinsOptions {
     )]
     pub(crate) builtins_strict_checking: Option<bool>,
 
-    /// Compare module names instead of full module paths.
-    ///
-    /// Used by [`A005` - `stdlib-module-shadowing`](https://docs.astral.sh/ruff/rules/stdlib-module-shadowing/).
+    #[doc = " Compare module names instead of full module paths."]
+    #[doc = ""]
+    #[doc = " Used by [`A005` - `stdlib-module-shadowing`](https://docs.astral.sh/ruff/rules/stdlib-module-shadowing/)."]
     #[option(
         default = r#"false"#,
         value_type = "bool",
@@ -1458,14 +1456,14 @@ impl Flake8BuiltinsOptions {
     }
 }
 
-/// Options for the `flake8-comprehensions` plugin.
+#[doc = " Options for the `flake8-comprehensions` plugin."]
 #[derive(
     Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize, OptionsMetadata, CombineOptions,
 )]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct Flake8ComprehensionsOptions {
-    /// Allow `dict` calls that make use of keyword arguments (e.g., `dict(a=1, b=2)`).
+    #[doc = " Allow `dict` calls that make use of keyword arguments (e.g., `dict(a=1, b=2)`)."]
     #[option(
         default = "false",
         value_type = "bool",
@@ -1486,23 +1484,23 @@ impl Flake8ComprehensionsOptions {
     }
 }
 
-/// Options for the `flake8-copyright` plugin.
+#[doc = " Options for the `flake8-copyright` plugin."]
 #[derive(
     Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize, OptionsMetadata, CombineOptions,
 )]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct Flake8CopyrightOptions {
-    /// The regular expression used to match the copyright notice, compiled
-    /// with the [`regex`](https://docs.rs/regex/latest/regex/) crate.
-    /// Defaults to `(?i)Copyright\s+((?:\(C\)|©)\s+)?\d{4}((-|,\s)\d{4})*`, which matches
-    /// the following:
-    ///
-    /// - `Copyright 2023`
-    /// - `Copyright (C) 2023`
-    /// - `Copyright 2021-2023`
-    /// - `Copyright (C) 2021-2023`
-    /// - `Copyright (C) 2021, 2023`
+    #[doc = " The regular expression used to match the copyright notice, compiled"]
+    #[doc = " with the [`regex`](https://docs.rs/regex/latest/regex/) crate."]
+    #[doc = " Defaults to `(?i)Copyright\\s+((?:\\(C\\)|©)\\s+)?\\d{4}((-|,\\s)\\d{4})*`, which matches"]
+    #[doc = " the following:"]
+    #[doc = ""]
+    #[doc = " - `Copyright 2023`"]
+    #[doc = " - `Copyright (C) 2023`"]
+    #[doc = " - `Copyright 2021-2023`"]
+    #[doc = " - `Copyright (C) 2021-2023`"]
+    #[doc = " - `Copyright (C) 2021, 2023`"]
     #[option(
         default = r#""(?i)Copyright\s+((?:\(C\)|©)\s+)?\d{4}((-|,\s)\d{4})*""#,
         value_type = "str",
@@ -1510,13 +1508,13 @@ pub struct Flake8CopyrightOptions {
     )]
     notice_rgx: Option<String>,
 
-    /// Author to enforce within the copyright notice. If provided, the
-    /// author must be present immediately following the copyright notice.
+    #[doc = " Author to enforce within the copyright notice. If provided, the"]
+    #[doc = " author must be present immediately following the copyright notice."]
     #[option(default = "null", value_type = "str", example = r#"author = "Ruff""#)]
     author: Option<String>,
 
-    /// A minimum file size (in bytes) required for a copyright notice to
-    /// be enforced. By default, all files are validated.
+    #[doc = " A minimum file size (in bytes) required for a copyright notice to"]
+    #[doc = " be enforced. By default, all files are validated."]
     #[option(
         default = r#"0"#,
         value_type = "int",
@@ -1542,14 +1540,14 @@ impl Flake8CopyrightOptions {
     }
 }
 
-/// Options for the `flake8-errmsg` plugin.
+#[doc = " Options for the `flake8-errmsg` plugin."]
 #[derive(
     Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize, OptionsMetadata, CombineOptions,
 )]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct Flake8ErrMsgOptions {
-    /// Maximum string length for string literals in exception messages.
+    #[doc = " Maximum string length for string literals in exception messages."]
     #[option(default = "0", value_type = "int", example = "max-string-length = 20")]
     max_string_length: Option<usize>,
 }
@@ -1562,14 +1560,14 @@ impl Flake8ErrMsgOptions {
     }
 }
 
-/// Options for the `flake8-gettext` plugin.
+#[doc = " Options for the `flake8-gettext` plugin."]
 #[derive(
     Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize, OptionsMetadata, CombineOptions,
 )]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct Flake8GetTextOptions {
-    /// The function names to consider as internationalization calls.
+    #[doc = " The function names to consider as internationalization calls."]
     #[option(
         default = r#"["_", "gettext", "ngettext"]"#,
         value_type = "list[str]",
@@ -1577,8 +1575,8 @@ pub struct Flake8GetTextOptions {
     )]
     function_names: Option<Vec<Name>>,
 
-    /// Additional function names to consider as internationalization calls, in addition to those
-    /// included in [`function-names`](#lint_flake8-gettext_function-names).
+    #[doc = " Additional function names to consider as internationalization calls, in addition to those"]
+    #[doc = " included in [`function-names`](#lint_flake8-gettext_function-names)."]
     #[option(
         default = r#"[]"#,
         value_type = "list[str]",
@@ -1600,23 +1598,23 @@ impl Flake8GetTextOptions {
     }
 }
 
-/// Options for the `flake8-implicit-str-concat` plugin
+#[doc = " Options for the `flake8-implicit-str-concat` plugin"]
 #[derive(
     Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize, OptionsMetadata, CombineOptions,
 )]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct Flake8ImplicitStrConcatOptions {
-    /// Whether to allow implicit string concatenations for multiline strings.
-    /// By default, implicit concatenations of multiline strings are
-    /// allowed (but continuation lines, delimited with a backslash, are
-    /// prohibited).
-    ///
-    /// Setting `allow-multiline = false` will automatically disable the
-    /// `explicit-string-concatenation` (`ISC003`) rule. Otherwise, both
-    /// implicit and explicit multiline string concatenations would be seen
-    /// as violations, making it impossible to write a linter-compliant multiline
-    /// string.
+    #[doc = " Whether to allow implicit string concatenations for multiline strings."]
+    #[doc = " By default, implicit concatenations of multiline strings are"]
+    #[doc = " allowed (but continuation lines, delimited with a backslash, are"]
+    #[doc = " prohibited)."]
+    #[doc = ""]
+    #[doc = " Setting `allow-multiline = false` will automatically disable the"]
+    #[doc = " `explicit-string-concatenation` (`ISC003`) rule. Otherwise, both"]
+    #[doc = " implicit and explicit multiline string concatenations would be seen"]
+    #[doc = " as violations, making it impossible to write a linter-compliant multiline"]
+    #[doc = " string."]
     #[option(
         default = r#"true"#,
         value_type = "bool",
@@ -1635,15 +1633,15 @@ impl Flake8ImplicitStrConcatOptions {
     }
 }
 
-/// Options for the `flake8-import-conventions` plugin
+#[doc = " Options for the `flake8-import-conventions` plugin"]
 #[derive(
     Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize, OptionsMetadata, CombineOptions,
 )]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct Flake8ImportConventionsOptions {
-    /// The conventional aliases for imports. These aliases can be extended by
-    /// the [`extend-aliases`](#lint_flake8-import-conventions_extend-aliases) option.
+    #[doc = " The conventional aliases for imports. These aliases can be extended by"]
+    #[doc = " the [`extend-aliases`](#lint_flake8-import-conventions_extend-aliases) option."]
     #[option(
         default = r#"{"altair": "alt", "datetime": "dt", "matplotlib": "mpl", "matplotlib.pyplot": "plt", "networkx": "nx", "numpy": "np", "numpy.typing": "npt", "pandas": "pd", "seaborn": "sns", "tensorflow": "tf", "tkinter":  "tk", "holoviews": "hv", "panel": "pn", "plotly.express": "px", "polars": "pl", "pyarrow": "pa", "xml.etree.ElementTree": "ET"}"#,
         value_type = "dict[str, str]",
@@ -1671,9 +1669,9 @@ pub struct Flake8ImportConventionsOptions {
     )]
     aliases: Option<FxHashMap<ModuleName, Alias>>,
 
-    /// A mapping from module to conventional import alias. These aliases will
-    /// be added to the [`aliases`](#lint_flake8-import-conventions_aliases) mapping
-    /// and will override any existing `aliases` if the two settings overlap.
+    #[doc = " A mapping from module to conventional import alias. These aliases will"]
+    #[doc = " be added to the [`aliases`](#lint_flake8-import-conventions_aliases) mapping"]
+    #[doc = " and will override any existing `aliases` if the two settings overlap."]
     #[option(
         default = r#"{}"#,
         value_type = "dict[str, str]",
@@ -1685,7 +1683,7 @@ pub struct Flake8ImportConventionsOptions {
     )]
     extend_aliases: Option<FxHashMap<ModuleName, Alias>>,
 
-    /// A mapping from module to its banned import aliases.
+    #[doc = " A mapping from module to its banned import aliases."]
     #[option(
         default = r#"{}"#,
         value_type = "dict[str, list[str]]",
@@ -1697,11 +1695,11 @@ pub struct Flake8ImportConventionsOptions {
     )]
     banned_aliases: Option<FxHashMap<String, BannedAliases>>,
 
-    /// A list of modules that should not be imported from using the
-    /// `from ... import ...` syntax.
-    ///
-    /// For example, given `banned-from = ["pandas"]`, `from pandas import DataFrame`
-    /// would be disallowed, while `import pandas` would be allowed.
+    #[doc = " A list of modules that should not be imported from using the"]
+    #[doc = " `from ... import ...` syntax."]
+    #[doc = ""]
+    #[doc = " For example, given `banned-from = [\"pandas\"]`, `from pandas import DataFrame`"]
+    #[doc = " would be disallowed, while `import pandas` would be allowed."]
     #[option(
         default = r#"[]"#,
         value_type = "list[str]",
@@ -1821,18 +1819,18 @@ impl Flake8ImportConventionsOptions {
     }
 }
 
-/// Options for the `flake8-pytest-style` plugin
+#[doc = " Options for the `flake8-pytest-style` plugin"]
 #[derive(
     Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize, OptionsMetadata, CombineOptions,
 )]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct Flake8PytestStyleOptions {
-    /// Boolean flag specifying whether `@pytest.fixture()` without parameters
-    /// should have parentheses. If the option is set to `false` (the default),
-    /// `@pytest.fixture` is valid and `@pytest.fixture()` is invalid. If set
-    /// to `true`, `@pytest.fixture()` is valid and `@pytest.fixture` is
-    /// invalid.
+    #[doc = " Boolean flag specifying whether `@pytest.fixture()` without parameters"]
+    #[doc = " should have parentheses. If the option is set to `false` (the default),"]
+    #[doc = " `@pytest.fixture` is valid and `@pytest.fixture()` is invalid. If set"]
+    #[doc = " to `true`, `@pytest.fixture()` is valid and `@pytest.fixture` is"]
+    #[doc = " invalid."]
     #[option(
         default = "false",
         value_type = "bool",
@@ -1840,14 +1838,14 @@ pub struct Flake8PytestStyleOptions {
     )]
     fixture_parentheses: Option<bool>,
 
-    /// Expected type for multiple argument names in `@pytest.mark.parametrize`.
-    /// The following values are supported:
-    ///
-    /// - `csv` — a comma-separated list, e.g.
-    ///   `@pytest.mark.parametrize("name1,name2", ...)`
-    /// - `tuple` (default) — e.g.
-    ///   `@pytest.mark.parametrize(("name1", "name2"), ...)`
-    /// - `list` — e.g. `@pytest.mark.parametrize(["name1", "name2"], ...)`
+    #[doc = " Expected type for multiple argument names in `@pytest.mark.parametrize`."]
+    #[doc = " The following values are supported:"]
+    #[doc = ""]
+    #[doc = " - `csv` — a comma-separated list, e.g."]
+    #[doc = "   `@pytest.mark.parametrize(\"name1,name2\", ...)`"]
+    #[doc = " - `tuple` (default) — e.g."]
+    #[doc = "   `@pytest.mark.parametrize((\"name1\", \"name2\"), ...)`"]
+    #[doc = " - `list` — e.g. `@pytest.mark.parametrize([\"name1\", \"name2\"], ...)`"]
     #[option(
         default = "tuple",
         value_type = r#""csv" | "tuple" | "list""#,
@@ -1855,11 +1853,11 @@ pub struct Flake8PytestStyleOptions {
     )]
     parametrize_names_type: Option<types::ParametrizeNameType>,
 
-    /// Expected type for the list of values rows in `@pytest.mark.parametrize`.
-    /// The following values are supported:
-    ///
-    /// - `tuple` — e.g. `@pytest.mark.parametrize("name", (1, 2, 3))`
-    /// - `list` (default) — e.g. `@pytest.mark.parametrize("name", [1, 2, 3])`
+    #[doc = " Expected type for the list of values rows in `@pytest.mark.parametrize`."]
+    #[doc = " The following values are supported:"]
+    #[doc = ""]
+    #[doc = " - `tuple` — e.g. `@pytest.mark.parametrize(\"name\", (1, 2, 3))`"]
+    #[doc = " - `list` (default) — e.g. `@pytest.mark.parametrize(\"name\", [1, 2, 3])`"]
     #[option(
         default = "list",
         value_type = r#""tuple" | "list""#,
@@ -1867,13 +1865,13 @@ pub struct Flake8PytestStyleOptions {
     )]
     parametrize_values_type: Option<types::ParametrizeValuesType>,
 
-    /// Expected type for each row of values in `@pytest.mark.parametrize` in
-    /// case of multiple parameters. The following values are supported:
-    ///
-    /// - `tuple` (default) — e.g.
-    ///   `@pytest.mark.parametrize(("name1", "name2"), [(1, 2), (3, 4)])`
-    /// - `list` — e.g.
-    ///   `@pytest.mark.parametrize(("name1", "name2"), [[1, 2], [3, 4]])`
+    #[doc = " Expected type for each row of values in `@pytest.mark.parametrize` in"]
+    #[doc = " case of multiple parameters. The following values are supported:"]
+    #[doc = ""]
+    #[doc = " - `tuple` (default) — e.g."]
+    #[doc = "   `@pytest.mark.parametrize((\"name1\", \"name2\"), [(1, 2), (3, 4)])`"]
+    #[doc = " - `list` — e.g."]
+    #[doc = "   `@pytest.mark.parametrize((\"name1\", \"name2\"), [[1, 2], [3, 4]])`"]
     #[option(
         default = "tuple",
         value_type = r#""tuple" | "list""#,
@@ -1881,11 +1879,11 @@ pub struct Flake8PytestStyleOptions {
     )]
     parametrize_values_row_type: Option<types::ParametrizeValuesRowType>,
 
-    /// List of exception names that require a match= parameter in a
-    /// `pytest.raises()` call.
-    ///
-    /// Supports glob patterns. For more information on the glob syntax, refer
-    /// to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax).
+    #[doc = " List of exception names that require a match= parameter in a"]
+    #[doc = " `pytest.raises()` call."]
+    #[doc = ""]
+    #[doc = " Supports glob patterns. For more information on the glob syntax, refer"]
+    #[doc = " to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax)."]
     #[option(
         default = r#"["BaseException", "Exception", "ValueError", "OSError", "IOError", "EnvironmentError", "socket.error"]"#,
         value_type = "list[str]",
@@ -1893,17 +1891,17 @@ pub struct Flake8PytestStyleOptions {
     )]
     raises_require_match_for: Option<Vec<String>>,
 
-    /// List of additional exception names that require a match= parameter in a
-    /// `pytest.raises()` call. This extends the default list of exceptions
-    /// that require a match= parameter.
-    /// This option is useful if you want to extend the default list of
-    /// exceptions that require a match= parameter without having to specify
-    /// the entire list.
-    /// Note that this option does not remove any exceptions from the default
-    /// list.
-    ///
-    /// Supports glob patterns. For more information on the glob syntax, refer
-    /// to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax).
+    #[doc = " List of additional exception names that require a match= parameter in a"]
+    #[doc = " `pytest.raises()` call. This extends the default list of exceptions"]
+    #[doc = " that require a match= parameter."]
+    #[doc = " This option is useful if you want to extend the default list of"]
+    #[doc = " exceptions that require a match= parameter without having to specify"]
+    #[doc = " the entire list."]
+    #[doc = " Note that this option does not remove any exceptions from the default"]
+    #[doc = " list."]
+    #[doc = ""]
+    #[doc = " Supports glob patterns. For more information on the glob syntax, refer"]
+    #[doc = " to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax)."]
     #[option(
         default = "[]",
         value_type = "list[str]",
@@ -1911,11 +1909,11 @@ pub struct Flake8PytestStyleOptions {
     )]
     raises_extend_require_match_for: Option<Vec<String>>,
 
-    /// Boolean flag specifying whether `@pytest.mark.foo()` without parameters
-    /// should have parentheses. If the option is set to `false` (the
-    /// default), `@pytest.mark.foo` is valid and `@pytest.mark.foo()` is
-    /// invalid. If set to `true`, `@pytest.mark.foo()` is valid and
-    /// `@pytest.mark.foo` is invalid.
+    #[doc = " Boolean flag specifying whether `@pytest.mark.foo()` without parameters"]
+    #[doc = " should have parentheses. If the option is set to `false` (the"]
+    #[doc = " default), `@pytest.mark.foo` is valid and `@pytest.mark.foo()` is"]
+    #[doc = " invalid. If set to `true`, `@pytest.mark.foo()` is valid and"]
+    #[doc = " `@pytest.mark.foo` is invalid."]
     #[option(
         default = "false",
         value_type = "bool",
@@ -1923,11 +1921,11 @@ pub struct Flake8PytestStyleOptions {
     )]
     mark_parentheses: Option<bool>,
 
-    /// List of warning names that require a match= parameter in a
-    /// `pytest.warns()` call.
-    ///
-    /// Supports glob patterns. For more information on the glob syntax, refer
-    /// to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax).
+    #[doc = " List of warning names that require a match= parameter in a"]
+    #[doc = " `pytest.warns()` call."]
+    #[doc = ""]
+    #[doc = " Supports glob patterns. For more information on the glob syntax, refer"]
+    #[doc = " to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax)."]
     #[option(
         default = r#"["Warning", "UserWarning", "DeprecationWarning"]"#,
         value_type = "list[str]",
@@ -1935,19 +1933,19 @@ pub struct Flake8PytestStyleOptions {
     )]
     warns_require_match_for: Option<Vec<String>>,
 
-    /// List of additional warning names that require a match= parameter in a
-    /// `pytest.warns()` call. This extends the default list of warnings that
-    /// require a match= parameter.
-    ///
-    /// This option is useful if you want to extend the default list of warnings
-    /// that require a match= parameter without having to specify the entire
-    /// list.
-    ///
-    /// Note that this option does not remove any warnings from the default
-    /// list.
-    ///
-    /// Supports glob patterns. For more information on the glob syntax, refer
-    /// to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax).
+    #[doc = " List of additional warning names that require a match= parameter in a"]
+    #[doc = " `pytest.warns()` call. This extends the default list of warnings that"]
+    #[doc = " require a match= parameter."]
+    #[doc = ""]
+    #[doc = " This option is useful if you want to extend the default list of warnings"]
+    #[doc = " that require a match= parameter without having to specify the entire"]
+    #[doc = " list."]
+    #[doc = ""]
+    #[doc = " Note that this option does not remove any warnings from the default"]
+    #[doc = " list."]
+    #[doc = ""]
+    #[doc = " Supports glob patterns. For more information on the glob syntax, refer"]
+    #[doc = " to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax)."]
     #[option(
         default = "[]",
         value_type = "list[str]",
@@ -2014,18 +2012,18 @@ impl Flake8PytestStyleOptions {
     }
 }
 
-/// Options for the `flake8-quotes` plugin.
+#[doc = " Options for the `flake8-quotes` plugin."]
 #[derive(
     Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize, OptionsMetadata, CombineOptions,
 )]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct Flake8QuotesOptions {
-    /// Quote style to prefer for inline strings (either "single" or
-    /// "double").
-    ///
-    /// When using the formatter, ensure that [`format.quote-style`](#format_quote-style) is set to
-    /// the same preferred quote style.
+    #[doc = " Quote style to prefer for inline strings (either \"single\" or"]
+    #[doc = " \"double\")."]
+    #[doc = ""]
+    #[doc = " When using the formatter, ensure that [`format.quote-style`](#format_quote-style) is set to"]
+    #[doc = " the same preferred quote style."]
     #[option(
         default = r#""double""#,
         value_type = r#""single" | "double""#,
@@ -2035,11 +2033,11 @@ pub struct Flake8QuotesOptions {
     )]
     inline_quotes: Option<Quote>,
 
-    /// Quote style to prefer for multiline strings (either "single" or
-    /// "double").
-    ///
-    /// When using the formatter, only "double" is compatible, as the formatter
-    /// enforces double quotes for multiline strings.
+    #[doc = " Quote style to prefer for multiline strings (either \"single\" or"]
+    #[doc = " \"double\")."]
+    #[doc = ""]
+    #[doc = " When using the formatter, only \"double\" is compatible, as the formatter"]
+    #[doc = " enforces double quotes for multiline strings."]
     #[option(
         default = r#""double""#,
         value_type = r#""single" | "double""#,
@@ -2049,10 +2047,10 @@ pub struct Flake8QuotesOptions {
     )]
     multiline_quotes: Option<Quote>,
 
-    /// Quote style to prefer for docstrings (either "single" or "double").
-    ///
-    /// When using the formatter, only "double" is compatible, as the formatter
-    /// enforces double quotes for docstrings strings.
+    #[doc = " Quote style to prefer for docstrings (either \"single\" or \"double\")."]
+    #[doc = ""]
+    #[doc = " When using the formatter, only \"double\" is compatible, as the formatter"]
+    #[doc = " enforces double quotes for docstrings strings."]
     #[option(
         default = r#""double""#,
         value_type = r#""single" | "double""#,
@@ -2062,9 +2060,9 @@ pub struct Flake8QuotesOptions {
     )]
     docstring_quotes: Option<Quote>,
 
-    /// Whether to avoid using single quotes if a string contains single quotes,
-    /// or vice-versa with double quotes, as per [PEP 8](https://peps.python.org/pep-0008/#string-quotes).
-    /// This minimizes the need to escape quotation marks within strings.
+    #[doc = " Whether to avoid using single quotes if a string contains single quotes,"]
+    #[doc = " or vice-versa with double quotes, as per [PEP 8](https://peps.python.org/pep-0008/#string-quotes)."]
+    #[doc = " This minimizes the need to escape quotation marks within strings."]
     #[option(
         default = r#"true"#,
         value_type = "bool",
@@ -2087,14 +2085,14 @@ impl Flake8QuotesOptions {
     }
 }
 
-/// Options for the `flake8_self` plugin.
+#[doc = " Options for the `flake8_self` plugin."]
 #[derive(
     Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize, OptionsMetadata, CombineOptions,
 )]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct Flake8SelfOptions {
-    /// A list of names to ignore when considering `flake8-self` violations.
+    #[doc = " A list of names to ignore when considering `flake8-self` violations."]
     #[option(
         default = r#"["_make", "_asdict", "_replace", "_fields", "_field_defaults", "_name_", "_value_"]"#,
         value_type = "list[str]",
@@ -2104,8 +2102,8 @@ pub struct Flake8SelfOptions {
     )]
     ignore_names: Option<Vec<Name>>,
 
-    /// Additional names to ignore when considering `flake8-self` violations,
-    /// in addition to those included in [`ignore-names`](#lint_flake8-self_ignore-names).
+    #[doc = " Additional names to ignore when considering `flake8-self` violations,"]
+    #[doc = " in addition to those included in [`ignore-names`](#lint_flake8-self_ignore-names)."]
     #[option(
         default = r#"[]"#,
         value_type = "list[str]",
@@ -2128,15 +2126,15 @@ impl Flake8SelfOptions {
     }
 }
 
-/// Options for the `flake8-tidy-imports` plugin
+#[doc = " Options for the `flake8-tidy-imports` plugin"]
 #[derive(
     Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize, OptionsMetadata, CombineOptions,
 )]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct Flake8TidyImportsOptions {
-    /// Whether to ban all relative imports (`"all"`), or only those imports
-    /// that extend into the parent module or beyond (`"parents"`).
+    #[doc = " Whether to ban all relative imports (`\"all\"`), or only those imports"]
+    #[doc = " that extend into the parent module or beyond (`\"parents\"`)."]
     #[option(
         default = r#""parents""#,
         value_type = r#""parents" | "all""#,
@@ -2147,12 +2145,12 @@ pub struct Flake8TidyImportsOptions {
     )]
     ban_relative_imports: Option<Strictness>,
 
-    /// Specific modules or module members that may not be imported or accessed.
-    /// These can be extended by the
-    /// [`extend-banned-api`](#lint_flake8-tidy-imports_extend-banned-api) option.
-    ///
-    /// Note that this rule is only meant to flag accidental uses,
-    /// and can be circumvented via `eval` or `importlib`.
+    #[doc = " Specific modules or module members that may not be imported or accessed."]
+    #[doc = " These can be extended by the"]
+    #[doc = " [`extend-banned-api`](#lint_flake8-tidy-imports_extend-banned-api) option."]
+    #[doc = ""]
+    #[doc = " Note that this rule is only meant to flag accidental uses,"]
+    #[doc = " and can be circumvented via `eval` or `importlib`."]
     #[option(
         default = r#"{}"#,
         value_type = r#"dict[str, { "msg": str }]"#,
@@ -2164,10 +2162,10 @@ pub struct Flake8TidyImportsOptions {
     )]
     banned_api: Option<FxHashMap<String, ApiBan>>,
 
-    /// Additional modules or module members that may not be imported or accessed.
-    /// These entries will be added to the
-    /// [`banned-api`](#lint_flake8-tidy-imports_banned-api) mapping and will override
-    /// any existing entries if the two settings overlap.
+    #[doc = " Additional modules or module members that may not be imported or accessed."]
+    #[doc = " These entries will be added to the"]
+    #[doc = " [`banned-api`](#lint_flake8-tidy-imports_banned-api) mapping and will override"]
+    #[doc = " any existing entries if the two settings overlap."]
     #[option(
         default = r#"{}"#,
         value_type = r#"dict[str, { "msg": str }]"#,
@@ -2178,10 +2176,10 @@ pub struct Flake8TidyImportsOptions {
     )]
     extend_banned_api: Option<FxHashMap<String, ApiBan>>,
 
-    /// List of specific modules that may not be imported at module level, and should instead be
-    /// imported lazily (e.g., within a function definition, or an `if TYPE_CHECKING:`
-    /// block, or some other nested context). This also affects the rule `import-outside-top-level`
-    /// if `banned-module-level-imports` is enabled.
+    #[doc = " List of specific modules that may not be imported at module level, and should instead be"]
+    #[doc = " imported lazily (e.g., within a function definition, or an `if TYPE_CHECKING:`"]
+    #[doc = " block, or some other nested context). This also affects the rule `import-outside-top-level`"]
+    #[doc = " if `banned-module-level-imports` is enabled."]
     #[option(
         default = r#"[]"#,
         value_type = r#"list[str]"#,
@@ -2193,11 +2191,11 @@ pub struct Flake8TidyImportsOptions {
     )]
     banned_module_level_imports: Option<Vec<String>>,
 
-    /// Specific modules that must be imported lazily in contexts where `lazy import` is legal, or
-    /// `"all"` to require every lazily-convertible import to use the `lazy` keyword. Ruff ignores
-    /// contexts where `lazy import` is invalid, such as functions, classes, `try`/`except`
-    /// blocks, `__future__` imports, and `from ... import *` statements. This rule is only
-    /// enforced when targeting Python 3.15 or newer.
+    #[doc = " Specific modules that must be imported lazily in contexts where `lazy import` is legal, or"]
+    #[doc = " `\"all\"` to require every lazily-convertible import to use the `lazy` keyword. Ruff ignores"]
+    #[doc = " contexts where `lazy import` is invalid, such as functions, classes, `try`/`except`"]
+    #[doc = " blocks, `__future__` imports, and `from ... import *` statements. This rule is only"]
+    #[doc = " enforced when targeting Python 3.15 or newer."]
     #[option(
         default = r#"[]"#,
         value_type = r#""all" | list[str] | { include = "all" | list[str], exclude = list[str] }"#,
@@ -2211,9 +2209,9 @@ pub struct Flake8TidyImportsOptions {
     )]
     require_lazy: Option<ImportSelector>,
 
-    /// Specific modules that may not be imported lazily, or `"all"` to forbid lazy imports except
-    /// for any modules excluded from the selector. This rule is only enforced when targeting
-    /// Python 3.15 or newer.
+    #[doc = " Specific modules that may not be imported lazily, or `\"all\"` to forbid lazy imports except"]
+    #[doc = " for any modules excluded from the selector. This rule is only enforced when targeting"]
+    #[doc = " Python 3.15 or newer."]
     #[option(
         default = r#"[]"#,
         value_type = r#""all" | list[str] | { include = "all" | list[str], exclude = list[str] }"#,
@@ -2325,17 +2323,17 @@ impl Default for AnnotationSemanticsSelection {
     }
 }
 
-/// Options for the `flake8-type-checking` plugin
+#[doc = " Options for the `flake8-type-checking` plugin"]
 #[derive(
     Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize, OptionsMetadata, CombineOptions,
 )]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct Flake8TypeCheckingOptions {
-    /// Enforce `TC001`, `TC002`, and `TC003` rules even when valid runtime imports
-    /// are present for the same module.
-    ///
-    /// See flake8-type-checking's [strict](https://github.com/snok/flake8-type-checking#strict) option.
+    #[doc = " Enforce `TC001`, `TC002`, and `TC003` rules even when valid runtime imports"]
+    #[doc = " are present for the same module."]
+    #[doc = ""]
+    #[doc = " See flake8-type-checking's [strict](https://github.com/snok/flake8-type-checking#strict) option."]
     #[option(
         default = "false",
         value_type = "bool",
@@ -2345,8 +2343,8 @@ pub struct Flake8TypeCheckingOptions {
     )]
     strict: Option<bool>,
 
-    /// Exempt certain modules from needing to be moved into type-checking
-    /// blocks.
+    #[doc = " Exempt certain modules from needing to be moved into type-checking"]
+    #[doc = " blocks."]
     #[option(
         default = "[\"typing\"]",
         value_type = "list[str]",
@@ -2356,42 +2354,42 @@ pub struct Flake8TypeCheckingOptions {
     )]
     exempt_modules: Option<Vec<String>>,
 
-    /// Exempt classes that list any of the enumerated classes as a base class
-    /// from needing to be moved into type-checking blocks.
-    ///
-    /// This can either be configured as a list, if all entries share the same
-    /// runtime semantics of being runtime required. Or a table where each entry
-    /// is assigned to its desired runtime semantics.
-    ///
-    /// A common example for `"runtime"` required semantics is Pydantic's `pydantic.BaseModel`
-    /// but can also support user-defined classes that inherit from those base classes.
-    /// For example, if you define a common `BaseModel` subclass that's used throughout
-    /// your project (e.g., `class Base(BaseModel) ...` in `base.py`), you can add it to
-    /// this list/table (`runtime-evaluated-base-classes = ["base.Base"]`) to exempt
-    /// models from being moved into type-checking blocks.
-    ///
-    /// ```toml
-    /// [tool.ruff.lint.flake8-type-checking]
-    /// runtime-evaluated-base-classes = ["pydantic.BaseModel"]
-    /// ```
-    ///
-    /// Or
-    ///
-    /// ```toml
-    /// [tool.ruff.lint.flake8-type-checking.runtime-evaluated-base-classes]
-    /// "pydantic.BaseModel" = "required"
-    /// ```
-    ///
-    /// For some use-cases like SQLAlchemy's `sqlalchemy.orm.DeclarativeBase` it makes more
-    /// sense to mark the class as runtime `"ambiguous"`, since references to other models do
-    /// not need to resolve at runtime. With these semantics ruff will assume the annotations
-    /// already contain all of the correct forward references, and will not attempt to move
-    /// related imports and/or quote annotations.
-    ///
-    /// ```toml
-    /// [tool.ruff.lint.flake8-type-checking.runtime-evaluated-base-classes]
-    /// "sqlalchemy.orm.DeclarativeBase" = "ambiguous"
-    /// ```
+    #[doc = " Exempt classes that list any of the enumerated classes as a base class"]
+    #[doc = " from needing to be moved into type-checking blocks."]
+    #[doc = ""]
+    #[doc = " This can either be configured as a list, if all entries share the same"]
+    #[doc = " runtime semantics of being runtime required. Or a table where each entry"]
+    #[doc = " is assigned to its desired runtime semantics."]
+    #[doc = ""]
+    #[doc = " A common example for `\"runtime\"` required semantics is Pydantic's `pydantic.BaseModel`"]
+    #[doc = " but can also support user-defined classes that inherit from those base classes."]
+    #[doc = " For example, if you define a common `BaseModel` subclass that's used throughout"]
+    #[doc = " your project (e.g., `class Base(BaseModel) ...` in `base.py`), you can add it to"]
+    #[doc = " this list/table (`runtime-evaluated-base-classes = [\"base.Base\"]`) to exempt"]
+    #[doc = " models from being moved into type-checking blocks."]
+    #[doc = ""]
+    #[doc = " ```toml"]
+    #[doc = " [tool.ruff.lint.flake8-type-checking]"]
+    #[doc = " runtime-evaluated-base-classes = [\"pydantic.BaseModel\"]"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Or"]
+    #[doc = ""]
+    #[doc = " ```toml"]
+    #[doc = " [tool.ruff.lint.flake8-type-checking.runtime-evaluated-base-classes]"]
+    #[doc = " \"pydantic.BaseModel\" = \"required\""]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " For some use-cases like SQLAlchemy's `sqlalchemy.orm.DeclarativeBase` it makes more"]
+    #[doc = " sense to mark the class as runtime `\"ambiguous\"`, since references to other models do"]
+    #[doc = " not need to resolve at runtime. With these semantics ruff will assume the annotations"]
+    #[doc = " already contain all of the correct forward references, and will not attempt to move"]
+    #[doc = " related imports and/or quote annotations."]
+    #[doc = ""]
+    #[doc = " ```toml"]
+    #[doc = " [tool.ruff.lint.flake8-type-checking.runtime-evaluated-base-classes]"]
+    #[doc = " \"sqlalchemy.orm.DeclarativeBase\" = \"ambiguous\""]
+    #[doc = " ```"]
     #[option(
         default = "{}",
         value_type = "list[str] | dict[str, \"required\" | \"ambiguous\"]",
@@ -2403,29 +2401,29 @@ pub struct Flake8TypeCheckingOptions {
     )]
     runtime_evaluated_base_classes: Option<AnnotationSemanticsSelection>,
 
-    /// Exempt classes and functions decorated with any of the enumerated
-    /// decorators from being moved into type-checking blocks.
-    ///
-    /// Common examples include Pydantic's `@pydantic.validate_call` decorator
-    /// (for functions) and attrs' `@attrs.define` decorator (for classes).
-    ///
-    /// This also supports framework decorators like FastAPI's `fastapi.FastAPI.get`
-    /// which will work across assignments in the same module.
-    ///
-    /// For example:
-    /// ```python
-    /// from fastapi import FastAPI
-    ///
-    /// app = FastAPI("app")
-    ///
-    /// @app.get("/home")
-    /// def home() -> str: ...
-    /// ```
-    ///
-    /// Here `app.get` will correctly be identified as `fastapi.FastAPI.get`.
-    ///
-    /// Just like with `runtime-evaluated-base-classes` it's possible to mark
-    /// decorators as runtime `"ambiguous"`.
+    #[doc = " Exempt classes and functions decorated with any of the enumerated"]
+    #[doc = " decorators from being moved into type-checking blocks."]
+    #[doc = ""]
+    #[doc = " Common examples include Pydantic's `@pydantic.validate_call` decorator"]
+    #[doc = " (for functions) and attrs' `@attrs.define` decorator (for classes)."]
+    #[doc = ""]
+    #[doc = " This also supports framework decorators like FastAPI's `fastapi.FastAPI.get`"]
+    #[doc = " which will work across assignments in the same module."]
+    #[doc = ""]
+    #[doc = " For example:"]
+    #[doc = " ```python"]
+    #[doc = " from fastapi import FastAPI"]
+    #[doc = ""]
+    #[doc = " app = FastAPI(\"app\")"]
+    #[doc = ""]
+    #[doc = " @app.get(\"/home\")"]
+    #[doc = " def home() -> str: ..."]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Here `app.get` will correctly be identified as `fastapi.FastAPI.get`."]
+    #[doc = ""]
+    #[doc = " Just like with `runtime-evaluated-base-classes` it's possible to mark"]
+    #[doc = " decorators as runtime `\"ambiguous\"`."]
     #[option(
         default = "{}",
         value_type = "list[str] | dict[str, \"required\" | \"ambiguous\"]",
@@ -2437,47 +2435,47 @@ pub struct Flake8TypeCheckingOptions {
     )]
     runtime_evaluated_decorators: Option<AnnotationSemanticsSelection>,
 
-    /// Whether to add quotes around type annotations, if doing so would allow
-    /// the corresponding import to be moved into a type-checking block.
-    ///
-    /// For example, in the following, Python requires that `Sequence` be
-    /// available at runtime, despite the fact that it's only used in a type
-    /// annotation:
-    ///
-    /// ```python
-    /// from collections.abc import Sequence
-    ///
-    ///
-    /// def func(value: Sequence[int]) -> None:
-    ///     ...
-    /// ```
-    ///
-    /// In other words, moving `from collections.abc import Sequence` into an
-    /// `if TYPE_CHECKING:` block above would cause a runtime error, as the
-    /// type would no longer be available at runtime.
-    ///
-    /// By default, Ruff will respect such runtime semantics and avoid moving
-    /// the import to prevent such runtime errors.
-    ///
-    /// Setting `quote-annotations` to `true` will instruct Ruff to add quotes
-    /// around the annotation (e.g., `"Sequence[int]"`), which in turn enables
-    /// Ruff to move the import into an `if TYPE_CHECKING:` block, like so:
-    ///
-    /// ```python
-    /// from typing import TYPE_CHECKING
-    ///
-    /// if TYPE_CHECKING:
-    ///     from collections.abc import Sequence
-    ///
-    ///
-    /// def func(value: "Sequence[int]") -> None:
-    ///     ...
-    /// ```
-    ///
-    /// Note that this setting has no effect when `from __future__ import annotations`
-    /// is present, as `__future__` annotations are always treated equivalently
-    /// to quoted annotations. Similarly, this setting has no effect on Python
-    /// versions after 3.14 because these annotations are also deferred.
+    #[doc = " Whether to add quotes around type annotations, if doing so would allow"]
+    #[doc = " the corresponding import to be moved into a type-checking block."]
+    #[doc = ""]
+    #[doc = " For example, in the following, Python requires that `Sequence` be"]
+    #[doc = " available at runtime, despite the fact that it's only used in a type"]
+    #[doc = " annotation:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " from collections.abc import Sequence"]
+    #[doc = ""]
+    #[doc = ""]
+    #[doc = " def func(value: Sequence[int]) -> None:"]
+    #[doc = "     ..."]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " In other words, moving `from collections.abc import Sequence` into an"]
+    #[doc = " `if TYPE_CHECKING:` block above would cause a runtime error, as the"]
+    #[doc = " type would no longer be available at runtime."]
+    #[doc = ""]
+    #[doc = " By default, Ruff will respect such runtime semantics and avoid moving"]
+    #[doc = " the import to prevent such runtime errors."]
+    #[doc = ""]
+    #[doc = " Setting `quote-annotations` to `true` will instruct Ruff to add quotes"]
+    #[doc = " around the annotation (e.g., `\"Sequence[int]\"`), which in turn enables"]
+    #[doc = " Ruff to move the import into an `if TYPE_CHECKING:` block, like so:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " from typing import TYPE_CHECKING"]
+    #[doc = ""]
+    #[doc = " if TYPE_CHECKING:"]
+    #[doc = "     from collections.abc import Sequence"]
+    #[doc = ""]
+    #[doc = ""]
+    #[doc = " def func(value: \"Sequence[int]\") -> None:"]
+    #[doc = "     ..."]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Note that this setting has no effect when `from __future__ import annotations`"]
+    #[doc = " is present, as `__future__` annotations are always treated equivalently"]
+    #[doc = " to quoted annotations. Similarly, this setting has no effect on Python"]
+    #[doc = " versions after 3.14 because these annotations are also deferred."]
     #[option(
         default = "false",
         value_type = "bool",
@@ -2522,14 +2520,14 @@ impl Flake8TypeCheckingOptions {
     }
 }
 
-/// Options for the `flake8-unused-arguments` plugin
+#[doc = " Options for the `flake8-unused-arguments` plugin"]
 #[derive(
     Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize, OptionsMetadata, CombineOptions,
 )]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct Flake8UnusedArgumentsOptions {
-    /// Whether to allow unused variadic arguments, like `*args` and `**kwargs`.
+    #[doc = " Whether to allow unused variadic arguments, like `*args` and `**kwargs`."]
     #[option(
         default = "false",
         value_type = "bool",
@@ -2546,32 +2544,32 @@ impl Flake8UnusedArgumentsOptions {
     }
 }
 
-/// Options for the `isort` plugin.
+#[doc = " Options for the `isort` plugin."]
 #[derive(
     Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize, OptionsMetadata, CombineOptions,
 )]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct IsortOptions {
-    /// Force `import from` statements with multiple members and at least one
-    /// alias (e.g., `import A as B`) to wrap such that every line contains
-    /// exactly one member. For example, this formatting would be retained,
-    /// rather than condensing to a single line:
-    ///
-    /// ```python
-    /// from .utils import (
-    ///     test_directory as test_directory,
-    ///     test_id as test_id
-    /// )
-    /// ```
-    ///
-    /// Note that this setting is only effective when combined with
-    /// `combine-as-imports = true`. When [`combine-as-imports`](#lint_isort_combine-as-imports) isn't
-    /// enabled, every aliased `import from` will be given its own line, in
-    /// which case, wrapping is not necessary.
-    ///
-    /// When using the formatter, ensure that [`format.skip-magic-trailing-comma`](#format_skip-magic-trailing-comma) is set to `false` (default)
-    /// when enabling `force-wrap-aliases` to avoid that the formatter collapses members if they all fit on a single line.
+    #[doc = " Force `import from` statements with multiple members and at least one"]
+    #[doc = " alias (e.g., `import A as B`) to wrap such that every line contains"]
+    #[doc = " exactly one member. For example, this formatting would be retained,"]
+    #[doc = " rather than condensing to a single line:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " from .utils import ("]
+    #[doc = "     test_directory as test_directory,"]
+    #[doc = "     test_id as test_id"]
+    #[doc = " )"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Note that this setting is only effective when combined with"]
+    #[doc = " `combine-as-imports = true`. When [`combine-as-imports`](#lint_isort_combine-as-imports) isn't"]
+    #[doc = " enabled, every aliased `import from` will be given its own line, in"]
+    #[doc = " which case, wrapping is not necessary."]
+    #[doc = ""]
+    #[doc = " When using the formatter, ensure that [`format.skip-magic-trailing-comma`](#format_skip-magic-trailing-comma) is set to `false` (default)"]
+    #[doc = " when enabling `force-wrap-aliases` to avoid that the formatter collapses members if they all fit on a single line."]
     #[option(
         default = r#"false"#,
         value_type = "bool",
@@ -2582,7 +2580,7 @@ pub struct IsortOptions {
     )]
     force_wrap_aliases: Option<bool>,
 
-    /// Forces all from imports to appear on their own line.
+    #[doc = " Forces all from imports to appear on their own line."]
     #[option(
         default = r#"false"#,
         value_type = "bool",
@@ -2590,7 +2588,7 @@ pub struct IsortOptions {
     )]
     force_single_line: Option<bool>,
 
-    /// One or more modules to exclude from the single line rule.
+    #[doc = " One or more modules to exclude from the single line rule."]
     #[option(
         default = r#"[]"#,
         value_type = "list[str]",
@@ -2600,8 +2598,8 @@ pub struct IsortOptions {
     )]
     single_line_exclusions: Option<Vec<String>>,
 
-    /// Combines as imports on the same line. See isort's [`combine-as-imports`](https://pycqa.github.io/isort/docs/configuration/options.html#combine-as-imports)
-    /// option.
+    #[doc = " Combines as imports on the same line. See isort's [`combine-as-imports`](https://pycqa.github.io/isort/docs/configuration/options.html#combine-as-imports)"]
+    #[doc = " option."]
     #[option(
         default = r#"false"#,
         value_type = "bool",
@@ -2611,13 +2609,13 @@ pub struct IsortOptions {
     )]
     combine_as_imports: Option<bool>,
 
-    /// If a comma is placed after the last member in a multi-line import, then
-    /// the imports will never be folded into one line.
-    ///
-    /// See isort's [`split-on-trailing-comma`](https://pycqa.github.io/isort/docs/configuration/options.html#split-on-trailing-comma) option.
-    ///
-    /// When using the formatter, ensure that [`format.skip-magic-trailing-comma`](#format_skip-magic-trailing-comma) is set to `false` (default) when enabling `split-on-trailing-comma`
-    /// to avoid that the formatter removes the trailing commas.
+    #[doc = " If a comma is placed after the last member in a multi-line import, then"]
+    #[doc = " the imports will never be folded into one line."]
+    #[doc = ""]
+    #[doc = " See isort's [`split-on-trailing-comma`](https://pycqa.github.io/isort/docs/configuration/options.html#split-on-trailing-comma) option."]
+    #[doc = ""]
+    #[doc = " When using the formatter, ensure that [`format.skip-magic-trailing-comma`](#format_skip-magic-trailing-comma) is set to `false` (default) when enabling `split-on-trailing-comma`"]
+    #[doc = " to avoid that the formatter removes the trailing commas."]
     #[option(
         default = r#"true"#,
         value_type = "bool",
@@ -2627,11 +2625,11 @@ pub struct IsortOptions {
     )]
     split_on_trailing_comma: Option<bool>,
 
-    /// Order imports by type, which is determined by case, in addition to
-    /// alphabetically.
-    ///
-    /// Note that this option takes precedence over the
-    /// [`case-sensitive`](#lint_isort_case-sensitive) setting when enabled.
+    #[doc = " Order imports by type, which is determined by case, in addition to"]
+    #[doc = " alphabetically."]
+    #[doc = ""]
+    #[doc = " Note that this option takes precedence over the"]
+    #[doc = " [`case-sensitive`](#lint_isort_case-sensitive) setting when enabled."]
     #[option(
         default = r#"true"#,
         value_type = "bool",
@@ -2641,9 +2639,9 @@ pub struct IsortOptions {
     )]
     order_by_type: Option<bool>,
 
-    /// Don't sort straight-style imports (like `import sys`) before from-style
-    /// imports (like `from itertools import groupby`). Instead, sort the
-    /// imports by module, independent of import style.
+    #[doc = " Don't sort straight-style imports (like `import sys`) before from-style"]
+    #[doc = " imports (like `from itertools import groupby`). Instead, sort the"]
+    #[doc = " imports by module, independent of import style."]
     #[option(
         default = r#"false"#,
         value_type = "bool",
@@ -2653,10 +2651,10 @@ pub struct IsortOptions {
     )]
     force_sort_within_sections: Option<bool>,
 
-    /// Sort imports taking into account case sensitivity.
-    ///
-    /// Note that the [`order-by-type`](#lint_isort_order-by-type) setting will
-    /// take precedence over this one when enabled.
+    #[doc = " Sort imports taking into account case sensitivity."]
+    #[doc = ""]
+    #[doc = " Note that the [`order-by-type`](#lint_isort_order-by-type) setting will"]
+    #[doc = " take precedence over this one when enabled."]
     #[option(
         default = r#"false"#,
         value_type = "bool",
@@ -2666,7 +2664,7 @@ pub struct IsortOptions {
     )]
     case_sensitive: Option<bool>,
 
-    /// Force specific imports to the top of their appropriate section.
+    #[doc = " Force specific imports to the top of their appropriate section."]
     #[option(
         default = r#"[]"#,
         value_type = "list[str]",
@@ -2676,11 +2674,11 @@ pub struct IsortOptions {
     )]
     force_to_top: Option<Vec<String>>,
 
-    /// A list of modules to consider first-party, regardless of whether they
-    /// can be identified as such via introspection of the local filesystem.
-    ///
-    /// Supports glob patterns. For more information on the glob syntax, refer
-    /// to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax).
+    #[doc = " A list of modules to consider first-party, regardless of whether they"]
+    #[doc = " can be identified as such via introspection of the local filesystem."]
+    #[doc = ""]
+    #[doc = " Supports glob patterns. For more information on the glob syntax, refer"]
+    #[doc = " to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax)."]
     #[option(
         default = r#"[]"#,
         value_type = "list[str]",
@@ -2690,11 +2688,11 @@ pub struct IsortOptions {
     )]
     known_first_party: Option<Vec<String>>,
 
-    /// A list of modules to consider third-party, regardless of whether they
-    /// can be identified as such via introspection of the local filesystem.
-    ///
-    /// Supports glob patterns. For more information on the glob syntax, refer
-    /// to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax).
+    #[doc = " A list of modules to consider third-party, regardless of whether they"]
+    #[doc = " can be identified as such via introspection of the local filesystem."]
+    #[doc = ""]
+    #[doc = " Supports glob patterns. For more information on the glob syntax, refer"]
+    #[doc = " to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax)."]
     #[option(
         default = r#"[]"#,
         value_type = "list[str]",
@@ -2704,11 +2702,11 @@ pub struct IsortOptions {
     )]
     known_third_party: Option<Vec<String>>,
 
-    /// A list of modules to consider being a local folder.
-    /// Generally, this is reserved for relative imports (`from . import module`).
-    ///
-    /// Supports glob patterns. For more information on the glob syntax, refer
-    /// to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax).
+    #[doc = " A list of modules to consider being a local folder."]
+    #[doc = " Generally, this is reserved for relative imports (`from . import module`)."]
+    #[doc = ""]
+    #[doc = " Supports glob patterns. For more information on the glob syntax, refer"]
+    #[doc = " to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax)."]
     #[option(
         default = r#"[]"#,
         value_type = "list[str]",
@@ -2718,11 +2716,11 @@ pub struct IsortOptions {
     )]
     known_local_folder: Option<Vec<String>>,
 
-    /// A list of modules to consider standard-library, in addition to those
-    /// known to Ruff in advance.
-    ///
-    /// Supports glob patterns. For more information on the glob syntax, refer
-    /// to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax).
+    #[doc = " A list of modules to consider standard-library, in addition to those"]
+    #[doc = " known to Ruff in advance."]
+    #[doc = ""]
+    #[doc = " Supports glob patterns. For more information on the glob syntax, refer"]
+    #[doc = " to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax)."]
     #[option(
         default = r#"[]"#,
         value_type = "list[str]",
@@ -2732,14 +2730,14 @@ pub struct IsortOptions {
     )]
     extra_standard_library: Option<Vec<String>>,
 
-    /// Whether to place "closer" imports (fewer `.` characters, most local)
-    /// before "further" imports (more `.` characters, least local), or vice
-    /// versa.
-    ///
-    /// The default ("furthest-to-closest") is equivalent to isort's
-    /// [`reverse-relative`](https://pycqa.github.io/isort/docs/configuration/options.html#reverse-relative) default (`reverse-relative = false`); setting
-    /// this to "closest-to-furthest" is equivalent to isort's
-    /// `reverse-relative = true`.
+    #[doc = " Whether to place \"closer\" imports (fewer `.` characters, most local)"]
+    #[doc = " before \"further\" imports (more `.` characters, least local), or vice"]
+    #[doc = " versa."]
+    #[doc = ""]
+    #[doc = " The default (\"furthest-to-closest\") is equivalent to isort's"]
+    #[doc = " [`reverse-relative`](https://pycqa.github.io/isort/docs/configuration/options.html#reverse-relative) default (`reverse-relative = false`); setting"]
+    #[doc = " this to \"closest-to-furthest\" is equivalent to isort's"]
+    #[doc = " `reverse-relative = true`."]
     #[option(
         default = r#""furthest-to-closest""#,
         value_type = r#""furthest-to-closest" | "closest-to-furthest""#,
@@ -2749,7 +2747,7 @@ pub struct IsortOptions {
     )]
     relative_imports_order: Option<RelativeImportsOrder>,
 
-    /// Add the specified import line to all files.
+    #[doc = " Add the specified import line to all files."]
     #[option(
         default = r#"[]"#,
         value_type = "list[str]",
@@ -2759,8 +2757,8 @@ pub struct IsortOptions {
     )]
     required_imports: Option<Vec<NameImports>>,
 
-    /// An override list of tokens to always recognize as a Class for
-    /// [`order-by-type`](#lint_isort_order-by-type) regardless of casing.
+    #[doc = " An override list of tokens to always recognize as a Class for"]
+    #[doc = " [`order-by-type`](#lint_isort_order-by-type) regardless of casing."]
     #[option(
         default = r#"[]"#,
         value_type = "list[str]",
@@ -2770,8 +2768,8 @@ pub struct IsortOptions {
     )]
     classes: Option<Vec<String>>,
 
-    /// An override list of tokens to always recognize as a CONSTANT
-    /// for [`order-by-type`](#lint_isort_order-by-type) regardless of casing.
+    #[doc = " An override list of tokens to always recognize as a CONSTANT"]
+    #[doc = " for [`order-by-type`](#lint_isort_order-by-type) regardless of casing."]
     #[option(
         default = r#"[]"#,
         value_type = "list[str]",
@@ -2781,8 +2779,8 @@ pub struct IsortOptions {
     )]
     constants: Option<Vec<String>>,
 
-    /// An override list of tokens to always recognize as a var
-    /// for [`order-by-type`](#lint_isort_order-by-type) regardless of casing.
+    #[doc = " An override list of tokens to always recognize as a var"]
+    #[doc = " for [`order-by-type`](#lint_isort_order-by-type) regardless of casing."]
     #[option(
         default = r#"[]"#,
         value_type = "list[str]",
@@ -2792,8 +2790,8 @@ pub struct IsortOptions {
     )]
     variables: Option<Vec<String>>,
 
-    /// A list of sections that should _not_ be delineated from the previous
-    /// section via empty lines.
+    #[doc = " A list of sections that should _not_ be delineated from the previous"]
+    #[doc = " section via empty lines."]
     #[option(
         default = r#"[]"#,
         value_type = r#"list["future" | "standard-library" | "third-party" | "first-party" | "local-folder" | str]"#,
@@ -2803,13 +2801,13 @@ pub struct IsortOptions {
     )]
     no_lines_before: Option<Vec<ImportSection>>,
 
-    /// A mapping from import section names to their heading comments.
-    ///
-    /// When set, a comment with the specified text will be added above imports
-    /// in the corresponding section. If a heading comment already exists, it
-    /// will be replaced.
-    ///
-    /// Compatible with isort's `import_heading_{section_name}` settings.
+    #[doc = " A mapping from import section names to their heading comments."]
+    #[doc = ""]
+    #[doc = " When set, a comment with the specified text will be added above imports"]
+    #[doc = " in the corresponding section. If a heading comment already exists, it"]
+    #[doc = " will be replaced."]
+    #[doc = ""]
+    #[doc = " Compatible with isort's `import_heading_{section_name}` settings."]
     #[option(
         default = r#"{}"#,
         value_type = r#"dict["future" | "standard-library" | "third-party" | "first-party" | "local-folder" | str, str]"#,
@@ -2824,14 +2822,14 @@ pub struct IsortOptions {
     )]
     import_heading: Option<FxHashMap<ImportSection, String>>,
 
-    /// The number of blank lines to place after imports.
-    /// Use `-1` for automatic determination.
-    ///
-    /// Ruff uses at most one blank line after imports in typing stub files (files with `.pyi` extension) in accordance to
-    /// the typing style recommendations ([source](https://typing.python.org/en/latest/guides/writing_stubs.html#blank-lines)).
-    ///
-    /// When using the formatter, only the values `-1`, `1`, and `2` are compatible because
-    /// it enforces at least one empty and at most two empty lines after imports.
+    #[doc = " The number of blank lines to place after imports."]
+    #[doc = " Use `-1` for automatic determination."]
+    #[doc = ""]
+    #[doc = " Ruff uses at most one blank line after imports in typing stub files (files with `.pyi` extension) in accordance to"]
+    #[doc = " the typing style recommendations ([source](https://typing.python.org/en/latest/guides/writing_stubs.html#blank-lines))."]
+    #[doc = ""]
+    #[doc = " When using the formatter, only the values `-1`, `1`, and `2` are compatible because"]
+    #[doc = " it enforces at least one empty and at most two empty lines after imports."]
     #[option(
         default = r#"-1"#,
         value_type = "int",
@@ -2842,10 +2840,10 @@ pub struct IsortOptions {
     )]
     lines_after_imports: Option<isize>,
 
-    /// The number of lines to place between "direct" and `import from` imports.
-    ///
-    /// When using the formatter, only the values `0` and `1` are compatible because
-    /// it preserves up to one empty line after imports in nested blocks.
+    #[doc = " The number of lines to place between \"direct\" and `import from` imports."]
+    #[doc = ""]
+    #[doc = " When using the formatter, only the values `0` and `1` are compatible because"]
+    #[doc = " it preserves up to one empty line after imports in nested blocks."]
     #[option(
         default = r#"0"#,
         value_type = "int",
@@ -2856,8 +2854,8 @@ pub struct IsortOptions {
     )]
     lines_between_types: Option<usize>,
 
-    /// A list of modules to separate into auxiliary block(s) of imports,
-    /// in the order specified.
+    #[doc = " A list of modules to separate into auxiliary block(s) of imports,"]
+    #[doc = " in the order specified."]
     #[option(
         default = r#"[]"#,
         value_type = "list[str]",
@@ -2867,7 +2865,7 @@ pub struct IsortOptions {
     )]
     forced_separate: Option<Vec<String>>,
 
-    /// Override in which order the sections should be output. Can be used to move custom sections.
+    #[doc = " Override in which order the sections should be output. Can be used to move custom sections."]
     #[option(
         default = r#"["future", "standard-library", "third-party", "first-party", "local-folder"]"#,
         value_type = r#"list["future" | "standard-library" | "third-party" | "first-party" | "local-folder" | str]"#,
@@ -2877,7 +2875,7 @@ pub struct IsortOptions {
     )]
     section_order: Option<Vec<ImportSection>>,
 
-    /// Define a default section for any imports that don't fit into the specified [`section-order`](#lint_isort_section-order).
+    #[doc = " Define a default section for any imports that don't fit into the specified [`section-order`](#lint_isort_section-order)."]
     #[option(
         default = r#""third-party""#,
         value_type = "str",
@@ -2887,24 +2885,24 @@ pub struct IsortOptions {
     )]
     default_section: Option<ImportSection>,
 
-    /// Put all imports into the same section bucket.
-    ///
-    /// For example, rather than separating standard library and third-party imports, as in:
-    /// ```python
-    /// import os
-    /// import sys
-    ///
-    /// import numpy
-    /// import pandas
-    /// ```
-    ///
-    /// Setting `no-sections = true` will instead group all imports into a single section:
-    /// ```python
-    /// import numpy
-    /// import os
-    /// import pandas
-    /// import sys
-    /// ```
+    #[doc = " Put all imports into the same section bucket."]
+    #[doc = ""]
+    #[doc = " For example, rather than separating standard library and third-party imports, as in:"]
+    #[doc = " ```python"]
+    #[doc = " import os"]
+    #[doc = " import sys"]
+    #[doc = ""]
+    #[doc = " import numpy"]
+    #[doc = " import pandas"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Setting `no-sections = true` will instead group all imports into a single section:"]
+    #[doc = " ```python"]
+    #[doc = " import numpy"]
+    #[doc = " import os"]
+    #[doc = " import pandas"]
+    #[doc = " import sys"]
+    #[doc = " ```"]
     #[option(
         default = r#"false"#,
         value_type = "bool",
@@ -2914,13 +2912,13 @@ pub struct IsortOptions {
     )]
     no_sections: Option<bool>,
 
-    /// Whether to automatically mark imports from within the same package as first-party.
-    /// For example, when `detect-same-package = true`, then when analyzing files within the
-    /// `foo` package, any imports from within the `foo` package will be considered first-party.
-    ///
-    /// This heuristic is often unnecessary when `src` is configured to detect all first-party
-    /// sources; however, if `src` is _not_ configured, this heuristic can be useful to detect
-    /// first-party imports from _within_ (but not _across_) first-party packages.
+    #[doc = " Whether to automatically mark imports from within the same package as first-party."]
+    #[doc = " For example, when `detect-same-package = true`, then when analyzing files within the"]
+    #[doc = " `foo` package, any imports from within the `foo` package will be considered first-party."]
+    #[doc = ""]
+    #[doc = " This heuristic is often unnecessary when `src` is configured to detect all first-party"]
+    #[doc = " sources; however, if `src` is _not_ configured, this heuristic can be useful to detect"]
+    #[doc = " first-party imports from _within_ (but not _across_) first-party packages."]
     #[option(
         default = r#"true"#,
         value_type = "bool",
@@ -2930,23 +2928,23 @@ pub struct IsortOptions {
     )]
     detect_same_package: Option<bool>,
 
-    /// Whether to place `import from` imports before straight imports when sorting.
-    ///
-    /// For example, by default, imports will be sorted such that straight imports appear
-    /// before `import from` imports, as in:
-    /// ```python
-    /// import os
-    /// import sys
-    /// from typing import List
-    /// ```
-    ///
-    /// Setting `from-first = true` will instead sort such that `import from` imports appear
-    /// before straight imports, as in:
-    /// ```python
-    /// from typing import List
-    /// import os
-    /// import sys
-    /// ```
+    #[doc = " Whether to place `import from` imports before straight imports when sorting."]
+    #[doc = ""]
+    #[doc = " For example, by default, imports will be sorted such that straight imports appear"]
+    #[doc = " before `import from` imports, as in:"]
+    #[doc = " ```python"]
+    #[doc = " import os"]
+    #[doc = " import sys"]
+    #[doc = " from typing import List"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Setting `from-first = true` will instead sort such that `import from` imports appear"]
+    #[doc = " before straight imports, as in:"]
+    #[doc = " ```python"]
+    #[doc = " from typing import List"]
+    #[doc = " import os"]
+    #[doc = " import sys"]
+    #[doc = " ```"]
     #[option(
         default = r#"false"#,
         value_type = "bool",
@@ -2956,20 +2954,20 @@ pub struct IsortOptions {
     )]
     from_first: Option<bool>,
 
-    /// Sort imports by their string length, such that shorter imports appear
-    /// before longer imports. For example, by default, imports will be sorted
-    /// alphabetically, as in:
-    /// ```python
-    /// import collections
-    /// import os
-    /// ```
-    ///
-    /// Setting `length-sort = true` will instead sort such that shorter imports
-    /// appear before longer imports, as in:
-    /// ```python
-    /// import os
-    /// import collections
-    /// ```
+    #[doc = " Sort imports by their string length, such that shorter imports appear"]
+    #[doc = " before longer imports. For example, by default, imports will be sorted"]
+    #[doc = " alphabetically, as in:"]
+    #[doc = " ```python"]
+    #[doc = " import collections"]
+    #[doc = " import os"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Setting `length-sort = true` will instead sort such that shorter imports"]
+    #[doc = " appear before longer imports, as in:"]
+    #[doc = " ```python"]
+    #[doc = " import os"]
+    #[doc = " import collections"]
+    #[doc = " ```"]
     #[option(
         default = r#"false"#,
         value_type = "bool",
@@ -2979,8 +2977,8 @@ pub struct IsortOptions {
     )]
     length_sort: Option<bool>,
 
-    /// Sort straight imports by their string length. Similar to [`length-sort`](#lint_isort_length-sort),
-    /// but applies only to straight imports and doesn't affect `from` imports.
+    #[doc = " Sort straight imports by their string length. Similar to [`length-sort`](#lint_isort_length-sort),"]
+    #[doc = " but applies only to straight imports and doesn't affect `from` imports."]
     #[option(
         default = r#"false"#,
         value_type = "bool",
@@ -2990,38 +2988,38 @@ pub struct IsortOptions {
     )]
     length_sort_straight: Option<bool>,
 
-    /// A list of mappings from section names to modules.
-    ///
-    /// By default, imports are categorized according to their type (e.g., `future`, `third-party`,
-    /// and so on). This setting allows you to group modules into custom sections, to augment or
-    /// override the built-in sections.
-    ///
-    /// For example, to group all testing utilities, you could create a `testing` section:
-    /// ```toml
-    /// testing = ["pytest", "hypothesis"]
-    /// ```
-    ///
-    /// The values in the list are treated as glob patterns. For example, to match all packages in
-    /// the LangChain ecosystem (`langchain-core`, `langchain-openai`, etc.):
-    /// ```toml
-    /// langchain = ["langchain-*"]
-    /// ```
-    ///
-    /// Custom sections should typically be inserted into the [`section-order`](#lint_isort_section-order) list to ensure that
-    /// they're displayed as a standalone group and in the intended order, as in:
-    /// ```toml
-    /// section-order = [
-    ///   "future",
-    ///   "standard-library",
-    ///   "third-party",
-    ///   "first-party",
-    ///   "local-folder",
-    ///   "testing"
-    /// ]
-    /// ```
-    ///
-    /// If a custom section is omitted from [`section-order`](#lint_isort_section-order), imports in that section will be
-    /// assigned to the [`default-section`](#lint_isort_default-section) (which defaults to `third-party`).
+    #[doc = " A list of mappings from section names to modules."]
+    #[doc = ""]
+    #[doc = " By default, imports are categorized according to their type (e.g., `future`, `third-party`,"]
+    #[doc = " and so on). This setting allows you to group modules into custom sections, to augment or"]
+    #[doc = " override the built-in sections."]
+    #[doc = ""]
+    #[doc = " For example, to group all testing utilities, you could create a `testing` section:"]
+    #[doc = " ```toml"]
+    #[doc = " testing = [\"pytest\", \"hypothesis\"]"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " The values in the list are treated as glob patterns. For example, to match all packages in"]
+    #[doc = " the LangChain ecosystem (`langchain-core`, `langchain-openai`, etc.):"]
+    #[doc = " ```toml"]
+    #[doc = " langchain = [\"langchain-*\"]"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Custom sections should typically be inserted into the [`section-order`](#lint_isort_section-order) list to ensure that"]
+    #[doc = " they're displayed as a standalone group and in the intended order, as in:"]
+    #[doc = " ```toml"]
+    #[doc = " section-order = ["]
+    #[doc = "   \"future\","]
+    #[doc = "   \"standard-library\","]
+    #[doc = "   \"third-party\","]
+    #[doc = "   \"first-party\","]
+    #[doc = "   \"local-folder\","]
+    #[doc = "   \"testing\""]
+    #[doc = " ]"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " If a custom section is omitted from [`section-order`](#lint_isort_section-order), imports in that section will be"]
+    #[doc = " assigned to the [`default-section`](#lint_isort_default-section) (which defaults to `third-party`)."]
     #[option(
         default = "{}",
         value_type = "dict[str, list[str]]",
@@ -3231,14 +3229,14 @@ impl IsortOptions {
     }
 }
 
-/// Options for the `mccabe` plugin.
+#[doc = " Options for the `mccabe` plugin."]
 #[derive(
     Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize, OptionsMetadata, CombineOptions,
 )]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct McCabeOptions {
-    /// The maximum McCabe complexity to allow before triggering `C901` errors.
+    #[doc = " The maximum McCabe complexity to allow before triggering `C901` errors."]
     #[option(
         default = "10",
         value_type = "int",
@@ -3260,18 +3258,18 @@ impl McCabeOptions {
     }
 }
 
-/// Options for the `pep8-naming` plugin.
+#[doc = " Options for the `pep8-naming` plugin."]
 #[derive(
     Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize, OptionsMetadata, CombineOptions,
 )]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct Pep8NamingOptions {
-    /// A list of names (or patterns) to ignore when considering `pep8-naming` violations.
-    ///
-    /// Supports glob patterns. For example, to ignore all names starting with `test_`
-    /// or ending with `_test`, you could use `ignore-names = ["test_*", "*_test"]`.
-    /// For more information on the glob syntax, refer to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax).
+    #[doc = " A list of names (or patterns) to ignore when considering `pep8-naming` violations."]
+    #[doc = ""]
+    #[doc = " Supports glob patterns. For example, to ignore all names starting with `test_`"]
+    #[doc = " or ending with `_test`, you could use `ignore-names = [\"test_*\", \"*_test\"]`."]
+    #[doc = " For more information on the glob syntax, refer to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax)."]
     #[option(
         default = r#"["setUp", "tearDown", "setUpClass", "tearDownClass", "setUpModule", "tearDownModule", "asyncSetUp", "asyncTearDown", "setUpTestData", "failureException", "longMessage", "maxDiff"]"#,
         value_type = "list[str]",
@@ -3281,12 +3279,12 @@ pub struct Pep8NamingOptions {
     )]
     ignore_names: Option<Vec<String>>,
 
-    /// Additional names (or patterns) to ignore when considering `pep8-naming` violations,
-    /// in addition to those included in [`ignore-names`](#lint_pep8-naming_ignore-names).
-    ///
-    /// Supports glob patterns. For example, to ignore all names starting with `test_`
-    /// or ending with `_test`, you could use `ignore-names = ["test_*", "*_test"]`.
-    /// For more information on the glob syntax, refer to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax).
+    #[doc = " Additional names (or patterns) to ignore when considering `pep8-naming` violations,"]
+    #[doc = " in addition to those included in [`ignore-names`](#lint_pep8-naming_ignore-names)."]
+    #[doc = ""]
+    #[doc = " Supports glob patterns. For example, to ignore all names starting with `test_`"]
+    #[doc = " or ending with `_test`, you could use `ignore-names = [\"test_*\", \"*_test\"]`."]
+    #[doc = " For more information on the glob syntax, refer to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax)."]
     #[option(
         default = r#"[]"#,
         value_type = "list[str]",
@@ -3294,16 +3292,16 @@ pub struct Pep8NamingOptions {
     )]
     extend_ignore_names: Option<Vec<String>>,
 
-    /// A list of decorators that, when applied to a method, indicate that the
-    /// method should be treated as a class method (in addition to the builtin
-    /// `@classmethod`).
-    ///
-    /// For example, Ruff will expect that any method decorated by a decorator
-    /// in this list takes a `cls` argument as its first argument.
-    ///
-    /// Expects to receive a list of fully-qualified names (e.g., `pydantic.validator`,
-    /// rather than `validator`) or alternatively a plain name which is then matched against
-    /// the last segment in case the decorator itself consists of a dotted name.
+    #[doc = " A list of decorators that, when applied to a method, indicate that the"]
+    #[doc = " method should be treated as a class method (in addition to the builtin"]
+    #[doc = " `@classmethod`)."]
+    #[doc = ""]
+    #[doc = " For example, Ruff will expect that any method decorated by a decorator"]
+    #[doc = " in this list takes a `cls` argument as its first argument."]
+    #[doc = ""]
+    #[doc = " Expects to receive a list of fully-qualified names (e.g., `pydantic.validator`,"]
+    #[doc = " rather than `validator`) or alternatively a plain name which is then matched against"]
+    #[doc = " the last segment in case the decorator itself consists of a dotted name."]
     #[option(
         default = r#"[]"#,
         value_type = "list[str]",
@@ -3320,16 +3318,16 @@ pub struct Pep8NamingOptions {
     )]
     classmethod_decorators: Option<Vec<String>>,
 
-    /// A list of decorators that, when applied to a method, indicate that the
-    /// method should be treated as a static method (in addition to the builtin
-    /// `@staticmethod`).
-    ///
-    /// For example, Ruff will expect that any method decorated by a decorator
-    /// in this list has no `self` or `cls` argument.
-    ///
-    /// Expects to receive a list of fully-qualified names (e.g., `belay.Device.teardown`,
-    /// rather than `teardown`) or alternatively a plain name which is then matched against
-    /// the last segment in case the decorator itself consists of a dotted name.
+    #[doc = " A list of decorators that, when applied to a method, indicate that the"]
+    #[doc = " method should be treated as a static method (in addition to the builtin"]
+    #[doc = " `@staticmethod`)."]
+    #[doc = ""]
+    #[doc = " For example, Ruff will expect that any method decorated by a decorator"]
+    #[doc = " in this list has no `self` or `cls` argument."]
+    #[doc = ""]
+    #[doc = " Expects to receive a list of fully-qualified names (e.g., `belay.Device.teardown`,"]
+    #[doc = " rather than `teardown`) or alternatively a plain name which is then matched against"]
+    #[doc = " the last segment in case the decorator itself consists of a dotted name."]
     #[option(
         default = r#"[]"#,
         value_type = "list[str]",
@@ -3353,32 +3351,32 @@ impl Pep8NamingOptions {
     }
 }
 
-/// Options for the `pycodestyle` plugin.
+#[doc = " Options for the `pycodestyle` plugin."]
 #[derive(
     Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize, OptionsMetadata, CombineOptions,
 )]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct PycodestyleOptions {
-    /// The maximum line length to allow for [`line-too-long`](https://docs.astral.sh/ruff/rules/line-too-long/) violations. By default,
-    /// this is set to the value of the [`line-length`](#line-length) option.
-    ///
-    /// Use this option when you want to detect extra-long lines that the formatter can't automatically split by setting
-    /// `pycodestyle.line-length` to a value larger than [`line-length`](#line-length).
-    ///
-    /// ```toml
-    /// # The formatter wraps lines at a length of 88.
-    /// line-length = 88
-    ///
-    /// [pycodestyle]
-    /// # E501 reports lines that exceed the length of 100.
-    /// max-line-length = 100
-    /// ```
-    ///
-    /// The length is determined by the number of characters per line, except for lines containing East Asian characters or emojis.
-    /// For these lines, the [unicode width](https://unicode.org/reports/tr11/) of each character is added up to determine the length.
-    ///
-    /// See the [`line-too-long`](https://docs.astral.sh/ruff/rules/line-too-long/) rule for more information.
+    #[doc = " The maximum line length to allow for [`line-too-long`](https://docs.astral.sh/ruff/rules/line-too-long/) violations. By default,"]
+    #[doc = " this is set to the value of the [`line-length`](#line-length) option."]
+    #[doc = ""]
+    #[doc = " Use this option when you want to detect extra-long lines that the formatter can't automatically split by setting"]
+    #[doc = " `pycodestyle.line-length` to a value larger than [`line-length`](#line-length)."]
+    #[doc = ""]
+    #[doc = " ```toml"]
+    #[doc = " # The formatter wraps lines at a length of 88."]
+    #[doc = " line-length = 88"]
+    #[doc = ""]
+    #[doc = " [pycodestyle]"]
+    #[doc = " # E501 reports lines that exceed the length of 100."]
+    #[doc = " max-line-length = 100"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " The length is determined by the number of characters per line, except for lines containing East Asian characters or emojis."]
+    #[doc = " For these lines, the [unicode width](https://unicode.org/reports/tr11/) of each character is added up to determine the length."]
+    #[doc = ""]
+    #[doc = " See the [`line-too-long`](https://docs.astral.sh/ruff/rules/line-too-long/) rule for more information."]
     #[option(
         default = "null",
         value_type = "int",
@@ -3388,14 +3386,14 @@ pub struct PycodestyleOptions {
     )]
     pub max_line_length: Option<LineLength>,
 
-    /// The maximum line length to allow for [`doc-line-too-long`](https://docs.astral.sh/ruff/rules/doc-line-too-long/) violations within
-    /// documentation (`W505`), including standalone comments. By default,
-    /// this is set to `null` which disables reporting violations.
-    ///
-    /// The length is determined by the number of characters per line, except for lines containing Asian characters or emojis.
-    /// For these lines, the [unicode width](https://unicode.org/reports/tr11/) of each character is added up to determine the length.
-    ///
-    /// See the [`doc-line-too-long`](https://docs.astral.sh/ruff/rules/doc-line-too-long/) rule for more information.
+    #[doc = " The maximum line length to allow for [`doc-line-too-long`](https://docs.astral.sh/ruff/rules/doc-line-too-long/) violations within"]
+    #[doc = " documentation (`W505`), including standalone comments. By default,"]
+    #[doc = " this is set to `null` which disables reporting violations."]
+    #[doc = ""]
+    #[doc = " The length is determined by the number of characters per line, except for lines containing Asian characters or emojis."]
+    #[doc = " For these lines, the [unicode width](https://unicode.org/reports/tr11/) of each character is added up to determine the length."]
+    #[doc = ""]
+    #[doc = " See the [`doc-line-too-long`](https://docs.astral.sh/ruff/rules/doc-line-too-long/) rule for more information."]
     #[option(
         default = "null",
         value_type = "int",
@@ -3405,9 +3403,9 @@ pub struct PycodestyleOptions {
     )]
     pub max_doc_length: Option<LineLength>,
 
-    /// Whether line-length violations (`E501`) should be triggered for
-    /// comments starting with [`task-tags`](#lint_task-tags) (by default: "TODO", "FIXME",
-    /// and "XXX").
+    #[doc = " Whether line-length violations (`E501`) should be triggered for"]
+    #[doc = " comments starting with [`task-tags`](#lint_task-tags) (by default: \"TODO\", \"FIXME\","]
+    #[doc = " and \"XXX\")."]
     #[option(
         default = "false",
         value_type = "bool",
@@ -3431,97 +3429,97 @@ impl PycodestyleOptions {
     }
 }
 
-/// Options for the `pydocstyle` plugin.
+#[doc = " Options for the `pydocstyle` plugin."]
 #[derive(
     Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize, OptionsMetadata, CombineOptions,
 )]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct PydocstyleOptions {
-    /// Whether to use Google-style, NumPy-style conventions, or the [PEP 257](https://peps.python.org/pep-0257/)
-    /// defaults when analyzing docstring sections.
-    ///
-    /// Enabling a convention will disable all rules that are not included in
-    /// the specified convention. As such, the intended workflow is to enable a
-    /// convention and then selectively enable or disable any additional rules
-    /// on top of it.
-    ///
-    /// For example, to use Google-style conventions but avoid requiring
-    /// documentation for every function parameter:
-    ///
-    /// ```toml
-    /// [tool.ruff.lint]
-    /// # Enable all `pydocstyle` rules, limiting to those that adhere to the
-    /// # Google convention via `convention = "google"`, below.
-    /// select = ["D"]
-    ///
-    /// # On top of the Google convention, disable `D417`, which requires
-    /// # documentation for every function parameter.
-    /// ignore = ["D417"]
-    ///
-    /// [tool.ruff.lint.pydocstyle]
-    /// convention = "google"
-    /// ```
-    ///
-    /// The PEP 257 convention includes all `D` errors apart from:
-    /// [`D203`](rules/incorrect-blank-line-before-class.md),
-    /// [`D212`](rules/multi-line-summary-first-line.md),
-    /// [`D213`](rules/multi-line-summary-second-line.md),
-    /// [`D214`](rules/overindented-section.md),
-    /// [`D215`](rules/overindented-section-underline.md),
-    /// [`D404`](rules/docstring-starts-with-this.md),
-    /// [`D405`](rules/non-capitalized-section-name.md),
-    /// [`D406`](rules/missing-new-line-after-section-name.md),
-    /// [`D407`](rules/missing-dashed-underline-after-section.md),
-    /// [`D408`](rules/missing-section-underline-after-name.md),
-    /// [`D409`](rules/mismatched-section-underline-length.md),
-    /// [`D410`](rules/no-blank-line-after-section.md),
-    /// [`D411`](rules/no-blank-line-before-section.md),
-    /// [`D413`](rules/missing-blank-line-after-last-section.md),
-    /// [`D415`](rules/missing-terminal-punctuation.md),
-    /// [`D416`](rules/missing-section-name-colon.md),
-    /// [`D417`](rules/undocumented-param.md), and
-    /// [`D420`](rules/incorrect-section-order.md).
-    ///
-    /// The NumPy convention includes all `D` errors apart from:
-    /// [`D107`](rules/undocumented-public-init.md),
-    /// [`D203`](rules/incorrect-blank-line-before-class.md),
-    /// [`D212`](rules/multi-line-summary-first-line.md),
-    /// [`D213`](rules/multi-line-summary-second-line.md),
-    /// [`D402`](rules/signature-in-docstring.md),
-    /// [`D413`](rules/missing-blank-line-after-last-section.md),
-    /// [`D415`](rules/missing-terminal-punctuation.md),
-    /// [`D416`](rules/missing-section-name-colon.md), and
-    /// [`D417`](rules/undocumented-param.md).
-    ///
-    /// The Google convention includes all `D` errors apart from:
-    /// [`D203`](rules/incorrect-blank-line-before-class.md),
-    /// [`D204`](rules/incorrect-blank-line-after-class.md),
-    /// [`D213`](rules/multi-line-summary-second-line.md),
-    /// [`D215`](rules/overindented-section-underline.md),
-    /// [`D400`](rules/missing-trailing-period.md),
-    /// [`D401`](rules/non-imperative-mood.md),
-    /// [`D404`](rules/docstring-starts-with-this.md),
-    /// [`D406`](rules/missing-new-line-after-section-name.md),
-    /// [`D407`](rules/missing-dashed-underline-after-section.md),
-    /// [`D408`](rules/missing-section-underline-after-name.md),
-    /// [`D409`](rules/mismatched-section-underline-length.md), and
-    /// [`D413`](rules/missing-blank-line-after-last-section.md).
-    ///
-    /// For more information see the [FAQ](faq.md#does-ruff-support-numpy-or-google-style-docstrings) entry.
-    ///
-    /// To enable an additional rule that's excluded from the convention,
-    /// select the desired rule via its fully qualified rule code (e.g.,
-    /// `D400` instead of `D4` or `D40`):
-    ///
-    /// ```toml
-    /// [tool.ruff.lint]
-    /// # Enable D400 on top of the Google convention.
-    /// extend-select = ["D400"]
-    ///
-    /// [tool.ruff.lint.pydocstyle]
-    /// convention = "google"
-    /// ```
+    #[doc = " Whether to use Google-style, NumPy-style conventions, or the [PEP 257](https://peps.python.org/pep-0257/)"]
+    #[doc = " defaults when analyzing docstring sections."]
+    #[doc = ""]
+    #[doc = " Enabling a convention will disable all rules that are not included in"]
+    #[doc = " the specified convention. As such, the intended workflow is to enable a"]
+    #[doc = " convention and then selectively enable or disable any additional rules"]
+    #[doc = " on top of it."]
+    #[doc = ""]
+    #[doc = " For example, to use Google-style conventions but avoid requiring"]
+    #[doc = " documentation for every function parameter:"]
+    #[doc = ""]
+    #[doc = " ```toml"]
+    #[doc = " [tool.ruff.lint]"]
+    #[doc = " # Enable all `pydocstyle` rules, limiting to those that adhere to the"]
+    #[doc = " # Google convention via `convention = \"google\"`, below."]
+    #[doc = " select = [\"D\"]"]
+    #[doc = ""]
+    #[doc = " # On top of the Google convention, disable `D417`, which requires"]
+    #[doc = " # documentation for every function parameter."]
+    #[doc = " ignore = [\"D417\"]"]
+    #[doc = ""]
+    #[doc = " [tool.ruff.lint.pydocstyle]"]
+    #[doc = " convention = \"google\""]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " The PEP 257 convention includes all `D` errors apart from:"]
+    #[doc = " [`D203`](rules/incorrect-blank-line-before-class.md),"]
+    #[doc = " [`D212`](rules/multi-line-summary-first-line.md),"]
+    #[doc = " [`D213`](rules/multi-line-summary-second-line.md),"]
+    #[doc = " [`D214`](rules/overindented-section.md),"]
+    #[doc = " [`D215`](rules/overindented-section-underline.md),"]
+    #[doc = " [`D404`](rules/docstring-starts-with-this.md),"]
+    #[doc = " [`D405`](rules/non-capitalized-section-name.md),"]
+    #[doc = " [`D406`](rules/missing-new-line-after-section-name.md),"]
+    #[doc = " [`D407`](rules/missing-dashed-underline-after-section.md),"]
+    #[doc = " [`D408`](rules/missing-section-underline-after-name.md),"]
+    #[doc = " [`D409`](rules/mismatched-section-underline-length.md),"]
+    #[doc = " [`D410`](rules/no-blank-line-after-section.md),"]
+    #[doc = " [`D411`](rules/no-blank-line-before-section.md),"]
+    #[doc = " [`D413`](rules/missing-blank-line-after-last-section.md),"]
+    #[doc = " [`D415`](rules/missing-terminal-punctuation.md),"]
+    #[doc = " [`D416`](rules/missing-section-name-colon.md),"]
+    #[doc = " [`D417`](rules/undocumented-param.md), and"]
+    #[doc = " [`D420`](rules/incorrect-section-order.md)."]
+    #[doc = ""]
+    #[doc = " The NumPy convention includes all `D` errors apart from:"]
+    #[doc = " [`D107`](rules/undocumented-public-init.md),"]
+    #[doc = " [`D203`](rules/incorrect-blank-line-before-class.md),"]
+    #[doc = " [`D212`](rules/multi-line-summary-first-line.md),"]
+    #[doc = " [`D213`](rules/multi-line-summary-second-line.md),"]
+    #[doc = " [`D402`](rules/signature-in-docstring.md),"]
+    #[doc = " [`D413`](rules/missing-blank-line-after-last-section.md),"]
+    #[doc = " [`D415`](rules/missing-terminal-punctuation.md),"]
+    #[doc = " [`D416`](rules/missing-section-name-colon.md), and"]
+    #[doc = " [`D417`](rules/undocumented-param.md)."]
+    #[doc = ""]
+    #[doc = " The Google convention includes all `D` errors apart from:"]
+    #[doc = " [`D203`](rules/incorrect-blank-line-before-class.md),"]
+    #[doc = " [`D204`](rules/incorrect-blank-line-after-class.md),"]
+    #[doc = " [`D213`](rules/multi-line-summary-second-line.md),"]
+    #[doc = " [`D215`](rules/overindented-section-underline.md),"]
+    #[doc = " [`D400`](rules/missing-trailing-period.md),"]
+    #[doc = " [`D401`](rules/non-imperative-mood.md),"]
+    #[doc = " [`D404`](rules/docstring-starts-with-this.md),"]
+    #[doc = " [`D406`](rules/missing-new-line-after-section-name.md),"]
+    #[doc = " [`D407`](rules/missing-dashed-underline-after-section.md),"]
+    #[doc = " [`D408`](rules/missing-section-underline-after-name.md),"]
+    #[doc = " [`D409`](rules/mismatched-section-underline-length.md), and"]
+    #[doc = " [`D413`](rules/missing-blank-line-after-last-section.md)."]
+    #[doc = ""]
+    #[doc = " For more information see the [FAQ](faq.md#does-ruff-support-numpy-or-google-style-docstrings) entry."]
+    #[doc = ""]
+    #[doc = " To enable an additional rule that's excluded from the convention,"]
+    #[doc = " select the desired rule via its fully qualified rule code (e.g.,"]
+    #[doc = " `D400` instead of `D4` or `D40`):"]
+    #[doc = ""]
+    #[doc = " ```toml"]
+    #[doc = " [tool.ruff.lint]"]
+    #[doc = " # Enable D400 on top of the Google convention."]
+    #[doc = " extend-select = [\"D400\"]"]
+    #[doc = ""]
+    #[doc = " [tool.ruff.lint.pydocstyle]"]
+    #[doc = " convention = \"google\""]
+    #[doc = " ```"]
     #[option(
         default = r#"null"#,
         value_type = r#""google" | "numpy" | "pep257""#,
@@ -3532,8 +3530,8 @@ pub struct PydocstyleOptions {
     )]
     pub(crate) convention: Option<Convention>,
 
-    /// Ignore docstrings for functions or methods decorated with the
-    /// specified fully-qualified decorators.
+    #[doc = " Ignore docstrings for functions or methods decorated with the"]
+    #[doc = " specified fully-qualified decorators."]
     #[option(
         default = r#"[]"#,
         value_type = "list[str]",
@@ -3543,12 +3541,12 @@ pub struct PydocstyleOptions {
     )]
     pub(crate) ignore_decorators: Option<Vec<String>>,
 
-    /// A list of decorators that, when applied to a method, indicate that the
-    /// method should be treated as a property (in addition to the builtin
-    /// `@property` and standard-library `@functools.cached_property`).
-    ///
-    /// For example, Ruff will expect that any method decorated by a decorator
-    /// in this list can use a non-imperative summary line.
+    #[doc = " A list of decorators that, when applied to a method, indicate that the"]
+    #[doc = " method should be treated as a property (in addition to the builtin"]
+    #[doc = " `@property` and standard-library `@functools.cached_property`)."]
+    #[doc = ""]
+    #[doc = " For example, Ruff will expect that any method decorated by a decorator"]
+    #[doc = " in this list can use a non-imperative summary line."]
     #[option(
         default = r#"[]"#,
         value_type = "list[str]",
@@ -3558,7 +3556,7 @@ pub struct PydocstyleOptions {
     )]
     pub(crate) property_decorators: Option<Vec<String>>,
 
-    /// If set to `true`, ignore missing documentation for `*args` and `**kwargs` parameters.
+    #[doc = " If set to `true`, ignore missing documentation for `*args` and `**kwargs` parameters."]
     #[option(
         default = r#"false"#,
         value_type = "bool",
@@ -3586,17 +3584,17 @@ impl PydocstyleOptions {
     }
 }
 
-/// Options for the `pydoclint` plugin.
+#[doc = " Options for the `pydoclint` plugin."]
 #[derive(
     Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize, OptionsMetadata, CombineOptions,
 )]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct PydoclintOptions {
-    /// Skip docstrings which fit on a single line.
-    ///
-    /// Note: The corresponding setting in `pydoclint`
-    /// is named `skip-checking-short-docstrings`.
+    #[doc = " Skip docstrings which fit on a single line."]
+    #[doc = ""]
+    #[doc = " Note: The corresponding setting in `pydoclint`"]
+    #[doc = " is named `skip-checking-short-docstrings`."]
     #[option(
         default = r#"false"#,
         value_type = "bool",
@@ -3616,19 +3614,19 @@ impl PydoclintOptions {
     }
 }
 
-/// Options for the `pyflakes` plugin.
+#[doc = " Options for the `pyflakes` plugin."]
 #[derive(
     Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize, OptionsMetadata, CombineOptions,
 )]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct PyflakesOptions {
-    /// Additional functions or classes to consider generic, such that any
-    /// subscripts should be treated as type annotation (e.g., `ForeignKey` in
-    /// `django.db.models.ForeignKey["User"]`.
-    ///
-    /// Expects to receive a list of fully-qualified names (e.g., `django.db.models.ForeignKey`,
-    /// rather than `ForeignKey`).
+    #[doc = " Additional functions or classes to consider generic, such that any"]
+    #[doc = " subscripts should be treated as type annotation (e.g., `ForeignKey` in"]
+    #[doc = " `django.db.models.ForeignKey[\"User\"]`."]
+    #[doc = ""]
+    #[doc = " Expects to receive a list of fully-qualified names (e.g., `django.db.models.ForeignKey`,"]
+    #[doc = " rather than `ForeignKey`)."]
     #[option(
         default = r#"[]"#,
         value_type = "list[str]",
@@ -3636,14 +3634,14 @@ pub struct PyflakesOptions {
     )]
     extend_generics: Option<Vec<String>>,
 
-    /// A list of modules to ignore when considering unused imports.
-    ///
-    /// Used to prevent violations for specific modules that are known to have side effects on
-    /// import (e.g., `hvplot.pandas`).
-    ///
-    /// Modules in this list are expected to be fully-qualified names (e.g., `hvplot.pandas`). Any
-    /// submodule of a given module will also be ignored (e.g., given `hvplot`, `hvplot.pandas`
-    /// will also be ignored).
+    #[doc = " A list of modules to ignore when considering unused imports."]
+    #[doc = ""]
+    #[doc = " Used to prevent violations for specific modules that are known to have side effects on"]
+    #[doc = " import (e.g., `hvplot.pandas`)."]
+    #[doc = ""]
+    #[doc = " Modules in this list are expected to be fully-qualified names (e.g., `hvplot.pandas`). Any"]
+    #[doc = " submodule of a given module will also be ignored (e.g., given `hvplot`, `hvplot.pandas`"]
+    #[doc = " will also be ignored)."]
     #[option(
         default = r#"[]"#,
         value_type = "list[str]",
@@ -3661,14 +3659,14 @@ impl PyflakesOptions {
     }
 }
 
-/// Options for the `pylint` plugin.
+#[doc = " Options for the `pylint` plugin."]
 #[derive(
     Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize, OptionsMetadata, CombineOptions,
 )]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct PylintOptions {
-    /// Constant types to ignore when used as "magic values" (see `PLR2004`).
+    #[doc = " Constant types to ignore when used as \"magic values\" (see `PLR2004`)."]
     #[option(
         default = r#"["str", "bytes"]"#,
         value_type = r#"list["str" | "bytes" | "complex" | "float" | "int"]"#,
@@ -3678,7 +3676,7 @@ pub struct PylintOptions {
     )]
     allow_magic_value_types: Option<Vec<ConstantType>>,
 
-    /// Specific literal values to ignore when used as "magic values" (see `PLR2004`).
+    #[doc = " Specific literal values to ignore when used as \"magic values\" (see `PLR2004`)."]
     #[option(
         default = r#"[0, 1, -1, 0.0, 1.0, -1.0, "", "__main__"]"#,
         value_type = r#"list[str | int | float]"#,
@@ -3688,8 +3686,8 @@ pub struct PylintOptions {
     )]
     allow_magic_values: Option<Vec<AllowedValue>>,
 
-    /// Literal values to ignore when used as "magic values" (see `PLR2004`),
-    /// in addition to those included in [`allow-magic-values`](#lint_pylint_allow-magic-values).
+    #[doc = " Literal values to ignore when used as \"magic values\" (see `PLR2004`),"]
+    #[doc = " in addition to those included in [`allow-magic-values`](#lint_pylint_allow-magic-values)."]
     #[option(
         default = r#"[]"#,
         value_type = r#"list[str | int | float]"#,
@@ -3699,8 +3697,8 @@ pub struct PylintOptions {
     )]
     extend_allow_magic_values: Option<Vec<AllowedValue>>,
 
-    /// Dunder methods name to allow, in addition to the default set from the
-    /// Python standard library (see `PLW3201`).
+    #[doc = " Dunder methods name to allow, in addition to the default set from the"]
+    #[doc = " Python standard library (see `PLW3201`)."]
     #[option(
         default = r#"[]"#,
         value_type = r#"list[str]"#,
@@ -3710,24 +3708,24 @@ pub struct PylintOptions {
     )]
     allow_dunder_method_names: Option<FxHashSet<String>>,
 
-    /// Maximum number of branches allowed for a function or method body (see `PLR0912`).
+    #[doc = " Maximum number of branches allowed for a function or method body (see `PLR0912`)."]
     #[option(default = r"12", value_type = "int", example = r"max-branches = 15")]
     max_branches: Option<usize>,
 
-    /// Maximum number of return statements allowed for a function or method
-    /// body (see `PLR0911`)
+    #[doc = " Maximum number of return statements allowed for a function or method"]
+    #[doc = " body (see `PLR0911`)"]
     #[option(default = r"6", value_type = "int", example = r"max-returns = 10")]
     max_returns: Option<usize>,
 
-    /// Maximum number of arguments allowed for a function or method definition
-    /// (see `PLR0913`).
+    #[doc = " Maximum number of arguments allowed for a function or method definition"]
+    #[doc = " (see `PLR0913`)."]
     #[option(default = r"5", value_type = "int", example = r"max-args = 10")]
     max_args: Option<usize>,
 
-    /// Maximum number of positional arguments allowed for a function or method definition
-    /// (see `PLR0917`).
-    ///
-    /// If not specified, defaults to the value of `max-args`.
+    #[doc = " Maximum number of positional arguments allowed for a function or method definition"]
+    #[doc = " (see `PLR0917`)."]
+    #[doc = ""]
+    #[doc = " If not specified, defaults to the value of `max-args`."]
     #[option(
         default = r"5",
         value_type = "int",
@@ -3735,15 +3733,15 @@ pub struct PylintOptions {
     )]
     max_positional_args: Option<usize>,
 
-    /// Maximum number of local variables allowed for a function or method body (see `PLR0914`).
+    #[doc = " Maximum number of local variables allowed for a function or method body (see `PLR0914`)."]
     #[option(default = r"15", value_type = "int", example = r"max-locals = 20")]
     max_locals: Option<usize>,
 
-    /// Maximum number of statements allowed for a function or method body (see `PLR0915`).
+    #[doc = " Maximum number of statements allowed for a function or method body (see `PLR0915`)."]
     #[option(default = r"50", value_type = "int", example = r"max-statements = 75")]
     max_statements: Option<usize>,
 
-    /// Maximum number of statements allowed for a try clause body (see `W0717`).
+    #[doc = " Maximum number of statements allowed for a try clause body (see `W0717`)."]
     #[option(
         default = r"5",
         value_type = "int",
@@ -3751,7 +3749,7 @@ pub struct PylintOptions {
     )]
     max_statements_in_try: Option<usize>,
 
-    /// Maximum number of public methods allowed for a class (see `PLR0904`).
+    #[doc = " Maximum number of public methods allowed for a class (see `PLR0904`)."]
     #[option(
         default = r"20",
         value_type = "int",
@@ -3759,13 +3757,13 @@ pub struct PylintOptions {
     )]
     max_public_methods: Option<usize>,
 
-    /// Maximum number of Boolean expressions allowed within a single `if` statement
-    /// (see `PLR0916`).
+    #[doc = " Maximum number of Boolean expressions allowed within a single `if` statement"]
+    #[doc = " (see `PLR0916`)."]
     #[option(default = r"5", value_type = "int", example = r"max-bool-expr = 10")]
     max_bool_expr: Option<usize>,
 
-    /// Maximum number of nested blocks allowed within a function or method body
-    /// (see `PLR1702`).
+    #[doc = " Maximum number of nested blocks allowed within a function or method body"]
+    #[doc = " (see `PLR1702`)."]
     #[option(
         default = r"5",
         value_type = "int",
@@ -3810,43 +3808,43 @@ impl PylintOptions {
     }
 }
 
-/// Options for the `pyupgrade` plugin.
+#[doc = " Options for the `pyupgrade` plugin."]
 #[derive(
     Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize, OptionsMetadata, CombineOptions,
 )]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct PyUpgradeOptions {
-    /// Whether to avoid [PEP 585](https://peps.python.org/pep-0585/) (`List[int]` -> `list[int]`) and [PEP 604](https://peps.python.org/pep-0604/)
-    /// (`Union[str, int]` -> `str | int`) rewrites even if a file imports
-    /// `from __future__ import annotations`.
-    ///
-    /// This setting is only applicable when the target Python version is below
-    /// 3.9 and 3.10 respectively, and is most commonly used when working with
-    /// libraries like Pydantic and FastAPI, which rely on the ability to parse
-    /// type annotations at runtime. The use of `from __future__ import annotations`
-    /// causes Python to treat the type annotations as strings, which typically
-    /// allows for the use of language features that appear in later Python
-    /// versions but are not yet supported by the current version (e.g., `str |
-    /// int`). However, libraries that rely on runtime type annotations will
-    /// break if the annotations are incompatible with the current Python
-    /// version.
-    ///
-    /// For example, while the following is valid Python 3.8 code due to the
-    /// presence of `from __future__ import annotations`, the use of `str | int`
-    /// prior to Python 3.10 will cause Pydantic to raise a `TypeError` at
-    /// runtime:
-    ///
-    /// ```python
-    /// from __future__ import annotations
-    ///
-    /// import pydantic
-    ///
-    /// class Foo(pydantic.BaseModel):
-    ///     bar: str | int
-    /// ```
-    ///
-    ///
+    #[doc = " Whether to avoid [PEP 585](https://peps.python.org/pep-0585/) (`List[int]` -> `list[int]`) and [PEP 604](https://peps.python.org/pep-0604/)"]
+    #[doc = " (`Union[str, int]` -> `str | int`) rewrites even if a file imports"]
+    #[doc = " `from __future__ import annotations`."]
+    #[doc = ""]
+    #[doc = " This setting is only applicable when the target Python version is below"]
+    #[doc = " 3.9 and 3.10 respectively, and is most commonly used when working with"]
+    #[doc = " libraries like Pydantic and FastAPI, which rely on the ability to parse"]
+    #[doc = " type annotations at runtime. The use of `from __future__ import annotations`"]
+    #[doc = " causes Python to treat the type annotations as strings, which typically"]
+    #[doc = " allows for the use of language features that appear in later Python"]
+    #[doc = " versions but are not yet supported by the current version (e.g., `str |"]
+    #[doc = " int`). However, libraries that rely on runtime type annotations will"]
+    #[doc = " break if the annotations are incompatible with the current Python"]
+    #[doc = " version."]
+    #[doc = ""]
+    #[doc = " For example, while the following is valid Python 3.8 code due to the"]
+    #[doc = " presence of `from __future__ import annotations`, the use of `str | int`"]
+    #[doc = " prior to Python 3.10 will cause Pydantic to raise a `TypeError` at"]
+    #[doc = " runtime:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " from __future__ import annotations"]
+    #[doc = ""]
+    #[doc = " import pydantic"]
+    #[doc = ""]
+    #[doc = " class Foo(pydantic.BaseModel):"]
+    #[doc = "     bar: str | int"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = ""]
     #[option(
         default = r#"false"#,
         value_type = "bool",
@@ -3866,15 +3864,15 @@ impl PyUpgradeOptions {
     }
 }
 
-/// Options for the `ruff` plugin
+#[doc = " Options for the `ruff` plugin"]
 #[derive(
     Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize, OptionsMetadata, CombineOptions,
 )]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct RuffOptions {
-    /// Whether to prefer accessing items keyed by tuples with
-    /// parentheses around the tuple (see `RUF031`).
+    #[doc = " Whether to prefer accessing items keyed by tuples with"]
+    #[doc = " parentheses around the tuple (see `RUF031`)."]
     #[option(
         default = r#"false"#,
         value_type = "bool",
@@ -3885,11 +3883,11 @@ pub struct RuffOptions {
     )]
     parenthesize_tuple_in_subscript: Option<bool>,
 
-    /// A list of additional callable names that behave like
-    /// [`markupsafe.Markup`](https://markupsafe.palletsprojects.com/en/stable/escaping/#markupsafe.Markup).
-    ///
-    /// Expects to receive a list of fully-qualified names (e.g., `webhelpers.html.literal`, rather than
-    /// `literal`).
+    #[doc = " A list of additional callable names that behave like"]
+    #[doc = " [`markupsafe.Markup`](https://markupsafe.palletsprojects.com/en/stable/escaping/#markupsafe.Markup)."]
+    #[doc = ""]
+    #[doc = " Expects to receive a list of fully-qualified names (e.g., `webhelpers.html.literal`, rather than"]
+    #[doc = " `literal`)."]
     #[option(
         default = "[]",
         value_type = "list[str]",
@@ -3902,31 +3900,31 @@ pub struct RuffOptions {
     )]
     extend_markup_names: Option<Vec<String>>,
 
-    /// A list of callable names, whose result may be safely passed into
-    /// [`markupsafe.Markup`](https://markupsafe.palletsprojects.com/en/stable/escaping/#markupsafe.Markup).
-    ///
-    /// Expects to receive a list of fully-qualified names (e.g., `bleach.clean`, rather than `clean`).
-    ///
-    /// This setting helps you avoid false positives in code like:
-    ///
-    /// ```python
-    /// from bleach import clean
-    /// from markupsafe import Markup
-    ///
-    /// cleaned_markup = Markup(clean(some_user_input))
-    /// ```
-    ///
-    /// Where the use of [`bleach.clean`](https://bleach.readthedocs.io/en/latest/clean.html)
-    /// usually ensures that there's no XSS vulnerability.
-    ///
-    /// Although it is not recommended, you may also use this setting to whitelist other
-    /// kinds of calls, e.g. calls to i18n translation functions, where how safe that is
-    /// will depend on the implementation and how well the translations are audited.
-    ///
-    /// Another common use-case is to wrap the output of functions that generate markup
-    /// like [`xml.etree.ElementTree.tostring`](https://docs.python.org/3/library/xml.etree.elementtree.html#xml.etree.ElementTree.tostring)
-    /// or template rendering engines where sanitization of potential user input is either
-    /// already baked in or has to happen before rendering.
+    #[doc = " A list of callable names, whose result may be safely passed into"]
+    #[doc = " [`markupsafe.Markup`](https://markupsafe.palletsprojects.com/en/stable/escaping/#markupsafe.Markup)."]
+    #[doc = ""]
+    #[doc = " Expects to receive a list of fully-qualified names (e.g., `bleach.clean`, rather than `clean`)."]
+    #[doc = ""]
+    #[doc = " This setting helps you avoid false positives in code like:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " from bleach import clean"]
+    #[doc = " from markupsafe import Markup"]
+    #[doc = ""]
+    #[doc = " cleaned_markup = Markup(clean(some_user_input))"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Where the use of [`bleach.clean`](https://bleach.readthedocs.io/en/latest/clean.html)"]
+    #[doc = " usually ensures that there's no XSS vulnerability."]
+    #[doc = ""]
+    #[doc = " Although it is not recommended, you may also use this setting to whitelist other"]
+    #[doc = " kinds of calls, e.g. calls to i18n translation functions, where how safe that is"]
+    #[doc = " will depend on the implementation and how well the translations are audited."]
+    #[doc = ""]
+    #[doc = " Another common use-case is to wrap the output of functions that generate markup"]
+    #[doc = " like [`xml.etree.ElementTree.tostring`](https://docs.python.org/3/library/xml.etree.elementtree.html#xml.etree.ElementTree.tostring)"]
+    #[doc = " or template rendering engines where sanitization of potential user input is either"]
+    #[doc = " already baked in or has to happen before rendering."]
     #[option(
         default = "[]",
         value_type = "list[str]",
@@ -3938,8 +3936,8 @@ pub struct RuffOptions {
             of the configuration."
     )]
     allowed_markup_calls: Option<Vec<String>>,
-    /// Whether to require `__init__.py` files to contain no code at all, including imports and
-    /// `__all__` assignments (see `RUF067`). Module and attribute docstrings are still allowed.
+    #[doc = " Whether to require `__init__.py` files to contain no code at all, including imports and"]
+    #[doc = " `__all__` assignments (see `RUF067`). Module and attribute docstrings are still allowed."]
     #[option(
         default = r#"false"#,
         value_type = "bool",
@@ -3962,26 +3960,26 @@ impl RuffOptions {
     }
 }
 
-/// Configures the way Ruff formats your code.
+#[doc = " Configures the way Ruff formats your code."]
 #[derive(
     Clone, Debug, PartialEq, Eq, Default, Deserialize, Serialize, OptionsMetadata, CombineOptions,
 )]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct FormatOptions {
-    /// A list of file patterns to exclude from formatting in addition to the files excluded globally (see [`exclude`](#exclude), and [`extend-exclude`](#extend-exclude)).
-    ///
-    /// Exclusions are based on globs, and can be either:
-    ///
-    /// - Single-path patterns, like `.mypy_cache` (to exclude any directory
-    ///   named `.mypy_cache` in the tree), `foo.py` (to exclude any file named
-    ///   `foo.py`), or `foo_*.py` (to exclude any file matching `foo_*.py` ).
-    /// - Relative patterns, like `directory/foo.py` (to exclude that specific
-    ///   file) or `directory/*.py` (to exclude any Python files in
-    ///   `directory`). Note that these paths are relative to the project root
-    ///   (e.g., the directory containing your `pyproject.toml`).
-    ///
-    /// For more information on the glob syntax, refer to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax).
+    #[doc = " A list of file patterns to exclude from formatting in addition to the files excluded globally (see [`exclude`](#exclude), and [`extend-exclude`](#extend-exclude))."]
+    #[doc = ""]
+    #[doc = " Exclusions are based on globs, and can be either:"]
+    #[doc = ""]
+    #[doc = " - Single-path patterns, like `.mypy_cache` (to exclude any directory"]
+    #[doc = "   named `.mypy_cache` in the tree), `foo.py` (to exclude any file named"]
+    #[doc = "   `foo.py`), or `foo_*.py` (to exclude any file matching `foo_*.py` )."]
+    #[doc = " - Relative patterns, like `directory/foo.py` (to exclude that specific"]
+    #[doc = "   file) or `directory/*.py` (to exclude any Python files in"]
+    #[doc = "   `directory`). Note that these paths are relative to the project root"]
+    #[doc = "   (e.g., the directory containing your `pyproject.toml`)."]
+    #[doc = ""]
+    #[doc = " For more information on the glob syntax, refer to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax)."]
     #[option(
         default = r#"[]"#,
         value_type = "list[str]",
@@ -3991,7 +3989,7 @@ pub struct FormatOptions {
     )]
     pub exclude: Option<Vec<String>>,
 
-    /// Whether to enable the unstable preview style formatting.
+    #[doc = " Whether to enable the unstable preview style formatting."]
     #[option(
         default = "false",
         value_type = "bool",
@@ -4002,26 +4000,26 @@ pub struct FormatOptions {
     )]
     pub preview: Option<bool>,
 
-    /// Whether to use spaces or tabs for indentation.
-    ///
-    /// `indent-style = "space"` (default):
-    ///
-    /// ```python
-    /// def f():
-    ///     print("Hello") #  Spaces indent the `print` statement.
-    /// ```
-    ///
-    /// `indent-style = "tab"`:
-    ///
-    /// ```python
-    /// def f():
-    ///     print("Hello") #  A tab `\t` indents the `print` statement.
-    /// ```
-    ///
-    /// PEP 8 recommends using spaces for [indentation](https://peps.python.org/pep-0008/#indentation).
-    /// We care about accessibility; if you do not need tabs for accessibility, we do not recommend you use them.
-    ///
-    /// See [`indent-width`](#indent-width) to configure the number of spaces per indentation and the tab width.
+    #[doc = " Whether to use spaces or tabs for indentation."]
+    #[doc = ""]
+    #[doc = " `indent-style = \"space\"` (default):"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def f():"]
+    #[doc = "     print(\"Hello\") #  Spaces indent the `print` statement."]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " `indent-style = \"tab\"`:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def f():"]
+    #[doc = "     print(\"Hello\") #  A tab `\\t` indents the `print` statement."]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " PEP 8 recommends using spaces for [indentation](https://peps.python.org/pep-0008/#indentation)."]
+    #[doc = " We care about accessibility; if you do not need tabs for accessibility, we do not recommend you use them."]
+    #[doc = ""]
+    #[doc = " See [`indent-width`](#indent-width) to configure the number of spaces per indentation and the tab width."]
     #[option(
         default = r#""space""#,
         value_type = r#""space" | "tab""#,
@@ -4032,29 +4030,29 @@ pub struct FormatOptions {
     )]
     pub indent_style: Option<IndentStyle>,
 
-    /// Configures the preferred quote character for strings. The recommended options are
-    ///
-    /// * `double` (default): Use double quotes `"`
-    /// * `single`: Use single quotes `'`
-    ///
-    /// In compliance with [PEP 8](https://peps.python.org/pep-0008/) and [PEP 257](https://peps.python.org/pep-0257/),
-    /// Ruff prefers double quotes for triple quoted strings and docstrings even when using `quote-style = "single"`.
-    ///
-    /// Ruff deviates from using the configured quotes if doing so prevents the need for
-    /// escaping quote characters inside the string:
-    ///
-    /// ```python
-    /// a = "a string without any quotes"
-    /// b = "It's monday morning"
-    /// ```
-    ///
-    /// Ruff will change the quotes of the string assigned to `a` to single quotes when using `quote-style = "single"`.
-    /// However, Ruff uses double quotes for the string assigned to `b` because using single quotes would require escaping the `'`,
-    /// which leads to the less readable code: `'It\'s monday morning'`.
-    ///
-    /// In addition, Ruff supports the quote style `preserve` for projects that already use
-    /// a mixture of single and double quotes and can't migrate to the `double` or `single` style.
-    /// The quote style `preserve` leaves the quotes of all strings unchanged.
+    #[doc = " Configures the preferred quote character for strings. The recommended options are"]
+    #[doc = ""]
+    #[doc = " * `double` (default): Use double quotes `\"`"]
+    #[doc = " * `single`: Use single quotes `'`"]
+    #[doc = ""]
+    #[doc = " In compliance with [PEP 8](https://peps.python.org/pep-0008/) and [PEP 257](https://peps.python.org/pep-0257/),"]
+    #[doc = " Ruff prefers double quotes for triple quoted strings and docstrings even when using `quote-style = \"single\"`."]
+    #[doc = ""]
+    #[doc = " Ruff deviates from using the configured quotes if doing so prevents the need for"]
+    #[doc = " escaping quote characters inside the string:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " a = \"a string without any quotes\""]
+    #[doc = " b = \"It's monday morning\""]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Ruff will change the quotes of the string assigned to `a` to single quotes when using `quote-style = \"single\"`."]
+    #[doc = " However, Ruff uses double quotes for the string assigned to `b` because using single quotes would require escaping the `'`,"]
+    #[doc = " which leads to the less readable code: `'It\\'s monday morning'`."]
+    #[doc = ""]
+    #[doc = " In addition, Ruff supports the quote style `preserve` for projects that already use"]
+    #[doc = " a mixture of single and double quotes and can't migrate to the `double` or `single` style."]
+    #[doc = " The quote style `preserve` leaves the quotes of all strings unchanged."]
     #[option(
         default = r#""double""#,
         value_type = r#""double" | "single" | "preserve""#,
@@ -4065,17 +4063,17 @@ pub struct FormatOptions {
     )]
     pub quote_style: Option<QuoteStyle>,
 
-    /// Controls the quote style for nested strings inside interpolated string expressions.
-    ///
-    /// - `alternating` (default): Use alternating quotes.
-    /// - `preferred`: Use the configured [`quote-style`](#format_quote-style).
-    ///
-    /// ```python
-    /// f"{data['key']}"  # alternating (default)
-    /// f"{data["key"]}"  # preferred
-    /// ```
-    ///
-    /// Note: This setting has no effect when targeting Python versions below 3.12.
+    #[doc = " Controls the quote style for nested strings inside interpolated string expressions."]
+    #[doc = ""]
+    #[doc = " - `alternating` (default): Use alternating quotes."]
+    #[doc = " - `preferred`: Use the configured [`quote-style`](#format_quote-style)."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " f\"{data['key']}\"  # alternating (default)"]
+    #[doc = " f\"{data[\"key\"]}\"  # preferred"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Note: This setting has no effect when targeting Python versions below 3.12."]
     #[option(
         default = r#""alternating""#,
         value_type = r#""alternating" | "preferred""#,
@@ -4086,27 +4084,27 @@ pub struct FormatOptions {
     )]
     pub nested_string_quote_style: Option<ruff_python_formatter::NestedStringQuoteStyle>,
 
-    /// Ruff uses existing trailing commas as an indication that short lines should be left separate.
-    /// If this option is set to `true`, the magic trailing comma is ignored.
-    ///
-    /// For example, Ruff leaves the arguments separate even though
-    /// collapsing the arguments to a single line doesn't exceed the line length if `skip-magic-trailing-comma = false`:
-    ///
-    /// ```python
-    /// # The arguments remain on separate lines because of the trailing comma after `b`
-    /// def test(
-    ///     a,
-    ///     b,
-    /// ): pass
-    /// ```
-    ///
-    /// Setting `skip-magic-trailing-comma = true` changes the formatting to:
-    ///
-    /// ```python
-    /// # The arguments are collapsed to a single line because the trailing comma is ignored
-    /// def test(a, b):
-    ///     pass
-    /// ```
+    #[doc = " Ruff uses existing trailing commas as an indication that short lines should be left separate."]
+    #[doc = " If this option is set to `true`, the magic trailing comma is ignored."]
+    #[doc = ""]
+    #[doc = " For example, Ruff leaves the arguments separate even though"]
+    #[doc = " collapsing the arguments to a single line doesn't exceed the line length if `skip-magic-trailing-comma = false`:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " # The arguments remain on separate lines because of the trailing comma after `b`"]
+    #[doc = " def test("]
+    #[doc = "     a,"]
+    #[doc = "     b,"]
+    #[doc = " ): pass"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Setting `skip-magic-trailing-comma = true` changes the formatting to:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " # The arguments are collapsed to a single line because the trailing comma is ignored"]
+    #[doc = " def test(a, b):"]
+    #[doc = "     pass"]
+    #[doc = " ```"]
     #[option(
         default = r#"false"#,
         value_type = r#"bool"#,
@@ -4114,12 +4112,12 @@ pub struct FormatOptions {
     )]
     pub skip_magic_trailing_comma: Option<bool>,
 
-    /// The character Ruff uses at the end of a line.
-    ///
-    /// * `auto`: The newline style is detected automatically on a file per file basis. Files with mixed line endings will be converted to the first detected line ending. Defaults to `\n` for files that contain no line endings.
-    /// * `lf`: Line endings will be converted to `\n`. The default line ending on Unix.
-    /// * `cr-lf`: Line endings will be converted to `\r\n`. The default line ending on Windows.
-    /// * `native`: Line endings will be converted to `\n` on Unix and `\r\n` on Windows.
+    #[doc = " The character Ruff uses at the end of a line."]
+    #[doc = ""]
+    #[doc = " * `auto`: The newline style is detected automatically on a file per file basis. Files with mixed line endings will be converted to the first detected line ending. Defaults to `\\n` for files that contain no line endings."]
+    #[doc = " * `lf`: Line endings will be converted to `\\n`. The default line ending on Unix."]
+    #[doc = " * `cr-lf`: Line endings will be converted to `\\r\\n`. The default line ending on Windows."]
+    #[doc = " * `native`: Line endings will be converted to `\\n` on Unix and `\\r\\n` on Windows."]
     #[option(
         default = r#""auto""#,
         value_type = r#""auto" | "lf" | "cr-lf" | "native""#,
@@ -4130,80 +4128,80 @@ pub struct FormatOptions {
     )]
     pub line_ending: Option<LineEnding>,
 
-    /// Whether to format code snippets in docstrings.
-    ///
-    /// When this is enabled, Python code examples within docstrings are
-    /// automatically reformatted.
-    ///
-    /// For example, when this is enabled, the following code:
-    ///
-    /// ```python
-    /// def f(x):
-    ///     """
-    ///     Something about `f`. And an example in doctest format:
-    ///
-    ///     >>> f(  x  )
-    ///
-    ///     Markdown is also supported:
-    ///
-    ///     ```py
-    ///     f(  x  )
-    ///     ```
-    ///
-    ///     As are reStructuredText literal blocks::
-    ///
-    ///         f(  x  )
-    ///
-    ///
-    ///     And reStructuredText code blocks:
-    ///
-    ///     .. code-block:: python
-    ///
-    ///         f(  x  )
-    ///     """
-    ///     pass
-    /// ```
-    ///
-    /// ... will be reformatted (assuming the rest of the options are set to
-    /// their defaults) as:
-    ///
-    /// ```python
-    /// def f(x):
-    ///     """
-    ///     Something about `f`. And an example in doctest format:
-    ///
-    ///     >>> f(x)
-    ///
-    ///     Markdown is also supported:
-    ///
-    ///     ```py
-    ///     f(x)
-    ///     ```
-    ///
-    ///     As are reStructuredText literal blocks::
-    ///
-    ///         f(x)
-    ///
-    ///
-    ///     And reStructuredText code blocks:
-    ///
-    ///     .. code-block:: python
-    ///
-    ///         f(x)
-    ///     """
-    ///     pass
-    /// ```
-    ///
-    /// If a code snippet in a docstring contains invalid Python code or if the
-    /// formatter would otherwise write invalid Python code, then the code
-    /// example is ignored by the formatter and kept as-is.
-    ///
-    /// Currently, doctest, Markdown, reStructuredText literal blocks, and
-    /// reStructuredText code blocks are all supported and automatically
-    /// recognized. In the case of unlabeled fenced code blocks in Markdown and
-    /// reStructuredText literal blocks, the contents are assumed to be Python
-    /// and reformatted. As with any other format, if the contents aren't valid
-    /// Python, then the block is left untouched automatically.
+    #[doc = " Whether to format code snippets in docstrings."]
+    #[doc = ""]
+    #[doc = " When this is enabled, Python code examples within docstrings are"]
+    #[doc = " automatically reformatted."]
+    #[doc = ""]
+    #[doc = " For example, when this is enabled, the following code:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def f(x):"]
+    #[doc = "     \"\"\""]
+    #[doc = "     Something about `f`. And an example in doctest format:"]
+    #[doc = ""]
+    #[doc = "     >>> f(  x  )"]
+    #[doc = ""]
+    #[doc = "     Markdown is also supported:"]
+    #[doc = ""]
+    #[doc = "     ```py"]
+    #[doc = "     f(  x  )"]
+    #[doc = "     ```"]
+    #[doc = ""]
+    #[doc = "     As are reStructuredText literal blocks::"]
+    #[doc = ""]
+    #[doc = "         f(  x  )"]
+    #[doc = ""]
+    #[doc = ""]
+    #[doc = "     And reStructuredText code blocks:"]
+    #[doc = ""]
+    #[doc = "     .. code-block:: python"]
+    #[doc = ""]
+    #[doc = "         f(  x  )"]
+    #[doc = "     \"\"\""]
+    #[doc = "     pass"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " ... will be reformatted (assuming the rest of the options are set to"]
+    #[doc = " their defaults) as:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def f(x):"]
+    #[doc = "     \"\"\""]
+    #[doc = "     Something about `f`. And an example in doctest format:"]
+    #[doc = ""]
+    #[doc = "     >>> f(x)"]
+    #[doc = ""]
+    #[doc = "     Markdown is also supported:"]
+    #[doc = ""]
+    #[doc = "     ```py"]
+    #[doc = "     f(x)"]
+    #[doc = "     ```"]
+    #[doc = ""]
+    #[doc = "     As are reStructuredText literal blocks::"]
+    #[doc = ""]
+    #[doc = "         f(x)"]
+    #[doc = ""]
+    #[doc = ""]
+    #[doc = "     And reStructuredText code blocks:"]
+    #[doc = ""]
+    #[doc = "     .. code-block:: python"]
+    #[doc = ""]
+    #[doc = "         f(x)"]
+    #[doc = "     \"\"\""]
+    #[doc = "     pass"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " If a code snippet in a docstring contains invalid Python code or if the"]
+    #[doc = " formatter would otherwise write invalid Python code, then the code"]
+    #[doc = " example is ignored by the formatter and kept as-is."]
+    #[doc = ""]
+    #[doc = " Currently, doctest, Markdown, reStructuredText literal blocks, and"]
+    #[doc = " reStructuredText code blocks are all supported and automatically"]
+    #[doc = " recognized. In the case of unlabeled fenced code blocks in Markdown and"]
+    #[doc = " reStructuredText literal blocks, the contents are assumed to be Python"]
+    #[doc = " and reformatted. As with any other format, if the contents aren't valid"]
+    #[doc = " Python, then the block is left untouched automatically."]
     #[option(
         default = "false",
         value_type = "bool",
@@ -4214,62 +4212,62 @@ pub struct FormatOptions {
     )]
     pub docstring_code_format: Option<bool>,
 
-    /// Set the line length used when formatting code snippets in docstrings.
-    ///
-    /// This only has an effect when the `docstring-code-format` setting is
-    /// enabled.
-    ///
-    /// The default value for this setting is `"dynamic"`, which has the effect
-    /// of ensuring that any reformatted code examples in docstrings adhere to
-    /// the global line length configuration that is used for the surrounding
-    /// Python code. The point of this setting is that it takes the indentation
-    /// of the docstring into account when reformatting code examples.
-    ///
-    /// Alternatively, this can be set to a fixed integer, which will result
-    /// in the same line length limit being applied to all reformatted code
-    /// examples in docstrings. When set to a fixed integer, the indent of the
-    /// docstring is not taken into account. That is, this may result in lines
-    /// in the reformatted code example that exceed the globally configured
-    /// line length limit.
-    ///
-    /// For example, when this is set to `20` and [`docstring-code-format`](#docstring-code-format)
-    /// is enabled, then this code:
-    ///
-    /// ```python
-    /// def f(x):
-    ///     '''
-    ///     Something about `f`. And an example:
-    ///
-    ///     .. code-block:: python
-    ///
-    ///         foo, bar, quux = this_is_a_long_line(lion, hippo, lemur, bear)
-    ///     '''
-    ///     pass
-    /// ```
-    ///
-    /// ... will be reformatted (assuming the rest of the options are set
-    /// to their defaults) as:
-    ///
-    /// ```python
-    /// def f(x):
-    ///     """
-    ///     Something about `f`. And an example:
-    ///
-    ///     .. code-block:: python
-    ///
-    ///         (
-    ///             foo,
-    ///             bar,
-    ///             quux,
-    ///         ) = this_is_a_long_line(
-    ///             lion,
-    ///             hippo,
-    ///             lemur,
-    ///             bear,
-    ///         )
-    ///     """
-    ///     pass
-    /// ```
+    #[doc = " Set the line length used when formatting code snippets in docstrings."]
+    #[doc = ""]
+    #[doc = " This only has an effect when the `docstring-code-format` setting is"]
+    #[doc = " enabled."]
+    #[doc = ""]
+    #[doc = " The default value for this setting is `\"dynamic\"`, which has the effect"]
+    #[doc = " of ensuring that any reformatted code examples in docstrings adhere to"]
+    #[doc = " the global line length configuration that is used for the surrounding"]
+    #[doc = " Python code. The point of this setting is that it takes the indentation"]
+    #[doc = " of the docstring into account when reformatting code examples."]
+    #[doc = ""]
+    #[doc = " Alternatively, this can be set to a fixed integer, which will result"]
+    #[doc = " in the same line length limit being applied to all reformatted code"]
+    #[doc = " examples in docstrings. When set to a fixed integer, the indent of the"]
+    #[doc = " docstring is not taken into account. That is, this may result in lines"]
+    #[doc = " in the reformatted code example that exceed the globally configured"]
+    #[doc = " line length limit."]
+    #[doc = ""]
+    #[doc = " For example, when this is set to `20` and [`docstring-code-format`](#docstring-code-format)"]
+    #[doc = " is enabled, then this code:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def f(x):"]
+    #[doc = "     '''"]
+    #[doc = "     Something about `f`. And an example:"]
+    #[doc = ""]
+    #[doc = "     .. code-block:: python"]
+    #[doc = ""]
+    #[doc = "         foo, bar, quux = this_is_a_long_line(lion, hippo, lemur, bear)"]
+    #[doc = "     '''"]
+    #[doc = "     pass"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " ... will be reformatted (assuming the rest of the options are set"]
+    #[doc = " to their defaults) as:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def f(x):"]
+    #[doc = "     \"\"\""]
+    #[doc = "     Something about `f`. And an example:"]
+    #[doc = ""]
+    #[doc = "     .. code-block:: python"]
+    #[doc = ""]
+    #[doc = "         ("]
+    #[doc = "             foo,"]
+    #[doc = "             bar,"]
+    #[doc = "             quux,"]
+    #[doc = "         ) = this_is_a_long_line("]
+    #[doc = "             lion,"]
+    #[doc = "             hippo,"]
+    #[doc = "             lemur,"]
+    #[doc = "             bear,"]
+    #[doc = "         )"]
+    #[doc = "     \"\"\""]
+    #[doc = "     pass"]
+    #[doc = " ```"]
     #[option(
         default = r#""dynamic""#,
         value_type = r#"int | "dynamic""#,
@@ -4281,26 +4279,26 @@ pub struct FormatOptions {
     pub docstring_code_line_length: Option<DocstringCodeLineWidth>,
 }
 
-/// Configures Ruff's `analyze` command.
+#[doc = " Configures Ruff's `analyze` command."]
 #[derive(
     Clone, Debug, PartialEq, Eq, Default, Deserialize, Serialize, OptionsMetadata, CombineOptions,
 )]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct AnalyzeOptions {
-    /// A list of file patterns to exclude from analysis in addition to the files excluded globally (see [`exclude`](#exclude), and [`extend-exclude`](#extend-exclude)).
-    ///
-    /// Exclusions are based on globs, and can be either:
-    ///
-    /// - Single-path patterns, like `.mypy_cache` (to exclude any directory
-    ///   named `.mypy_cache` in the tree), `foo.py` (to exclude any file named
-    ///   `foo.py`), or `foo_*.py` (to exclude any file matching `foo_*.py` ).
-    /// - Relative patterns, like `directory/foo.py` (to exclude that specific
-    ///   file) or `directory/*.py` (to exclude any Python files in
-    ///   `directory`). Note that these paths are relative to the project root
-    ///   (e.g., the directory containing your `pyproject.toml`).
-    ///
-    /// For more information on the glob syntax, refer to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax).
+    #[doc = " A list of file patterns to exclude from analysis in addition to the files excluded globally (see [`exclude`](#exclude), and [`extend-exclude`](#extend-exclude))."]
+    #[doc = ""]
+    #[doc = " Exclusions are based on globs, and can be either:"]
+    #[doc = ""]
+    #[doc = " - Single-path patterns, like `.mypy_cache` (to exclude any directory"]
+    #[doc = "   named `.mypy_cache` in the tree), `foo.py` (to exclude any file named"]
+    #[doc = "   `foo.py`), or `foo_*.py` (to exclude any file matching `foo_*.py` )."]
+    #[doc = " - Relative patterns, like `directory/foo.py` (to exclude that specific"]
+    #[doc = "   file) or `directory/*.py` (to exclude any Python files in"]
+    #[doc = "   `directory`). Note that these paths are relative to the project root"]
+    #[doc = "   (e.g., the directory containing your `pyproject.toml`)."]
+    #[doc = ""]
+    #[doc = " For more information on the glob syntax, refer to the [`globset` documentation](https://docs.rs/globset/latest/globset/#syntax)."]
     #[option(
         default = r#"[]"#,
         value_type = "list[str]",
@@ -4309,8 +4307,8 @@ pub struct AnalyzeOptions {
         "#
     )]
     pub(crate) exclude: Option<Vec<String>>,
-    /// Whether to enable preview mode. When preview mode is enabled, Ruff will expose unstable
-    /// commands.
+    #[doc = " Whether to enable preview mode. When preview mode is enabled, Ruff will expose unstable"]
+    #[doc = " commands."]
     #[option(
         default = "false",
         value_type = "bool",
@@ -4320,8 +4318,8 @@ pub struct AnalyzeOptions {
         "#
     )]
     pub(crate) preview: Option<bool>,
-    /// Whether to generate a map from file to files that it depends on (dependencies) or files that
-    /// depend on it (dependents).
+    #[doc = " Whether to generate a map from file to files that it depends on (dependencies) or files that"]
+    #[doc = " depend on it (dependents)."]
     #[option(
         default = r#""dependencies""#,
         value_type = r#""dependents" | "dependencies""#,
@@ -4330,9 +4328,9 @@ pub struct AnalyzeOptions {
         "#
     )]
     pub(crate) direction: Option<Direction>,
-    /// Whether to detect imports from string literals. When enabled, Ruff will search for string
-    /// literals that "look like" import paths, and include them in the import map, if they resolve
-    /// to valid Python modules.
+    #[doc = " Whether to detect imports from string literals. When enabled, Ruff will search for string"]
+    #[doc = " literals that \"look like\" import paths, and include them in the import map, if they resolve"]
+    #[doc = " to valid Python modules."]
     #[option(
         default = "false",
         value_type = "bool",
@@ -4341,11 +4339,11 @@ pub struct AnalyzeOptions {
         "#
     )]
     pub(crate) detect_string_imports: Option<bool>,
-    /// The minimum number of dots in a string to consider it a valid import.
-    ///
-    /// This setting is only relevant when [`detect-string-imports`](#detect-string-imports) is enabled.
-    /// For example, if this is set to `2`, then only strings with at least two dots (e.g., `"path.to.module"`)
-    /// would be considered valid imports.
+    #[doc = " The minimum number of dots in a string to consider it a valid import."]
+    #[doc = ""]
+    #[doc = " This setting is only relevant when [`detect-string-imports`](#detect-string-imports) is enabled."]
+    #[doc = " For example, if this is set to `2`, then only strings with at least two dots (e.g., `\"path.to.module\"`)"]
+    #[doc = " would be considered valid imports."]
     #[option(
         default = "2",
         value_type = "usize",
@@ -4354,8 +4352,8 @@ pub struct AnalyzeOptions {
         "#
     )]
     pub(crate) string_imports_min_dots: Option<usize>,
-    /// A map from file path to the list of Python or non-Python file paths or globs that should be
-    /// considered dependencies of that file, regardless of whether relevant imports are detected.
+    #[doc = " A map from file path to the list of Python or non-Python file paths or globs that should be"]
+    #[doc = " considered dependencies of that file, regardless of whether relevant imports are detected."]
     #[option(
         default = "{}",
         scope = "include-dependencies",
@@ -4366,9 +4364,9 @@ pub struct AnalyzeOptions {
         "#
     )]
     pub(crate) include_dependencies: Option<BTreeMap<PathBuf, Vec<String>>>,
-    /// Whether to include imports that are only used for type checking (i.e., imports within `if TYPE_CHECKING:` blocks).
-    /// When enabled (default), type-checking-only imports are included in the import graph.
-    /// When disabled, they are excluded.
+    #[doc = " Whether to include imports that are only used for type checking (i.e., imports within `if TYPE_CHECKING:` blocks)."]
+    #[doc = " When enabled (default), type-checking-only imports are included in the import graph."]
+    #[doc = " When disabled, they are excluded."]
     #[option(
         default = "true",
         value_type = "bool",
@@ -4380,8 +4378,6 @@ pub struct AnalyzeOptions {
     pub(crate) type_checking_imports: Option<bool>,
 }
 
-/// Like [`LintCommonOptions`], but with any `#[serde(flatten)]` fields inlined. This leads to far,
-/// far better error messages when deserializing.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
 pub struct LintOptionsWire {

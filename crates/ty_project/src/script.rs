@@ -20,7 +20,6 @@ use crate::metadata::value::RelativePathBuf;
 use crate::uv::{DependencyMetadataError, UvMetadata, add_uv_setting_info, script_environment};
 use crate::{Db, ProjectMetadata};
 
-/// A standalone PEP 723 script and its resolved settings.
 #[salsa::tracked(debug, heap_size=ruff_memory_usage::heap_size)]
 pub(crate) struct Script<'db> {
     #[returns(copy)]
@@ -34,17 +33,10 @@ pub(crate) struct Script<'db> {
     #[returns(ref)]
     pub(crate) python_version_with_source: PythonVersionWithSource,
 
-    /// Whether the script's metadata, settings, and Python environment resolved without errors.
-    ///
-    /// For a script with invalid settings, `Program` is a best effort approximation
-    /// of the script's configuration. It's, therefore, important that ty doesn't run any destructive
-    /// operations or shows misleading diagnostics. That means, `--fix` should be a no-op and
-    /// `check_file` (and similar operations) should bail and only show the setting related diagnostics.
     #[tracked]
     #[returns(copy)]
     pub(crate) has_valid_settings: bool,
 
-    /// Diagnostics generated while parsing the script metadata and resolving its settings.
     #[tracked]
     #[returns(deref)]
     pub(crate) settings_diagnostics: Box<[Diagnostic]>,
@@ -52,14 +44,11 @@ pub(crate) struct Script<'db> {
 
 #[salsa::tracked]
 impl<'db> Script<'db> {
-    /// Returns the script for `file` without creating a second Salsa memo for ordinary files.
     pub(crate) fn for_file(db: &'db dyn Db, file: File) -> Option<Self> {
         script_tag(db, file)?;
         script(db, file)
     }
 
-    /// Cache dependency declarations separately from settings, which can remain unchanged after
-    /// uv synchronizes an edit to the script's dependencies.
     #[salsa::tracked(returns(ref), heap_size=ruff_memory_usage::heap_size)]
     pub(crate) fn dependency_metadata(
         self,
@@ -82,7 +71,6 @@ impl<'db> Script<'db> {
 
 impl get_size2::GetSize for Script<'_> {}
 
-/// Resolve the `Script` for `file` if it has a PEP 723 metadata block or `None` otherwise.
 #[salsa::tracked(returns(copy), heap_size=ruff_memory_usage::heap_size)]
 pub(crate) fn script(db: &dyn Db, file: File) -> Option<Script<'_>> {
     let tag = script_tag(db, file)?;
@@ -197,12 +185,6 @@ pub(crate) fn script(db: &dyn Db, file: File) -> Option<Script<'_>> {
     ))
 }
 
-/// Whether to prepare and use uv's environment for this PEP 723 script.
-///
-/// `TY_UV` takes precedence over script and project settings so users can set `TY_UV=off`
-/// when they don't trust the configuration. A script with its own `[tool.ty]` table uses
-/// that table for `project-manager.script`. Otherwise, it inherits the project settings,
-/// including user configuration.
 pub(crate) fn use_uv_for_script(db: &dyn Db, file: File) -> bool {
     let project = db.project().metadata(db);
     if let Some(enabled) = project.script_uv_override() {
@@ -216,10 +198,6 @@ pub(crate) fn use_uv_for_script(db: &dyn Db, file: File) -> bool {
         .unwrap_or(false)
 }
 
-/// Returns the script's inline `[tool.ty]` options unless `--config-file` takes precedence.
-///
-/// Callers can read these unmerged options before indexing the project.
-/// User configuration, LSP, CLI etc. have not been applied.
 pub(crate) fn inline_script_options(db: &dyn Db, file: File) -> Option<&Options> {
     script_tag(db, file)?;
 
@@ -230,9 +208,6 @@ pub(crate) fn inline_script_options(db: &dyn Db, file: File) -> Option<&Options>
     script.ty()
 }
 
-/// Returns the PEP 723 script tag embedded in `file`.
-///
-/// Most files have no script tag. Boxing keeps the cached result compact when it is `None`.
 #[salsa::tracked(returns(as_deref))]
 pub fn script_tag(db: &dyn SourceDb, file: File) -> Option<Box<ScriptTag>> {
     let path = file.path(db);
@@ -248,8 +223,6 @@ pub fn script_tag(db: &dyn SourceDb, file: File) -> Option<Box<ScriptTag>> {
     ScriptTag::parse(&source).map(Box::new)
 }
 
-/// Parses a script's inline metadata. Edits that move an option must invalidate its diagnostic
-/// spans even when the option's value compares equal.
 #[salsa::tracked(returns(as_deref), no_eq, heap_size=ruff_memory_usage::heap_size)]
 fn script_metadata(db: &dyn Db, file: File) -> Option<Box<Result<ScriptMetadata, Diagnostic>>> {
     let tag = script_tag(db, file)?;
@@ -347,7 +320,6 @@ fn resolve_script_program_settings(
     settings
 }
 
-/// PEP 723 metadata, whose Python requirement belongs at the top level rather than in `project`.
 #[derive(Debug, Default, Clone, PartialEq, Eq, Deserialize, get_size2::GetSize)]
 #[serde(rename_all = "kebab-case")]
 struct ScriptMetadata {
@@ -357,12 +329,10 @@ struct ScriptMetadata {
 }
 
 impl ScriptMetadata {
-    /// Returns the script's `[tool.ty]` options (if any).
     fn ty(&self) -> Option<&Options> {
         self.tool.as_ref()?.ty.as_ref()
     }
 
-    /// Applies the `requires-python` constraint to `options`.
     fn apply_requires_python(
         &self,
         file: File,

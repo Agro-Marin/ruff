@@ -8,46 +8,46 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for object type comparisons using `==` and other comparison
-/// operators.
-///
-/// ## Why is this bad?
-/// Unlike a direct type comparison, `isinstance` will also check if an object
-/// is an instance of a class or a subclass thereof.
-///
-/// If you want to check for an exact type match, use `is` or `is not`.
-///
-/// ## Known problems
-/// When using libraries that override the `==` (`__eq__`) operator (such as NumPy,
-/// Pandas, and SQLAlchemy), this rule may produce false positives, as converting
-/// from `==` to `is` or `is not` will change the behavior of the code.
-///
-/// For example, the following operations are _not_ equivalent:
-/// ```python
-/// import numpy as np
-///
-/// np.array([True, False]) == False
-/// # array([False,  True])
-///
-/// np.array([True, False]) is False
-/// # False
-/// ```
-///
-/// ## Example
-/// ```python
-/// if type(obj) == type(1):
-///     pass
-///
-/// if type(obj) == int:
-///     pass
-/// ```
-///
-/// Use instead:
-/// ```python
-/// if isinstance(obj, int):
-///     pass
-/// ```
+#[doc = r#"## What it does
+Checks for object type comparisons using `==` and other comparison
+operators.
+
+## Why is this bad?
+Unlike a direct type comparison, `isinstance` will also check if an object
+is an instance of a class or a subclass thereof.
+
+If you want to check for an exact type match, use `is` or `is not`.
+
+## Known problems
+When using libraries that override the `==` (`__eq__`) operator (such as NumPy,
+Pandas, and SQLAlchemy), this rule may produce false positives, as converting
+from `==` to `is` or `is not` will change the behavior of the code.
+
+For example, the following operations are _not_ equivalent:
+```python
+import numpy as np
+
+np.array([True, False]) == False
+# array([False,  True])
+
+np.array([True, False]) is False
+# False
+```
+
+## Example
+```python
+if type(obj) == type(1):
+    pass
+
+if type(obj) == int:
+    pass
+```
+
+Use instead:
+```python
+if isinstance(obj, int):
+    pass
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.39", category = Category::Pedantic)]
 pub(crate) struct TypeComparison;
@@ -60,7 +60,6 @@ impl Violation for TypeComparison {
     }
 }
 
-/// E721
 pub(crate) fn type_comparison(checker: &Checker, compare: &ast::ExprCompare) {
     for (left, _, right) in compare
         .iter()
@@ -76,7 +75,6 @@ pub(crate) fn type_comparison(checker: &Checker, compare: &ast::ExprCompare) {
     }
 }
 
-/// Returns `true` if the [`Expr`] is known to evaluate to a type (e.g., `int`, or `type(1)`).
 fn is_type(expr: &Expr, semantic: &SemanticModel) -> bool {
     match expr {
         Expr::Call(ast::ExprCall { func, .. }) => {
@@ -183,11 +181,6 @@ fn is_type(expr: &Expr, semantic: &SemanticModel) -> bool {
     }
 }
 
-/// Returns `true` if the [`Expr`] appears to be a reference to a NumPy dtype, since:
-/// > `dtype` are a bit of a strange beast, but definitely best thought of as instances, not
-/// > classes, and they are meant to be comparable not just to their own class, but also to the
-/// > corresponding scalar types (e.g., `x.dtype == np.float32`) and strings (e.g.,
-/// > `x.dtype == ['i1,i4']`; basically, __eq__ always tries to do `dtype(other)`).
 fn is_dtype(expr: &Expr, semantic: &SemanticModel) -> bool {
     match expr {
         Expr::Call(ast::ExprCall { func, .. }) => {

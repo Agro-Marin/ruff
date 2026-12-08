@@ -17,59 +17,59 @@ use crate::preview::{
 };
 use crate::{Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for variable definitions that redefine (or "shadow") unused
-/// variables.
-///
-/// ## Why is this bad?
-/// Redefinitions of unused names are unnecessary and often indicative of a
-/// mistake.
-///
-/// ## Example
-///
-/// ```python
-/// import foo
-/// import bar
-/// import foo  # Redefinition of unused `foo` from line 1
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// import foo
-/// import bar
-/// ```
-///
-/// ## Preview
-/// When [preview] is enabled, this rule also flags annotated variable
-/// redeclarations. For example, `bar: int = 1` followed by `bar: int = 2`
-/// will be flagged as a redefinition of an unused variable, whereas plain
-/// reassignments like `bar = 1` followed by `bar = 2` remain unflagged.
-///
-/// In preview, this rule will also flag redefinitions in `typing.TYPE_CHECKING` blocks:
-///
-/// ```python
-/// import typing
-/// from collections.abc import Sequence
-///
-/// if typing.TYPE_CHECKING:
-///     # Redefinition of unused `Sequence` from line 2
-///     from collections.abc import Sequence
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// from collections.abc import Sequence
-/// ```
-///
-/// [preview]: https://docs.astral.sh/ruff/preview/
-///
-/// ## Options
-///
-/// This rule ignores dummy variables, as determined by:
-///
-/// - `lint.dummy-variable-rgx`
+#[doc = r#"## What it does
+Checks for variable definitions that redefine (or "shadow") unused
+variables.
+
+## Why is this bad?
+Redefinitions of unused names are unnecessary and often indicative of a
+mistake.
+
+## Example
+
+```python
+import foo
+import bar
+import foo  # Redefinition of unused `foo` from line 1
+```
+
+Use instead:
+
+```python
+import foo
+import bar
+```
+
+## Preview
+When [preview] is enabled, this rule also flags annotated variable
+redeclarations. For example, `bar: int = 1` followed by `bar: int = 2`
+will be flagged as a redefinition of an unused variable, whereas plain
+reassignments like `bar = 1` followed by `bar = 2` remain unflagged.
+
+In preview, this rule will also flag redefinitions in `typing.TYPE_CHECKING` blocks:
+
+```python
+import typing
+from collections.abc import Sequence
+
+if typing.TYPE_CHECKING:
+    # Redefinition of unused `Sequence` from line 2
+    from collections.abc import Sequence
+```
+
+Use instead:
+
+```python
+from collections.abc import Sequence
+```
+
+[preview]: https://docs.astral.sh/ruff/preview/
+
+## Options
+
+This rule ignores dummy variables, as determined by:
+
+- `lint.dummy-variable-rgx`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.171", category = Category::Suspicious)]
 pub(crate) struct RedefinedWhileUnused {
@@ -92,7 +92,6 @@ impl Violation for RedefinedWhileUnused {
     }
 }
 
-/// F811
 pub(crate) fn redefined_while_unused(checker: &Checker, scope_id: ScopeId, scope: &Scope) {
     let mut redefinitions: FxHashMap<Option<NodeId>, Vec<EntryInfo<'_>>> = FxHashMap::default();
 

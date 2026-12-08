@@ -13,26 +13,26 @@ enum Reason {
     NonExistentMethod(String),
 }
 
-/// ## What it does
-/// Checks for common mistakes when using mock objects.
-///
-/// ## Why is this bad?
-/// The `mock` module exposes an assertion API that can be used to verify that
-/// mock objects undergo expected interactions. This rule checks for common
-/// mistakes when using this API.
-///
-/// For example, it checks for mock attribute accesses that should be replaced
-/// with mock method calls.
-///
-/// ## Example
-/// ```python
-/// my_mock.assert_called
-/// ```
-///
-/// Use instead:
-/// ```python
-/// my_mock.assert_called()
-/// ```
+#[doc = r#"## What it does
+Checks for common mistakes when using mock objects.
+
+## Why is this bad?
+The `mock` module exposes an assertion API that can be used to verify that
+mock objects undergo expected interactions. This rule checks for common
+mistakes when using this API.
+
+For example, it checks for mock attribute accesses that should be replaced
+with mock method calls.
+
+## Example
+```python
+my_mock.assert_called
+```
+
+Use instead:
+```python
+my_mock.assert_called()
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.266", category = Category::Suspicious)]
 pub(crate) struct InvalidMockAccess {
@@ -50,7 +50,6 @@ impl Violation for InvalidMockAccess {
     }
 }
 
-/// PGH005
 pub(crate) fn uncalled_mock_method(checker: &Checker, expr: &Expr) {
     if let Expr::Attribute(ast::ExprAttribute { attr, .. }) = expr {
         let is_uncalled_mock_method = matches!(
@@ -84,7 +83,6 @@ pub(crate) fn uncalled_mock_method(checker: &Checker, expr: &Expr) {
     }
 }
 
-/// PGH005
 pub(crate) fn non_existent_mock_method(checker: &Checker, test: &Expr) {
     let attr = match test {
         Expr::Attribute(ast::ExprAttribute { attr, .. }) => attr,

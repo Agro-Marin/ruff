@@ -2,7 +2,6 @@ use crate::docstring::document::google;
 
 use super::{ParameterHeading, Section, SectionItem, SectionKind};
 
-/// Returns Google-style sections that can be rendered structurally.
 pub(super) fn structured_sections(normalized_source: &str) -> Vec<Section> {
     google::sections(normalized_source)
         .filter_map(section)

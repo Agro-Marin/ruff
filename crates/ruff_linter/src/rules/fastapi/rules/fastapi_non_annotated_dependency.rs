@@ -10,75 +10,75 @@ use crate::rules::fastapi::rules::is_fastapi_route;
 use crate::{Edit, Fix, FixAvailability, Violation};
 use ruff_python_ast::PythonVersion;
 
-/// ## What it does
-/// Identifies FastAPI routes with deprecated uses of `Depends` or similar.
-///
-/// ## Why is this bad?
-/// The [FastAPI documentation] recommends the use of [`typing.Annotated`][typing-annotated]
-/// for defining route dependencies and parameters, rather than using `Depends`,
-/// `Query` or similar as a default value for a parameter. Using this approach
-/// everywhere helps ensure consistency and clarity in defining dependencies
-/// and parameters.
-///
-/// `Annotated` was added to the `typing` module in Python 3.9; however,
-/// the third-party [`typing_extensions`][typing-extensions] package
-/// provides a backport that can be used on older versions of Python.
-///
-/// ## Example
-///
-/// ```python
-/// from fastapi import Depends, FastAPI
-///
-/// app = FastAPI()
-///
-///
-/// async def common_parameters(q: str | None = None, skip: int = 0, limit: int = 100):
-///     return {"q": q, "skip": skip, "limit": limit}
-///
-///
-/// @app.get("/items/")
-/// async def read_items(commons: dict = Depends(common_parameters)):
-///     return commons
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// from typing import Annotated
-///
-/// from fastapi import Depends, FastAPI
-///
-/// app = FastAPI()
-///
-///
-/// async def common_parameters(q: str | None = None, skip: int = 0, limit: int = 100):
-///     return {"q": q, "skip": skip, "limit": limit}
-///
-///
-/// @app.get("/items/")
-/// async def read_items(commons: Annotated[dict, Depends(common_parameters)]):
-///     return commons
-/// ```
-///
-/// ## Fix safety
-/// This fix is always unsafe, as adding/removing/changing a function parameter's
-/// default value can change runtime behavior. Additionally, comments inside the
-/// deprecated uses might be removed.
-///
-/// ## Availability
-///
-/// Because this rule relies on the third-party `typing_extensions` module for Python versions
-/// before 3.9, if the target version is < 3.9 and `typing_extensions` imports have been
-/// disabled by the [`lint.typing-extensions`] linter option the diagnostic will not be emitted
-/// and no fix will be offered.
-///
-/// ## Options
-///
-/// - `lint.typing-extensions`
-///
-/// [FastAPI documentation]: https://fastapi.tiangolo.com/tutorial/query-params-str-validations/?h=annotated#advantages-of-annotated
-/// [typing-annotated]: https://docs.python.org/3/library/typing.html#typing.Annotated
-/// [typing-extensions]: https://typing-extensions.readthedocs.io/en/stable/
+#[doc = r#"## What it does
+Identifies FastAPI routes with deprecated uses of `Depends` or similar.
+
+## Why is this bad?
+The [FastAPI documentation] recommends the use of [`typing.Annotated`][typing-annotated]
+for defining route dependencies and parameters, rather than using `Depends`,
+`Query` or similar as a default value for a parameter. Using this approach
+everywhere helps ensure consistency and clarity in defining dependencies
+and parameters.
+
+`Annotated` was added to the `typing` module in Python 3.9; however,
+the third-party [`typing_extensions`][typing-extensions] package
+provides a backport that can be used on older versions of Python.
+
+## Example
+
+```python
+from fastapi import Depends, FastAPI
+
+app = FastAPI()
+
+
+async def common_parameters(q: str | None = None, skip: int = 0, limit: int = 100):
+    return {"q": q, "skip": skip, "limit": limit}
+
+
+@app.get("/items/")
+async def read_items(commons: dict = Depends(common_parameters)):
+    return commons
+```
+
+Use instead:
+
+```python
+from typing import Annotated
+
+from fastapi import Depends, FastAPI
+
+app = FastAPI()
+
+
+async def common_parameters(q: str | None = None, skip: int = 0, limit: int = 100):
+    return {"q": q, "skip": skip, "limit": limit}
+
+
+@app.get("/items/")
+async def read_items(commons: Annotated[dict, Depends(common_parameters)]):
+    return commons
+```
+
+## Fix safety
+This fix is always unsafe, as adding/removing/changing a function parameter's
+default value can change runtime behavior. Additionally, comments inside the
+deprecated uses might be removed.
+
+## Availability
+
+Because this rule relies on the third-party `typing_extensions` module for Python versions
+before 3.9, if the target version is < 3.9 and `typing_extensions` imports have been
+disabled by the [`lint.typing-extensions`] linter option the diagnostic will not be emitted
+and no fix will be offered.
+
+## Options
+
+- `lint.typing-extensions`
+
+[FastAPI documentation]: https://fastapi.tiangolo.com/tutorial/query-params-str-validations/?h=annotated#advantages-of-annotated
+[typing-annotated]: https://docs.python.org/3/library/typing.html#typing.Annotated
+[typing-extensions]: https://typing-extensions.readthedocs.io/en/stable/"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.8.0", category = Category::Style)]
 pub(crate) struct FastApiNonAnnotatedDependency {
@@ -103,7 +103,6 @@ impl Violation for FastApiNonAnnotatedDependency {
     }
 }
 
-/// FAST002
 pub(crate) fn fastapi_non_annotated_dependency(
     checker: &Checker,
     function_def: &ast::StmtFunctionDef,
@@ -214,25 +213,6 @@ impl<'a> DependencyCall<'a> {
     }
 }
 
-/// Create a [`Diagnostic`] for `parameter` and return an updated value of `seen_default`.
-///
-/// While all of the *input* `parameter` values have default values (see the `needs_update` match in
-/// [`fastapi_non_annotated_dependency`]), some of the fixes remove default values. For example,
-///
-/// ```python
-/// def handler(some_path_param: str = Path()): pass
-/// ```
-///
-/// Gets fixed to
-///
-/// ```python
-/// def handler(some_path_param: Annotated[str, Path()]): pass
-/// ```
-///
-/// Causing it to lose its default value. That's fine in this example but causes a syntax error if
-/// `some_path_param` comes after another argument with a default. We only compute the information
-/// necessary to determine this while generating the fix, thus the need to return an updated
-/// `seen_default` here.
 fn create_diagnostic(
     checker: &Checker,
     parameter: &DependencyParameter,

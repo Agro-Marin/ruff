@@ -1,15 +1,5 @@
 #![allow(clippy::print_stderr)]
 
-//! Infrastructure for benchmarking real-world Python projects.
-//!
-//! The module uses a setup similar to mypy primer's, which should make it easy
-//! to add new benchmarks for projects in [mypy primer's project's list](https://github.com/hauntsaninja/mypy_primer/blob/ebaa9fd27b51a278873b63676fd25490cec6823b/mypy_primer/projects.py#L74).
-//!
-//! The basic steps for a project are:
-//! 1. Clone or update the project into a directory inside `./target`. The commits are pinned to prevent flaky benchmark results due to new commits.
-//! 2. For projects with dependencies, run uv to create a virtual environment and install the dependencies.
-//! 3. (optionally) Copy the entire project structure into a memory file system to reduce the IO noise in benchmarks.
-//! 4. Create a `ProjectDatabase` and run the benchmark with [`check_project`].
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -26,7 +16,6 @@ use crate::checkout::checkout_project;
 
 pub const TY_ECOSYSTEM_PIN: &str = "2026-06-17T06:46:32Z";
 
-/// Check a benchmark project, allowing type errors but rejecting internal and I/O errors.
 #[track_caller]
 pub fn check_project(db: &ProjectDatabase, project_name: &str) {
     for diagnostic in db.check() {
@@ -38,27 +27,18 @@ pub fn check_project(db: &ProjectDatabase, project_name: &str) {
     }
 }
 
-/// Configuration for a real-world project to benchmark
 #[derive(Debug, Clone)]
 pub struct RealWorldProject<'a> {
     pub name: &'a str,
-    /// The project's GIT repository. Must be publicly accessible.
     pub repository: &'a str,
-    /// Specific commit hash to checkout
     pub commit: &'a str,
-    /// List of paths within the project to check (`ty check <paths>`)
     pub paths: &'a [&'a str],
-    /// Dependencies to install via uv
     pub dependencies: &'a [&'a str],
-    /// Limit candidate packages to those that were uploaded prior to a given point in time (ISO 8601 format).
-    /// Maps to uv's `exclude-newer`.
     pub max_dep_date: &'a str,
-    /// Python version to use
     pub python_version: SupportedPythonVersion,
 }
 
 impl<'a> RealWorldProject<'a> {
-    /// Setup a real-world project for benchmarking
     pub fn setup(self) -> Result<InstalledProject<'a>> {
         let start = Instant::now();
         tracing::debug!("Setting up project {}", self.name);
@@ -96,7 +76,6 @@ struct Checkout<'a> {
 }
 
 impl<'a> Checkout<'a> {
-    /// Get the virtual environment path
     fn venv_path(&self) -> PathBuf {
         self.path.join(".venv")
     }
@@ -106,21 +85,16 @@ impl<'a> Checkout<'a> {
     }
 }
 
-/// Checked out project with its dependencies installed.
 pub struct InstalledProject<'a> {
-    /// Path to the cloned project
     pub path: PathBuf,
-    /// Project configuration
     pub config: RealWorldProject<'a>,
 }
 
 impl InstalledProject<'_> {
-    /// Get the benchmark paths
     pub fn check_paths(&self) -> &[&str] {
         self.config.paths
     }
 
-    /// Copies the entire project to a memory file system.
     pub fn copy_to_memory_fs(&self) -> anyhow::Result<MemoryFileSystem> {
         let fs = MemoryFileSystem::new();
 
@@ -130,11 +104,6 @@ impl InstalledProject<'_> {
     }
 }
 
-/// Install dependencies into a cached virtual environment.
-///
-/// Creates a venv under `target/benchmark_cache/<name>/.venv` and installs the given
-/// dependencies using `uv pip install` with `--exclude-newer` for reproducibility. The venv is
-/// reused across benchmark runs. Returns the path to the venv directory.
 pub fn install_dependencies_to_cache(
     name: &str,
     dependencies: &[&str],
@@ -196,7 +165,6 @@ pub fn install_dependencies_to_cache(
     Ok(())
 }
 
-/// Install dependencies using uv with date constraints
 fn install_dependencies(checkout: &Checkout) -> Result<()> {
     let venv_path = checkout.venv_path();
     let project = checkout.project();
@@ -209,7 +177,6 @@ fn install_dependencies(checkout: &Checkout) -> Result<()> {
     )
 }
 
-/// Recursively load a directory into the memory filesystem
 pub fn copy_directory_recursive(
     fs: &MemoryFileSystem,
     source_path: &Path,

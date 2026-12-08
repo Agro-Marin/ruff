@@ -1,4 +1,3 @@
-//! FastAPI-specific rules.
 pub(crate) mod rules;
 
 #[cfg(test)]

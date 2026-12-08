@@ -4,7 +4,6 @@ use crate::checkers::ast::Checker;
 use crate::codes::Rule;
 use crate::rules::perflint;
 
-/// Run lint rules over all deferred comprehensions in the [`SemanticModel`].
 pub(crate) fn deferred_comprehensions(checker: &mut Checker) {
     let comprehensions = std::mem::take(&mut checker.analyze.comprehensions);
     for snapshot in comprehensions {

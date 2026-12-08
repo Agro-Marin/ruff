@@ -64,11 +64,11 @@ use ty_static::EnvVars;
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct Options {
-    /// Path to the JSON file that records existing lint diagnostics for this project.
-    /// Relative paths are resolved against the project root. Use `ty check --update-baseline`
-    /// to create or update the file.
-    ///
-    /// Diagnostic baselines are in preview. The file format may change between ty releases.
+    #[doc = " Path to the JSON file that records existing lint diagnostics for this project."]
+    #[doc = " Relative paths are resolved against the project root. Use `ty check --update-baseline`"]
+    #[doc = " to create or update the file."]
+    #[doc = ""]
+    #[doc = " Diagnostic baselines are in preview. The file format may change between ty releases."]
     #[serde(skip_serializing_if = "Option::is_none")]
     #[option(
         default = r#"null"#,
@@ -77,12 +77,12 @@ pub struct Options {
     )]
     pub baseline: Option<RelativePathBuf>,
 
-    /// Configures the project manager ty uses.
+    #[doc = " Configures the project manager ty uses."]
     #[option_group]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub project_manager: Option<ProjectManagerOptions>,
 
-    /// Configures the type checking environment.
+    #[doc = " Configures the type checking environment."]
     #[option_group]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub environment: Option<EnvironmentOptions>,
@@ -91,21 +91,21 @@ pub struct Options {
     #[option_group]
     pub src: Option<SrcOptions>,
 
-    /// Configures the enabled rules and their severity.
-    ///
-    /// The keys are either rule names or `all` to set a default severity for all rules.
-    /// See [the rules documentation](https://ty.dev/rules) for a list of all available rules.
-    ///
-    /// Valid severities are:
-    ///
-    /// * `ignore`: Disable the rule.
-    /// * `warn`: Enable the rule and create a warning diagnostic.
-    /// * `error`: Enable the rule and create an error diagnostic.
-    ///
-    /// By default, ty exits with code 1 if it emits any warning or error diagnostics.
-    /// Set `terminal.error-on-warning` to `false` to exit with code 0 if all diagnostics have `warning` severity.
-    ///
-    /// If the same table specifies both a rule's current name and an alias, the current name takes precedence.
+    #[doc = " Configures the enabled rules and their severity."]
+    #[doc = ""]
+    #[doc = " The keys are either rule names or `all` to set a default severity for all rules."]
+    #[doc = " See [the rules documentation](https://ty.dev/rules) for a list of all available rules."]
+    #[doc = ""]
+    #[doc = " Valid severities are:"]
+    #[doc = ""]
+    #[doc = " * `ignore`: Disable the rule."]
+    #[doc = " * `warn`: Enable the rule and create a warning diagnostic."]
+    #[doc = " * `error`: Enable the rule and create an error diagnostic."]
+    #[doc = ""]
+    #[doc = " By default, ty exits with code 1 if it emits any warning or error diagnostics."]
+    #[doc = " Set `terminal.error-on-warning` to `false` to exit with code 0 if all diagnostics have `warning` severity."]
+    #[doc = ""]
+    #[doc = " If the same table specifies both a rule's current name and an alias, the current name takes precedence."]
     #[serde(skip_serializing_if = "Option::is_none")]
     #[option(
         default = r#"{...}"#,
@@ -126,18 +126,17 @@ pub struct Options {
     #[option_group]
     pub analysis: Option<AnalysisOptions>,
 
-    /// Override configurations for specific file patterns.
-    ///
-    /// Each override specifies include/exclude patterns and rule configurations
-    /// that apply to matching files. Multiple overrides can match the same file,
-    /// with later overrides taking precedence.
+    #[doc = " Override configurations for specific file patterns."]
+    #[doc = ""]
+    #[doc = " Each override specifies include/exclude patterns and rule configurations"]
+    #[doc = " that apply to matching files. Multiple overrides can match the same file,"]
+    #[doc = " with later overrides taking precedence."]
     #[serde(skip_serializing_if = "Option::is_none")]
     #[option_group]
     pub overrides: Option<OverridesOptions>,
 }
 
 impl Options {
-    /// Translates an explicit uv mode into ty configuration overrides.
     pub fn from_uv_mode(mode: Option<RangedValue<UseUv>>) -> Self {
         Self {
             project_manager: mode.map(|mode| ProjectManagerOptions {
@@ -166,7 +165,6 @@ impl Options {
         Ok(options)
     }
 
-    /// Infers the Python version from `requires-python` unless it was configured explicitly.
     pub(crate) fn apply_requires_python(
         &mut self,
         requires_python: Option<&RangedValue<VersionSpecifiers>>,
@@ -188,15 +186,6 @@ impl Options {
         Ok(())
     }
 
-    /// Sorts rule selectors according to their precedence.
-    ///
-    /// From highest to lowest precedence
-    /// * normal rule names
-    /// * An alias for another rule (the new name wins over the old name)
-    /// * `all`
-    ///
-    /// TOML tables are unordered. Establish the order before merging so an alias in a
-    /// higher-precedence table can still override the current name in a lower-precedence table.
     pub(crate) fn order_rule_selectors(&mut self, registry: &LintRegistry) {
         let sort = |rules: &mut Rules| {
             rules.inner.sort_by_cached_key(|name, _| {
@@ -236,7 +225,6 @@ impl Options {
         Ok(options)
     }
 
-    /// Resolve configured paths and discover defaults according to the project or script context.
     pub(crate) fn to_program_settings<Strategy: MisconfigurationStrategy>(
         &self,
         context: OptionsContext<'_>,
@@ -381,7 +369,6 @@ impl Options {
         ))
     }
 
-    /// Resolve the configured Python environment. Return `None` if no path was configured.
     pub(crate) fn python_environment(
         &self,
         configuration_root: &SystemPath,
@@ -600,13 +587,6 @@ impl Options {
         Ok((settings, diagnostics))
     }
 
-    /// Lint options from one source, such as `ty.toml`, `pyproject.toml`, CLI arguments, or editor settings.
-    ///
-    /// When resolving project settings, lint each source separately so unknown or renamed rules
-    /// are reported even if a higher-priority source overrides them. When resolving a script,
-    /// only its inline options need linting because the project already checked the shared sources.
-    ///
-    /// Checks that depend on the merged settings belong in [`Self::to_settings`].
     pub(crate) fn lint_unmerged(&self, db: &dyn Db) -> Vec<OptionDiagnostic> {
         let mut diagnostics = Vec::new();
         if let Some(rules) = &self.rules {
@@ -651,11 +631,9 @@ impl Options {
     }
 }
 
-/// The project or standalone script whose options are being resolved.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum OptionsContext<'a> {
     Project(&'a SystemPath),
-    /// The directory used to resolve relative settings for the script.
     Script(&'a SystemPath),
 }
 
@@ -698,12 +676,9 @@ fn python_version_from_config(
     }
 }
 
-/// A Python version before unsupported inferred versions are filtered.
 #[derive(Eq, PartialEq, Debug, Clone)]
 enum PythonVersionResolution {
-    /// The Python version was configured directly by the user.
     Configured(PythonVersionWithSource),
-    /// The Python version was inferred from the environment.
     Inferred(PythonVersionWithSource),
 }
 
@@ -728,18 +703,12 @@ impl PythonVersionResolution {
     }
 }
 
-/// A diagnostic produced while resolving [`ProgramSettings`].
-///
-/// These diagnostics are kept separate from [`OptionDiagnostic`] while program settings are
-/// resolved so that this step does not need access to the database.
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum ProgramSettingsDiagnostic {
-    /// The Python version inferred from the environment is newer than ty supports.
     UnsupportedInferredPythonVersion(PythonVersionWithSource),
 }
 
 impl ProgramSettingsDiagnostic {
-    /// Convert this program-settings diagnostic into a diagnostic that can be stored on a project.
     pub fn into_diagnostic(self, db: &dyn Db) -> OptionDiagnostic {
         match self {
             Self::UnsupportedInferredPythonVersion(python_version) => {
@@ -749,7 +718,6 @@ impl ProgramSettingsDiagnostic {
     }
 }
 
-/// Construct an [`OptionDiagnostic`] to indicate that the inferred Python version is unsupported.
 fn unsupported_inferred_python_version_diagnostic(
     db: &dyn Db,
     python_version: &PythonVersionWithSource,
@@ -832,19 +800,6 @@ fn unsupported_inferred_python_version_diagnostic(
     diagnostic
 }
 
-/// Return the site-packages from the environment ty is installed in, as derived from ty's
-/// executable.
-///
-/// If there's an existing environment with an origin that does not allow including site-packages
-/// from ty's environment, discovery of ty's environment is skipped and [`None`] is returned.
-///
-/// Since ty may be executed from an arbitrary non-Python location, errors during discovery of ty's
-/// environment are not raised, instead [`None`] is returned.
-///
-/// Returns a tuple of (`site_packages`, `is_virtual_env`). When the self-environment is a virtual
-/// environment (e.g., `uvx --with ...`), it takes priority over other environments.
-/// When it's a system Python and there's a project environment (like `.venv`), the system
-/// Python's site-packages are excluded entirely.
 fn self_environment_search_paths(
     existing_origin: Option<SysPrefixPathOrigin>,
     system: &dyn System,
@@ -890,23 +845,23 @@ fn self_environment_search_paths(
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct ProjectManagerOptions {
-    /// The project manager to use for scripts with PEP 723 inline metadata.
-    ///
-    /// - With `"none"` (the default), ty looks for imported packages in your Python environment.
-    ///   Install any third-party packages the script needs in that environment.
-    /// - With `"uv"`, each script gets its own Python environment. ty uses
-    ///   [uv](https://docs.astral.sh/uv/) to install the script's declared dependencies there
-    ///   and resolves imports from that environment. This requires uv 0.12.3 or newer.
-    ///
-    /// If a script has an inline `[tool.ty]` table, its `project-manager.script` setting
-    /// takes precedence. Otherwise, the script inherits the project's value.
-    ///
-    /// When checking untrusted code with `ty check`, pass `--config 'project-manager.script="none"'`
-    /// to disable script synchronization. To disable both script synchronization and uv workspace
-    /// discovery, set the `TY_UV` environment variable to `off`. `TY_UV` takes precedence over
-    /// `--config`. If your editor marks the workspace as untrusted, ty disables both automatically.
-    ///
-    /// `uv check` sets `TY_UV=1`, so it always enables script synchronization.
+    #[doc = " The project manager to use for scripts with PEP 723 inline metadata."]
+    #[doc = ""]
+    #[doc = " - With `\"none\"` (the default), ty looks for imported packages in your Python environment."]
+    #[doc = "   Install any third-party packages the script needs in that environment."]
+    #[doc = " - With `\"uv\"`, each script gets its own Python environment. ty uses"]
+    #[doc = "   [uv](https://docs.astral.sh/uv/) to install the script's declared dependencies there"]
+    #[doc = "   and resolves imports from that environment. This requires uv 0.12.3 or newer."]
+    #[doc = ""]
+    #[doc = " If a script has an inline `[tool.ty]` table, its `project-manager.script` setting"]
+    #[doc = " takes precedence. Otherwise, the script inherits the project's value."]
+    #[doc = ""]
+    #[doc = " When checking untrusted code with `ty check`, pass `--config 'project-manager.script=\"none\"'`"]
+    #[doc = " to disable script synchronization. To disable both script synchronization and uv workspace"]
+    #[doc = " discovery, set the `TY_UV` environment variable to `off`. `TY_UV` takes precedence over"]
+    #[doc = " `--config`. If your editor marks the workspace as untrusted, ty disables both automatically."]
+    #[doc = ""]
+    #[doc = " `uv check` sets `TY_UV=1`, so it always enables script synchronization."]
     #[serde(skip_serializing_if = "Option::is_none")]
     #[option(
         default = r#""none""#,
@@ -920,9 +875,9 @@ pub struct ProjectManagerOptions {
 #[serde(rename_all = "lowercase")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub enum ScriptProjectManager {
-    /// Use the configured or discovered Python environment. Install the script's dependencies there.
+    #[doc = " Use the configured or discovered Python environment. Install the script's dependencies there."]
     None,
-    /// Use uv to synchronize a dedicated environment with the script's inline dependencies.
+    #[doc = " Use uv to synchronize a dedicated environment with the script's inline dependencies."]
     Uv,
 }
 
@@ -945,21 +900,21 @@ impl Combine for ScriptProjectManager {
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct EnvironmentOptions {
-    /// The root paths of the project, used for finding first-party modules.
-    ///
-    /// Accepts a list of directory paths searched in priority order (first has highest priority).
-    ///
-    /// If left unspecified, ty will try to detect common project layouts and initialize `root` accordingly.
-    /// The project root (`.`) is always included. Additionally, the following directories are included
-    /// if they exist and are not packages (i.e. they do not contain `__init__.py` or `__init__.pyi` files):
-    ///
-    /// * `./src`
-    /// * `./<project-name>` (if a `./<project-name>/<project-name>` directory exists)
-    /// * `./python`
-    ///
-    /// Scripts with inline metadata have no first-party roots by default because they are
-    /// single-file programs. Set `root = ["."]` in the script's `[tool.ty.environment]` table
-    /// to import sibling modules.
+    #[doc = " The root paths of the project, used for finding first-party modules."]
+    #[doc = ""]
+    #[doc = " Accepts a list of directory paths searched in priority order (first has highest priority)."]
+    #[doc = ""]
+    #[doc = " If left unspecified, ty will try to detect common project layouts and initialize `root` accordingly."]
+    #[doc = " The project root (`.`) is always included. Additionally, the following directories are included"]
+    #[doc = " if they exist and are not packages (i.e. they do not contain `__init__.py` or `__init__.pyi` files):"]
+    #[doc = ""]
+    #[doc = " * `./src`"]
+    #[doc = " * `./<project-name>` (if a `./<project-name>/<project-name>` directory exists)"]
+    #[doc = " * `./python`"]
+    #[doc = ""]
+    #[doc = " Scripts with inline metadata have no first-party roots by default because they are"]
+    #[doc = " single-file programs. Set `root = [\".\"]` in the script's `[tool.ty.environment]` table"]
+    #[doc = " to import sibling modules."]
     #[serde(skip_serializing_if = "Option::is_none")]
     #[option(
         default = r#"null"#,
@@ -971,30 +926,30 @@ pub struct EnvironmentOptions {
     )]
     pub root: Option<Vec<RelativePathBuf>>,
 
-    /// Specifies the version of Python that will be used to analyze the source code.
-    /// The version should be specified as a string in the format `M.m` where `M` is the major version
-    /// and `m` is the minor (e.g. `"3.7"` or `"3.12"`).
-    /// If a version is provided, ty will generate errors if the source code makes use of language features
-    /// that are not supported in that version.
-    ///
-    /// ty officially supports type checking code that targets Python 3.10 and later. Python 3.7
-    /// through 3.9 can still be selected, but ty may produce false positives or false negatives for
-    /// standard-library APIs because its bundled stubs do not fully describe those versions.
-    ///
-    /// If a version is not specified, ty will try the following techniques in order of preference
-    /// to determine a value:
-    /// 1. Check for the `project.requires-python` setting in a `pyproject.toml` file
-    ///    and use the minimum version from the specified range
-    /// 2. Check for an activated or configured Python environment
-    ///    and attempt to infer the Python version of that environment
-    /// 3. Fall back to the default value (see below)
-    ///
-    /// A script uses its inline `environment.python-version` first, then `requires-python`.
-    /// It falls back to the project's version if it has no inline `[tool.ty]` table.
-    ///
-    /// For some language features, ty can also understand conditionals based on comparisons
-    /// with `sys.version_info`. These are commonly found in typeshed, for example,
-    /// to reflect the differing contents of the standard library across Python versions.
+    #[doc = " Specifies the version of Python that will be used to analyze the source code."]
+    #[doc = " The version should be specified as a string in the format `M.m` where `M` is the major version"]
+    #[doc = " and `m` is the minor (e.g. `\"3.7\"` or `\"3.12\"`)."]
+    #[doc = " If a version is provided, ty will generate errors if the source code makes use of language features"]
+    #[doc = " that are not supported in that version."]
+    #[doc = ""]
+    #[doc = " ty officially supports type checking code that targets Python 3.10 and later. Python 3.7"]
+    #[doc = " through 3.9 can still be selected, but ty may produce false positives or false negatives for"]
+    #[doc = " standard-library APIs because its bundled stubs do not fully describe those versions."]
+    #[doc = ""]
+    #[doc = " If a version is not specified, ty will try the following techniques in order of preference"]
+    #[doc = " to determine a value:"]
+    #[doc = " 1. Check for the `project.requires-python` setting in a `pyproject.toml` file"]
+    #[doc = "    and use the minimum version from the specified range"]
+    #[doc = " 2. Check for an activated or configured Python environment"]
+    #[doc = "    and attempt to infer the Python version of that environment"]
+    #[doc = " 3. Fall back to the default value (see below)"]
+    #[doc = ""]
+    #[doc = " A script uses its inline `environment.python-version` first, then `requires-python`."]
+    #[doc = " It falls back to the project's version if it has no inline `[tool.ty]` table."]
+    #[doc = ""]
+    #[doc = " For some language features, ty can also understand conditionals based on comparisons"]
+    #[doc = " with `sys.version_info`. These are commonly found in typeshed, for example,"]
+    #[doc = " to reflect the differing contents of the standard library across Python versions."]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[option(
         default = r#""3.15""#,
@@ -1005,17 +960,17 @@ pub struct EnvironmentOptions {
     )]
     pub python_version: Option<RangedValue<SupportedPythonVersion>>,
 
-    /// Specifies the target platform that will be used to analyze the source code.
-    /// If specified, ty will understand conditions based on comparisons with `sys.platform`, such
-    /// as are commonly found in typeshed to reflect the differing contents of the standard library across platforms.
-    /// If `all` is specified, ty will assume that the source code can run on any platform.
-    ///
-    /// If no platform is specified, ty will use the current platform:
-    /// - `win32` for Windows
-    /// - `darwin` for macOS
-    /// - `android` for Android
-    /// - `ios` for iOS
-    /// - `linux` for everything else
+    #[doc = " Specifies the target platform that will be used to analyze the source code."]
+    #[doc = " If specified, ty will understand conditions based on comparisons with `sys.platform`, such"]
+    #[doc = " as are commonly found in typeshed to reflect the differing contents of the standard library across platforms."]
+    #[doc = " If `all` is specified, ty will assume that the source code can run on any platform."]
+    #[doc = ""]
+    #[doc = " If no platform is specified, ty will use the current platform:"]
+    #[doc = " - `win32` for Windows"]
+    #[doc = " - `darwin` for macOS"]
+    #[doc = " - `android` for Android"]
+    #[doc = " - `ios` for iOS"]
+    #[doc = " - `linux` for everything else"]
     #[serde(skip_serializing_if = "Option::is_none")]
     #[option(
         default = r#"<current-platform>"#,
@@ -1027,14 +982,14 @@ pub struct EnvironmentOptions {
     )]
     pub python_platform: Option<RangedValue<PythonPlatform>>,
 
-    /// User-provided paths that should take first priority in module resolution.
-    ///
-    /// This is an advanced option that should usually only be used for first-party or third-party
-    /// modules that are not installed into your Python environment in a conventional way.
-    /// Use the `python` option to specify the location of your Python environment.
-    ///
-    /// This option is similar to mypy's `MYPYPATH` environment variable and pyright's `stubPath`
-    /// configuration setting.
+    #[doc = " User-provided paths that should take first priority in module resolution."]
+    #[doc = ""]
+    #[doc = " This is an advanced option that should usually only be used for first-party or third-party"]
+    #[doc = " modules that are not installed into your Python environment in a conventional way."]
+    #[doc = " Use the `python` option to specify the location of your Python environment."]
+    #[doc = ""]
+    #[doc = " This option is similar to mypy's `MYPYPATH` environment variable and pyright's `stubPath`"]
+    #[doc = " configuration setting."]
     #[serde(skip_serializing_if = "Option::is_none")]
     #[option(
         default = r#"[]"#,
@@ -1045,9 +1000,9 @@ pub struct EnvironmentOptions {
     )]
     pub extra_paths: Option<Vec<RelativePathBuf>>,
 
-    /// Optional path to a "typeshed" directory on disk for us to use for standard-library types.
-    /// If this is not provided, we will fallback to our vendored typeshed stubs for the stdlib,
-    /// bundled as a zip file in the binary
+    #[doc = " Optional path to a \"typeshed\" directory on disk for us to use for standard-library types."]
+    #[doc = " If this is not provided, we will fallback to our vendored typeshed stubs for the stdlib,"]
+    #[doc = " bundled as a zip file in the binary"]
     #[serde(skip_serializing_if = "Option::is_none")]
     #[option(
         default = r#"null"#,
@@ -1058,30 +1013,30 @@ pub struct EnvironmentOptions {
     )]
     pub typeshed: Option<RelativePathBuf>,
 
-    /// Path to your project's Python environment or interpreter.
-    ///
-    /// ty uses the `site-packages` directory of your project's Python environment
-    /// to resolve third-party (and, in some cases, first-party) imports in your code.
-    ///
-    /// This can be a path to:
-    ///
-    /// - A Python interpreter, e.g. `.venv/bin/python3`
-    /// - A virtual environment directory, e.g. `.venv`
-    /// - A system Python [`sys.prefix`] directory, e.g. `/usr`
-    ///
-    /// If you're using a project management tool such as uv, you should not generally need to
-    /// specify this option, as commands such as `uv run` will set the `VIRTUAL_ENV` environment
-    /// variable to point to your project's virtual environment. Otherwise, ty looks for an
-    /// activated child Conda or Pixi environment, a `.venv` directory in the project root, then
-    /// an activated base Conda environment, in that order. ty skips Conda and Pixi environments
-    /// that contain no Python interpreter. If none of these environments are found, ty looks for
-    /// a `python3` or `python` binary in `PATH`.
-    ///
-    /// Scripts with inline metadata use their own Python environment. They can use an explicitly
-    /// configured environment, an activated environment, or an environment selected by the editor.
-    /// Unlike projects, they do not automatically use a `.venv` directory.
-    ///
-    /// [`sys.prefix`]: https://docs.python.org/3/library/sys.html#sys.prefix
+    #[doc = " Path to your project's Python environment or interpreter."]
+    #[doc = ""]
+    #[doc = " ty uses the `site-packages` directory of your project's Python environment"]
+    #[doc = " to resolve third-party (and, in some cases, first-party) imports in your code."]
+    #[doc = ""]
+    #[doc = " This can be a path to:"]
+    #[doc = ""]
+    #[doc = " - A Python interpreter, e.g. `.venv/bin/python3`"]
+    #[doc = " - A virtual environment directory, e.g. `.venv`"]
+    #[doc = " - A system Python [`sys.prefix`] directory, e.g. `/usr`"]
+    #[doc = ""]
+    #[doc = " If you're using a project management tool such as uv, you should not generally need to"]
+    #[doc = " specify this option, as commands such as `uv run` will set the `VIRTUAL_ENV` environment"]
+    #[doc = " variable to point to your project's virtual environment. Otherwise, ty looks for an"]
+    #[doc = " activated child Conda or Pixi environment, a `.venv` directory in the project root, then"]
+    #[doc = " an activated base Conda environment, in that order. ty skips Conda and Pixi environments"]
+    #[doc = " that contain no Python interpreter. If none of these environments are found, ty looks for"]
+    #[doc = " a `python3` or `python` binary in `PATH`."]
+    #[doc = ""]
+    #[doc = " Scripts with inline metadata use their own Python environment. They can use an explicitly"]
+    #[doc = " configured environment, an activated environment, or an environment selected by the editor."]
+    #[doc = " Unlike projects, they do not automatically use a `.venv` directory."]
+    #[doc = ""]
+    #[doc = " [`sys.prefix`]: https://docs.python.org/3/library/sys.html#sys.prefix"]
     #[serde(skip_serializing_if = "Option::is_none")]
     #[option(
         default = r#"null"#,
@@ -1108,9 +1063,9 @@ pub struct EnvironmentOptions {
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct SrcOptions {
-    /// Whether to automatically exclude files that are ignored by `.ignore`,
-    /// `.gitignore`, `.git/info/exclude`, and global `gitignore` files.
-    /// Enabled by default.
+    #[doc = " Whether to automatically exclude files that are ignored by `.ignore`,"]
+    #[doc = " `.gitignore`, `.git/info/exclude`, and global `gitignore` files."]
+    #[doc = " Enabled by default."]
     #[option(
         default = r#"true"#,
         value_type = r#"bool"#,
@@ -1121,8 +1076,8 @@ pub struct SrcOptions {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub respect_ignore_files: Option<bool>,
 
-    /// Whether to exclude files containing PEP 723 inline script metadata unless they are
-    /// explicitly passed on the command line.
+    #[doc = " Whether to exclude files containing PEP 723 inline script metadata unless they are"]
+    #[doc = " explicitly passed on the command line."]
     #[option(
         default = r#"false"#,
         value_type = r#"bool"#,
@@ -1133,26 +1088,26 @@ pub struct SrcOptions {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub exclude_scripts: Option<RangedValue<bool>>,
 
-    /// A list of files and directories to check. The `include` option
-    /// follows a similar syntax to `.gitignore` but reversed:
-    /// Including a file or directory will make it so that it (and its contents)
-    /// are type checked.
-    ///
-    /// - `./src/` matches only a directory
-    /// - `./src` matches both files and directories
-    /// - `src` matches a file or directory named `src`
-    /// - `*` matches any (possibly empty) sequence of characters (except `/`).
-    /// - `**` matches zero or more path components.
-    ///   This sequence **must** form a single path component, so both `**a` and `b**` are invalid and will result in an error.
-    ///   A sequence of more than two consecutive `*` characters is also invalid.
-    /// - `?` matches any single character except `/`
-    /// - `[abc]` matches any character inside the brackets. Character sequences can also specify ranges of characters, as ordered by Unicode,
-    ///   so e.g. `[0-9]` specifies any character between `0` and `9` inclusive. An unclosed bracket is invalid.
-    ///
-    /// All paths are anchored relative to the project root (`src` only
-    /// matches `<project_root>/src` and not `<project_root>/test/src`).
-    ///
-    /// `exclude` takes precedence over `include`.
+    #[doc = " A list of files and directories to check. The `include` option"]
+    #[doc = " follows a similar syntax to `.gitignore` but reversed:"]
+    #[doc = " Including a file or directory will make it so that it (and its contents)"]
+    #[doc = " are type checked."]
+    #[doc = ""]
+    #[doc = " - `./src/` matches only a directory"]
+    #[doc = " - `./src` matches both files and directories"]
+    #[doc = " - `src` matches a file or directory named `src`"]
+    #[doc = " - `*` matches any (possibly empty) sequence of characters (except `/`)."]
+    #[doc = " - `**` matches zero or more path components."]
+    #[doc = "   This sequence **must** form a single path component, so both `**a` and `b**` are invalid and will result in an error."]
+    #[doc = "   A sequence of more than two consecutive `*` characters is also invalid."]
+    #[doc = " - `?` matches any single character except `/`"]
+    #[doc = " - `[abc]` matches any character inside the brackets. Character sequences can also specify ranges of characters, as ordered by Unicode,"]
+    #[doc = "   so e.g. `[0-9]` specifies any character between `0` and `9` inclusive. An unclosed bracket is invalid."]
+    #[doc = ""]
+    #[doc = " All paths are anchored relative to the project root (`src` only"]
+    #[doc = " matches `<project_root>/src` and not `<project_root>/test/src`)."]
+    #[doc = ""]
+    #[doc = " `exclude` takes precedence over `include`."]
     #[serde(skip_serializing_if = "Option::is_none")]
     #[option(
         default = r#"null"#,
@@ -1166,51 +1121,51 @@ pub struct SrcOptions {
     )]
     pub include: Option<RangedValue<Vec<RelativeGlobPattern>>>,
 
-    /// A list of file and directory patterns to exclude from type checking.
-    ///
-    /// Patterns follow a syntax similar to `.gitignore`:
-    ///
-    /// - `./src/` matches only a directory
-    /// - `./src` matches both files and directories
-    /// - `src` matches files or directories named `src`
-    /// - `*` matches any (possibly empty) sequence of characters (except `/`).
-    /// - `**` matches zero or more path components.
-    ///   This sequence **must** form a single path component, so both `**a` and `b**` are invalid and will result in an error.
-    ///   A sequence of more than two consecutive `*` characters is also invalid.
-    /// - `?` matches any single character except `/`
-    /// - `[abc]` matches any character inside the brackets. Character sequences can also specify ranges of characters, as ordered by Unicode,
-    ///   so e.g. `[0-9]` specifies any character between `0` and `9` inclusive. An unclosed bracket is invalid.
-    /// - `!pattern` negates a pattern (undoes the exclusion of files that would otherwise be excluded)
-    ///
-    /// All paths are anchored relative to the project root (`src` only
-    /// matches `<project_root>/src` and not `<project_root>/test/src`).
-    /// To exclude any directory or file named `src`, use `**/src` instead.
-    ///
-    /// By default, ty excludes commonly ignored directories:
-    ///
-    /// - `**/.bzr/`
-    /// - `**/.direnv/`
-    /// - `**/.eggs/`
-    /// - `**/.git/`
-    /// - `**/.git-rewrite/`
-    /// - `**/.hg/`
-    /// - `**/.mypy_cache/`
-    /// - `**/.nox/`
-    /// - `**/.pants.d/`
-    /// - `**/.pytype/`
-    /// - `**/.ruff_cache/`
-    /// - `**/.svn/`
-    /// - `**/.tox/`
-    /// - `**/.venv/`
-    /// - `**/__pypackages__/`
-    /// - `**/_build/`
-    /// - `**/buck-out/`
-    /// - `**/dist/`
-    /// - `**/node_modules/`
-    /// - `**/venv/`
-    ///
-    /// You can override any default exclude by using a negated pattern. For example,
-    /// to re-include `dist` use `exclude = ["!dist"]`
+    #[doc = " A list of file and directory patterns to exclude from type checking."]
+    #[doc = ""]
+    #[doc = " Patterns follow a syntax similar to `.gitignore`:"]
+    #[doc = ""]
+    #[doc = " - `./src/` matches only a directory"]
+    #[doc = " - `./src` matches both files and directories"]
+    #[doc = " - `src` matches files or directories named `src`"]
+    #[doc = " - `*` matches any (possibly empty) sequence of characters (except `/`)."]
+    #[doc = " - `**` matches zero or more path components."]
+    #[doc = "   This sequence **must** form a single path component, so both `**a` and `b**` are invalid and will result in an error."]
+    #[doc = "   A sequence of more than two consecutive `*` characters is also invalid."]
+    #[doc = " - `?` matches any single character except `/`"]
+    #[doc = " - `[abc]` matches any character inside the brackets. Character sequences can also specify ranges of characters, as ordered by Unicode,"]
+    #[doc = "   so e.g. `[0-9]` specifies any character between `0` and `9` inclusive. An unclosed bracket is invalid."]
+    #[doc = " - `!pattern` negates a pattern (undoes the exclusion of files that would otherwise be excluded)"]
+    #[doc = ""]
+    #[doc = " All paths are anchored relative to the project root (`src` only"]
+    #[doc = " matches `<project_root>/src` and not `<project_root>/test/src`)."]
+    #[doc = " To exclude any directory or file named `src`, use `**/src` instead."]
+    #[doc = ""]
+    #[doc = " By default, ty excludes commonly ignored directories:"]
+    #[doc = ""]
+    #[doc = " - `**/.bzr/`"]
+    #[doc = " - `**/.direnv/`"]
+    #[doc = " - `**/.eggs/`"]
+    #[doc = " - `**/.git/`"]
+    #[doc = " - `**/.git-rewrite/`"]
+    #[doc = " - `**/.hg/`"]
+    #[doc = " - `**/.mypy_cache/`"]
+    #[doc = " - `**/.nox/`"]
+    #[doc = " - `**/.pants.d/`"]
+    #[doc = " - `**/.pytype/`"]
+    #[doc = " - `**/.ruff_cache/`"]
+    #[doc = " - `**/.svn/`"]
+    #[doc = " - `**/.tox/`"]
+    #[doc = " - `**/.venv/`"]
+    #[doc = " - `**/__pypackages__/`"]
+    #[doc = " - `**/_build/`"]
+    #[doc = " - `**/buck-out/`"]
+    #[doc = " - `**/dist/`"]
+    #[doc = " - `**/node_modules/`"]
+    #[doc = " - `**/venv/`"]
+    #[doc = ""]
+    #[doc = " You can override any default exclude by using a negated pattern. For example,"]
+    #[doc = " to re-include `dist` use `exclude = [\"!dist\"]`"]
     #[option(
         default = r#"null"#,
         value_type = r#"list[str]"#,
@@ -1263,10 +1218,6 @@ impl SrcOptions {
 )]
 #[serde(transparent)]
 pub struct Rules {
-    /// The rules with their severity. Entries coming later in the map take precedence over
-    /// earlier entries (e.g. a `all` selector earlier in the hash map will be overridden
-    /// by a specific rule selector coming after it but if `all` is the last selector, then it
-    /// overrides even specific rule codes).
     inner: OrderMap<RangedValue<String>, RangedValue<Level>, BuildHasherDefault<FxHasher>>,
 }
 
@@ -1353,7 +1304,6 @@ impl Rules {
     }
 }
 
-/// Default exclude patterns for src options.
 pub(crate) const DEFAULT_SRC_EXCLUDES: &[&str] = &[
     "**/.bzr/",
     "**/.direnv/",
@@ -1377,7 +1327,6 @@ pub(crate) const DEFAULT_SRC_EXCLUDES: &[&str] = &[
     "**/venv/",
 ];
 
-/// Helper function to build an include filter from patterns with proper error handling.
 fn build_include_filter(
     db: &dyn Db,
     project_root: &SystemPath,
@@ -1461,7 +1410,6 @@ fn build_include_filter(
     })
 }
 
-/// Helper function to build an exclude filter from patterns with proper error handling.
 fn build_exclude_filter(
     db: &dyn Db,
     project_root: &SystemPath,
@@ -1522,12 +1470,9 @@ fn build_exclude_filter(
     })
 }
 
-/// Context for filter operations, used in error messages
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum GlobFilterContext {
-    /// Source root configuration context
     SrcRoot,
-    /// Override configuration context
     Overrides,
 }
 
@@ -1547,58 +1492,52 @@ impl GlobFilterContext {
     }
 }
 
-/// The diagnostic output format.
+#[doc = " The diagnostic output format."]
 #[derive(
     Debug, Default, Clone, Copy, Eq, PartialEq, Serialize, Deserialize, get_size2::GetSize,
 )]
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub enum OutputFormat {
-    /// The default full mode will print "pretty" diagnostics.
-    ///
-    /// That is, color will be used when printing to a `tty`.
-    /// Moreover, diagnostic messages may include additional
-    /// context and annotations on the input to help understand
-    /// the message.
+    #[doc = " The default full mode will print \"pretty\" diagnostics."]
+    #[doc = ""]
+    #[doc = " That is, color will be used when printing to a `tty`."]
+    #[doc = " Moreover, diagnostic messages may include additional"]
+    #[doc = " context and annotations on the input to help understand"]
+    #[doc = " the message."]
     #[default]
     Full,
-    /// Print diagnostics in a concise mode.
-    ///
-    /// This will guarantee that each diagnostic is printed on
-    /// a single line. Only the most important or primary aspects
-    /// of the diagnostic are included. Contextual information is
-    /// dropped.
-    ///
-    /// This may use color when printing to a `tty`.
+    #[doc = " Print diagnostics in a concise mode."]
+    #[doc = ""]
+    #[doc = " This will guarantee that each diagnostic is printed on"]
+    #[doc = " a single line. Only the most important or primary aspects"]
+    #[doc = " of the diagnostic are included. Contextual information is"]
+    #[doc = " dropped."]
+    #[doc = ""]
+    #[doc = " This may use color when printing to a `tty`."]
     Concise,
-    /// Print diagnostics in the JSON format expected by GitLab [Code Quality] reports.
-    ///
-    /// [Code Quality]: https://docs.gitlab.com/ci/testing/code_quality/#code-quality-report-format
+    #[doc = " Print diagnostics in the JSON format expected by GitLab [Code Quality] reports."]
+    #[doc = ""]
+    #[doc = " [Code Quality]: https://docs.gitlab.com/ci/testing/code_quality/#code-quality-report-format"]
     Gitlab,
-    /// Print diagnostics in the format used by [GitHub Actions] workflow error annotations.
-    ///
-    /// [GitHub Actions]: https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#setting-an-error-message
+    #[doc = " Print diagnostics in the format used by [GitHub Actions] workflow error annotations."]
+    #[doc = ""]
+    #[doc = " [GitHub Actions]: https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#setting-an-error-message"]
     Github,
-    /// Print diagnostics as a JUnit-style XML report.
+    #[doc = " Print diagnostics as a JUnit-style XML report."]
     #[cfg(feature = "junit")]
     Junit,
-    /// Print diagnostics as a [SARIF] report.
-    ///
-    /// [SARIF]: https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html
+    #[doc = " Print diagnostics as a [SARIF] report."]
+    #[doc = ""]
+    #[doc = " [SARIF]: https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html"]
     Sarif,
 }
 
 impl OutputFormat {
-    /// Returns `true` if this format is intended for users to read directly, in contrast to
-    /// machine-readable or structured formats.
-    ///
-    /// This can be used to check whether information beyond the diagnostics, such as a header or
-    /// `Found N diagnostics` footer, should be included.
     pub const fn is_human_readable(&self) -> bool {
         matches!(self, OutputFormat::Full | OutputFormat::Concise)
     }
 
-    /// Display diagnostics in this output format.
     pub fn display<'a>(
         self,
         db: &'a dyn Db,
@@ -1649,9 +1588,9 @@ impl Combine for OutputFormat {
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct TerminalOptions {
-    /// The format to use for printing diagnostic messages.
-    ///
-    /// Defaults to `full`.
+    #[doc = " The format to use for printing diagnostic messages."]
+    #[doc = ""]
+    #[doc = " Defaults to `full`."]
     #[serde(skip_serializing_if = "Option::is_none")]
     #[option(
         default = r#"full"#,
@@ -1661,9 +1600,9 @@ pub struct TerminalOptions {
         "#
     )]
     pub output_format: Option<RangedValue<OutputFormat>>,
-    /// Use exit code 1, even if all diagnostics only had `warning` severity.
-    ///
-    /// Defaults to `true`.
+    #[doc = " Use exit code 1, even if all diagnostics only had `warning` severity."]
+    #[doc = ""]
+    #[doc = " Defaults to `true`."]
     #[option(
         default = r#"true"#,
         value_type = "bool",
@@ -1691,22 +1630,22 @@ pub struct TerminalOptions {
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct AnalysisOptions {
-    /// This setting controls when ty infers return types for functions without an explicit
-    /// return type annotation.
-    ///
-    /// - `"never"`: Do not infer return types from function bodies. Unannotated functions
-    ///   will have an inferred return type of `Unknown`.
-    /// - `"always"`: Infer return types for unannotated functions and methods.
-    ///
-    /// Enabling return type inference will never override explicit return type annotations.
-    /// Lambda functions are not affected by this setting and their return type will always
-    /// be inferred.
-    ///
-    /// Return types for generator functions and asynchronous functions are currently not
-    /// inferred, but we plan to change this soon.
-    ///
-    /// Functions in stubs and `if TYPE_CHECKING` blocks are never considered for return type
-    /// inference.
+    #[doc = " This setting controls when ty infers return types for functions without an explicit"]
+    #[doc = " return type annotation."]
+    #[doc = ""]
+    #[doc = " - `\"never\"`: Do not infer return types from function bodies. Unannotated functions"]
+    #[doc = "   will have an inferred return type of `Unknown`."]
+    #[doc = " - `\"always\"`: Infer return types for unannotated functions and methods."]
+    #[doc = ""]
+    #[doc = " Enabling return type inference will never override explicit return type annotations."]
+    #[doc = " Lambda functions are not affected by this setting and their return type will always"]
+    #[doc = " be inferred."]
+    #[doc = ""]
+    #[doc = " Return types for generator functions and asynchronous functions are currently not"]
+    #[doc = " inferred, but we plan to change this soon."]
+    #[doc = ""]
+    #[doc = " Functions in stubs and `if TYPE_CHECKING` blocks are never considered for return type"]
+    #[doc = " inference."]
     #[option(
         default = r#""never""#,
         value_type = r#""never" | "always""#,
@@ -1716,22 +1655,22 @@ pub struct AnalysisOptions {
     )]
     pub return_type_inference: Option<ReturnTypeInference>,
 
-    /// Whether ty should use strict narrowing for unspecialized generic classes in
-    /// `isinstance()` and `issubclass()` checks, `match` class patterns, and `TypeIs` checks.
-    ///
-    /// When enabled, ty narrows to the top materialization of the class. For example,
-    /// `isinstance(value, list)` narrows a value of type `object` to `Top[list[Unknown]]`,
-    /// representing the (infinite) union of all possible `list` specializations. Iterating
-    /// over the list would yield values of type `object`.
-    ///
-    /// When disabled, ty uses gradual generic narrowing, preserving compatible type
-    /// arguments from the original type where possible. For example,
-    /// `isinstance(value, list)` narrows a value of type `Sequence[int]` to `list[int]`.
-    /// If no specialization is available, the same check narrows a value of type `object`
-    /// to `list[Unknown]`; items of any type can then be appended to the list. Class
-    /// patterns such as `case list():` follow the same behavior.
-    ///
-    /// Defaults to `false`.
+    #[doc = " Whether ty should use strict narrowing for unspecialized generic classes in"]
+    #[doc = " `isinstance()` and `issubclass()` checks, `match` class patterns, and `TypeIs` checks."]
+    #[doc = ""]
+    #[doc = " When enabled, ty narrows to the top materialization of the class. For example,"]
+    #[doc = " `isinstance(value, list)` narrows a value of type `object` to `Top[list[Unknown]]`,"]
+    #[doc = " representing the (infinite) union of all possible `list` specializations. Iterating"]
+    #[doc = " over the list would yield values of type `object`."]
+    #[doc = ""]
+    #[doc = " When disabled, ty uses gradual generic narrowing, preserving compatible type"]
+    #[doc = " arguments from the original type where possible. For example,"]
+    #[doc = " `isinstance(value, list)` narrows a value of type `Sequence[int]` to `list[int]`."]
+    #[doc = " If no specialization is available, the same check narrows a value of type `object`"]
+    #[doc = " to `list[Unknown]`; items of any type can then be appended to the list. Class"]
+    #[doc = " patterns such as `case list():` follow the same behavior."]
+    #[doc = ""]
+    #[doc = " Defaults to `false`."]
     #[option(
         default = r#"false"#,
         value_type = "bool",
@@ -1742,85 +1681,85 @@ pub struct AnalysisOptions {
     )]
     pub strict_generic_narrowing: Option<bool>,
 
-    /// Configure ty's behavior regarding type inference and narrowing of equality
-    /// checks. Defaults to `false`.
-    ///
-    /// By default, ty makes various assumptions about equality checks that match the
-    /// intuitions of most Python programmers, but may not be fully sound in all situations.
-    /// Enabling this option makes ty more conservative about these assumptions, making it
-    /// less likely to infer `Literal[True]` or `Literal[False]` as the result of an
-    /// equality check. This has various effects on type checking, including fewer type
-    /// narrowing opportunities and more conservative assumptions regarding control flow.
-    ///
-    /// One way in which ty will by default make unsound assumptions is by narrowing an
-    /// object `x` of type `str` to `Literal["a"]` after an `if x == "a"` check. This is
-    /// unsound because a subclass of `str` with value `"a"` will (by default) compare equal
-    /// to `"a"`, but will not be of type `Literal["a"]`:
-    ///
-    /// ```pycon
-    /// >>> # `Literal["a"]` can only be inhabited by instances of exactly `str`, not
-    /// >>> # subclasses, but str subclasses compare equal by default:
-    /// >>> class StringSubclass(str): ...
-    /// ...
-    /// >>> StringSubclass("a") == "a"
-    /// True
-    /// >>>
-    /// >>> # This also applies to `StrEnum`s:
-    /// >>> from enum import StrEnum
-    /// >>> class MyEnum(StrEnum):
-    /// ...     A = "a"
-    /// ...
-    /// >>> MyEnum.A == "a"
-    /// True
-    /// ```
-    ///
-    /// Enabling this option prevents the unsound narrowing of `x` to `Literal["a"]`,
-    /// and instead keeps it as `str`:
-    ///
-    /// ```python
-    /// from typing import Literal
-    ///
-    /// def parse(value: str) -> Literal["a"] | None:
-    ///     # with `strict-equality-semantics = true`, no narrowing will occur here,
-    ///     # and an error will be emitted on the `return` statement.
-    ///     if value == "a":
-    ///         return value
-    ///     return None
-    /// ```
-    ///
-    /// Another assumption ty makes by default is that subclasses will never override `__eq__` or
-    /// `__ne__`. This allows ty to narrow the following union based on an equality check, despite
-    /// the fact that an instance of a subclass of `Foo` could compare equal to `None`, and it's
-    /// perfectly valid to pass an instance of a subclass into the `x` parameter of this function:
-    ///
-    /// ```python
-    /// def narrow(x: Foo | None, other: Foo) -> None:
-    ///     if x == other:
-    ///         # with this option enabled, `x` will still have type `Foo | None` here,
-    ///         # since it is legal to subclass `Foo` and override its `__eq__` method.
-    ///         reveal_type(x)
-    /// ```
-    ///
-    /// Many operations in Python implicitly call `__eq__` under the hood; enabling this option
-    /// will also impact those operations. For example, this option will also impact narrowing from
-    /// `in` checks, and narrowing in `match` statements that use value patterns:
-    ///
-    /// ```python
-    /// def narrow_in(x: Foo | None, other: list[Foo]) -> None:
-    ///     if x in other:
-    ///         # with this option enabled, `x` will still have type `Foo | None` here,
-    ///         # since the `in` operator implicitly calls `__eq__` on each element of `other`.
-    ///         reveal_type(x)
-    ///
-    ///
-    /// def narrow_match(x: str) -> None:
-    ///     match x:
-    ///         case "a":
-    ///             # with this option enabled, `x` will still have type `str` here,
-    ///             # since this `case` branch will be taken by any object that compares
-    ///             # equal to `"a"`, including subclasses of `str`.
-    ///             reveal_type(x)
-    /// ```
+    #[doc = " Configure ty's behavior regarding type inference and narrowing of equality"]
+    #[doc = " checks. Defaults to `false`."]
+    #[doc = ""]
+    #[doc = " By default, ty makes various assumptions about equality checks that match the"]
+    #[doc = " intuitions of most Python programmers, but may not be fully sound in all situations."]
+    #[doc = " Enabling this option makes ty more conservative about these assumptions, making it"]
+    #[doc = " less likely to infer `Literal[True]` or `Literal[False]` as the result of an"]
+    #[doc = " equality check. This has various effects on type checking, including fewer type"]
+    #[doc = " narrowing opportunities and more conservative assumptions regarding control flow."]
+    #[doc = ""]
+    #[doc = " One way in which ty will by default make unsound assumptions is by narrowing an"]
+    #[doc = " object `x` of type `str` to `Literal[\"a\"]` after an `if x == \"a\"` check. This is"]
+    #[doc = " unsound because a subclass of `str` with value `\"a\"` will (by default) compare equal"]
+    #[doc = " to `\"a\"`, but will not be of type `Literal[\"a\"]`:"]
+    #[doc = ""]
+    #[doc = " ```pycon"]
+    #[doc = " >>> # `Literal[\"a\"]` can only be inhabited by instances of exactly `str`, not"]
+    #[doc = " >>> # subclasses, but str subclasses compare equal by default:"]
+    #[doc = " >>> class StringSubclass(str): ..."]
+    #[doc = " ..."]
+    #[doc = " >>> StringSubclass(\"a\") == \"a\""]
+    #[doc = " True"]
+    #[doc = " >>>"]
+    #[doc = " >>> # This also applies to `StrEnum`s:"]
+    #[doc = " >>> from enum import StrEnum"]
+    #[doc = " >>> class MyEnum(StrEnum):"]
+    #[doc = " ...     A = \"a\""]
+    #[doc = " ..."]
+    #[doc = " >>> MyEnum.A == \"a\""]
+    #[doc = " True"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Enabling this option prevents the unsound narrowing of `x` to `Literal[\"a\"]`,"]
+    #[doc = " and instead keeps it as `str`:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " from typing import Literal"]
+    #[doc = ""]
+    #[doc = " def parse(value: str) -> Literal[\"a\"] | None:"]
+    #[doc = "     # with `strict-equality-semantics = true`, no narrowing will occur here,"]
+    #[doc = "     # and an error will be emitted on the `return` statement."]
+    #[doc = "     if value == \"a\":"]
+    #[doc = "         return value"]
+    #[doc = "     return None"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Another assumption ty makes by default is that subclasses will never override `__eq__` or"]
+    #[doc = " `__ne__`. This allows ty to narrow the following union based on an equality check, despite"]
+    #[doc = " the fact that an instance of a subclass of `Foo` could compare equal to `None`, and it's"]
+    #[doc = " perfectly valid to pass an instance of a subclass into the `x` parameter of this function:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def narrow(x: Foo | None, other: Foo) -> None:"]
+    #[doc = "     if x == other:"]
+    #[doc = "         # with this option enabled, `x` will still have type `Foo | None` here,"]
+    #[doc = "         # since it is legal to subclass `Foo` and override its `__eq__` method."]
+    #[doc = "         reveal_type(x)"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Many operations in Python implicitly call `__eq__` under the hood; enabling this option"]
+    #[doc = " will also impact those operations. For example, this option will also impact narrowing from"]
+    #[doc = " `in` checks, and narrowing in `match` statements that use value patterns:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def narrow_in(x: Foo | None, other: list[Foo]) -> None:"]
+    #[doc = "     if x in other:"]
+    #[doc = "         # with this option enabled, `x` will still have type `Foo | None` here,"]
+    #[doc = "         # since the `in` operator implicitly calls `__eq__` on each element of `other`."]
+    #[doc = "         reveal_type(x)"]
+    #[doc = ""]
+    #[doc = ""]
+    #[doc = " def narrow_match(x: str) -> None:"]
+    #[doc = "     match x:"]
+    #[doc = "         case \"a\":"]
+    #[doc = "             # with this option enabled, `x` will still have type `str` here,"]
+    #[doc = "             # since this `case` branch will be taken by any object that compares"]
+    #[doc = "             # equal to `\"a\"`, including subclasses of `str`."]
+    #[doc = "             reveal_type(x)"]
+    #[doc = " ```"]
     #[option(
         default = r#"false"#,
         value_type = "bool",
@@ -1832,15 +1771,15 @@ pub struct AnalysisOptions {
     #[serde(alias = "strict-literal-narrowing")]
     pub strict_equality_semantics: Option<bool>,
 
-    /// Whether ty should respect `type: ignore` comments.
-    ///
-    /// When set to `false`, `type: ignore` comments are treated like any other normal
-    /// comment and can't be used to suppress ty errors (you have to use `ty: ignore` instead).
-    ///
-    /// Setting this option can be useful when using ty alongside other type checkers or when
-    /// you prefer using `ty: ignore` over `type: ignore`.
-    ///
-    /// Defaults to `true`.
+    #[doc = " Whether ty should respect `type: ignore` comments."]
+    #[doc = ""]
+    #[doc = " When set to `false`, `type: ignore` comments are treated like any other normal"]
+    #[doc = " comment and can't be used to suppress ty errors (you have to use `ty: ignore` instead)."]
+    #[doc = ""]
+    #[doc = " Setting this option can be useful when using ty alongside other type checkers or when"]
+    #[doc = " you prefer using `ty: ignore` over `type: ignore`."]
+    #[doc = ""]
+    #[doc = " Defaults to `true`."]
     #[option(
         default = r#"true"#,
         value_type = "bool",
@@ -1851,22 +1790,22 @@ pub struct AnalysisOptions {
     )]
     pub respect_type_ignore_comments: Option<bool>,
 
-    /// A list of module glob patterns for which `import-not-found` and
-    /// `missing-module-member` diagnostics should be suppressed.
-    /// For `from pkg import name`, ty matches against `pkg` if the module cannot be resolved,
-    /// and against `pkg.name` if the module resolves but the name cannot be imported.
-    ///
-    /// Details on supported glob patterns:
-    /// - `*` matches zero or more characters except `.`. For example, `foo.*` matches `foo.bar` but
-    ///   not `foo.bar.baz`; `foo*` matches `foo` and `foobar` but not `foo.bar` or `barfoo`; and `*foo`
-    ///   matches `foo` and `barfoo` but not `foo.bar` or `foobar`.
-    /// - `**` matches any number of module components (e.g., `foo.**` matches `foo`, `foo.bar`, etc.)
-    /// - Prefix a pattern with `!` to exclude matching modules
-    ///
-    /// When multiple patterns match, later entries take precedence.
-    ///
-    /// Glob patterns can be used in combinations with each other. For example, to suppress errors for
-    /// any module where the first component contains the substring `test`, use `*test*.**`.
+    #[doc = " A list of module glob patterns for which `import-not-found` and"]
+    #[doc = " `missing-module-member` diagnostics should be suppressed."]
+    #[doc = " For `from pkg import name`, ty matches against `pkg` if the module cannot be resolved,"]
+    #[doc = " and against `pkg.name` if the module resolves but the name cannot be imported."]
+    #[doc = ""]
+    #[doc = " Details on supported glob patterns:"]
+    #[doc = " - `*` matches zero or more characters except `.`. For example, `foo.*` matches `foo.bar` but"]
+    #[doc = "   not `foo.bar.baz`; `foo*` matches `foo` and `foobar` but not `foo.bar` or `barfoo`; and `*foo`"]
+    #[doc = "   matches `foo` and `barfoo` but not `foo.bar` or `foobar`."]
+    #[doc = " - `**` matches any number of module components (e.g., `foo.**` matches `foo`, `foo.bar`, etc.)"]
+    #[doc = " - Prefix a pattern with `!` to exclude matching modules"]
+    #[doc = ""]
+    #[doc = " When multiple patterns match, later entries take precedence."]
+    #[doc = ""]
+    #[doc = " Glob patterns can be used in combinations with each other. For example, to suppress errors for"]
+    #[doc = " any module where the first component contains the substring `test`, use `*test*.**`."]
     #[serde(skip_serializing_if = "Option::is_none")]
     #[option(
         default = r#"[]"#,
@@ -1878,20 +1817,20 @@ pub struct AnalysisOptions {
     )]
     pub allowed_unresolved_imports: Option<Vec<RangedValue<String>>>,
 
-    /// A list of module glob patterns whose imports should be replaced with `typing.Any`.
-    ///
-    /// Unlike `allowed-unresolved-imports`, this setting replaces the module's type information
-    /// with `typing.Any` even if the module can be resolved. Import diagnostics are
-    /// unconditionally suppressed for matching modules.
-    ///
-    /// - Prefix a pattern with `!` to exclude matching modules
-    ///
-    /// When multiple patterns match, later entries take precedence.
-    ///
-    /// Glob patterns can be used in combinations with each other. For example, to suppress errors for
-    /// any module where the first component contains the substring `test`, use `*test*.**`.
-    ///
-    /// When multiple patterns match, later entries take precedence.
+    #[doc = " A list of module glob patterns whose imports should be replaced with `typing.Any`."]
+    #[doc = ""]
+    #[doc = " Unlike `allowed-unresolved-imports`, this setting replaces the module's type information"]
+    #[doc = " with `typing.Any` even if the module can be resolved. Import diagnostics are"]
+    #[doc = " unconditionally suppressed for matching modules."]
+    #[doc = ""]
+    #[doc = " - Prefix a pattern with `!` to exclude matching modules"]
+    #[doc = ""]
+    #[doc = " When multiple patterns match, later entries take precedence."]
+    #[doc = ""]
+    #[doc = " Glob patterns can be used in combinations with each other. For example, to suppress errors for"]
+    #[doc = " any module where the first component contains the substring `test`, use `*test*.**`."]
+    #[doc = ""]
+    #[doc = " When multiple patterns match, later entries take precedence."]
     #[serde(skip_serializing_if = "Option::is_none")]
     #[option(
         default = r#"[]"#,
@@ -2042,33 +1981,33 @@ fn build_module_glob_set(
     })
 }
 
-/// Configuration override that applies to specific files based on glob patterns.
-///
-/// An override allows you to apply different rule configurations to specific
-/// files or directories. Multiple overrides can match the same file, with
-/// later overrides take precedence. Override rules take precedence over global
-/// rules for matching files.
-///
-/// For example, to relax enforcement of rules in test files:
-///
-/// ```toml
-/// [[tool.ty.overrides]]
-/// include = ["tests/**", "**/test_*.py"]
-///
-/// [tool.ty.overrides.rules]
-/// possibly-unresolved-reference = "warn"
-/// ```
-///
-/// Or, to ignore a rule in generated files but retain enforcement in an important file:
-///
-/// ```toml
-/// [[tool.ty.overrides]]
-/// include = ["generated/**"]
-/// exclude = ["generated/important.py"]
-///
-/// [tool.ty.overrides.rules]
-/// possibly-unresolved-reference = "ignore"
-/// ```
+#[doc = " Configuration override that applies to specific files based on glob patterns."]
+#[doc = ""]
+#[doc = " An override allows you to apply different rule configurations to specific"]
+#[doc = " files or directories. Multiple overrides can match the same file, with"]
+#[doc = " later overrides take precedence. Override rules take precedence over global"]
+#[doc = " rules for matching files."]
+#[doc = ""]
+#[doc = " For example, to relax enforcement of rules in test files:"]
+#[doc = ""]
+#[doc = " ```toml"]
+#[doc = " [[tool.ty.overrides]]"]
+#[doc = " include = [\"tests/**\", \"**/test_*.py\"]"]
+#[doc = ""]
+#[doc = " [tool.ty.overrides.rules]"]
+#[doc = " possibly-unresolved-reference = \"warn\""]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Or, to ignore a rule in generated files but retain enforcement in an important file:"]
+#[doc = ""]
+#[doc = " ```toml"]
+#[doc = " [[tool.ty.overrides]]"]
+#[doc = " include = [\"generated/**\"]"]
+#[doc = " exclude = [\"generated/important.py\"]"]
+#[doc = ""]
+#[doc = " [tool.ty.overrides.rules]"]
+#[doc = " possibly-unresolved-reference = \"ignore\""]
+#[doc = " ```"]
 #[derive(
     Debug,
     Default,
@@ -2124,13 +2063,13 @@ impl Deref for OverridesOptions {
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct OverrideOptions {
-    /// A list of file and directory patterns to include for this override.
-    ///
-    /// The `include` option follows a similar syntax to `.gitignore` but reversed:
-    /// Including a file or directory will make it so that it (and its contents)
-    /// are affected by this override.
-    ///
-    /// If not specified, defaults to `["**"]` (matches all files).
+    #[doc = " A list of file and directory patterns to include for this override."]
+    #[doc = ""]
+    #[doc = " The `include` option follows a similar syntax to `.gitignore` but reversed:"]
+    #[doc = " Including a file or directory will make it so that it (and its contents)"]
+    #[doc = " are affected by this override."]
+    #[doc = ""]
+    #[doc = " If not specified, defaults to `[\"**\"]` (matches all files)."]
     #[serde(skip_serializing_if = "Option::is_none")]
     #[option(
         default = r#"null"#,
@@ -2145,12 +2084,12 @@ pub struct OverrideOptions {
     )]
     include: Option<RangedValue<Vec<RelativeGlobPattern>>>,
 
-    /// A list of file and directory patterns to exclude from this override.
-    ///
-    /// Patterns follow a syntax similar to `.gitignore`.
-    /// Exclude patterns take precedence over include patterns within the same override.
-    ///
-    /// If not specified, defaults to `[]` (excludes no files).
+    #[doc = " A list of file and directory patterns to exclude from this override."]
+    #[doc = ""]
+    #[doc = " Patterns follow a syntax similar to `.gitignore`."]
+    #[doc = " Exclude patterns take precedence over include patterns within the same override."]
+    #[doc = ""]
+    #[doc = " If not specified, defaults to `[]` (excludes no files)."]
     #[serde(skip_serializing_if = "Option::is_none")]
     #[option(
         default = r#"null"#,
@@ -2167,11 +2106,11 @@ pub struct OverrideOptions {
     )]
     exclude: Option<RangedValue<Vec<RelativeGlobPattern>>>,
 
-    /// Rule overrides for files matching the include/exclude patterns.
-    ///
-    /// These rules will be merged with the global rules, with override rules
-    /// taking precedence for matching files. You can set rules to different
-    /// severity levels or disable them entirely.
+    #[doc = " Rule overrides for files matching the include/exclude patterns."]
+    #[doc = ""]
+    #[doc = " These rules will be merged with the global rules, with override rules"]
+    #[doc = " taking precedence for matching files. You can set rules to different"]
+    #[doc = " severity levels or disable them entirely."]
     #[serde(skip_serializing_if = "Option::is_none")]
     #[option(
         default = r#"{...}"#,
@@ -2366,43 +2305,33 @@ impl OverrideOptions {
     }
 }
 
-/// The options for an override but without the include/exclude patterns.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Combine, get_size2::GetSize)]
 pub(super) struct InnerOverrideOptions {
-    /// Raw rule options as specified in the configuration.
-    /// Used when multiple overrides match a file and need to be merged.
     pub(super) rules: Option<Rules>,
 
     pub(super) analysis: Option<AnalysisOptions>,
 }
 
-/// A failure to resolve a project's or standalone script's program settings.
 #[derive(Debug, Error)]
 pub enum ToProgramSettingsError {
-    /// The explicitly configured Python environment could not be resolved.
     #[error(transparent)]
     PythonEnvironment(SitePackagesDiscoveryError),
 
-    /// No explicitly configured Python environment was available, and discovery failed.
     #[error("Failed to discover local Python environment")]
     PythonEnvironmentDiscovery(#[source] SitePackagesDiscoveryError),
 
-    /// The resolved Python environment did not contain usable site-packages directories.
     #[error("Failed to discover the site-packages directory")]
     SitePackagesDiscovery(#[source] SitePackagesDiscoveryError),
 
-    /// One of the configured Python module search paths could not be resolved.
     #[error(transparent)]
     SearchPaths(#[from] SearchPathSettingsError),
 }
 
 impl ToProgramSettingsError {
-    /// Returns the program-settings error without its optional diagnostic detail.
     pub(crate) fn message(&self) -> String {
         self.to_string()
     }
 
-    /// Returns details for failures whose message only identifies the failed operation.
     pub(crate) fn hint(&self) -> Option<String> {
         match self {
             Self::PythonEnvironmentDiscovery(error) | Self::SitePackagesDiscovery(error) => {
@@ -2436,7 +2365,6 @@ impl ToProgramSettingsError {
     }
 }
 
-/// Error returned when the settings can't be resolved because of a hard error.
 #[derive(Debug)]
 pub struct ToSettingsError {
     diagnostic: Box<OptionDiagnostic>,

@@ -104,36 +104,36 @@ fn is_single_argument_parenthesized(argument: &Expr, call_end: TextSize, source:
     false
 }
 
-/// Returns `true` if the arguments can hug directly to the enclosing parentheses in the call, as
-/// in Black's `hug_parens_with_braces_and_square_brackets` preview style behavior.
-///
-/// For example, in preview style, given:
-/// ```python
-/// func([1, 2, 3,])
-/// ```
-///
-/// We want to format it as:
-/// ```python
-/// func([
-///     1,
-///     2,
-///     3,
-/// ])
-/// ```
-///
-/// As opposed to:
-/// ```python
-/// func(
-///     [
-///         1,
-///         2,
-///         3,
-///     ]
-/// )
-/// ```
-///
-/// Hugging should only be applied to single-argument collections, like lists, or starred versions
-/// of those collections.
+#[doc = " Returns `true` if the arguments can hug directly to the enclosing parentheses in the call, as"]
+#[doc = " in Black's `hug_parens_with_braces_and_square_brackets` preview style behavior."]
+#[doc = ""]
+#[doc = " For example, in preview style, given:"]
+#[doc = " ```python"]
+#[doc = " func([1, 2, 3,])"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " We want to format it as:"]
+#[doc = " ```python"]
+#[doc = " func(["]
+#[doc = "     1,"]
+#[doc = "     2,"]
+#[doc = "     3,"]
+#[doc = " ])"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " As opposed to:"]
+#[doc = " ```python"]
+#[doc = " func("]
+#[doc = "     ["]
+#[doc = "         1,"]
+#[doc = "         2,"]
+#[doc = "         3,"]
+#[doc = "     ]"]
+#[doc = " )"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Hugging should only be applied to single-argument collections, like lists, or starred versions"]
+#[doc = " of those collections."]
 fn is_arguments_huggable(arguments: &Arguments, context: &PyFormatContext) -> bool {
     let arg = match (arguments.args.as_ref(), arguments.keywords.as_ref()) {
         ([arg], []) => arg,
@@ -161,21 +161,21 @@ fn is_arguments_huggable(arguments: &Arguments, context: &PyFormatContext) -> bo
         && commas::has_magic_trailing_comma(TextRange::new(arg.end(), arguments.end()), context))
 }
 
-/// Returns `true` if `string` is a multiline string that is not implicitly concatenated and there's no
-/// newline between the opening parentheses of arguments and the quotes of the string:
-///
-/// ```python
-/// # Hug this string
-/// call("""test
-/// multiline""")
-///
-/// # Don't hug because there's a newline between the opening parentheses and the quotes:
-/// call(
-///     """"
-///     test
-///     """"
-/// )
-/// ```
+#[doc = " Returns `true` if `string` is a multiline string that is not implicitly concatenated and there's no"]
+#[doc = " newline between the opening parentheses of arguments and the quotes of the string:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " # Hug this string"]
+#[doc = " call(\"\"\"test"]
+#[doc = " multiline\"\"\")"]
+#[doc = ""]
+#[doc = " # Don't hug because there's a newline between the opening parentheses and the quotes:"]
+#[doc = " call("]
+#[doc = "     \"\"\"\""]
+#[doc = "     test"]
+#[doc = "     \"\"\"\""]
+#[doc = " )"]
+#[doc = " ```"]
 fn is_huggable_string_argument(
     string: StringLike,
     arguments: &Arguments,

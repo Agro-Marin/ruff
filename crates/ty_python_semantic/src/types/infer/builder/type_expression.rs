@@ -40,8 +40,6 @@ use crate::types::{
 };
 use crate::{FxOrderSet, SemanticModel, add_inferred_python_version_hint_to_diagnostic};
 
-/// The type an annotation denotes and, when valid in the enclosing `|`'s context, its runtime value.
-/// For example, `bool | int` denotes `int` but evaluates to a union object.
 struct InferredUnionOperand<'db> {
     annotation: Type<'db>,
     runtime_value: Option<Type<'db>>,
@@ -49,13 +47,10 @@ struct InferredUnionOperand<'db> {
 
 enum LegacyTypeAliasReference<'db> {
     Alias(Type<'db>, Option<GenericContext<'db>>),
-    /// The definition is invalid as a type alias, and its use has been rejected.
     Invalid,
-    /// Use ordinary value-to-type conversion, including recovery for invalid type arguments.
     ValueFallback,
 }
 
-/// Type expressions
 impl<'db> TypeInferenceBuilder<'db, '_> {
     fn legacy_type_alias_reference(
         &mut self,
@@ -99,17 +94,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         LegacyTypeAliasReference::Alias(ty, parameters)
     }
 
-    /// Infer the value type and optional source definition for an assignment such as
-    /// `Forwarded = Items` or `Forwarded = module.Items`. The caller uses the definition to
-    /// preserve the referenced alias's type parameters.
-    ///
-    /// `legacy_type_alias_definition` first tries `forwarding_alias_definition`. For a simple name,
-    /// that lookup follows bindings without inferring their values, avoiding recursive alias
-    /// cycles. When it cannot identify an alias, this method uses normal expression inference
-    /// to account for conditional bindings, fallback scopes, and locally narrowed attributes.
-    ///
-    /// The returned type describes the referenced value, without conversion to the type it denotes
-    /// or default specialization. Diagnostics are reported by ordinary assignment checking.
     pub(in crate::types::infer) fn finish_implicit_alias_reference(
         mut self,
         definition: Definition<'db>,
@@ -127,13 +111,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         reference
     }
 
-    /// Infer an ordinary assignment's right-hand side as a type expression to explain
-    /// why its value cannot be used as a type.
-    ///
-    /// For example, `Number = type(1)` is valid at runtime, but using `Number` as a type
-    /// is invalid because the right-hand side is a call. The caller attaches the returned
-    /// `invalid-type-form` diagnostics as subdiagnostics at that reference. Collect them
-    /// even when the defining file is unchecked or suppresses diagnostics.
     pub(in crate::types::infer) fn finish_non_alias_type_expression_diagnostics(
         mut self,
         definition: Definition<'db>,
@@ -187,7 +164,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         self.inference_flags().type_expression_context()
     }
 
-    /// Infer the type of a type expression.
     pub(super) fn infer_type_expression(&mut self, expression: &ast::Expr) -> Type<'db> {
         let ty = self.with_type_expression_context(|builder| {
             builder.infer_type_expression_no_store(expression)
@@ -230,9 +206,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         result
     }
 
-    /// Similar to [`infer_type_expression`], but accepts a [`DeferredExpressionState`].
-    ///
-    /// [`infer_type_expression`]: TypeInferenceBuilder::infer_type_expression
     pub(super) fn infer_type_expression_with_state(
         &mut self,
         expression: &ast::Expr,
@@ -256,7 +229,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
             })
     }
 
-    /// Resolve a type-expression reference once, retaining its source definition.
     pub(super) fn infer_type_expression_reference(
         &mut self,
         expression: &ast::Expr,
@@ -384,7 +356,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         )
     }
 
-    /// Find diagnostics explaining why the referenced assignment is not a valid type alias.
     fn find_non_alias_diagnostics(
         &self,
         ty: Type<'db>,
@@ -400,7 +371,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         (!causes.is_empty()).then_some(causes)
     }
 
-    /// Attach the errors from the invalid definition as notes at the use site.
     fn add_non_alias_diagnostics(diagnostic: &mut Diagnostic, causes: &TypeCheckDiagnostics) {
         for cause in causes {
             let mut sub = SubDiagnostic::new(SubDiagnosticSeverity::Info, cause.headline_message());
@@ -417,7 +387,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
             && !self.is_in_type_checking_block(self.scope(), expression)
     }
 
-    /// Infer the type of a type expression without storing the result.
     pub(super) fn infer_type_expression_no_store(&mut self, expression: &ast::Expr) -> Type<'db> {
         let db = self.db();
         let env = self.program_environment();
@@ -1504,7 +1473,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         }
     }
 
-    /// Infer the type of a string type expression.
     pub(super) fn infer_string_type_expression(
         &mut self,
         string: &ast::ExprStringLiteral,
@@ -1552,13 +1520,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         }
     }
 
-    /// Return the type represented by a `tuple[]` expression in a type annotation.
-    ///
-    /// This method assumes that a type has already been inferred and stored for the `value`
-    /// of the subscript passed in.
-    ///
-    /// Recovers a bare `TypeVarTuple` as `*tuple[Unknown, ...]`, preserving surrounding elements.
-    /// An enclosing `tuple[tuple[Ts]]` still has exactly one element.
     pub(super) fn infer_tuple_type_expression(
         &mut self,
         tuple: &ast::ExprSubscript,
@@ -1742,7 +1703,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         }
     }
 
-    /// Given the slice of a `type[]` annotation, return the type that the annotation represents
     fn infer_subclass_of_type_expression(&mut self, slice: &ast::Expr) -> Type<'db> {
         let db = self.db();
         let env = self.program_environment();
@@ -1907,7 +1867,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         }
     }
 
-    /// Infer the type of an explicitly specialized generic legacy type alias.
     pub(crate) fn infer_explicit_type_alias_specialization(
         &mut self,
         subscript: &ast::ExprSubscript,
@@ -2363,7 +2322,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         ty
     }
 
-    /// Infer the type of a `Callable[...]` type expression.
     pub(crate) fn infer_callable_type(&mut self, subscript: &ast::ExprSubscript) -> Type<'db> {
         fn inner<'db>(
             builder: &mut TypeInferenceBuilder<'db, '_>,
@@ -3209,11 +3167,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         })
     }
 
-    /// Infer the first argument to a `typing.Callable` type expression and returns the
-    /// corresponding [`Parameters`].
-    ///
-    /// It returns `None` if the argument is invalid i.e., not a list of types, parameter
-    /// specification, `typing.Concatenate`, or `...`.
     fn infer_callable_parameter_types(
         &mut self,
         parameters: &ast::Expr,
@@ -3343,7 +3296,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         None
     }
 
-    /// Infer the parameter types represented by a `typing.Concatenate` special form.
     pub(super) fn infer_concatenate_special_form(
         &mut self,
         subscript: &ast::ExprSubscript,
@@ -3416,9 +3368,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         result
     }
 
-    /// Infer the last argument to a `typing.Concatenate` special form, which can be either `...`
-    /// (for gradual typing), a `ParamSpec` type variable, or a string annotation that evaluates to
-    /// a `ParamSpec` type variable.
     fn infer_concatenate_tail(&mut self, expr: &ast::Expr) -> Option<ConcatenateTail<'db>> {
         match expr {
             ast::Expr::EllipsisLiteral(_) => Some(ConcatenateTail::Gradual),
@@ -3484,10 +3433,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         }
     }
 
-    /// Check whether a type variable can be used in the current type expression.
-    ///
-    /// Unbound variables fall back to `Unknown`. Bound variables retain their type so that an
-    /// invalid scope does not also make `Callable[P, R]` or `tuple[*Ts]` appear malformed.
     fn check_type_variable_scope(&self, expression: &ast::Expr, ty: Type<'db>) -> Type<'db> {
         let db = self.db();
         if let Type::TypeVar(typevar) = ty

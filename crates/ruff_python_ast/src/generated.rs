@@ -4,7 +4,7 @@
 use crate::name::Name;
 use crate::visitor::source_order::SourceOrderVisitor;
 
-/// See also [mod](https://docs.python.org/3/library/ast.html#ast.mod)
+#[doc = " See also [mod](https://docs.python.org/3/library/ast.html#ast.mod)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub enum Mod {
@@ -119,7 +119,7 @@ impl Mod {
     }
 }
 
-/// See also [stmt](https://docs.python.org/3/library/ast.html#ast.stmt)
+#[doc = " See also [stmt](https://docs.python.org/3/library/ast.html#ast.stmt)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub enum Stmt {
@@ -1292,7 +1292,7 @@ impl Stmt {
     }
 }
 
-/// See also [expr](https://docs.python.org/3/library/ast.html#ast.expr)
+#[doc = " See also [expr](https://docs.python.org/3/library/ast.html#ast.expr)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub enum Expr {
@@ -2833,7 +2833,7 @@ impl Expr {
     }
 }
 
-/// See also [excepthandler](https://docs.python.org/3/library/ast.html#ast.excepthandler)
+#[doc = " See also [excepthandler](https://docs.python.org/3/library/ast.html#ast.excepthandler)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub enum ExceptHandler {
@@ -3012,7 +3012,7 @@ impl InterpolatedStringElement {
     }
 }
 
-/// See also [pattern](https://docs.python.org/3/library/ast.html#ast.pattern)
+#[doc = " See also [pattern](https://docs.python.org/3/library/ast.html#ast.pattern)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub enum Pattern {
@@ -3403,7 +3403,7 @@ impl Pattern {
     }
 }
 
-/// See also [type_param](https://docs.python.org/3/library/ast.html#ast.type_param)
+#[doc = " See also [type_param](https://docs.python.org/3/library/ast.html#ast.type_param)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub enum TypeParam {
@@ -4837,7 +4837,7 @@ impl TypeParam {
     }
 }
 
-/// See also [mod](https://docs.python.org/3/library/ast.html#ast.mod)
+#[doc = " See also [mod](https://docs.python.org/3/library/ast.html#ast.mod)"]
 #[derive(Clone, Copy, Debug, PartialEq, is_macro::Is)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub enum ModRef<'a> {
@@ -4884,7 +4884,7 @@ impl crate::HasNodeIndex for ModRef<'_> {
     }
 }
 
-/// See also [stmt](https://docs.python.org/3/library/ast.html#ast.stmt)
+#[doc = " See also [stmt](https://docs.python.org/3/library/ast.html#ast.stmt)"]
 #[derive(Clone, Copy, Debug, PartialEq, is_macro::Is)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub enum StmtRef<'a> {
@@ -5186,7 +5186,7 @@ impl crate::HasNodeIndex for StmtRef<'_> {
     }
 }
 
-/// See also [expr](https://docs.python.org/3/library/ast.html#ast.expr)
+#[doc = " See also [expr](https://docs.python.org/3/library/ast.html#ast.expr)"]
 #[derive(Clone, Copy, Debug, PartialEq, is_macro::Is)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub enum ExprRef<'a> {
@@ -5576,7 +5576,7 @@ impl crate::HasNodeIndex for ExprRef<'_> {
     }
 }
 
-/// See also [excepthandler](https://docs.python.org/3/library/ast.html#ast.excepthandler)
+#[doc = " See also [excepthandler](https://docs.python.org/3/library/ast.html#ast.excepthandler)"]
 #[derive(Clone, Copy, Debug, PartialEq, is_macro::Is)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub enum ExceptHandlerRef<'a> {
@@ -5661,7 +5661,7 @@ impl crate::HasNodeIndex for InterpolatedStringElementRef<'_> {
     }
 }
 
-/// See also [pattern](https://docs.python.org/3/library/ast.html#ast.pattern)
+#[doc = " See also [pattern](https://docs.python.org/3/library/ast.html#ast.pattern)"]
 #[derive(Clone, Copy, Debug, PartialEq, is_macro::Is)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub enum PatternRef<'a> {
@@ -5768,7 +5768,7 @@ impl crate::HasNodeIndex for PatternRef<'_> {
     }
 }
 
-/// See also [type_param](https://docs.python.org/3/library/ast.html#ast.type_param)
+#[doc = " See also [type_param](https://docs.python.org/3/library/ast.html#ast.type_param)"]
 #[derive(Clone, Copy, Debug, PartialEq, is_macro::Is)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub enum TypeParamRef<'a> {
@@ -5825,7 +5825,6 @@ impl crate::HasNodeIndex for TypeParamRef<'_> {
     }
 }
 
-/// A flattened enumeration of all AST nodes.
 #[derive(Copy, Clone, Debug, is_macro::Is, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub enum AnyNodeRef<'a> {
@@ -7417,15 +7416,6 @@ impl AnyNodeRef<'_> {
     }
 }
 
-/// An enumeration of all AST nodes.
-///
-/// Unlike `AnyNodeRef`, this type does not flatten nested enums, so its variants only
-/// consist of the "root" AST node types. This is useful as it exposes references to the
-/// original enums, not just references to their inner values.
-///
-/// For example, `AnyRootNodeRef::Mod` contains a reference to the `Mod` enum, while
-/// `AnyNodeRef` has top-level `AnyNodeRef::ModModule` and `AnyNodeRef::ModExpression`
-/// variants.
 #[derive(Copy, Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub enum AnyRootNodeRef<'a> {
@@ -7458,10 +7448,6 @@ pub enum AnyRootNodeRef<'a> {
     Identifier(&'a crate::Identifier),
 }
 
-/// The unflattened enum or struct type stored by an [`AnyRootNodeRef`].
-///
-/// Unlike [`NodeKind`], this does not distinguish variants of root enums such as [`Stmt`]
-/// and [`Expr`].
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 #[repr(u8)]
@@ -7496,7 +7482,6 @@ pub enum RootNodeKind {
 }
 
 impl RootNodeKind {
-    /// All root node kinds in discriminant order.
     pub const ALL: &'static [Self] = &[
         Self::Mod,
         Self::Stmt,
@@ -7527,7 +7512,6 @@ impl RootNodeKind {
         Self::Identifier,
     ];
 
-    /// Returns the root node kind with the given discriminant.
     #[inline]
     pub fn from_u8(value: u8) -> Option<Self> {
         match value {
@@ -8838,7 +8822,6 @@ impl crate::HasNodeIndex for AnyRootNodeRef<'_> {
 }
 
 impl<'a> AnyRootNodeRef<'a> {
-    /// Decomposes this reference into its root node kind and a type-erased pointer.
     #[inline]
     pub fn into_raw_parts(self) -> (RootNodeKind, std::ptr::NonNull<()>) {
         match self {
@@ -8942,15 +8925,15 @@ impl<'a> AnyRootNodeRef<'a> {
         }
     }
 
-    /// Reconstructs an AST reference from its root node kind and type-erased pointer.
-    ///
-    /// # Safety
-    ///
-    /// - `pointer` must be properly aligned for and point to the exact root node type
-    ///   represented by `kind`.
-    /// - The pointer's provenance must permit reads of a complete, initialized, and valid
-    ///   value of that type.
-    /// - The pointed-to value must not be moved, dropped, or accessed mutably for `'a`.
+    #[doc = " Reconstructs this reference from its root node kind and type-erased pointer."]
+    #[doc = ""]
+    #[doc = " # Safety"]
+    #[doc = ""]
+    #[doc = " - `pointer` must be properly aligned for and point to the exact root node type"]
+    #[doc = "   represented by `kind`."]
+    #[doc = " - The pointer's provenance must permit reads of a complete, initialized, and valid"]
+    #[doc = "   value of that type."]
+    #[doc = " - The pointed-to value must not be moved, dropped, or accessed mutably for `'a`."]
     #[inline]
     #[expect(unsafe_code, reason = "reconstructs a type-erased AST reference")]
     pub unsafe fn from_raw_parts(kind: RootNodeKind, pointer: std::ptr::NonNull<()>) -> Self {
@@ -9274,7 +9257,7 @@ impl AnyNodeRef<'_> {
     }
 }
 
-/// See also [Module](https://docs.python.org/3/library/ast.html#ast.Module)
+#[doc = " See also [Module](https://docs.python.org/3/library/ast.html#ast.Module)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct ModModule {
@@ -9283,7 +9266,7 @@ pub struct ModModule {
     pub body: thin_vec::ThinVec<Stmt>,
 }
 
-/// See also [Module](https://docs.python.org/3/library/ast.html#ast.Module)
+#[doc = " See also [Module](https://docs.python.org/3/library/ast.html#ast.Module)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct ModExpression {
@@ -9292,10 +9275,10 @@ pub struct ModExpression {
     pub body: Box<Expr>,
 }
 
-/// See also [FunctionDef](https://docs.python.org/3/library/ast.html#ast.FunctionDef)
-/// and [AsyncFunctionDef](https://docs.python.org/3/library/ast.html#ast.AsyncFunctionDef).
-///
-/// This type differs from the original Python AST, as it collapses the synchronous and asynchronous variants into a single type.
+#[doc = " See also [FunctionDef](https://docs.python.org/3/library/ast.html#ast.FunctionDef)"]
+#[doc = " and [AsyncFunctionDef](https://docs.python.org/3/library/ast.html#ast.AsyncFunctionDef)."]
+#[doc = " "]
+#[doc = " This type differs from the original Python AST, as it collapses the synchronous and asynchronous variants into a single type."]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct StmtFunctionDef {
@@ -9310,7 +9293,7 @@ pub struct StmtFunctionDef {
     pub body: thin_vec::ThinVec<Stmt>,
 }
 
-/// See also [ClassDef](https://docs.python.org/3/library/ast.html#ast.ClassDef)
+#[doc = " See also [ClassDef](https://docs.python.org/3/library/ast.html#ast.ClassDef)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct StmtClassDef {
@@ -9323,7 +9306,7 @@ pub struct StmtClassDef {
     pub body: thin_vec::ThinVec<Stmt>,
 }
 
-/// See also [Return](https://docs.python.org/3/library/ast.html#ast.Return)
+#[doc = " See also [Return](https://docs.python.org/3/library/ast.html#ast.Return)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct StmtReturn {
@@ -9332,7 +9315,7 @@ pub struct StmtReturn {
     pub value: Option<Box<Expr>>,
 }
 
-/// See also [Delete](https://docs.python.org/3/library/ast.html#ast.Delete)
+#[doc = " See also [Delete](https://docs.python.org/3/library/ast.html#ast.Delete)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct StmtDelete {
@@ -9341,7 +9324,7 @@ pub struct StmtDelete {
     pub targets: Vec<Expr>,
 }
 
-/// See also [TypeAlias](https://docs.python.org/3/library/ast.html#ast.TypeAlias)
+#[doc = " See also [TypeAlias](https://docs.python.org/3/library/ast.html#ast.TypeAlias)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct StmtTypeAlias {
@@ -9352,7 +9335,7 @@ pub struct StmtTypeAlias {
     pub value: Box<Expr>,
 }
 
-/// See also [Assign](https://docs.python.org/3/library/ast.html#ast.Assign)
+#[doc = " See also [Assign](https://docs.python.org/3/library/ast.html#ast.Assign)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct StmtAssign {
@@ -9362,7 +9345,7 @@ pub struct StmtAssign {
     pub value: Box<Expr>,
 }
 
-/// See also [AugAssign](https://docs.python.org/3/library/ast.html#ast.AugAssign)
+#[doc = " See also [AugAssign](https://docs.python.org/3/library/ast.html#ast.AugAssign)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct StmtAugAssign {
@@ -9373,7 +9356,7 @@ pub struct StmtAugAssign {
     pub value: Box<Expr>,
 }
 
-/// See also [AnnAssign](https://docs.python.org/3/library/ast.html#ast.AnnAssign)
+#[doc = " See also [AnnAssign](https://docs.python.org/3/library/ast.html#ast.AnnAssign)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct StmtAnnAssign {
@@ -9385,10 +9368,10 @@ pub struct StmtAnnAssign {
     pub simple: bool,
 }
 
-/// See also [For](https://docs.python.org/3/library/ast.html#ast.For)
-/// and [AsyncFor](https://docs.python.org/3/library/ast.html#ast.AsyncFor).
-///
-/// This type differs from the original Python AST, as it collapses the synchronous and asynchronous variants into a single type.
+#[doc = " See also [For](https://docs.python.org/3/library/ast.html#ast.For)"]
+#[doc = " and [AsyncFor](https://docs.python.org/3/library/ast.html#ast.AsyncFor)."]
+#[doc = " "]
+#[doc = " This type differs from the original Python AST, as it collapses the synchronous and asynchronous variants into a single type."]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct StmtFor {
@@ -9401,8 +9384,8 @@ pub struct StmtFor {
     pub orelse: thin_vec::ThinVec<Stmt>,
 }
 
-/// See also [While](https://docs.python.org/3/library/ast.html#ast.While)
-/// and [AsyncWhile](https://docs.python.org/3/library/ast.html#ast.AsyncWhile).
+#[doc = " See also [While](https://docs.python.org/3/library/ast.html#ast.While)"]
+#[doc = " and [AsyncWhile](https://docs.python.org/3/library/ast.html#ast.AsyncWhile)."]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct StmtWhile {
@@ -9413,7 +9396,7 @@ pub struct StmtWhile {
     pub orelse: thin_vec::ThinVec<Stmt>,
 }
 
-/// See also [If](https://docs.python.org/3/library/ast.html#ast.If)
+#[doc = " See also [If](https://docs.python.org/3/library/ast.html#ast.If)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct StmtIf {
@@ -9424,10 +9407,10 @@ pub struct StmtIf {
     pub elif_else_clauses: Vec<crate::ElifElseClause>,
 }
 
-/// See also [With](https://docs.python.org/3/library/ast.html#ast.With)
-/// and [AsyncWith](https://docs.python.org/3/library/ast.html#ast.AsyncWith).
-///
-/// This type differs from the original Python AST, as it collapses the synchronous and asynchronous variants into a single type.
+#[doc = " See also [With](https://docs.python.org/3/library/ast.html#ast.With)"]
+#[doc = " and [AsyncWith](https://docs.python.org/3/library/ast.html#ast.AsyncWith)."]
+#[doc = " "]
+#[doc = " This type differs from the original Python AST, as it collapses the synchronous and asynchronous variants into a single type."]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct StmtWith {
@@ -9438,7 +9421,7 @@ pub struct StmtWith {
     pub body: thin_vec::ThinVec<Stmt>,
 }
 
-/// See also [Match](https://docs.python.org/3/library/ast.html#ast.Match)
+#[doc = " See also [Match](https://docs.python.org/3/library/ast.html#ast.Match)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct StmtMatch {
@@ -9448,7 +9431,7 @@ pub struct StmtMatch {
     pub cases: Vec<crate::MatchCase>,
 }
 
-/// See also [Raise](https://docs.python.org/3/library/ast.html#ast.Raise)
+#[doc = " See also [Raise](https://docs.python.org/3/library/ast.html#ast.Raise)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct StmtRaise {
@@ -9458,8 +9441,8 @@ pub struct StmtRaise {
     pub cause: Option<Box<Expr>>,
 }
 
-/// See also [Try](https://docs.python.org/3/library/ast.html#ast.Try)
-/// and [TryStar](https://docs.python.org/3/library/ast.html#ast.TryStar)
+#[doc = " See also [Try](https://docs.python.org/3/library/ast.html#ast.Try)"]
+#[doc = " and [TryStar](https://docs.python.org/3/library/ast.html#ast.TryStar)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct StmtTry {
@@ -9472,7 +9455,7 @@ pub struct StmtTry {
     pub is_star: bool,
 }
 
-/// See also [Assert](https://docs.python.org/3/library/ast.html#ast.Assert)
+#[doc = " See also [Assert](https://docs.python.org/3/library/ast.html#ast.Assert)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct StmtAssert {
@@ -9482,7 +9465,7 @@ pub struct StmtAssert {
     pub msg: Option<Box<Expr>>,
 }
 
-/// See also [Import](https://docs.python.org/3/library/ast.html#ast.Import)
+#[doc = " See also [Import](https://docs.python.org/3/library/ast.html#ast.Import)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct StmtImport {
@@ -9492,7 +9475,7 @@ pub struct StmtImport {
     pub is_lazy: bool,
 }
 
-/// See also [ImportFrom](https://docs.python.org/3/library/ast.html#ast.ImportFrom)
+#[doc = " See also [ImportFrom](https://docs.python.org/3/library/ast.html#ast.ImportFrom)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct StmtImportFrom {
@@ -9504,7 +9487,7 @@ pub struct StmtImportFrom {
     pub is_lazy: bool,
 }
 
-/// See also [Global](https://docs.python.org/3/library/ast.html#ast.Global)
+#[doc = " See also [Global](https://docs.python.org/3/library/ast.html#ast.Global)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct StmtGlobal {
@@ -9513,7 +9496,7 @@ pub struct StmtGlobal {
     pub names: Vec<crate::Identifier>,
 }
 
-/// See also [Nonlocal](https://docs.python.org/3/library/ast.html#ast.Nonlocal)
+#[doc = " See also [Nonlocal](https://docs.python.org/3/library/ast.html#ast.Nonlocal)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct StmtNonlocal {
@@ -9522,7 +9505,7 @@ pub struct StmtNonlocal {
     pub names: Vec<crate::Identifier>,
 }
 
-/// See also [Expr](https://docs.python.org/3/library/ast.html#ast.Expr)
+#[doc = " See also [Expr](https://docs.python.org/3/library/ast.html#ast.Expr)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct StmtExpr {
@@ -9531,7 +9514,7 @@ pub struct StmtExpr {
     pub value: Box<Expr>,
 }
 
-/// See also [Pass](https://docs.python.org/3/library/ast.html#ast.Pass)
+#[doc = " See also [Pass](https://docs.python.org/3/library/ast.html#ast.Pass)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct StmtPass {
@@ -9539,7 +9522,7 @@ pub struct StmtPass {
     pub range: ruff_text_size::TextRange,
 }
 
-/// See also [Break](https://docs.python.org/3/library/ast.html#ast.Break)
+#[doc = " See also [Break](https://docs.python.org/3/library/ast.html#ast.Break)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct StmtBreak {
@@ -9547,7 +9530,7 @@ pub struct StmtBreak {
     pub range: ruff_text_size::TextRange,
 }
 
-/// See also [Continue](https://docs.python.org/3/library/ast.html#ast.Continue)
+#[doc = " See also [Continue](https://docs.python.org/3/library/ast.html#ast.Continue)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct StmtContinue {
@@ -9555,60 +9538,60 @@ pub struct StmtContinue {
     pub range: ruff_text_size::TextRange,
 }
 
-/// An AST node used to represent a IPython escape command at the statement level.
-///
-/// For example,
-/// ```python
-/// %matplotlib inline
-/// ```
-///
-/// ## Terminology
-///
-/// Escape commands are special IPython syntax which starts with a token to identify
-/// the escape kind followed by the command value itself. [Escape kind] are the kind
-/// of escape commands that are recognized by the token: `%`, `%%`, `!`, `!!`,
-/// `?`, `??`, `/`, `;`, and `,`.
-///
-/// Help command (or Dynamic Object Introspection as it's called) are the escape commands
-/// of the kind `?` and `??`. For example, `?str.replace`. Help end command are a subset
-/// of Help command where the token can be at the end of the line i.e., after the value.
-/// For example, `str.replace?`.
-///
-/// Here's where things get tricky. I'll divide the help end command into two types for
-/// better understanding:
-/// 1. Strict version: The token is _only_ at the end of the line. For example,
-///    `str.replace?` or `str.replace??`.
-/// 2. Combined version: Along with the `?` or `??` token, which are at the end of the
-///    line, there are other escape kind tokens that are present at the start as well.
-///    For example, `%matplotlib?` or `%%timeit?`.
-///
-/// Priority comes into picture for the "Combined version" mentioned above. How do
-/// we determine the escape kind if there are tokens on both side of the value, i.e., which
-/// token to choose? The Help end command always takes priority over any other token which
-/// means that if there is `?`/`??` at the end then that is used to determine the kind.
-/// For example, in `%matplotlib?` the escape kind is determined using the `?` token
-/// instead of `%` token.
-///
-/// ## Syntax
-///
-/// `<IpyEscapeKind><Command value>`
-///
-/// The simplest form is an escape kind token followed by the command value. For example,
-/// `%matplotlib inline`, `/foo`, `!pwd`, etc.
-///
-/// `<Command value><IpyEscapeKind ("?" or "??")>`
-///
-/// The help end escape command would be the reverse of the above syntax. Here, the
-/// escape kind token can only be either `?` or `??` and it is at the end of the line.
-/// For example, `str.replace?`, `math.pi??`, etc.
-///
-/// `<IpyEscapeKind><Command value><EscapeKind ("?" or "??")>`
-///
-/// The final syntax is the combined version of the above two. For example, `%matplotlib?`,
-/// `%%timeit??`, etc.
-///
-/// [Escape kind]: crate::IpyEscapeKind
-///
+#[doc = " An AST node used to represent a IPython escape command at the statement level."]
+#[doc = " "]
+#[doc = " For example,"]
+#[doc = " ```python"]
+#[doc = " %matplotlib inline"]
+#[doc = " ```"]
+#[doc = " "]
+#[doc = " ## Terminology"]
+#[doc = " "]
+#[doc = " Escape commands are special IPython syntax which starts with a token to identify"]
+#[doc = " the escape kind followed by the command value itself. [Escape kind] are the kind"]
+#[doc = " of escape commands that are recognized by the token: `%`, `%%`, `!`, `!!`,"]
+#[doc = " `?`, `??`, `/`, `;`, and `,`."]
+#[doc = " "]
+#[doc = " Help command (or Dynamic Object Introspection as it's called) are the escape commands"]
+#[doc = " of the kind `?` and `??`. For example, `?str.replace`. Help end command are a subset"]
+#[doc = " of Help command where the token can be at the end of the line i.e., after the value."]
+#[doc = " For example, `str.replace?`."]
+#[doc = " "]
+#[doc = " Here's where things get tricky. I'll divide the help end command into two types for"]
+#[doc = " better understanding:"]
+#[doc = " 1. Strict version: The token is _only_ at the end of the line. For example,"]
+#[doc = "    `str.replace?` or `str.replace??`."]
+#[doc = " 2. Combined version: Along with the `?` or `??` token, which are at the end of the"]
+#[doc = "    line, there are other escape kind tokens that are present at the start as well."]
+#[doc = "    For example, `%matplotlib?` or `%%timeit?`."]
+#[doc = " "]
+#[doc = " Priority comes into picture for the \"Combined version\" mentioned above. How do"]
+#[doc = " we determine the escape kind if there are tokens on both side of the value, i.e., which"]
+#[doc = " token to choose? The Help end command always takes priority over any other token which"]
+#[doc = " means that if there is `?`/`??` at the end then that is used to determine the kind."]
+#[doc = " For example, in `%matplotlib?` the escape kind is determined using the `?` token"]
+#[doc = " instead of `%` token."]
+#[doc = " "]
+#[doc = " ## Syntax"]
+#[doc = " "]
+#[doc = " `<IpyEscapeKind><Command value>`"]
+#[doc = " "]
+#[doc = " The simplest form is an escape kind token followed by the command value. For example,"]
+#[doc = " `%matplotlib inline`, `/foo`, `!pwd`, etc."]
+#[doc = " "]
+#[doc = " `<Command value><IpyEscapeKind (\"?\" or \"??\")>`"]
+#[doc = " "]
+#[doc = " The help end escape command would be the reverse of the above syntax. Here, the"]
+#[doc = " escape kind token can only be either `?` or `??` and it is at the end of the line."]
+#[doc = " For example, `str.replace?`, `math.pi??`, etc."]
+#[doc = " "]
+#[doc = " `<IpyEscapeKind><Command value><EscapeKind (\"?\" or \"??\")>`"]
+#[doc = " "]
+#[doc = " The final syntax is the combined version of the above two. For example, `%matplotlib?`,"]
+#[doc = " `%%timeit??`, etc."]
+#[doc = " "]
+#[doc = " [Escape kind]: crate::IpyEscapeKind"]
+#[doc = " "]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct StmtIpyEscapeCommand {
@@ -9618,7 +9601,7 @@ pub struct StmtIpyEscapeCommand {
     pub value: Box<str>,
 }
 
-/// See also [BoolOp](https://docs.python.org/3/library/ast.html#ast.BoolOp)
+#[doc = " See also [BoolOp](https://docs.python.org/3/library/ast.html#ast.BoolOp)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct ExprBoolOp {
@@ -9628,7 +9611,7 @@ pub struct ExprBoolOp {
     pub values: Vec<Expr>,
 }
 
-/// See also [NamedExpr](https://docs.python.org/3/library/ast.html#ast.NamedExpr)
+#[doc = " See also [NamedExpr](https://docs.python.org/3/library/ast.html#ast.NamedExpr)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct ExprNamed {
@@ -9638,7 +9621,7 @@ pub struct ExprNamed {
     pub value: Box<Expr>,
 }
 
-/// See also [BinOp](https://docs.python.org/3/library/ast.html#ast.BinOp)
+#[doc = " See also [BinOp](https://docs.python.org/3/library/ast.html#ast.BinOp)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct ExprBinOp {
@@ -9649,7 +9632,7 @@ pub struct ExprBinOp {
     pub right: Box<Expr>,
 }
 
-/// See also [UnaryOp](https://docs.python.org/3/library/ast.html#ast.UnaryOp)
+#[doc = " See also [UnaryOp](https://docs.python.org/3/library/ast.html#ast.UnaryOp)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct ExprUnaryOp {
@@ -9659,7 +9642,7 @@ pub struct ExprUnaryOp {
     pub operand: Box<Expr>,
 }
 
-/// See also [Lambda](https://docs.python.org/3/library/ast.html#ast.Lambda)
+#[doc = " See also [Lambda](https://docs.python.org/3/library/ast.html#ast.Lambda)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct ExprLambda {
@@ -9669,7 +9652,7 @@ pub struct ExprLambda {
     pub body: Box<Expr>,
 }
 
-/// See also [IfExp](https://docs.python.org/3/library/ast.html#ast.IfExp)
+#[doc = " See also [IfExp](https://docs.python.org/3/library/ast.html#ast.IfExp)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct ExprIf {
@@ -9680,7 +9663,7 @@ pub struct ExprIf {
     pub orelse: Box<Expr>,
 }
 
-/// See also [Dict](https://docs.python.org/3/library/ast.html#ast.Dict)
+#[doc = " See also [Dict](https://docs.python.org/3/library/ast.html#ast.Dict)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct ExprDict {
@@ -9689,7 +9672,7 @@ pub struct ExprDict {
     pub items: Vec<crate::DictItem>,
 }
 
-/// See also [Set](https://docs.python.org/3/library/ast.html#ast.Set)
+#[doc = " See also [Set](https://docs.python.org/3/library/ast.html#ast.Set)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct ExprSet {
@@ -9698,7 +9681,7 @@ pub struct ExprSet {
     pub elts: Vec<Expr>,
 }
 
-/// See also [ListComp](https://docs.python.org/3/library/ast.html#ast.ListComp)
+#[doc = " See also [ListComp](https://docs.python.org/3/library/ast.html#ast.ListComp)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct ExprListComp {
@@ -9708,7 +9691,7 @@ pub struct ExprListComp {
     pub generators: Vec<crate::Comprehension>,
 }
 
-/// See also [SetComp](https://docs.python.org/3/library/ast.html#ast.SetComp)
+#[doc = " See also [SetComp](https://docs.python.org/3/library/ast.html#ast.SetComp)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct ExprSetComp {
@@ -9718,7 +9701,7 @@ pub struct ExprSetComp {
     pub generators: Vec<crate::Comprehension>,
 }
 
-/// See also [DictComp](https://docs.python.org/3/library/ast.html#ast.DictComp)
+#[doc = " See also [DictComp](https://docs.python.org/3/library/ast.html#ast.DictComp)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct ExprDictComp {
@@ -9729,7 +9712,7 @@ pub struct ExprDictComp {
     pub generators: Box<[crate::Comprehension]>,
 }
 
-/// See also [GeneratorExp](https://docs.python.org/3/library/ast.html#ast.GeneratorExp)
+#[doc = " See also [GeneratorExp](https://docs.python.org/3/library/ast.html#ast.GeneratorExp)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct ExprGenerator {
@@ -9740,7 +9723,7 @@ pub struct ExprGenerator {
     pub parenthesized: bool,
 }
 
-/// See also [Await](https://docs.python.org/3/library/ast.html#ast.Await)
+#[doc = " See also [Await](https://docs.python.org/3/library/ast.html#ast.Await)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct ExprAwait {
@@ -9749,7 +9732,7 @@ pub struct ExprAwait {
     pub value: Box<Expr>,
 }
 
-/// See also [Yield](https://docs.python.org/3/library/ast.html#ast.Yield)
+#[doc = " See also [Yield](https://docs.python.org/3/library/ast.html#ast.Yield)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct ExprYield {
@@ -9758,7 +9741,7 @@ pub struct ExprYield {
     pub value: Option<Box<Expr>>,
 }
 
-/// See also [YieldFrom](https://docs.python.org/3/library/ast.html#ast.YieldFrom)
+#[doc = " See also [YieldFrom](https://docs.python.org/3/library/ast.html#ast.YieldFrom)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct ExprYieldFrom {
@@ -9767,13 +9750,13 @@ pub struct ExprYieldFrom {
     pub value: Box<Expr>,
 }
 
-/// A comparison or chain of comparisons.
-///
-/// `operands` contains all operands in source order, including the leftmost operand.
-/// For example, `a < b <= c` has operands `[a, b, c]` and operators `[Lt, LtE]`.
-/// There is at least one operator, and `operands.len() == ops.len() + 1`.
-///
-/// See also [Compare](https://docs.python.org/3/library/ast.html#ast.Compare).
+#[doc = " A comparison or chain of comparisons."]
+#[doc = " "]
+#[doc = " `operands` contains all operands in source order, including the leftmost operand."]
+#[doc = " For example, `a < b <= c` has operands `[a, b, c]` and operators `[Lt, LtE]`."]
+#[doc = " There is at least one operator, and `operands.len() == ops.len() + 1`."]
+#[doc = " "]
+#[doc = " See also [Compare](https://docs.python.org/3/library/ast.html#ast.Compare)."]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct ExprCompare {
@@ -9783,12 +9766,12 @@ pub struct ExprCompare {
     pub operands: Box<[Expr]>,
 }
 
-/// A call expression whose end offset is derived from its arguments.
-///
-/// The parser and error-recovery code must ensure that the call and its arguments
-/// end at the same offset.
-///
-/// See also [Call](https://docs.python.org/3/library/ast.html#ast.Call)
+#[doc = " A call expression whose end offset is derived from its arguments."]
+#[doc = " "]
+#[doc = " The parser and error-recovery code must ensure that the call and its arguments"]
+#[doc = " end at the same offset."]
+#[doc = " "]
+#[doc = " See also [Call](https://docs.python.org/3/library/ast.html#ast.Call)"]
 #[derive(Clone, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct ExprCall {
@@ -9798,14 +9781,14 @@ pub struct ExprCall {
     pub arguments: crate::Arguments,
 }
 
-/// An AST node that represents either a single-part f-string literal
-/// or an implicitly concatenated f-string literal.
-///
-/// This type differs from the original Python AST `JoinedStr` in that it
-/// doesn't join the implicitly concatenated parts into a single string. Instead,
-/// it keeps them separate and provide various methods to access the parts.
-///
-/// See also [JoinedStr](https://docs.python.org/3/library/ast.html#ast.JoinedStr)
+#[doc = " An AST node that represents either a single-part f-string literal"]
+#[doc = " or an implicitly concatenated f-string literal."]
+#[doc = " "]
+#[doc = " This type differs from the original Python AST `JoinedStr` in that it"]
+#[doc = " doesn't join the implicitly concatenated parts into a single string. Instead,"]
+#[doc = " it keeps them separate and provide various methods to access the parts."]
+#[doc = " "]
+#[doc = " See also [JoinedStr](https://docs.python.org/3/library/ast.html#ast.JoinedStr)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct ExprFString {
@@ -9814,14 +9797,14 @@ pub struct ExprFString {
     pub value: crate::FStringValue,
 }
 
-/// An AST node that represents either a single-part t-string literal
-/// or an implicitly concatenated t-string literal.
-///
-/// This type differs from the original Python AST `TemplateStr` in that it
-/// doesn't join the implicitly concatenated parts into a single string. Instead,
-/// it keeps them separate and provide various methods to access the parts.
-///
-/// See also [TemplateStr](https://docs.python.org/3/library/ast.html#ast.TemplateStr)
+#[doc = " An AST node that represents either a single-part t-string literal"]
+#[doc = " or an implicitly concatenated t-string literal."]
+#[doc = " "]
+#[doc = " This type differs from the original Python AST `TemplateStr` in that it"]
+#[doc = " doesn't join the implicitly concatenated parts into a single string. Instead,"]
+#[doc = " it keeps them separate and provide various methods to access the parts."]
+#[doc = " "]
+#[doc = " See also [TemplateStr](https://docs.python.org/3/library/ast.html#ast.TemplateStr)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct ExprTString {
@@ -9830,8 +9813,8 @@ pub struct ExprTString {
     pub value: crate::TStringValue,
 }
 
-/// An AST node that represents either a single-part string literal
-/// or an implicitly concatenated string literal.
+#[doc = " An AST node that represents either a single-part string literal"]
+#[doc = " or an implicitly concatenated string literal."]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct ExprStringLiteral {
@@ -9840,8 +9823,8 @@ pub struct ExprStringLiteral {
     pub value: crate::StringLiteralValue,
 }
 
-/// An AST node that represents either a single-part bytestring literal
-/// or an implicitly concatenated bytestring literal.
+#[doc = " An AST node that represents either a single-part bytestring literal"]
+#[doc = " or an implicitly concatenated bytestring literal."]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct ExprBytesLiteral {
@@ -9880,7 +9863,7 @@ pub struct ExprEllipsisLiteral {
     pub range: ruff_text_size::TextRange,
 }
 
-/// See also [Attribute](https://docs.python.org/3/library/ast.html#ast.Attribute)
+#[doc = " See also [Attribute](https://docs.python.org/3/library/ast.html#ast.Attribute)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct ExprAttribute {
@@ -9891,7 +9874,7 @@ pub struct ExprAttribute {
     pub ctx: crate::ExprContext,
 }
 
-/// See also [Subscript](https://docs.python.org/3/library/ast.html#ast.Subscript)
+#[doc = " See also [Subscript](https://docs.python.org/3/library/ast.html#ast.Subscript)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct ExprSubscript {
@@ -9902,7 +9885,7 @@ pub struct ExprSubscript {
     pub ctx: crate::ExprContext,
 }
 
-/// See also [Starred](https://docs.python.org/3/library/ast.html#ast.Starred)
+#[doc = " See also [Starred](https://docs.python.org/3/library/ast.html#ast.Starred)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct ExprStarred {
@@ -9912,7 +9895,7 @@ pub struct ExprStarred {
     pub ctx: crate::ExprContext,
 }
 
-/// See also [Name](https://docs.python.org/3/library/ast.html#ast.Name)
+#[doc = " See also [Name](https://docs.python.org/3/library/ast.html#ast.Name)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct ExprName {
@@ -9922,7 +9905,7 @@ pub struct ExprName {
     pub ctx: crate::ExprContext,
 }
 
-/// See also [List](https://docs.python.org/3/library/ast.html#ast.List)
+#[doc = " See also [List](https://docs.python.org/3/library/ast.html#ast.List)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct ExprList {
@@ -9932,7 +9915,7 @@ pub struct ExprList {
     pub ctx: crate::ExprContext,
 }
 
-/// See also [Tuple](https://docs.python.org/3/library/ast.html#ast.Tuple)
+#[doc = " See also [Tuple](https://docs.python.org/3/library/ast.html#ast.Tuple)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct ExprTuple {
@@ -9943,7 +9926,7 @@ pub struct ExprTuple {
     pub parenthesized: bool,
 }
 
-/// See also [Slice](https://docs.python.org/3/library/ast.html#ast.Slice)
+#[doc = " See also [Slice](https://docs.python.org/3/library/ast.html#ast.Slice)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct ExprSlice {
@@ -9954,17 +9937,17 @@ pub struct ExprSlice {
     pub step: Option<Box<Expr>>,
 }
 
-/// An AST node used to represent a IPython escape command at the expression level.
-///
-/// For example,
-/// ```python
-/// dir = !pwd
-/// ```
-///
-/// Here, the escape kind can only be `!` or `%` otherwise it is a syntax error.
-///
-/// For more information related to terminology and syntax of escape commands,
-/// see [`StmtIpyEscapeCommand`].
+#[doc = " An AST node used to represent a IPython escape command at the expression level."]
+#[doc = " "]
+#[doc = " For example,"]
+#[doc = " ```python"]
+#[doc = " dir = !pwd"]
+#[doc = " ```"]
+#[doc = " "]
+#[doc = " Here, the escape kind can only be `!` or `%` otherwise it is a syntax error."]
+#[doc = " "]
+#[doc = " For more information related to terminology and syntax of escape commands,"]
+#[doc = " see [`StmtIpyEscapeCommand`]."]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct ExprIpyEscapeCommand {
@@ -9974,7 +9957,7 @@ pub struct ExprIpyEscapeCommand {
     pub value: Box<str>,
 }
 
-/// See also [MatchValue](https://docs.python.org/3/library/ast.html#ast.MatchValue)
+#[doc = " See also [MatchValue](https://docs.python.org/3/library/ast.html#ast.MatchValue)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct PatternMatchValue {
@@ -9983,7 +9966,7 @@ pub struct PatternMatchValue {
     pub value: Box<Expr>,
 }
 
-/// See also [MatchSingleton](https://docs.python.org/3/library/ast.html#ast.MatchSingleton)
+#[doc = " See also [MatchSingleton](https://docs.python.org/3/library/ast.html#ast.MatchSingleton)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct PatternMatchSingleton {
@@ -9992,7 +9975,7 @@ pub struct PatternMatchSingleton {
     pub value: crate::Singleton,
 }
 
-/// See also [MatchSequence](https://docs.python.org/3/library/ast.html#ast.MatchSequence)
+#[doc = " See also [MatchSequence](https://docs.python.org/3/library/ast.html#ast.MatchSequence)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct PatternMatchSequence {
@@ -10001,7 +9984,7 @@ pub struct PatternMatchSequence {
     pub patterns: Vec<Pattern>,
 }
 
-/// See also [MatchMapping](https://docs.python.org/3/library/ast.html#ast.MatchMapping)
+#[doc = " See also [MatchMapping](https://docs.python.org/3/library/ast.html#ast.MatchMapping)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct PatternMatchMapping {
@@ -10012,7 +9995,7 @@ pub struct PatternMatchMapping {
     pub rest: Option<crate::Identifier>,
 }
 
-/// See also [MatchClass](https://docs.python.org/3/library/ast.html#ast.MatchClass)
+#[doc = " See also [MatchClass](https://docs.python.org/3/library/ast.html#ast.MatchClass)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct PatternMatchClass {
@@ -10022,7 +10005,7 @@ pub struct PatternMatchClass {
     pub arguments: crate::PatternArguments,
 }
 
-/// See also [MatchStar](https://docs.python.org/3/library/ast.html#ast.MatchStar)
+#[doc = " See also [MatchStar](https://docs.python.org/3/library/ast.html#ast.MatchStar)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct PatternMatchStar {
@@ -10031,7 +10014,7 @@ pub struct PatternMatchStar {
     pub name: Option<crate::Identifier>,
 }
 
-/// See also [MatchAs](https://docs.python.org/3/library/ast.html#ast.MatchAs)
+#[doc = " See also [MatchAs](https://docs.python.org/3/library/ast.html#ast.MatchAs)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct PatternMatchAs {
@@ -10041,7 +10024,7 @@ pub struct PatternMatchAs {
     pub name: Option<crate::Identifier>,
 }
 
-/// See also [MatchOr](https://docs.python.org/3/library/ast.html#ast.MatchOr)
+#[doc = " See also [MatchOr](https://docs.python.org/3/library/ast.html#ast.MatchOr)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct PatternMatchOr {
@@ -10050,7 +10033,7 @@ pub struct PatternMatchOr {
     pub patterns: Vec<Pattern>,
 }
 
-/// See also [TypeVar](https://docs.python.org/3/library/ast.html#ast.TypeVar)
+#[doc = " See also [TypeVar](https://docs.python.org/3/library/ast.html#ast.TypeVar)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct TypeParamTypeVar {
@@ -10061,7 +10044,7 @@ pub struct TypeParamTypeVar {
     pub default: Option<Box<Expr>>,
 }
 
-/// See also [TypeVarTuple](https://docs.python.org/3/library/ast.html#ast.TypeVarTuple)
+#[doc = " See also [TypeVarTuple](https://docs.python.org/3/library/ast.html#ast.TypeVarTuple)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct TypeParamTypeVarTuple {
@@ -10071,7 +10054,7 @@ pub struct TypeParamTypeVarTuple {
     pub default: Option<Box<Expr>>,
 }
 
-/// See also [ParamSpec](https://docs.python.org/3/library/ast.html#ast.ParamSpec)
+#[doc = " See also [ParamSpec](https://docs.python.org/3/library/ast.html#ast.ParamSpec)"]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub struct TypeParamParamSpec {

@@ -7,44 +7,44 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::ruff::helpers::{DataclassKind, dataclass_kind};
 
-/// ## What it does
-/// Checks for enum classes which are also decorated with `@dataclass`.
-///
-/// ## Why is this bad?
-/// Decorating an enum with `@dataclass()` does not cause any errors at runtime,
-/// but may cause erroneous results:
-///
-/// ```python
-/// @dataclass
-/// class E(Enum):
-///     A = 1
-///     B = 2
-///
-/// print(E.A == E.B)  # True
-/// ```
-///
-/// ## Example
-///
-/// ```python
-/// from dataclasses import dataclass
-/// from enum import Enum
-///
-///
-/// @dataclass
-/// class E(Enum): ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// from enum import Enum
-///
-///
-/// class E(Enum): ...
-/// ```
-///
-/// ## References
-/// - [Python documentation: Enum HOWTO &sect; Dataclass support](https://docs.python.org/3/howto/enum.html#dataclass-support)
+#[doc = r#"## What it does
+Checks for enum classes which are also decorated with `@dataclass`.
+
+## Why is this bad?
+Decorating an enum with `@dataclass()` does not cause any errors at runtime,
+but may cause erroneous results:
+
+```python
+@dataclass
+class E(Enum):
+    A = 1
+    B = 2
+
+print(E.A == E.B)  # True
+```
+
+## Example
+
+```python
+from dataclasses import dataclass
+from enum import Enum
+
+
+@dataclass
+class E(Enum): ...
+```
+
+Use instead:
+
+```python
+from enum import Enum
+
+
+class E(Enum): ...
+```
+
+## References
+- [Python documentation: Enum HOWTO &sect; Dataclass support](https://docs.python.org/3/howto/enum.html#dataclass-support)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.12.0", category = Category::Correctness)]
 pub(crate) struct DataclassEnum;
@@ -60,7 +60,6 @@ impl Violation for DataclassEnum {
     }
 }
 
-/// RUF049
 pub(crate) fn dataclass_enum(checker: &Checker, class_def: &StmtClassDef) {
     let semantic = checker.semantic();
 

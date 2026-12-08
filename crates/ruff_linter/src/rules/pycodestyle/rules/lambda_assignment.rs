@@ -13,38 +13,38 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{Applicability, Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for lambda expressions which are assigned to a variable.
-///
-/// ## Why is this bad?
-/// Per PEP 8, you should "Always use a def statement instead of an assignment
-/// statement that binds a lambda expression directly to an identifier."
-///
-/// Using a `def` statement leads to better tracebacks, and the assignment
-/// itself negates the primary benefit of using a `lambda` expression (i.e.,
-/// that it can be embedded inside another expression).
-///
-/// ## Example
-/// ```python
-/// f = lambda x: 2 * x
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def f(x):
-///     return 2 * x
-/// ```
-///
-/// ## Fix safety
-/// This fix is marked as unsafe because converting a lambda assignment into a
-/// function definition changes observable properties of the callable.
-///
-/// In particular, a lambda function has the name `"<lambda>"`, while the
-/// generated function uses the name of the assigned variable. Code that relies
-/// on function metadata, such as logging, registration, or introspection, may
-/// therefore behave differently after the fix.
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#programming-recommendations
+#[doc = r#"## What it does
+Checks for lambda expressions which are assigned to a variable.
+
+## Why is this bad?
+Per PEP 8, you should "Always use a def statement instead of an assignment
+statement that binds a lambda expression directly to an identifier."
+
+Using a `def` statement leads to better tracebacks, and the assignment
+itself negates the primary benefit of using a `lambda` expression (i.e.,
+that it can be embedded inside another expression).
+
+## Example
+```python
+f = lambda x: 2 * x
+```
+
+Use instead:
+```python
+def f(x):
+    return 2 * x
+```
+
+## Fix safety
+This fix is marked as unsafe because converting a lambda assignment into a
+function definition changes observable properties of the callable.
+
+In particular, a lambda function has the name `"<lambda>"`, while the
+generated function uses the name of the assigned variable. Code that relies
+on function metadata, such as logging, registration, or introspection, may
+therefore behave differently after the fix.
+
+[PEP 8]: https://peps.python.org/pep-0008/#programming-recommendations"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.28", category = Category::Pedantic)]
 pub(crate) struct LambdaAssignment {
@@ -65,7 +65,6 @@ impl Violation for LambdaAssignment {
     }
 }
 
-/// E731
 pub(crate) fn lambda_assignment(
     checker: &Checker,
     target: &Expr,
@@ -129,10 +128,6 @@ pub(crate) fn lambda_assignment(
     }
 }
 
-/// Extract the argument types and return type from a `Callable` annotation.
-/// The `Callable` import can be from either `collections.abc` or `typing`.
-/// If an ellipsis is used for the argument types, an empty list is returned.
-/// The returned values are cloned, so they can be used as-is.
 fn extract_types(annotation: &Expr, semantic: &SemanticModel) -> Option<(Vec<Expr>, Expr)> {
     let Expr::Subscript(ast::ExprSubscript { value, slice, .. }) = &annotation else {
         return None;
@@ -167,7 +162,6 @@ fn extract_types(annotation: &Expr, semantic: &SemanticModel) -> Option<(Vec<Exp
     Some((params, return_type))
 }
 
-/// Generate a function definition from a `lambda` expression.
 fn function(
     name: &str,
     lambda: &ExprLambda,

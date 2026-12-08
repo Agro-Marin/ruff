@@ -6,34 +6,34 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for uses of Django's `extra` function where one or more arguments
-/// passed are not literal expressions.
-///
-/// ## Why is this bad?
-/// Django's `extra` function can be used to execute arbitrary SQL queries,
-/// which can in turn lead to SQL injection vulnerabilities.
-///
-/// ## Example
-/// ```python
-/// from django.contrib.auth.models import User
-///
-/// # String interpolation creates a security loophole that could be used
-/// # for SQL injection:
-/// User.objects.all().extra(select={"test": "%secure" % "nos"})
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from django.contrib.auth.models import User
-///
-/// # SQL injection is impossible if all arguments are literal expressions:
-/// User.objects.all().extra(select={"test": "secure"})
-/// ```
-///
-/// ## References
-/// - [Django documentation: SQL injection protection](https://docs.djangoproject.com/en/dev/topics/security/#sql-injection-protection)
-/// - [Common Weakness Enumeration: CWE-89](https://cwe.mitre.org/data/definitions/89.html)
+#[doc = r#"## What it does
+Checks for uses of Django's `extra` function where one or more arguments
+passed are not literal expressions.
+
+## Why is this bad?
+Django's `extra` function can be used to execute arbitrary SQL queries,
+which can in turn lead to SQL injection vulnerabilities.
+
+## Example
+```python
+from django.contrib.auth.models import User
+
+# String interpolation creates a security loophole that could be used
+# for SQL injection:
+User.objects.all().extra(select={"test": "%secure" % "nos"})
+```
+
+Use instead:
+```python
+from django.contrib.auth.models import User
+
+# SQL injection is impossible if all arguments are literal expressions:
+User.objects.all().extra(select={"test": "secure"})
+```
+
+## References
+- [Django documentation: SQL injection protection](https://docs.djangoproject.com/en/dev/topics/security/#sql-injection-protection)
+- [Common Weakness Enumeration: CWE-89](https://cwe.mitre.org/data/definitions/89.html)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.5.0", category = Category::Security)]
 pub(crate) struct DjangoExtra;
@@ -45,7 +45,6 @@ impl Violation for DjangoExtra {
     }
 }
 
-/// S610
 pub(crate) fn django_extra(checker: &Checker, call: &ast::ExprCall) {
     let Expr::Attribute(ExprAttribute { attr, .. }) = call.func.as_ref() else {
         return;

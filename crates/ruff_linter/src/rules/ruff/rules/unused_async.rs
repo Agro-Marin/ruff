@@ -12,30 +12,30 @@ use crate::codes::Category;
 
 use crate::rules::fastapi::rules::is_fastapi_route;
 
-/// ## What it does
-/// Checks for functions declared `async` that do not await or otherwise use features requiring the
-/// function to be declared `async`.
-///
-/// ## Why is this bad?
-/// Declaring a function `async` when it's not is usually a mistake, and will artificially limit the
-/// contexts where that function may be called. In some cases, labeling a function `async` is
-/// semantically meaningful. For example, an async test or callback may need to run in an async
-/// execution context, even if it only uses a `ContextVar`.
-///
-/// If the async context is intentional, add an actual await expression, such as
-/// `await asyncio.sleep(0)`, or disable this rule for the function.
-///
-/// ## Example
-/// ```python
-/// async def foo():
-///     bar()
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def foo():
-///     bar()
-/// ```
+#[doc = r#"## What it does
+Checks for functions declared `async` that do not await or otherwise use features requiring the
+function to be declared `async`.
+
+## Why is this bad?
+Declaring a function `async` when it's not is usually a mistake, and will artificially limit the
+contexts where that function may be called. In some cases, labeling a function `async` is
+semantically meaningful. For example, an async test or callback may need to run in an async
+execution context, even if it only uses a `ContextVar`.
+
+If the async context is intentional, add an actual await expression, such as
+`await asyncio.sleep(0)`, or disable this rule for the function.
+
+## Example
+```python
+async def foo():
+    bar()
+```
+
+Use instead:
+```python
+def foo():
+    bar()
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.4.0", category = Category::Pedantic)]
 pub(crate) struct UnusedAsync {
@@ -57,9 +57,6 @@ struct AsyncExprVisitor {
     found_await_or_async: bool,
 }
 
-/// Traverse a function's body to find whether it contains an await-expr, an async-with, or an
-/// async-for. Stop traversing after one is found. The bodies of inner-functions and inner-classes
-/// aren't traversed.
 impl<'a> source_order::SourceOrderVisitor<'a> for AsyncExprVisitor {
     fn enter_node(&mut self, _node: AnyNodeRef<'a>) -> source_order::TraversalSignal {
         if self.found_await_or_async {
@@ -102,8 +99,6 @@ impl<'a> source_order::SourceOrderVisitor<'a> for AsyncExprVisitor {
     }
 }
 
-/// Very nearly `crate::node::StmtFunctionDef.visit_preorder`, except it is specialized and,
-/// crucially, doesn't traverse the body.
 fn function_def_visit_preorder_except_body<'a, V>(
     function_def: &'a ast::StmtFunctionDef,
     visitor: &mut V,
@@ -133,8 +128,6 @@ fn function_def_visit_preorder_except_body<'a, V>(
     }
 }
 
-/// Very nearly `crate::node::StmtClassDef.visit_preorder`, except it is specialized and,
-/// crucially, doesn't traverse the body.
 fn class_def_visit_preorder_except_body<'a, V>(class_def: &'a ast::StmtClassDef, visitor: &mut V)
 where
     V: source_order::SourceOrderVisitor<'a>,
@@ -159,7 +152,6 @@ where
     }
 }
 
-/// Returns `true` if the function is decorated with `contextlib.asynccontextmanager`.
 fn is_async_context_manager(function_def: &ast::StmtFunctionDef, semantic: &SemanticModel) -> bool {
     function_def.decorator_list.iter().any(|decorator| {
         semantic.matches_qualified_name(
@@ -169,7 +161,6 @@ fn is_async_context_manager(function_def: &ast::StmtFunctionDef, semantic: &Sema
     })
 }
 
-/// RUF029
 pub(crate) fn unused_async(
     checker: &Checker,
     function_def @ ast::StmtFunctionDef {

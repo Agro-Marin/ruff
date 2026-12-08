@@ -10,37 +10,37 @@ use crate::fix;
 use crate::rules::pyupgrade::rules::is_import_required_by_isort;
 use crate::{AlwaysFixableViolation, Fix};
 
-/// ## What it does
-/// Checks for imports of Python 3 builtins from Python 2 compatibility shims
-/// such as `python-future` and `six`.
-///
-/// ## Why is this bad?
-/// These shims existed to access Python 3 builtins from code that also ran on
-/// Python 2. On Python 3-only code, the imports are redundant.
-///
-/// ## Example
-/// ```python
-/// from builtins import str
-///
-/// str(1)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// str(1)
-/// ```
-///
-/// ## Fix safety
-/// This fix is marked as unsafe because it will remove comments attached to the unused import.
-///
-/// ## Options
-///
-/// This rule will not trigger on imports required by the `isort` configuration.
-///
-/// - `lint.isort.required-imports`
-///
-/// ## References
-/// - [Python documentation: The Python Standard Library](https://docs.python.org/3/library/index.html)
+#[doc = r#"## What it does
+Checks for imports of Python 3 builtins from Python 2 compatibility shims
+such as `python-future` and `six`.
+
+## Why is this bad?
+These shims existed to access Python 3 builtins from code that also ran on
+Python 2. On Python 3-only code, the imports are redundant.
+
+## Example
+```python
+from builtins import str
+
+str(1)
+```
+
+Use instead:
+```python
+str(1)
+```
+
+## Fix safety
+This fix is marked as unsafe because it will remove comments attached to the unused import.
+
+## Options
+
+This rule will not trigger on imports required by the `isort` configuration.
+
+- `lint.isort.required-imports`
+
+## References
+- [Python documentation: The Python Standard Library](https://docs.python.org/3/library/index.html)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.211", category = Category::Suspicious)]
 pub(crate) struct UnnecessaryBuiltinImport {
@@ -65,7 +65,6 @@ impl AlwaysFixableViolation for UnnecessaryBuiltinImport {
     }
 }
 
-/// UP029
 pub(crate) fn unnecessary_builtin_import(
     checker: &Checker,
     stmt: &Stmt,

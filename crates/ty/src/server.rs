@@ -14,7 +14,6 @@ use crate::logging::{VerbosityLevel, setup_tracing};
 use crate::printer::Printer;
 use crate::{ExitStatus, current_directory};
 
-/// Unix execute-permission bits for the file owner, group, and others.
 #[cfg(unix)]
 const EXECUTE_BITS: u32 = 0o111;
 

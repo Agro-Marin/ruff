@@ -8,33 +8,33 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks that async functions do not call `time.sleep`.
-///
-/// ## Why is this bad?
-/// Blocking an async function via a `time.sleep` call will block the entire
-/// event loop, preventing it from executing other tasks while waiting for the
-/// `time.sleep`, negating the benefits of asynchronous programming.
-///
-/// Instead of `time.sleep`, use `asyncio.sleep`.
-///
-/// ## Example
-/// ```python
-/// import time
-///
-///
-/// async def fetch():
-///     time.sleep(1)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import asyncio
-///
-///
-/// async def fetch():
-///     await asyncio.sleep(1)
-/// ```
+#[doc = r#"## What it does
+Checks that async functions do not call `time.sleep`.
+
+## Why is this bad?
+Blocking an async function via a `time.sleep` call will block the entire
+event loop, preventing it from executing other tasks while waiting for the
+`time.sleep`, negating the benefits of asynchronous programming.
+
+Instead of `time.sleep`, use `asyncio.sleep`.
+
+## Example
+```python
+import time
+
+
+async def fetch():
+    time.sleep(1)
+```
+
+Use instead:
+```python
+import asyncio
+
+
+async def fetch():
+    await asyncio.sleep(1)
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.5.0", category = Category::Suspicious)]
 pub(crate) struct BlockingSleepInAsyncFunction;
@@ -50,7 +50,6 @@ fn is_blocking_sleep(qualified_name: &QualifiedName) -> bool {
     matches!(qualified_name.segments(), ["time", "sleep"])
 }
 
-/// ASYNC251
 pub(crate) fn blocking_sleep(checker: &Checker, call: &ExprCall) {
     if checker.semantic().in_async_context() {
         if checker

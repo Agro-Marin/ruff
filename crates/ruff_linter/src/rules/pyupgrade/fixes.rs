@@ -4,7 +4,6 @@ use ruff_text_size::{Ranged, TextRange};
 
 use crate::Locator;
 
-/// Remove any imports matching `members` from an import-from statement.
 pub(crate) fn remove_import_members(
     locator: &Locator<'_>,
     import_from_stmt: &StmtImportFrom,

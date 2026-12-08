@@ -170,27 +170,12 @@ impl Iterator for SuppressionParser<'_> {
     }
 }
 
-/// A single parsed suppression comment.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) struct SuppressionComment {
-    /// The range of the suppression comment.
-    ///
-    /// This can be a sub-range of the comment token if the comment token contains multiple `#` tokens:
-    /// ```py
-    /// # fmt: off # type: ignore
-    ///            ^^^^^^^^^^^^^^
-    /// ```
     range: TextRange,
 
     kind: SuppressionKind,
 
-    /// The ranges of the codes in the optional `[...]`.
-    /// `None` for comments that don't specify any code.
-    ///
-    /// ```py
-    /// # type: ignore[unresolved-reference, invalid-exception-caught]
-    ///                ^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^^^^^^
-    /// ```
     codes: Option<SmallVec<[TextRange; 2]>>,
 }
 
@@ -212,7 +197,6 @@ impl SuppressionComment {
 pub(super) struct ParseError {
     pub(super) kind: ParseErrorKind,
 
-    /// The position/range at which the parse error occurred.
     pub(super) range: TextRange,
 }
 
@@ -232,30 +216,21 @@ impl Error for ParseError {}
 
 #[derive(Debug, Eq, PartialEq, Clone, Error, get_size2::GetSize)]
 pub(super) enum ParseErrorKind {
-    /// The comment isn't a suppression comment.
     #[error("not a suppression comment")]
     NotASuppression,
 
     #[error("the comment doesn't start with a `#`")]
     CommentWithoutHash,
 
-    /// A valid suppression `type: ignore` but it misses a whitespaces after the `ignore` keyword.
-    ///
-    /// ```py
-    /// type: ignoree
-    /// ```
     #[error("no whitespace after `ignore`")]
     NoWhitespaceAfterIgnore(SuppressionKind),
 
-    /// Missing comma between two codes
     #[error("expected a comma separating the rule codes")]
     CodesMissingComma(SuppressionKind),
 
-    /// `ty: ignore[*.*]`
     #[error("expected a alphanumeric character or `-` or `_` as code")]
     InvalidCode(SuppressionKind),
 
-    /// `ty: ignore[a, b`
     #[error("expected a closing bracket")]
     CodesMissingClosingBracket(SuppressionKind),
 }

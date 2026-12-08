@@ -1,8 +1,3 @@
-//! Code modification struct to add and modify import statements.
-//!
-//! Enables rules to make module members available (that may be not yet be imported) during fix
-//! execution.
-
 use std::error::Error;
 
 use anyhow::Result;
@@ -26,19 +21,12 @@ use crate::fix;
 use crate::fix::codemods::CodegenStylist;
 
 pub(crate) struct Importer<'a> {
-    /// The Python AST to which we are adding imports.
     python_ast: &'a [Stmt],
-    /// The tokens representing the Python AST.
     tokens: &'a Tokens,
-    /// The source code text for `python_ast`.
     source: &'a str,
-    /// The [`Stylist`] for the Python AST.
     stylist: &'a Stylist<'a>,
-    /// The target Python version.
     target_version: PythonVersion,
-    /// The list of visited, top-level runtime imports in the Python AST.
     runtime_imports: Vec<&'a Stmt>,
-    /// The list of visited, top-level `if TYPE_CHECKING:` blocks in the Python AST.
     type_checking_blocks: Vec<&'a Stmt>,
 }
 
@@ -60,22 +48,14 @@ impl<'a> Importer<'a> {
         }
     }
 
-    /// Visit a top-level import statement.
     pub(crate) fn visit_import(&mut self, import: &'a Stmt) {
         self.runtime_imports.push(import);
     }
 
-    /// Visit a top-level type-checking block.
     pub(crate) fn visit_type_checking_block(&mut self, type_checking_block: &'a Stmt) {
         self.type_checking_blocks.push(type_checking_block);
     }
 
-    /// Add an import statement to import the given module, with an explicit `lazy` keyword if requested.
-    ///
-    /// If there are no existing imports, the new import will be added at the top
-    /// of the file. If there are future imports, the new import will be added
-    /// after the last future import. Otherwise, it will be added after the most
-    /// recent top-level import statement.
     pub(crate) fn add_import(&self, import: &NameImport, at: TextSize, is_lazy: bool) -> Edit {
         let required_import = if is_lazy {
             format!("lazy {import}")
@@ -89,7 +69,6 @@ impl<'a> Importer<'a> {
         }
     }
 
-    /// Add an existing import statement to the start of the file.
     pub(crate) fn add_import_at_start(&self, import: &Stmt) -> Edit {
         let range = TextRange::new(import.start(), self.source.line_end(import.end()));
         self.add_at_start(self.source[range].trim_whitespace())
@@ -105,11 +84,6 @@ impl<'a> Importer<'a> {
         }
     }
 
-    /// Move an existing import to the top-level, thereby making it available at runtime.
-    ///
-    /// If there are no existing imports, the new import will be added at the top
-    /// of the file. Otherwise, it will be added after the most recent top-level
-    /// import statement.
     pub(crate) fn runtime_import_edit(
         &self,
         import: &ImportedMembers,
@@ -132,11 +106,6 @@ impl<'a> Importer<'a> {
         Ok(RuntimeImportEdit { add_import_edit })
     }
 
-    /// Move an existing import into a `TYPE_CHECKING` block.
-    ///
-    /// If there are no existing `TYPE_CHECKING` blocks, a new one will be added at the top
-    /// of the file. Otherwise, it will be added after the most recent top-level
-    /// `TYPE_CHECKING` block.
     pub(crate) fn typing_import_edit(
         &self,
         import: &ImportedMembers,
@@ -222,7 +191,6 @@ impl<'a> Importer<'a> {
             .statement(semantic)
     }
 
-    /// Find a reference to `typing.TYPE_CHECKING`.
     fn find_type_checking(
         at: TextSize,
         semantic: &SemanticModel,
@@ -239,10 +207,6 @@ impl<'a> Importer<'a> {
         Ok(None)
     }
 
-    /// Generate an [`Edit`] to reference the given symbol. Returns the [`Edit`] necessary to make
-    /// the symbol available in the current scope along with the bound name of the symbol.
-    ///
-    /// Attempts to reuse existing imports when possible.
     pub(crate) fn get_or_import_symbol(
         &self,
         symbol: &ImportRequest,
@@ -253,17 +217,6 @@ impl<'a> Importer<'a> {
             .map_or_else(|| self.import_symbol(symbol, at, None, semantic), Ok)
     }
 
-    /// For a given builtin symbol, determine whether an [`Edit`] is necessary to make the symbol
-    /// available in the current scope. For example, if `zip` has been overridden in the relevant
-    /// scope, the `builtins` module will need to be imported in order for a `Fix` to reference
-    /// `zip`; but otherwise, that won't be necessary.
-    ///
-    /// Returns a two-item tuple. The first item is either `Some(Edit)` (indicating) that an
-    /// edit is necessary to make the symbol available, or `None`, indicating that the symbol has
-    /// not been overridden in the current scope. The second item in the tuple is the bound name
-    /// of the symbol.
-    ///
-    /// Attempts to reuse existing imports when possible.
     pub(crate) fn get_or_import_builtin_symbol(
         &self,
         symbol: &str,
@@ -278,7 +231,6 @@ impl<'a> Importer<'a> {
         Ok((Some(import_edit), binding))
     }
 
-    /// Return the [`ImportedName`] to for existing symbol, if it's present in the given [`SemanticModel`].
     fn find_symbol(
         symbol: &ImportRequest,
         at: TextSize,
@@ -301,7 +253,6 @@ impl<'a> Importer<'a> {
         Ok(Some(imported_name))
     }
 
-    /// Return an [`Edit`] to reference an existing symbol, if it's present in the given [`SemanticModel`].
     fn get_symbol(
         &self,
         symbol: &ImportRequest,
@@ -319,12 +270,6 @@ impl<'a> Importer<'a> {
         Ok(Some((import_edit, imported_name.into_name())))
     }
 
-    /// Generate an [`Edit`] to reference the given symbol. Returns the [`Edit`] necessary to make
-    /// the symbol available in the current scope along with the bound name of the symbol.
-    ///
-    /// For example, assuming `module` is `"functools"` and `member` is `"lru_cache"`, this function
-    /// could return an [`Edit`] to add `import functools` to the start of the file, alongside with
-    /// the name on which the `lru_cache` symbol would be made available (`"functools.lru_cache"`).
     fn import_symbol(
         &self,
         symbol: &ImportRequest,
@@ -386,8 +331,6 @@ impl<'a> Importer<'a> {
         }
     }
 
-    /// Return the top-level [`Stmt`] that imports the given module using `Stmt::ImportFrom`
-    /// preceding the given position, if any.
     fn find_import_from(&self, module: &str, at: TextSize) -> Option<&Stmt> {
         let mut import_from = None;
         for stmt in &self.runtime_imports {
@@ -414,7 +357,6 @@ impl<'a> Importer<'a> {
         import_from
     }
 
-    /// Add the given member to an existing `Stmt::ImportFrom` statement.
     fn add_member(&self, stmt: &Stmt, member: &str) -> Result<Edit> {
         let mut statement = match_statement(&self.source[stmt.range()])?;
         let (_, names, _) = match_import_from(&mut statement)?;
@@ -434,7 +376,6 @@ impl<'a> Importer<'a> {
         ))
     }
 
-    /// Add a `TYPE_CHECKING` block to the given module.
     fn add_type_checking_block(&self, content: &str, at: TextSize) -> Result<Edit> {
         let insertion = if let Some(stmt) = self.preceding_import(at) {
             Insertion::end_of_statement(stmt, self.source, self.stylist)
@@ -450,12 +391,10 @@ impl<'a> Importer<'a> {
         }
     }
 
-    /// Add an import statement to an existing `TYPE_CHECKING` block.
     fn add_to_type_checking_block(&self, content: &str, at: TextSize) -> Edit {
         Insertion::start_of_block(at, self.source, self.stylist, self.tokens).into_edit(content)
     }
 
-    /// Return the import statement that precedes the given position, if any.
     fn preceding_import(&self, at: TextSize) -> Option<&'a Stmt> {
         self.runtime_imports
             .partition_point(|stmt| stmt.start() < at)
@@ -463,7 +402,6 @@ impl<'a> Importer<'a> {
             .map(|idx| self.runtime_imports[idx])
     }
 
-    /// Return the `TYPE_CHECKING` block that precedes the given position, if any.
     fn preceding_type_checking_block(&self, at: TextSize) -> Option<&'a Stmt> {
         let block = self.type_checking_blocks.first()?;
         if block.start() <= at {
@@ -473,7 +411,6 @@ impl<'a> Importer<'a> {
         }
     }
 
-    /// Find the last `from __future__` import statement in the AST.
     fn find_last_future_import(&self) -> Option<&'a Stmt> {
         let mut body = self.python_ast.iter().peekable();
         let _docstring = body.next_if(|stmt| ast::helpers::is_docstring_stmt(stmt));
@@ -486,7 +423,6 @@ impl<'a> Importer<'a> {
         .last()
     }
 
-    /// Add a `from __future__ import annotations` import.
     pub(crate) fn add_future_import(&self) -> Edit {
         let import = &NameImport::ImportFrom(MemberNameImport::member(
             "__future__".to_string(),
@@ -496,10 +432,8 @@ impl<'a> Importer<'a> {
     }
 }
 
-/// An edit to the top-level of a module, making it available at runtime.
 #[derive(Debug)]
 pub(crate) struct RuntimeImportEdit {
-    /// The edit to add the import to the top-level of the module.
     add_import_edit: Edit,
 }
 
@@ -509,12 +443,9 @@ impl RuntimeImportEdit {
     }
 }
 
-/// An edit to an import to a typing-only context.
 #[derive(Debug)]
 pub(crate) struct TypingImportEdit {
-    /// The edit to add the `TYPE_CHECKING` symbol to the module.
     type_checking_edit: Option<Edit>,
-    /// The edit to add the import to a `TYPE_CHECKING` block.
     add_import_edit: Edit,
 }
 
@@ -530,26 +461,18 @@ impl TypingImportEdit {
 
 #[derive(Debug)]
 enum ImportStyle {
-    /// Import the symbol using the `import` statement (e.g. `import foo; foo.bar`).
     Import,
-    /// Import the symbol using the `from` statement (e.g. `from foo import bar; bar`).
     ImportFrom,
 }
 
 #[derive(Debug)]
 pub(crate) struct ImportRequest<'a> {
-    /// The module from which the symbol can be imported (e.g., `foo`, in `from foo import bar`).
     module: &'a str,
-    /// The member to import (e.g., `bar`, in `from foo import bar`).
     member: &'a str,
-    /// The preferred style to use when importing the symbol (e.g., `import foo` or
-    /// `from foo import bar`), if it's not already in scope.
     style: ImportStyle,
 }
 
 impl<'a> ImportRequest<'a> {
-    /// Create a new `ImportRequest` from a module and member. If not present in the scope,
-    /// the symbol should be imported using the "import" statement.
     pub(crate) fn import(module: &'a str, member: &'a str) -> Self {
         Self {
             module,
@@ -558,8 +481,6 @@ impl<'a> ImportRequest<'a> {
         }
     }
 
-    /// Create a new `ImportRequest` from a module and member. If not present in the scope,
-    /// the symbol should be imported using the "import from" statement.
     pub(crate) fn import_from(module: &'a str, member: &'a str) -> Self {
         Self {
             module,
@@ -569,25 +490,16 @@ impl<'a> ImportRequest<'a> {
     }
 }
 
-/// An existing list of module or member imports, located within an import statement.
 pub(crate) struct ImportedMembers<'a> {
-    /// The import statement.
     pub(crate) statement: &'a Stmt,
-    /// The "names" of the imported members.
     pub(crate) names: Vec<&'a str>,
 }
 
-/// The result of an [`Importer::get_or_import_symbol`] call.
 #[derive(Debug)]
 pub(crate) enum ResolutionError {
-    /// The symbol is imported, but the import came after the current location.
     ImportAfterUsage,
-    /// The symbol is imported, but in an incompatible context (e.g., in typing-only context, while
-    /// we're in a runtime context).
     IncompatibleContext,
-    /// The symbol can't be imported, because another symbol is bound to the same name.
     ConflictingName(String),
-    /// The symbol can't be imported due to an error in editing an existing import statement.
     InvalidEdit,
 }
 

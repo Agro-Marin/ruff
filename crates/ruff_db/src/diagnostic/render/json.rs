@@ -13,9 +13,6 @@ use crate::diagnostic::{
 
 use super::{FileResolver, FmtAdapter, Renderer};
 
-/// Print diagnostics in JSON format.
-///
-/// Unlike [`JsonLinesRenderer`](super::JsonLinesRenderer), this prints all diagnostics as a JSON array.
 pub struct JsonRenderer<'a> {
     resolver: &'a dyn FileResolver,
     config: &'a DisplayDiagnosticConfig,
@@ -188,10 +185,6 @@ impl Serialize for ExpandedEdits<'_> {
     }
 }
 
-/// A serializable version of `Diagnostic`.
-///
-/// The `Old` variant only exists to preserve backwards compatibility. Both this and `JsonEdit`
-/// should become structs with the `New` definitions in a future Ruff release.
 #[derive(Serialize)]
 pub(crate) struct JsonDiagnostic<'a> {
     cell: Option<OneIndexed>,

@@ -20,13 +20,6 @@ use crate::{
 };
 use ty_python_core::{definition::Definition, scope::ScopeId};
 
-/// Synthesize a namedtuple class member given the field information.
-///
-/// This is used by both `DynamicNamedTupleLiteral` and `StaticClassLiteral` (for declarative
-/// namedtuples) to avoid duplicating the synthesis logic.
-///
-/// The `inherited_generic_context` parameter is used for declarative namedtuples to preserve
-/// generic context in the synthesized `__new__` signature.
 pub(super) fn synthesize_namedtuple_class_member<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -130,35 +123,14 @@ pub struct NamedTupleField<'db> {
     pub(crate) name: Name,
     pub(crate) ty: Type<'db>,
     pub(crate) default: Option<Type<'db>>,
-    /// The field's first declaration for a class based named tuple.
     pub(crate) definition: Option<Definition<'db>>,
 }
 
-/// A namedtuple created via the functional form `namedtuple(name, fields)` or
-/// `NamedTuple(name, fields)`.
-///
-/// For example:
-/// ```python
-/// from collections import namedtuple
-/// Point = namedtuple("Point", ["x", "y"])
-///
-/// from typing import NamedTuple
-/// Person = NamedTuple("Person", [("name", str), ("age", int)])
-/// ```
-///
-/// The type of `Point` would be `type[Point]` where `Point` is a `DynamicNamedTupleLiteral`.
 #[salsa::interned(debug, heap_size = ruff_memory_usage::heap_size)]
 pub struct DynamicNamedTupleLiteral<'db> {
-    /// The name of the namedtuple (from the first argument).
     #[returns(ref)]
     pub name: Name,
 
-    /// The anchor for this dynamic namedtuple, providing stable identity.
-    ///
-    /// - `Definition`: The call is assigned to a variable. The definition
-    ///   uniquely identifies this namedtuple and can be used to find the call.
-    /// - `ScopeOffset`: The call is "dangling" (not assigned). Its location
-    ///   is relative to the enclosing scope.
     #[returns(ref)]
     pub anchor: DynamicNamedTupleAnchor<'db>,
 }
@@ -184,7 +156,6 @@ impl<'db> DynamicNamedTupleLiteral<'db> {
 
 #[salsa::tracked]
 impl<'db> DynamicNamedTupleLiteral<'db> {
-    /// Returns the definition where this namedtuple is created, if it was assigned to a variable.
     pub(crate) fn definition(self, db: &'db dyn Db) -> Option<Definition<'db>> {
         match self.anchor(db) {
             DynamicNamedTupleAnchor::CollectionsDefinition { definition, .. }
@@ -193,7 +164,6 @@ impl<'db> DynamicNamedTupleLiteral<'db> {
         }
     }
 
-    /// Returns the scope in which this dynamic class was created.
     pub(crate) fn scope(self, db: &'db dyn Db) -> ScopeId<'db> {
         match self.anchor(db) {
             DynamicNamedTupleAnchor::CollectionsDefinition { definition, .. }
@@ -202,12 +172,10 @@ impl<'db> DynamicNamedTupleLiteral<'db> {
         }
     }
 
-    /// Returns an instance type for this dynamic namedtuple.
     fn to_instance(self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Type<'db> {
         Type::instance(db, env, ClassType::NonGeneric(self.into()))
     }
 
-    /// Returns the range of the namedtuple call expression.
     pub(crate) fn header_range(self, db: &'db dyn Db) -> TextRange {
         let anchor = match self.anchor(db) {
             DynamicNamedTupleAnchor::CollectionsDefinition { definition, .. }
@@ -221,26 +189,10 @@ impl<'db> DynamicNamedTupleLiteral<'db> {
         dynamic_class_header_range(db, self.scope(db), anchor)
     }
 
-    /// Returns a [`Span`] pointing to the namedtuple call expression.
     pub(super) fn header_span(self, db: &'db dyn Db) -> Span {
         Span::from(self.scope(db).file(db)).with_range(self.header_range(db))
     }
 
-    /// Compute the MRO for this namedtuple.
-    ///
-    /// The MRO is the MRO of the class's tuple base class, prepended by `self`.
-    /// For example, `namedtuple("Point", [("x", int), ("y", int)])` has the following MRO:
-    ///
-    /// 1. `<class 'Point'>`
-    /// 2. `<class 'tuple[int, int]'>`
-    /// 3. `<class 'Sequence[int]'>`
-    /// 4. `<class 'Reversible[int]'>`
-    /// 5. `<class 'Collection[int]'>`
-    /// 6. `<class 'Iterable[int]'>`
-    /// 7. `<class 'Container[int]'>`
-    /// 8. `typing.Protocol`
-    /// 9. `typing.Generic`
-    /// 10. `<class 'object'>`
     #[salsa::tracked(
         returns(ref),
         heap_size=ruff_memory_usage::heap_size,
@@ -259,17 +211,11 @@ impl<'db> DynamicNamedTupleLiteral<'db> {
             .collect()
     }
 
-    /// Returns the metaclass of this namedtuple.
-    ///
-    /// Namedtuples always have `type` as their metaclass.
     pub(crate) fn metaclass(self, db: &'db dyn Db) -> Type<'db> {
         let env = ProgramEnvironment::from_scope(self.scope(db));
         KnownClass::Type.to_class_literal(db, &env)
     }
 
-    /// Compute the specialized tuple class that this namedtuple inherits from.
-    ///
-    /// For example, `namedtuple("Point", [("x", int), ("y", int)])` inherits from `tuple[int, int]`.
     pub(crate) fn tuple_base_class(
         self,
         db: &'db dyn Db,
@@ -283,10 +229,6 @@ impl<'db> DynamicNamedTupleLiteral<'db> {
         TupleType::heterogeneous(db, env, field_types).to_class_type(db)
     }
 
-    /// Look up an instance member defined directly on this class (not inherited).
-    ///
-    /// `NamedTuple` fields are exposed via synthesized descriptors on the class rather than
-    /// instance attributes. If fields are unknown (dynamic), return `Any` for any attribute.
     pub(super) fn own_instance_member(self, db: &'db dyn Db, _name: &str) -> Member<'db> {
         if !self.has_known_fields(db) {
             return Member::definitely_declared(Type::any());
@@ -295,7 +237,6 @@ impl<'db> DynamicNamedTupleLiteral<'db> {
         Member::unbound()
     }
 
-    /// Look up an instance member by name (including superclasses).
     pub(crate) fn instance_member(
         self,
         db: &'db dyn Db,
@@ -310,7 +251,6 @@ impl<'db> DynamicNamedTupleLiteral<'db> {
         Type::instance(db, env, self.tuple_base_class(db, env)).instance_member(db, env, name)
     }
 
-    /// Look up a class-level member by name.
     pub(crate) fn class_member(
         self,
         db: &'db dyn Db,
@@ -335,10 +275,6 @@ impl<'db> DynamicNamedTupleLiteral<'db> {
         result
     }
 
-    /// Look up a class-level member defined directly on this class (not inherited).
-    ///
-    /// This only checks synthesized members and field properties, without falling
-    /// back to tuple or other base classes.
     pub(super) fn own_class_member(self, db: &'db dyn Db, name: &str) -> Member<'db> {
         let env = ProgramEnvironment::from_scope(self.scope(db));
         if let Some(ty) = self.synthesized_class_member(db, &env, name) {
@@ -354,7 +290,6 @@ impl<'db> DynamicNamedTupleLiteral<'db> {
         Member::default()
     }
 
-    /// Generate synthesized class members for namedtuples.
     fn synthesized_class_member(
         self,
         db: &'db dyn Db,
@@ -452,7 +387,6 @@ impl<'db> DynamicNamedTupleLiteral<'db> {
         self.spec(db).fields(db)
     }
 
-    /// Returns the field declared directly on this dynamic named tuple, if any.
     pub(crate) fn field(self, db: &'db dyn Db, name: &Name) -> Option<&'db NamedTupleField<'db>> {
         self.fields(db).iter().find(|field| field.name == *name)
     }
@@ -462,56 +396,33 @@ impl<'db> DynamicNamedTupleLiteral<'db> {
     }
 }
 
-/// Anchor for identifying a dynamic `namedtuple`/`NamedTuple` class literal.
-///
-/// This enum provides stable identity for `DynamicNamedTupleLiteral` instances:
-/// - For assigned calls, the `Definition` uniquely identifies the class.
-/// - For dangling calls, a relative offset provides stable identity.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 pub enum DynamicNamedTupleAnchor<'db> {
-    /// We're dealing with a `collections.namedtuple()` call
-    /// that's assigned to a variable.
-    ///
-    /// The `Definition` uniquely identifies this class. The `namedtuple()`
-    /// call expression is the `value` of the assignment, so we can get its
-    /// range from the definition.
     CollectionsDefinition {
         definition: Definition<'db>,
         spec: NamedTupleSpec<'db>,
     },
 
-    /// We're dealing with a `typing.NamedTuple()` call
-    /// that's assigned to a variable.
-    ///
-    /// The `Definition` uniquely identifies this class. The `NamedTuple()`
-    /// call expression is the `value` of the assignment, so we can get its
-    /// range from the definition.
-    ///
-    /// Unlike the `CollectionsDefinition` variant, this variant does not
-    /// hold a `NamedTupleSpec`. This is because the spec for a
-    /// `typing.NamedTuple` call can contain forward references and recursive
-    /// references that must be evaluated lazily. The spec is computed
-    /// on-demand from the definition.
     TypingDefinition(Definition<'db>),
 
-    /// We're dealing with a `namedtuple()` or `NamedTuple` call that is
-    /// "dangling" (not assigned to a variable).
-    ///
-    /// The [`DynamicClassScopeOffset`] locates the call relative to the enclosing scope,
-    /// including when the call is inside a string annotation.
-    ///
-    /// Dangling calls can always store the spec. They *can* contain
-    /// forward references if they appear in class bases:
-    ///
-    /// ```python
-    /// from typing import NamedTuple
-    ///
-    /// class F(NamedTuple("F", [("x", "F | None")]):
-    ///     pass
-    /// ```
-    ///
-    /// But this doesn't matter, because all class bases are deferred in their
-    /// entirety during type inference.
+    #[doc = " We're dealing with a `namedtuple()` or `NamedTuple` call that is"]
+    #[doc = " \"dangling\" (not assigned to a variable)."]
+    #[doc = ""]
+    #[doc = " The [`DynamicClassScopeOffset`] locates the call relative to the enclosing scope,"]
+    #[doc = " including when the call is inside a string annotation."]
+    #[doc = ""]
+    #[doc = " Dangling calls can always store the spec. They *can* contain"]
+    #[doc = " forward references if they appear in class bases:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " from typing import NamedTuple"]
+    #[doc = ""]
+    #[doc = " class F(NamedTuple(\"F\", [(\"x\", \"F | None\")]):"]
+    #[doc = "     pass"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " But this doesn't matter, because all class bases are deferred in their"]
+    #[doc = " entirety during type inference."]
     ScopeOffset {
         scope: ScopeId<'db>,
         offset: DynamicClassScopeOffset,
@@ -546,8 +457,6 @@ impl<'db> DynamicNamedTupleAnchor<'db> {
     }
 }
 
-/// A specification describing the fields of a dynamic `namedtuple`
-/// or `NamedTuple` class.
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 pub struct NamedTupleSpec<'db> {
     #[returns(deref)]
@@ -558,12 +467,10 @@ pub struct NamedTupleSpec<'db> {
 }
 
 impl<'db> NamedTupleSpec<'db> {
-    /// Create a [`NamedTupleSpec`] with the given fields.
     pub(crate) fn known(db: &'db dyn Db, fields: Box<[NamedTupleField<'db>]>) -> Self {
         Self::new(db, fields, true)
     }
 
-    /// Create a [`NamedTupleSpec`] that indicates a namedtuple class has unknown fields.
     pub(crate) fn unknown(db: &'db dyn Db) -> Self {
         Self::new(db, Box::default(), false)
     }
@@ -608,7 +515,6 @@ impl<'db> NamedTupleSpec<'db> {
 
 impl get_size2::GetSize for NamedTupleSpec<'_> {}
 
-/// Create a property type for a namedtuple field.
 fn create_field_property<'db>(db: &'db dyn Db, field_ty: Type<'db>) -> Type<'db> {
     let property_getter_signature = Signature::new(
         Parameters::standard([Parameter::positional_only(Some(Name::new_static("self")))]),

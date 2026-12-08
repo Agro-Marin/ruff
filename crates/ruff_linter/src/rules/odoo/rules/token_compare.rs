@@ -12,17 +12,17 @@ use crate::codes::Category;
 use crate::rules::odoo::helpers::{in_addon, is_constant_side, is_test_path};
 use crate::rules::odoo::rules::is_link_token;
 
-/// ## What it does
-/// Checks for a token, a signature or a computed HMAC compared with `==` or
-/// `!=`.
-///
-/// ## Why is this bad?
-/// `==` returns at the first differing character, so the answer time tells a
-/// guesser how much of the secret is right. `consteq` takes the same time
-/// whatever matched.
-///
-/// A bearer token that opens a record is `link-token-compare`'s (E8537): its fix
-/// is `access.link`.
+#[doc = r#"## What it does
+Checks for a token, a signature or a computed HMAC compared with `==` or
+`!=`.
+
+## Why is this bad?
+`==` returns at the first differing character, so the answer time tells a
+guesser how much of the secret is right. `consteq` takes the same time
+whatever matched.
+
+A bearer token that opens a record is `link-token-compare`'s (E8537): its fix
+is `access.link`."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Security)]
 pub(crate) struct TokenCompare;
@@ -38,16 +38,12 @@ impl Violation for TokenCompare {
     }
 }
 
-/// A name that holds a bearer secret, or a call that computes one.
 static TOKEN_NAME: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(^|_)token$").expect("valid regex"));
 static TOKEN_CALL: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(_generate_\w*token|_sign_token|_encode_link\w*|^hmac)$").expect("valid regex")
 });
 
-/// The last name an expression spells, and whether it is called; a subscript by
-/// a string spells the string. (`test_lint` spells any constant subscript with
-/// `str()`, but no other constant's spelling ends in `token`.)
 fn terminal(expr: &Expr) -> (String, bool) {
     match expr {
         Expr::Call(call) => (terminal(&call.func).0, true),
@@ -61,8 +57,6 @@ fn terminal(expr: &Expr) -> (String, bool) {
     }
 }
 
-/// `hmac.digest(...)`, `hmac.new(...)`, and `.hexdigest()` or `.digest()` of
-/// one: a keyed digest.
 fn is_hmac(expr: &Expr) -> bool {
     let Expr::Call(call) = expr else {
         return false;
@@ -84,7 +78,6 @@ fn computes_a_secret(expr: &Expr) -> bool {
     is_hmac(expr) || (called && TOKEN_CALL.is_match(&name))
 }
 
-/// What the enclosing function assigns to a name, nested scopes left out.
 struct Assignments<'a, 'n> {
     name: &'n str,
     values: Vec<&'a Expr>,
@@ -132,13 +125,11 @@ fn is_secret(checker: &Checker, side: &Expr) -> bool {
     assignments.values.into_iter().any(computes_a_secret)
 }
 
-/// A bearer token that opens a record is link-token-compare's.
 fn is_link_token_side(side: &Expr) -> bool {
     let (name, called) = terminal(side);
     !called && is_link_token(&name)
 }
 
-/// E8536
 pub(crate) fn token_compare(checker: &Checker, compare: &ast::ExprCompare) {
     let path = checker.path();
     if !in_addon(path) || is_test_path(path) {

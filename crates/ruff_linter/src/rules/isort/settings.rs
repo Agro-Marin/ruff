@@ -1,5 +1,3 @@
-//! Settings for the `isort` plugin.
-
 use std::collections::BTreeSet;
 use std::error::Error;
 use std::fmt;
@@ -22,11 +20,11 @@ use super::categorize::ImportSection;
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 #[derive(Default)]
 pub enum RelativeImportsOrder {
-    /// Place "closer" imports (fewer `.` characters, most local) before
-    /// "further" imports (more `.` characters, least local).
+    #[doc = " Place \"closer\" imports (fewer `.` characters, most local) before"]
+    #[doc = " \"further\" imports (more `.` characters, least local)."]
     ClosestToFurthest,
-    /// Place "further" imports (more `.` characters, least local) imports
-    /// before "closer" imports (fewer `.` characters, most local).
+    #[doc = " Place \"further\" imports (more `.` characters, least local) imports"]
+    #[doc = " before \"closer\" imports (fewer `.` characters, most local)."]
     #[default]
     FurthestToClosest,
 }
@@ -168,7 +166,6 @@ impl Display for Settings {
     }
 }
 
-/// Error returned by the [`TryFrom`] implementation of [`Settings`].
 #[derive(Debug)]
 pub enum SettingsError {
     InvalidKnownFirstParty(glob::PatternError),

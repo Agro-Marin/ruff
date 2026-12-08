@@ -81,14 +81,6 @@ impl Renderer for FullRenderer<'_> {
 
 const FIX_CONTEXT: usize = 1;
 
-/// Renders a diff that shows the code fixes.
-///
-/// The implementation isn't fully fledged out and only used by tests. Before using in production, try
-/// * Improve layout
-/// * Replace tabs with spaces for a consistent experience across terminals
-/// * Replace zero-width whitespaces
-/// * Print a simpler diff if only a single line has changed
-/// * Compute the diff from the `Edit` because diff calculation is expensive.
 struct Diff<'a> {
     fix: &'a Fix,
     diagnostic_source: DiagnosticSource,
@@ -309,7 +301,6 @@ impl<'a> Diff<'a> {
     }
 }
 
-/// Limit diffs to a narrow range around each fix rather than diffing the whole file.
 const DIFF_CONTEXT_WINDOW: usize = 3;
 
 impl std::fmt::Display for Diff<'_> {
@@ -610,21 +601,21 @@ mod tests {
         ");
     }
 
-    /// Check that the new `full` rendering code in `ruff_db` handles cases fixed by commit c9b99e4.
-    ///
-    /// For example, without the fix, we get diagnostics like this:
-    ///
-    /// ```
-    /// error[no-indented-block]: Expected an indented block
-    ///  --> example.py:3:1
-    ///   |
-    /// 2 | if False:
-    ///   |          ^
-    /// 3 | print()
-    ///   |
-    ///  ```
-    ///
-    /// where the caret points to the end of the previous line instead of the start of the next.
+    #[doc = " Check that the new `full` rendering code in `ruff_db` handles cases fixed by commit c9b99e4."]
+    #[doc = ""]
+    #[doc = " For example, without the fix, we get diagnostics like this:"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " error[no-indented-block]: Expected an indented block"]
+    #[doc = "  --> example.py:3:1"]
+    #[doc = "   |"]
+    #[doc = " 2 | if False:"]
+    #[doc = "   |          ^"]
+    #[doc = " 3 | print()"]
+    #[doc = "   |"]
+    #[doc = "  ```"]
+    #[doc = ""]
+    #[doc = " where the caret points to the end of the previous line instead of the start of the next."]
     #[test]
     fn empty_span_after_line_terminator() {
         let mut env = TestEnvironment::new();
@@ -656,21 +647,21 @@ print()
         ");
     }
 
-    /// Check that the new `full` rendering code in `ruff_db` handles cases fixed by commit 2922490.
-    ///
-    /// For example, without the fix, we get diagnostics like this:
-    ///
-    /// ```
-    /// error[invalid-character-sub]: Invalid unescaped character SUB, use "\x1a" instead
-    ///  --> example.py:1:25
-    ///   |
-    /// 1 | nested_fstrings = f'␈{f'{f'␛'}'}'
-    ///   |                       ^
-    ///   |
-    ///  ```
-    ///
-    /// where the caret points to the `f` in the f-string instead of the start of the invalid
-    /// character (`^Z`).
+    #[doc = " Check that the new `full` rendering code in `ruff_db` handles cases fixed by commit 2922490."]
+    #[doc = ""]
+    #[doc = " For example, without the fix, we get diagnostics like this:"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " error[invalid-character-sub]: Invalid unescaped character SUB, use \"\\x1a\" instead"]
+    #[doc = "  --> example.py:1:25"]
+    #[doc = "   |"]
+    #[doc = " 1 | nested_fstrings = f'␈{f'{f'␛'}'}'"]
+    #[doc = "   |                       ^"]
+    #[doc = "   |"]
+    #[doc = "  ```"]
+    #[doc = ""]
+    #[doc = " where the caret points to the `f` in the f-string instead of the start of the invalid"]
+    #[doc = " character (`^Z`)."]
     #[test]
     fn unprintable_characters() {
         let mut env = TestEnvironment::new();
@@ -721,8 +712,6 @@ print()
         Ok(())
     }
 
-    /// Ensure that the header column matches the column in the user's input, even if we've replaced
-    /// tabs with spaces for rendering purposes.
     #[test]
     fn tab_replacement() {
         let mut env = TestEnvironment::new();
@@ -741,8 +730,6 @@ print()
         ");
     }
 
-    /// For file-level diagnostics, we expect to see the header line with the diagnostic information
-    /// and the `-->` line with the file information but no lines of source code.
     #[test]
     fn file_level() {
         let mut env = TestEnvironment::new();
@@ -761,7 +748,6 @@ print()
         ");
     }
 
-    /// Check that ranges in notebooks are remapped relative to the cells.
     #[test]
     fn notebook_output() {
         let (mut env, diagnostics) = create_notebook_diagnostics(DiagnosticFormat::Full);
@@ -815,7 +801,6 @@ print()
         ");
     }
 
-    /// Check notebook handling for multiple annotations in a single diagnostic that span cells.
     #[test]
     fn notebook_output_multiple_annotations() {
         let mut env = TestEnvironment::new();
@@ -885,7 +870,6 @@ print()
         ");
     }
 
-    /// Test that we remap notebook cell line numbers in the diff as well as the main diagnostic.
     #[test]
     fn notebook_output_with_diff() {
         let (mut env, diagnostics) = create_notebook_diagnostics(DiagnosticFormat::Full);
@@ -912,8 +896,6 @@ print()
         insta::assert_snapshot!(env.render(&diagnostic));
     }
 
-    /// Carriage return (`\r`) is a valid line-ending in Python, so we should normalize this to a
-    /// line feed (`\n`) for rendering. Otherwise we report a single long line for this case.
     #[test]
     fn normalize_carriage_return() {
         let mut env = TestEnvironment::new();
@@ -943,7 +925,6 @@ print()
         ");
     }
 
-    /// Without stripping the BOM, we report an error in column 2, unlike Ruff.
     #[test]
     fn strip_bom() {
         let mut env = TestEnvironment::new();
@@ -1008,9 +989,6 @@ print()
         ");
     }
 
-    /// We previously rendered this correctly, but the header was falling back to 1:1 for ranges
-    /// pointing to the final newline in a file. Like Ruff, we now use the offset of the first
-    /// character in the nonexistent final line in the header.
     #[test]
     fn end_of_file() {
         let mut env = TestEnvironment::new();
@@ -1034,22 +1012,22 @@ print()
         ");
     }
 
-    /// Test that we handle the width calculation for the line number correctly even for context
-    /// lines at the end of a diff. For example, we want it to render like this:
-    ///
-    /// ```
-    /// 8  |
-    /// 9  |
-    /// 10 |
-    /// ```
-    ///
-    /// and not like this:
-    ///
-    /// ```
-    /// 8 |
-    /// 9 |
-    /// 10 |
-    /// ```
+    #[doc = " Test that we handle the width calculation for the line number correctly even for context"]
+    #[doc = " lines at the end of a diff. For example, we want it to render like this:"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " 8  |"]
+    #[doc = " 9  |"]
+    #[doc = " 10 |"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " and not like this:"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " 8 |"]
+    #[doc = " 9 |"]
+    #[doc = " 10 |"]
+    #[doc = " ```"]
     #[test]
     fn longer_line_number_end_of_context() {
         let mut env = TestEnvironment::new();

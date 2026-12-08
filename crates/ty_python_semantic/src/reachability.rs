@@ -1,197 +1,197 @@
-//! # Reachability evaluation
-//!
-//! During semantic index building, we record so-called reachability constraints that keep track
-//! of a set of conditions that need to apply in order for a certain statement or expression to
-//! be reachable from the start of the scope. As an example, consider the following situation where
-//! we have just processed an `if`-statement:
-//! ```py
-//! if test:
-//!     <is this reachable?>
-//! ```
-//! In this case, we would record a reachability constraint of `test`, which would later allow us
-//! to re-analyze the control flow during type-checking, once we actually know the static truthiness
-//! of `test`. When evaluating a constraint, there are three possible outcomes: always true, always
-//! false, or ambiguous. For a simple constraint like this, always-true and always-false correspond
-//! to the case in which we can infer that the type of `test` is `Literal[True]` or `Literal[False]`.
-//! In any other case, like if the type of `test` is `bool` or `Unknown`, we cannot statically
-//! determine whether `test` is truthy or falsy, so the outcome would be "ambiguous".
-//!
-//!
-//! ## Sequential constraints (ternary AND)
-//!
-//! Whenever control flow branches, we record reachability constraints. If we already have a
-//! constraint, we create a new one using a ternary AND operation. Consider the following example:
-//! ```py
-//! if test1:
-//!     if test2:
-//!         <is this reachable?>
-//! ```
-//! Here, we would accumulate a reachability constraint of `test1 AND test2`. We can statically
-//! determine that this position is *always* reachable only if both `test1` and `test2` are
-//! always true. On the other hand, we can statically determine that this position is *never*
-//! reachable if *either* `test1` or `test2` is always false. In any other case, we cannot
-//! determine whether this position is reachable or not, so the outcome is "ambiguous". This
-//! corresponds to a ternary *AND* operation in [Kleene] logic:
-//!
-//! ```text
-//!       | AND          | always-false | ambiguous    | always-true  |
-//!       |--------------|--------------|--------------|--------------|
-//!       | always false | always-false | always-false | always-false |
-//!       | ambiguous    | always-false | ambiguous    | ambiguous    |
-//!       | always true  | always-false | ambiguous    | always-true  |
-//! ```
-//!
-//!
-//! ## Merged constraints (ternary OR)
-//!
-//! We also need to consider the case where control flow merges again. Consider a case like this:
-//! ```py
-//! def _():
-//!     if test1:
-//!         pass
-//!     elif test2:
-//!         pass
-//!     else:
-//!         return
-//!
-//!     <is this reachable?>
-//! ```
-//! Here, the first branch has a `test1` constraint, and the second branch has a `test2` constraint.
-//! The third branch ends in a terminal statement [^1]. When we merge control flow, we need to consider
-//! the reachability through either the first or the second branch. The current position is only
-//! *definitely* unreachable if both `test1` and `test2` are always false. It is definitely
-//! reachable if *either* `test1` or `test2` is always true. In any other case, we cannot statically
-//! determine whether it is reachable or not. This operation corresponds to a ternary *OR* operation:
-//!
-//! ```text
-//!       | OR           | always-false | ambiguous    | always-true  |
-//!       |--------------|--------------|--------------|--------------|
-//!       | always false | always-false | ambiguous    | always-true  |
-//!       | ambiguous    | ambiguous    | ambiguous    | always-true  |
-//!       | always true  | always-true  | always-true  | always-true  |
-//! ```
-//!
-//! [^1]: What's actually happening here is that we merge all three branches using a ternary OR. The
-//! third branch has a reachability constraint of `always-false`, and `t OR always-false` is equal
-//! to `t` (see first column in that table), so it was okay to omit the third branch in the discussion
-//! above.
-//!
-//!
-//! ## Negation
-//!
-//! Control flow elements like `if-elif-else` or `match` statements can also lead to negated
-//! constraints. For example, we record a constraint of `~test` for the `else` branch here:
-//! ```py
-//! if test:
-//!     pass
-//! else:
-//!    <is this reachable?>
-//! ```
-//!
-//! ## Explicit ambiguity
-//!
-//! In some cases, we explicitly record an “ambiguous” constraint. We do this when branching on
-//! something that we cannot (or intentionally do not want to) analyze statically. `for` loops are
-//! one example:
-//! ```py
-//! def _():
-//!     for _ in range(2):
-//!        return
-//!
-//!     <is this reachable?>
-//! ```
-//! If we would not record any constraints at the branching point, we would have an `always-true`
-//! reachability for the no-loop branch, and a `always-true` reachability for the branch which enters
-//! the loop. Merging those would lead to a reachability of `always-true OR always-true = always-true`,
-//! i.e. we would consider the end of the scope to be unconditionally reachable, which is not correct.
-//!
-//! Recording an ambiguous constraint at the branching point modifies the constraints in both branches to
-//! `always-true AND ambiguous = ambiguous`. Merging these two using OR correctly leads to `ambiguous` for
-//! the end-of-scope reachability.
-//!
-//!
-//! ## Reachability constraints and bindings
-//!
-//! To understand how reachability constraints apply to bindings in particular, consider the following
-//! example:
-//! ```py
-//! x = <unbound>  # not a live binding for the use of x below, shadowed by `x = 1`
-//! y = <unbound>  # reachability constraint: ~test
-//!
-//! x = 1  # reachability constraint: ~test
-//! if test:
-//!     x = 2  # reachability constraint: test
-//!
-//!     y = 2  # reachability constraint: test
-//!
-//! use(x)
-//! use(y)
-//! ```
-//! Both the type and the boundness of `x` and `y` are affected by reachability constraints:
-//!
-//! ```text
-//!       | `test` truthiness | type of `x`     | boundness of `y` |
-//!       |-------------------|-----------------|------------------|
-//!       | always false      | `Literal[1]`    | unbound          |
-//!       | ambiguous         | `Literal[1, 2]` | possibly unbound |
-//!       | always true       | `Literal[2]`    | bound            |
-//! ```
-//!
-//! To achieve this, we apply reachability constraints retroactively to bindings that came before
-//! the branching point. In the example above, the `x = 1` binding has a `test` constraint in the
-//! `if` branch, and a `~test` constraint in the implicit `else` branch. Since it is shadowed by
-//! `x = 2` in the `if` branch, we are only left with the `~test` constraint after control flow
-//! has merged again.
-//!
-//! For live bindings, the reachability constraint therefore refers to the following question:
-//! Is the binding reachable from the start of the scope, and is there a control flow path from
-//! that binding to a use of that symbol at the current position?
-//!
-//! In the example above, `x = 1` is always reachable, but that binding can only reach the use of
-//! `x` at the current position if `test` is falsy.
-//!
-//! To handle boundness correctly, we also add implicit `y = <unbound>` bindings at the start of
-//! the scope. This allows us to determine whether a symbol is definitely bound (if that implicit
-//! `y = <unbound>` binding is not visible), possibly unbound (if the reachability constraint
-//! evaluates to `Ambiguous`), or definitely unbound (in case the `y = <unbound>` binding is
-//! always visible).
-//!
-//!
-//! ### Representing formulas
-//!
-//! Given everything above, we can represent a reachability constraint as a _ternary formula_. This
-//! is like a boolean formula (which maps several true/false variables to a single true/false
-//! result), but which allows the third "ambiguous" value in addition to "true" and "false".
-//!
-//! [_Binary decision diagrams_][bdd] (BDDs) are a common way to represent boolean formulas when
-//! doing program analysis. We extend this to a _ternary decision diagram_ (TDD) to support
-//! ambiguous values.
-//!
-//! A TDD is a graph, and a ternary formula is represented by a node in this graph. There are three
-//! possible leaf nodes representing the "true", "false", and "ambiguous" constant functions.
-//! Interior nodes consist of a ternary variable to evaluate, and outgoing edges for whether the
-//! variable evaluates to true, false, or ambiguous.
-//!
-//! Our TDDs are _reduced_ and _ordered_ (as is typical for BDDs).
-//!
-//! An ordered TDD means that variables appear in the same order in all paths within the graph.
-//!
-//! A reduced TDD means two things: First, we intern the graph nodes, so that we only keep a single
-//! copy of interior nodes with the same contents. Second, we eliminate any nodes that are "noops",
-//! where the "true" and "false" outgoing edges lead to the same node. (This implies that it
-//! doesn't matter what value that variable has when evaluating the formula, and we can leave it
-//! out of the evaluation chain completely.)
-//!
-//! Reduced and ordered decision diagrams are _normal forms_, which means that two equivalent
-//! formulas (which have the same outputs for every combination of inputs) are represented by
-//! exactly the same graph node. (Because of interning, this is not _equal_ nodes, but _identical_
-//! ones.) That means that we can compare formulas for equivalence in constant time, and in
-//! particular, can check whether a reachability constraint is statically always true or false,
-//! regardless of any Python program state, by seeing if the constraint's formula is the "true" or
-//! "false" leaf node.
-//!
-//! [Kleene]: <https://en.wikipedia.org/wiki/Three-valued_logic#Kleene_and_Priest_logics>
-//! [bdd]: https://en.wikipedia.org/wiki/Binary_decision_diagram
+#![doc = " # Reachability evaluation"]
+#![doc = ""]
+#![doc = " During semantic index building, we record so-called reachability constraints that keep track"]
+#![doc = " of a set of conditions that need to apply in order for a certain statement or expression to"]
+#![doc = " be reachable from the start of the scope. As an example, consider the following situation where"]
+#![doc = " we have just processed an `if`-statement:"]
+#![doc = " ```py"]
+#![doc = " if test:"]
+#![doc = "     <is this reachable?>"]
+#![doc = " ```"]
+#![doc = " In this case, we would record a reachability constraint of `test`, which would later allow us"]
+#![doc = " to re-analyze the control flow during type-checking, once we actually know the static truthiness"]
+#![doc = " of `test`. When evaluating a constraint, there are three possible outcomes: always true, always"]
+#![doc = " false, or ambiguous. For a simple constraint like this, always-true and always-false correspond"]
+#![doc = " to the case in which we can infer that the type of `test` is `Literal[True]` or `Literal[False]`."]
+#![doc = " In any other case, like if the type of `test` is `bool` or `Unknown`, we cannot statically"]
+#![doc = " determine whether `test` is truthy or falsy, so the outcome would be \"ambiguous\"."]
+#![doc = ""]
+#![doc = ""]
+#![doc = " ## Sequential constraints (ternary AND)"]
+#![doc = ""]
+#![doc = " Whenever control flow branches, we record reachability constraints. If we already have a"]
+#![doc = " constraint, we create a new one using a ternary AND operation. Consider the following example:"]
+#![doc = " ```py"]
+#![doc = " if test1:"]
+#![doc = "     if test2:"]
+#![doc = "         <is this reachable?>"]
+#![doc = " ```"]
+#![doc = " Here, we would accumulate a reachability constraint of `test1 AND test2`. We can statically"]
+#![doc = " determine that this position is *always* reachable only if both `test1` and `test2` are"]
+#![doc = " always true. On the other hand, we can statically determine that this position is *never*"]
+#![doc = " reachable if *either* `test1` or `test2` is always false. In any other case, we cannot"]
+#![doc = " determine whether this position is reachable or not, so the outcome is \"ambiguous\". This"]
+#![doc = " corresponds to a ternary *AND* operation in [Kleene] logic:"]
+#![doc = ""]
+#![doc = " ```text"]
+#![doc = "       | AND          | always-false | ambiguous    | always-true  |"]
+#![doc = "       |--------------|--------------|--------------|--------------|"]
+#![doc = "       | always false | always-false | always-false | always-false |"]
+#![doc = "       | ambiguous    | always-false | ambiguous    | ambiguous    |"]
+#![doc = "       | always true  | always-false | ambiguous    | always-true  |"]
+#![doc = " ```"]
+#![doc = ""]
+#![doc = ""]
+#![doc = " ## Merged constraints (ternary OR)"]
+#![doc = ""]
+#![doc = " We also need to consider the case where control flow merges again. Consider a case like this:"]
+#![doc = " ```py"]
+#![doc = " def _():"]
+#![doc = "     if test1:"]
+#![doc = "         pass"]
+#![doc = "     elif test2:"]
+#![doc = "         pass"]
+#![doc = "     else:"]
+#![doc = "         return"]
+#![doc = ""]
+#![doc = "     <is this reachable?>"]
+#![doc = " ```"]
+#![doc = " Here, the first branch has a `test1` constraint, and the second branch has a `test2` constraint."]
+#![doc = " The third branch ends in a terminal statement [^1]. When we merge control flow, we need to consider"]
+#![doc = " the reachability through either the first or the second branch. The current position is only"]
+#![doc = " *definitely* unreachable if both `test1` and `test2` are always false. It is definitely"]
+#![doc = " reachable if *either* `test1` or `test2` is always true. In any other case, we cannot statically"]
+#![doc = " determine whether it is reachable or not. This operation corresponds to a ternary *OR* operation:"]
+#![doc = ""]
+#![doc = " ```text"]
+#![doc = "       | OR           | always-false | ambiguous    | always-true  |"]
+#![doc = "       |--------------|--------------|--------------|--------------|"]
+#![doc = "       | always false | always-false | ambiguous    | always-true  |"]
+#![doc = "       | ambiguous    | ambiguous    | ambiguous    | always-true  |"]
+#![doc = "       | always true  | always-true  | always-true  | always-true  |"]
+#![doc = " ```"]
+#![doc = ""]
+#![doc = " [^1]: What's actually happening here is that we merge all three branches using a ternary OR. The"]
+#![doc = " third branch has a reachability constraint of `always-false`, and `t OR always-false` is equal"]
+#![doc = " to `t` (see first column in that table), so it was okay to omit the third branch in the discussion"]
+#![doc = " above."]
+#![doc = ""]
+#![doc = ""]
+#![doc = " ## Negation"]
+#![doc = ""]
+#![doc = " Control flow elements like `if-elif-else` or `match` statements can also lead to negated"]
+#![doc = " constraints. For example, we record a constraint of `~test` for the `else` branch here:"]
+#![doc = " ```py"]
+#![doc = " if test:"]
+#![doc = "     pass"]
+#![doc = " else:"]
+#![doc = "    <is this reachable?>"]
+#![doc = " ```"]
+#![doc = ""]
+#![doc = " ## Explicit ambiguity"]
+#![doc = ""]
+#![doc = " In some cases, we explicitly record an “ambiguous” constraint. We do this when branching on"]
+#![doc = " something that we cannot (or intentionally do not want to) analyze statically. `for` loops are"]
+#![doc = " one example:"]
+#![doc = " ```py"]
+#![doc = " def _():"]
+#![doc = "     for _ in range(2):"]
+#![doc = "        return"]
+#![doc = ""]
+#![doc = "     <is this reachable?>"]
+#![doc = " ```"]
+#![doc = " If we would not record any constraints at the branching point, we would have an `always-true`"]
+#![doc = " reachability for the no-loop branch, and a `always-true` reachability for the branch which enters"]
+#![doc = " the loop. Merging those would lead to a reachability of `always-true OR always-true = always-true`,"]
+#![doc = " i.e. we would consider the end of the scope to be unconditionally reachable, which is not correct."]
+#![doc = ""]
+#![doc = " Recording an ambiguous constraint at the branching point modifies the constraints in both branches to"]
+#![doc = " `always-true AND ambiguous = ambiguous`. Merging these two using OR correctly leads to `ambiguous` for"]
+#![doc = " the end-of-scope reachability."]
+#![doc = ""]
+#![doc = ""]
+#![doc = " ## Reachability constraints and bindings"]
+#![doc = ""]
+#![doc = " To understand how reachability constraints apply to bindings in particular, consider the following"]
+#![doc = " example:"]
+#![doc = " ```py"]
+#![doc = " x = <unbound>  # not a live binding for the use of x below, shadowed by `x = 1`"]
+#![doc = " y = <unbound>  # reachability constraint: ~test"]
+#![doc = ""]
+#![doc = " x = 1  # reachability constraint: ~test"]
+#![doc = " if test:"]
+#![doc = "     x = 2  # reachability constraint: test"]
+#![doc = ""]
+#![doc = "     y = 2  # reachability constraint: test"]
+#![doc = ""]
+#![doc = " use(x)"]
+#![doc = " use(y)"]
+#![doc = " ```"]
+#![doc = " Both the type and the boundness of `x` and `y` are affected by reachability constraints:"]
+#![doc = ""]
+#![doc = " ```text"]
+#![doc = "       | `test` truthiness | type of `x`     | boundness of `y` |"]
+#![doc = "       |-------------------|-----------------|------------------|"]
+#![doc = "       | always false      | `Literal[1]`    | unbound          |"]
+#![doc = "       | ambiguous         | `Literal[1, 2]` | possibly unbound |"]
+#![doc = "       | always true       | `Literal[2]`    | bound            |"]
+#![doc = " ```"]
+#![doc = ""]
+#![doc = " To achieve this, we apply reachability constraints retroactively to bindings that came before"]
+#![doc = " the branching point. In the example above, the `x = 1` binding has a `test` constraint in the"]
+#![doc = " `if` branch, and a `~test` constraint in the implicit `else` branch. Since it is shadowed by"]
+#![doc = " `x = 2` in the `if` branch, we are only left with the `~test` constraint after control flow"]
+#![doc = " has merged again."]
+#![doc = ""]
+#![doc = " For live bindings, the reachability constraint therefore refers to the following question:"]
+#![doc = " Is the binding reachable from the start of the scope, and is there a control flow path from"]
+#![doc = " that binding to a use of that symbol at the current position?"]
+#![doc = ""]
+#![doc = " In the example above, `x = 1` is always reachable, but that binding can only reach the use of"]
+#![doc = " `x` at the current position if `test` is falsy."]
+#![doc = ""]
+#![doc = " To handle boundness correctly, we also add implicit `y = <unbound>` bindings at the start of"]
+#![doc = " the scope. This allows us to determine whether a symbol is definitely bound (if that implicit"]
+#![doc = " `y = <unbound>` binding is not visible), possibly unbound (if the reachability constraint"]
+#![doc = " evaluates to `Ambiguous`), or definitely unbound (in case the `y = <unbound>` binding is"]
+#![doc = " always visible)."]
+#![doc = ""]
+#![doc = ""]
+#![doc = " ### Representing formulas"]
+#![doc = ""]
+#![doc = " Given everything above, we can represent a reachability constraint as a _ternary formula_. This"]
+#![doc = " is like a boolean formula (which maps several true/false variables to a single true/false"]
+#![doc = " result), but which allows the third \"ambiguous\" value in addition to \"true\" and \"false\"."]
+#![doc = ""]
+#![doc = " [_Binary decision diagrams_][bdd] (BDDs) are a common way to represent boolean formulas when"]
+#![doc = " doing program analysis. We extend this to a _ternary decision diagram_ (TDD) to support"]
+#![doc = " ambiguous values."]
+#![doc = ""]
+#![doc = " A TDD is a graph, and a ternary formula is represented by a node in this graph. There are three"]
+#![doc = " possible leaf nodes representing the \"true\", \"false\", and \"ambiguous\" constant functions."]
+#![doc = " Interior nodes consist of a ternary variable to evaluate, and outgoing edges for whether the"]
+#![doc = " variable evaluates to true, false, or ambiguous."]
+#![doc = ""]
+#![doc = " Our TDDs are _reduced_ and _ordered_ (as is typical for BDDs)."]
+#![doc = ""]
+#![doc = " An ordered TDD means that variables appear in the same order in all paths within the graph."]
+#![doc = ""]
+#![doc = " A reduced TDD means two things: First, we intern the graph nodes, so that we only keep a single"]
+#![doc = " copy of interior nodes with the same contents. Second, we eliminate any nodes that are \"noops\","]
+#![doc = " where the \"true\" and \"false\" outgoing edges lead to the same node. (This implies that it"]
+#![doc = " doesn't matter what value that variable has when evaluating the formula, and we can leave it"]
+#![doc = " out of the evaluation chain completely.)"]
+#![doc = ""]
+#![doc = " Reduced and ordered decision diagrams are _normal forms_, which means that two equivalent"]
+#![doc = " formulas (which have the same outputs for every combination of inputs) are represented by"]
+#![doc = " exactly the same graph node. (Because of interning, this is not _equal_ nodes, but _identical_"]
+#![doc = " ones.) That means that we can compare formulas for equivalence in constant time, and in"]
+#![doc = " particular, can check whether a reachability constraint is statically always true or false,"]
+#![doc = " regardless of any Python program state, by seeing if the constraint's formula is the \"true\" or"]
+#![doc = " \"false\" leaf node."]
+#![doc = ""]
+#![doc = " [Kleene]: <https://en.wikipedia.org/wiki/Three-valued_logic#Kleene_and_Priest_logics>"]
+#![doc = " [bdd]: https://en.wikipedia.org/wiki/Binary_decision_diagram"]
 
 use crate::ProgramEnvironment;
 use std::cell::RefCell;
@@ -235,22 +235,12 @@ use ty_python_core::{
     use_def_map,
 };
 
-/// Controls whether the inferred match subject type is expanded before narrowing it by preceding
-/// patterns.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum PatternSubjectExpansion {
-    /// Use the inferred subject type directly when inferring pattern bindings.
     Raw,
-    /// Expand the subject into a union of possible subtypes when analyzing pattern reachability.
-    /// If the subject cannot be expanded, use its inferred type directly.
     Expanded,
 }
 
-/// Narrow the subject by preceding match patterns with no guard or an always-true guard.
-///
-/// Caching the subject type narrowed by the patterns before each case lets the next case reuse it
-/// instead of rebuilding it from the union of all preceding patterns, which can repeatedly
-/// distribute the same intersections.
 pub(crate) fn type_narrowed_by_previous_patterns<'db>(
     db: &'db dyn Db,
     predicate: PatternPredicate<'db>,
@@ -272,14 +262,6 @@ pub(crate) fn type_narrowed_by_previous_patterns<'db>(
     type_narrowed_after_pattern(db, *previous, expansion)
 }
 
-/// Return the match subject's type after this case, excluding values matched by its pattern when
-/// its guard cannot reject them.
-///
-/// Reachability analysis can reuse this result for an unguarded case when checking whether the
-/// pattern covers every remaining value. Later cases use it to exclude values already matched.
-///
-/// The query key excludes the inferred subject type, which can change during a cycle through a
-/// pattern capture. Inferring it within the query lets Salsa recognize and normalize that cycle.
 #[salsa::tracked(
     returns(copy),
     cycle_initial = |_, id, _, _| Type::divergent(id),
@@ -308,21 +290,12 @@ fn type_narrowed_after_pattern<'db>(
     }
 }
 
-/// Whether the guard cannot reject a value matched by the pattern.
 fn pattern_guard_allows_all_matches(db: &dyn Db, predicate: PatternPredicate<'_>) -> bool {
     predicate
         .guard(db)
         .is_none_or(|guard| infer_predicate_truthiness(db, guard).is_always_true())
 }
 
-/// Narrow `subject_ty` by a match pattern.
-///
-/// If the case has no guard, or its guard is always true, the result is the subject type remaining
-/// after the case.
-///
-/// The callers cache the narrowed subject type and pattern reachability. While tracking this
-/// function separately might seem useful for caching, it can create a new query whenever a cyclic
-/// subject type changes, introducing fresh recursive markers on every iteration.
 fn type_narrowed_by_pattern<'db>(
     db: &'db dyn Db,
     predicate: PatternPredicate<'db>,
@@ -332,11 +305,6 @@ fn type_narrowed_by_pattern<'db>(
     pattern_binding_fallthrough_type(db, &env, predicate.kind(db), subject_ty)
 }
 
-/// Return the enum class and canonical member names represented by an enum-literal subject type.
-///
-/// This succeeds only when the subject is a single enum literal, a union of enum literals from the
-/// same enum class, or an alias to either form. Enum aliases are normalized to the canonical member
-/// name so previous `match` cases can be compared by member identity.
 fn enum_literal_subject_names<'db>(
     db: &'db dyn Db,
     subject_ty: Type<'db>,
@@ -385,11 +353,6 @@ fn enum_literal_subject_names<'db>(
     Some((enum_class?, names))
 }
 
-/// Return the canonical enum-member name matched by a single value pattern.
-///
-/// This recognizes patterns like `case Color.RED:` only when the pattern expression is
-/// an enum member belonging to the expected enum class. Enum aliases are resolved to their
-/// canonical member names before returning.
 fn enum_member_pattern_name<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -408,18 +371,10 @@ fn enum_member_pattern_name<'db>(
 }
 
 struct EnumMemberPatternCoverage {
-    /// Enum members that this pattern definitely matches.
     definitely_matched: FxHashSet<Name>,
-    /// Whether the collected coverage is known to represent every possible matching enum member.
     is_exact: bool,
 }
 
-/// Returns enum-member coverage evidence for a pattern.
-///
-/// This recognizes patterns like `case Color.RED | Color.GREEN` when the pattern
-/// belongs to the expected enum class. Enum aliases are resolved to their canonical member names
-/// before returning. A pattern with additional alternatives such as `Color.GREEN | Color()`
-/// produces only a lower bound: it definitely matches `Color.GREEN`, but can match other members.
 fn enum_member_pattern_coverage<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -454,12 +409,6 @@ fn enum_member_pattern_coverage<'db>(
     coverage
 }
 
-/// Determine the static truthiness of a `match` case over a union of enum literals.
-///
-/// The analysis removes enum members already matched by earlier cases whose guards cannot reject
-/// them, then decides whether the current case is impossible, exhaustive, or still ambiguous.
-/// If any members remain and the current case has a guard, a pattern covering all of them is
-/// conservatively treated as ambiguous.
 fn analyze_enum_literal_union_pattern_predicate<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -513,12 +462,6 @@ fn analyze_enum_literal_union_pattern_predicate<'db>(
     }
 }
 
-/// Analyze a pattern predicate to determine its static truthiness.
-///
-/// This is a Salsa tracked function to enable memoization. Without memoization, for a match
-/// statement with N cases where each case references the subject (e.g., `self`), we would
-/// re-analyze each pattern O(N) times (once per reference), leading to O(N²) total work.
-/// With memoization, each pattern is analyzed exactly once.
 #[salsa::tracked(
     returns(copy),
     cycle_initial = |_, _, _| Truthiness::Ambiguous,
@@ -562,7 +505,6 @@ fn analyze_pattern_predicate<'db>(db: &'db dyn Db, predicate: PatternPredicate<'
     }
 }
 
-/// AND a new optional narrowing constraint with an accumulated one.
 fn accumulate_constraint<'db>(
     accumulated: Option<NarrowingConstraint<'db>>,
     new: Option<NarrowingConstraint<'db>>,
@@ -593,28 +535,6 @@ fn predicate_scope<'db>(db: &'db dyn Db, predicate: &Predicate<'db>) -> ScopeId<
     }
 }
 
-/// Infers complete blocks of call predicates at or before the given predicate, in source order.
-///
-/// Predicate IDs are assigned in source order, but the decision diagrams intentionally order
-/// predicates in reverse to reduce their size. Inferring a later call can depend on the
-/// reachability of all preceding calls, which otherwise creates a deeply recursive Salsa query
-/// chain. Inferring the expressions in source order turns that chain into cache lookups while
-/// preserving normal reachability and narrowing during every inference.
-///
-/// Because calls are selected by predicate indices rather than graph reachability, branch-heavy
-/// code can cause earlier calls to be cached from branches that this evaluation would not otherwise
-/// visit.
-/// A demand-driven graph walk could avoid that work, but would require a more complex work list. We
-/// accept the broader eager pass because it keeps the ordering simple, and checking a scope will
-/// typically exercise most of its predicates eventually.
-///
-/// Reentrant analysis is handled by Salsa cycle recovery on the cached-range queries. The final
-/// incomplete block is left for the reachability walk: it can add at most 15 nested call queries,
-/// and analyzing it eagerly would bypass the range query's cycle recovery and could introduce a
-/// divergent inference cycle. For large scopes, the decision to warm calls depends only on the
-/// structure of the constraint, so every thread takes the same path. A condition whose branches
-/// are all terminals has no call prefix to warm unless it is itself a statement call. Small
-/// scopes evaluate calls on demand because their reverse call chains are already bounded.
 fn analyze_non_terminal_calls_up_to_predicate<'db>(
     db: &'db dyn Db,
     predicates: &IndexSlice<ScopedPredicateId, Predicate<'db>>,
@@ -656,10 +576,6 @@ fn analyze_non_terminal_calls_up_to_predicate<'db>(
     true
 }
 
-/// Returns the statement-call predicates for `scope` in source order.
-///
-/// This tracked index is used only once a scope exceeds [`NON_TERMINAL_CALL_CHUNK_SIZE`], avoiding
-/// a persistent allocation for the common case of scopes with few calls.
 #[salsa::tracked(returns(deref), heap_size = get_size2::GetSize::get_heap_size)]
 fn non_terminal_call_predicates<'db>(
     db: &'db dyn Db,
@@ -685,16 +601,6 @@ fn analyze_non_terminal_calls<'db>(
     }
 }
 
-/// Analyzes a power-of-two range of call-predicate blocks in source order.
-///
-/// Calls at or before a predicate can be split into these canonical ranges, which later
-/// expression-inference queries can reuse. Splitting ranges in half keeps the Salsa query stack
-/// logarithmic even when a request covers thousands of calls. Each leaf handles multiple calls
-/// iteratively to avoid retaining a Salsa argument and query result for every individual predicate.
-///
-/// Analyzing a call can re-enter reachability through expression inference and request this same
-/// range. Recovery is a no-op because the range only warms call queries; any call still needed for
-/// reachability is evaluated directly by the decision-diagram walk.
 #[salsa::tracked(
     returns(copy),
     cycle_initial = |_, _, _, _, _| (),
@@ -721,11 +627,6 @@ fn analyze_non_terminal_call_range<'db>(
     analyze_non_terminal_call_range(db, scope, level - 1, child_index + 1);
 }
 
-/// Evaluates a reachability constraint, first caching complete blocks of statement calls up to its
-/// root predicate when the scope has many calls.
-///
-/// Large scopes reuse canonical call ranges and sparse decision-diagram checkpoints; small scopes
-/// retain the direct evaluation path without creating either cached index.
 fn evaluate_reachability_constraint<'db>(
     db: &'db dyn Db,
     scope: ScopeId<'db>,
@@ -757,17 +658,6 @@ fn evaluate_reachability_constraint<'db>(
     )
 }
 
-/// Evaluates the normal continuation captured by a deferred `finally` predicate.
-///
-/// Unlike other reachability predicates, a deferred `finally` predicate recursively evaluates
-/// another reachability constraint, which may contain earlier deferred `finally` predicates.
-/// Caching these continuations prevents a sequence of `finally` suites from repeatedly evaluating
-/// all preceding continuations, which would otherwise take exponential time.
-///
-/// Other expensive predicates already use tracked queries, while ordinary reachability
-/// constraints are cached within each inference region and at sparse checkpoints. Tracking
-/// [`evaluate_reachability_constraint`] itself would instead retain a Salsa query key and memo for
-/// every constraint.
 #[salsa::tracked(
     returns(copy),
     cycle_initial = |_, _, _, _| Truthiness::Ambiguous,
@@ -790,10 +680,6 @@ fn terminal_reachability(id: ScopedReachabilityConstraintId) -> Option<Truthines
     }
 }
 
-/// Selects sparse, stable checkpoints without adding a second scope-wide predicate index.
-///
-/// Statement calls retain their existing checkpoint spacing. Other control-flow predicates become
-/// checkpoints only after a sufficiently long path has demonstrated that reuse is worthwhile.
 fn is_reachability_checkpoint(
     call_predicates: Option<&[ScopedPredicateId]>,
     predicate: ScopedPredicateId,
@@ -810,8 +696,6 @@ fn is_reachability_checkpoint(
         && (checkpoint_position + 1).is_multiple_of(CONTROL_FLOW_REACHABILITY_CHECKPOINT_INTERVAL)
 }
 
-/// Predicates from one use-def map. An inference region can share their outcomes between
-/// reachability checks and narrowing projections that consult the same map.
 #[derive(Clone, Copy)]
 struct PredicateEvaluator<'a, 'db> {
     entries: &'a IndexSlice<ScopedPredicateId, Predicate<'db>>,
@@ -839,20 +723,6 @@ impl<'a, 'db> PredicateEvaluator<'a, 'db> {
     }
 }
 
-/// Evaluate a reachability decision diagram, reusing checkpoints for previously evaluated suffixes.
-///
-/// An inhabited predicate selects its true, false, or ambiguous branch. An uninhabited predicate
-/// cannot select either boolean branch, so only paths that bypass it remain reachable. Such paths
-/// occur in both its true and false branches: evaluate both and take the conjunction of their
-/// reachability. A stack holds pending branches, and a set avoids evaluating shared suffixes twice.
-/// Stop as soon as any required branch is unreachable.
-///
-/// `use_checkpoint` is false only when entering from a checkpoint query. In that case, the first
-/// node is evaluated directly to prevent the query from immediately calling itself again.
-///
-/// General checkpoints are created only after traversing a genuinely long path. Their positions
-/// depend on stable predicate IDs, so adjacent roots reuse the same suffix without requiring an
-/// additional retained scope-wide index or allocating tracked queries for short, ordinary paths.
 fn evaluate_reachability_path<'db>(
     db: &'db dyn Db,
     scope: ScopeId<'db>,
@@ -907,12 +777,6 @@ fn evaluate_reachability_path<'db>(
     }
 }
 
-/// Evaluates a canonical suffix of a reachability decision diagram.
-///
-/// Statement calls retain their existing sparse checkpoints; other predicates become checkpoints
-/// only after a long path demonstrates that reuse is worthwhile. This lets later statements reuse
-/// constraints accumulated by earlier statements without retaining an additional scope-wide index
-/// or a Salsa query key and memo for every constraint.
 #[salsa::tracked(
     returns(copy),
     cycle_initial = |_, _, _, _| Truthiness::Ambiguous,
@@ -943,7 +807,6 @@ fn evaluate_reachability_checkpoint<'db>(
 }
 
 pub(crate) trait ReachabilityConstraintsExtension<'db> {
-    /// Analyze the statically known reachability for a given constraint.
     fn evaluate(
         &self,
         db: &'db dyn Db,
@@ -953,7 +816,6 @@ pub(crate) trait ReachabilityConstraintsExtension<'db> {
 }
 
 impl<'db> ReachabilityConstraintsExtension<'db> for ReachabilityConstraints {
-    /// Analyze the statically known reachability for a given constraint.
     fn evaluate(
         &self,
         db: &'db dyn Db,
@@ -1018,14 +880,11 @@ fn apply_accumulated_narrowing<'db>(
     }
 }
 
-/// Identifier for a node in a projected narrowing graph.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 struct ProjectedNarrowingNodeId(usize);
 
 impl ProjectedNarrowingNodeId {
-    /// Terminal node for paths that remain reachable.
     const ALWAYS_TRUE: Self = Self(usize::MAX);
-    /// Terminal node for paths that are statically unreachable.
     const ALWAYS_FALSE: Self = Self(usize::MAX - 1);
 
     fn is_terminal(self) -> bool {
@@ -1033,7 +892,6 @@ impl ProjectedNarrowingNodeId {
     }
 }
 
-/// Interior node in a projected narrowing graph.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 struct ProjectedNarrowingNode {
     atom: ScopedPredicateId,
@@ -1042,18 +900,15 @@ struct ProjectedNarrowingNode {
     if_false: ProjectedNarrowingNodeId,
 }
 
-/// A projected predicate or a suffix whose projection can be deferred until it is needed.
 #[derive(Clone, Copy, Debug)]
 enum ProjectedNarrowingEntry<'db> {
     Predicate(ProjectedNarrowingNode),
-    /// A nonterminal suffix. Constant suffixes use the graph's existing terminal IDs instead.
     Checkpoint {
         constraint: ScopedNarrowingConstraint,
         ty: Type<'db>,
     },
 }
 
-/// Narrowing graph containing only predicates that can narrow one place.
 #[derive(Default)]
 struct ProjectedNarrowingGraph<'db> {
     nodes: Vec<ProjectedNarrowingEntry<'db>>,
@@ -1072,12 +927,10 @@ struct ProjectedNarrowingGraph<'db> {
 }
 
 impl<'db> ProjectedNarrowingGraph<'db> {
-    /// Returns an interior projected node by ID.
     fn node(&self, id: ProjectedNarrowingNodeId) -> ProjectedNarrowingEntry<'db> {
         self.nodes[id.0]
     }
 
-    /// Marks a projected node as shared once multiple paths or binding roots reach it.
     fn record_reference(&mut self, id: ProjectedNarrowingNodeId) {
         if !id.is_terminal() && std::mem::replace(&mut self.referenced[id.0], true) {
             self.joins[id.0] = true;
@@ -1085,10 +938,6 @@ impl<'db> ProjectedNarrowingGraph<'db> {
     }
 }
 
-/// A cached type together with the terminal shape of its canonical projected graph.
-///
-/// Joins need to recognize an unconstrained suffix before applying `TypeGuard` replacement.
-/// Similarly, an unreachable graph must be eliminated before a later predicate can replace `Never`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 enum ProjectedNarrowingCheckpoint<'db> {
     Unreachable,
@@ -1106,11 +955,6 @@ impl<'db> ProjectedNarrowingCheckpoint<'db> {
     }
 }
 
-/// Evaluates a stable suffix with the canonical projected-graph evaluator.
-///
-/// The root is projected directly to avoid querying its own checkpoint. Descendant checkpoints
-/// contribute their cached types and terminal shape. Nonterminal suffixes are expanded locally only
-/// when simplifying a join requires their predicates.
 #[salsa::tracked(
     returns(copy),
     cycle_initial = |_, id, _, _, _, _| ProjectedNarrowingCheckpoint::Narrowed(Type::divergent(id)),
@@ -1151,7 +995,6 @@ fn evaluate_projected_narrowing_checkpoint<'db>(
     }
 }
 
-/// Narrows bindings of one place while reusing their shared constraint suffixes.
 pub(crate) struct NarrowingProjector<'a, 'db> {
     db: &'db dyn Db,
     env: &'a ProgramEnvironment<'db>,
@@ -1160,14 +1003,12 @@ pub(crate) struct NarrowingProjector<'a, 'db> {
     predicate_narrowing_targets: &'a PredicateNarrowingTargets,
     place: ScopedPlaceId,
     base_ty: Type<'db>,
-    /// Checkpoint entries retain narrowed types, so projections are specific to the binding type.
     project_cache: FxHashMap<(ScopedNarrowingConstraint, Type<'db>), ProjectedNarrowingNodeId>,
     graph: ProjectedNarrowingGraph<'db>,
     narrowed_cache: FxHashMap<(ProjectedNarrowingNodeId, Type<'db>), Type<'db>>,
 }
 
 impl<'a, 'db> NarrowingProjector<'a, 'db> {
-    /// Creates a projector for narrowing `place`.
     pub(crate) fn new(
         db: &'db dyn Db,
         env: &'a ProgramEnvironment<'db>,
@@ -1202,7 +1043,6 @@ impl<'a, 'db> NarrowingProjector<'a, 'db> {
         self
     }
 
-    /// Narrows a binding while reusing projections and shared suffixes from earlier bindings.
     pub(crate) fn narrow(
         &mut self,
         constraint: ScopedNarrowingConstraint,
@@ -1223,9 +1063,6 @@ impl<'a, 'db> NarrowingProjector<'a, 'db> {
         self.narrow_projected(root, base_ty)
     }
 
-    /// Narrows a projected constraint while reusing suffix results for its original binding type.
-    ///
-    /// Registering each root lets the graph recognize shared joins incrementally.
     fn narrow_projected(
         &mut self,
         root: ProjectedNarrowingNodeId,
@@ -1256,7 +1093,6 @@ impl<'a, 'db> NarrowingProjector<'a, 'db> {
         narrowed
     }
 
-    /// Returns the cached positive and negative narrowing constraints for a predicate.
     fn predicate_constraints(
         &mut self,
         predicate_id: ScopedPredicateId,
@@ -1284,7 +1120,6 @@ impl<'a, 'db> NarrowingProjector<'a, 'db> {
         constraints
     }
 
-    /// Interns a projected node, collapsing nodes with identical branches.
     fn add_node(&mut self, node: ProjectedNarrowingNode) -> ProjectedNarrowingNodeId {
         if node.if_uncertain == ProjectedNarrowingNodeId::ALWAYS_TRUE {
             return ProjectedNarrowingNodeId::ALWAYS_TRUE;
@@ -1340,7 +1175,6 @@ impl<'a, 'db> NarrowingProjector<'a, 'db> {
         id
     }
 
-    /// Combines two paths without copying one path into both outcomes of the other's predicate.
     fn or(
         &mut self,
         left: ProjectedNarrowingNodeId,
@@ -1418,11 +1252,6 @@ impl<'a, 'db> NarrowingProjector<'a, 'db> {
         result
     }
 
-    /// Expands a deferred suffix when canonicalizing a join requires its predicates.
-    ///
-    /// Keeping checkpoints opaque during evaluation avoids repeated work. During projection,
-    /// however, inspecting their predicates lets complementary branches cancel before `TypeGuard`
-    /// replacement or ordinary narrowing is applied.
     fn expand_checkpoint(
         &mut self,
         id: ProjectedNarrowingNodeId,
@@ -1437,7 +1266,6 @@ impl<'a, 'db> NarrowingProjector<'a, 'db> {
         self.project(constraint, false)
     }
 
-    /// Projects one constraint node into the graph for this place.
     fn project(
         &mut self,
         root: ScopedNarrowingConstraint,
@@ -1600,13 +1428,11 @@ impl<'a, 'db> NarrowingProjector<'a, 'db> {
     }
 }
 
-/// Evaluates narrowed types over a projected narrowing graph.
 struct ProjectedNarrowingContext<'a, 'db> {
     db: &'db dyn Db,
     env: &'a ProgramEnvironment<'db>,
     base_ty: Type<'db>,
     graph: &'a ProjectedNarrowingGraph<'db>,
-    /// Caches each shared suffix for the binding type being narrowed.
     join_cache: &'a mut FxHashMap<(ProjectedNarrowingNodeId, Type<'db>), Type<'db>>,
 }
 
@@ -1615,7 +1441,6 @@ impl<'db> ProjectedNarrowingContext<'_, 'db> {
         !id.is_terminal() && self.graph.joins[id.0]
     }
 
-    /// Evaluates one projected join from its boundary and caches its narrowed suffix type.
     fn narrow_join(&mut self, id: ProjectedNarrowingNodeId) -> Type<'db> {
         let key = (id, self.base_ty);
         if let Some(cached) = self.join_cache.get(&key) {
@@ -1627,7 +1452,6 @@ impl<'db> ProjectedNarrowingContext<'_, 'db> {
         result
     }
 
-    /// Recursively evaluates a projected path while accumulating narrowing constraints.
     fn narrow(
         &mut self,
         id: ProjectedNarrowingNodeId,
@@ -1642,7 +1466,6 @@ impl<'db> ProjectedNarrowingContext<'_, 'db> {
         self.narrow_uncached(id, accumulated)
     }
 
-    /// Recursively evaluates an unshared projected path while accumulating narrowing constraints.
     fn narrow_uncached(
         &mut self,
         id: ProjectedNarrowingNodeId,
@@ -1851,13 +1674,6 @@ fn analyze_single_pattern_predicate_kind<'db>(
     }
 }
 
-/// Determines whether a statement-level call can return.
-///
-/// Only a call known to return `Never` is treated as terminal. Unsupported or uncertain callable
-/// forms are conservatively treated as returning so that subsequent code remains reachable.
-///
-/// Cycle recovery conservatively treats the call as returning so that a cyclic type inference
-/// dependency cannot make subsequent code unreachable.
 #[salsa::tracked(
     returns(copy),
     cycle_initial = |_, _, _| Truthiness::AlwaysTrue,
@@ -1880,8 +1696,6 @@ fn analyze_non_terminal_call<'db>(db: &'db dyn Db, call: CallableAndCallExpr<'db
     })
 }
 
-/// Shares terminal-call classification between scope reachability and defensive-check exemptions.
-/// The result type is only needed when overload selection, generics, or awaiting can affect it.
 pub(crate) fn is_non_terminal_call<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1926,9 +1740,6 @@ fn analyze_non_empty_iterable(db: &dyn Db, iterable: Expression) -> Truthiness {
     }
 }
 
-/// Cache the whole predicate so repeated reachability walks can reuse one query result
-/// instead of looking up the expression's type and suppression behavior separately.
-/// Separate sync and async queries use the expression directly as their Salsa key.
 #[salsa::tracked(
     returns(copy),
     cycle_initial = |_, _, _| false,
@@ -1960,11 +1771,6 @@ fn context_manager_suppresses<'db>(
     )
 }
 
-/// Evaluate a predicate, returning `Uninhabited` when it cannot produce a boolean outcome.
-///
-/// Unlike ambiguous truthiness, an uninhabited condition does not make either branch reachable.
-/// In particular, treating `Never` as ambiguous can introduce loop bindings that then exclude each
-/// other, causing inference to settle on different types depending on file-checking order.
 fn analyze_single(db: &dyn Db, env: &ProgramEnvironment<'_>, predicate: &Predicate) -> Truthiness {
     let _span = tracing::trace_span!("analyze_single", ?predicate).entered();
 
@@ -2042,8 +1848,6 @@ fn analyze_single(db: &dyn Db, env: &ProgramEnvironment<'_>, predicate: &Predica
     }
 }
 
-/// Check whether a diagnostic emitted at `range` is in reachable code, considering both
-/// scope reachability and statement-level reachability within the scope.
 pub(crate) fn is_range_reachable<'db>(
     db: &'db dyn Db,
     index: &SemanticIndex<'db>,
@@ -2060,9 +1864,6 @@ pub(crate) fn is_range_reachable<'db>(
     })
 }
 
-/// Returns whether control flow can reach the end of `scope`.
-///
-/// This can be used to check if a function can implicitly return `None`.
 pub(crate) fn is_end_of_scope_reachable<'db>(db: &'db dyn Db, scope: ScopeId<'db>) -> bool {
     let use_def = use_def_map(db, scope);
     is_reachable(db, use_def, use_def.end_of_scope_reachability())
@@ -2112,20 +1913,6 @@ impl TruthinessCache {
     }
 }
 
-/// Inference-local cache for static reachability evaluations.
-///
-/// Place lookup may evaluate the same reachability constraint many times while inferring a single
-/// region: once for declarations, again for bindings, and again while recursively looking up
-/// related places. Those evaluations can in turn infer predicate truthiness, so reusing the result
-/// avoids repeating non-trivial work.
-///
-/// The common case is evaluating constraints from the inferred region's own use-def map. Those
-/// entries are stored in a dense vector indexed by [`ScopedReachabilityConstraintId`]. Distinct
-/// paths through that graph can test the same predicate, so cache its truthiness for the lifetime
-/// of this inference, including when the surrounding query is iterating a cycle. Constraints
-/// from other use-def maps are less common and are stored separately, keyed by the address of their
-/// [`ReachabilityConstraints`] graph plus the local constraint id. The graph address is part of the
-/// key because scoped constraint ids are only unique within one graph.
 pub(crate) struct ReachabilityEvaluationCache<'db> {
     primary_scope: ScopeId<'db>,
     primary_constraints: usize,
@@ -2135,11 +1922,6 @@ pub(crate) struct ReachabilityEvaluationCache<'db> {
 }
 
 impl<'db> ReachabilityEvaluationCache<'db> {
-    /// Creates a cache optimized for the use-def map of `primary_scope`.
-    ///
-    /// `primary_constraints` must be the reachability graph for `primary_scope`'s use-def map. The
-    /// cache uses this graph's address to decide whether an evaluation can use the dense primary
-    /// storage or must fall back to the secondary map for another graph.
     pub(crate) fn new(
         primary_scope: ScopeId<'db>,
         primary_constraints: &ReachabilityConstraints,
@@ -2153,12 +1935,6 @@ impl<'db> ReachabilityEvaluationCache<'db> {
         }
     }
 
-    /// Evaluates `id`, reusing a cached result when possible.
-    ///
-    /// Trivial constraint ids return immediately and are not stored. For interior nodes, the
-    /// predicate determines whether the constraint belongs to the primary scope. A primary-scope
-    /// constraint from the primary graph is cached by dense index; all other constraints are cached
-    /// by graph identity and id.
     fn evaluate(
         &self,
         db: &'db dyn Db,
@@ -2199,7 +1975,6 @@ impl<'db> ReachabilityEvaluationCache<'db> {
     }
 }
 
-/// Evaluates a reachability constraint, optionally using an inference-local cache.
 pub(crate) fn evaluate_reachability_with_cache<'db>(
     db: &'db dyn Db,
     cache: Option<&ReachabilityEvaluationCache<'db>>,
@@ -2215,10 +1990,6 @@ pub(crate) fn evaluate_reachability_with_cache<'db>(
 }
 
 pub(crate) trait DeclarationsIteratorExtension<'db> {
-    /// Returns whether every reachable declaration is an annotated assignment.
-    ///
-    /// Unbound entries and unreachable definitions do not affect the result. This distinguishes
-    /// attribute annotations from other declarations, such as methods, imports, and nested classes.
     fn contains_only_annotated_assignments(self, db: &'db dyn Db) -> bool;
 
     fn any_reachable(
@@ -2227,7 +1998,6 @@ pub(crate) trait DeclarationsIteratorExtension<'db> {
         predicate: impl FnMut(DefinitionState<'db>) -> bool,
     ) -> bool;
 
-    /// Return the first reachable declaration that matches the passed in predicate function.
     fn first_reachable_declaration_order(
         self,
         db: &'db dyn Db,

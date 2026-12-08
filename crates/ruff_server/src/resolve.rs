@@ -6,7 +6,6 @@ use ruff_workspace::{FileResolverSettings, FormatterSettings};
 
 use crate::edit::LanguageId;
 
-/// Return `true` if the document at the given [`Path`] should be excluded from linting.
 pub(crate) fn is_document_excluded_for_linting(
     path: &Path,
     resolver_settings: &FileResolverSettings,
@@ -22,7 +21,6 @@ pub(crate) fn is_document_excluded_for_linting(
     )
 }
 
-/// Return `true` if the document at the given [`Path`] should be excluded from formatting.
 pub(crate) fn is_document_excluded_for_formatting(
     path: &Path,
     resolver_settings: &FileResolverSettings,
@@ -38,18 +36,6 @@ pub(crate) fn is_document_excluded_for_formatting(
     )
 }
 
-/// Return `true` if the document at the given [`Path`] should be excluded.
-///
-/// The tool-specific settings should be provided if the request for the document is specific to
-/// that tool. For example, a diagnostics request should provide the linter settings while the
-/// formatting request should provide the formatter settings.
-///
-/// The logic for the resolution considers both inclusion and exclusion and is as follows:
-/// 1. Check for global `exclude` and `extend-exclude` options along with tool specific `exclude`
-///    option (`lint.exclude`, `format.exclude`).
-/// 2. Check for global `include` and `extend-include` options.
-/// 3. Check if the language ID is Python, in which case the document is included.
-/// 4. If none of the above conditions are met, the document is excluded.
 fn is_document_excluded(
     path: &Path,
     resolver_settings: &FileResolverSettings,

@@ -12,29 +12,29 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for `__bytes__` implementations that return types other than `bytes`.
-///
-/// ## Why is this bad?
-/// The `__bytes__` method should return a `bytes` object. Returning a different
-/// type may cause unexpected behavior.
-///
-/// ## Example
-/// ```python
-/// class Foo:
-///     def __bytes__(self):
-///         return 2
-/// ```
-///
-/// Use instead:
-/// ```python
-/// class Foo:
-///     def __bytes__(self):
-///         return b"2"
-/// ```
-///
-/// ## References
-/// - [Python documentation: The `__bytes__` method](https://docs.python.org/3/reference/datamodel.html#object.__bytes__)
+#[doc = r#"## What it does
+Checks for `__bytes__` implementations that return types other than `bytes`.
+
+## Why is this bad?
+The `__bytes__` method should return a `bytes` object. Returning a different
+type may cause unexpected behavior.
+
+## Example
+```python
+class Foo:
+    def __bytes__(self):
+        return 2
+```
+
+Use instead:
+```python
+class Foo:
+    def __bytes__(self):
+        return b"2"
+```
+
+## References
+- [Python documentation: The `__bytes__` method](https://docs.python.org/3/reference/datamodel.html#object.__bytes__)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.6.0", category = Category::Suspicious)]
 pub(crate) struct InvalidBytesReturnType;
@@ -46,7 +46,6 @@ impl Violation for InvalidBytesReturnType {
     }
 }
 
-/// PLE0308
 pub(crate) fn invalid_bytes_return(checker: &Checker, function_def: &ast::StmtFunctionDef) {
     if function_def.name.as_str() != "__bytes__" {
         return;

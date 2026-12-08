@@ -10,39 +10,39 @@ use crate::codes::Category;
 use crate::fix::edits::{Parentheses, remove_argument};
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for uses of `subprocess.run` that send `stdout` and `stderr` to a
-/// pipe.
-///
-/// ## Why is this bad?
-/// As of Python 3.7, `subprocess.run` has a `capture_output` keyword argument
-/// that can be set to `True` to capture `stdout` and `stderr` outputs. This is
-/// equivalent to setting `stdout` and `stderr` to `subprocess.PIPE`, but is
-/// more explicit and readable.
-///
-/// ## Example
-/// ```python
-/// import subprocess
-///
-/// subprocess.run(["foo"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import subprocess
-///
-/// subprocess.run(["foo"], capture_output=True)
-/// ```
-///
-/// ## Fix safety
-///
-/// This rule's fix is marked as unsafe because replacing `stdout=subprocess.PIPE` and
-/// `stderr=subprocess.PIPE` with `capture_output=True` may delete comments attached
-/// to the original arguments.
-///
-/// ## References
-/// - [Python 3.7 release notes](https://docs.python.org/3/whatsnew/3.7.html#subprocess)
-/// - [Python documentation: `subprocess.run`](https://docs.python.org/3/library/subprocess.html#subprocess.run)
+#[doc = r#"## What it does
+Checks for uses of `subprocess.run` that send `stdout` and `stderr` to a
+pipe.
+
+## Why is this bad?
+As of Python 3.7, `subprocess.run` has a `capture_output` keyword argument
+that can be set to `True` to capture `stdout` and `stderr` outputs. This is
+equivalent to setting `stdout` and `stderr` to `subprocess.PIPE`, but is
+more explicit and readable.
+
+## Example
+```python
+import subprocess
+
+subprocess.run(["foo"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+```
+
+Use instead:
+```python
+import subprocess
+
+subprocess.run(["foo"], capture_output=True)
+```
+
+## Fix safety
+
+This rule's fix is marked as unsafe because replacing `stdout=subprocess.PIPE` and
+`stderr=subprocess.PIPE` with `capture_output=True` may delete comments attached
+to the original arguments.
+
+## References
+- [Python 3.7 release notes](https://docs.python.org/3/whatsnew/3.7.html#subprocess)
+- [Python documentation: `subprocess.run`](https://docs.python.org/3/library/subprocess.html#subprocess.run)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.199", category = Category::Complexity)]
 pub(crate) struct ReplaceStdoutStderr;
@@ -60,7 +60,6 @@ impl Violation for ReplaceStdoutStderr {
     }
 }
 
-/// UP022
 pub(crate) fn replace_stdout_stderr(checker: &Checker, call: &ast::ExprCall) {
     if !checker.semantic().seen_module(Modules::SUBPROCESS) {
         return;
@@ -102,7 +101,6 @@ pub(crate) fn replace_stdout_stderr(checker: &Checker, call: &ast::ExprCall) {
     }
 }
 
-/// Generate a [`Edit`] for a `stdout` and `stderr` [`Keyword`] pair.
 fn generate_fix(
     stdout: &Keyword,
     stderr: &Keyword,

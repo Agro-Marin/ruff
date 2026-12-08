@@ -1,4 +1,3 @@
-//! Settings for the `flake8-pytest-style` plugin.
 use std::error::Error;
 use std::fmt;
 use std::fmt::Formatter;
@@ -78,7 +77,6 @@ impl fmt::Display for Settings {
     }
 }
 
-/// Error returned by the [`TryFrom`] implementation of [`Settings`].
 #[derive(Debug)]
 pub enum SettingsError {
     InvalidRaisesRequireMatchFor(glob::PatternError),

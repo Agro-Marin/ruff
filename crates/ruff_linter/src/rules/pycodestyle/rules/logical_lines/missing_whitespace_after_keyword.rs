@@ -7,26 +7,26 @@ use crate::codes::Category;
 use crate::rules::pycodestyle::rules::logical_lines::LogicalLine;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for missing whitespace after keywords.
-///
-/// ## Why is this bad?
-/// Missing whitespace after keywords makes the code harder to read.
-///
-/// ## Example
-/// ```python
-/// if(True):
-///     pass
-/// ```
-///
-/// Use instead:
-/// ```python
-/// if (True):
-///     pass
-/// ```
-///
-/// ## References
-/// - [Python documentation: Keywords](https://docs.python.org/3/reference/lexical_analysis.html#keywords)
+#[doc = r#"## What it does
+Checks for missing whitespace after keywords.
+
+## Why is this bad?
+Missing whitespace after keywords makes the code harder to read.
+
+## Example
+```python
+if(True):
+    pass
+```
+
+Use instead:
+```python
+if (True):
+    pass
+```
+
+## References
+- [Python documentation: Keywords](https://docs.python.org/3/reference/lexical_analysis.html#keywords)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.0.269", category = Category::Formatting)]
 pub(crate) struct MissingWhitespaceAfterKeyword;
@@ -42,7 +42,6 @@ impl AlwaysFixableViolation for MissingWhitespaceAfterKeyword {
     }
 }
 
-/// E275
 pub(crate) fn missing_whitespace_after_keyword(line: &LogicalLine, context: &LintContext) {
     for window in line.tokens().windows(2) {
         let tok0 = &window[0];

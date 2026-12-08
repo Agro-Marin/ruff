@@ -1,4 +1,3 @@
-//! This module should probably not exist in this shape or form.
 use crate::codes::Rule;
 use crate::registry::Linter;
 

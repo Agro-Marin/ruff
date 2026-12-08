@@ -4,12 +4,6 @@ use ruff_python_ast::visitor::{Visitor, walk_expr, walk_pattern, walk_stmt};
 use crate::place::PlaceExpr;
 use crate::symbol::Symbol;
 
-/// Do a pre-walk of a `while` loop to collect all the places that are bound, prior to visiting the
-/// loop with `SemanticIndexBuilder`. This walk includes bindings in nested loops, but not in
-/// nested scopes. (I.e. we don't descend into function bodies or class definitions.) We need this
-/// pre-walk so that we can synthesize "loop header definitions" that are visible to the loop body
-/// (and condition). See `LoopHeader`.
-/// TODO: Handle `nonlocal` bindings from nested scopes somehow.
 pub(crate) fn collect_while_loop_bindings(while_stmt: &ast::StmtWhile) -> Vec<PlaceExpr> {
     let mut collector = LoopBindingsVisitor::default();
     collector.visit_expr(&while_stmt.test);
@@ -17,7 +11,6 @@ pub(crate) fn collect_while_loop_bindings(while_stmt: &ast::StmtWhile) -> Vec<Pl
     collector.bound_places
 }
 
-/// Like `collect_while_loop_bindings` above, but for `for` loops.
 pub(crate) fn collect_for_loop_bindings(for_stmt: &ast::StmtFor) -> Vec<PlaceExpr> {
     let mut collector = LoopBindingsVisitor::default();
     collector.add_place_from_target(&for_stmt.target);
@@ -25,9 +18,6 @@ pub(crate) fn collect_for_loop_bindings(for_stmt: &ast::StmtFor) -> Vec<PlaceExp
     collector.bound_places
 }
 
-/// The visitor that powers `collect_while_loop_bindings` and `collect_for_loop_bindings`.
-///
-/// This visitor doesn't walk nested function/class definitions since those are different scopes.
 #[derive(Debug, Default)]
 pub(crate) struct LoopBindingsVisitor {
     bound_places: Vec<PlaceExpr>,
@@ -305,8 +295,6 @@ mod tests {
         assert_eq!(bindings, vec!["i", "a", "b", "c", "d", "f", "h", "g"]);
     }
 
-    /// `LoopBindingsVisitor` has to handle a lot of different types of bindings. Exercise all of
-    /// them at least once.
     #[test]
     fn test_all_different_binding_kinds() {
         enum LoopKind {

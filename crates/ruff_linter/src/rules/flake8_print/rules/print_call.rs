@@ -9,51 +9,51 @@ use crate::codes::Category;
 use crate::fix::edits::delete_stmt;
 use crate::{Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for `print` statements.
-///
-/// ## Why is this bad?
-/// `print` statements used for debugging should be omitted from production
-/// code. They can lead the accidental inclusion of sensitive information in
-/// logs, and are not configurable by clients, unlike `logging` statements.
-///
-/// `print` statements used to produce output as a part of a command-line
-/// interface program are not typically a problem.
-///
-/// ## Example
-/// ```python
-/// def sum_less_than_four(a, b):
-///     print(f"Calling sum_less_than_four")
-///     return a + b < 4
-/// ```
-///
-/// The automatic fix will remove the print statement entirely:
-///
-/// ```python
-/// def sum_less_than_four(a, b):
-///     return a + b < 4
-/// ```
-///
-/// To keep the line for logging purposes, instead use something like:
-///
-/// ```python
-/// import logging
-///
-/// logger = logging.getLogger(__name__)
-///
-///
-/// def sum_less_than_four(a, b):
-///     logger.debug("Calling sum_less_than_four")
-///     return a + b < 4
-///
-///
-/// if __name__ == "__main__":
-///     logging.basicConfig(level=logging.INFO)
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe, as it will remove `print` statements
-/// that are used beyond debugging purposes.
+#[doc = r#"## What it does
+Checks for `print` statements.
+
+## Why is this bad?
+`print` statements used for debugging should be omitted from production
+code. They can lead the accidental inclusion of sensitive information in
+logs, and are not configurable by clients, unlike `logging` statements.
+
+`print` statements used to produce output as a part of a command-line
+interface program are not typically a problem.
+
+## Example
+```python
+def sum_less_than_four(a, b):
+    print(f"Calling sum_less_than_four")
+    return a + b < 4
+```
+
+The automatic fix will remove the print statement entirely:
+
+```python
+def sum_less_than_four(a, b):
+    return a + b < 4
+```
+
+To keep the line for logging purposes, instead use something like:
+
+```python
+import logging
+
+logger = logging.getLogger(__name__)
+
+
+def sum_less_than_four(a, b):
+    logger.debug("Calling sum_less_than_four")
+    return a + b < 4
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
+```
+
+## Fix safety
+This rule's fix is marked as unsafe, as it will remove `print` statements
+that are used beyond debugging purposes."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.57", category = Category::Restriction)]
 pub(crate) struct Print;
@@ -71,39 +71,39 @@ impl Violation for Print {
     }
 }
 
-/// ## What it does
-/// Checks for `pprint` statements.
-///
-/// ## Why is this bad?
-/// Like `print` statements, `pprint` statements used for debugging should
-/// be omitted from production code. They can lead the accidental inclusion
-/// of sensitive information in logs, and are not configurable by clients,
-/// unlike `logging` statements.
-///
-/// `pprint` statements used to produce output as a part of a command-line
-/// interface program are not typically a problem.
-///
-/// ## Example
-/// ```python
-/// import pprint
-///
-///
-/// def merge_dicts(dict_a, dict_b):
-///     dict_c = {**dict_a, **dict_b}
-///     pprint.pprint(dict_c)
-///     return dict_c
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def merge_dicts(dict_a, dict_b):
-///     dict_c = {**dict_a, **dict_b}
-///     return dict_c
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe, as it will remove `pprint` statements
-/// that are used beyond debugging purposes.
+#[doc = r#"## What it does
+Checks for `pprint` statements.
+
+## Why is this bad?
+Like `print` statements, `pprint` statements used for debugging should
+be omitted from production code. They can lead the accidental inclusion
+of sensitive information in logs, and are not configurable by clients,
+unlike `logging` statements.
+
+`pprint` statements used to produce output as a part of a command-line
+interface program are not typically a problem.
+
+## Example
+```python
+import pprint
+
+
+def merge_dicts(dict_a, dict_b):
+    dict_c = {**dict_a, **dict_b}
+    pprint.pprint(dict_c)
+    return dict_c
+```
+
+Use instead:
+```python
+def merge_dicts(dict_a, dict_b):
+    dict_c = {**dict_a, **dict_b}
+    return dict_c
+```
+
+## Fix safety
+This rule's fix is marked as unsafe, as it will remove `pprint` statements
+that are used beyond debugging purposes."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.57", category = Category::Restriction)]
 pub(crate) struct PPrint;
@@ -121,7 +121,6 @@ impl Violation for PPrint {
     }
 }
 
-/// T201, T203
 pub(crate) fn print_call(checker: &Checker, call: &ast::ExprCall, qualified_name: &QualifiedName) {
     let semantic = checker.semantic();
 

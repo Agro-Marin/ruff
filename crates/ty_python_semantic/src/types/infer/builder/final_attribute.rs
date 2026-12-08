@@ -19,7 +19,6 @@ use ty_python_core::definition::{Definition, DefinitionKind};
 use ty_python_core::{place_table, use_def_map};
 
 impl<'db> TypeInferenceBuilder<'db, '_> {
-    /// Point to the `Final` declaration when its location is known.
     fn annotate_final_declaration(
         &self,
         diagnostic: &mut Diagnostic,
@@ -44,7 +43,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         );
     }
 
-    /// Find the class that declares a final attribute, and its declaration site when available.
     fn final_attribute_declaration(
         &self,
         object_ty: Type<'db>,

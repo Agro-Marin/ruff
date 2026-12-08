@@ -10,25 +10,25 @@ use crate::{Fix, FixAvailability, Violation};
 
 use crate::rules::flake8_comprehensions::helpers;
 
-/// ## What it does
-/// Checks for unnecessary `list()` calls around list comprehensions.
-///
-/// ## Why is this bad?
-/// It is redundant to use a `list()` call around a list comprehension.
-///
-/// ## Example
-/// ```python
-/// list([f(x) for x in foo])
-/// ```
-///
-/// Use instead
-/// ```python
-/// [f(x) for x in foo]
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe, as it may occasionally drop comments
-/// when rewriting the call. In most cases, though, comments will be preserved.
+#[doc = r#"## What it does
+Checks for unnecessary `list()` calls around list comprehensions.
+
+## Why is this bad?
+It is redundant to use a `list()` call around a list comprehension.
+
+## Example
+```python
+list([f(x) for x in foo])
+```
+
+Use instead
+```python
+[f(x) for x in foo]
+```
+
+## Fix safety
+This rule's fix is marked as unsafe, as it may occasionally drop comments
+when rewriting the call. In most cases, though, comments will be preserved."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.73", category = Category::Complexity)]
 pub(crate) struct UnnecessaryListCall;
@@ -46,7 +46,6 @@ impl Violation for UnnecessaryListCall {
     }
 }
 
-/// C411
 pub(crate) fn unnecessary_list_call(checker: &Checker, expr: &Expr, call: &ExprCall) {
     let ExprCall {
         func,

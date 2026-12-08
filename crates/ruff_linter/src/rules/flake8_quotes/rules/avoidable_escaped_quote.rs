@@ -10,34 +10,34 @@ use crate::codes::Category;
 use crate::rules::flake8_quotes;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for strings that include escaped quotes, and suggests changing
-/// the quote style to avoid the need to escape them.
-///
-/// ## Why is this bad?
-/// It's preferable to avoid escaped quotes in strings. By changing the
-/// outer quote style, you can avoid escaping inner quotes.
-///
-/// ## Example
-/// ```python
-/// foo = "bar\"s"
-/// ```
-///
-/// Use instead:
-/// ```python
-/// foo = 'bar"s'
-/// ```
-///
-/// ## Formatter compatibility
-/// We recommend against using this rule alongside the [formatter]. The
-/// formatter automatically removes unnecessary escapes, making the rule
-/// redundant.
-///
-/// ## Options
-///
-/// - `lint.flake8-quotes.inline-quotes`
-///
-/// [formatter]: https://docs.astral.sh/ruff/formatter
+#[doc = r#"## What it does
+Checks for strings that include escaped quotes, and suggests changing
+the quote style to avoid the need to escape them.
+
+## Why is this bad?
+It's preferable to avoid escaped quotes in strings. By changing the
+outer quote style, you can avoid escaping inner quotes.
+
+## Example
+```python
+foo = "bar\"s"
+```
+
+Use instead:
+```python
+foo = 'bar"s'
+```
+
+## Formatter compatibility
+We recommend against using this rule alongside the [formatter]. The
+formatter automatically removes unnecessary escapes, making the rule
+redundant.
+
+## Options
+
+- `lint.flake8-quotes.inline-quotes`
+
+[formatter]: https://docs.astral.sh/ruff/formatter"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.88", category = Category::Formatting)]
 pub(crate) struct AvoidableEscapedQuote;
@@ -53,7 +53,6 @@ impl AlwaysFixableViolation for AvoidableEscapedQuote {
     }
 }
 
-/// Q003
 pub(crate) fn avoidable_escaped_quote(checker: &Checker, string_like: StringLike) {
     if checker.semantic().in_pep_257_docstring()
         || checker.semantic().in_string_type_definition()
@@ -82,7 +81,6 @@ pub(crate) fn avoidable_escaped_quote(checker: &Checker, string_like: StringLike
     }
 }
 
-/// Checks for `Q003` violations using the [`Visitor`] implementation.
 struct AvoidableEscapedQuoteChecker<'a, 'b> {
     checker: &'a Checker<'b>,
     quotes_settings: &'a flake8_quotes::settings::Settings,
@@ -170,11 +168,6 @@ impl Visitor<'_> for AvoidableEscapedQuoteChecker<'_, '_> {
     }
 }
 
-/// Checks for unnecessary escaped quotes in a string or bytes literal.
-///
-/// # Panics
-///
-/// If the string kind is an f-string or a t-string.
 fn check_string_or_bytes(
     checker: &Checker,
     quotes_settings: &flake8_quotes::settings::Settings,
@@ -214,7 +207,6 @@ fn check_string_or_bytes(
     )));
 }
 
-/// Checks for unnecessary escaped quotes in an f-string or t-string.
 fn check_interpolated_string(
     checker: &Checker,
     quotes_settings: &flake8_quotes::settings::Settings,
@@ -295,7 +287,6 @@ impl Visitor<'_> for ContainsAnyString {
     }
 }
 
-/// Return `true` if the haystack contains the quote.
 fn contains_quote(haystack: &str, quote: char) -> bool {
     memchr::memchr(quote as u8, haystack.as_bytes()).is_some()
 }

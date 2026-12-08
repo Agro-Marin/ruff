@@ -8,18 +8,18 @@ use crate::codes::Category;
 use crate::rules::odoo::helpers::{in_addon, is_test_path};
 use crate::rules::odoo::model::{field_declarations, inherited};
 
-/// ## What it does
-/// Checks for a field declared on `res.company` by an application.
-///
-/// ## Why is this bad?
-/// An application keeps what it configures per company on its own
-/// `mixin.company.config` model and links it from the company through one
-/// `<app>_config_id` field: the tenant carries its identity and tenancy, not
-/// every application's settings.
-///
-/// A link to the configuration, a related field read through it, a
-/// company-owned One2many, a derivation that neither stores nor writes, and the
-/// company's credential doors are not settings, and are not reported.
+#[doc = r#"## What it does
+Checks for a field declared on `res.company` by an application.
+
+## Why is this bad?
+An application keeps what it configures per company on its own
+`mixin.company.config` model and links it from the company through one
+`<app>_config_id` field: the tenant carries its identity and tenancy, not
+every application's settings.
+
+A link to the configuration, a related field read through it, a
+company-owned One2many, a derivation that neither stores nor writes, and the
+company's credential doors are not settings, and are not reported."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Restriction)]
 pub(crate) struct CompanyFieldOutsideConfig {
@@ -46,7 +46,6 @@ fn keyword<'a>(call: &'a ast::ExprCall, name: &str) -> Option<&'a Expr> {
         .map(|keyword| &keyword.value)
 }
 
-/// A related through `<app>_config_id`: the configuration read from a company view.
 fn is_related_through_config(call: &ast::ExprCall) -> bool {
     match keyword(call, "related") {
         Some(Expr::StringLiteral(path)) => {
@@ -64,9 +63,6 @@ fn is_company_owned_collection(call: &ast::ExprCall) -> bool {
         && keyword(call, "inverse_name").is_some()
 }
 
-/// A derivation that declares neither `store=True` nor an `inverse` holds
-/// nothing on the company: a view of data that lives elsewhere. A `store=` other
-/// than a literal `False` is not readable here, so it is judged as storing.
 fn reads_without_writing(call: &ast::ExprCall) -> bool {
     let mut derives = false;
     for keyword in &call.arguments.keywords {
@@ -84,7 +80,6 @@ fn reads_without_writing(call: &ast::ExprCall) -> bool {
     derives
 }
 
-/// `_credential_holder_field = "<name>"`: the link to the company's vault.
 fn credential_holder_link(class: &ast::StmtClassDef) -> Option<&str> {
     class.body.iter().find_map(|statement| match statement {
         Stmt::Assign(ast::StmtAssign { targets, value, .. }) => {
@@ -101,7 +96,6 @@ fn credential_holder_link(class: &ast::StmtClassDef) -> Option<&str> {
     })
 }
 
-/// The keys of `_CREDENTIAL_FIELDS = {...}`: credential doors, not storage.
 fn credential_doors(class: &ast::StmtClassDef) -> Vec<&str> {
     class
         .body
@@ -130,7 +124,6 @@ fn credential_doors(class: &ast::StmtClassDef) -> Vec<&str> {
         .unwrap_or_default()
 }
 
-/// E8530
 pub(crate) fn company_field_outside_config(checker: &Checker, class: &ast::StmtClassDef) {
     let path = checker.path();
     if !in_addon(path) || is_test_path(path) || path.to_string_lossy().contains("/addons/base/") {

@@ -28,9 +28,6 @@ pub(super) enum BinaryLike<'a> {
 }
 
 impl<'a> BinaryLike<'a> {
-    /// Flattens the hierarchical binary expression into a flat operand, operator, operand... sequence.
-    ///
-    /// See [`FlatBinaryExpressionSlice`] for an in depth explanation.
     fn flatten(
         self,
         comments: &'a Comments<'a>,
@@ -411,8 +408,6 @@ fn is_simple_power_expression(left: &Expr, right: &Expr, context: &PyFormatConte
         && !context.is_expression_parenthesized(right.into())
 }
 
-/// Return `true` if an [`Expr`] adheres to [Black's definition](https://black.readthedocs.io/en/stable/the_black_code_style/current_style.html#line-breaks-binary-operators)
-/// of a non-complex expression, in the context of a power operation.
 const fn is_simple_power_operand(expr: &Expr) -> bool {
     match expr {
         Expr::UnaryOp(ExprUnaryOp {
@@ -426,7 +421,6 @@ const fn is_simple_power_operand(expr: &Expr) -> bool {
     }
 }
 
-/// Owned [`FlatBinaryExpressionSlice`]. Read the [`FlatBinaryExpressionSlice`] documentation for more details about the data structure.
 #[derive(Debug)]
 struct FlatBinaryExpression<'a>(SmallVec<[OperandOrOperator<'a>; 8]>);
 
@@ -438,40 +432,6 @@ impl<'a> Deref for FlatBinaryExpression<'a> {
     }
 }
 
-/// Binary chain represented as a flat vector where operands are stored at even indices and operators
-/// add odd indices.
-///
-/// ```python
-/// a + 5 * 3 + 2
-/// ```
-///
-/// Gets parsed as:
-///
-/// ```text
-/// graph
-/// +
-/// ├──a
-/// ├──*
-/// │   ├──b
-/// │   └──c
-/// └──d
-/// ```
-///
-/// The slice representation of the above is closer to what you have in source. It's a simple sequence of operands and operators,
-/// entirely ignoring operator precedence (doesn't flatten trivia expressions):
-///
-/// ```text
-/// -----------------------------
-/// | a | + | 5 | * | 3 | + | 2 |
-/// -----------------------------
-/// ```
-///
-/// The advantage of a flat structure are:
-/// * It becomes possible to adjust the operator / operand precedence. E.g splitting implicit concatenated strings before `+` operations.
-/// * It allows arbitrary slicing of binary expressions for as long as a slice always starts and ends with an operand.
-///
-/// A slice is guaranteed to always start and end with an operand. The smallest valid slice is a slice containing a single operand.
-/// Operands in multi-operand slices are separated by operators.
 #[repr(transparent)]
 struct FlatBinaryExpressionSlice<'a>([OperandOrOperator<'a>]);
 
@@ -510,18 +470,15 @@ impl<'a> FlatBinaryExpressionSlice<'a> {
         })
     }
 
-    /// Creates a subslice that contains the operands coming after `last_operator` and up to, but not including the `end` operator.
     fn between_operators(&self, last_operator: Option<OperatorIndex>, end: OperatorIndex) -> &Self {
         let start = last_operator.map_or(0usize, |operator| operator.right_operand().0);
         Self::from_slice(&self.0[start..end.value()])
     }
 
-    /// Creates a slice starting at the right operand of `index`.
     fn after_operator(&self, index: OperatorIndex) -> &Self {
         Self::from_slice(&self.0[index.right_operand().0..])
     }
 
-    /// Returns the lowest precedence of any operator in this binary chain.
     fn lowest_precedence(&self) -> OperatorPrecedence {
         self.operators()
             .map(|(_, operator)| operator.precedence())
@@ -529,7 +486,6 @@ impl<'a> FlatBinaryExpressionSlice<'a> {
             .unwrap_or(OperatorPrecedence::None)
     }
 
-    /// Returns the first operand in the slice.
     fn first_operand(&self) -> &Operand<'a> {
         match self.0.first() {
             Some(OperandOrOperator::Operand(operand)) => operand,
@@ -537,7 +493,6 @@ impl<'a> FlatBinaryExpressionSlice<'a> {
         }
     }
 
-    /// Returns the last operand (the right most operand).
     fn last_operand(&self) -> &Operand<'a> {
         match self.0.last() {
             Some(OperandOrOperator::Operand(operand)) => operand,
@@ -545,7 +500,6 @@ impl<'a> FlatBinaryExpressionSlice<'a> {
         }
     }
 
-    /// Returns the operator at the given index or `None` if it is out of bounds.
     fn get_operator(&self, index: OperatorIndex) -> Option<&Operator<'a>> {
         self.0
             .get(index.value())
@@ -553,33 +507,33 @@ impl<'a> FlatBinaryExpressionSlice<'a> {
     }
 }
 
-/// Formats a binary chain slice by inserting soft line breaks before the lowest-precedence operators.
-/// In other words: It splits the line before by the lowest precedence operators (and it either splits
-/// all of them or none). For example, the lowest precedence operator for `a + b * c + d` is the `+` operator.
-/// The expression either gets formatted as `a + b * c + d` if it fits on the line or as
-/// ```python
-/// a
-/// + b * c
-/// + d
-/// ```
-///
-/// Notice how the formatting first splits by the lower precedence operator `+` but tries to keep the `*` operation
-/// on a single line.
-///
-/// The formatting is recursive (with a depth of `O(operators)` where `operators` are operators with different precedences).
-///
-/// Comments before or after the first operand must be formatted by the caller because they shouldn't be part of the group
-/// wrapping the whole binary chain. This is to avoid that `b * c` expands in the following example because of its trailing comment:
-///
-/// ```python
-///
-/// ( a
-///     + b * c # comment
-///     + d
-/// )
-/// ```
-///
-///
+#[doc = " Formats a binary chain slice by inserting soft line breaks before the lowest-precedence operators."]
+#[doc = " In other words: It splits the line before by the lowest precedence operators (and it either splits"]
+#[doc = " all of them or none). For example, the lowest precedence operator for `a + b * c + d` is the `+` operator."]
+#[doc = " The expression either gets formatted as `a + b * c + d` if it fits on the line or as"]
+#[doc = " ```python"]
+#[doc = " a"]
+#[doc = " + b * c"]
+#[doc = " + d"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Notice how the formatting first splits by the lower precedence operator `+` but tries to keep the `*` operation"]
+#[doc = " on a single line."]
+#[doc = ""]
+#[doc = " The formatting is recursive (with a depth of `O(operators)` where `operators` are operators with different precedences)."]
+#[doc = ""]
+#[doc = " Comments before or after the first operand must be formatted by the caller because they shouldn't be part of the group"]
+#[doc = " wrapping the whole binary chain. This is to avoid that `b * c` expands in the following example because of its trailing comment:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = ""]
+#[doc = " ( a"]
+#[doc = "     + b * c # comment"]
+#[doc = "     + d"]
+#[doc = " )"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = ""]
 impl Format<PyFormatContext<'_>> for FlatBinaryExpressionSlice<'_> {
     fn fmt(&self, f: &mut Formatter<PyFormatContext>) -> FormatResult<()> {
         if let [OperandOrOperator::Operand(operand)] = &self.0 {
@@ -653,7 +607,6 @@ impl Format<PyFormatContext<'_>> for FlatBinaryExpressionSlice<'_> {
     }
 }
 
-/// Either an [`Operand`] or [`Operator`]
 #[derive(Debug)]
 enum OperandOrOperator<'a> {
     Operand(Operand<'a>),
@@ -682,40 +635,14 @@ impl<'a> OperandOrOperator<'a> {
 
 #[derive(Debug)]
 enum Operand<'a> {
-    /// Operand that used to be on the left side of a binary operation.
-    ///
-    /// For example `a` in the following code
-    ///
-    /// ```python
-    /// a + b + c
-    /// ```
     Left {
         expression: &'a Expr,
-        /// Leading comments of the outer most binary expression that starts at this node.
         leading_comments: &'a [SourceComment],
     },
-    /// Operand that is neither at the start nor the end of a binary like expression.
-    /// Only applies to compare expression.
-    ///
-    /// `b` and `c` are *middle* operands whereas `a` is a left and `d` a right operand.
-    ///
-    /// ```python
-    /// a > b > c > d
-    /// ```
-    ///
-    /// Middle have no leading or trailing comments from the enclosing binary like expression.
     Middle { expression: &'a Expr },
 
-    /// Operand that is on the right side of a binary operation.
-    ///
-    /// For example `b` and `c` are right sides of the binary expressions.
-    ///
-    /// ```python
-    /// a + b + c
-    /// ```
     Right {
         expression: &'a Expr,
-        /// Trailing comments of the outer most binary expression that ends at this operand.
         trailing_comments: &'a [SourceComment],
     },
 }
@@ -729,7 +656,6 @@ impl<'a> Operand<'a> {
         }
     }
 
-    /// Returns `true` if the operand has any leading comments that are not trivia.
     fn has_unparenthesized_leading_comments(&self, context: &PyFormatContext) -> bool {
         let comments = context.comments();
         let source = context.source();
@@ -762,7 +688,6 @@ impl<'a> Operand<'a> {
         }
     }
 
-    /// Comments of the outer-most enclosing binary expression.
     fn leading_binary_comments(&self) -> Option<&'a [SourceComment]> {
         match self {
             Operand::Left {
@@ -916,7 +841,6 @@ impl Format<PyFormatContext<'_>> for OperatorSymbol {
     }
 }
 
-/// Index of an Operand in the [`FlatBinaryExpressionSlice`].
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Ord, PartialOrd)]
 struct OperandIndex(usize);
 
@@ -927,8 +851,6 @@ impl OperandIndex {
         Self(index)
     }
 
-    /// Returns the index of the operator directly left to this operand. Returns [`None`] if
-    /// this is the first operand in the call chain.
     fn left_operator(self) -> Option<OperatorIndex> {
         if self.0 == 0 {
             None
@@ -937,15 +859,11 @@ impl OperandIndex {
         }
     }
 
-    /// Returns the index of the operand's right operator. The method always returns an index even
-    /// if the operand has no right operator. Use [`FlatBinaryExpressionSlice::get_operator`] to
-    /// test if the operand has a right operator.
     fn right_operator(self) -> OperatorIndex {
         OperatorIndex::new(self.0 + 1)
     }
 }
 
-/// Index of an Operator in the [`FlatBinaryExpressionSlice`].
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Ord, PartialOrd)]
 struct OperatorIndex(NonZeroUsize);
 

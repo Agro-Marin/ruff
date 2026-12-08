@@ -1,4 +1,3 @@
-//! Rules from [pydocstyle](https://pypi.org/project/pydocstyle/).
 pub(crate) mod helpers;
 pub(crate) mod rules;
 pub mod settings;

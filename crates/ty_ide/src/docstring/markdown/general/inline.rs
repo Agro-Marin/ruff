@@ -1,66 +1,15 @@
-//! Renders "direct" HTTP(S) reST hyperlinks in prose (i.e., those links whose
-//! destination appears directly in the link markup).
-//!
-//! The following forms are unsupported and are passed through this rendered
-//! without modification:
-//!
-//! - Sphinx roles such as `:ref:`, because they depend on Sphinx context
-//! - Relative targets, because a standalone docstring has no document base
-//! - Named references, because they require collecting and resolving target
-//!   definitions across the entire docstring
-//!
-//! The set of links we've chosen to support was informed by a point-in-time
-//! review of 475 direct links that appeared in a sample of popular public
-//! Python repos (including pytorch, scikit-learn, pandas, and numpy). The scope
-//! remains deliberately limited to this link family rather than allowing an
-//! expansion into a fully-general reST parser.
-//!
-//! # Examples
-//!
-//! We support multi-line links with line breaks that appear anywher in the
-//! link label or URI:
-//!
-//! ```text
-//! `Sesame <https://cds.unistra.fr/cgi-bin/Sesame>`_
-//!
-//! `Schechter
-//! 1976 <https://example.com/paper>`_
-//!
-//! `Citation author,
-//! "Citation title,"
-//! Journal and year.
-//! <https://example.com/paper>`_
-//!
-//! `strftime documentation <https://docs.python.org/3/
-//! library/datetime.html#strftime-and-strptime-behavior>`_
-//! ```
-//!
-//! These render as:
-//!
-//! ```text
-//! [Sesame](https://cds.unistra.fr/cgi-bin/Sesame)
-//!
-//! [Schechter 1976](https://example.com/paper)
-//!
-//! [Citation author, "Citation title," Journal and year.](https://example.com/paper)
-//!
-//! [strftime documentation](https://docs.python.org/3/library/datetime.html#strftime-and-strptime-behavior)
-//! ```
-
 use std::borrow::Cow;
 
 use ruff_text_size::{Ranged, TextSize};
 
 use crate::docstring::document::syntax::BacktickScanner;
 
-/// Exposes an interface for rendering a line of prose that may contain a hyperlink.
 #[derive(Default)]
 pub(super) struct Renderer {
     pending_link: Option<PendingLink>,
 }
 
 impl Renderer {
-    /// Renders a prose line, buffering a supported wrapped hyperlink when necessary.
     pub(super) fn render_line(&mut self, output: &mut String, line: Line<'_>) {
         if let Some(pending_link) = self.pending_link.take() {
             self.render_line_with_link_pending(output, pending_link, line);
@@ -69,7 +18,6 @@ impl Renderer {
         }
     }
 
-    /// Renders a line without converting hyperlinks.
     pub(super) fn render_line_without_link_conversion(
         &mut self,
         output: &mut String,
@@ -80,12 +28,10 @@ impl Renderer {
         render_inline_text(output, line.text);
     }
 
-    /// Returns whether a wrapped hyperlink candidate is buffered.
     pub(super) fn has_pending_link(&self) -> bool {
         self.pending_link.is_some()
     }
 
-    /// Emits a buffered hyperlink candidate without converting it.
     pub(super) fn flush_pending_link(&mut self, output: &mut String) {
         if let Some(pending_link) = self.pending_link.take() {
             output.push_str(&pending_link.fallback);
@@ -169,36 +115,22 @@ impl Renderer {
     }
 }
 
-/// A prose line and the Markdown prefix that precedes it.
 #[derive(Clone, Copy)]
 pub(super) struct Line<'a> {
-    /// Prefix to emit directly into the rendered Markdown before `text`.
     pub(super) rendered_prefix: &'a str,
-    /// Number of leading spaces in the source line.
     pub(super) source_indentation: usize,
-    /// The line's text after removing leading indentation.
     pub(super) text: &'a str,
 }
 
-/// Represents a potential link that spans multiple lines.
 struct PendingLink {
-    /// Source text from the opening backtick through the last buffered line.
     source: String,
-    /// Whether the candidate link has begun its target URI.
     target_started: bool,
-    /// Markdown to be rendered prior to the link if parsing succeeds.
     rendered_before: String,
-    /// Speculative Markdown rendering of every buffered line. It is accumulated
-    /// alongside the candidate, then discarded if link conversion succeeds but
-    /// emitted if conversion is abandoned.
     fallback: String,
-    /// Minimum indentation required to continue link parsing rather than
-    /// aborting because of a dedent.
     minimum_indentation: usize,
 }
 
 impl PendingLink {
-    /// Starts buffering a wrapped link candidate found in `line`.
     fn new(
         rendered_prefix: &str,
         line: &str,
@@ -223,7 +155,6 @@ impl PendingLink {
         }
     }
 
-    /// Returns whether `line` can remain part of the candidate.
     fn can_continue_with(&self, line: &str) -> bool {
         if line.trim_ascii_end().is_empty() {
             return false;
@@ -240,20 +171,17 @@ impl PendingLink {
             && is_supported_uri_prefix(uri)
     }
 
-    /// Adds `line` to the speculative rendering used if conversion is abandoned.
     fn push_fallback_line(&mut self, line: Line<'_>) {
         self.fallback.push_str(line.rendered_prefix);
         render_inline_text(&mut self.fallback, line.text);
     }
 }
 
-/// A supported link or plausible wrapped candidate.
 enum Candidate<'a> {
     Complete(Hyperlink<'a>),
     Pending,
 }
 
-/// Finds the first complete hyperlink or plausible wrapped candidate in `input`.
 fn find_link(input: &str) -> Option<(usize, Candidate<'_>)> {
     let mut scanner = BacktickScanner::new(input);
 
@@ -276,10 +204,6 @@ fn find_link(input: &str) -> Option<(usize, Candidate<'_>)> {
     None
 }
 
-/// Parses a possible link at the start of `input`.
-///
-/// Plausible wrapped labels without a closing backtick remain pending;
-/// malformed or unsupported forms return `None`.
 fn parse_candidate(input: &str) -> Option<Candidate<'_>> {
     let mut scanner = BacktickScanner::new(input);
     let opening = scanner.next()?;
@@ -395,10 +319,6 @@ fn is_supported_uri(uri: &str) -> bool {
         })
 }
 
-/// Returns whether `uri` can grow into a supported URI scheme.
-///
-/// The empty prefix is intentionally accepted to allow a line break directly
-/// after the target's opening `<`.
 fn is_supported_uri_prefix(uri: &str) -> bool {
     ["http://", "https://"].into_iter().any(|scheme| {
         let comparison_len = uri.len().min(scheme.len());
@@ -412,11 +332,6 @@ fn is_label_continuation(line: &str) -> bool {
     !line.is_empty() && !line.contains(['`', '\\', '<', '>']) && !starts_obvious_block(line)
 }
 
-/// Identifies obvious reST or Markdown block starts that cannot continue a
-/// wrapped link label.
-///
-/// This conservative heuristic prevents a pending link from consuming adjacent
-/// block syntax without requiring a full block parser.
 fn starts_obvious_block(line: &str) -> bool {
     if line.starts_with(".. ")
         || line.starts_with([':', '|', '#'])
@@ -442,12 +357,6 @@ fn is_rst_section_adornment(line: &str) -> bool {
     marker.is_ascii_punctuation() && characters.all(|character| character == marker)
 }
 
-/// Returns whether the backtick at `index` may begin inline markup.
-///
-/// Uses the supported ASCII subset of reStructuredText's
-/// [inline markup recognition rules] for start-string boundaries.
-///
-/// [inline markup recognition rules]: https://www.docutils.org/docs/ref/rst/restructuredtext.html#inline-markup-recognition-rules
 fn is_link_start(input: &str, index: usize) -> bool {
     let (before, after) = input.split_at(index);
     let after = &after[1..];
@@ -461,12 +370,6 @@ fn is_link_start(input: &str, index: usize) -> bool {
         && !after.starts_with(|char: char| char == '`' || char.is_ascii_whitespace())
 }
 
-/// Returns whether `input` may follow a phrase hyperlink's `_` or `__` suffix.
-///
-/// Uses the supported ASCII subset of reStructuredText's
-/// [inline markup recognition rules] for end-string boundaries.
-///
-/// [inline markup recognition rules]: https://www.docutils.org/docs/ref/rst/restructuredtext.html#inline-markup-recognition-rules
 fn is_link_suffix(input: &str) -> bool {
     input.chars().next().is_none_or(|char| {
         char.is_ascii_whitespace()
@@ -491,16 +394,6 @@ fn render_markdown_link(output: &mut String, label: Option<&str>, uri: &str) {
     output.push(')');
 }
 
-/// Escapes underscores and HTML-sensitive characters in prose outside inline
-/// code spans.
-///
-/// For example, `__init__` becomes `\_\_init\_\_`, while `` `__init__` ``
-/// remains unchanged.
-///
-/// Conveniently, both reST and Markdown delimit inline code with backticks, so
-/// we only have to detect one type of code span.
-///
-/// Inline code is assumed not to span lines.
 fn render_inline_text(output: &mut String, text: &str) {
     let mut in_inline_code = false;
     let mut first_chunk = true;

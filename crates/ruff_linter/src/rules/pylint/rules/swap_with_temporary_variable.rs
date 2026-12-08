@@ -10,35 +10,35 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for code that swaps two variables using a temporary variable.
-///
-/// ## Why is this bad?
-/// Variables can be swapped by using tuple unpacking instead of using a
-/// temporary variable. That also makes the intention of the swapping logic
-/// more clear.
-///
-/// ## Example
-/// ```python
-/// def function(x, y):
-///     if x > y:
-///         temp = x
-///         x = y
-///         y = temp
-///     assert x <= y
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def function(x, y):
-///     if x > y:
-///         x, y = y, x
-///     assert x <= y
-/// ```
-///
-/// ## Fix safety
-/// The rule's fix is marked as safe, unless the replacement range contains comments
-/// that would be removed.
+#[doc = r#"## What it does
+Checks for code that swaps two variables using a temporary variable.
+
+## Why is this bad?
+Variables can be swapped by using tuple unpacking instead of using a
+temporary variable. That also makes the intention of the swapping logic
+more clear.
+
+## Example
+```python
+def function(x, y):
+    if x > y:
+        temp = x
+        x = y
+        y = temp
+    assert x <= y
+```
+
+Use instead:
+```python
+def function(x, y):
+    if x > y:
+        x, y = y, x
+    assert x <= y
+```
+
+## Fix safety
+The rule's fix is marked as safe, unless the replacement range contains comments
+that would be removed."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.15.3", category = Category::Complexity)]
 pub(crate) struct SwapWithTemporaryVariable<'a> {
@@ -99,9 +99,6 @@ pub(crate) fn swap_with_temporary_variable(checker: &Checker, scope_id: ScopeId,
     }
 }
 
-/// Match consecutive assignment statements.
-///
-/// Also see the `repeated_append` rule for a similar use case.
 fn match_consecutive_assignments<'a>(
     semantic: &'a SemanticModel<'a>,
     scope_id: ScopeId,
@@ -180,9 +177,6 @@ impl<'a> VarToVarAssignment<'a> {
     }
 }
 
-/// Check whether a variable is read after a given position.
-///
-/// Returns `true` if the variable assigned to in `variable_assignment` is read anywhere other than the swap statement.
 fn is_variable_read_after(checker: &Checker, variable_assignment: &VarToVarAssignment) -> bool {
     let Some(variable_binding) = checker
         .semantic()

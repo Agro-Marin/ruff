@@ -15,10 +15,6 @@ mod google;
 mod numpy;
 mod rst;
 
-/// Renders a docstring as Markdown.
-///
-/// `source` must have already undergone PEP-257 trimming and universal newline
-/// normalization (typically via `docstring::documentation_trim`).
 pub(super) fn render_into(output: &mut String, source: &str) {
     let mut sections = rst::structured_sections(source);
     sections.extend(google::structured_sections(source));
@@ -26,7 +22,6 @@ pub(super) fn render_into(output: &mut String, source: &str) {
     render_sections_into(output, source, sections);
 }
 
-/// Renders a docstring from non-overlapping structured sections and general source fragments.
 fn render_sections_into(output: &mut String, source: &str, sections: Vec<Section>) {
     if sections.is_empty() {
         general::render_into(output, source);
@@ -72,16 +67,12 @@ fn render_sections_into(output: &mut String, source: &str, sections: Vec<Section
     }
 }
 
-/// A contiguous segment of a docstring with one Markdown-rendering owner.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Segment<'a> {
     Raw(&'a str),
     Structured(Section),
 }
 
-/// Constructs a list of segments that represent the entire source docstring
-/// by interleaving raw segments with structured ones (the latter of which are
-/// constructed by wrapping the given parsed sections).
 fn segments(source: &str, mut sections: Vec<Section>) -> Option<Vec<Segment<'_>>> {
     sections.sort_unstable_by_key(Section::start);
     let source_len = TextSize::of(source);
@@ -139,22 +130,14 @@ impl ParameterHeading {
     }
 }
 
-/// A parsed section ready for Markdown rendering.
-///
-/// Parser modules create one of these for each supported source section or
-/// field list, then this structured renderer places it back into the
-/// surrounding source text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Section {
-    /// Byte range occupied by this section in the normalized docstring source.
     range: TextRange,
-    /// The list of semantically-meaningful items to render to Markdown.
     items: Vec<SectionItem>,
     parameter_heading: ParameterHeading,
 }
 
 impl Section {
-    /// Creates a structured replacement from the items parsed out of one source section.
     fn new(range: TextRange, items: Vec<SectionItem>) -> Option<Self> {
         Self::new_with_parameter_heading(range, items, ParameterHeading::Parameters)
     }
@@ -179,7 +162,6 @@ impl Section {
         self.items.is_empty()
     }
 
-    /// Renders the section as Markdown into the given buffer.
     fn render_markdown(&self, output: &mut String) {
         let mut rendered_section = false;
         for kind in SectionKind::iter() {
@@ -205,7 +187,6 @@ impl Ranged for Section {
     }
 }
 
-/// One display item within a structured docstring section.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct SectionItem {
     kind: SectionKind,
@@ -215,7 +196,6 @@ struct SectionItem {
 }
 
 impl SectionItem {
-    /// Creates a section item from parser-prepared name, type, and description parts.
     fn new(
         kind: SectionKind,
         display_name: Option<&str>,
@@ -244,7 +224,6 @@ impl SectionItem {
         }
     }
 
-    /// Returns whether the item would render no user-visible Markdown.
     fn is_empty(&self) -> bool {
         self.display_name.is_none() && self.ty.is_none() && self.description_source.is_empty()
     }
@@ -340,7 +319,6 @@ fn line_starts_markdown_block_content(line: &str, at_description_start: bool) ->
         || (at_description_start && starts_with_markdown_list_item(line))
 }
 
-/// Returns the byte offset where `description` first needs block-style rendering.
 fn description_block_start(description: &str) -> Option<usize> {
     let mut offset = 0;
     let mut saw_blank_line = false;
@@ -381,11 +359,11 @@ fn render_type_code_span_into(output: &mut String, ty: &str) {
     render_code_span_into(output, normalized.as_ref());
 }
 
-/// Removes embedded markup before wrapping the normalize type label in a code span.
-///
-/// For example:
-///     - ``"str or :class:`pkg.Type` or `pkg.Other`"`` becomes `"str or pkg.Type or pkg.Other"`
-///     - `"-\\|>"` becomes `"-|>"`.
+#[doc = " Removes embedded markup before wrapping the normalize type label in a code span."]
+#[doc = ""]
+#[doc = " For example:"]
+#[doc = "     - ``\"str or :class:`pkg.Type` or `pkg.Other`\"`` becomes `\"str or pkg.Type or pkg.Other\"`"]
+#[doc = "     - `\"-\\\\|>\"` becomes `\"-|>\"`."]
 fn normalize_embedded_type_markup(ty: &str) -> Cow<'_, str> {
     if !ty.contains('`') && !ty.contains('\\') {
         return Cow::Borrowed(ty);
@@ -421,10 +399,6 @@ fn normalize_embedded_type_markup(ty: &str) -> Cow<'_, str> {
     Cow::Owned(normalized)
 }
 
-/// Returns the display label for reStructuredText interpreted text.
-///
-/// For example, "~pkg.Widget" becomes "Widget"; a Python role target like
-/// ".lines.line" becomes "lines.line".
 fn interpreted_text_label(text: &str, is_python_role_target: bool) -> &str {
     let (is_abbreviated, target) = text
         .strip_prefix('~')
@@ -458,20 +432,20 @@ fn push_unescaped(output: &mut String, text: &str) {
     }
 }
 
-/// Normalizes type text so it fits in a single Markdown code span.
-///
-/// One-line types are returned unchanged. Multi-line types are trimmed line by
-/// line, with empty lines discarded and remaining lines joined by a single
-/// space.
-///
-/// For example:
-///
-/// ```python
-/// dict[str,
-///     object]
-/// ```
-///
-/// becomes `dict[str, object]`.
+#[doc = " Normalizes type text so it fits in a single Markdown code span."]
+#[doc = ""]
+#[doc = " One-line types are returned unchanged. Multi-line types are trimmed line by"]
+#[doc = " line, with empty lines discarded and remaining lines joined by a single"]
+#[doc = " space."]
+#[doc = ""]
+#[doc = " For example:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " dict[str,"]
+#[doc = "     object]"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " becomes `dict[str, object]`."]
 fn normalize_type_for_code_span(ty: &str) -> Cow<'_, str> {
     if !ty.contains('\n') {
         return Cow::Borrowed(ty);
@@ -488,7 +462,6 @@ fn normalize_type_for_code_span(ty: &str) -> Cow<'_, str> {
     Cow::Owned(normalized)
 }
 
-/// Wraps `text` in Markdown strong emphasis and appends it to output.
 fn render_bold_text_into(output: &mut String, text: &str) {
     output.push_str("**");
     for char in text.chars() {
@@ -506,7 +479,6 @@ fn render_bold_text_into(output: &mut String, text: &str) {
     output.push_str("**");
 }
 
-/// Wraps `text` in a Markdown code span and appends it to output.
 fn render_code_span_into(output: &mut String, text: &str) {
     let delimiter_len = text
         .split(|char| char != '`')

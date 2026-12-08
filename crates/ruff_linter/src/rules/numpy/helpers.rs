@@ -6,8 +6,6 @@ use ruff_python_ast::visitor::{walk_expr, walk_stmt};
 use ruff_python_ast::{Alias, Stmt, StmtImportFrom, statement_visitor};
 use ruff_python_semantic::SemanticModel;
 
-/// AST visitor that searches an AST tree for [`ast::StmtImportFrom`] nodes
-/// that match a certain [`QualifiedName`].
 pub(crate) struct ImportSearcher<'a> {
     module: &'a str,
     name: &'a str,
@@ -49,8 +47,6 @@ impl StatementVisitor<'_> for ImportSearcher<'_> {
     }
 }
 
-/// AST visitor that searches an AST tree for [`ast::ExprAttribute`] nodes
-/// that match a certain [`QualifiedName`].
 pub(crate) struct AttributeSearcher<'a> {
     attribute_to_find: QualifiedName<'a>,
     semantic: &'a SemanticModel<'a>,

@@ -1,5 +1,3 @@
-//! Analysis rules to perform basic type inference on individual expressions.
-
 use rustc_hash::FxHashSet;
 
 use ruff_python_ast as ast;
@@ -7,13 +5,9 @@ use ruff_python_ast::{Expr, Operator, UnaryOp};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ResolvedPythonType {
-    /// The expression resolved to a single known type, like `str` or `int`.
     Atom(PythonType),
-    /// The expression resolved to a union of known types, like `str | int`.
     Union(FxHashSet<PythonType>),
-    /// The expression resolved to an unknown type, like a variable or function call.
     Unknown,
-    /// The expression resolved to a `TypeError`, like `1 + "hello"`.
     TypeError,
 }
 
@@ -323,38 +317,21 @@ impl From<&Expr> for ResolvedPythonType {
     }
 }
 
-/// An extremely simple type inference system for individual expressions.
-///
-/// This system can only represent and infer the types of simple data types
-/// such as strings, integers, floats, and containers. It cannot infer the
-/// types of variables or expressions that are not statically known from
-/// individual AST nodes alone.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum PythonType {
-    /// A string literal, such as `"hello"`.
     String,
-    /// A bytes literal, such as `b"hello"`.
     Bytes,
-    /// An integer, float, or complex literal, such as `1` or `1.0`.
     Number(NumberLike),
-    /// A `None` literal, such as `None`.
     None,
-    /// An ellipsis literal, such as `...`.
     Ellipsis,
-    /// A dictionary literal, such as `{}` or `{"a": 1}`.
     Dict,
-    /// A list literal, such as `[]` or `[i for i in range(3)]`.
     List,
-    /// A set literal, such as `set()` or `{i for i in range(3)}`.
     Set,
-    /// A tuple literal, such as `()` or `(1, 2, 3)`.
     Tuple,
-    /// A generator expression, such as `(x for x in range(10))`.
     Generator,
 }
 
 impl PythonType {
-    /// Returns `true` if `self` is a subtype of `other`.
     fn is_subtype_of(self, other: Self) -> bool {
         match (self, other) {
             (PythonType::String, PythonType::String) => true,
@@ -391,21 +368,15 @@ impl PythonType {
     }
 }
 
-/// A numeric type, or a type that can be trivially coerced to a numeric type.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum NumberLike {
-    /// An integer literal, such as `1` or `0x1`.
     Integer,
-    /// A floating-point literal, such as `1.0` or `1e10`.
     Float,
-    /// A complex literal, such as `1j` or `1+1j`.
     Complex,
-    /// A boolean literal, such as `True` or `False`.
     Bool,
 }
 
 impl NumberLike {
-    /// Coerces two number-like types to the "highest" number-like type.
     #[must_use]
     fn coerce(self, other: NumberLike) -> NumberLike {
         match (self, other) {

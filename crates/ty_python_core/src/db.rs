@@ -4,10 +4,8 @@ use ty_module_resolver::Db as ModuleResolverDb;
 #[cfg(any(test, feature = "testing"))]
 use crate::program::{Program, ProgramSettings};
 
-/// Database giving access to semantic information about a Python program.
 #[salsa::db]
 pub trait Db: ModuleResolverDb {
-    /// Returns `true` if the file should be checked.
     fn should_check_file(&self, file: File) -> bool;
 }
 
@@ -129,11 +127,8 @@ pub(crate) mod tests {
     impl salsa::Database for TestDb {}
 
     pub(crate) struct TestDbBuilder<'a> {
-        /// Target Python version
         python_version: PythonVersion,
-        /// Target Python platform
         python_platform: PythonPlatform,
-        /// Path and content pairs for files that should be present
         files: Vec<(&'a str, &'a str)>,
     }
 

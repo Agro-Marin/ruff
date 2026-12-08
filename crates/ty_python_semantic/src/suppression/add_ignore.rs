@@ -1,11 +1,3 @@
-//! Helpers for adding suppression comments without changing which existing suppression is used.
-//!
-//! An applicable same-line or nested own-line suppression is extended first because it has the
-//! narrowest scope. For diagnostics spanning multiple lines, an opening-line suppression takes
-//! precedence over a separate closing-line suppression, matching normal suppression resolution.
-//! Comments with trailing reasons are never extended: preserving the reason requires adding a
-//! separate suppression instead.
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Formatter;
 
@@ -25,12 +17,6 @@ use crate::suppression::{
     SuppressionKind, Suppressions, select_preferred_suppression, suppressions,
 };
 
-/// Creates fixes to suppress all violations in `ids_with_range`.
-///
-/// Unlike calling [`suppress_single`] for each diagnostic, this groups diagnostics that can share
-/// an edit. It appends codes once to each applicable existing suppression and otherwise inserts at
-/// most one end-of-line suppression at each destination. Every returned [`SuppressFix`] records
-/// how many diagnostics its edit accounts for.
 pub(crate) fn suppress_all(
     db: &dyn Db,
     file: PythonFile<'_>,
@@ -132,14 +118,11 @@ pub(crate) fn suppress_all(
     fixes
 }
 
-/// Fix to suppress one or more diagnostics.
 pub(crate) struct SuppressFix {
     pub(crate) fix: Fix,
-    /// The number of diagnostics that will be suppressed if this fix is applied.
     pub(crate) suppressed_diagnostics: usize,
 }
 
-/// Creates a fix to suppress a single lint.
 pub fn suppress_single(db: &dyn Db, file: PythonFile<'_>, id: LintId, range: TextRange) -> Fix {
     let suppression_range = suppression_range(db, file, range);
 
@@ -154,19 +137,6 @@ pub fn suppress_single(db: &dyn Db, file: PythonFile<'_>, id: LintId, range: Tex
     add_end_of_line_suppression(&source, codes, suppression_range.end())
 }
 
-/// Returns the suppression range for the given `range`.
-///
-/// The suppression range is defined as:
-///
-/// * `start`: The `end` of the preceding `Newline` or `NonLogicalLine` token.
-/// * `end`: The `start` of the first `NonLogicalLine` or `Newline` token coming after the range.
-///
-/// For most ranges, this means the suppression range starts at the beginning of the physical line
-/// and ends at the end of the physical line containing `range`. The exceptions to this are:
-///
-/// * If `range` is within a single-line interpolated expression, then the start and end are extended to the start and end of the enclosing interpolated string.
-/// * If there's a line continuation, then the suppression range is extended to include the following line too.
-/// * If there's a multiline string, then the suppression range is extended to cover the starting and ending line of the multiline string.
 fn suppression_range(db: &dyn Db, file: PythonFile<'_>, range: TextRange) -> TextRange {
     let parsed = parsed_module(db, file).load(db);
     let line_start = line_start(parsed.tokens(), range.start());
@@ -222,15 +192,6 @@ fn add_end_of_line_suppression(source: &str, codes: &[LintName], line_end: TextS
     })
 }
 
-/// Returns insertion metadata for the preferred editable suppression covering `range`.
-///
-/// When multiple comments apply, a same-line or otherwise nested comment takes precedence over an
-/// outer own-line suppression.
-///
-/// ```python
-/// # ty: ignore[invalid-assignment]
-/// values: tuple[int] = [missing]  # ty: ignore[]
-/// ```
 fn find_existing_suppression(
     suppressions: &Suppressions,
     source: &str,
@@ -267,13 +228,6 @@ fn add_to_existing_suppression(existing: ExistingSuppression, codes: &[LintName]
     Fix::safe_edit(Edit::insertion(insertion, existing.insertion_offset))
 }
 
-/// Returns the portion of an ignore comment before its closing bracket if another code can be
-/// appended to it.
-///
-/// ```python
-/// # ty: ignore[]         # Editable
-/// # ty: ignore[] reason  # Not editable
-/// ```
 fn editable_suppression_prefix(comment_text: &str) -> Option<&str> {
     let (before_closing_bracket, after_closing_bracket) = comment_text.split_once(']')?;
     after_closing_bracket

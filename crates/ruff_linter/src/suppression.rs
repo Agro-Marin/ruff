@@ -32,55 +32,30 @@ use crate::{Locator, Violation};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, PartialOrd, Ord)]
 enum SuppressionAction {
-    /// # ruff: file-ignore[...] file level suppression
     FileIgnore,
-    /// # ruff: disable[...] start of a block suppression
     Disable,
-    /// # ruff: enable[...] end of a block suppression
     Enable,
-    /// # ruff: ignore[...] ignore a single line or multi-line statement
     Ignore,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct SuppressionComment {
-    /// Range containing the entire suppression comment.
-    ///
-    /// For example:
-    ///
-    /// ```py
-    /// import math  # start # ruff: ignore[F401] reason # end
-    ///                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    /// ```
     range: TextRange,
 
-    /// Range of the entire comment token.
-    ///
-    /// For example:
-    ///
-    /// ```py
-    /// import math  # start # ruff: ignore[F401] reason # end
-    ///              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    /// ```
     token_range: TextRange,
 
-    /// The action directive
     action: SuppressionAction,
 
-    /// Ranges containing the lint codes being suppressed
     codes: SmallVec<[TextRange; 2]>,
 
-    /// Range containing the reason for the suppression
     reason: TextRange,
 }
 
 impl SuppressionComment {
-    /// Return the suppressed codes as strings
     pub(crate) fn codes_as_str<'src>(&self, source: &'src str) -> impl Iterator<Item = &'src str> {
         self.codes.iter().map(|range| source.slice(range))
     }
 
-    /// Return whether the comment is nested within a wider comment token.
     fn is_nested(&self) -> bool {
         self.token_range != self.range
     }
@@ -94,18 +69,12 @@ impl Ranged for SuppressionComment {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct PendingSuppressionComment<'a> {
-    /// How indented an own-line comment is, or None for trailing comments
     indent: &'a str,
 
-    /// The suppression comment
     comment: SuppressionComment,
 }
 
 impl PendingSuppressionComment<'_> {
-    /// Whether the comment "matches" another comment, based on indentation and suppressed codes.
-    ///
-    /// Expects a "forward search" for matches, ie, will only match if the current comment is a
-    /// "disable" comment and other is the matching "enable" comment.
     fn matches(&self, other: &PendingSuppressionComment, source: &str) -> bool {
         self.comment.action == SuppressionAction::Disable
             && other.comment.action == SuppressionAction::Enable
@@ -119,13 +88,10 @@ impl PendingSuppressionComment<'_> {
 
 #[derive(Debug)]
 pub(crate) struct Suppression {
-    /// The lint code being suppressed
     code: CompactString,
 
-    /// Range for which the suppression applies
     range: TextRange,
 
-    /// Whether this suppression actually suppressed a diagnostic
     used: Cell<bool>,
 
     comments: SuppressionComments,
@@ -136,7 +102,6 @@ impl Suppression {
         &self.comments.first().codes
     }
 
-    /// Returns whether or not the suppression is a standalone `ruff: ignore` comment.
     fn is_ignore(&self) -> bool {
         matches!(
             self.comments,
@@ -147,10 +112,6 @@ impl Suppression {
         )
     }
 
-    /// Returns whether the suppression's range applies to a diagnostic.
-    ///
-    /// `ruff: ignore` comments only need to contain the start of the diagnostic range (or its
-    /// parent), while range suppression comments must contain the entire diagnostic range.
     fn applies_to_diagnostic(&self, range: TextRange, parent: Option<TextSize>) -> bool {
         if self.is_ignore() {
             self.range.contains(range.start())
@@ -161,7 +122,6 @@ impl Suppression {
         }
     }
 
-    /// Return the [`Rule`] associated with this suppression.
     fn rule(&self, preview: PreviewMode) -> Option<Rule> {
         let selector = get_redirect_target(&self.code).unwrap_or(&self.code);
         if let Ok(rule) = Rule::from_code(selector) {
@@ -178,9 +138,7 @@ impl Suppression {
 
 #[derive(Debug)]
 pub(crate) enum SuppressionComments {
-    /// A # ruff: ignore comment, or # ruff: disable without a matching # ruff: enable
     Single(SuppressionComment),
-    /// A matching pair of # ruff: disable and # ruff: enable comments.
     DisableEnable(SuppressionComment, SuppressionComment),
 }
 
@@ -201,16 +159,12 @@ impl SuppressionComments {
 
 #[derive(Copy, Clone, Debug)]
 pub(crate) enum InvalidSuppressionKind {
-    /// Trailing suppression not supported
     Trailing,
 
-    /// No matching enable or disable suppression found
     Unmatched,
 
-    /// Suppression does not match surrounding indentation
     Indentation,
 
-    /// Suppression must be at global module scope
     NotModuleScope,
 }
 
@@ -222,13 +176,10 @@ pub(crate) struct InvalidSuppression {
 
 #[derive(Debug, Default)]
 pub struct Suppressions {
-    /// Valid suppression ranges with associated comments
     valid: Vec<Suppression>,
 
-    /// Invalid suppression comments
     invalid: Vec<InvalidSuppression>,
 
-    /// Parse errors from suppression comments
     errors: Vec<ParseError>,
 
     preview: PreviewMode,
@@ -242,7 +193,6 @@ struct SuppressionDiagnostic<'a> {
     disabled_codes: Vec<&'a str>,
     unused_codes: Vec<&'a str>,
 
-    /// Whether one of the invalid codes was a rule name with preview disabled.
     has_stable_rule_name: bool,
 }
 
@@ -299,38 +249,38 @@ impl Suppressions {
             .map(|suppression| suppression.comments.first())
     }
 
-    /// Check if a diagnostic is suppressed by any known range suppressions.
-    ///
-    /// A suppression applies for the given diagnostic if it fully contains the diagnostic's range.
-    /// For example, noting that the `RUF015` diagnostic spans from the opening `[` to the end of
-    /// the subscript expression:
-    ///
-    /// ```py
-    /// # ruff: disable[RUF015]
-    /// value = [
-    ///     *range(10)
-    /// ][0]
-    /// # ruff: enable[RUF015]
-    /// ```
-    ///
-    /// is suppressed, but
-    ///
-    /// ```py
-    /// # ruff: disable[RUF015]
-    /// value = [
-    /// # ruff: enable[RUF015]
-    ///     *range(10)
-    /// ][0]
-    /// ```
-    ///
-    /// is not. For `ruff: ignore`, this rule is augmented to check whether the diagnostic's start
-    /// offset is contained instead, meaning that this _will_ be suppressed:
-    ///
-    /// ```python
-    /// suppressed = [  # ruff: ignore[RUF015]
-    ///     *range(10)
-    /// ][0]
-    /// ```
+    #[doc = " Check if a diagnostic is suppressed by any known range suppressions."]
+    #[doc = ""]
+    #[doc = " A suppression applies for the given diagnostic if it fully contains the diagnostic's range."]
+    #[doc = " For example, noting that the `RUF015` diagnostic spans from the opening `[` to the end of"]
+    #[doc = " the subscript expression:"]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " # ruff: disable[RUF015]"]
+    #[doc = " value = ["]
+    #[doc = "     *range(10)"]
+    #[doc = " ][0]"]
+    #[doc = " # ruff: enable[RUF015]"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " is suppressed, but"]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " # ruff: disable[RUF015]"]
+    #[doc = " value = ["]
+    #[doc = " # ruff: enable[RUF015]"]
+    #[doc = "     *range(10)"]
+    #[doc = " ][0]"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " is not. For `ruff: ignore`, this rule is augmented to check whether the diagnostic's start"]
+    #[doc = " offset is contained instead, meaning that this _will_ be suppressed:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " suppressed = [  # ruff: ignore[RUF015]"]
+    #[doc = "     *range(10)"]
+    #[doc = " ][0]"]
+    #[doc = " ```"]
     pub(crate) fn check_diagnostic(&self, diagnostic: &Diagnostic) -> bool {
         if self.valid.is_empty() {
             return false;
@@ -351,7 +301,6 @@ impl Suppressions {
         )
     }
 
-    /// Check whether a rule is suppressed at the given range and mark the suppression as used.
     pub(crate) fn check_rule(
         &self,
         rule: Rule,
@@ -366,8 +315,6 @@ impl Suppressions {
         )
     }
 
-    /// Check whether the given rule code or name corresponds to a valid suppression comment at
-    /// `range` itself or the `parent` offset.
     fn check_suppression<C>(
         &self,
         code: Option<&C>,
@@ -398,7 +345,6 @@ impl Suppressions {
         false
     }
 
-    /// Check for rule codes and redirected names in valid suppression comments.
     pub(crate) fn check_rule_codes(&self, context: &LintContext, locator: &Locator) {
         let check_names = context.is_rule_enabled(Rule::RuleCodesInSuppressionComments);
         let check_redirects = context.is_rule_enabled(Rule::RedirectedNOQA)
@@ -868,8 +814,6 @@ impl<'a> SuppressionsBuilder<'a> {
         }
     }
 
-    /// Handles a single-comment suppression like `ruff: ignore` or `ruff: file-ignore` and returns
-    /// `true` if such a comment was found.
     fn register_standalone_suppression(
         &mut self,
         suppression: &SuppressionComment,
@@ -990,48 +934,48 @@ impl<'a> SuppressionsBuilder<'a> {
         }
     }
 
-    /// Find the relevant range to cover for own-line suppression comments
-    ///
-    /// When placed above a "logical line", either a single- or multi-line statement or
-    /// suite header, this should return the range from the start of the comment to the end
-    /// of the entire logical line:
-    ///
-    /// ```py
-    ///
-    /// # V--- from here
-    /// # ruff: ignore[code]
-    /// foo = [
-    ///     1,
-    ///     2,
-    /// ]
-    /// # ^--- to here
-    ///
-    /// # V--- from here
-    /// # ruff: ignore[code]
-    /// def foo(
-    ///     arg1,
-    ///     arg2,
-    /// ):
-    /// # ^--- to here
-    ///     pass
-    ///
-    /// ```
-    ///
-    /// When placed "inside" of a logical line, ie, above any line within a multi-line statement
-    /// or suite header, this should return only the range from the start of the comment to the
-    /// end of the next "physical" (non-comment) line:
-    ///
-    /// ```py
-    ///
-    /// foo = [
-    ///     # V--- from here
-    ///     # ruff: ignore[code]
-    ///     1,
-    ///     # ^--- to here
-    ///     2,
-    /// ]
-    ///
-    /// ```
+    #[doc = " Find the relevant range to cover for own-line suppression comments"]
+    #[doc = ""]
+    #[doc = " When placed above a \"logical line\", either a single- or multi-line statement or"]
+    #[doc = " suite header, this should return the range from the start of the comment to the end"]
+    #[doc = " of the entire logical line:"]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = ""]
+    #[doc = " # V--- from here"]
+    #[doc = " # ruff: ignore[code]"]
+    #[doc = " foo = ["]
+    #[doc = "     1,"]
+    #[doc = "     2,"]
+    #[doc = " ]"]
+    #[doc = " # ^--- to here"]
+    #[doc = ""]
+    #[doc = " # V--- from here"]
+    #[doc = " # ruff: ignore[code]"]
+    #[doc = " def foo("]
+    #[doc = "     arg1,"]
+    #[doc = "     arg2,"]
+    #[doc = " ):"]
+    #[doc = " # ^--- to here"]
+    #[doc = "     pass"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " When placed \"inside\" of a logical line, ie, above any line within a multi-line statement"]
+    #[doc = " or suite header, this should return only the range from the start of the comment to the"]
+    #[doc = " end of the next \"physical\" (non-comment) line:"]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = ""]
+    #[doc = " foo = ["]
+    #[doc = "     # V--- from here"]
+    #[doc = "     # ruff: ignore[code]"]
+    #[doc = "     1,"]
+    #[doc = "     # ^--- to here"]
+    #[doc = "     2,"]
+    #[doc = " ]"]
+    #[doc = ""]
+    #[doc = " ```"]
     fn standalone_comment_range(range: TextRange, before: &[Token], after: &[Token]) -> TextRange {
         let mut end = range.end();
         let mut is_inner_comment = false;
@@ -1076,37 +1020,37 @@ impl<'a> SuppressionsBuilder<'a> {
         TextRange::new(range.start(), end)
     }
 
-    /// Find the relevant range to cover for trailing end-of-line suppression comments
-    ///
-    /// When placed on a single line statement, or "inside" of a logical line, ie, at the end of
-    /// any line within a multi-line statement or suite header, this should return only the range
-    /// of that same line, including any trailing comments:
-    ///
-    /// ```py
-    /// # V-- from here
-    /// foo = 1  # ruff: ignore[code]
-    /// # to here ------------------^
-    ///
-    /// foo = [
-    ///     # V--- from here
-    ///     1,  # ruff: ignore[code]
-    ///     # to here -------------^
-    /// ]
-    /// ```
-    ///
-    /// When placed at the end of a multi-line string, this should return the entire range of the
-    /// logical line, including any trailing comments:
-    ///
-    /// ```py
-    ///
-    /// # V--- from here
-    /// value = """
-    ///     some text
-    /// """  # ruff: ignore[code]
-    /// # to here --------------^
-    ///
-    /// ```
-    ///
+    #[doc = " Find the relevant range to cover for trailing end-of-line suppression comments"]
+    #[doc = ""]
+    #[doc = " When placed on a single line statement, or \"inside\" of a logical line, ie, at the end of"]
+    #[doc = " any line within a multi-line statement or suite header, this should return only the range"]
+    #[doc = " of that same line, including any trailing comments:"]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " # V-- from here"]
+    #[doc = " foo = 1  # ruff: ignore[code]"]
+    #[doc = " # to here ------------------^"]
+    #[doc = ""]
+    #[doc = " foo = ["]
+    #[doc = "     # V--- from here"]
+    #[doc = "     1,  # ruff: ignore[code]"]
+    #[doc = "     # to here -------------^"]
+    #[doc = " ]"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " When placed at the end of a multi-line string, this should return the entire range of the"]
+    #[doc = " logical line, including any trailing comments:"]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = ""]
+    #[doc = " # V--- from here"]
+    #[doc = " value = \"\"\""]
+    #[doc = "     some text"]
+    #[doc = " \"\"\"  # ruff: ignore[code]"]
+    #[doc = " # to here --------------^"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = ""]
     fn trailing_comment_range(&self, range: TextRange, before: &[Token]) -> TextRange {
         let mut start = range.start();
 
@@ -1343,8 +1287,6 @@ impl Iterator for SuppressionParser<'_> {
     }
 }
 
-/// Returns the range of the rule identifier at `offset` within a `noqa` or Ruff suppression
-/// comment.
 pub fn rule_identifier_range_at_offset(
     source: &str,
     comment_range: TextRange,
@@ -2909,7 +2851,6 @@ x = 1 # trailing";
         assert_eq!(source.slice(comment.reason.into()), "hello world");
     }
 
-    /// Parse a single suppression comment for testing
     fn parse_suppression_comment(
         source: &'_ str,
     ) -> Result<DebugSuppressionComment<'_>, ParseError> {
@@ -2925,7 +2866,6 @@ x = 1 # trailing";
     }
 
     impl Suppressions {
-        /// Parse all suppressions and errors in a module for testing
         fn debug(source: &'_ str) -> DebugSuppressions<'_> {
             let parsed = parse(source, ParseOptions::from(Mode::Module)).unwrap();
             let indexer = Indexer::from_tokens(parsed.tokens(), source);

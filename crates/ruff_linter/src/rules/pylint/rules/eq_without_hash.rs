@@ -12,58 +12,58 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for classes that implement `__eq__` but not `__hash__`.
-///
-/// ## Why is this bad?
-/// A class that implements `__eq__` but not `__hash__` will have its hash
-/// method implicitly set to `None`, regardless of if a superclass defines
-/// `__hash__`. This will cause the class to be unhashable, which will in turn
-/// cause issues when using instances of the class as keys in a dictionary or
-/// members of a set.
-///
-/// ## Example
-///
-/// ```python
-/// class Person:
-///     def __init__(self):
-///         self.name = "monty"
-///
-///     def __eq__(self, other):
-///         return isinstance(other, Person) and other.name == self.name
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// class Person:
-///     def __init__(self):
-///         self.name = "monty"
-///
-///     def __eq__(self, other):
-///         return isinstance(other, Person) and other.name == self.name
-///
-///     def __hash__(self):
-///         return hash(self.name)
-/// ```
-///
-/// In general, it is unsound to inherit a `__hash__` implementation from a parent class while
-/// overriding the `__eq__` implementation because the two must be kept in sync. However, an easy
-/// way to resolve this error in cases where it _is_ sound is to explicitly set `__hash__` to the
-/// parent class's implementation:
-///
-/// ```python
-/// class Developer(Person):
-///     def __init__(self): ...
-///
-///     def __eq__(self, other): ...
-///
-///     __hash__ = Person.__hash__
-/// ```
-///
-/// ## References
-/// - [Python documentation: `object.__hash__`](https://docs.python.org/3/reference/datamodel.html#object.__hash__)
-/// - [Python glossary: hashable](https://docs.python.org/3/glossary.html#term-hashable)
+#[doc = r#"## What it does
+Checks for classes that implement `__eq__` but not `__hash__`.
+
+## Why is this bad?
+A class that implements `__eq__` but not `__hash__` will have its hash
+method implicitly set to `None`, regardless of if a superclass defines
+`__hash__`. This will cause the class to be unhashable, which will in turn
+cause issues when using instances of the class as keys in a dictionary or
+members of a set.
+
+## Example
+
+```python
+class Person:
+    def __init__(self):
+        self.name = "monty"
+
+    def __eq__(self, other):
+        return isinstance(other, Person) and other.name == self.name
+```
+
+Use instead:
+
+```python
+class Person:
+    def __init__(self):
+        self.name = "monty"
+
+    def __eq__(self, other):
+        return isinstance(other, Person) and other.name == self.name
+
+    def __hash__(self):
+        return hash(self.name)
+```
+
+In general, it is unsound to inherit a `__hash__` implementation from a parent class while
+overriding the `__eq__` implementation because the two must be kept in sync. However, an easy
+way to resolve this error in cases where it _is_ sound is to explicitly set `__hash__` to the
+parent class's implementation:
+
+```python
+class Developer(Person):
+    def __init__(self): ...
+
+    def __eq__(self, other): ...
+
+    __hash__ = Person.__hash__
+```
+
+## References
+- [Python documentation: `object.__hash__`](https://docs.python.org/3/reference/datamodel.html#object.__hash__)
+- [Python glossary: hashable](https://docs.python.org/3/glossary.html#term-hashable)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.12.0", category = Category::Pedantic)]
 pub(crate) struct EqWithoutHash;
@@ -75,7 +75,6 @@ impl Violation for EqWithoutHash {
     }
 }
 
-/// PLW1641
 pub(crate) fn object_without_hash_method(checker: &Checker, class: &StmtClassDef) {
     if checker.source_type.is_stub() {
         return;
@@ -142,13 +141,9 @@ impl EqHash {
 
 #[derive(Debug, Copy, Clone, Eq, PartialEq, is_macro::Is, Default)]
 enum HasMethod {
-    /// There is no assignment or declaration.
     #[default]
     No,
-    /// The assignment or declaration is placed directly within the class body.
     Yes,
-    /// The assignment or declaration is placed within an intermediate block
-    /// (`if`/`elif`/`else`, `for`/`else`, `while`/`else`, `with`, `case`, `try`/`except`).
     Maybe,
 }
 

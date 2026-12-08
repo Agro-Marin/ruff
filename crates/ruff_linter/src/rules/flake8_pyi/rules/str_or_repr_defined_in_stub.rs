@@ -10,20 +10,20 @@ use crate::codes::Category;
 use crate::fix::edits::delete_stmt;
 use crate::{AlwaysFixableViolation, Fix};
 
-/// ## What it does
-/// Checks for redundant definitions of `__str__` or `__repr__` in stubs.
-///
-/// ## Why is this bad?
-/// Defining `__str__` or `__repr__` in a stub is almost always redundant,
-/// as the signatures are almost always identical to those of the default
-/// equivalent, `object.__str__` and `object.__repr__`, respectively.
-///
-/// ## Example
-///
-/// ```pyi
-/// class Foo:
-///     def __repr__(self) -> str: ...
-/// ```
+#[doc = r#"## What it does
+Checks for redundant definitions of `__str__` or `__repr__` in stubs.
+
+## Why is this bad?
+Defining `__str__` or `__repr__` in a stub is almost always redundant,
+as the signatures are almost always identical to those of the default
+equivalent, `object.__str__` and `object.__repr__`, respectively.
+
+## Example
+
+```pyi
+class Foo:
+    def __repr__(self) -> str: ...
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.271", category = Category::Style)]
 pub(crate) struct StrOrReprDefinedInStub {
@@ -43,7 +43,6 @@ impl AlwaysFixableViolation for StrOrReprDefinedInStub {
     }
 }
 
-/// PYI029
 pub(crate) fn str_or_repr_defined_in_stub(checker: &Checker, stmt: &Stmt) {
     let Stmt::FunctionDef(ast::StmtFunctionDef {
         name,

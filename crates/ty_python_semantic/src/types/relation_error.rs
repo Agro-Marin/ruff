@@ -1,7 +1,5 @@
 use crate::Db;
 use crate::types::relation::TypeRelation;
-/// This module defines a tree structure for collecting contextual information about type relation errors
-/// (for example, why two types are not assignable or cannot overlap).
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -16,7 +14,6 @@ use crate::types::tuple::TupleLength;
 use crate::types::{DisplaySettings, Type, TypedDictType};
 use crate::{FxOrderSet, ProgramEnvironment};
 
-/// The relation explained by a diagnostic node, independently of the checker that owns the tree.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum ErrorRelation {
     TypeRelation(TypeRelation),
@@ -38,11 +35,9 @@ impl ErrorRelation {
     }
 }
 
-/// Identifies a parameter, either by name or by position.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum ParameterDescription {
     Named(Name),
-    /// 0-based index
     Index(usize),
 }
 
@@ -69,7 +64,6 @@ impl std::fmt::Display for ParameterDescription {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum ErrorContext<'db> {
-    /// No additional context is available.
     Empty,
     DisjointTypes {
         left: Type<'db>,
@@ -841,7 +835,6 @@ impl Default for ErrorContextNode<'_> {
 }
 
 impl<'db> ErrorContextNode<'db> {
-    /// Returns `true` if this node has no renderable content.
     fn is_empty(&self) -> bool {
         matches!(self.context, ErrorContext::Empty) && self.children.is_empty()
     }
@@ -931,7 +924,6 @@ impl PartialEq for ErrorContextTree<'_> {
 impl Eq for ErrorContextTree<'_> {}
 
 impl<'db> ErrorContextTree<'db> {
-    /// Create a new, empty error context tree with collection enabled.
     pub(crate) fn new(relation: impl Into<ErrorRelation>) -> Self {
         Self {
             root: Rc::default(),
@@ -964,12 +956,10 @@ impl<'db> ErrorContextTree<'db> {
         self.enabled.set(enabled);
     }
 
-    /// Returns `true` if the tree has no renderable content.
     pub(crate) fn is_empty(&self) -> bool {
         self.root.borrow().is_empty()
     }
 
-    /// Push a new error context node, making the existing tree a child of the new context.
     pub(crate) fn push(&self, context: ErrorContext<'db>) {
         if !self.is_enabled() {
             return;
@@ -983,7 +973,6 @@ impl<'db> ErrorContextTree<'db> {
         };
     }
 
-    /// Overwrite the error context tree with a new root context and child nodes.
     pub(crate) fn set(
         &self,
         context: ErrorContext<'db>,
@@ -1003,7 +992,6 @@ impl<'db> ErrorContextTree<'db> {
         };
     }
 
-    /// Return the full tree, replacing it with an empty tree.
     pub(crate) fn take(&self) -> Self {
         ErrorContextTree {
             root: Rc::new(RefCell::new(std::mem::take(&mut *self.root.borrow_mut()))),
@@ -1012,14 +1000,12 @@ impl<'db> ErrorContextTree<'db> {
         }
     }
 
-    /// Replace this tree with another tree, preserving each node's relation.
     pub(crate) fn replace(&self, other: &Self) {
         if self.is_enabled() {
             *self.root.borrow_mut() = other.root.take();
         }
     }
 
-    /// Render the error context tree as info sub-diagnostics on `diag`.
     pub(in crate::types) fn attach_to(
         &self,
         db: &'db dyn Db,

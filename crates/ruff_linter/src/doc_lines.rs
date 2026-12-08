@@ -1,6 +1,3 @@
-//! Doc line extraction. In this context, a doc line is a line consisting of a
-//! standalone comment or a constant string statement.
-
 use std::iter::FusedIterator;
 use std::slice::Iter;
 
@@ -12,7 +9,6 @@ use ruff_text_size::{Ranged, TextSize};
 
 use crate::Locator;
 
-/// Extract doc lines (standalone comments) from a token sequence.
 pub(crate) fn doc_lines_from_tokens(tokens: &Tokens) -> DocLines<'_> {
     DocLines::new(tokens)
 }
@@ -97,7 +93,6 @@ impl<'a> StringLinesVisitor<'a> {
     }
 }
 
-/// Extract doc lines (standalone strings) start positions from an AST.
 pub(crate) fn doc_lines_from_ast(python_ast: &Suite, locator: &Locator) -> Vec<TextSize> {
     let mut visitor = StringLinesVisitor::new(locator);
     visitor.visit_body(python_ast);

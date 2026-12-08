@@ -16,28 +16,28 @@ use crate::rules::flake8_annotations::helpers::{auto_return_type, type_expr};
 use crate::rules::ruff::typing::type_hint_resolves_to_any;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks that function arguments have type annotations.
-///
-/// ## Why is this bad?
-/// Type annotations are a good way to document the types of function arguments. They also
-/// help catch bugs, when used alongside a type checker, by ensuring that the types of
-/// any provided arguments match expectation.
-///
-/// ## Example
-///
-/// ```python
-/// def foo(x): ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// def foo(x: int): ...
-/// ```
-///
-/// ## Options
-/// - `lint.flake8-annotations.suppress-dummy-args`
+#[doc = r#"## What it does
+Checks that function arguments have type annotations.
+
+## Why is this bad?
+Type annotations are a good way to document the types of function arguments. They also
+help catch bugs, when used alongside a type checker, by ensuring that the types of
+any provided arguments match expectation.
+
+## Example
+
+```python
+def foo(x): ...
+```
+
+Use instead:
+
+```python
+def foo(x: int): ...
+```
+
+## Options
+- `lint.flake8-annotations.suppress-dummy-args`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.105", category = Category::Pedantic)]
 pub(crate) struct MissingTypeFunctionArgument {
@@ -52,28 +52,28 @@ impl Violation for MissingTypeFunctionArgument {
     }
 }
 
-/// ## What it does
-/// Checks that function `*args` arguments have type annotations.
-///
-/// ## Why is this bad?
-/// Type annotations are a good way to document the types of function arguments. They also
-/// help catch bugs, when used alongside a type checker, by ensuring that the types of
-/// any provided arguments match expectation.
-///
-/// ## Example
-///
-/// ```python
-/// def foo(*args): ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// def foo(*args: int): ...
-/// ```
-///
-/// ## Options
-/// - `lint.flake8-annotations.suppress-dummy-args`
+#[doc = r#"## What it does
+Checks that function `*args` arguments have type annotations.
+
+## Why is this bad?
+Type annotations are a good way to document the types of function arguments. They also
+help catch bugs, when used alongside a type checker, by ensuring that the types of
+any provided arguments match expectation.
+
+## Example
+
+```python
+def foo(*args): ...
+```
+
+Use instead:
+
+```python
+def foo(*args: int): ...
+```
+
+## Options
+- `lint.flake8-annotations.suppress-dummy-args`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.105", category = Category::Pedantic)]
 pub(crate) struct MissingTypeArgs {
@@ -88,28 +88,28 @@ impl Violation for MissingTypeArgs {
     }
 }
 
-/// ## What it does
-/// Checks that function `**kwargs` arguments have type annotations.
-///
-/// ## Why is this bad?
-/// Type annotations are a good way to document the types of function arguments. They also
-/// help catch bugs, when used alongside a type checker, by ensuring that the types of
-/// any provided arguments match expectation.
-///
-/// ## Example
-///
-/// ```python
-/// def foo(**kwargs): ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// def foo(**kwargs: int): ...
-/// ```
-///
-/// ## Options
-/// - `lint.flake8-annotations.suppress-dummy-args`
+#[doc = r#"## What it does
+Checks that function `**kwargs` arguments have type annotations.
+
+## Why is this bad?
+Type annotations are a good way to document the types of function arguments. They also
+help catch bugs, when used alongside a type checker, by ensuring that the types of
+any provided arguments match expectation.
+
+## Example
+
+```python
+def foo(**kwargs): ...
+```
+
+Use instead:
+
+```python
+def foo(**kwargs: int): ...
+```
+
+## Options
+- `lint.flake8-annotations.suppress-dummy-args`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.105", category = Category::Pedantic)]
 pub(crate) struct MissingTypeKwargs {
@@ -124,33 +124,33 @@ impl Violation for MissingTypeKwargs {
     }
 }
 
-/// ## Removed
-/// This rule has been removed because type checkers can infer this type without annotation.
-///
-/// ## What it does
-/// Checks that instance method `self` arguments have type annotations.
-///
-/// ## Why is this bad?
-/// Type annotations are a good way to document the types of function arguments. They also
-/// help catch bugs, when used alongside a type checker, by ensuring that the types of
-/// any provided arguments match expectation.
-///
-/// Note that many type checkers will infer the type of `self` automatically, so this
-/// annotation is not strictly necessary.
-///
-/// ## Example
-///
-/// ```python
-/// class Foo:
-///     def bar(self): ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// class Foo:
-///     def bar(self: "Foo"): ...
-/// ```
+#[doc = r#"## Removed
+This rule has been removed because type checkers can infer this type without annotation.
+
+## What it does
+Checks that instance method `self` arguments have type annotations.
+
+## Why is this bad?
+Type annotations are a good way to document the types of function arguments. They also
+help catch bugs, when used alongside a type checker, by ensuring that the types of
+any provided arguments match expectation.
+
+Note that many type checkers will infer the type of `self` automatically, so this
+annotation is not strictly necessary.
+
+## Example
+
+```python
+class Foo:
+    def bar(self): ...
+```
+
+Use instead:
+
+```python
+class Foo:
+    def bar(self: "Foo"): ...
+```"#]
 #[derive(ViolationMetadata)]
 #[deprecated(note = "ANN101 has been removed")]
 #[violation_metadata(removed_since = "0.8.0", category = Category::Pedantic)]
@@ -167,35 +167,35 @@ impl Violation for MissingTypeSelf {
     }
 }
 
-/// ## Removed
-/// This rule has been removed because type checkers can infer this type without annotation.
-///
-/// ## What it does
-/// Checks that class method `cls` arguments have type annotations.
-///
-/// ## Why is this bad?
-/// Type annotations are a good way to document the types of function arguments. They also
-/// help catch bugs, when used alongside a type checker, by ensuring that the types of
-/// any provided arguments match expectation.
-///
-/// Note that many type checkers will infer the type of `cls` automatically, so this
-/// annotation is not strictly necessary.
-///
-/// ## Example
-///
-/// ```python
-/// class Foo:
-///     @classmethod
-///     def bar(cls): ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// class Foo:
-///     @classmethod
-///     def bar(cls: Type["Foo"]): ...
-/// ```
+#[doc = r#"## Removed
+This rule has been removed because type checkers can infer this type without annotation.
+
+## What it does
+Checks that class method `cls` arguments have type annotations.
+
+## Why is this bad?
+Type annotations are a good way to document the types of function arguments. They also
+help catch bugs, when used alongside a type checker, by ensuring that the types of
+any provided arguments match expectation.
+
+Note that many type checkers will infer the type of `cls` automatically, so this
+annotation is not strictly necessary.
+
+## Example
+
+```python
+class Foo:
+    @classmethod
+    def bar(cls): ...
+```
+
+Use instead:
+
+```python
+class Foo:
+    @classmethod
+    def bar(cls: Type["Foo"]): ...
+```"#]
 #[derive(ViolationMetadata)]
 #[deprecated(note = "ANN102 has been removed")]
 #[violation_metadata(removed_since = "0.8.0", category = Category::Pedantic)]
@@ -212,35 +212,35 @@ impl Violation for MissingTypeCls {
     }
 }
 
-/// ## What it does
-/// Checks that public functions and methods have return type annotations.
-///
-/// ## Why is this bad?
-/// Type annotations are a good way to document the return types of functions. They also
-/// help catch bugs, when used alongside a type checker, by ensuring that the types of
-/// any returned values, and the types expected by callers, match expectation.
-///
-/// ## Example
-/// ```python
-/// def add(a, b):
-///     return a + b
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def add(a: int, b: int) -> int:
-///     return a + b
-/// ```
-///
-/// ## Availability
-///
-/// Because this rule relies on the third-party `typing_extensions` module for some Python versions,
-/// its diagnostic will not be emitted, and no fix will be offered, if `typing_extensions` imports
-/// have been disabled by the [`lint.typing-extensions`] linter option.
-///
-/// ## Options
-///
-/// - `lint.typing-extensions`
+#[doc = r#"## What it does
+Checks that public functions and methods have return type annotations.
+
+## Why is this bad?
+Type annotations are a good way to document the return types of functions. They also
+help catch bugs, when used alongside a type checker, by ensuring that the types of
+any returned values, and the types expected by callers, match expectation.
+
+## Example
+```python
+def add(a, b):
+    return a + b
+```
+
+Use instead:
+```python
+def add(a: int, b: int) -> int:
+    return a + b
+```
+
+## Availability
+
+Because this rule relies on the third-party `typing_extensions` module for some Python versions,
+its diagnostic will not be emitted, and no fix will be offered, if `typing_extensions` imports
+have been disabled by the [`lint.typing-extensions`] linter option.
+
+## Options
+
+- `lint.typing-extensions`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.105", category = Category::Pedantic)]
 pub(crate) struct MissingReturnTypePublicFunction {
@@ -266,35 +266,35 @@ impl Violation for MissingReturnTypePublicFunction {
     }
 }
 
-/// ## What it does
-/// Checks that private functions and methods have return type annotations.
-///
-/// ## Why is this bad?
-/// Type annotations are a good way to document the return types of functions. They also
-/// help catch bugs, when used alongside a type checker, by ensuring that the types of
-/// any returned values, and the types expected by callers, match expectation.
-///
-/// ## Example
-/// ```python
-/// def _add(a, b):
-///     return a + b
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def _add(a: int, b: int) -> int:
-///     return a + b
-/// ```
-///
-/// ## Availability
-///
-/// Because this rule relies on the third-party `typing_extensions` module for some Python versions,
-/// its diagnostic will not be emitted, and no fix will be offered, if `typing_extensions` imports
-/// have been disabled by the [`lint.typing-extensions`] linter option.
-///
-/// ## Options
-///
-/// - `lint.typing-extensions`
+#[doc = r#"## What it does
+Checks that private functions and methods have return type annotations.
+
+## Why is this bad?
+Type annotations are a good way to document the return types of functions. They also
+help catch bugs, when used alongside a type checker, by ensuring that the types of
+any returned values, and the types expected by callers, match expectation.
+
+## Example
+```python
+def _add(a, b):
+    return a + b
+```
+
+Use instead:
+```python
+def _add(a: int, b: int) -> int:
+    return a + b
+```
+
+## Availability
+
+Because this rule relies on the third-party `typing_extensions` module for some Python versions,
+its diagnostic will not be emitted, and no fix will be offered, if `typing_extensions` imports
+have been disabled by the [`lint.typing-extensions`] linter option.
+
+## Options
+
+- `lint.typing-extensions`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.105", category = Category::Pedantic)]
 pub(crate) struct MissingReturnTypePrivateFunction {
@@ -320,42 +320,42 @@ impl Violation for MissingReturnTypePrivateFunction {
     }
 }
 
-/// ## What it does
-/// Checks that "special" methods, like `__init__`, `__new__`, and `__call__`, have
-/// return type annotations.
-///
-/// ## Why is this bad?
-/// Type annotations are a good way to document the return types of functions. They also
-/// help catch bugs, when used alongside a type checker, by ensuring that the types of
-/// any returned values, and the types expected by callers, match expectation.
-///
-/// Note that type checkers often allow you to omit the return type annotation for
-/// `__init__` methods, as long as at least one argument has a type annotation. To
-/// opt in to this behavior, use the `mypy-init-return` setting in your `pyproject.toml`
-/// or `ruff.toml` file:
-///
-/// ```toml
-/// [tool.ruff.lint.flake8-annotations]
-/// mypy-init-return = true
-/// ```
-///
-/// ## Example
-/// ```python
-/// class Foo:
-///     def __init__(self, x: int):
-///         self.x = x
-/// ```
-///
-/// Use instead:
-/// ```python
-/// class Foo:
-///     def __init__(self, x: int) -> None:
-///         self.x = x
-/// ```
-///
-/// ## Options
-///
-/// - `lint.flake8-annotations.mypy-init-return`
+#[doc = r#"## What it does
+Checks that "special" methods, like `__init__`, `__new__`, and `__call__`, have
+return type annotations.
+
+## Why is this bad?
+Type annotations are a good way to document the return types of functions. They also
+help catch bugs, when used alongside a type checker, by ensuring that the types of
+any returned values, and the types expected by callers, match expectation.
+
+Note that type checkers often allow you to omit the return type annotation for
+`__init__` methods, as long as at least one argument has a type annotation. To
+opt in to this behavior, use the `mypy-init-return` setting in your `pyproject.toml`
+or `ruff.toml` file:
+
+```toml
+[tool.ruff.lint.flake8-annotations]
+mypy-init-return = true
+```
+
+## Example
+```python
+class Foo:
+    def __init__(self, x: int):
+        self.x = x
+```
+
+Use instead:
+```python
+class Foo:
+    def __init__(self, x: int) -> None:
+        self.x = x
+```
+
+## Options
+
+- `lint.flake8-annotations.mypy-init-return`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.105", category = Category::Pedantic)]
 pub(crate) struct MissingReturnTypeSpecialMethod {
@@ -381,33 +381,33 @@ impl Violation for MissingReturnTypeSpecialMethod {
     }
 }
 
-/// ## What it does
-/// Checks that static methods have return type annotations.
-///
-/// ## Why is this bad?
-/// Type annotations are a good way to document the return types of functions. They also
-/// help catch bugs, when used alongside a type checker, by ensuring that the types of
-/// any returned values, and the types expected by callers, match expectation.
-///
-/// ## Example
-/// ```python
-/// class Foo:
-///     @staticmethod
-///     def bar():
-///         return 1
-/// ```
-///
-/// Use instead:
-/// ```python
-/// class Foo:
-///     @staticmethod
-///     def bar() -> int:
-///         return 1
-/// ```
-///
-/// ## Options
-///
-/// - `lint.flake8-annotations.suppress-none-returning`
+#[doc = r#"## What it does
+Checks that static methods have return type annotations.
+
+## Why is this bad?
+Type annotations are a good way to document the return types of functions. They also
+help catch bugs, when used alongside a type checker, by ensuring that the types of
+any returned values, and the types expected by callers, match expectation.
+
+## Example
+```python
+class Foo:
+    @staticmethod
+    def bar():
+        return 1
+```
+
+Use instead:
+```python
+class Foo:
+    @staticmethod
+    def bar() -> int:
+        return 1
+```
+
+## Options
+
+- `lint.flake8-annotations.suppress-none-returning`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.105", category = Category::Pedantic)]
 pub(crate) struct MissingReturnTypeStaticMethod {
@@ -433,33 +433,33 @@ impl Violation for MissingReturnTypeStaticMethod {
     }
 }
 
-/// ## What it does
-/// Checks that class methods have return type annotations.
-///
-/// ## Why is this bad?
-/// Type annotations are a good way to document the return types of functions. They also
-/// help catch bugs, when used alongside a type checker, by ensuring that the types of
-/// any returned values, and the types expected by callers, match expectation.
-///
-/// ## Example
-/// ```python
-/// class Foo:
-///     @classmethod
-///     def bar(cls):
-///         return 1
-/// ```
-///
-/// Use instead:
-/// ```python
-/// class Foo:
-///     @classmethod
-///     def bar(cls) -> int:
-///         return 1
-/// ```
-///
-/// ## Options
-///
-/// - `lint.flake8-annotations.suppress-none-returning`
+#[doc = r#"## What it does
+Checks that class methods have return type annotations.
+
+## Why is this bad?
+Type annotations are a good way to document the return types of functions. They also
+help catch bugs, when used alongside a type checker, by ensuring that the types of
+any returned values, and the types expected by callers, match expectation.
+
+## Example
+```python
+class Foo:
+    @classmethod
+    def bar(cls):
+        return 1
+```
+
+Use instead:
+```python
+class Foo:
+    @classmethod
+    def bar(cls) -> int:
+        return 1
+```
+
+## Options
+
+- `lint.flake8-annotations.suppress-none-returning`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.105", category = Category::Pedantic)]
 pub(crate) struct MissingReturnTypeClassMethod {
@@ -485,54 +485,54 @@ impl Violation for MissingReturnTypeClassMethod {
     }
 }
 
-/// ## What it does
-/// Checks that function arguments and return values are annotated with a more
-/// specific type than `Any`.
-///
-/// ## Why is this bad?
-/// `Any` is a special type indicating an unconstrained type. When an
-/// expression is annotated with type `Any`, type checkers will allow all
-/// operations on it.
-///
-/// It's better to be explicit about the type of an expression, and to use
-/// `Any` as an "escape hatch" only when it is really needed.
-///
-/// ## Example
-///
-/// ```python
-/// from typing import Any
-///
-///
-/// def foo(x: Any) -> Any: ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// def foo(x: int) -> int: ...
-/// ```
-///
-/// ## Known problems
-///
-/// Type aliases are unsupported and can lead to false positives.
-/// For example, the following will trigger this rule inadvertently:
-///
-/// ```python
-/// from typing import Any
-///
-/// MyAny = Any
-///
-///
-/// def foo(x: MyAny): ...
-/// ```
-///
-/// ## Options
-/// - `lint.flake8-annotations.allow-star-arg-any`
-///
-/// ## References
-/// - [Typing spec: `Any`](https://typing.python.org/en/latest/spec/special-types.html#any)
-/// - [Python documentation: `typing.Any`](https://docs.python.org/3/library/typing.html#typing.Any)
-/// - [Mypy documentation: The Any type](https://mypy.readthedocs.io/en/stable/kinds_of_types.html#the-any-type)
+#[doc = r#"## What it does
+Checks that function arguments and return values are annotated with a more
+specific type than `Any`.
+
+## Why is this bad?
+`Any` is a special type indicating an unconstrained type. When an
+expression is annotated with type `Any`, type checkers will allow all
+operations on it.
+
+It's better to be explicit about the type of an expression, and to use
+`Any` as an "escape hatch" only when it is really needed.
+
+## Example
+
+```python
+from typing import Any
+
+
+def foo(x: Any) -> Any: ...
+```
+
+Use instead:
+
+```python
+def foo(x: int) -> int: ...
+```
+
+## Known problems
+
+Type aliases are unsupported and can lead to false positives.
+For example, the following will trigger this rule inadvertently:
+
+```python
+from typing import Any
+
+MyAny = Any
+
+
+def foo(x: MyAny): ...
+```
+
+## Options
+- `lint.flake8-annotations.allow-star-arg-any`
+
+## References
+- [Typing spec: `Any`](https://typing.python.org/en/latest/spec/special-types.html#any)
+- [Python documentation: `typing.Any`](https://docs.python.org/3/library/typing.html#typing.Any)
+- [Mypy documentation: The Any type](https://mypy.readthedocs.io/en/stable/kinds_of_types.html#the-any-type)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.108", category = Category::Pedantic)]
 pub(crate) struct AnyType {
@@ -559,7 +559,6 @@ fn is_none_returning(body: &[Stmt]) -> bool {
     true
 }
 
-/// ANN401
 fn check_dynamically_typed<'a, 'b, F>(
     checker: &'a Checker<'b>,
     annotation: &Expr,
@@ -586,9 +585,7 @@ fn check_dynamically_typed<'a, 'b, F>(
     }
 }
 
-/// Return `true` if a function appears to be a stub.
 fn is_stub_function(function_def: &ast::StmtFunctionDef, checker: &Checker) -> bool {
-    /// Returns `true` if a function has an empty body.
     fn is_empty_body(function_def: &ast::StmtFunctionDef) -> bool {
         function_def.body.iter().all(|stmt| match stmt {
             Stmt::Pass(_) => true,
@@ -623,8 +620,6 @@ fn is_stub_function(function_def: &ast::StmtFunctionDef, checker: &Checker) -> b
     false
 }
 
-/// Generate flake8-annotation checks for a given `Definition`.
-/// ANN001, ANN401
 pub(crate) fn definition(
     checker: &Checker,
     definition: &Definition,

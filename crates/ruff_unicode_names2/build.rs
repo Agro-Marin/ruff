@@ -1,15 +1,15 @@
 use std::{env, path::PathBuf};
 use unicode_names2_generator as generator;
 
-/// [UnicodeData.txt] contains Unicode Character Data
-///
-/// [UnicodeData.txt]: https://www.unicode.org/Public/17.0.0/ucd/UnicodeData.txt
+#[doc = " [UnicodeData.txt] contains Unicode Character Data"]
+#[doc = ""]
+#[doc = " [UnicodeData.txt]: https://www.unicode.org/Public/17.0.0/ucd/UnicodeData.txt"]
 const UNICODE_DATA: &str = include_str!("data/UnicodeData.txt");
-/// Unicode aliases
-///
-/// [NamesList.txt] contents contains a map of unicode aliases to their corresponding values.
-///
-/// [NamesList.txt]: https://www.unicode.org/Public/17.0.0/ucd/NameAliases.txt
+#[doc = " Unicode aliases"]
+#[doc = ""]
+#[doc = " [NamesList.txt] contents contains a map of unicode aliases to their corresponding values."]
+#[doc = ""]
+#[doc = " [NamesList.txt]: https://www.unicode.org/Public/17.0.0/ucd/NameAliases.txt"]
 const NAME_ALIASES: &str = include_str!("data/NameAliases.txt");
 
 fn main() {

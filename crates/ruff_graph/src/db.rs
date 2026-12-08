@@ -25,7 +25,6 @@ pub struct ModuleDb {
 }
 
 impl ModuleDb {
-    /// Initialize a [`ModuleDb`] for the given system.
     pub fn new<S>(system: S) -> Self
     where
         S: System + 'static + Send + Sync + RefUnwindSafe,
@@ -38,7 +37,6 @@ impl ModuleDb {
     }
 }
 
-/// Resolve module search paths for the given source roots and Python environment.
 pub fn resolve_search_paths(
     system: &dyn System,
     src_roots: Vec<SystemPathBuf>,

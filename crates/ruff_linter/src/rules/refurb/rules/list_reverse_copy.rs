@@ -10,43 +10,43 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for list reversals that can be performed in-place in lieu of
-/// creating a new list.
-///
-/// ## Why is this bad?
-/// When reversing a list, it's more efficient to use the in-place method
-/// `.reverse()` instead of creating a new list, if the original list is
-/// no longer needed.
-///
-/// ## Example
-/// ```python
-/// l = [1, 2, 3]
-/// l = reversed(l)
-///
-/// l = [1, 2, 3]
-/// l = list(reversed(l))
-///
-/// l = [1, 2, 3]
-/// l = l[::-1]
-/// ```
-///
-/// Use instead:
-/// ```python
-/// l = [1, 2, 3]
-/// l.reverse()
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe, as calling `.reverse()` on a list
-/// will mutate the list in-place, unlike `reversed`, which creates a new list
-/// and leaves the original list unchanged.
-///
-/// If the list is referenced elsewhere, this could lead to unexpected
-/// behavior.
-///
-/// ## References
-/// - [Python documentation: More on Lists](https://docs.python.org/3/tutorial/datastructures.html#more-on-lists)
+#[doc = r#"## What it does
+Checks for list reversals that can be performed in-place in lieu of
+creating a new list.
+
+## Why is this bad?
+When reversing a list, it's more efficient to use the in-place method
+`.reverse()` instead of creating a new list, if the original list is
+no longer needed.
+
+## Example
+```python
+l = [1, 2, 3]
+l = reversed(l)
+
+l = [1, 2, 3]
+l = list(reversed(l))
+
+l = [1, 2, 3]
+l = l[::-1]
+```
+
+Use instead:
+```python
+l = [1, 2, 3]
+l.reverse()
+```
+
+## Fix safety
+This rule's fix is marked as unsafe, as calling `.reverse()` on a list
+will mutate the list in-place, unlike `reversed`, which creates a new list
+and leaves the original list unchanged.
+
+If the list is referenced elsewhere, this could lead to unexpected
+behavior.
+
+## References
+- [Python documentation: More on Lists](https://docs.python.org/3/tutorial/datastructures.html#more-on-lists)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.5.0", category = Category::Pedantic)]
 pub(crate) struct ListReverseCopy {
@@ -66,7 +66,6 @@ impl AlwaysFixableViolation for ListReverseCopy {
     }
 }
 
-/// FURB187
 pub(crate) fn list_assign_reversed(checker: &Checker, assign: &StmtAssign) {
     let [Expr::Name(target_expr)] = assign.targets.as_slice() else {
         return;
@@ -104,10 +103,6 @@ pub(crate) fn list_assign_reversed(checker: &Checker, assign: &StmtAssign) {
         )));
 }
 
-/// Recursively removes any `list` wrappers from the expression.
-///
-/// For example, given `list(list(list([1, 2, 3])))`, this function
-/// would return the inner `[1, 2, 3]` expression.
 fn peel_lists(expr: &Expr) -> &Expr {
     let Some(ExprCall {
         func, arguments, ..
@@ -131,9 +126,6 @@ fn peel_lists(expr: &Expr) -> &Expr {
     peel_lists(arg)
 }
 
-/// Given a call to `reversed`, returns the inner argument.
-///
-/// For example, given `reversed(l)`, this function would return `l`.
 fn extract_name_from_reversed<'a>(
     expr: &'a Expr,
     semantic: &SemanticModel,
@@ -157,9 +149,6 @@ fn extract_name_from_reversed<'a>(
     arg.as_name_expr()
 }
 
-/// Given a slice expression, returns the inner argument if it's a reversed slice.
-///
-/// For example, given `l[::-1]`, this function would return `l`.
 fn extract_name_from_sliced_reversed(expr: &Expr) -> Option<&ExprName> {
     let ExprSubscript { value, slice, .. } = expr.as_subscript_expr()?;
     let ExprSlice {

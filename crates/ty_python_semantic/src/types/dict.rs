@@ -3,12 +3,6 @@ use ruff_python_ast as ast;
 use crate::types::{Type, UnionBuilder};
 use crate::{Db, ProgramEnvironment};
 
-/// Recover the key and value types of an immediately consumed dictionary literal, without
-/// promoting its elements. The dictionary and its elements must already have been inferred:
-/// their ordinary types still describe mutable containers, including any nested containers.
-///
-/// These unions conservatively include overwritten entries. They do not describe the dictionary's
-/// length, iteration order, or the relationship between individual keys and values.
 pub(super) fn dict_literal_key_value_types<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,

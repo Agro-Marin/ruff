@@ -1,15 +1,3 @@
-//! _Signatures_ describe the expected parameters and return type of a function or other callable.
-//! Overloads and unions add complexity to this simple description.
-//!
-//! In a call expression, the type of the callable might be a union of several types. The call must
-//! be compatible with _all_ of these types, since at runtime the callable might be an instance of
-//! any of them.
-//!
-//! Each of the atomic types in the union must be callable. Each callable might be _overloaded_,
-//! containing multiple _overload signatures_, each of which describes a different combination of
-//! argument types and return types. For each callable type in the union, the call expression's
-//! arguments must match _at least one_ overload.
-
 use crate::ProgramEnvironment;
 use std::cell::LazyCell;
 use std::fmt;
@@ -54,24 +42,12 @@ use ty_python_core::SemanticIndex;
 use ty_python_core::definition::{Definition, DefinitionKind, ParameterDefinitionNodeKind};
 use ty_python_core::scope::NodeWithScopeRef;
 
-/// Selects which binding context to use for type variables that only appear in a return-position
-/// `Callable`.
 #[derive(Debug, Copy, Clone, Eq, Hash, PartialEq)]
 pub(super) enum ReturnCallableTypeVarScope {
-    /// Keep the type variables bound to the function's lexical generic context.
     Lexical,
-    /// Move the type variables to the returned `Callable`'s generic context.
     Public,
 }
 
-/// Infer the type of a parameter or return annotation in a function signature.
-///
-/// This is very similar to `definition_expression_type`, but knows that `TypeInferenceBuilder`
-/// will always infer the parameters and return of a function in its PEP-695 typevar scope, if
-/// there is one; otherwise they will be inferred in the function definition scope, but will always
-/// be deferred. (This prevents spurious salsa cycles when we need the signature of the function
-/// while in the middle of inferring its definition scope — for instance, when applying
-/// decorators.)
 pub(super) fn function_signature_expression_type<'db>(
     db: &'db dyn Db,
     definition: Definition<'db>,
@@ -88,8 +64,6 @@ pub(super) fn function_signature_expression_type<'db>(
     }
 }
 
-/// The return annotation in the function's lexical scope, before callable type variables
-/// are rescoped or the return type of an async function is wrapped.
 pub(super) fn lexical_return_type<'db>(
     db: &'db dyn Db,
     definition: Definition<'db>,
@@ -101,12 +75,8 @@ pub(super) fn lexical_return_type<'db>(
         .map(|returns| function_signature_expression_type(db, definition, returns))
 }
 
-/// The signature of a single callable. If the callable is overloaded, there is a separate
-/// [`Signature`] for each overload.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 pub struct CallableSignature<'db> {
-    /// The signatures of each overload of this callable. Will be empty if the type is not
-    /// callable.
     pub(crate) overloads: SmallVec<[Signature<'db>; 1]>,
 }
 
@@ -176,8 +146,6 @@ impl<'db> CallableSignature<'db> {
         )
     }
 
-    /// Creates a new `CallableSignature` from an iterator of [`Signature`]s. Returns a
-    /// non-callable signature if the iterator is empty.
     pub(crate) fn from_overloads<I>(overloads: I) -> Self
     where
         I: IntoIterator<Item = Signature<'db>>,
@@ -191,7 +159,6 @@ impl<'db> CallableSignature<'db> {
         self.overloads.iter()
     }
 
-    /// Returns the union of all overload return types, or `Unknown` if there are no overloads.
     pub(crate) fn overload_return_type_or_unknown(
         &self,
         db: &'db dyn Db,
@@ -231,7 +198,6 @@ impl<'db> CallableSignature<'db> {
         )
     }
 
-    /// Keeps the first source declaration for each distinct reduced partial signature.
     pub(super) fn from_partial_overloads(
         overloads: impl IntoIterator<Item = Signature<'db>>,
     ) -> Self {
@@ -450,14 +416,6 @@ impl<'db> CallableSignature<'db> {
         }
     }
 
-    /// Binds the receiver using its runtime type while using `typing_self_type` to replace
-    /// occurrences of `typing.Self`.
-    ///
-    /// These differ for class methods: the runtime receiver is a class object, while
-    /// `typing.Self` denotes an instance of that class.
-    ///
-    /// Most callers should use [`Self::bind_method_receiver`] instead, which also specializes
-    /// type variables determined by the receiver and filters incompatible overloads.
     pub(crate) fn bind_self_with_receiver(
         &self,
         db: &'db dyn Db,
@@ -476,8 +434,6 @@ impl<'db> CallableSignature<'db> {
         }
     }
 
-    /// Binds a method receiver after specializing type variables determined by it and filtering
-    /// overloads whose explicit receiver annotations are incompatible with it.
     pub(super) fn bind_method_receiver(
         &self,
         db: &'db dyn Db,
@@ -533,8 +489,6 @@ impl<'db> CallableSignature<'db> {
             .any(|signature| !signature.parameters().as_slice().is_empty())
     }
 
-    /// Replaces `typing.Self` while supplying the runtime receiver for a previously bound
-    /// explicit receiver annotation. This does not bind a visible receiver parameter.
     pub(crate) fn apply_self_with_receiver(
         &self,
         db: &'db dyn Db,
@@ -559,9 +513,6 @@ impl<'db> CallableSignature<'db> {
         Self::signatures_is_single_paramspec(&self.overloads)
     }
 
-    /// Checks whether the given slice contains a single signature, and that signature is a
-    /// `ParamSpec` signature. If so, returns the [`BoundTypeVarInstance`] for the `ParamSpec`
-    /// along with the signature.
     fn signatures_is_single_paramspec<'a>(
         signatures: &'a [Signature<'db>],
     ) -> Option<(BoundTypeVarInstance<'db>, &'a Signature<'db>)> {
@@ -574,12 +525,6 @@ impl<'db> CallableSignature<'db> {
             .map(|bound_typevar| (bound_typevar, signature))
     }
 
-    /// A `false` result guarantees that an eager comparison of these callables would produce
-    /// an empty error context.
-    ///
-    /// The checker suppresses notes while trying individual source overloads. For a target such
-    /// as `Callable[[int | bytes], str]`, the aggregate check can still explain which member of
-    /// the overloads' combined return type is incompatible with `str`.
     pub(super) fn may_explain_relation_to(&self, target: &Self) -> bool {
         if self.overloads.len() <= 1 {
             return true;
@@ -641,53 +586,25 @@ impl<'db> VarianceInferable<'db> for &CallableSignature<'db> {
     }
 }
 
-/// The signature of one of the overloads of a callable.
 #[derive(Clone, Debug, get_size2::GetSize, PartialEq, Eq, Hash, salsa::SalsaValue)]
 pub struct Signature<'db> {
-    /// The type variables bound by this signature, if it is generic. Variables captured from an
-    /// enclosing scope are excluded.
     pub(crate) generic_context: Option<GenericContext<'db>>,
 
-    /// The original definition associated with this function, if available.
-    /// This is useful for locating and extracting docstring information for the signature.
     pub(crate) definition: Option<Definition<'db>>,
 
-    /// Information that is only present for overloads or signatures with a bound receiver.
     extras: Option<Box<SignatureExtras<'db>>>,
 
-    /// Parameters, in source order.
-    ///
-    /// The ordering of parameters in a valid signature must be: first positional-only parameters,
-    /// then positional-or-keyword, then optionally the variadic parameter, then keyword-only
-    /// parameters, and last, optionally the variadic keywords parameter. Parameters with defaults
-    /// must come after parameters without defaults.
-    ///
-    /// We may get invalid signatures, though, and need to handle them without panicking.
     parameters: Parameters<'db>,
 
-    /// Return type. If no annotation was provided, this is `Unknown`.
     pub(crate) return_ty: Type<'db>,
 }
 
-/// Signature data needed only for overload diagnostics, receiver binding, or `ParamSpec` values.
 #[derive(Clone, Debug, get_size2::GetSize, PartialEq, Eq, Hash, salsa::SalsaValue)]
 struct SignatureExtras<'db> {
-    /// Position of this overload in the original function definition.
-    ///
-    /// Filtering, receiver binding, and partial application can leave a signature at a different
-    /// position in the active overload list. Preserve its source position for call diagnostics.
     source_overload_index: Option<NonZeroU32>,
 
-    /// The constraint introduced by binding an explicitly annotated receiver, if any.
     receiver_constraints: Option<ReceiverConstraints<'db>>,
 
-    /// Whether this signature is part of the value assigned to a `ParamSpec`.
-    ///
-    /// `ParamSpecs` only match the parameter list of a callable, so the values assigned to them do
-    /// not "have" return types. We store the return type as `Unknown`, since that is usually the
-    /// correct interpretation when _forced_ to consider the non-existent return type. But many
-    /// callers should instead _ignore_ the `return_ty` field of a `paramspec_value` — for
-    /// instance, when visiting, mapping, or comparing types.
     is_paramspec_value: bool,
 }
 
@@ -708,8 +625,6 @@ impl<'db> SignatureExtras<'db> {
     }
 }
 
-/// Receiver eligibility must use the same relation as the signature comparison. Keep the
-/// original types because assignability can discard gradual evidence before subtyping sees it.
 #[derive(Clone, Debug, get_size2::GetSize, PartialEq, Eq, Hash, salsa::SalsaValue)]
 struct ReceiverConstraints<'db> {
     assignability: OwnedConstraintSet<'db>,
@@ -790,19 +705,13 @@ impl<'db> ReceiverConstraints<'db> {
     }
 }
 
-/// Whether one callable signature's parameters are compatible with another's.
 pub(crate) enum ParameterConsistency<'db> {
-    /// The parameters are compatible.
     Consistent,
-    /// The parameters are incompatible, with context explaining the incompatibility.
     Inconsistent(ErrorContextTree<'db>),
 }
 
-/// Whether one callable signature's return type is compatible with another's.
 pub(crate) enum ReturnTypeConsistency<'db> {
-    /// The return types are compatible.
     Consistent,
-    /// The return types are incompatible, with context explaining the incompatibility.
     Inconsistent(ErrorContextTree<'db>),
 }
 
@@ -851,10 +760,6 @@ pub(super) fn walk_signature<'db, V: super::visitor::TypeVisitor<'db> + ?Sized>(
     }
 }
 
-/// Describes how a `functools.partial(...)` call binds one overload's parameters.
-///
-/// `call/bind.rs` computes this from argument matching. Signature rewriting then consumes this
-/// summary to synthesize the reduced callable that a partial object exposes.
 #[derive(Clone, Debug)]
 pub(crate) struct PartialApplication<'db> {
     positionally_bound: Box<[bool]>,
@@ -863,8 +768,6 @@ pub(crate) struct PartialApplication<'db> {
 }
 
 impl<'db> PartialApplication<'db> {
-    /// Creates an empty partial-application summary for a signature with `parameter_count`
-    /// parameters.
     pub(crate) fn new(parameter_count: usize) -> Self {
         Self {
             positionally_bound: vec![false; parameter_count].into_boxed_slice(),
@@ -873,13 +776,10 @@ impl<'db> PartialApplication<'db> {
         }
     }
 
-    /// Marks the parameter at `parameter_index` as consumed by a positional binding.
     pub(crate) fn bind_positionally(&mut self, parameter_index: usize) {
         self.positionally_bound[parameter_index] = true;
     }
 
-    /// Marks the parameter at `parameter_index` as bound by keyword and records the synthesized
-    /// default type that should appear in the reduced signature, if any.
     pub(crate) fn bind_by_keyword(
         &mut self,
         parameter_index: usize,
@@ -889,8 +789,6 @@ impl<'db> PartialApplication<'db> {
         self.keyword_defaults[parameter_index] = default_ty;
     }
 
-    /// Returns `true` if the parameter at `parameter_index` is removed from the reduced signature
-    /// because it was already supplied positionally to `functools.partial(...)`.
     pub(crate) fn is_positionally_bound(&self, parameter_index: usize) -> bool {
         self.positionally_bound[parameter_index]
     }
@@ -945,8 +843,6 @@ impl<'db> Signature<'db> {
             .is_some_and(|extras| extras.is_paramspec_value)
     }
 
-    /// A dynamically callable value accepts arbitrary arguments and supplies no expected
-    /// type for their expressions.
     pub(crate) fn dynamic(return_ty: Type<'db>) -> Self {
         let parameters = Parameters::new(
             [
@@ -958,7 +854,6 @@ impl<'db> Signature<'db> {
         Self::new(parameters, return_ty)
     }
 
-    /// Return a typed signature from a function definition.
     pub(super) fn from_function(
         db: &'db dyn Db,
         pep695_generic_context: Option<GenericContext<'db>>,
@@ -1030,13 +925,6 @@ impl<'db> Signature<'db> {
         }
     }
 
-    /// Returns the binding referenced by a direct `P.args` or `P.kwargs` variadic parameter.
-    ///
-    /// Returns `None` if this signature has no `ParamSpec` component parameters, or if none of
-    /// their `ParamSpec`s has the same identity as `typevar`.
-    ///
-    /// This also exposes captured bindings that are intentionally absent from the function's own
-    /// generic context.
     pub(super) fn paramspec_component_binding(
         &self,
         db: &'db dyn Db,
@@ -1047,37 +935,26 @@ impl<'db> Signature<'db> {
             .find(|bound| bound.typevar(db).identity(db) == typevar.identity(db))
     }
 
-    /// Returns the signature which accepts any parameters and returns an `Unknown` type.
     pub(crate) fn unknown() -> Self {
         Self::new(Parameters::unknown(), Type::unknown())
     }
 
-    /// Return the "bottom" signature, subtype of all other fully-static signatures.
     pub(crate) fn bottom() -> Self {
         Self::new(Parameters::bottom(), Type::Never)
     }
 
-    /// Returns whether this is the bottom signature, which is assignable to all other signatures.
-    /// (It accepts all parameter lists, and returns `Never`.)
     fn is_bottom(&self) -> bool {
         self.return_ty.is_never()
             && self.parameters.is_bottom()
             && self.receiver_constraints().is_none()
     }
 
-    /// Returns whether this is the top signature, which is assignable from all other signatures.
-    /// (It permits no calls, and has return type `object`.)
     fn is_top(&self) -> bool {
         self.return_ty.is_object()
             && self.parameters.is_top()
             && self.receiver_constraints().is_none()
     }
 
-    /// Returns `true` if `Self` should be hidden from the generic context display.
-    ///
-    /// `Self` is hidden if it does not appear in:
-    /// 1. The return type
-    /// 2. Any explicitly annotated parameter (not inferred)
     pub(crate) fn should_hide_self_from_display(
         &self,
         db: &'db dyn Db,
@@ -1220,7 +1097,6 @@ impl<'db> Signature<'db> {
         )
     }
 
-    /// Keep incoming class arguments separate from this method's own type parameters.
     fn freshen_for_owner_specialization(
         &self,
         db: &'db dyn Db,
@@ -1295,7 +1171,6 @@ impl<'db> Signature<'db> {
             .find_legacy_typevars_impl(db, env, binding_context, typevars, visitor);
     }
 
-    /// Return the parameters in this signature.
     pub(crate) fn parameters(&self) -> &Parameters<'db> {
         &self.parameters
     }
@@ -1309,16 +1184,10 @@ impl<'db> Signature<'db> {
         }
     }
 
-    /// Aggregation compares parameter and return types. A receiver constraint imposes an
-    /// additional obligation, and a `ParamSpec` value has no meaningful return type.
     fn supports_overload_aggregation(&self) -> bool {
         self.receiver_constraints().is_none() && !self.is_paramspec_value()
     }
 
-    /// Restrict the base signature to positional calls for parameters whose keyword name
-    /// is lost in every overriding overload. This comparison-only signature may contain
-    /// a positional-only parameter after a positional-or-keyword parameter so that we
-    /// can still check keyword calls for the names that the override retains.
     pub(super) fn with_relaxed_override_keywords(
         &self,
         overriding: &CallableSignature<'db>,
@@ -1393,11 +1262,6 @@ impl<'db> Signature<'db> {
         )
     }
 
-    /// Adds an implicit annotation to the first parameter of this signature, if that parameter is
-    /// positional and does not already have an annotation. We do not check whether that's the
-    /// right thing to do! The caller must determine whether the first parameter is actually a
-    /// `self` or `cls` parameter, and must determine the correct type to use as the implicit
-    /// annotation.
     pub(crate) fn add_implicit_self_annotation(
         &mut self,
         db: &'db dyn Db,
@@ -1445,7 +1309,6 @@ impl<'db> Signature<'db> {
         }
     }
 
-    /// Return the definition associated with this signature, if any.
     pub(crate) fn definition(&self) -> Option<Definition<'db>> {
         self.definition
     }
@@ -1459,10 +1322,6 @@ impl<'db> Signature<'db> {
         self.bind_self_with_receiver(db, env, self_type, self_type)
     }
 
-    /// Binds the receiver while preserving the relation between its runtime type and annotation.
-    ///
-    /// `typing_self_type` is used separately to replace `typing.Self`; it differs from
-    /// `receiver_type` for class methods.
     pub(crate) fn bind_self_with_receiver(
         &self,
         db: &'db dyn Db,
@@ -1592,16 +1451,16 @@ impl<'db> Signature<'db> {
         }
     }
 
-    /// Returns whether a concrete receiver violates a direct receiver type variable's domain.
-    ///
-    /// Unbounded or non-concrete receivers do not provably violate the domain and return `false`,
-    /// leaving the original receiver relation available to normal inference. Transparent PEP 695
-    /// receiver aliases are resolved by the caller before this check.
-    ///
-    /// ```python
-    /// class C:
-    ///     def method[T: int](self: T) -> None: ...
-    /// ```
+    #[doc = " Returns whether a concrete receiver violates a direct receiver type variable's domain."]
+    #[doc = ""]
+    #[doc = " Unbounded or non-concrete receivers do not provably violate the domain and return `false`,"]
+    #[doc = " leaving the original receiver relation available to normal inference. Transparent PEP 695"]
+    #[doc = " receiver aliases are resolved by the caller before this check."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " class C:"]
+    #[doc = "     def method[T: int](self: T) -> None: ..."]
+    #[doc = " ```"]
     fn receiver_violates_typevar_domain(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -1627,13 +1486,6 @@ impl<'db> Signature<'db> {
         }
     }
 
-    /// Specializes this signature using the type variables determined by its bound receiver.
-    ///
-    /// Matching the receiver can constrain type variables that occur elsewhere in the signature.
-    /// Exact bounds determine an unambiguous specialization; one-sided constraints remain
-    /// available to normal call inference. A `ParamSpec` can capture multiple overloads, so one
-    /// signature can expand into several. The receiver remains in each returned signature so
-    /// bound-method calls can still check it and report receiver-related diagnostics.
     pub(crate) fn specialize_for_bound_receiver(
         &self,
         db: &'db dyn Db,
@@ -1718,10 +1570,6 @@ impl<'db> Signature<'db> {
         Some(specialized)
     }
 
-    /// Returns `true` if this signature's first parameter can accept the bound `self` type.
-    ///
-    /// This is used to prune impossible overloads when a method is bound to a concrete receiver.
-    /// If a signature has no positional first parameter, we conservatively keep it.
     fn can_bind_self_to(
         &self,
         db: &'db dyn Db,
@@ -1780,10 +1628,6 @@ impl<'db> Signature<'db> {
             .is_some_and(|parameter| parameter.is_positional() && !parameter.inferred_annotation)
     }
 
-    /// Returns whether the receiver can determine a method type variable used elsewhere.
-    ///
-    /// Receiver-only variables cannot affect the rest of the signature, class type variables are
-    /// handled by class or constructor inference, and `typing.Self` is handled by receiver binding.
     pub(crate) fn has_receiver_determined_method_typevar(
         &self,
         db: &'db dyn Db,
@@ -1836,7 +1680,6 @@ impl<'db> Signature<'db> {
             .is_some_and(|parameter| parameter.is_positional() && parameter.inferred_annotation)
     }
 
-    /// Returns the receiver's `Self` type variable if it is unused in the rest of the signature.
     fn unused_self_typevar(
         &self,
         db: &'db dyn Db,
@@ -1854,7 +1697,6 @@ impl<'db> Signature<'db> {
         .then_some(typevar)
     }
 
-    /// Replaces an unused implicit `Self` receiver with its upper bound.
     pub(super) fn with_unused_self_upper_bound(
         &self,
         db: &'db dyn Db,
@@ -1882,10 +1724,6 @@ impl<'db> Signature<'db> {
         Some(signature)
     }
 
-    /// Binds the `Self` receiver if it is unused in the rest of the signature.
-    ///
-    /// This is purely a performance optimization. Eagerly binding the type of `Self` prevents
-    /// unnecessary work from being performed by the constraint solver.
     pub(super) fn bind_unused_self(
         &self,
         db: &'db dyn Db,
@@ -2077,7 +1915,6 @@ impl<'db> Signature<'db> {
             .flat_map(ReceiverConstraints::types)
     }
 
-    /// Returns this signature with the given specialization applied to parameters and return type.
     fn apply_specialization(&self, db: &'db dyn Db, specialization: Specialization<'db>) -> Self {
         let env = &ProgramEnvironment::from_program(specialization.generic_context(db).program(db));
         let type_mapping =
@@ -2090,7 +1927,6 @@ impl<'db> Signature<'db> {
         )
     }
 
-    /// Specializes a partial's full signature before matching its bound arguments again.
     pub(crate) fn specialize_for_partial_application(
         &self,
         db: &'db dyn Db,
@@ -2114,7 +1950,6 @@ impl<'db> Signature<'db> {
         signature.with_return_type(return_ty)
     }
 
-    /// Reduces a specialized signature using bindings matched against that same signature.
     pub(crate) fn partially_apply(
         &self,
         db: &'db dyn Db,
@@ -2178,7 +2013,6 @@ impl<'db> Signature<'db> {
         self.clone().with_parameters(reordered)
     }
 
-    /// Requires the caller to supply an override for a keyword bound by a partial.
     pub(super) fn requiring_keyword(self, name: &str, expected: Type<'db>) -> Option<Self> {
         let mut parameters = self.parameters.as_slice().to_vec();
         let default = parameters
@@ -2209,10 +2043,6 @@ impl<'db> Signature<'db> {
         Some(self.with_parameters(parameters))
     }
 
-    /// Returns the specialization used for the callable signature exposed by a partial object.
-    ///
-    /// Surviving type variables that still appear in the reduced parameter list may need a more
-    /// specific specialization than the plain return-type view.
     fn partial_application_specialization(
         &self,
         db: &'db dyn Db,
@@ -2279,12 +2109,6 @@ impl<'db> Signature<'db> {
         self.generic_context.is_none()
     }
 
-    /// Return whether this non-generic implementation accepts the arguments of a non-generic
-    /// overload, and the relation error context if it does not.
-    ///
-    /// This is a deliberately narrow first pass for overload implementation consistency. Generic
-    /// signatures need additional type-variable-domain handling and should be left to the full
-    /// implementation.
     pub(crate) fn non_generic_implementation_parameters_consistency_with(
         &self,
         db: &'db dyn Db,
@@ -2321,8 +2145,6 @@ impl<'db> Signature<'db> {
         }
     }
 
-    /// Return whether a non-generic overload return type is assignable to a non-generic
-    /// implementation return type, and the relation error context if it is not.
     pub(crate) fn non_generic_implementation_return_type_consistency_with(
         &self,
         db: &'db dyn Db,
@@ -2434,12 +2256,10 @@ impl<'db> Signature<'db> {
         checker.check_signature_pair(db, self, other)
     }
 
-    /// Create a new signature with the given definition.
     pub(crate) fn with_definition(self, definition: Option<Definition<'db>>) -> Self {
         Self { definition, ..self }
     }
 
-    /// Records this signature's position in its defining function's overload list.
     pub(crate) fn with_source_overload_index(mut self, index: Option<usize>) -> Self {
         let index = index
             .and_then(|index| u32::try_from(index).ok())
@@ -2475,18 +2295,15 @@ impl<'db> Signature<'db> {
             .and_then(|extras| extras.receiver_constraints.as_ref())
     }
 
-    /// Returns this signature's position in its defining function's overload list.
     pub(crate) fn source_overload_index(&self) -> Option<usize> {
         self.source_overload_index_raw()
             .map(|index| index.get() as usize - 1)
     }
 
-    /// Create a new signature with the given parameters.
     fn with_parameters(self, parameters: Parameters<'db>) -> Self {
         Self { parameters, ..self }
     }
 
-    /// Create a new signature with the given return type.
     pub(crate) fn with_return_type(self, return_ty: Type<'db>) -> Self {
         Self { return_ty, ..self }
     }
@@ -2539,11 +2356,6 @@ impl<'db> VarianceInferable<'db> for &Signature<'db> {
 }
 
 impl<'c, 'db> TypeRelationChecker<'_, 'c, 'db> {
-    /// Fast path for unary callable assignability: compare overload sets by aggregating
-    /// overlapping parameter domains and return types.
-    ///
-    /// This is intentionally accept-only. If the probe does not definitely succeed, it returns
-    /// `None` and callers should fall back to legacy per-overload relation checks.
     fn try_unary_overload_aggregate_relation(
         &self,
         db: &'db dyn Db,
@@ -2623,8 +2435,6 @@ impl<'c, 'db> TypeRelationChecker<'_, 'c, 'db> {
         self.check_callable_signature_pair_inner(db, &source.overloads, &target.overloads)
     }
 
-    /// Implementation of subtyping and assignability between two, possible overloaded, callable
-    /// types.
     fn check_callable_signature_pair_inner(
         &self,
         db: &'db dyn Db,
@@ -2802,7 +2612,6 @@ impl<'c, 'db> TypeRelationChecker<'_, 'c, 'db> {
         }
     }
 
-    /// Implementation of subtyping and assignability for signature.
     fn check_signature_pair(
         &self,
         db: &'db dyn Db,
@@ -2991,9 +2800,6 @@ impl<'c, 'db> TypeRelationChecker<'_, 'c, 'db> {
         source: &Signature<'db>,
         target: &Signature<'db>,
     ) -> ConstraintSet<'db, 'c> {
-        /// A helper struct to zip two slices of parameters together that provides control over the
-        /// two iterators individually. It also keeps track of the current parameter in each
-        /// iterator.
         struct ParametersZip<'a, 'db> {
             current_source: Option<&'a Parameter<'db>>,
             current_target: Option<&'a Parameter<'db>>,
@@ -3002,8 +2808,6 @@ impl<'c, 'db> TypeRelationChecker<'_, 'c, 'db> {
         }
 
         impl<'a, 'db> ParametersZip<'a, 'db> {
-            /// Move to the next parameter in both the `source` and `target` parameter iterators,
-            /// [`None`] if both iterators are exhausted.
             fn next(&mut self) -> Option<EitherOrBoth<&'a Parameter<'db>, &'a Parameter<'db>>> {
                 match (self.next_source(), self.next_target()) {
                     (Some(source_param), Some(target_param)) => {
@@ -3015,7 +2819,6 @@ impl<'c, 'db> TypeRelationChecker<'_, 'c, 'db> {
                 }
             }
 
-            /// Move to the next target parameter while reusing the current source parameter.
             fn next_reusing_source(
                 &mut self,
             ) -> Option<EitherOrBoth<&'a Parameter<'db>, &'a Parameter<'db>>> {
@@ -3029,30 +2832,20 @@ impl<'c, 'db> TypeRelationChecker<'_, 'c, 'db> {
                 }
             }
 
-            /// Move to the next parameter in the `source` parameter iterator, [`None`] if the
-            /// iterator is exhausted.
             fn next_source(&mut self) -> Option<&'a Parameter<'db>> {
                 self.current_source = self.source_iter.next();
                 self.current_source
             }
 
-            /// Move to the next parameter in the `target` parameter iterator, [`None`] if the
-            /// iterator is exhausted.
             fn next_target(&mut self) -> Option<&'a Parameter<'db>> {
                 self.current_target = self.target_iter.next();
                 self.current_target
             }
 
-            /// Peek at the next parameter in the `target` parameter iterator without consuming it.
             fn peek_target(&mut self) -> Option<&'a Parameter<'db>> {
                 self.target_iter.clone().next()
             }
 
-            /// Consumes the `ParametersZip` and returns a two-element tuple containing the
-            /// remaining parameters in the `source` and `target` iterators respectively.
-            ///
-            /// The returned iterators starts with the current parameter, if any, followed by the
-            /// remaining parameters in the respective iterators.
             fn into_remaining(
                 self,
             ) -> (
@@ -4544,75 +4337,29 @@ impl<'c, 'db> TypeRelationChecker<'_, 'c, 'db> {
     }
 }
 
-/// The tail of a `Concatenate[T1, T2, Tn, tail]` form.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) enum ConcatenateTail<'db> {
-    /// Represents the `Concatenate[T1, T2, Tn, ...]` form where the prefix parameters are followed
-    /// by a gradual `*args: Any, **kwargs: Any`.
     Gradual,
 
-    /// Represents the `Concatenate[T1, T2, Tn, P]` form where the prefix parameters are followed by
-    /// a `ParamSpec` type variable.
     ParamSpec(BoundTypeVarInstance<'db>),
 }
 
-/// The kind of parameter list represented.
-///
-/// For annotation-derived parameter lists, the kind records the form of the original annotation
-/// and must be preserved when its parameter types are transformed. In particular, specializing a
-/// standard `(*args: T, **kwargs: T)` parameter list with `T = Any` does not make it gradual.
 #[derive(
     Copy, Clone, Debug, Default, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue,
 )]
 pub(crate) enum ParametersKind<'db> {
-    /// A standard parameter list.
     #[default]
     Standard,
 
-    /// A parameter list with a gradual variadic pair, optionally alongside fixed parameters.
-    ///
-    /// Per [the typing specification], the pair `*args: Any, **kwargs: Any` is equivalent to
-    /// `...`. Other parameters retain their names, kinds, types, and defaults. A positional-only
-    /// prefix followed by the pair is represented by `Concatenate(ConcatenateTail::Gradual)`.
-    ///
-    /// Note: This flag can also result from invalid forms of `Callable` annotations.
-    ///
-    /// [the typing specification]: https://typing.python.org/en/latest/spec/callables.html#meaning-of-in-callable
     Gradual,
 
-    /// Represents the "top" parameters: top materialization of Gradual parameters, or infinite
-    /// union of all possible parameter signatures.
     Top,
 
-    /// Represents a parameter list containing a `ParamSpec` as the _only_ parameter.
-    ///
-    /// Note that this is distinct from a parameter list _containing_ a `ParamSpec` which is
-    /// represented using the `Concatenate` variant.
     ParamSpec(BoundTypeVarInstance<'db>),
 
-    /// Represents a parameter list containing positional-only parameters followed by either a
-    /// gradual form (`...`) or a `ParamSpec`.
-    ///
-    /// This is used to represent the parameter list of a `Concatenate[T1, T2, Tn, ...]` and
-    /// `Concatenate[T1, T2, Tn, P]` form.
     Concatenate(ConcatenateTail<'db>),
 }
 
-/// Represents a list of parameters in a function signature.
-///
-/// ## Representation
-///
-/// The way this is represented internally is a bit subtle given that both `value` and `kind` fields
-/// need to follow certain invariants to correctly represent the different forms of parameter lists.
-///
-/// The `value` field should contain the parameters that participate in the callable signature
-/// proper. For example, even if this represents a `Gradual` form, the `value` field should still
-/// contain the `*args: Any` and `**kwargs: Any` parameter. A `**kwargs: Unpack[TypedDict]`
-/// parameter is normalized to the keyword-only parameters exposed to callers plus a possible
-/// trailing `**kwargs` parameter for explicit extra items or an open `TypedDict`.
-///
-/// The `kind` field is used to indicate the specific form of the parameter list which can,
-/// optionally, include additional information such as the bound `ParamSpec` type variable.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 struct ParametersData<'db> {
     value: Box<[Parameter<'db>]>,
@@ -4625,12 +4372,6 @@ pub(crate) struct Parameters<'db> {
 }
 
 impl<'db> Parameters<'db> {
-    /// Create a parameter list with an explicit kind.
-    ///
-    /// This constructor does not infer the kind from the parameter types or normalize an unpacked
-    /// `TypedDict`. Use [`Self::standard`] for a known standard parameter list and
-    /// [`Self::from_annotation`] when the kind should be inferred from annotations; preserve the
-    /// existing kind when transforming a parameter list.
     fn new(value: impl Into<Box<[Parameter<'db>]>>, kind: ParametersKind<'db>) -> Self {
         let value = value.into();
         if value.is_empty() && kind == ParametersKind::Standard {
@@ -4641,14 +4382,6 @@ impl<'db> Parameters<'db> {
         }
     }
 
-    /// Create a parameter list, normalizing it and inferring its kind from annotations.
-    ///
-    /// The kind of the parameter list is determined based on the provided parameters. Specifically,
-    /// if the parameter list contains `*args` and `**kwargs`, then it checks their annotated types
-    /// and the presence of other parameter kinds to determine if they represent a gradual form, a
-    /// `ParamSpec`, or a `Concatenate` form. `**kwargs: Unpack[TypedDict]` is normalized here by
-    /// synthesizing keyword-only parameters for the unpacked keys and a possible trailing
-    /// `**kwargs` parameter for explicit extra items or an open `TypedDict`.
     pub(crate) fn from_annotation(
         db: &'db dyn Db,
         parameters: impl IntoIterator<Item = Parameter<'db>>,
@@ -4767,7 +4500,6 @@ impl<'db> Parameters<'db> {
         Self::new(value, kind)
     }
 
-    /// Create an empty parameter list.
     pub(crate) fn empty() -> Self {
         thread_local! {
             static EMPTY: Parameters<'static> = Parameters {
@@ -4780,7 +4512,6 @@ impl<'db> Parameters<'db> {
         EMPTY.with(Clone::clone)
     }
 
-    /// Create a standard parameter list without inferring its kind or normalizing annotations.
     pub(crate) fn standard(parameters: impl IntoIterator<Item = Parameter<'db>>) -> Self {
         Self::new(
             parameters.into_iter().collect::<Box<[_]>>(),
@@ -4796,7 +4527,6 @@ impl<'db> Parameters<'db> {
         self.data.kind
     }
 
-    /// Return a copy of this parameter list with the given prefix parameters.
     fn with_prefix(&self, prefix_parameters: impl IntoIterator<Item = Parameter<'db>>) -> Self {
         let mut prefix_parameters = prefix_parameters.into_iter().collect::<Vec<_>>();
         if prefix_parameters.is_empty() || self.is_top() {
@@ -4828,11 +4558,6 @@ impl<'db> Parameters<'db> {
         Self::new(prefix_parameters, kind)
     }
 
-    /// Rebuild this parameter list after transforming its existing parameters.
-    ///
-    /// Unlike [`Self::from_annotation`], this preserves the provenance of the original parameter
-    /// list instead of inferring a new kind from the transformed annotation types. Structural
-    /// kinds are normalized when a transformation removes or rearranges their tail parameters.
     fn with_transformed_parameters(
         &self,
         parameters: impl IntoIterator<Item = Parameter<'db>>,
@@ -4897,15 +4622,10 @@ impl<'db> Parameters<'db> {
         Self::new(parameters, kind)
     }
 
-    /// Return a copy of this parameter list without its first parameter.
-    ///
-    /// Removing the only prefix parameter from a `Concatenate` form leaves the tail as a plain
-    /// gradual or `ParamSpec` parameter list.
     fn without_first(&self) -> Self {
         self.with_transformed_parameters(self.iter().skip(1).cloned())
     }
 
-    /// Returns whether the parameter list contains a gradual variadic pair.
     pub(crate) fn is_gradual(&self) -> bool {
         matches!(
             self.data.kind,
@@ -4913,7 +4633,6 @@ impl<'db> Parameters<'db> {
         )
     }
 
-    /// Returns whether the entire parameter list is gradual, with no fixed parameters.
     fn is_fully_gradual(&self) -> bool {
         self.kind() == ParametersKind::Gradual && self.len() == 2
     }
@@ -4950,8 +4669,6 @@ impl<'db> Parameters<'db> {
         matches!(self.data.kind, ParametersKind::Top)
     }
 
-    /// Returns whether this is the bottom parameter list, `(*args: object, **kwargs: object)`,
-    /// which accepts every call.
     pub(crate) fn is_bottom(&self) -> bool {
         self.is_standard()
             && matches!(
@@ -4964,17 +4681,10 @@ impl<'db> Parameters<'db> {
             )
     }
 
-    /// Returns `true` if the parameters are a standard parameter list (not gradual, top,
-    /// `ParamSpec`, or `Concatenate`).
     pub(crate) fn is_standard(&self) -> bool {
         matches!(self.data.kind, ParametersKind::Standard)
     }
 
-    /// Returns the bound `ParamSpec` type variable if the parameter list is exactly `P`.
-    ///
-    /// For either `P` or `Concatenate[<prefix-params>, P]`, use [`as_paramspec_with_prefix`].
-    ///
-    /// [`as_paramspec_with_prefix`]: Self::as_paramspec_with_prefix
     pub(crate) fn as_paramspec(&self) -> Option<BoundTypeVarInstance<'db>> {
         match self.data.kind {
             ParametersKind::ParamSpec(bound_typevar) => Some(bound_typevar),
@@ -4982,12 +4692,6 @@ impl<'db> Parameters<'db> {
         }
     }
 
-    /// Returns the prefix parameters and bound `ParamSpec` if this parameter list is either `P` or
-    /// `Concatenate[<prefix-params>, P]`.
-    ///
-    /// For the narrower bare-`P` case, use [`as_paramspec`].
-    ///
-    /// [`as_paramspec`]: Self::as_paramspec
     pub(crate) fn as_paramspec_with_prefix<'a>(
         &'a self,
     ) -> Option<(&'a [Parameter<'db>], BoundTypeVarInstance<'db>)> {
@@ -5001,7 +4705,6 @@ impl<'db> Parameters<'db> {
         }
     }
 
-    /// Return todo parameters: (*args: Todo, **kwargs: Todo)
     pub(crate) fn todo() -> Self {
         Self::new(
             [
@@ -5014,11 +4717,6 @@ impl<'db> Parameters<'db> {
         )
     }
 
-    /// Return parameters that represents a gradual form using `...` as the only parameter.
-    ///
-    /// Internally, this is represented as `(*Any, **Any)` that accepts parameters of type [`Any`].
-    ///
-    /// [`Any`]: DynamicType::Any
     pub(crate) fn gradual_form() -> Self {
         Self::new(
             [
@@ -5045,12 +4743,6 @@ impl<'db> Parameters<'db> {
         )
     }
 
-    /// Create a parameter list representing a `Concatenate` form with the given prefix parameters
-    /// and the tail (either gradual or a `ParamSpec`).
-    ///
-    /// Internally, this is represented as either:
-    /// - `(<prefix_params>, /, *args: Any, **kwargs: Any)` for the gradual form, or
-    /// - `(<prefix_params>, /, *args: P.args, **kwargs: P.kwargs)` for the `ParamSpec` form.
     pub(crate) fn concatenate(
         db: &'db dyn Db,
         mut prefix_params: Vec<Parameter<'db>>,
@@ -5071,12 +4763,6 @@ impl<'db> Parameters<'db> {
         Self::new(prefix_params, ParametersKind::Concatenate(concatenate_tail))
     }
 
-    /// Return parameters that represents an unknown list of parameters.
-    ///
-    /// Internally, this is represented as `(*Unknown, **Unknown)` that accepts parameters of type
-    /// [`Unknown`].
-    ///
-    /// [`Unknown`]: crate::types::DynamicType::Unknown
     pub(crate) fn unknown() -> Self {
         Self::new(
             [
@@ -5089,8 +4775,6 @@ impl<'db> Parameters<'db> {
         )
     }
 
-    /// Return parameters that represents `(*args: object, **kwargs: object)`, the bottom signature
-    /// (accepts any call, so subtype of all other signatures.)
     pub(crate) fn bottom() -> Self {
         Self::new(
             [
@@ -5102,11 +4786,6 @@ impl<'db> Parameters<'db> {
         )
     }
 
-    /// Return the "top" parameters (infinite union of all possible parameters), which cannot
-    /// accept any call, since there is no possible call that satisfies all possible parameter
-    /// signatures. This is not `(*Never, **Never)`, which is equivalent to no parameters at all
-    /// and still accepts the empty call `()`; it has to be represented instead as a special
-    /// `ParametersKind`.
     pub(crate) fn top() -> Self {
         Self::new(
             [
@@ -5297,9 +4976,6 @@ impl<'db> Parameters<'db> {
         self.data.value.iter()
     }
 
-    /// Iterates over the `ParamSpec` bindings referenced by direct variadic component annotations.
-    ///
-    /// The returned bindings represent `P` itself, with the `args` or `kwargs` component removed.
     fn paramspec_component_bindings(
         &self,
         db: &'db dyn Db,
@@ -5316,29 +4992,19 @@ impl<'db> Parameters<'db> {
             })
     }
 
-    /// Iterate initial positional parameters, not including variadic parameter, if any.
-    ///
-    /// For a valid signature, this will be all positional parameters. In an invalid signature,
-    /// there could be non-initial positional parameters; effectively, we just won't consider those
-    /// to be positional, which is fine.
     pub(crate) fn positional(&self) -> impl Iterator<Item = &Parameter<'db>> {
         self.iter().take_while(|param| param.is_positional())
     }
 
-    /// Return parameter at given index, or `None` if index is out-of-range.
     pub(crate) fn get(&self, index: usize) -> Option<&Parameter<'db>> {
         self.data.value.get(index)
     }
 
-    /// Return positional parameter at given index, or `None` if `index` is out of range.
-    ///
-    /// Does not return variadic parameter.
     pub(crate) fn get_positional(&self, index: usize) -> Option<&Parameter<'db>> {
         self.get(index)
             .and_then(|parameter| parameter.is_positional().then_some(parameter))
     }
 
-    /// Return a positional-only parameter (with index) with the given name.
     pub(crate) fn positional_only_by_name(&self, name: &str) -> Option<(usize, &Parameter<'db>)> {
         self.iter().enumerate().find(|(_, parameter)| {
             parameter.is_positional_only()
@@ -5349,33 +5015,24 @@ impl<'db> Parameters<'db> {
         })
     }
 
-    /// Return the variadic parameter (`*args`), if any, and its index, or `None`.
     pub(crate) fn variadic(&self) -> Option<(usize, &Parameter<'db>)> {
         self.iter()
             .enumerate()
             .find(|(_, parameter)| parameter.is_variadic())
     }
 
-    /// Return parameter (with index) for given name, or `None` if no such parameter.
-    ///
-    /// Does not return keywords (`**kwargs`) parameter.
-    ///
-    /// In an invalid signature, there could be multiple parameters with the same name; we will
-    /// just return the first that matches.
     pub(crate) fn keyword_by_name(&self, name: &str) -> Option<(usize, &Parameter<'db>)> {
         self.iter()
             .enumerate()
             .find(|(_, parameter)| parameter.callable_by_name(name))
     }
 
-    /// Return the keywords parameter (`**kwargs`), if any, and its index, or `None`.
     pub(crate) fn keyword_variadic(&self) -> Option<(usize, &Parameter<'db>)> {
         self.iter()
             .enumerate()
             .rfind(|(_, parameter)| parameter.is_keyword_variadic())
     }
 
-    /// Moves required suffix elements that match a homogeneous variadic into its prefix.
     fn with_homogeneous_variadic_suffix_in_prefix(self, db: &'db dyn Db) -> Self {
         let Some((variadic_index, variadic)) = self.variadic() else {
             return self;
@@ -5404,20 +5061,6 @@ impl<'db> Parameters<'db> {
         self.with_transformed_parameters(parameters)
     }
 
-    /// Expands an unpacked `*args` annotation into its logical callable parameters.
-    ///
-    /// Preserve the original `*args` definition and source position on every expanded parameter
-    /// so diagnostics can identify its declaration after specialization or overload filtering.
-    ///
-    /// TODO: This also expands unsolved packs, producing positional suffixes that call binding
-    /// does not support. Type mappings should preserve starred annotations and leave expansion
-    /// to consumers that support the expanded representation, such as signature comparison.
-    ///
-    /// ```python
-    /// from typing import Unpack
-    ///
-    /// def callback(*args: Unpack[tuple[int, str]]) -> None: ...
-    /// ```
     fn expand_starred_variadic_annotations(&self, db: &'db dyn Db) -> Self {
         if !self
             .data
@@ -5483,7 +5126,6 @@ impl<'db> Parameters<'db> {
         }
     }
 
-    /// Expands adjacent `P.args`/`P.kwargs` placeholders into their mapped parameters.
     fn expand_paramspec_variadics(&self, db: &'db dyn Db) -> Self {
         let mut variadic_index = None;
         let mut paramspec_callable = None;
@@ -5601,30 +5243,14 @@ impl ParameterNamePrefix {
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) struct Parameter<'db> {
-    /// Annotated type of the parameter. If no annotation was provided, this is `Unknown`.
     annotated_type: Type<'db>,
 
-    /// The source definition represented by this parameter, if any.
-    ///
-    /// For source-backed signatures, this is the definition of the parameter itself. For
-    /// synthesized signatures, this can point to the field or declaration that the synthesized
-    /// parameter represents, such as a dataclass field or `TypedDict` item. IDE features use this to
-    /// navigate from keyword arguments back to the declaration that defines the accepted keyword.
     definition: Option<Definition<'db>>,
 
-    /// Does the type of this parameter come from an explicit annotation, or was it inferred from
-    /// the context, like `Unknown` for any normal un-annotated parameter, `Self` for the `self`
-    /// parameter of instance method, or `type[Self]` for `cls` parameter of classmethods.
     pub(crate) inferred_annotation: bool,
 
-    /// Syntax-level annotation kind for cases where the annotation has special parameter semantics.
     annotation_kind: ParameterAnnotationKind,
 
-    /// Position of the source parameter that owns this logical parameter.
-    ///
-    /// Expanded tuple and `TypedDict` parameters retain the position of their original `*args` or
-    /// `**kwargs` declaration. Store positions one-based so `None` does not increase the size of
-    /// this struct.
     source_parameter_index: Option<NonZeroU32>,
 
     kind: ParameterKind<'db>,
@@ -5634,16 +5260,8 @@ pub(crate) struct Parameter<'db> {
 enum ParameterAnnotationKind {
     Normal,
 
-    /// Variadic parameters can have starred annotations, e.g.
-    /// - `*args: *Ts`
-    /// - `*args: *tuple[int, ...]`
-    /// - `*args: *tuple[int, *tuple[str, ...], bytes]`
-    ///
-    /// The `*` prior to the type gives the annotation a different meaning,
-    /// so this must be propagated upwards.
     Starred,
 
-    /// The parameter was declared as `**kwargs: Unpack[TypedDict]`.
     UnpackedTypedDictKwargs,
 }
 
@@ -5712,15 +5330,12 @@ impl<'db> Parameter<'db> {
         }
     }
 
-    /// Set the annotated type for this parameter. This also marks the annotation as explicit
-    /// (not inferred), so it will be displayed.
     pub(crate) fn with_annotated_type(mut self, annotated_type: Type<'db>) -> Self {
         self.annotated_type = annotated_type;
         self.inferred_annotation = false;
         self
     }
 
-    /// Set the inferred type without displaying it as an explicit annotation.
     pub(super) fn with_inferred_type(mut self, inferred_type: Type<'db>) -> Self {
         self.annotated_type = inferred_type;
         self.inferred_annotation = true;
@@ -5754,16 +5369,11 @@ impl<'db> Parameter<'db> {
         }
     }
 
-    /// Set the source definition represented by this parameter.
     pub(crate) fn with_definition(mut self, definition: Option<Definition<'db>>) -> Self {
         self.definition = definition;
         self
     }
 
-    /// Records the source position without replacing a synthesized parameter's IDE definition.
-    ///
-    /// A `TypedDict` field can then keep its declaration for navigation while diagnostics refer
-    /// to the enclosing `**kwargs` parameter.
     fn with_source_parameter_index(mut self, index: Option<usize>) -> Self {
         self.source_parameter_index = index
             .and_then(|index| u32::try_from(index).ok())
@@ -5772,7 +5382,6 @@ impl<'db> Parameter<'db> {
         self
     }
 
-    /// Returns the original source parameter's position before variadic expansion.
     pub(crate) fn source_parameter_index(&self) -> Option<usize> {
         self.source_parameter_index
             .map(|index| index.get() as usize - 1)
@@ -5915,28 +5524,22 @@ impl<'db> Parameter<'db> {
         }
     }
 
-    /// Returns `true` if this is a keyword-only parameter.
     pub(crate) fn is_keyword_only(&self) -> bool {
         matches!(self.kind, ParameterKind::KeywordOnly { .. })
     }
 
-    /// Returns `true` if this is a positional-only parameter.
     pub(crate) fn is_positional_only(&self) -> bool {
         matches!(self.kind, ParameterKind::PositionalOnly { .. })
     }
 
-    /// Returns `true` if this is a variadic parameter.
     pub(crate) fn is_variadic(&self) -> bool {
         matches!(self.kind, ParameterKind::Variadic { .. })
     }
 
-    /// Returns `true` if this is a keyword-variadic parameter.
     pub(crate) fn is_keyword_variadic(&self) -> bool {
         matches!(self.kind, ParameterKind::KeywordVariadic { .. })
     }
 
-    /// Returns `true` if this is either a positional-only or standard (positional or keyword)
-    /// parameter.
     pub(crate) fn is_positional(&self) -> bool {
         matches!(
             self.kind,
@@ -5944,7 +5547,6 @@ impl<'db> Parameter<'db> {
         )
     }
 
-    /// Returns the name of this parameter if it is a keyword-only or standard parameter.
     pub(crate) fn keyword_name(&self) -> Option<&Name> {
         match &self.kind {
             ParameterKind::PositionalOrKeyword { name, .. }
@@ -5975,7 +5577,6 @@ impl<'db> Parameter<'db> {
         .flatten()
     }
 
-    /// Annotated type of the parameter. If no annotation was provided, this is `Unknown`.
     pub(crate) fn annotated_type(&self) -> Type<'db> {
         self.annotated_type
     }
@@ -5988,29 +5589,22 @@ impl<'db> Parameter<'db> {
         Some(self.annotated_type)
     }
 
-    /// Returns the source definition represented by this parameter, if any.
     pub(crate) fn definition(&self) -> Option<Definition<'db>> {
         self.definition
     }
 
-    /// Return `true` if this parameter has an unpacked variadic annotation,
-    /// e.g. `*args: *Ts`, `*args: Unpack[Ts]`, or
-    /// `*args: *tuple[int, *tuple[str, ...], bytes]`.
     pub(crate) fn has_starred_annotation(&self) -> bool {
         matches!(self.annotation_kind, ParameterAnnotationKind::Starred)
     }
 
-    /// Kind of the parameter.
     pub(crate) fn kind(&self) -> &ParameterKind<'db> {
         &self.kind
     }
 
-    /// Whether or not the type of this parameter should be displayed.
     pub(crate) fn should_annotation_be_displayed(&self) -> bool {
         !self.inferred_annotation
     }
 
-    /// Name of the parameter (if it has one).
     pub(crate) fn name(&self) -> Option<&ast::name::Name> {
         match &self.kind {
             ParameterKind::PositionalOnly { name, .. } => name.as_ref(),
@@ -6021,7 +5615,6 @@ impl<'db> Parameter<'db> {
         }
     }
 
-    /// Display name of the parameter, if it has one.
     pub(crate) fn display_name(&self) -> Option<ParameterDisplayName<&Name>> {
         let prefix = match self.kind {
             ParameterKind::Variadic { .. } => ParameterNamePrefix::Variadic,
@@ -6032,7 +5625,6 @@ impl<'db> Parameter<'db> {
             .map(|name| ParameterDisplayName { name, prefix })
     }
 
-    /// Returns whether this parameter has a default without inferring its type.
     pub(crate) fn has_default(&self) -> bool {
         self.default().is_some()
     }
@@ -6046,20 +5638,14 @@ impl<'db> Parameter<'db> {
         }
     }
 
-    /// Infer the default-value type only when its value is needed, such as for display or a
-    /// dataclass field specifier. Callable compatibility only needs [`Self::has_default`].
     pub(crate) fn default_type(&self, db: &'db dyn Db) -> Option<Type<'db>> {
         self.default().map(|default| default.ty(db))
     }
 
-    /// Returns a default type stored directly in the signature, without running inference.
-    /// Deferred source defaults return `None`, even if their type is already cached. Use
-    /// [`Self::default_type`] when the actual default type is needed.
     pub(crate) fn eager_default_type(&self) -> Option<Type<'db>> {
         self.default().and_then(ParameterDefault::eager_type)
     }
 
-    /// Rewrites a positional-or-keyword parameter as keyword-only while preserving its metadata.
     fn positional_or_keyword_to_keyword_only(&self) -> Self {
         let mut result = self.clone();
         if let ParameterKind::PositionalOrKeyword { name, default_type } = &self.kind {
@@ -6072,15 +5658,9 @@ impl<'db> Parameter<'db> {
     }
 }
 
-/// A parameter default whose presence is known without evaluating its type.
-///
-/// Defaults on function definitions retain the parameter's stable definition identity. Synthesized
-/// signatures, including partially applied callables, can instead supply an already inferred type.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 pub enum ParameterDefault<'db> {
-    /// An already inferred default.
     Inferred(Type<'db>),
-    /// A source parameter whose default is inferred on demand.
     Deferred(Definition<'db>),
 }
 
@@ -6137,39 +5717,26 @@ fn parameter_default_type<'db>(db: &'db dyn Db, parameter: Definition<'db>) -> T
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 pub enum ParameterKind<'db> {
-    /// Positional-only parameter, e.g. `def f(x, /): ...`
     PositionalOnly {
-        /// Parameter name.
-        ///
-        /// It is possible for signatures to be defined in ways that leave positional-only parameters
-        /// nameless (e.g. via `Callable` annotations).
         name: Option<Name>,
         default_type: Option<ParameterDefault<'db>>,
     },
 
-    /// Positional-or-keyword parameter, e.g. `def f(x): ...`
     PositionalOrKeyword {
-        /// Parameter name.
         name: Name,
         default_type: Option<ParameterDefault<'db>>,
     },
 
-    /// Variadic parameter, e.g. `def f(*args): ...`
     Variadic {
-        /// Parameter name.
         name: Name,
     },
 
-    /// Keyword-only parameter, e.g. `def f(*, x): ...`
     KeywordOnly {
-        /// Parameter name.
         name: Name,
         default_type: Option<ParameterDefault<'db>>,
     },
 
-    /// Variadic keywords parameter, e.g. `def f(**kwargs): ...`
     KeywordVariadic {
-        /// Parameter name.
         name: Name,
     },
 }

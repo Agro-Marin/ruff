@@ -14,30 +14,13 @@ use crate::types::{
 };
 use crate::{Db, DisplaySettings};
 
-/// Enumeration of the possible kinds of types we allow in class bases.
-///
-/// This is much more limited than the [`Type`] enum: all types that would be invalid to have as a
-/// class base are transformed into [`ClassBase::unknown()`]
-///
-/// Note that a non-specialized generic class _cannot_ be a class base. When we see a
-/// non-specialized generic class in any type expression (including the list of base classes), we
-/// automatically construct the default specialization for that class.
 #[derive(Debug, Copy, Clone, Hash, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 pub enum ClassBase<'db> {
-    /// The `Any` special form used directly as a base class.
-    ///
-    /// This is distinct from [`ClassBase::Dynamic`] because a base expression whose inferred type
-    /// is `Any` does not give the class the same gradual assignability as an explicit `Any` base.
     Any,
     Dynamic(DynamicType<'db>),
     Divergent(DivergentType),
     Class(ClassType<'db>),
-    /// Although `Protocol` is not a class in typeshed's stubs, it is at runtime,
-    /// and can appear in the MRO of a class.
     Protocol,
-    /// Bare `Generic` cannot be subclassed directly in user code,
-    /// but nonetheless appears in the MRO of classes that inherit from `Generic[T]`,
-    /// `Protocol[T]`, or bare `Protocol`.
     Generic,
     TypedDict(TypingModule),
 }
@@ -85,7 +68,6 @@ impl<'db> ClassBase<'db> {
         }
     }
 
-    /// Return a `ClassBase` representing the class `builtins.object`
     pub(super) fn object(db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Self {
         Self::Class(ClassType::object(db, env))
     }
@@ -101,14 +83,6 @@ impl<'db> ClassBase<'db> {
         }
     }
 
-    /// Return the identity of this base for method-resolution-order construction.
-    ///
-    /// Specializations of a generic class share one runtime class and must occupy the same MRO
-    /// entry. Keep the specialization on the original `ClassBase` for member lookup.
-    ///
-    /// The `TypedDict` module affects member lookup, but both special forms represent the same
-    /// pseudo-base when detecting duplicate or conflicting bases. An explicit `Any` base remains
-    /// distinct from a base expression whose type is `Any`.
     pub(super) fn mro_identity(self, db: &'db dyn Db) -> Type<'db> {
         match self {
             Self::Any => Type::SpecialForm(SpecialFormType::Any),
@@ -120,12 +94,10 @@ impl<'db> ClassBase<'db> {
         }
     }
 
-    /// Return whether this is an explicit `Any` base.
     pub(super) const fn is_explicit_any_base(self) -> bool {
         matches!(self, ClassBase::Any)
     }
 
-    /// Convert an explicit base while preserving a direct use of the `Any` special form.
     pub(super) fn try_from_explicit_base(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -139,9 +111,6 @@ impl<'db> ClassBase<'db> {
         }
     }
 
-    /// Attempt to resolve `ty` into a `ClassBase`.
-    ///
-    /// Return `None` if `ty` is not an acceptable type for a class base.
     pub(super) fn try_from_type(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -368,11 +337,6 @@ impl<'db> ClassBase<'db> {
         }
     }
 
-    /// Return this base's selected metaclass or inferred protocol fallback.
-    ///
-    /// `subclass` is the class whose declaration names this base. Only a direct `Protocol` base
-    /// depends on whether its declaration is in the bundled or configured typeshed stdlib;
-    /// named bases retain their own metaclass constraints or fallback wherever they are inherited.
     pub(super) fn inferred_metaclass(
         self,
         db: &'db dyn Db,
@@ -477,7 +441,6 @@ impl<'db> ClassBase<'db> {
         }
     }
 
-    /// Iterate over the MRO of this base
     pub(super) fn mro(
         self,
         db: &'db dyn Db,
@@ -553,7 +516,6 @@ impl<'db> From<&ClassBase<'db>> for Type<'db> {
     }
 }
 
-/// An iterator over the MRO of a class base.
 #[derive(Clone)]
 enum ClassBaseMroIterator<'db> {
     Length2(core::array::IntoIter<ClassBase<'db>, 2>),
@@ -562,7 +524,6 @@ enum ClassBaseMroIterator<'db> {
 }
 
 impl<'db> ClassBaseMroIterator<'db> {
-    /// Iterate over an MRO of length 2 that consists of `first_element` and then `object`.
     fn length_2(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -571,7 +532,6 @@ impl<'db> ClassBaseMroIterator<'db> {
         ClassBaseMroIterator::Length2([first_element, ClassBase::object(db, env)].into_iter())
     }
 
-    /// Iterate over an MRO of length 3 that consists of `first_element`, then `second_element`, then `object`.
     fn length_3(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -583,7 +543,6 @@ impl<'db> ClassBaseMroIterator<'db> {
         )
     }
 
-    /// Iterate over the MRO of an arbitrary class. The MRO may be of any length.
     fn from_class(
         db: &'db dyn Db,
         class: ClassType<'db>,

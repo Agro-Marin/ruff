@@ -10,7 +10,6 @@ use crate::Locator;
 use crate::directives::IsortDirectives;
 use crate::rules::isort::helpers;
 
-/// A block of imports within a Python module.
 #[derive(Debug, Default)]
 pub(crate) struct Block<'a> {
     pub(crate) nested: bool,
@@ -18,7 +17,6 @@ pub(crate) struct Block<'a> {
     pub(crate) trailer: Option<Trailer>,
 }
 
-/// The type of trailer that should follow an import block.
 #[derive(Debug, Copy, Clone)]
 pub(crate) enum Trailer {
     Sibling,
@@ -26,7 +24,6 @@ pub(crate) enum Trailer {
     FunctionDef,
 }
 
-/// A builder for identifying and constructing import blocks within a Python module.
 pub(crate) struct BlockBuilder<'a> {
     locator: &'a Locator<'a>,
     is_stub: bool,

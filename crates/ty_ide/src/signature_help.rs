@@ -1,11 +1,3 @@
-//! This module handles the "signature help" request in the language server
-//! protocol. This request is typically issued by a client when the user types
-//! an open parenthesis and starts to enter arguments for a function call.
-//! The signature help provides information that the editor displays to the
-//! user about the target function signature including parameter names,
-//! types, and documentation. It supports multiple signatures for union types
-//! and overloads.
-
 use crate::docstring::Docstring;
 use crate::goto::{docstring_for_call_definition, docstring_for_parameter_field};
 use crate::{Db, FxIndexMap, MarkupKind};
@@ -26,53 +18,31 @@ use ty_python_semantic::types::ide_support::{
 };
 
 
-/// Information about a function parameter
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParameterDetails<'db> {
-    /// The parameter name (e.g., "param1")
     pub name: String,
-    /// The parameter label in the signature (e.g., "param1: str")
     pub label: String,
-    /// The annotated type of the parameter. If no annotation was provided, this is `Unknown`.
     pub ty: Type<'db>,
-    /// Documentation specific to the parameter, typically extracted from the
-    /// function's docstring
     pub documentation: Option<String>,
-    /// True if the parameter is positional-only.
     pub is_positional_only: bool,
-    /// True if the parameter can absorb arbitrarily many positional arguments.
     pub is_variadic: bool,
-    /// True if the parameter can absorb arbitrarily many keyword arguments.
     pub is_keyword_variadic: bool,
 }
 
-/// Information about a function signature
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SignatureDetails<'db> {
-    /// Text representation of the full signature (including input parameters and return type).
     pub label: String,
-    /// Documentation for the signature, typically from the function's docstring.
     pub documentation: Option<Docstring>,
-    /// Information about each of the parameters in left-to-right order.
     pub parameters: Vec<ParameterDetails<'db>>,
-    /// Index of the parameter that corresponds to the argument where the
-    /// user's cursor is currently positioned.
     pub active_parameter: Option<usize>,
 }
 
-/// Signature help information for function calls
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SignatureHelpInfo<'db> {
-    /// Information about each of the signatures for the function call. We
-    /// need to handle multiple because of unions, overloads, and composite
-    /// calls like constructors (which invoke both __new__ and __init__).
     pub signatures: Vec<SignatureDetails<'db>>,
-    /// Index of the "active signature" which is the first signature where
-    /// all arguments that are currently present in the code map to parameters.
     pub active_signature: Option<usize>,
 }
 
-/// Signature help information for function calls at the given position
 pub fn signature_help<'db>(
     db: &'db dyn Db,
     file: ProgramFile<'db>,
@@ -106,8 +76,6 @@ pub fn signature_help<'db>(
     })
 }
 
-/// Returns the innermost call expression that contains the specified offset
-/// and the index of the argument that the offset maps to.
 fn get_call_expr<'ast>(
     db: &dyn Db,
     parsed: &'ast ruff_db::parsed::ParsedModuleRef,
@@ -163,8 +131,6 @@ fn get_call_expr<'ast>(
     Some((call_expr, current_arg_index))
 }
 
-/// Determine which argument is associated with the specified offset.
-/// Returns zero if not within any argument.
 fn get_argument_index(call_expr: &ast::ExprCall, offset: TextSize) -> usize {
     let mut current_arg = 0;
 
@@ -178,7 +144,6 @@ fn get_argument_index(call_expr: &ast::ExprCall, offset: TextSize) -> usize {
     current_arg
 }
 
-/// Create signature details from `CallSignatureDetails`.
 fn create_signature_details_from_call_signature_details<'db>(
     db: &'db dyn Db,
     details: CallSignatureDetails<'db>,
@@ -220,7 +185,6 @@ fn create_signature_details_from_call_signature_details<'db>(
     }
 }
 
-/// Create `ParameterDetails` objects from semantic displayed parameter details.
 fn create_parameters<'db>(
     db: &'db dyn Db,
     parameters: Vec<CallSignatureParameter<'db>>,
@@ -1546,10 +1510,6 @@ def ab(a: int, *, c: int):
         );
     }
 
-    /// Like [`signature_help_overloaded_function_implementation_docstring`], but
-    /// the overloads are followed by an unrelated conditional reassignment of
-    /// the same name. The overload being called has its own docstring, so the
-    /// signature path attaches it directly.
     #[test]
     fn signature_help_overloaded_function_conditionally_reassigned_overload_has_docstring() {
         let test = cursor_test(
@@ -1585,10 +1545,6 @@ def ab(a: int, *, c: int):
         );
     }
 
-    /// Like [`signature_help_overloaded_function_implementation_docstring`], but
-    /// with an unrelated conditional reassignment of the same name. The
-    /// type-aware filter in `implementation_docstring` keeps the real
-    /// implementation and drops the reassignment.
     #[test]
     fn signature_help_overloaded_function_conditionally_reassigned_impl_has_docstring() {
         let test = cursor_test(

@@ -36,7 +36,6 @@ impl super::BackgroundDocumentRequestHandler for FormatRange {
     }
 }
 
-/// Formats the specified [`Range`] in the [`DocumentSnapshot`].
 fn format_document_range(
     snapshot: &DocumentSnapshot,
     range: Range,
@@ -51,7 +50,6 @@ fn format_document_range(
     format_text_document_range(text_document, range, query, snapshot.encoding(), backend)
 }
 
-/// Formats the specified [`Range`] in the [`TextDocument`].
 fn format_text_document_range(
     text_document: &TextDocument,
     range: Range,

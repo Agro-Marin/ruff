@@ -1,25 +1,3 @@
-//! Cycle detection for recursive types.
-//!
-//! The visitors here ([`TypeTransformer`] and [`PairVisitor`]) are used in methods that
-//! recursively visit types to transform them (e.g. [`Type::apply_type_mapping`]) or to
-//! decide a relation between a pair of types (e.g. [`Type::has_relation_to`]).
-//!
-//! The typical pattern is that the "entry" method (e.g. [`Type::apply_type_mapping`]) will create
-//! a visitor and pass it to the recursive method (e.g. [`Type::apply_type_mapping_impl`]).
-//! Rust types that form part of a complex type (e.g. tuples, protocols, nominal instances, etc)
-//! should usually just implement the recursive method, and all recursive calls should call the
-//! recursive method and pass along the visitor.
-//!
-//! Not all recursive calls need to actually call `.visit` on the visitor; only when visiting types
-//! that can create a recursive relationship (this includes, for example, type aliases and
-//! protocols).
-//!
-//! There is a risk of double-visiting, for example if [`Type::apply_type_mapping_impl`] calls
-//! `visitor.visit` when visiting a protocol type, and then internal `apply_type_mapping_impl`
-//! methods of the Rust types implementing protocols also call `visitor.visit`. The best way to
-//! avoid this is to prefer always calling `visitor.visit` only in the main recursive method on
-//! `Type`.
-
 use std::cell::{Cell, OnceCell, RefCell};
 use std::cmp::Eq;
 use std::collections::hash_map::Entry;
@@ -41,7 +19,6 @@ use crate::types::{
 };
 use crate::{Db, ProgramEnvironment};
 
-/// The type identity used for recursive checks/transformations.
 #[derive(Debug, Clone, Copy, Eq, Hash, PartialEq)]
 pub enum TypeIdentity<'db> {
     FunctionLiteral(FunctionLiteral<'db>),
@@ -59,10 +36,6 @@ impl<'db> Type<'db> {
             .unwrap_or(TypeIdentity::Other(self))
     }
 
-    /// Returns `false` if `self` and `other` cannot have the same [`TypeIdentity`].
-    ///
-    /// A `true` result is only a candidate match and must be confirmed with
-    /// [`Type::to_type_identity`].
     pub(crate) fn may_share_type_identity(self, db: &'db dyn Db, other: Self) -> bool {
         if self == other {
             return true;
@@ -124,7 +97,6 @@ impl<'db> Type<'db> {
 }
 
 impl<'db> RecursiveType<'db> {
-    /// Whether revisiting this constructor can keep changing its type arguments.
     pub(super) fn may_have_unbounded_specialization(self, db: &'db dyn Db) -> bool {
         matches!(
             Type::Recursive(self).recursive_identity(db),
@@ -133,7 +105,6 @@ impl<'db> RecursiveType<'db> {
     }
 }
 
-/// A definition whose formal parameters can flow through recursive type references.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 enum RecursiveDefinition<'db> {
     TypeAlias(TypeAliasType<'db>),
@@ -144,34 +115,32 @@ enum RecursiveDefinition<'db> {
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 enum FlowKind {
-    /// The source parameter is passed through operations that cannot accumulate structure.
     Direct,
-    /// The source parameter occurs inside a type structure that can accumulate.
     Nested,
 }
 
-/// Formal parameters are identified by their [`BoundTypeVarIdentity`], which is unique across
-/// definitions, so parameter identities can serve directly as the flow graph's nodes.
-/// e.g.
-///
-/// definition:
-/// ```py
-/// type A[A1, A2] = B[A2, A1]
-/// type B[B1, B2] = None
-/// ```
-/// produces the flow graph:
-/// ```ignore
-/// FlowEdge {
-///     from: A::A2,
-///     to: B::B1,
-///     kind: FlowKind::Direct,
-/// }
-/// FlowEdge {
-///     from: A::A1,
-///     to: B::B2,
-///     kind: FlowKind::Direct,
-/// }
-/// ```
+#[doc = " Formal parameters are identified by their [`BoundTypeVarIdentity`], which is unique across"]
+#[doc = " definitions, so parameter identities can serve directly as the flow graph's nodes."]
+#[doc = " e.g."]
+#[doc = ""]
+#[doc = " definition:"]
+#[doc = " ```py"]
+#[doc = " type A[A1, A2] = B[A2, A1]"]
+#[doc = " type B[B1, B2] = None"]
+#[doc = " ```"]
+#[doc = " produces the flow graph:"]
+#[doc = " ```ignore"]
+#[doc = " FlowEdge {"]
+#[doc = "     from: A::A2,"]
+#[doc = "     to: B::B1,"]
+#[doc = "     kind: FlowKind::Direct,"]
+#[doc = " }"]
+#[doc = " FlowEdge {"]
+#[doc = "     from: A::A1,"]
+#[doc = "     to: B::B2,"]
+#[doc = "     kind: FlowKind::Direct,"]
+#[doc = " }"]
+#[doc = " ```"]
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 struct FlowEdge<'db> {
     from: BoundTypeVarIdentity<'db>,
@@ -185,47 +154,14 @@ struct DefinitionUse<'db> {
     specialization: Option<Specialization<'db>>,
 }
 
-/// Parameter flow between all recursive definitions reachable from one root.
-///
-/// Whether a recursive definition can keep producing new specializations is modeled as a graph
-/// problem. The formal parameters of every reachable definition are the nodes, and each argument
-/// of a recursive reference adds an edge to the parameter it specializes from every source
-/// parameter occurring in it: [`FlowKind::Direct`] for direct references, normalized set operations,
-/// and metaclass projections, and
-/// [`FlowKind::Nested`] if it occurs inside a type structure that can accumulate. Arguments
-/// without source parameters add no edges and act as resets.
-///
-/// Each expansion step moves the argument types along these edges, so the root's specialization
-/// can grow without bound only if a directed cycle through one of the root's parameters contains
-/// a nested edge:
-///
-/// ```py
-/// type Growing[X, Y] = Growing[list[Y], X]        # Y -> X nested, X -> Y direct: growing cycle
-/// type Shifting[A, B, C] = Shifting[B, C, None]   # direct edges only: repeats after 3 steps
-/// type Resetting[X, Y] = Resetting[list[Y], None] # Y -> X nested, but X flows nowhere: no cycle
-/// type GrowingOuter[T] = GrowingHelper[list[T]]   # T -> U nested
-/// type GrowingHelper[U] = GrowingOuter[U]         # U -> T direct: the growing cycle spans both
-/// type ResetOuter[T] = ResetHelper[list[T]]       # T -> U nested
-/// type ResetHelper[U] = ResetOuter[int]           # parameter-free argument: no edge, no cycle
-/// ```
-///
-/// Without such a cycle, every parameter's value stays within the finite set of types built from
-/// the initial arguments and reset types by normalized set operations, so the expansions reach an
-/// exact repetition and the cycle detectors can rely on exact type identities.
 #[derive(Default)]
 struct SpecializationFlowGraph<'db> {
     edges: FxHashSet<FlowEdge<'db>>,
-    /// Definition references used to decide whether an unresolved flow can return to the root.
     definition_edges: Vec<(Definition<'db>, Definition<'db>)>,
-    /// Definitions whose captured outer parameters cannot be mapped to their parent specialization.
     inconclusive_definitions: FxHashSet<Definition<'db>>,
-    /// Whether a definition body or its formal parameters could not be inspected.
     inconclusive: bool,
 }
 
-/// Walks one identity-specialized definition body and records references as graph edges.
-///
-/// Referenced definitions are queued for a separate walk instead of being expanded here.
 struct SpecializationFlowVisitor<'db> {
     source_parameters: FxHashSet<BoundTypeVarIdentity<'db>>,
     env: ProgramEnvironment<'db>,
@@ -235,7 +171,6 @@ struct SpecializationFlowVisitor<'db> {
     inconclusive: Cell<bool>,
 }
 
-/// Finds which parameters of the current source definition occur in one actual argument.
 struct SourceParameterCollector<'a, 'db> {
     source_parameters: &'a FxHashSet<BoundTypeVarIdentity<'db>>,
     env: &'a ProgramEnvironment<'db>,
@@ -324,7 +259,6 @@ impl<'db> RecursiveDefinition<'db> {
         }
     }
 
-    /// The identities of this definition's formal parameters, in declaration order.
     fn parameters(self, db: &'db dyn Db) -> impl Iterator<Item = BoundTypeVarIdentity<'db>> {
         self.generic_context(db)
             .into_iter()
@@ -332,8 +266,6 @@ impl<'db> RecursiveDefinition<'db> {
             .map(move |parameter| Self::parameter_identity(db, parameter))
     }
 
-    /// Returns `None` if two formal parameters share an identity, since their flows could not be
-    /// distinguished.
     fn source_parameters(self, db: &'db dyn Db) -> Option<FxHashSet<BoundTypeVarIdentity<'db>>> {
         let mut parameters = FxHashSet::default();
         for identity in self.parameters(db) {
@@ -446,9 +378,6 @@ impl<'db> SpecializationFlowGraph<'db> {
         })
     }
 
-    /// Assigns each parameter to its strongly connected component.
-    /// This function returns a map from typevar to the index of the SCC to which it belongs.
-    /// This means that typevars with the same index belong to the same SCC.
     fn strongly_connected_parameter_components(
         &self,
         additional_parameters: impl IntoIterator<Item = BoundTypeVarIdentity<'db>>,
@@ -576,7 +505,6 @@ impl<'db> SpecializationFlowVisitor<'db> {
         )
     }
 
-    /// Visits the definition with each formal parameter mapped to itself.
     fn visit_definition_body(&self, db: &'db dyn Db, source: RecursiveDefinition<'db>) -> bool {
         match source {
             RecursiveDefinition::Structural(recursive) => {
@@ -769,7 +697,6 @@ impl<'db> TypeVisitor<'db> for SourceParameterCollector<'_, 'db> {
 }
 
 impl<'db> TypeAliasType<'db> {
-    /// Returns whether this alias can refer back to its own definition.
     pub(crate) fn is_recursive(self, db: &'db dyn Db) -> bool {
         let root = RecursiveDefinition::TypeAlias(self.unspecialized(db));
         let root_definition = root.definition(db);
@@ -785,19 +712,13 @@ impl<'db> ProtocolInstanceType<'db> {
     }
 }
 
-/// An item that provides the identity used to detect active recursive cycles.
 pub trait HasIdentity<'db> {
     type Id: PartialEq;
 
-    /// Returns `false` if `self` and `other` cannot have the same identity.
-    ///
-    /// Implementations can use this to avoid constructing an expensive identity. Returning
-    /// `true` does not imply that the identities match; [`HasIdentity::to_identity`] confirms it.
     fn may_share_identity(&self, _db: &'db dyn Db, _other: &Self) -> bool {
         true
     }
 
-    /// Returns an identity that remains stable while this item is active in a [`CycleDetector`].
     fn to_identity(&self, db: &'db dyn Db) -> Self::Id;
 }
 
@@ -848,15 +769,10 @@ where
     }
 }
 
-/// `CycleDetector` is temporary, so callers should choose the capacity that keeps observed cycle
-/// paths inline even when that makes `seen` slightly larger than an `FxIndexSet<T>`.
 #[derive(Debug)]
 pub struct CycleDetector<'db, Tag, T: HasIdentity<'db>, R, const INLINE_CAPACITY: usize> {
-    /// The active recursion stack and the lazily-computed identity of each item.
-    /// Completed visits are removed from the end of the stack.
     seen: RefCell<SmallVec<[ActiveCycleDetectorVisit<'db, T>; INLINE_CAPACITY]>>,
 
-    /// Memoized results from earlier visits in the current recursive operation.
     cache: RefCell<CycleDetectorCache<T, R>>,
 
     fallback: R,
@@ -895,14 +811,6 @@ where
         }
     }
 
-    /// Visits `item`, returning it in `Err` if another active item has the same identity.
-    ///
-    /// The caller must convert `Err(item)` into an operation-specific conservative result. An
-    /// exact recursive reentry uses the detector's configured fallback and is returned as `Ok`.
-    ///
-    /// Completed results are reused only when `reuse_cached` accepts them. Otherwise, the visit
-    /// recomputes the result using the same active recursion guards, without replacing the cached
-    /// value. Results for previously uncached items are memoized as usual.
     #[inline]
     pub(super) fn try_visit(
         &self,
@@ -972,7 +880,6 @@ where
         CycleDetectorVisit::Pending(item)
     }
 
-    /// Finish a [`CycleDetectorVisit::Pending`] visit and cache its result.
     fn finish_visit(&self, item: T, result: R) -> R {
         self.finish_active_visit(&item);
         self.cache
@@ -998,23 +905,15 @@ impl<'db, T: fmt::Debug + HasIdentity<'db>> fmt::Debug for ActiveCycleDetectorVi
     }
 }
 
-/// Result of starting a cycle-detector visit.
 pub(super) enum CycleDetectorVisit<T, R> {
-    /// The item already has a completed result or hit an exact recursive edge.
     Ready(R),
-    /// A different item with the same abstract identity is already pending.
     Cycle(T),
-    /// The caller should compute the result and finish the pending visit.
     Pending(T),
 }
 
-/// Guards recursive type transformations.
 pub(crate) struct TypeTransformer<'db, Tag> {
-    /// The active transformation stack and its recursive identities.
-    /// Completed visits are removed from the end of the stack.
     seen: RefCell<SmallVec<[ActiveTypeTransformation<'db>; 3]>>,
 
-    /// Memoized transformations from earlier visits in the current recursive operation.
     cache: RefCell<CycleDetectorCache<Type<'db>, Type<'db>>>,
 
     _tag: PhantomData<fn() -> Tag>,
@@ -1041,12 +940,6 @@ impl<'db, Tag> TypeTransformer<'db, Tag> {
         self.visit_type_with_cycle_fallback(db, ty, compute, |_| Some(ty), |_| true)
     }
 
-    /// Transform a type with a caller-selected cycle fallback and cache policy.
-    ///
-    /// `cycle_fallback` receives the active type whose identity matched the input type.
-    /// Returning `None` recomputes an active type without caching that
-    /// recursive visit. The caller must ensure that another guard closes the recursion.
-    /// `cache_result` can reject completed results that depend on a recursive fallback.
     pub(super) fn visit_type_with_cycle_fallback(
         &self,
         db: &'db dyn Db,
@@ -1118,10 +1011,6 @@ where
     }
 }
 
-/// The memoized results for a [`CycleDetector`].
-///
-/// Most populated cycle-detector caches contain at most two results. Keep those results inline,
-/// but spill on the third distinct result so lookups in wider caches remain hashed.
 #[derive(Debug, Default)]
 enum CycleDetectorCache<T, R> {
     #[default]
@@ -1150,7 +1039,6 @@ impl<T, R> CycleDetectorCache<T, R> {
         }
     }
 
-    /// Inserts a completed item after the caller has checked that `item` is not already cached.
     fn insert_completed(&mut self, item: T, result: R)
     where
         T: Hash + Eq,
@@ -1189,11 +1077,6 @@ impl<T, R> CycleDetectorCache<T, R> {
     }
 }
 
-/// Recursion detection without memoization.
-///
-/// This is useful when a recursive relation needs a coinductive-style "we're already proving this
-/// goal, assume it for now" step, but completed results are not safe to reuse for future visits to
-/// the same abstract key.
 #[derive(Debug)]
 pub(crate) struct ActiveRecursionDetector<T> {
     seen: RefCell<FxHashSet<T>>,

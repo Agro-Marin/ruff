@@ -1,6 +1,3 @@
-//! Fuzzer harness which searches for situations where the parser does not parse or unparse a
-//! particular source snippet consistently.
-
 #![no_main]
 
 use libfuzzer_sys::{Corpus, fuzz_target};

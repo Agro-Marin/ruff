@@ -12,180 +12,180 @@ use crate::prelude::*;
 use crate::{Argument, Arguments, FormatContext, FormatOptions, GroupId, TextSize, write};
 use crate::{Buffer, VecBuffer};
 
-/// A line break that only gets printed if the enclosing `Group` doesn't fit on a single line.
-/// It's omitted if the enclosing `Group` fits on a single line.
-/// A soft line break is identical to a hard line break when not enclosed inside of a `Group`.
-///
-/// # Examples
-///
-/// Soft line breaks are omitted if the enclosing `Group` fits on a single line
-///
-/// ```
-/// use ruff_formatter::{format, format_args};
-/// use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// let elements = format!(SimpleFormatContext::default(), [
-///     group(&format_args![token("a,"), soft_line_break(), token("b")])
-/// ])?;
-///
-/// assert_eq!(
-///     "a,b",
-///     elements.print()?.as_code()
-/// );
-/// # Ok(())
-/// # }
-/// ```
-/// See [`soft_line_break_or_space`] if you want to insert a space between the elements if the enclosing
-/// `Group` fits on a single line.
-///
-/// Soft line breaks are emitted if the enclosing `Group` doesn't fit on a single line
-/// ```
-/// use ruff_formatter::{format, format_args, LineWidth, SimpleFormatOptions};
-/// use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// let context = SimpleFormatContext::new(SimpleFormatOptions {
-///     line_width: LineWidth::try_from(10).unwrap(),
-///     ..SimpleFormatOptions::default()
-/// });
-///
-/// let elements = format!(context, [
-///     group(&format_args![
-///         token("a long word,"),
-///         soft_line_break(),
-///         token("so that the group doesn't fit on a single line"),
-///     ])
-/// ])?;
-///
-/// assert_eq!(
-///     "a long word,\nso that the group doesn't fit on a single line",
-///     elements.print()?.as_code()
-/// );
-/// # Ok(())
-/// # }
-/// ```
+#[doc = " A line break that only gets printed if the enclosing `Group` doesn't fit on a single line."]
+#[doc = " It's omitted if the enclosing `Group` fits on a single line."]
+#[doc = " A soft line break is identical to a hard line break when not enclosed inside of a `Group`."]
+#[doc = ""]
+#[doc = " # Examples"]
+#[doc = ""]
+#[doc = " Soft line breaks are omitted if the enclosing `Group` fits on a single line"]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::{format, format_args};"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let elements = format!(SimpleFormatContext::default(), ["]
+#[doc = "     group(&format_args![token(\"a,\"), soft_line_break(), token(\"b\")])"]
+#[doc = " ])?;"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     \"a,b\","]
+#[doc = "     elements.print()?.as_code()"]
+#[doc = " );"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
+#[doc = " See [`soft_line_break_or_space`] if you want to insert a space between the elements if the enclosing"]
+#[doc = " `Group` fits on a single line."]
+#[doc = ""]
+#[doc = " Soft line breaks are emitted if the enclosing `Group` doesn't fit on a single line"]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::{format, format_args, LineWidth, SimpleFormatOptions};"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let context = SimpleFormatContext::new(SimpleFormatOptions {"]
+#[doc = "     line_width: LineWidth::try_from(10).unwrap(),"]
+#[doc = "     ..SimpleFormatOptions::default()"]
+#[doc = " });"]
+#[doc = ""]
+#[doc = " let elements = format!(context, ["]
+#[doc = "     group(&format_args!["]
+#[doc = "         token(\"a long word,\"),"]
+#[doc = "         soft_line_break(),"]
+#[doc = "         token(\"so that the group doesn't fit on a single line\"),"]
+#[doc = "     ])"]
+#[doc = " ])?;"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     \"a long word,\\nso that the group doesn't fit on a single line\","]
+#[doc = "     elements.print()?.as_code()"]
+#[doc = " );"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
 #[inline]
 pub const fn soft_line_break() -> Line {
     Line::new(LineMode::Soft)
 }
 
-/// A forced line break that are always printed. A hard line break forces any enclosing `Group`
-/// to be printed over multiple lines.
-///
-/// # Examples
-///
-/// It forces a line break, even if the enclosing `Group` would otherwise fit on a single line.
-/// ```
-/// use ruff_formatter::{format, format_args};
-/// use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// let elements = format!(SimpleFormatContext::default(), [
-///     group(&format_args![
-///         token("a,"),
-///         hard_line_break(),
-///         token("b"),
-///         hard_line_break()
-///     ])
-/// ])?;
-///
-/// assert_eq!(
-///     "a,\nb\n",
-///     elements.print()?.as_code()
-/// );
-/// # Ok(())
-/// # }
-/// ```
+#[doc = " A forced line break that are always printed. A hard line break forces any enclosing `Group`"]
+#[doc = " to be printed over multiple lines."]
+#[doc = ""]
+#[doc = " # Examples"]
+#[doc = ""]
+#[doc = " It forces a line break, even if the enclosing `Group` would otherwise fit on a single line."]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::{format, format_args};"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let elements = format!(SimpleFormatContext::default(), ["]
+#[doc = "     group(&format_args!["]
+#[doc = "         token(\"a,\"),"]
+#[doc = "         hard_line_break(),"]
+#[doc = "         token(\"b\"),"]
+#[doc = "         hard_line_break()"]
+#[doc = "     ])"]
+#[doc = " ])?;"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     \"a,\\nb\\n\","]
+#[doc = "     elements.print()?.as_code()"]
+#[doc = " );"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
 #[inline]
 pub const fn hard_line_break() -> Line {
     Line::new(LineMode::Hard)
 }
 
-/// A forced empty line. An empty line inserts enough line breaks in the output for
-/// the previous and next element to be separated by an empty line.
-///
-/// # Examples
-///
-/// ```
-/// use ruff_formatter::{format, format_args};
-/// use ruff_formatter::prelude::*;
-///
-/// fn main() -> FormatResult<()> {
-/// let elements = format!(
-///     SimpleFormatContext::default(), [
-///     group(&format_args![
-///         token("a,"),
-///         empty_line(),
-///         token("b"),
-///         empty_line()
-///     ])
-/// ])?;
-///
-/// assert_eq!(
-///     "a,\n\nb\n\n",
-///     elements.print()?.as_code()
-/// );
-/// # Ok(())
-/// # }
-/// ```
+#[doc = " A forced empty line. An empty line inserts enough line breaks in the output for"]
+#[doc = " the previous and next element to be separated by an empty line."]
+#[doc = ""]
+#[doc = " # Examples"]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::{format, format_args};"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " fn main() -> FormatResult<()> {"]
+#[doc = " let elements = format!("]
+#[doc = "     SimpleFormatContext::default(), ["]
+#[doc = "     group(&format_args!["]
+#[doc = "         token(\"a,\"),"]
+#[doc = "         empty_line(),"]
+#[doc = "         token(\"b\"),"]
+#[doc = "         empty_line()"]
+#[doc = "     ])"]
+#[doc = " ])?;"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     \"a,\\n\\nb\\n\\n\","]
+#[doc = "     elements.print()?.as_code()"]
+#[doc = " );"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
 #[inline]
 pub const fn empty_line() -> Line {
     Line::new(LineMode::Empty)
 }
 
-/// A line break if the enclosing `Group` doesn't fit on a single line, a space otherwise.
-///
-/// # Examples
-///
-/// The line breaks are emitted as spaces if the enclosing `Group` fits on a single line:
-/// ```
-/// use ruff_formatter::{format, format_args};
-/// use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// let elements = format!(SimpleFormatContext::default(), [
-///     group(&format_args![
-///         token("a,"),
-///         soft_line_break_or_space(),
-///         token("b"),
-///     ])
-/// ])?;
-///
-/// assert_eq!(
-///     "a, b",
-///     elements.print()?.as_code()
-/// );
-/// # Ok(())
-/// # }
-/// ```
-///
-/// The printer breaks the lines if the enclosing `Group` doesn't fit on a single line:
-/// ```
-/// use ruff_formatter::{format_args, format, LineWidth, SimpleFormatOptions};
-/// use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// let context = SimpleFormatContext::new(SimpleFormatOptions {
-///     line_width: LineWidth::try_from(10).unwrap(),
-///     ..SimpleFormatOptions::default()
-/// });
-///
-/// let elements = format!(context, [
-///     group(&format_args![
-///         token("a long word,"),
-///         soft_line_break_or_space(),
-///         token("so that the group doesn't fit on a single line"),
-///     ])
-/// ])?;
-///
-/// assert_eq!(
-///     "a long word,\nso that the group doesn't fit on a single line",
-///     elements.print()?.as_code()
-/// );
-/// # Ok(())
-/// # }
-/// ```
+#[doc = " A line break if the enclosing `Group` doesn't fit on a single line, a space otherwise."]
+#[doc = ""]
+#[doc = " # Examples"]
+#[doc = ""]
+#[doc = " The line breaks are emitted as spaces if the enclosing `Group` fits on a single line:"]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::{format, format_args};"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let elements = format!(SimpleFormatContext::default(), ["]
+#[doc = "     group(&format_args!["]
+#[doc = "         token(\"a,\"),"]
+#[doc = "         soft_line_break_or_space(),"]
+#[doc = "         token(\"b\"),"]
+#[doc = "     ])"]
+#[doc = " ])?;"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     \"a, b\","]
+#[doc = "     elements.print()?.as_code()"]
+#[doc = " );"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " The printer breaks the lines if the enclosing `Group` doesn't fit on a single line:"]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::{format_args, format, LineWidth, SimpleFormatOptions};"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let context = SimpleFormatContext::new(SimpleFormatOptions {"]
+#[doc = "     line_width: LineWidth::try_from(10).unwrap(),"]
+#[doc = "     ..SimpleFormatOptions::default()"]
+#[doc = " });"]
+#[doc = ""]
+#[doc = " let elements = format!(context, ["]
+#[doc = "     group(&format_args!["]
+#[doc = "         token(\"a long word,\"),"]
+#[doc = "         soft_line_break_or_space(),"]
+#[doc = "         token(\"so that the group doesn't fit on a single line\"),"]
+#[doc = "     ])"]
+#[doc = " ])?;"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     \"a long word,\\nso that the group doesn't fit on a single line\","]
+#[doc = "     elements.print()?.as_code()"]
+#[doc = " );"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
 #[inline]
 pub const fn soft_line_break_or_space() -> Line {
     Line::new(LineMode::SoftOrSpace)
@@ -215,41 +215,41 @@ impl std::fmt::Debug for Line {
     }
 }
 
-/// Creates a token that gets written as is to the output. A token must be ASCII only and is not allowed
-/// to contain any line breaks or tab characters.
-///
-/// # Examples
-///
-/// ```
-/// use ruff_formatter::format;
-/// use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// let elements = format!(SimpleFormatContext::default(), [token("Hello World")])?;
-///
-/// assert_eq!(
-///     "Hello World",
-///     elements.print()?.as_code()
-/// );
-/// # Ok(())
-/// # }
-/// ```
-///
-/// Printing a string literal as a literal requires that the string literal is properly escaped and
-/// enclosed in quotes (depending on the target language).
-///
-/// ```
-/// use ruff_formatter::format;
-/// use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// // the tab must be encoded as \\t to not literally print a tab character ("Hello{tab}World" vs "Hello\tWorld")
-/// let elements = format!(SimpleFormatContext::default(), [token("\"Hello\\tWorld\"")])?;
-///
-/// assert_eq!(r#""Hello\tWorld""#, elements.print()?.as_code());
-/// # Ok(())
-/// # }
-/// ```
+#[doc = " Creates a token that gets written as is to the output. A token must be ASCII only and is not allowed"]
+#[doc = " to contain any line breaks or tab characters."]
+#[doc = ""]
+#[doc = " # Examples"]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::format;"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let elements = format!(SimpleFormatContext::default(), [token(\"Hello World\")])?;"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     \"Hello World\","]
+#[doc = "     elements.print()?.as_code()"]
+#[doc = " );"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Printing a string literal as a literal requires that the string literal is properly escaped and"]
+#[doc = " enclosed in quotes (depending on the target language)."]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::format;"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " // the tab must be encoded as \\\\t to not literally print a tab character (\"Hello{tab}World\" vs \"Hello\\tWorld\")"]
+#[doc = " let elements = format!(SimpleFormatContext::default(), [token(\"\\\"Hello\\\\tWorld\\\"\")])?;"]
+#[doc = ""]
+#[doc = " assert_eq!(r#\"\"Hello\\tWorld\"\"#, elements.print()?.as_code());"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
 #[inline]
 pub fn token(text: &'static str) -> Token {
     debug_assert!(text.is_ascii(), "Token must be ASCII text only");
@@ -279,43 +279,43 @@ impl std::fmt::Debug for Token {
     }
 }
 
-/// Creates a source map entry from the passed source `position` to the position in the formatted output.
-///
-/// ## Examples
-///
-/// ```
-/// use ruff_formatter::format;
-/// use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// // the tab must be encoded as \\t to not literally print a tab character ("Hello{tab}World" vs "Hello\tWorld")
-/// use ruff_text_size::TextSize;
-/// use ruff_formatter::SourceMarker;
-///
-///
-/// let elements = format!(SimpleFormatContext::default(), [
-///     source_position(TextSize::new(0)),
-///     token("\"Hello "),
-///     source_position(TextSize::new(8)),
-///     token("'Ruff'"),
-///     source_position(TextSize::new(14)),
-///     token("\""),
-///     source_position(TextSize::new(20))
-/// ])?;
-///
-/// let printed = elements.print()?;
-///
-/// assert_eq!(printed.as_code(), r#""Hello 'Ruff'""#);
-/// assert_eq!(printed.sourcemap(), [
-///     SourceMarker { source: TextSize::new(0), dest: TextSize::new(0) },
-///     SourceMarker { source: TextSize::new(8), dest: TextSize::new(7) },
-///     SourceMarker { source: TextSize::new(14), dest: TextSize::new(13) },
-///     SourceMarker { source: TextSize::new(20), dest: TextSize::new(14) },
-/// ]);
-///
-/// # Ok(())
-/// # }
-/// ```
+#[doc = " Creates a source map entry from the passed source `position` to the position in the formatted output."]
+#[doc = ""]
+#[doc = " ## Examples"]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::format;"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " // the tab must be encoded as \\\\t to not literally print a tab character (\"Hello{tab}World\" vs \"Hello\\tWorld\")"]
+#[doc = " use ruff_text_size::TextSize;"]
+#[doc = " use ruff_formatter::SourceMarker;"]
+#[doc = ""]
+#[doc = ""]
+#[doc = " let elements = format!(SimpleFormatContext::default(), ["]
+#[doc = "     source_position(TextSize::new(0)),"]
+#[doc = "     token(\"\\\"Hello \"),"]
+#[doc = "     source_position(TextSize::new(8)),"]
+#[doc = "     token(\"'Ruff'\"),"]
+#[doc = "     source_position(TextSize::new(14)),"]
+#[doc = "     token(\"\\\"\"),"]
+#[doc = "     source_position(TextSize::new(20))"]
+#[doc = " ])?;"]
+#[doc = ""]
+#[doc = " let printed = elements.print()?;"]
+#[doc = ""]
+#[doc = " assert_eq!(printed.as_code(), r#\"\"Hello 'Ruff'\"\"#);"]
+#[doc = " assert_eq!(printed.sourcemap(), ["]
+#[doc = "     SourceMarker { source: TextSize::new(0), dest: TextSize::new(0) },"]
+#[doc = "     SourceMarker { source: TextSize::new(8), dest: TextSize::new(7) },"]
+#[doc = "     SourceMarker { source: TextSize::new(14), dest: TextSize::new(13) },"]
+#[doc = "     SourceMarker { source: TextSize::new(20), dest: TextSize::new(14) },"]
+#[doc = " ]);"]
+#[doc = ""]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
 pub const fn source_position(position: TextSize) -> SourcePosition {
     SourcePosition(position)
 }
@@ -337,9 +337,6 @@ impl<Context> Format<Context> for SourcePosition {
     }
 }
 
-/// Creates a text from a dynamic string.
-///
-/// This is done by allocating a new string internally.
 pub fn text(text: &str) -> Text<'_> {
     #[cfg(debug_assertions)]
     debug_assert_no_newlines(text);
@@ -372,7 +369,6 @@ impl std::fmt::Debug for Text<'_> {
     }
 }
 
-/// Emits a text as it is written in the source document. Optimized to avoid allocations.
 pub const fn source_text_slice(range: TextRange) -> SourceTextSliceBuilder {
     SourceTextSliceBuilder { range }
 }
@@ -414,56 +410,56 @@ fn debug_assert_no_newlines(text: &str) {
     );
 }
 
-/// Pushes some content to the end of the current line.
-///
-/// ## Examples
-///
-/// ```rust
-/// use ruff_formatter::format;
-/// use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// let elements = format!(SimpleFormatContext::default(), [
-///     token("a"),
-///     line_suffix(&token("c"), 0),
-///     token("b")
-/// ])?;
-///
-/// assert_eq!("abc", elements.print()?.as_code());
-/// # Ok(())
-/// # }
-/// ```
-///
-/// Provide reserved width for the line suffix to include it during measurement.
-/// ```rust
-/// use ruff_formatter::{format, format_args, LineWidth, SimpleFormatContext, SimpleFormatOptions};
-/// use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// let context = SimpleFormatContext::new(SimpleFormatOptions {
-///     line_width: LineWidth::try_from(10).unwrap(),
-///     ..SimpleFormatOptions::default()
-/// });
-///
-/// let elements = format!(context, [
-///     // Breaks
-///     group(&format_args![
-///         if_group_breaks(&token("(")),
-///         soft_block_indent(&format_args![token("a"), line_suffix(&token(" // a comment"), 13)]),
-///         if_group_breaks(&token(")"))
-///         ]),
-///
-///     // Fits
-///     group(&format_args![
-///         if_group_breaks(&token("(")),
-///         soft_block_indent(&format_args![token("a"), line_suffix(&token(" // a comment"), 0)]),
-///         if_group_breaks(&token(")"))
-///     ]),
-/// ])?;
-/// # assert_eq!("(\n\ta // a comment\n)a // a comment", elements.print()?.as_code());
-/// # Ok(())
-/// # }
-/// ```
+#[doc = " Pushes some content to the end of the current line."]
+#[doc = ""]
+#[doc = " ## Examples"]
+#[doc = ""]
+#[doc = " ```rust"]
+#[doc = " use ruff_formatter::format;"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let elements = format!(SimpleFormatContext::default(), ["]
+#[doc = "     token(\"a\"),"]
+#[doc = "     line_suffix(&token(\"c\"), 0),"]
+#[doc = "     token(\"b\")"]
+#[doc = " ])?;"]
+#[doc = ""]
+#[doc = " assert_eq!(\"abc\", elements.print()?.as_code());"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Provide reserved width for the line suffix to include it during measurement."]
+#[doc = " ```rust"]
+#[doc = " use ruff_formatter::{format, format_args, LineWidth, SimpleFormatContext, SimpleFormatOptions};"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let context = SimpleFormatContext::new(SimpleFormatOptions {"]
+#[doc = "     line_width: LineWidth::try_from(10).unwrap(),"]
+#[doc = "     ..SimpleFormatOptions::default()"]
+#[doc = " });"]
+#[doc = ""]
+#[doc = " let elements = format!(context, ["]
+#[doc = "     // Breaks"]
+#[doc = "     group(&format_args!["]
+#[doc = "         if_group_breaks(&token(\"(\")),"]
+#[doc = "         soft_block_indent(&format_args![token(\"a\"), line_suffix(&token(\" // a comment\"), 13)]),"]
+#[doc = "         if_group_breaks(&token(\")\"))"]
+#[doc = "         ]),"]
+#[doc = ""]
+#[doc = "     // Fits"]
+#[doc = "     group(&format_args!["]
+#[doc = "         if_group_breaks(&token(\"(\")),"]
+#[doc = "         soft_block_indent(&format_args![token(\"a\"), line_suffix(&token(\" // a comment\"), 0)]),"]
+#[doc = "         if_group_breaks(&token(\")\"))"]
+#[doc = "     ]),"]
+#[doc = " ])?;"]
+#[doc = " # assert_eq!(\"(\\n\\ta // a comment\\n)a // a comment\", elements.print()?.as_code());"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
 #[inline]
 pub fn line_suffix<Content, Context>(
     inner: &Content,
@@ -502,32 +498,32 @@ impl<Context> std::fmt::Debug for LineSuffix<'_, Context> {
     }
 }
 
-/// Inserts a boundary for line suffixes that forces the printer to print all pending line suffixes.
-/// Helpful if a line suffix shouldn't pass a certain point.
-///
-/// ## Examples
-///
-/// Forces the line suffix "c" to be printed before the token `d`.
-/// ```
-/// use ruff_formatter::format;
-/// use ruff_formatter::prelude::*;
-///
-/// # fn  main() -> FormatResult<()> {
-/// let elements = format!(SimpleFormatContext::default(), [
-///     token("a"),
-///     line_suffix(&token("c"), 0),
-///     token("b"),
-///     line_suffix_boundary(),
-///     token("d")
-/// ])?;
-///
-/// assert_eq!(
-///     "abc\nd",
-///     elements.print()?.as_code()
-/// );
-/// # Ok(())
-/// # }
-/// ```
+#[doc = " Inserts a boundary for line suffixes that forces the printer to print all pending line suffixes."]
+#[doc = " Helpful if a line suffix shouldn't pass a certain point."]
+#[doc = ""]
+#[doc = " ## Examples"]
+#[doc = ""]
+#[doc = " Forces the line suffix \"c\" to be printed before the token `d`."]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::format;"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn  main() -> FormatResult<()> {"]
+#[doc = " let elements = format!(SimpleFormatContext::default(), ["]
+#[doc = "     token(\"a\"),"]
+#[doc = "     line_suffix(&token(\"c\"), 0),"]
+#[doc = "     token(\"b\"),"]
+#[doc = "     line_suffix_boundary(),"]
+#[doc = "     token(\"d\")"]
+#[doc = " ])?;"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     \"abc\\nd\","]
+#[doc = "     elements.print()?.as_code()"]
+#[doc = " );"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
 pub const fn line_suffix_boundary() -> LineSuffixBoundary {
     LineSuffixBoundary
 }
@@ -543,68 +539,68 @@ impl<Context> Format<Context> for LineSuffixBoundary {
     }
 }
 
-/// Marks some content with a label.
-///
-/// This does not directly influence how this content will be printed, but some
-/// parts of the formatter may inspect the [labelled element](Tag::StartLabelled)
-/// using [`FormatElements::has_label`].
-///
-/// ## Examples
-///
-/// ```rust
-/// use ruff_formatter::prelude::*;
-/// use ruff_formatter::{format, write, LineWidth};
-///
-/// #[derive(Debug, Copy, Clone)]
-/// enum MyLabels {
-///     Main
-/// }
-///
-/// impl tag::LabelDefinition for MyLabels {
-///     fn value(&self) -> u64 {
-///         *self as u64
-///     }
-///
-///     fn name(&self) -> &'static str {
-///         match self {
-///             Self::Main => "Main"
-///         }
-///     }
-/// }
-///
-/// # fn main() -> FormatResult<()> {
-/// let formatted = format!(
-///     SimpleFormatContext::default(),
-///     [format_with(|f| {
-///         let mut recording = f.start_recording();
-///         write!(recording, [
-///             labelled(
-///                 LabelId::of(MyLabels::Main),
-///                 &token("'I have a label'")
-///             )
-///         ])?;
-///
-///         let recorded = recording.stop();
-///
-///         let is_labelled = recorded.first().is_some_and( |element| element.has_label(LabelId::of(MyLabels::Main)));
-///
-///         if is_labelled {
-///             write!(f, [token(" has label `Main`")])
-///         } else {
-///             write!(f, [token(" doesn't have label `Main`")])
-///         }
-///     })]
-/// )?;
-///
-/// assert_eq!("'I have a label' has label `Main`", formatted.print()?.as_code());
-/// # Ok(())
-/// # }
-/// ```
-///
-/// ## Alternatives
-///
-/// Use `Memoized.inspect(f)?.has_label(LabelId::of::<SomeLabelId>()` if you need to know if some content breaks that should
-/// only be written later.
+#[doc = " Marks some content with a label."]
+#[doc = ""]
+#[doc = " This does not directly influence how this content will be printed, but some"]
+#[doc = " parts of the formatter may inspect the [labelled element](Tag::StartLabelled)"]
+#[doc = " using [`FormatElements::has_label`]."]
+#[doc = ""]
+#[doc = " ## Examples"]
+#[doc = ""]
+#[doc = " ```rust"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = " use ruff_formatter::{format, write, LineWidth};"]
+#[doc = ""]
+#[doc = " #[derive(Debug, Copy, Clone)]"]
+#[doc = " enum MyLabels {"]
+#[doc = "     Main"]
+#[doc = " }"]
+#[doc = ""]
+#[doc = " impl tag::LabelDefinition for MyLabels {"]
+#[doc = "     fn value(&self) -> u64 {"]
+#[doc = "         *self as u64"]
+#[doc = "     }"]
+#[doc = ""]
+#[doc = "     fn name(&self) -> &'static str {"]
+#[doc = "         match self {"]
+#[doc = "             Self::Main => \"Main\""]
+#[doc = "         }"]
+#[doc = "     }"]
+#[doc = " }"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let formatted = format!("]
+#[doc = "     SimpleFormatContext::default(),"]
+#[doc = "     [format_with(|f| {"]
+#[doc = "         let mut recording = f.start_recording();"]
+#[doc = "         write!(recording, ["]
+#[doc = "             labelled("]
+#[doc = "                 LabelId::of(MyLabels::Main),"]
+#[doc = "                 &token(\"'I have a label'\")"]
+#[doc = "             )"]
+#[doc = "         ])?;"]
+#[doc = ""]
+#[doc = "         let recorded = recording.stop();"]
+#[doc = ""]
+#[doc = "         let is_labelled = recorded.first().is_some_and( |element| element.has_label(LabelId::of(MyLabels::Main)));"]
+#[doc = ""]
+#[doc = "         if is_labelled {"]
+#[doc = "             write!(f, [token(\" has label `Main`\")])"]
+#[doc = "         } else {"]
+#[doc = "             write!(f, [token(\" doesn't have label `Main`\")])"]
+#[doc = "         }"]
+#[doc = "     })]"]
+#[doc = " )?;"]
+#[doc = ""]
+#[doc = " assert_eq!(\"'I have a label' has label `Main`\", formatted.print()?.as_code());"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " ## Alternatives"]
+#[doc = ""]
+#[doc = " Use `Memoized.inspect(f)?.has_label(LabelId::of::<SomeLabelId>()` if you need to know if some content breaks that should"]
+#[doc = " only be written later."]
 #[inline]
 pub fn labelled<Content, Context>(
     label_id: LabelId,
@@ -644,22 +640,22 @@ impl<Context> std::fmt::Debug for FormatLabelled<'_, Context> {
     }
 }
 
-/// Inserts a single space. Allows to separate different tokens.
-///
-/// # Examples
-///
-/// ```
-/// use ruff_formatter::format;
-/// use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// // the tab must be encoded as \\t to not literally print a tab character ("Hello{tab}World" vs "Hello\tWorld")
-/// let elements = format!(SimpleFormatContext::default(), [token("a"), space(), token("b")])?;
-///
-/// assert_eq!("a b", elements.print()?.as_code());
-/// # Ok(())
-/// # }
-/// ```
+#[doc = " Inserts a single space. Allows to separate different tokens."]
+#[doc = ""]
+#[doc = " # Examples"]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::format;"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " // the tab must be encoded as \\\\t to not literally print a tab character (\"Hello{tab}World\" vs \"Hello\\tWorld\")"]
+#[doc = " let elements = format!(SimpleFormatContext::default(), [token(\"a\"), space(), token(\"b\")])?;"]
+#[doc = ""]
+#[doc = " assert_eq!(\"a b\", elements.print()?.as_code());"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
 #[inline]
 pub const fn space() -> Space {
     Space
@@ -676,41 +672,41 @@ impl<Context> Format<Context> for Space {
     }
 }
 
-/// It adds a level of indentation to the given content
-///
-/// It doesn't add any line breaks at the edges of the content, meaning that
-/// the line breaks have to be manually added.
-///
-/// This helper should be used only in rare cases, instead you should rely more on
-/// [`block_indent`] and [`soft_block_indent`]
-///
-/// # Examples
-///
-/// ```
-/// use ruff_formatter::{format, format_args};
-/// use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// let block = format!(SimpleFormatContext::default(), [
-///     token("switch {"),
-///     block_indent(&format_args![
-///         token("default:"),
-///         indent(&format_args![
-///             // this is where we want to use a
-///             hard_line_break(),
-///             token("break;"),
-///         ])
-///     ]),
-///     token("}"),
-/// ])?;
-///
-/// assert_eq!(
-///     "switch {\n\tdefault:\n\t\tbreak;\n}",
-///     block.print()?.as_code()
-/// );
-/// # Ok(())
-/// # }
-/// ```
+#[doc = " It adds a level of indentation to the given content"]
+#[doc = ""]
+#[doc = " It doesn't add any line breaks at the edges of the content, meaning that"]
+#[doc = " the line breaks have to be manually added."]
+#[doc = ""]
+#[doc = " This helper should be used only in rare cases, instead you should rely more on"]
+#[doc = " [`block_indent`] and [`soft_block_indent`]"]
+#[doc = ""]
+#[doc = " # Examples"]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::{format, format_args};"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let block = format!(SimpleFormatContext::default(), ["]
+#[doc = "     token(\"switch {\"),"]
+#[doc = "     block_indent(&format_args!["]
+#[doc = "         token(\"default:\"),"]
+#[doc = "         indent(&format_args!["]
+#[doc = "             // this is where we want to use a"]
+#[doc = "             hard_line_break(),"]
+#[doc = "             token(\"break;\"),"]
+#[doc = "         ])"]
+#[doc = "     ]),"]
+#[doc = "     token(\"}\"),"]
+#[doc = " ])?;"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     \"switch {\\n\\tdefault:\\n\\t\\tbreak;\\n}\","]
+#[doc = "     block.print()?.as_code()"]
+#[doc = " );"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
 #[inline]
 pub fn indent<Content, Context>(content: &Content) -> Indent<'_, Context>
 where
@@ -742,46 +738,46 @@ impl<Context> std::fmt::Debug for Indent<'_, Context> {
     }
 }
 
-/// It reduces the indentation for the given content depending on the closest [indent] or [align] parent element.
-/// - [align] Undoes the spaces added by [align]
-/// - [indent] Reduces the indentation level by one
-///
-/// This is a No-op if the indentation level is zero.
-///
-/// # Examples
-///
-/// ```
-/// use ruff_formatter::{format, format_args};
-/// use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// let block = format!(SimpleFormatContext::default(), [
-///     token("root"),
-///     align(2, &format_args![
-///         hard_line_break(),
-///         token("aligned"),
-///         dedent(&format_args![
-///             hard_line_break(),
-///             token("not aligned"),
-///         ]),
-///         dedent(&indent(&format_args![
-///             hard_line_break(),
-///             token("Indented, not aligned")
-///         ]))
-///     ]),
-///     dedent(&format_args![
-///         hard_line_break(),
-///         token("Dedent on root level is a no-op.")
-///     ])
-/// ])?;
-///
-/// assert_eq!(
-///     "root\n  aligned\nnot aligned\n\tIndented, not aligned\nDedent on root level is a no-op.",
-///     block.print()?.as_code()
-/// );
-/// # Ok(())
-/// # }
-/// ```
+#[doc = " It reduces the indentation for the given content depending on the closest [indent] or [align] parent element."]
+#[doc = " - [align] Undoes the spaces added by [align]"]
+#[doc = " - [indent] Reduces the indentation level by one"]
+#[doc = ""]
+#[doc = " This is a No-op if the indentation level is zero."]
+#[doc = ""]
+#[doc = " # Examples"]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::{format, format_args};"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let block = format!(SimpleFormatContext::default(), ["]
+#[doc = "     token(\"root\"),"]
+#[doc = "     align(2, &format_args!["]
+#[doc = "         hard_line_break(),"]
+#[doc = "         token(\"aligned\"),"]
+#[doc = "         dedent(&format_args!["]
+#[doc = "             hard_line_break(),"]
+#[doc = "             token(\"not aligned\"),"]
+#[doc = "         ]),"]
+#[doc = "         dedent(&indent(&format_args!["]
+#[doc = "             hard_line_break(),"]
+#[doc = "             token(\"Indented, not aligned\")"]
+#[doc = "         ]))"]
+#[doc = "     ]),"]
+#[doc = "     dedent(&format_args!["]
+#[doc = "         hard_line_break(),"]
+#[doc = "         token(\"Dedent on root level is a no-op.\")"]
+#[doc = "     ])"]
+#[doc = " ])?;"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     \"root\\n  aligned\\nnot aligned\\n\\tIndented, not aligned\\nDedent on root level is a no-op.\","]
+#[doc = "     block.print()?.as_code()"]
+#[doc = " );"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
 #[inline]
 pub fn dedent<Content, Context>(content: &Content) -> Dedent<'_, Context>
 where
@@ -815,48 +811,48 @@ impl<Context> std::fmt::Debug for Dedent<'_, Context> {
     }
 }
 
-/// It resets the indent document so that the content will be printed at the start of the line.
-///
-/// # Examples
-///
-/// ```
-/// use ruff_formatter::{format, format_args};
-/// use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// let block = format!(SimpleFormatContext::default(), [
-///     token("root"),
-///     indent(&format_args![
-///         hard_line_break(),
-///         token("indent level 1"),
-///         indent(&format_args![
-///             hard_line_break(),
-///             token("indent level 2"),
-///             align(2, &format_args![
-///                 hard_line_break(),
-///                 token("two space align"),
-///                 dedent_to_root(&format_args![
-///                     hard_line_break(),
-///                     token("starts at the beginning of the line")
-///                 ]),
-///             ]),
-///             hard_line_break(),
-///             token("end indent level 2"),
-///         ])
-///  ]),
-/// ])?;
-///
-/// assert_eq!(
-///     "root\n\tindent level 1\n\t\tindent level 2\n\t\t  two space align\nstarts at the beginning of the line\n\t\tend indent level 2",
-///     block.print()?.as_code()
-/// );
-/// # Ok(())
-/// # }
-/// ```
-///
-/// ## Prettier
-///
-/// This resembles the behaviour of Prettier's `align(Number.NEGATIVE_INFINITY, content)` IR element.
+#[doc = " It resets the indent document so that the content will be printed at the start of the line."]
+#[doc = ""]
+#[doc = " # Examples"]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::{format, format_args};"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let block = format!(SimpleFormatContext::default(), ["]
+#[doc = "     token(\"root\"),"]
+#[doc = "     indent(&format_args!["]
+#[doc = "         hard_line_break(),"]
+#[doc = "         token(\"indent level 1\"),"]
+#[doc = "         indent(&format_args!["]
+#[doc = "             hard_line_break(),"]
+#[doc = "             token(\"indent level 2\"),"]
+#[doc = "             align(2, &format_args!["]
+#[doc = "                 hard_line_break(),"]
+#[doc = "                 token(\"two space align\"),"]
+#[doc = "                 dedent_to_root(&format_args!["]
+#[doc = "                     hard_line_break(),"]
+#[doc = "                     token(\"starts at the beginning of the line\")"]
+#[doc = "                 ]),"]
+#[doc = "             ]),"]
+#[doc = "             hard_line_break(),"]
+#[doc = "             token(\"end indent level 2\"),"]
+#[doc = "         ])"]
+#[doc = "  ]),"]
+#[doc = " ])?;"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     \"root\\n\\tindent level 1\\n\\t\\tindent level 2\\n\\t\\t  two space align\\nstarts at the beginning of the line\\n\\t\\tend indent level 2\","]
+#[doc = "     block.print()?.as_code()"]
+#[doc = " );"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " ## Prettier"]
+#[doc = ""]
+#[doc = " This resembles the behaviour of Prettier's `align(Number.NEGATIVE_INFINITY, content)` IR element."]
 #[inline]
 pub fn dedent_to_root<Content, Context>(content: &Content) -> Dedent<'_, Context>
 where
@@ -868,110 +864,110 @@ where
     }
 }
 
-/// Aligns its content by indenting the content by `count` spaces.
-///
-/// [align] is a variant of `[indent]` that indents its content by a specified number of spaces rather than
-/// using the configured indent character (tab or a specified number of spaces).
-///
-/// You should use [align] when you want to indent a content by a specific number of spaces.
-/// Using [indent] is preferred in all other situations as it respects the users preferred indent character.
-///
-/// # Examples
-///
-/// ## Tab indentation
-///
-/// ```
-/// use std::num::NonZeroU8;
-/// use ruff_formatter::{format, format_args};
-/// use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// let block = format!(SimpleFormatContext::default(), [
-///     token("a"),
-///     hard_line_break(),
-///     token("?"),
-///     space(),
-///     align(2, &format_args![
-///         token("function () {"),
-///         hard_line_break(),
-///         token("}"),
-///     ]),
-///     hard_line_break(),
-///     token(":"),
-///     space(),
-///     align(2, &format_args![
-///         token("function () {"),
-///         block_indent(&token("console.log('test');")),
-///         token("}"),
-///     ]),
-///     token(";")
-/// ])?;
-///
-/// assert_eq!(
-///     "a\n? function () {\n  }\n: function () {\n\t\tconsole.log('test');\n  };",
-///     block.print()?.as_code()
-/// );
-/// # Ok(())
-/// # }
-/// ```
-///
-/// You can see that:
-///
-/// - the printer indents the function's `}` by two spaces because it is inside of an `align`.
-/// - the block `console.log` gets indented by two tabs.
-///   This is because `align` increases the indentation level by one (same as `indent`)
-///   if you nest an `indent` inside an `align`.
-///   Meaning that, `align > ... > indent` results in the same indentation as `indent > ... > indent`.
-///
-/// ## Spaces indentation
-///
-/// ```
-/// use std::num::NonZeroU8;
-/// use ruff_formatter::{format, format_args, IndentStyle, SimpleFormatOptions};
-/// use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// use ruff_formatter::IndentWidth;
-/// let context = SimpleFormatContext::new(SimpleFormatOptions {
-///     indent_style: IndentStyle::Space,
-///     indent_width: IndentWidth::try_from(4).unwrap(),
-///     ..SimpleFormatOptions::default()
-/// });
-///
-/// let block = format!(context, [
-///     token("a"),
-///     hard_line_break(),
-///     token("?"),
-///     space(),
-///     align(2, &format_args![
-///         token("function () {"),
-///         hard_line_break(),
-///         token("}"),
-///     ]),
-///     hard_line_break(),
-///     token(":"),
-///     space(),
-///     align(2, &format_args![
-///         token("function () {"),
-///         block_indent(&token("console.log('test');")),
-///         token("}"),
-///     ]),
-///     token(";")
-/// ])?;
-///
-/// assert_eq!(
-///     "a\n? function () {\n  }\n: function () {\n      console.log('test');\n  };",
-///     block.print()?.as_code()
-/// );
-/// # Ok(())
-/// # }
-/// ```
-///
-/// The printing of `align` differs if using spaces as indentation sequence *and* it contains an `indent`.
-/// You can see the difference when comparing the indentation of the `console.log(...)` expression to the previous example:
-///
-/// - tab indentation: Printer indents the expression with two tabs because the `align` increases the indentation level.
-/// - space indentation: Printer indents the expression by 4 spaces (one indentation level) **and** 2 spaces for the align.
+#[doc = " Aligns its content by indenting the content by `count` spaces."]
+#[doc = ""]
+#[doc = " [align] is a variant of `[indent]` that indents its content by a specified number of spaces rather than"]
+#[doc = " using the configured indent character (tab or a specified number of spaces)."]
+#[doc = ""]
+#[doc = " You should use [align] when you want to indent a content by a specific number of spaces."]
+#[doc = " Using [indent] is preferred in all other situations as it respects the users preferred indent character."]
+#[doc = ""]
+#[doc = " # Examples"]
+#[doc = ""]
+#[doc = " ## Tab indentation"]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = " use std::num::NonZeroU8;"]
+#[doc = " use ruff_formatter::{format, format_args};"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let block = format!(SimpleFormatContext::default(), ["]
+#[doc = "     token(\"a\"),"]
+#[doc = "     hard_line_break(),"]
+#[doc = "     token(\"?\"),"]
+#[doc = "     space(),"]
+#[doc = "     align(2, &format_args!["]
+#[doc = "         token(\"function () {\"),"]
+#[doc = "         hard_line_break(),"]
+#[doc = "         token(\"}\"),"]
+#[doc = "     ]),"]
+#[doc = "     hard_line_break(),"]
+#[doc = "     token(\":\"),"]
+#[doc = "     space(),"]
+#[doc = "     align(2, &format_args!["]
+#[doc = "         token(\"function () {\"),"]
+#[doc = "         block_indent(&token(\"console.log('test');\")),"]
+#[doc = "         token(\"}\"),"]
+#[doc = "     ]),"]
+#[doc = "     token(\";\")"]
+#[doc = " ])?;"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     \"a\\n? function () {\\n  }\\n: function () {\\n\\t\\tconsole.log('test');\\n  };\","]
+#[doc = "     block.print()?.as_code()"]
+#[doc = " );"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " You can see that:"]
+#[doc = ""]
+#[doc = " - the printer indents the function's `}` by two spaces because it is inside of an `align`."]
+#[doc = " - the block `console.log` gets indented by two tabs."]
+#[doc = "   This is because `align` increases the indentation level by one (same as `indent`)"]
+#[doc = "   if you nest an `indent` inside an `align`."]
+#[doc = "   Meaning that, `align > ... > indent` results in the same indentation as `indent > ... > indent`."]
+#[doc = ""]
+#[doc = " ## Spaces indentation"]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = " use std::num::NonZeroU8;"]
+#[doc = " use ruff_formatter::{format, format_args, IndentStyle, SimpleFormatOptions};"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " use ruff_formatter::IndentWidth;"]
+#[doc = " let context = SimpleFormatContext::new(SimpleFormatOptions {"]
+#[doc = "     indent_style: IndentStyle::Space,"]
+#[doc = "     indent_width: IndentWidth::try_from(4).unwrap(),"]
+#[doc = "     ..SimpleFormatOptions::default()"]
+#[doc = " });"]
+#[doc = ""]
+#[doc = " let block = format!(context, ["]
+#[doc = "     token(\"a\"),"]
+#[doc = "     hard_line_break(),"]
+#[doc = "     token(\"?\"),"]
+#[doc = "     space(),"]
+#[doc = "     align(2, &format_args!["]
+#[doc = "         token(\"function () {\"),"]
+#[doc = "         hard_line_break(),"]
+#[doc = "         token(\"}\"),"]
+#[doc = "     ]),"]
+#[doc = "     hard_line_break(),"]
+#[doc = "     token(\":\"),"]
+#[doc = "     space(),"]
+#[doc = "     align(2, &format_args!["]
+#[doc = "         token(\"function () {\"),"]
+#[doc = "         block_indent(&token(\"console.log('test');\")),"]
+#[doc = "         token(\"}\"),"]
+#[doc = "     ]),"]
+#[doc = "     token(\";\")"]
+#[doc = " ])?;"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     \"a\\n? function () {\\n  }\\n: function () {\\n      console.log('test');\\n  };\","]
+#[doc = "     block.print()?.as_code()"]
+#[doc = " );"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " The printing of `align` differs if using spaces as indentation sequence *and* it contains an `indent`."]
+#[doc = " You can see the difference when comparing the indentation of the `console.log(...)` expression to the previous example:"]
+#[doc = ""]
+#[doc = " - tab indentation: Printer indents the expression with two tabs because the `align` increases the indentation level."]
+#[doc = " - space indentation: Printer indents the expression by 4 spaces (one indentation level) **and** 2 spaces for the align."]
 pub fn align<Content, Context>(count: u8, content: &Content) -> Align<'_, Context>
 where
     Content: Format<Context>,
@@ -1007,40 +1003,40 @@ impl<Context> std::fmt::Debug for Align<'_, Context> {
     }
 }
 
-/// Inserts a hard line break before and after the content and increases the indentation level for the content by one.
-///
-/// Block indents indent a block of code, such as in a function body, and therefore insert a line
-/// break before and after the content.
-///
-/// Doesn't create an indentation if the passed in content is empty.
-///
-/// # Examples
-///
-/// ```
-/// use ruff_formatter::{format, format_args};
-/// use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// let block = format![
-///     SimpleFormatContext::default(),
-///     [
-///         token("{"),
-///         block_indent(&format_args![
-///             token("let a = 10;"),
-///             hard_line_break(),
-///             token("let c = a + 5;"),
-///         ]),
-///         token("}"),
-///     ]
-/// ]?;
-///
-/// assert_eq!(
-///     "{\n\tlet a = 10;\n\tlet c = a + 5;\n}",
-///     block.print()?.as_code()
-/// );
-/// # Ok(())
-/// # }
-/// ```
+#[doc = " Inserts a hard line break before and after the content and increases the indentation level for the content by one."]
+#[doc = ""]
+#[doc = " Block indents indent a block of code, such as in a function body, and therefore insert a line"]
+#[doc = " break before and after the content."]
+#[doc = ""]
+#[doc = " Doesn't create an indentation if the passed in content is empty."]
+#[doc = ""]
+#[doc = " # Examples"]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::{format, format_args};"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let block = format!["]
+#[doc = "     SimpleFormatContext::default(),"]
+#[doc = "     ["]
+#[doc = "         token(\"{\"),"]
+#[doc = "         block_indent(&format_args!["]
+#[doc = "             token(\"let a = 10;\"),"]
+#[doc = "             hard_line_break(),"]
+#[doc = "             token(\"let c = a + 5;\"),"]
+#[doc = "         ]),"]
+#[doc = "         token(\"}\"),"]
+#[doc = "     ]"]
+#[doc = " ]?;"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     \"{\\n\\tlet a = 10;\\n\\tlet c = a + 5;\\n}\","]
+#[doc = "     block.print()?.as_code()"]
+#[doc = " );"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
 #[inline]
 pub fn block_indent<Context>(content: &impl Format<Context>) -> BlockIndent<'_, Context> {
     BlockIndent {
@@ -1049,69 +1045,69 @@ pub fn block_indent<Context>(content: &impl Format<Context>) -> BlockIndent<'_, 
     }
 }
 
-/// Indents the content by inserting a line break before and after the content and increasing
-/// the indentation level for the content by one if the enclosing group doesn't fit on a single line.
-/// Doesn't change the formatting if the enclosing group fits on a single line.
-///
-/// # Examples
-///
-/// Indents the content by one level and puts in new lines if the enclosing `Group` doesn't fit on a single line
-///
-/// ```
-/// use ruff_formatter::{format, format_args, LineWidth, SimpleFormatOptions};
-/// use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// let context = SimpleFormatContext::new(SimpleFormatOptions {
-///     line_width: LineWidth::try_from(10).unwrap(),
-///     ..SimpleFormatOptions::default()
-/// });
-///
-/// let elements = format!(context, [
-///     group(&format_args![
-///         token("["),
-///         soft_block_indent(&format_args![
-///             token("'First string',"),
-///             soft_line_break_or_space(),
-///             token("'second string',"),
-///         ]),
-///         token("]"),
-///     ])
-/// ])?;
-///
-/// assert_eq!(
-///     "[\n\t'First string',\n\t'second string',\n]",
-///     elements.print()?.as_code()
-/// );
-/// # Ok(())
-/// # }
-/// ```
-///
-/// Doesn't change the formatting if the enclosing `Group` fits on a single line
-/// ```
-/// use ruff_formatter::{format, format_args};
-/// use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// let elements = format!(SimpleFormatContext::default(), [
-///     group(&format_args![
-///         token("["),
-///         soft_block_indent(&format_args![
-///             token("5,"),
-///             soft_line_break_or_space(),
-///             token("10"),
-///         ]),
-///         token("]"),
-///     ])
-/// ])?;
-///
-/// assert_eq!(
-///     "[5, 10]",
-///     elements.print()?.as_code()
-/// );
-/// # Ok(())
-/// # }
-/// ```
+#[doc = " Indents the content by inserting a line break before and after the content and increasing"]
+#[doc = " the indentation level for the content by one if the enclosing group doesn't fit on a single line."]
+#[doc = " Doesn't change the formatting if the enclosing group fits on a single line."]
+#[doc = ""]
+#[doc = " # Examples"]
+#[doc = ""]
+#[doc = " Indents the content by one level and puts in new lines if the enclosing `Group` doesn't fit on a single line"]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::{format, format_args, LineWidth, SimpleFormatOptions};"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let context = SimpleFormatContext::new(SimpleFormatOptions {"]
+#[doc = "     line_width: LineWidth::try_from(10).unwrap(),"]
+#[doc = "     ..SimpleFormatOptions::default()"]
+#[doc = " });"]
+#[doc = ""]
+#[doc = " let elements = format!(context, ["]
+#[doc = "     group(&format_args!["]
+#[doc = "         token(\"[\"),"]
+#[doc = "         soft_block_indent(&format_args!["]
+#[doc = "             token(\"'First string',\"),"]
+#[doc = "             soft_line_break_or_space(),"]
+#[doc = "             token(\"'second string',\"),"]
+#[doc = "         ]),"]
+#[doc = "         token(\"]\"),"]
+#[doc = "     ])"]
+#[doc = " ])?;"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     \"[\\n\\t'First string',\\n\\t'second string',\\n]\","]
+#[doc = "     elements.print()?.as_code()"]
+#[doc = " );"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Doesn't change the formatting if the enclosing `Group` fits on a single line"]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::{format, format_args};"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let elements = format!(SimpleFormatContext::default(), ["]
+#[doc = "     group(&format_args!["]
+#[doc = "         token(\"[\"),"]
+#[doc = "         soft_block_indent(&format_args!["]
+#[doc = "             token(\"5,\"),"]
+#[doc = "             soft_line_break_or_space(),"]
+#[doc = "             token(\"10\"),"]
+#[doc = "         ]),"]
+#[doc = "         token(\"]\"),"]
+#[doc = "     ])"]
+#[doc = " ])?;"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     \"[5, 10]\","]
+#[doc = "     elements.print()?.as_code()"]
+#[doc = " );"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
 #[inline]
 pub fn soft_block_indent<Context>(content: &impl Format<Context>) -> BlockIndent<'_, Context> {
     BlockIndent {
@@ -1120,72 +1116,72 @@ pub fn soft_block_indent<Context>(content: &impl Format<Context>) -> BlockIndent
     }
 }
 
-/// If the enclosing `Group` doesn't fit on a single line, inserts a line break and indent.
-/// Otherwise, just inserts a space.
-///
-/// Line indents are used to break a single line of code, and therefore only insert a line
-/// break before the content and not after the content.
-///
-/// # Examples
-///
-/// Indents the content by one level and puts in new lines if the enclosing `Group` doesn't
-/// fit on a single line. Otherwise, just inserts a space.
-///
-/// ```
-/// use ruff_formatter::{format, format_args, LineWidth, SimpleFormatOptions};
-/// use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// let context = SimpleFormatContext::new(SimpleFormatOptions {
-///     line_width: LineWidth::try_from(10).unwrap(),
-///     ..SimpleFormatOptions::default()
-/// });
-///
-/// let elements = format!(context, [
-///     group(&format_args![
-///         token("name"),
-///         space(),
-///         token("="),
-///         soft_line_indent_or_space(&format_args![
-///             token("firstName"),
-///             space(),
-///             token("+"),
-///             space(),
-///             token("lastName"),
-///         ]),
-///     ])
-/// ])?;
-///
-/// assert_eq!(
-///     "name =\n\tfirstName + lastName",
-///     elements.print()?.as_code()
-/// );
-/// # Ok(())
-/// # }
-/// ```
-///
-/// Only adds a space if the enclosing `Group` fits on a single line
-/// ```
-/// use ruff_formatter::{format, format_args};
-/// use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// let elements = format!(SimpleFormatContext::default(), [
-///     group(&format_args![
-///         token("a"),
-///         space(),
-///         token("="),
-///         soft_line_indent_or_space(&token("10")),
-///     ])
-/// ])?;
-///
-/// assert_eq!(
-///     "a = 10",
-///     elements.print()?.as_code()
-/// );
-/// # Ok(())
-/// # }
-/// ```
+#[doc = " If the enclosing `Group` doesn't fit on a single line, inserts a line break and indent."]
+#[doc = " Otherwise, just inserts a space."]
+#[doc = ""]
+#[doc = " Line indents are used to break a single line of code, and therefore only insert a line"]
+#[doc = " break before the content and not after the content."]
+#[doc = ""]
+#[doc = " # Examples"]
+#[doc = ""]
+#[doc = " Indents the content by one level and puts in new lines if the enclosing `Group` doesn't"]
+#[doc = " fit on a single line. Otherwise, just inserts a space."]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::{format, format_args, LineWidth, SimpleFormatOptions};"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let context = SimpleFormatContext::new(SimpleFormatOptions {"]
+#[doc = "     line_width: LineWidth::try_from(10).unwrap(),"]
+#[doc = "     ..SimpleFormatOptions::default()"]
+#[doc = " });"]
+#[doc = ""]
+#[doc = " let elements = format!(context, ["]
+#[doc = "     group(&format_args!["]
+#[doc = "         token(\"name\"),"]
+#[doc = "         space(),"]
+#[doc = "         token(\"=\"),"]
+#[doc = "         soft_line_indent_or_space(&format_args!["]
+#[doc = "             token(\"firstName\"),"]
+#[doc = "             space(),"]
+#[doc = "             token(\"+\"),"]
+#[doc = "             space(),"]
+#[doc = "             token(\"lastName\"),"]
+#[doc = "         ]),"]
+#[doc = "     ])"]
+#[doc = " ])?;"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     \"name =\\n\\tfirstName + lastName\","]
+#[doc = "     elements.print()?.as_code()"]
+#[doc = " );"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Only adds a space if the enclosing `Group` fits on a single line"]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::{format, format_args};"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let elements = format!(SimpleFormatContext::default(), ["]
+#[doc = "     group(&format_args!["]
+#[doc = "         token(\"a\"),"]
+#[doc = "         space(),"]
+#[doc = "         token(\"=\"),"]
+#[doc = "         soft_line_indent_or_space(&token(\"10\")),"]
+#[doc = "     ])"]
+#[doc = " ])?;"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     \"a = 10\","]
+#[doc = "     elements.print()?.as_code()"]
+#[doc = " );"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
 #[inline]
 pub fn soft_line_indent_or_space<Context>(
     content: &impl Format<Context>,
@@ -1259,69 +1255,69 @@ impl<Context> std::fmt::Debug for BlockIndent<'_, Context> {
     }
 }
 
-/// Adds spaces around the content if its enclosing group fits on a line, otherwise indents the content and separates it by line breaks.
-///
-/// # Examples
-///
-/// Adds line breaks and indents the content if the enclosing group doesn't fit on the line.
-///
-/// ```
-/// use ruff_formatter::{format, format_args, LineWidth, SimpleFormatOptions};
-/// use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// let context = SimpleFormatContext::new(SimpleFormatOptions {
-///     line_width: LineWidth::try_from(10).unwrap(),
-///     ..SimpleFormatOptions::default()
-/// });
-///
-/// let elements = format!(context, [
-///     group(&format_args![
-///         token("{"),
-///         soft_space_or_block_indent(&format_args![
-///             token("aPropertyThatExceeds"),
-///             token(":"),
-///             space(),
-///             token("'line width'"),
-///         ]),
-///         token("}")
-///     ])
-/// ])?;
-///
-/// assert_eq!(
-///     "{\n\taPropertyThatExceeds: 'line width'\n}",
-///     elements.print()?.as_code()
-/// );
-/// # Ok(())
-/// # }
-/// ```
-///
-/// Adds spaces around the content if the group fits on the line
-/// ```
-/// use ruff_formatter::{format, format_args};
-/// use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// let elements = format!(SimpleFormatContext::default(), [
-///     group(&format_args![
-///         token("{"),
-///         soft_space_or_block_indent(&format_args![
-///             token("a"),
-///             token(":"),
-///             space(),
-///             token("5"),
-///         ]),
-///         token("}")
-///     ])
-/// ])?;
-///
-/// assert_eq!(
-///     "{ a: 5 }",
-///     elements.print()?.as_code()
-/// );
-/// # Ok(())
-/// # }
-/// ```
+#[doc = " Adds spaces around the content if its enclosing group fits on a line, otherwise indents the content and separates it by line breaks."]
+#[doc = ""]
+#[doc = " # Examples"]
+#[doc = ""]
+#[doc = " Adds line breaks and indents the content if the enclosing group doesn't fit on the line."]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::{format, format_args, LineWidth, SimpleFormatOptions};"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let context = SimpleFormatContext::new(SimpleFormatOptions {"]
+#[doc = "     line_width: LineWidth::try_from(10).unwrap(),"]
+#[doc = "     ..SimpleFormatOptions::default()"]
+#[doc = " });"]
+#[doc = ""]
+#[doc = " let elements = format!(context, ["]
+#[doc = "     group(&format_args!["]
+#[doc = "         token(\"{\"),"]
+#[doc = "         soft_space_or_block_indent(&format_args!["]
+#[doc = "             token(\"aPropertyThatExceeds\"),"]
+#[doc = "             token(\":\"),"]
+#[doc = "             space(),"]
+#[doc = "             token(\"'line width'\"),"]
+#[doc = "         ]),"]
+#[doc = "         token(\"}\")"]
+#[doc = "     ])"]
+#[doc = " ])?;"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     \"{\\n\\taPropertyThatExceeds: 'line width'\\n}\","]
+#[doc = "     elements.print()?.as_code()"]
+#[doc = " );"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Adds spaces around the content if the group fits on the line"]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::{format, format_args};"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let elements = format!(SimpleFormatContext::default(), ["]
+#[doc = "     group(&format_args!["]
+#[doc = "         token(\"{\"),"]
+#[doc = "         soft_space_or_block_indent(&format_args!["]
+#[doc = "             token(\"a\"),"]
+#[doc = "             token(\":\"),"]
+#[doc = "             space(),"]
+#[doc = "             token(\"5\"),"]
+#[doc = "         ]),"]
+#[doc = "         token(\"}\")"]
+#[doc = "     ])"]
+#[doc = " ])?;"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     \"{ a: 5 }\","]
+#[doc = "     elements.print()?.as_code()"]
+#[doc = " );"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
 pub fn soft_space_or_block_indent<Context>(
     content: &impl Format<Context>,
 ) -> BlockIndent<'_, Context> {
@@ -1331,78 +1327,78 @@ pub fn soft_space_or_block_indent<Context>(
     }
 }
 
-/// Creates a logical `Group` around the content that should either consistently be printed on a single line
-/// or broken across multiple lines.
-///
-/// The printer will try to print the content of the `Group` on a single line, ignoring all soft line breaks and
-/// emitting spaces for soft line breaks or spaces. The printer tracks back if it isn't successful either
-/// because it encountered a hard line break, or because printing the `Group` on a single line exceeds
-/// the configured line width, and thus it must print all its content on multiple lines,
-/// emitting line breaks for all line break kinds.
-///
-/// # Examples
-///
-/// `Group` that fits on a single line
-///
-/// ```
-/// use ruff_formatter::{format, format_args};
-/// use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// let elements = format!(SimpleFormatContext::default(), [
-///     group(&format_args![
-///         token("["),
-///         soft_block_indent(&format_args![
-///             token("1,"),
-///             soft_line_break_or_space(),
-///             token("2,"),
-///             soft_line_break_or_space(),
-///             token("3"),
-///         ]),
-///         token("]"),
-///     ])
-/// ])?;
-///
-/// assert_eq!(
-///     "[1, 2, 3]",
-///     elements.print()?.as_code()
-/// );
-/// # Ok(())
-/// # }
-/// ```
-///
-/// The printer breaks the `Group` over multiple lines if its content doesn't fit on a single line
-/// ```
-/// use ruff_formatter::{format, format_args, LineWidth, SimpleFormatOptions};
-/// use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// let context = SimpleFormatContext::new(SimpleFormatOptions {
-///     line_width: LineWidth::try_from(20).unwrap(),
-///     ..SimpleFormatOptions::default()
-/// });
-///
-/// let elements = format!(context, [
-///     group(&format_args![
-///         token("["),
-///         soft_block_indent(&format_args![
-///             token("'Good morning! How are you today?',"),
-///             soft_line_break_or_space(),
-///             token("2,"),
-///             soft_line_break_or_space(),
-///             token("3"),
-///         ]),
-///         token("]"),
-///     ])
-/// ])?;
-///
-/// assert_eq!(
-///     "[\n\t'Good morning! How are you today?',\n\t2,\n\t3\n]",
-///     elements.print()?.as_code()
-/// );
-/// # Ok(())
-/// # }
-/// ```
+#[doc = " Creates a logical `Group` around the content that should either consistently be printed on a single line"]
+#[doc = " or broken across multiple lines."]
+#[doc = ""]
+#[doc = " The printer will try to print the content of the `Group` on a single line, ignoring all soft line breaks and"]
+#[doc = " emitting spaces for soft line breaks or spaces. The printer tracks back if it isn't successful either"]
+#[doc = " because it encountered a hard line break, or because printing the `Group` on a single line exceeds"]
+#[doc = " the configured line width, and thus it must print all its content on multiple lines,"]
+#[doc = " emitting line breaks for all line break kinds."]
+#[doc = ""]
+#[doc = " # Examples"]
+#[doc = ""]
+#[doc = " `Group` that fits on a single line"]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::{format, format_args};"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let elements = format!(SimpleFormatContext::default(), ["]
+#[doc = "     group(&format_args!["]
+#[doc = "         token(\"[\"),"]
+#[doc = "         soft_block_indent(&format_args!["]
+#[doc = "             token(\"1,\"),"]
+#[doc = "             soft_line_break_or_space(),"]
+#[doc = "             token(\"2,\"),"]
+#[doc = "             soft_line_break_or_space(),"]
+#[doc = "             token(\"3\"),"]
+#[doc = "         ]),"]
+#[doc = "         token(\"]\"),"]
+#[doc = "     ])"]
+#[doc = " ])?;"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     \"[1, 2, 3]\","]
+#[doc = "     elements.print()?.as_code()"]
+#[doc = " );"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " The printer breaks the `Group` over multiple lines if its content doesn't fit on a single line"]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::{format, format_args, LineWidth, SimpleFormatOptions};"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let context = SimpleFormatContext::new(SimpleFormatOptions {"]
+#[doc = "     line_width: LineWidth::try_from(20).unwrap(),"]
+#[doc = "     ..SimpleFormatOptions::default()"]
+#[doc = " });"]
+#[doc = ""]
+#[doc = " let elements = format!(context, ["]
+#[doc = "     group(&format_args!["]
+#[doc = "         token(\"[\"),"]
+#[doc = "         soft_block_indent(&format_args!["]
+#[doc = "             token(\"'Good morning! How are you today?',\"),"]
+#[doc = "             soft_line_break_or_space(),"]
+#[doc = "             token(\"2,\"),"]
+#[doc = "             soft_line_break_or_space(),"]
+#[doc = "             token(\"3\"),"]
+#[doc = "         ]),"]
+#[doc = "         token(\"]\"),"]
+#[doc = "     ])"]
+#[doc = " ])?;"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     \"[\\n\\t'Good morning! How are you today?',\\n\\t2,\\n\\t3\\n]\","]
+#[doc = "     elements.print()?.as_code()"]
+#[doc = " );"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
 #[inline]
 pub fn group<Context>(content: &impl Format<Context>) -> Group<'_, Context> {
     Group {
@@ -1426,12 +1422,6 @@ impl<Context> Group<'_, Context> {
         self
     }
 
-    /// Changes the [`PrintMode`] of the group from [`Flat`](PrintMode::Flat) to [`Expanded`](PrintMode::Expanded).
-    /// The result is that any soft-line break gets printed as a regular line break.
-    ///
-    /// This is useful for content rendered inside of a [`FormatElement::BestFitting`] that prints each variant
-    /// in [`PrintMode::Flat`] to change some content to be printed in [`Expanded`](PrintMode::Expanded) regardless.
-    /// See the documentation of the [`best_fitting`] macro for an example.
     #[must_use]
     pub fn should_expand(mut self, should_expand: bool) -> Self {
         self.should_expand = should_expand;
@@ -1469,101 +1459,101 @@ impl<Context> std::fmt::Debug for Group<'_, Context> {
     }
 }
 
-/// Content that may get parenthesized if it exceeds the configured line width but only if the parenthesized
-/// layout doesn't exceed the line width too, in which case it falls back to the flat layout.
-///
-/// This IR is identical to the following [`best_fitting`] layout but is implemented as custom IR for
-/// better performance.
-///
-/// ```rust
-/// # use ruff_formatter::prelude::*;
-/// # use ruff_formatter::format_args;
-///
-/// let format_expression = format_with(|f: &mut Formatter<SimpleFormatContext>| token("A long string").fmt(f));
-/// let _ = best_fitting![
-///     // ---------------------------------------------------------------------
-///     // Variant 1:
-///     // Try to fit the expression without any parentheses
-///     group(&format_expression),
-///     // ---------------------------------------------------------------------
-///     // Variant 2:
-///     // Try to fit the expression by adding parentheses and indenting the expression.
-///     group(&format_args![
-///         token("("),
-///         soft_block_indent(&format_expression),
-///         token(")")
-///     ])
-///     .should_expand(true),
-///     // ---------------------------------------------------------------------
-///     // Variant 3: Fallback, no parentheses
-///     // Expression doesn't fit regardless of adding the parentheses. Remove the parentheses again.
-///     group(&format_expression).should_expand(true)
-/// ]
-/// // Measure all lines, to avoid that the printer decides that this fits right after hitting
-/// // the `(`.
-/// .with_mode(BestFittingMode::AllLines)        ;
-/// ```
-///
-/// The element breaks from left-to-right because it uses the unintended version as *expanded* layout, the same as the above showed best fitting example.
-///
-/// ## Examples
-///
-/// ### Content that fits into the configured line width.
-///
-/// ```rust
-/// # use ruff_formatter::prelude::*;
-/// # use ruff_formatter::{format, PrintResult, write};
-///
-/// # fn main() -> FormatResult<()> {
-///     let formatted = format!(SimpleFormatContext::default(), [format_with(|f| {
-///         write!(f, [
-///             token("aLongerVariableName = "),
-///             best_fit_parenthesize(&token("'a string that fits into the configured line width'"))
-///         ])
-///     })])?;
-///
-///     assert_eq!(formatted.print()?.as_code(), "aLongerVariableName = 'a string that fits into the configured line width'");
-///     # Ok(())
-/// # }
-/// ```
-///
-/// ### Content that fits parenthesized
-///
-/// ```rust
-/// # use ruff_formatter::prelude::*;
-/// # use ruff_formatter::{format, PrintResult, write};
-///
-/// # fn main() -> FormatResult<()> {
-///     let formatted = format!(SimpleFormatContext::default(), [format_with(|f| {
-///         write!(f, [
-///             token("aLongerVariableName = "),
-///             best_fit_parenthesize(&token("'a string that exceeds configured line width but fits parenthesized'"))
-///         ])
-///     })])?;
-///
-///     assert_eq!(formatted.print()?.as_code(), "aLongerVariableName = (\n\t'a string that exceeds configured line width but fits parenthesized'\n)");
-///     # Ok(())
-/// # }
-/// ```
-///
-/// ### Content that exceeds the line width, parenthesized or not
-///
-/// ```rust
-/// # use ruff_formatter::prelude::*;
-/// # use ruff_formatter::{format, PrintResult, write};
-///
-/// # fn main() -> FormatResult<()> {
-///     let formatted = format!(SimpleFormatContext::default(), [format_with(|f| {
-///         write!(f, [
-///             token("aLongerVariableName = "),
-///             best_fit_parenthesize(&token("'a string that exceeds the configured line width and even parenthesizing doesn't make it fit'"))
-///         ])
-///     })])?;
-///
-///     assert_eq!(formatted.print()?.as_code(), "aLongerVariableName = 'a string that exceeds the configured line width and even parenthesizing doesn't make it fit'");
-///     # Ok(())
-/// # }
-/// ```
+#[doc = " Content that may get parenthesized if it exceeds the configured line width but only if the parenthesized"]
+#[doc = " layout doesn't exceed the line width too, in which case it falls back to the flat layout."]
+#[doc = ""]
+#[doc = " This IR is identical to the following [`best_fitting`] layout but is implemented as custom IR for"]
+#[doc = " better performance."]
+#[doc = ""]
+#[doc = " ```rust"]
+#[doc = " # use ruff_formatter::prelude::*;"]
+#[doc = " # use ruff_formatter::format_args;"]
+#[doc = ""]
+#[doc = " let format_expression = format_with(|f: &mut Formatter<SimpleFormatContext>| token(\"A long string\").fmt(f));"]
+#[doc = " let _ = best_fitting!["]
+#[doc = "     // ---------------------------------------------------------------------"]
+#[doc = "     // Variant 1:"]
+#[doc = "     // Try to fit the expression without any parentheses"]
+#[doc = "     group(&format_expression),"]
+#[doc = "     // ---------------------------------------------------------------------"]
+#[doc = "     // Variant 2:"]
+#[doc = "     // Try to fit the expression by adding parentheses and indenting the expression."]
+#[doc = "     group(&format_args!["]
+#[doc = "         token(\"(\"),"]
+#[doc = "         soft_block_indent(&format_expression),"]
+#[doc = "         token(\")\")"]
+#[doc = "     ])"]
+#[doc = "     .should_expand(true),"]
+#[doc = "     // ---------------------------------------------------------------------"]
+#[doc = "     // Variant 3: Fallback, no parentheses"]
+#[doc = "     // Expression doesn't fit regardless of adding the parentheses. Remove the parentheses again."]
+#[doc = "     group(&format_expression).should_expand(true)"]
+#[doc = " ]"]
+#[doc = " // Measure all lines, to avoid that the printer decides that this fits right after hitting"]
+#[doc = " // the `(`."]
+#[doc = " .with_mode(BestFittingMode::AllLines)        ;"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " The element breaks from left-to-right because it uses the unintended version as *expanded* layout, the same as the above showed best fitting example."]
+#[doc = ""]
+#[doc = " ## Examples"]
+#[doc = ""]
+#[doc = " ### Content that fits into the configured line width."]
+#[doc = ""]
+#[doc = " ```rust"]
+#[doc = " # use ruff_formatter::prelude::*;"]
+#[doc = " # use ruff_formatter::{format, PrintResult, write};"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = "     let formatted = format!(SimpleFormatContext::default(), [format_with(|f| {"]
+#[doc = "         write!(f, ["]
+#[doc = "             token(\"aLongerVariableName = \"),"]
+#[doc = "             best_fit_parenthesize(&token(\"'a string that fits into the configured line width'\"))"]
+#[doc = "         ])"]
+#[doc = "     })])?;"]
+#[doc = ""]
+#[doc = "     assert_eq!(formatted.print()?.as_code(), \"aLongerVariableName = 'a string that fits into the configured line width'\");"]
+#[doc = "     # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " ### Content that fits parenthesized"]
+#[doc = ""]
+#[doc = " ```rust"]
+#[doc = " # use ruff_formatter::prelude::*;"]
+#[doc = " # use ruff_formatter::{format, PrintResult, write};"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = "     let formatted = format!(SimpleFormatContext::default(), [format_with(|f| {"]
+#[doc = "         write!(f, ["]
+#[doc = "             token(\"aLongerVariableName = \"),"]
+#[doc = "             best_fit_parenthesize(&token(\"'a string that exceeds configured line width but fits parenthesized'\"))"]
+#[doc = "         ])"]
+#[doc = "     })])?;"]
+#[doc = ""]
+#[doc = "     assert_eq!(formatted.print()?.as_code(), \"aLongerVariableName = (\\n\\t'a string that exceeds configured line width but fits parenthesized'\\n)\");"]
+#[doc = "     # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " ### Content that exceeds the line width, parenthesized or not"]
+#[doc = ""]
+#[doc = " ```rust"]
+#[doc = " # use ruff_formatter::prelude::*;"]
+#[doc = " # use ruff_formatter::{format, PrintResult, write};"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = "     let formatted = format!(SimpleFormatContext::default(), [format_with(|f| {"]
+#[doc = "         write!(f, ["]
+#[doc = "             token(\"aLongerVariableName = \"),"]
+#[doc = "             best_fit_parenthesize(&token(\"'a string that exceeds the configured line width and even parenthesizing doesn't make it fit'\"))"]
+#[doc = "         ])"]
+#[doc = "     })])?;"]
+#[doc = ""]
+#[doc = "     assert_eq!(formatted.print()?.as_code(), \"aLongerVariableName = 'a string that exceeds the configured line width and even parenthesizing doesn't make it fit'\");"]
+#[doc = "     # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
 #[inline]
 pub fn best_fit_parenthesize<Context>(
     content: &impl Format<Context>,
@@ -1581,8 +1571,6 @@ pub struct BestFitParenthesize<'a, Context> {
 }
 
 impl<Context> BestFitParenthesize<'_, Context> {
-    /// Optional ID that can be used in conditional content that supports [`Condition`] to gate content
-    /// depending on whether the parentheses are rendered (flat: no parentheses, expanded: parentheses).
     #[must_use]
     pub fn with_group_id(mut self, group_id: Option<GroupId>) -> Self {
         self.group_id = group_id;
@@ -1613,96 +1601,96 @@ impl<Context> std::fmt::Debug for BestFitParenthesize<'_, Context> {
     }
 }
 
-/// Sets the `condition` for the group. The element will behave as a regular group if `condition` is met,
-/// and as *ungrouped* content if the condition is not met.
-///
-/// ## Examples
-///
-/// Only expand before operators if the parentheses are necessary.
-///
-/// ```
-/// # use ruff_formatter::prelude::*;
-/// # use ruff_formatter::{format, format_args, LineWidth, SimpleFormatOptions};
-///
-/// # fn main() -> FormatResult<()> {
-/// use ruff_formatter::Formatted;
-/// let content = format_with(|f| {
-///     let parentheses_id = f.group_id("parentheses");
-///     group(&format_args![
-///         if_group_breaks(&token("(")),
-///         indent_if_group_breaks(&format_args![
-///             soft_line_break(),
-///             conditional_group(&format_args![
-///                 token("'aaaaaaa'"),
-///                 soft_line_break_or_space(),
-///                 token("+"),
-///                 space(),
-///                 fits_expanded(&conditional_group(&format_args![
-///                     token("["),
-///                     soft_block_indent(&format_args![
-///                         token("'Good morning!',"),
-///                         soft_line_break_or_space(),
-///                         token("'How are you?'"),
-///                     ]),
-///                     token("]"),
-///                 ], tag::Condition::if_group_fits_on_line(parentheses_id))),
-///                 soft_line_break_or_space(),
-///                 token("+"),
-///                 space(),
-///                 conditional_group(&format_args![
-///                     token("'bbbb'"),
-///                     soft_line_break_or_space(),
-///                     token("and"),
-///                     space(),
-///                     token("'c'")
-///                 ], tag::Condition::if_group_fits_on_line(parentheses_id))
-///             ], tag::Condition::if_breaks()),
-///         ], parentheses_id),
-///         soft_line_break(),
-///         if_group_breaks(&token(")"))
-///     ])
-///     .with_id(Some(parentheses_id))
-///     .fmt(f)
-/// });
-///
-/// let formatted = format!(SimpleFormatContext::default(), [content])?;
-/// let document = formatted.into_document();
-///
-/// // All content fits
-/// let all_fits = Formatted::new(document.clone(), SimpleFormatContext::new(SimpleFormatOptions {
-///     line_width: LineWidth::try_from(65).unwrap(),
-///     ..SimpleFormatOptions::default()
-/// }));
-///
-/// assert_eq!(
-///     "'aaaaaaa' + ['Good morning!', 'How are you?'] + 'bbbb' and 'c'",
-///     all_fits.print()?.as_code()
-/// );
-///
-/// // The parentheses group fits, because it can expand the list,
-/// let list_expanded = Formatted::new(document.clone(), SimpleFormatContext::new(SimpleFormatOptions {
-///     line_width: LineWidth::try_from(21).unwrap(),
-///     ..SimpleFormatOptions::default()
-/// }));
-///
-/// assert_eq!(
-///     "'aaaaaaa' + [\n\t'Good morning!',\n\t'How are you?'\n] + 'bbbb' and 'c'",
-///     list_expanded.print()?.as_code()
-/// );
-///
-/// // It is necessary to split all groups to fit the content
-/// let all_expanded = Formatted::new(document, SimpleFormatContext::new(SimpleFormatOptions {
-///     line_width: LineWidth::try_from(11).unwrap(),
-///     ..SimpleFormatOptions::default()
-/// }));
-///
-/// assert_eq!(
-///     "(\n\t'aaaaaaa'\n\t+ [\n\t\t'Good morning!',\n\t\t'How are you?'\n\t]\n\t+ 'bbbb'\n\tand 'c'\n)",
-///     all_expanded.print()?.as_code()
-/// );
-/// # Ok(())
-/// # }
-/// ```
+#[doc = " Sets the `condition` for the group. The element will behave as a regular group if `condition` is met,"]
+#[doc = " and as *ungrouped* content if the condition is not met."]
+#[doc = ""]
+#[doc = " ## Examples"]
+#[doc = ""]
+#[doc = " Only expand before operators if the parentheses are necessary."]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = " # use ruff_formatter::prelude::*;"]
+#[doc = " # use ruff_formatter::{format, format_args, LineWidth, SimpleFormatOptions};"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " use ruff_formatter::Formatted;"]
+#[doc = " let content = format_with(|f| {"]
+#[doc = "     let parentheses_id = f.group_id(\"parentheses\");"]
+#[doc = "     group(&format_args!["]
+#[doc = "         if_group_breaks(&token(\"(\")),"]
+#[doc = "         indent_if_group_breaks(&format_args!["]
+#[doc = "             soft_line_break(),"]
+#[doc = "             conditional_group(&format_args!["]
+#[doc = "                 token(\"'aaaaaaa'\"),"]
+#[doc = "                 soft_line_break_or_space(),"]
+#[doc = "                 token(\"+\"),"]
+#[doc = "                 space(),"]
+#[doc = "                 fits_expanded(&conditional_group(&format_args!["]
+#[doc = "                     token(\"[\"),"]
+#[doc = "                     soft_block_indent(&format_args!["]
+#[doc = "                         token(\"'Good morning!',\"),"]
+#[doc = "                         soft_line_break_or_space(),"]
+#[doc = "                         token(\"'How are you?'\"),"]
+#[doc = "                     ]),"]
+#[doc = "                     token(\"]\"),"]
+#[doc = "                 ], tag::Condition::if_group_fits_on_line(parentheses_id))),"]
+#[doc = "                 soft_line_break_or_space(),"]
+#[doc = "                 token(\"+\"),"]
+#[doc = "                 space(),"]
+#[doc = "                 conditional_group(&format_args!["]
+#[doc = "                     token(\"'bbbb'\"),"]
+#[doc = "                     soft_line_break_or_space(),"]
+#[doc = "                     token(\"and\"),"]
+#[doc = "                     space(),"]
+#[doc = "                     token(\"'c'\")"]
+#[doc = "                 ], tag::Condition::if_group_fits_on_line(parentheses_id))"]
+#[doc = "             ], tag::Condition::if_breaks()),"]
+#[doc = "         ], parentheses_id),"]
+#[doc = "         soft_line_break(),"]
+#[doc = "         if_group_breaks(&token(\")\"))"]
+#[doc = "     ])"]
+#[doc = "     .with_id(Some(parentheses_id))"]
+#[doc = "     .fmt(f)"]
+#[doc = " });"]
+#[doc = ""]
+#[doc = " let formatted = format!(SimpleFormatContext::default(), [content])?;"]
+#[doc = " let document = formatted.into_document();"]
+#[doc = ""]
+#[doc = " // All content fits"]
+#[doc = " let all_fits = Formatted::new(document.clone(), SimpleFormatContext::new(SimpleFormatOptions {"]
+#[doc = "     line_width: LineWidth::try_from(65).unwrap(),"]
+#[doc = "     ..SimpleFormatOptions::default()"]
+#[doc = " }));"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     \"'aaaaaaa' + ['Good morning!', 'How are you?'] + 'bbbb' and 'c'\","]
+#[doc = "     all_fits.print()?.as_code()"]
+#[doc = " );"]
+#[doc = ""]
+#[doc = " // The parentheses group fits, because it can expand the list,"]
+#[doc = " let list_expanded = Formatted::new(document.clone(), SimpleFormatContext::new(SimpleFormatOptions {"]
+#[doc = "     line_width: LineWidth::try_from(21).unwrap(),"]
+#[doc = "     ..SimpleFormatOptions::default()"]
+#[doc = " }));"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     \"'aaaaaaa' + [\\n\\t'Good morning!',\\n\\t'How are you?'\\n] + 'bbbb' and 'c'\","]
+#[doc = "     list_expanded.print()?.as_code()"]
+#[doc = " );"]
+#[doc = ""]
+#[doc = " // It is necessary to split all groups to fit the content"]
+#[doc = " let all_expanded = Formatted::new(document, SimpleFormatContext::new(SimpleFormatOptions {"]
+#[doc = "     line_width: LineWidth::try_from(11).unwrap(),"]
+#[doc = "     ..SimpleFormatOptions::default()"]
+#[doc = " }));"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     \"(\\n\\t'aaaaaaa'\\n\\t+ [\\n\\t\\t'Good morning!',\\n\\t\\t'How are you?'\\n\\t]\\n\\t+ 'bbbb'\\n\\tand 'c'\\n)\","]
+#[doc = "     all_expanded.print()?.as_code()"]
+#[doc = " );"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
 #[inline]
 pub fn conditional_group<Content, Context>(
     content: &Content,
@@ -1744,42 +1732,42 @@ impl<Context> std::fmt::Debug for ConditionalGroup<'_, Context> {
     }
 }
 
-/// IR element that forces the parent group to print in expanded mode.
-///
-/// Has no effect if used outside of a group or element that introduce implicit groups (fill element).
-///
-/// ## Examples
-///
-/// ```
-/// use ruff_formatter::{format, format_args, LineWidth};
-/// use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// let elements = format!(SimpleFormatContext::default(), [
-///     group(&format_args![
-///         token("["),
-///         soft_block_indent(&format_args![
-///             token("'Good morning! How are you today?',"),
-///             soft_line_break_or_space(),
-///             token("2,"),
-///             expand_parent(), // Forces the parent to expand
-///             soft_line_break_or_space(),
-///             token("3"),
-///         ]),
-///         token("]"),
-///     ])
-/// ])?;
-///
-/// assert_eq!(
-///     "[\n\t'Good morning! How are you today?',\n\t2,\n\t3\n]",
-///     elements.print()?.as_code()
-/// );
-/// # Ok(())
-/// # }
-/// ```
-///
-/// # Prettier
-/// Equivalent to Prettier's `break_parent` IR element
+#[doc = " IR element that forces the parent group to print in expanded mode."]
+#[doc = ""]
+#[doc = " Has no effect if used outside of a group or element that introduce implicit groups (fill element)."]
+#[doc = ""]
+#[doc = " ## Examples"]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::{format, format_args, LineWidth};"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let elements = format!(SimpleFormatContext::default(), ["]
+#[doc = "     group(&format_args!["]
+#[doc = "         token(\"[\"),"]
+#[doc = "         soft_block_indent(&format_args!["]
+#[doc = "             token(\"'Good morning! How are you today?',\"),"]
+#[doc = "             soft_line_break_or_space(),"]
+#[doc = "             token(\"2,\"),"]
+#[doc = "             expand_parent(), // Forces the parent to expand"]
+#[doc = "             soft_line_break_or_space(),"]
+#[doc = "             token(\"3\"),"]
+#[doc = "         ]),"]
+#[doc = "         token(\"]\"),"]
+#[doc = "     ])"]
+#[doc = " ])?;"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     \"[\\n\\t'Good morning! How are you today?',\\n\\t2,\\n\\t3\\n]\","]
+#[doc = "     elements.print()?.as_code()"]
+#[doc = " );"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " # Prettier"]
+#[doc = " Equivalent to Prettier's `break_parent` IR element"]
 pub const fn expand_parent() -> ExpandParent {
     ExpandParent
 }
@@ -1795,78 +1783,78 @@ impl<Context> Format<Context> for ExpandParent {
     }
 }
 
-/// Adds a conditional content that is emitted only if it isn't inside an enclosing `Group` that
-/// is printed on a single line. The element allows, for example, to insert a trailing comma after the last
-/// array element only if the array doesn't fit on a single line.
-///
-/// The element has no special meaning if used outside of a `Group`. In that case, the content is always emitted.
-///
-/// If you're looking for a way to only print something if the `Group` fits on a single line see [`self::if_group_fits_on_line`].
-///
-/// # Examples
-///
-/// Omits the trailing comma for the last array element if the `Group` fits on a single line
-/// ```
-/// use ruff_formatter::{format, format_args};
-/// use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// let elements = format!(SimpleFormatContext::default(), [
-///     group(&format_args![
-///         token("["),
-///         soft_block_indent(&format_args![
-///             token("1,"),
-///             soft_line_break_or_space(),
-///             token("2,"),
-///             soft_line_break_or_space(),
-///             token("3"),
-///             if_group_breaks(&token(","))
-///         ]),
-///         token("]"),
-///     ])
-/// ])?;
-///
-/// assert_eq!(
-///     "[1, 2, 3]",
-///     elements.print()?.as_code()
-/// );
-/// # Ok(())
-/// # }
-/// ```
-///
-/// Prints the trailing comma for the last array element if the `Group` doesn't fit on a single line
-/// ```
-/// use ruff_formatter::{format_args, format, LineWidth, SimpleFormatOptions};
-/// use ruff_formatter::prelude::*;
-///
-/// fn main() -> FormatResult<()> {
-/// let context = SimpleFormatContext::new(SimpleFormatOptions {
-///     line_width: LineWidth::try_from(20).unwrap(),
-///     ..SimpleFormatOptions::default()
-/// });
-///
-/// let elements = format!(context, [
-///     group(&format_args![
-///         token("["),
-///         soft_block_indent(&format_args![
-///             token("'A somewhat longer string to force a line break',"),
-///             soft_line_break_or_space(),
-///             token("2,"),
-///             soft_line_break_or_space(),
-///             token("3"),
-///             if_group_breaks(&token(","))
-///         ]),
-///         token("]"),
-///     ])
-/// ])?;
-///
-/// assert_eq!(
-///     "[\n\t'A somewhat longer string to force a line break',\n\t2,\n\t3,\n]",
-///     elements.print()?.as_code()
-/// );
-/// # Ok(())
-/// # }
-/// ```
+#[doc = " Adds a conditional content that is emitted only if it isn't inside an enclosing `Group` that"]
+#[doc = " is printed on a single line. The element allows, for example, to insert a trailing comma after the last"]
+#[doc = " array element only if the array doesn't fit on a single line."]
+#[doc = ""]
+#[doc = " The element has no special meaning if used outside of a `Group`. In that case, the content is always emitted."]
+#[doc = ""]
+#[doc = " If you're looking for a way to only print something if the `Group` fits on a single line see [`self::if_group_fits_on_line`]."]
+#[doc = ""]
+#[doc = " # Examples"]
+#[doc = ""]
+#[doc = " Omits the trailing comma for the last array element if the `Group` fits on a single line"]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::{format, format_args};"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let elements = format!(SimpleFormatContext::default(), ["]
+#[doc = "     group(&format_args!["]
+#[doc = "         token(\"[\"),"]
+#[doc = "         soft_block_indent(&format_args!["]
+#[doc = "             token(\"1,\"),"]
+#[doc = "             soft_line_break_or_space(),"]
+#[doc = "             token(\"2,\"),"]
+#[doc = "             soft_line_break_or_space(),"]
+#[doc = "             token(\"3\"),"]
+#[doc = "             if_group_breaks(&token(\",\"))"]
+#[doc = "         ]),"]
+#[doc = "         token(\"]\"),"]
+#[doc = "     ])"]
+#[doc = " ])?;"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     \"[1, 2, 3]\","]
+#[doc = "     elements.print()?.as_code()"]
+#[doc = " );"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Prints the trailing comma for the last array element if the `Group` doesn't fit on a single line"]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::{format_args, format, LineWidth, SimpleFormatOptions};"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " fn main() -> FormatResult<()> {"]
+#[doc = " let context = SimpleFormatContext::new(SimpleFormatOptions {"]
+#[doc = "     line_width: LineWidth::try_from(20).unwrap(),"]
+#[doc = "     ..SimpleFormatOptions::default()"]
+#[doc = " });"]
+#[doc = ""]
+#[doc = " let elements = format!(context, ["]
+#[doc = "     group(&format_args!["]
+#[doc = "         token(\"[\"),"]
+#[doc = "         soft_block_indent(&format_args!["]
+#[doc = "             token(\"'A somewhat longer string to force a line break',\"),"]
+#[doc = "             soft_line_break_or_space(),"]
+#[doc = "             token(\"2,\"),"]
+#[doc = "             soft_line_break_or_space(),"]
+#[doc = "             token(\"3\"),"]
+#[doc = "             if_group_breaks(&token(\",\"))"]
+#[doc = "         ]),"]
+#[doc = "         token(\"]\"),"]
+#[doc = "     ])"]
+#[doc = " ])?;"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     \"[\\n\\t'A somewhat longer string to force a line break',\\n\\t2,\\n\\t3,\\n]\","]
+#[doc = "     elements.print()?.as_code()"]
+#[doc = " );"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
 #[inline]
 pub fn if_group_breaks<Content, Context>(content: &Content) -> IfGroupBreaks<'_, Context>
 where
@@ -1879,75 +1867,75 @@ where
     }
 }
 
-/// Adds a conditional content specific for `Group`s that fit on a single line. The content isn't
-/// emitted for `Group`s spanning multiple lines.
-///
-/// See [`if_group_breaks`] if you're looking for a way to print content only for groups spanning multiple lines.
-///
-/// # Examples
-///
-/// Adds the trailing comma for the last array element if the `Group` fits on a single line
-/// ```
-/// use ruff_formatter::{format, format_args};
-/// use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// let formatted = format!(SimpleFormatContext::default(), [
-///     group(&format_args![
-///         token("["),
-///         soft_block_indent(&format_args![
-///             token("1,"),
-///             soft_line_break_or_space(),
-///             token("2,"),
-///             soft_line_break_or_space(),
-///             token("3"),
-///             if_group_fits_on_line(&token(","))
-///         ]),
-///         token("]"),
-///     ])
-/// ])?;
-///
-/// assert_eq!(
-///     "[1, 2, 3,]",
-///     formatted.print()?.as_code()
-/// );
-/// # Ok(())
-/// # }
-/// ```
-///
-/// Omits the trailing comma for the last array element if the `Group` doesn't fit on a single line
-/// ```
-/// use ruff_formatter::{format, format_args, LineWidth, SimpleFormatOptions};
-/// use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// let context = SimpleFormatContext::new(SimpleFormatOptions {
-///     line_width: LineWidth::try_from(20).unwrap(),
-///     ..SimpleFormatOptions::default()
-/// });
-///
-/// let formatted = format!(context, [
-///     group(&format_args![
-///         token("["),
-///         soft_block_indent(&format_args![
-///             token("'A somewhat longer string to force a line break',"),
-///             soft_line_break_or_space(),
-///             token("2,"),
-///             soft_line_break_or_space(),
-///             token("3"),
-///             if_group_fits_on_line(&token(","))
-///         ]),
-///         token("]"),
-///     ])
-/// ])?;
-///
-/// assert_eq!(
-///     "[\n\t'A somewhat longer string to force a line break',\n\t2,\n\t3\n]",
-///     formatted.print()?.as_code()
-/// );
-/// # Ok(())
-/// # }
-/// ```
+#[doc = " Adds a conditional content specific for `Group`s that fit on a single line. The content isn't"]
+#[doc = " emitted for `Group`s spanning multiple lines."]
+#[doc = ""]
+#[doc = " See [`if_group_breaks`] if you're looking for a way to print content only for groups spanning multiple lines."]
+#[doc = ""]
+#[doc = " # Examples"]
+#[doc = ""]
+#[doc = " Adds the trailing comma for the last array element if the `Group` fits on a single line"]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::{format, format_args};"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let formatted = format!(SimpleFormatContext::default(), ["]
+#[doc = "     group(&format_args!["]
+#[doc = "         token(\"[\"),"]
+#[doc = "         soft_block_indent(&format_args!["]
+#[doc = "             token(\"1,\"),"]
+#[doc = "             soft_line_break_or_space(),"]
+#[doc = "             token(\"2,\"),"]
+#[doc = "             soft_line_break_or_space(),"]
+#[doc = "             token(\"3\"),"]
+#[doc = "             if_group_fits_on_line(&token(\",\"))"]
+#[doc = "         ]),"]
+#[doc = "         token(\"]\"),"]
+#[doc = "     ])"]
+#[doc = " ])?;"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     \"[1, 2, 3,]\","]
+#[doc = "     formatted.print()?.as_code()"]
+#[doc = " );"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Omits the trailing comma for the last array element if the `Group` doesn't fit on a single line"]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::{format, format_args, LineWidth, SimpleFormatOptions};"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let context = SimpleFormatContext::new(SimpleFormatOptions {"]
+#[doc = "     line_width: LineWidth::try_from(20).unwrap(),"]
+#[doc = "     ..SimpleFormatOptions::default()"]
+#[doc = " });"]
+#[doc = ""]
+#[doc = " let formatted = format!(context, ["]
+#[doc = "     group(&format_args!["]
+#[doc = "         token(\"[\"),"]
+#[doc = "         soft_block_indent(&format_args!["]
+#[doc = "             token(\"'A somewhat longer string to force a line break',\"),"]
+#[doc = "             soft_line_break_or_space(),"]
+#[doc = "             token(\"2,\"),"]
+#[doc = "             soft_line_break_or_space(),"]
+#[doc = "             token(\"3\"),"]
+#[doc = "             if_group_fits_on_line(&token(\",\"))"]
+#[doc = "         ]),"]
+#[doc = "         token(\"]\"),"]
+#[doc = "     ])"]
+#[doc = " ])?;"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     \"[\\n\\t'A somewhat longer string to force a line break',\\n\\t2,\\n\\t3\\n]\","]
+#[doc = "     formatted.print()?.as_code()"]
+#[doc = " );"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
 #[inline]
 pub fn if_group_fits_on_line<Content, Context>(flat_content: &Content) -> IfGroupBreaks<'_, Context>
 where
@@ -1968,59 +1956,59 @@ pub struct IfGroupBreaks<'a, Context> {
 }
 
 impl<Context> IfGroupBreaks<'_, Context> {
-    /// Inserts some content that the printer only prints if the group with the specified `group_id`
-    /// is printed in multiline mode. The referred group must appear before this element in the document
-    /// but doesn't have to one of its ancestors.
-    ///
-    /// # Examples
-    ///
-    /// Prints the trailing comma if the array group doesn't fit. The `group_id` is necessary
-    /// because `fill` creates an implicit group around each item and tries to print the item in flat mode.
-    /// The item `[4]` in this example fits on a single line but the trailing comma should still be printed
-    ///
-    /// ```
-    /// use ruff_formatter::{format, format_args, write, LineWidth, SimpleFormatOptions};
-    /// use ruff_formatter::prelude::*;
-    ///
-    /// # fn main() -> FormatResult<()> {
-    /// let context = SimpleFormatContext::new(SimpleFormatOptions {
-    ///     line_width: LineWidth::try_from(20).unwrap(),
-    ///     ..SimpleFormatOptions::default()
-    /// });
-    ///
-    /// let formatted = format!(context, [format_with(|f| {
-    ///     let group_id = f.group_id("array");
-    ///
-    ///     write!(f, [
-    ///         group(
-    ///             &format_args![
-    ///                 token("["),
-    ///                 soft_block_indent(&format_with(|f| {
-    ///                     f.fill()
-    ///                         .entry(&soft_line_break_or_space(), &token("1,"))
-    ///                         .entry(&soft_line_break_or_space(), &token("234568789,"))
-    ///                         .entry(&soft_line_break_or_space(), &token("3456789,"))
-    ///                         .entry(&soft_line_break_or_space(), &format_args!(
-    ///                             token("["),
-    ///                             soft_block_indent(&token("4")),
-    ///                             token("]"),
-    ///                             if_group_breaks(&token(",")).with_group_id(Some(group_id))
-    ///                         ))
-    ///                     .finish()
-    ///                 })),
-    ///                 token("]")
-    ///             ],
-    ///         ).with_id(Some(group_id))
-    ///     ])
-    /// })])?;
-    ///
-    /// assert_eq!(
-    ///     "[\n\t1, 234568789,\n\t3456789, [4],\n]",
-    ///     formatted.print()?.as_code()
-    /// );
-    /// # Ok(())
-    /// # }
-    /// ```
+    #[doc = " Inserts some content that the printer only prints if the group with the specified `group_id`"]
+    #[doc = " is printed in multiline mode. The referred group must appear before this element in the document"]
+    #[doc = " but doesn't have to one of its ancestors."]
+    #[doc = ""]
+    #[doc = " # Examples"]
+    #[doc = ""]
+    #[doc = " Prints the trailing comma if the array group doesn't fit. The `group_id` is necessary"]
+    #[doc = " because `fill` creates an implicit group around each item and tries to print the item in flat mode."]
+    #[doc = " The item `[4]` in this example fits on a single line but the trailing comma should still be printed"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ruff_formatter::{format, format_args, write, LineWidth, SimpleFormatOptions};"]
+    #[doc = " use ruff_formatter::prelude::*;"]
+    #[doc = ""]
+    #[doc = " # fn main() -> FormatResult<()> {"]
+    #[doc = " let context = SimpleFormatContext::new(SimpleFormatOptions {"]
+    #[doc = "     line_width: LineWidth::try_from(20).unwrap(),"]
+    #[doc = "     ..SimpleFormatOptions::default()"]
+    #[doc = " });"]
+    #[doc = ""]
+    #[doc = " let formatted = format!(context, [format_with(|f| {"]
+    #[doc = "     let group_id = f.group_id(\"array\");"]
+    #[doc = ""]
+    #[doc = "     write!(f, ["]
+    #[doc = "         group("]
+    #[doc = "             &format_args!["]
+    #[doc = "                 token(\"[\"),"]
+    #[doc = "                 soft_block_indent(&format_with(|f| {"]
+    #[doc = "                     f.fill()"]
+    #[doc = "                         .entry(&soft_line_break_or_space(), &token(\"1,\"))"]
+    #[doc = "                         .entry(&soft_line_break_or_space(), &token(\"234568789,\"))"]
+    #[doc = "                         .entry(&soft_line_break_or_space(), &token(\"3456789,\"))"]
+    #[doc = "                         .entry(&soft_line_break_or_space(), &format_args!("]
+    #[doc = "                             token(\"[\"),"]
+    #[doc = "                             soft_block_indent(&token(\"4\")),"]
+    #[doc = "                             token(\"]\"),"]
+    #[doc = "                             if_group_breaks(&token(\",\")).with_group_id(Some(group_id))"]
+    #[doc = "                         ))"]
+    #[doc = "                     .finish()"]
+    #[doc = "                 })),"]
+    #[doc = "                 token(\"]\")"]
+    #[doc = "             ],"]
+    #[doc = "         ).with_id(Some(group_id))"]
+    #[doc = "     ])"]
+    #[doc = " })])?;"]
+    #[doc = ""]
+    #[doc = " assert_eq!("]
+    #[doc = "     \"[\\n\\t1, 234568789,\\n\\t3456789, [4],\\n]\","]
+    #[doc = "     formatted.print()?.as_code()"]
+    #[doc = " );"]
+    #[doc = " # Ok(())"]
+    #[doc = " # }"]
+    #[doc = " ```"]
     #[must_use]
     pub fn with_group_id(mut self, group_id: Option<GroupId>) -> Self {
         self.group_id = group_id;
@@ -2054,86 +2042,86 @@ impl<Context> std::fmt::Debug for IfGroupBreaks<'_, Context> {
     }
 }
 
-/// Increases the indent level by one if the group with the specified id breaks.
-///
-/// This IR has the same semantics as using [`if_group_breaks`] and [`if_group_fits_on_line`] together.
-///
-/// ```
-/// # use ruff_formatter::prelude::*;
-/// # use ruff_formatter::write;
-/// # let format = format_with(|f: &mut Formatter<SimpleFormatContext>| {
-/// let id = f.group_id("head");
-///
-/// write!(f, [
-///     group(&token("Head")).with_id(Some(id)),
-///     if_group_breaks(&indent(&token("indented"))).with_group_id(Some(id)),
-///     if_group_fits_on_line(&token("indented")).with_group_id(Some(id))
-/// ])
-///
-/// # });
-/// ```
-///
-/// If you want to indent some content if the enclosing group breaks, use [`indent`].
-///
-/// Use [`if_group_breaks`] or [`if_group_fits_on_line`] if the fitting and breaking content differs more than just the
-/// indentation level.
-///
-/// # Examples
-///
-/// Indent the body of an arrow function if the group wrapping the signature breaks:
-/// ```
-/// use ruff_formatter::{format, format_args, LineWidth, SimpleFormatOptions, write};
-/// use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// let content = format_with(|f| {
-///     let group_id = f.group_id("header");
-///
-///     write!(f, [
-///         group(&token("(aLongHeaderThatBreaksForSomeReason) =>")).with_id(Some(group_id)),
-///         indent_if_group_breaks(&format_args![hard_line_break(), token("a => b")], group_id)
-///     ])
-/// });
-///
-/// let context = SimpleFormatContext::new(SimpleFormatOptions {
-///     line_width: LineWidth::try_from(20).unwrap(),
-///     ..SimpleFormatOptions::default()
-/// });
-///
-/// let formatted = format!(context, [content])?;
-///
-/// assert_eq!(
-///     "(aLongHeaderThatBreaksForSomeReason) =>\n\ta => b",
-///     formatted.print()?.as_code()
-/// );
-/// # Ok(())
-/// # }
-/// ```
-///
-/// It doesn't add an indent if the group wrapping the signature doesn't break:
-/// ```
-/// use ruff_formatter::{format, format_args, LineWidth, SimpleFormatOptions, write};
-/// use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// let content = format_with(|f| {
-///     let group_id = f.group_id("header");
-///
-///     write!(f, [
-///         group(&token("(aLongHeaderThatBreaksForSomeReason) =>")).with_id(Some(group_id)),
-///         indent_if_group_breaks(&format_args![hard_line_break(), token("a => b")], group_id)
-///     ])
-/// });
-///
-/// let formatted = format!(SimpleFormatContext::default(), [content])?;
-///
-/// assert_eq!(
-///     "(aLongHeaderThatBreaksForSomeReason) =>\na => b",
-///     formatted.print()?.as_code()
-/// );
-/// # Ok(())
-/// # }
-/// ```
+#[doc = " Increases the indent level by one if the group with the specified id breaks."]
+#[doc = ""]
+#[doc = " This IR has the same semantics as using [`if_group_breaks`] and [`if_group_fits_on_line`] together."]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = " # use ruff_formatter::prelude::*;"]
+#[doc = " # use ruff_formatter::write;"]
+#[doc = " # let format = format_with(|f: &mut Formatter<SimpleFormatContext>| {"]
+#[doc = " let id = f.group_id(\"head\");"]
+#[doc = ""]
+#[doc = " write!(f, ["]
+#[doc = "     group(&token(\"Head\")).with_id(Some(id)),"]
+#[doc = "     if_group_breaks(&indent(&token(\"indented\"))).with_group_id(Some(id)),"]
+#[doc = "     if_group_fits_on_line(&token(\"indented\")).with_group_id(Some(id))"]
+#[doc = " ])"]
+#[doc = ""]
+#[doc = " # });"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " If you want to indent some content if the enclosing group breaks, use [`indent`]."]
+#[doc = ""]
+#[doc = " Use [`if_group_breaks`] or [`if_group_fits_on_line`] if the fitting and breaking content differs more than just the"]
+#[doc = " indentation level."]
+#[doc = ""]
+#[doc = " # Examples"]
+#[doc = ""]
+#[doc = " Indent the body of an arrow function if the group wrapping the signature breaks:"]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::{format, format_args, LineWidth, SimpleFormatOptions, write};"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let content = format_with(|f| {"]
+#[doc = "     let group_id = f.group_id(\"header\");"]
+#[doc = ""]
+#[doc = "     write!(f, ["]
+#[doc = "         group(&token(\"(aLongHeaderThatBreaksForSomeReason) =>\")).with_id(Some(group_id)),"]
+#[doc = "         indent_if_group_breaks(&format_args![hard_line_break(), token(\"a => b\")], group_id)"]
+#[doc = "     ])"]
+#[doc = " });"]
+#[doc = ""]
+#[doc = " let context = SimpleFormatContext::new(SimpleFormatOptions {"]
+#[doc = "     line_width: LineWidth::try_from(20).unwrap(),"]
+#[doc = "     ..SimpleFormatOptions::default()"]
+#[doc = " });"]
+#[doc = ""]
+#[doc = " let formatted = format!(context, [content])?;"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     \"(aLongHeaderThatBreaksForSomeReason) =>\\n\\ta => b\","]
+#[doc = "     formatted.print()?.as_code()"]
+#[doc = " );"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " It doesn't add an indent if the group wrapping the signature doesn't break:"]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::{format, format_args, LineWidth, SimpleFormatOptions, write};"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let content = format_with(|f| {"]
+#[doc = "     let group_id = f.group_id(\"header\");"]
+#[doc = ""]
+#[doc = "     write!(f, ["]
+#[doc = "         group(&token(\"(aLongHeaderThatBreaksForSomeReason) =>\")).with_id(Some(group_id)),"]
+#[doc = "         indent_if_group_breaks(&format_args![hard_line_break(), token(\"a => b\")], group_id)"]
+#[doc = "     ])"]
+#[doc = " });"]
+#[doc = ""]
+#[doc = " let formatted = format!(SimpleFormatContext::default(), [content])?;"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     \"(aLongHeaderThatBreaksForSomeReason) =>\\na => b\","]
+#[doc = "     formatted.print()?.as_code()"]
+#[doc = " );"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
 #[inline]
 pub fn indent_if_group_breaks<Content, Context>(
     content: &Content,
@@ -2173,54 +2161,54 @@ impl<Context> std::fmt::Debug for IndentIfGroupBreaks<'_, Context> {
     }
 }
 
-/// Changes the definition of *fits* for `content`. It measures the width of all lines and allows
-/// the content inside of the [`fits_expanded`] to exceed the configured line width. The content
-/// coming before and after [`fits_expanded`] must fit into the configured line width.
-///
-/// The [`fits_expanded`] acts as a expands boundary similar to best fitting,
-/// meaning that a [`hard_line_break`] will not cause the parent group to expand.
-///
-/// Useful in conjunction with a group with a condition.
-///
-/// ## Examples
-/// The outer group with the binary expression remains *flat* regardless of the array expression that
-/// spans multiple lines with items exceeding the configured line width.
-///
-/// ```
-/// # use ruff_formatter::{format, format_args, LineWidth, SimpleFormatOptions, write};
-/// # use ruff_formatter::prelude::*;
-///
-/// # fn main() -> FormatResult<()> {
-/// let content = format_with(|f| {
-///     let group_id = f.group_id("header");
-///
-///     write!(f, [
-///         group(&format_args![
-///             token("a"),
-///             soft_line_break_or_space(),
-///             token("+"),
-///             space(),
-///             fits_expanded(&group(&format_args![
-///                 token("["),
-///                 soft_block_indent(&format_args![
-///                     token("a,"), space(), token("# comment"), expand_parent(), soft_line_break_or_space(),
-///                     token("'A very long string that exceeds the configured line width of 80 characters but the enclosing binary expression still fits.'")
-///                 ]),
-///                 token("]")
-///             ]))
-///         ]),
-///     ])
-/// });
-///
-/// let formatted = format!(SimpleFormatContext::default(), [content])?;
-///
-/// assert_eq!(
-///     "a + [\n\ta, # comment\n\t'A very long string that exceeds the configured line width of 80 characters but the enclosing binary expression still fits.'\n]",
-///     formatted.print()?.as_code()
-/// );
-/// # Ok(())
-/// # }
-/// ```
+#[doc = " Changes the definition of *fits* for `content`. It measures the width of all lines and allows"]
+#[doc = " the content inside of the [`fits_expanded`] to exceed the configured line width. The content"]
+#[doc = " coming before and after [`fits_expanded`] must fit into the configured line width."]
+#[doc = ""]
+#[doc = " The [`fits_expanded`] acts as a expands boundary similar to best fitting,"]
+#[doc = " meaning that a [`hard_line_break`] will not cause the parent group to expand."]
+#[doc = ""]
+#[doc = " Useful in conjunction with a group with a condition."]
+#[doc = ""]
+#[doc = " ## Examples"]
+#[doc = " The outer group with the binary expression remains *flat* regardless of the array expression that"]
+#[doc = " spans multiple lines with items exceeding the configured line width."]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = " # use ruff_formatter::{format, format_args, LineWidth, SimpleFormatOptions, write};"]
+#[doc = " # use ruff_formatter::prelude::*;"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let content = format_with(|f| {"]
+#[doc = "     let group_id = f.group_id(\"header\");"]
+#[doc = ""]
+#[doc = "     write!(f, ["]
+#[doc = "         group(&format_args!["]
+#[doc = "             token(\"a\"),"]
+#[doc = "             soft_line_break_or_space(),"]
+#[doc = "             token(\"+\"),"]
+#[doc = "             space(),"]
+#[doc = "             fits_expanded(&group(&format_args!["]
+#[doc = "                 token(\"[\"),"]
+#[doc = "                 soft_block_indent(&format_args!["]
+#[doc = "                     token(\"a,\"), space(), token(\"# comment\"), expand_parent(), soft_line_break_or_space(),"]
+#[doc = "                     token(\"'A very long string that exceeds the configured line width of 80 characters but the enclosing binary expression still fits.'\")"]
+#[doc = "                 ]),"]
+#[doc = "                 token(\"]\")"]
+#[doc = "             ]))"]
+#[doc = "         ]),"]
+#[doc = "     ])"]
+#[doc = " });"]
+#[doc = ""]
+#[doc = " let formatted = format!(SimpleFormatContext::default(), [content])?;"]
+#[doc = ""]
+#[doc = " assert_eq!("]
+#[doc = "     \"a + [\\n\\ta, # comment\\n\\t'A very long string that exceeds the configured line width of 80 characters but the enclosing binary expression still fits.'\\n]\","]
+#[doc = "     formatted.print()?.as_code()"]
+#[doc = " );"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
 pub fn fits_expanded<Content, Context>(content: &Content) -> FitsExpanded<'_, Context>
 where
     Content: Format<Context>,
@@ -2238,8 +2226,6 @@ pub struct FitsExpanded<'a, Context> {
 }
 
 impl<Context> FitsExpanded<'_, Context> {
-    /// Sets a `condition` to when the content should fit in expanded mode. The content uses the regular fits
-    /// definition if the `condition` is not met.
     #[must_use]
     pub fn with_condition(mut self, condition: Option<Condition>) -> Self {
         self.condition = condition;
@@ -2259,7 +2245,6 @@ impl<Context> Format<Context> for FitsExpanded<'_, Context> {
     }
 }
 
-/// Utility for formatting some content with an inline lambda function.
 #[derive(Copy, Clone)]
 pub struct FormatWith<Context, T> {
     formatter: T,
@@ -2282,44 +2267,44 @@ impl<Context, T> std::fmt::Debug for FormatWith<Context, T> {
     }
 }
 
-/// Creates an object implementing `Format` that calls the passed closure to perform the formatting.
-///
-/// # Examples
-///
-/// ```
-/// use ruff_formatter::prelude::*;
-/// use ruff_formatter::{SimpleFormatContext, format, write};
-/// use ruff_text_size::TextSize;
-///
-/// struct MyFormat {
-///     items: Vec<&'static str>,
-/// }
-///
-/// impl Format<SimpleFormatContext> for MyFormat {
-///     fn fmt(&self, f: &mut Formatter<SimpleFormatContext>) -> FormatResult<()> {
-///         write!(f, [
-///             token("("),
-///             block_indent(&format_with(|f| {
-///                 let separator = space();
-///                 let mut join = f.join_with(&separator);
-///
-///                 for item in &self.items {
-///                     join.entry(&format_with(|f| write!(f, [text(item)])));
-///                 }
-///                 join.finish()
-///             })),
-///             token(")")
-///         ])
-///     }
-/// }
-///
-/// # fn main() -> FormatResult<()> {
-/// let formatted = format!(SimpleFormatContext::default(), [MyFormat { items: vec!["a", "b", "c"]}])?;
-///
-/// assert_eq!("(\n\ta b c\n)", formatted.print()?.as_code());
-/// # Ok(())
-/// # }
-/// ```
+#[doc = " Creates an object implementing `Format` that calls the passed closure to perform the formatting."]
+#[doc = ""]
+#[doc = " # Examples"]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = " use ruff_formatter::{SimpleFormatContext, format, write};"]
+#[doc = " use ruff_text_size::TextSize;"]
+#[doc = ""]
+#[doc = " struct MyFormat {"]
+#[doc = "     items: Vec<&'static str>,"]
+#[doc = " }"]
+#[doc = ""]
+#[doc = " impl Format<SimpleFormatContext> for MyFormat {"]
+#[doc = "     fn fmt(&self, f: &mut Formatter<SimpleFormatContext>) -> FormatResult<()> {"]
+#[doc = "         write!(f, ["]
+#[doc = "             token(\"(\"),"]
+#[doc = "             block_indent(&format_with(|f| {"]
+#[doc = "                 let separator = space();"]
+#[doc = "                 let mut join = f.join_with(&separator);"]
+#[doc = ""]
+#[doc = "                 for item in &self.items {"]
+#[doc = "                     join.entry(&format_with(|f| write!(f, [text(item)])));"]
+#[doc = "                 }"]
+#[doc = "                 join.finish()"]
+#[doc = "             })),"]
+#[doc = "             token(\")\")"]
+#[doc = "         ])"]
+#[doc = "     }"]
+#[doc = " }"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let formatted = format!(SimpleFormatContext::default(), [MyFormat { items: vec![\"a\", \"b\", \"c\"]}])?;"]
+#[doc = ""]
+#[doc = " assert_eq!(\"(\\n\\ta b c\\n)\", formatted.print()?.as_code());"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
 pub const fn format_with<Context, T>(formatter: T) -> FormatWith<Context, T>
 where
     T: Fn(&mut Formatter<Context>) -> FormatResult<()>,
@@ -2330,73 +2315,73 @@ where
     }
 }
 
-/// Creates an inline `Format` object that can only be formatted once.
-///
-/// This can be useful in situation where the borrow checker doesn't allow you to use [`format_with`]
-/// because the code formatting the content consumes the value and cloning the value is too expensive.
-/// An example of this is if you want to nest a `FormatElement` or non-cloneable `Iterator` inside of a
-/// `block_indent` as shown can see in the examples section.
-///
-/// # Panics
-///
-/// Panics if the object gets formatted more than once.
-///
-/// # Example
-///
-/// ```
-/// use ruff_formatter::prelude::*;
-/// use ruff_formatter::{SimpleFormatContext, format, write, Buffer};
-///
-/// struct MyFormat;
-///
-/// fn generate_values() -> impl Iterator<Item=Token> {
-///     vec![token("1"), token("2"), token("3"), token("4")].into_iter()
-/// }
-///
-/// impl Format<SimpleFormatContext> for MyFormat {
-///     fn fmt(&self, f: &mut Formatter<SimpleFormatContext>) -> FormatResult<()> {
-///         let mut values = generate_values();
-///
-///         let first = values.next();
-///
-///         // Formats the first item outside of the block and all other items inside of the block,
-///         // separated by line breaks
-///         write!(f, [
-///             first,
-///             block_indent(&format_once(|f| {
-///                 // Using format_with isn't possible here because the iterator gets consumed here
-///                 f.join_with(&hard_line_break()).entries(values).finish()
-///             })),
-///         ])
-///     }
-/// }
-///
-/// # fn main() -> FormatResult<()> {
-/// let formatted = format!(SimpleFormatContext::default(), [MyFormat])?;
-///
-/// assert_eq!("1\n\t2\n\t3\n\t4\n", formatted.print()?.as_code());
-/// # Ok(())
-/// # }
-/// ```
-///
-/// Formatting the same value twice results in a panic.
-///
-/// ```should_panic
-/// use ruff_formatter::prelude::*;
-/// use ruff_formatter::{SimpleFormatContext, format, write, Buffer};
-/// use ruff_text_size::TextSize;
-///
-/// let mut count = 0;
-///
-/// let value = format_once(|f| {
-///     write!(f, [text(&std::format!("Formatted {count}."))])
-/// });
-///
-/// format!(SimpleFormatContext::default(), [value]).expect("Formatting once works fine");
-///
-/// // Formatting the value more than once panics
-/// format!(SimpleFormatContext::default(), [value]);
-/// ```
+#[doc = " Creates an inline `Format` object that can only be formatted once."]
+#[doc = ""]
+#[doc = " This can be useful in situation where the borrow checker doesn't allow you to use [`format_with`]"]
+#[doc = " because the code formatting the content consumes the value and cloning the value is too expensive."]
+#[doc = " An example of this is if you want to nest a `FormatElement` or non-cloneable `Iterator` inside of a"]
+#[doc = " `block_indent` as shown can see in the examples section."]
+#[doc = ""]
+#[doc = " # Panics"]
+#[doc = ""]
+#[doc = " Panics if the object gets formatted more than once."]
+#[doc = ""]
+#[doc = " # Example"]
+#[doc = ""]
+#[doc = " ```"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = " use ruff_formatter::{SimpleFormatContext, format, write, Buffer};"]
+#[doc = ""]
+#[doc = " struct MyFormat;"]
+#[doc = ""]
+#[doc = " fn generate_values() -> impl Iterator<Item=Token> {"]
+#[doc = "     vec![token(\"1\"), token(\"2\"), token(\"3\"), token(\"4\")].into_iter()"]
+#[doc = " }"]
+#[doc = ""]
+#[doc = " impl Format<SimpleFormatContext> for MyFormat {"]
+#[doc = "     fn fmt(&self, f: &mut Formatter<SimpleFormatContext>) -> FormatResult<()> {"]
+#[doc = "         let mut values = generate_values();"]
+#[doc = ""]
+#[doc = "         let first = values.next();"]
+#[doc = ""]
+#[doc = "         // Formats the first item outside of the block and all other items inside of the block,"]
+#[doc = "         // separated by line breaks"]
+#[doc = "         write!(f, ["]
+#[doc = "             first,"]
+#[doc = "             block_indent(&format_once(|f| {"]
+#[doc = "                 // Using format_with isn't possible here because the iterator gets consumed here"]
+#[doc = "                 f.join_with(&hard_line_break()).entries(values).finish()"]
+#[doc = "             })),"]
+#[doc = "         ])"]
+#[doc = "     }"]
+#[doc = " }"]
+#[doc = ""]
+#[doc = " # fn main() -> FormatResult<()> {"]
+#[doc = " let formatted = format!(SimpleFormatContext::default(), [MyFormat])?;"]
+#[doc = ""]
+#[doc = " assert_eq!(\"1\\n\\t2\\n\\t3\\n\\t4\\n\", formatted.print()?.as_code());"]
+#[doc = " # Ok(())"]
+#[doc = " # }"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Formatting the same value twice results in a panic."]
+#[doc = ""]
+#[doc = " ```should_panic"]
+#[doc = " use ruff_formatter::prelude::*;"]
+#[doc = " use ruff_formatter::{SimpleFormatContext, format, write, Buffer};"]
+#[doc = " use ruff_text_size::TextSize;"]
+#[doc = ""]
+#[doc = " let mut count = 0;"]
+#[doc = ""]
+#[doc = " let value = format_once(|f| {"]
+#[doc = "     write!(f, [text(&std::format!(\"Formatted {count}.\"))])"]
+#[doc = " });"]
+#[doc = ""]
+#[doc = " format!(SimpleFormatContext::default(), [value]).expect(\"Formatting once works fine\");"]
+#[doc = ""]
+#[doc = " // Formatting the value more than once panics"]
+#[doc = " format!(SimpleFormatContext::default(), [value]);"]
+#[doc = " ```"]
 pub const fn format_once<T, Context>(formatter: T) -> FormatOnce<T, Context>
 where
     T: FnOnce(&mut Formatter<Context>) -> FormatResult<()>,
@@ -2434,8 +2419,6 @@ impl<T, Context> std::fmt::Debug for FormatOnce<T, Context> {
     }
 }
 
-/// Builder to join together a sequence of content.
-/// See [`Formatter::join`]
 #[must_use = "must eventually call `finish()` on Format builders"]
 pub struct JoinBuilder<'fmt, 'buf, 'state, Separator, Context> {
     result: FormatResult<()>,
@@ -2448,7 +2431,6 @@ impl<'fmt, 'buf, 'state, Separator, Context> JoinBuilder<'fmt, 'buf, 'state, Sep
 where
     Separator: Format<Context>,
 {
-    /// Creates a new instance that joins the elements without a separator
     pub(super) fn new(fmt: &'fmt mut Formatter<'buf, 'state, Context>) -> Self {
         Self {
             result: Ok(()),
@@ -2458,7 +2440,6 @@ where
         }
     }
 
-    /// Creates a new instance that prints the passed separator between every two entries.
     pub(super) fn with_separator(
         fmt: &'fmt mut Formatter<'buf, 'state, Context>,
         with: Separator,
@@ -2471,7 +2452,6 @@ where
         }
     }
 
-    /// Adds a new entry to the join output.
     pub fn entry(&mut self, entry: &dyn Format<Context>) -> &mut Self {
         self.result = self.result.and_then(|()| {
             if let Some(with) = &self.with {
@@ -2487,7 +2467,6 @@ where
         self
     }
 
-    /// Adds the contents of an iterator of entries to the join output.
     pub fn entries<F, I>(&mut self, entries: I) -> &mut Self
     where
         F: Format<Context>,
@@ -2500,13 +2479,11 @@ where
         self
     }
 
-    /// Finishes the output and returns any error encountered.
     pub fn finish(&mut self) -> FormatResult<()> {
         self.result
     }
 }
 
-/// Builder to fill as many elements as possible on a single line.
 #[must_use = "must eventually call `finish()` on Format builders"]
 pub struct FillBuilder<'fmt, 'buf, 'state, Context> {
     result: FormatResult<()>,
@@ -2525,7 +2502,6 @@ impl<'a, 'buf, 'state, Context> FillBuilder<'a, 'buf, 'state, Context> {
         }
     }
 
-    /// Adds an iterator of entries to the fill output. Uses the passed `separator` to separate any two items.
     pub fn entries<F, I>(&mut self, separator: &dyn Format<Context>, entries: I) -> &mut Self
     where
         F: Format<Context>,
@@ -2538,7 +2514,6 @@ impl<'a, 'buf, 'state, Context> FillBuilder<'a, 'buf, 'state, Context> {
         self
     }
 
-    /// Adds a new entry to the fill output. The `separator` isn't written if this is the first element in the list.
     pub fn entry(
         &mut self,
         separator: &dyn Format<Context>,
@@ -2562,7 +2537,6 @@ impl<'a, 'buf, 'state, Context> FillBuilder<'a, 'buf, 'state, Context> {
         self
     }
 
-    /// Finishes the output and returns any error encountered
     pub fn finish(&mut self) -> FormatResult<()> {
         if self.result.is_ok() {
             self.fmt.write_element(FormatElement::Tag(EndFill));
@@ -2571,8 +2545,6 @@ impl<'a, 'buf, 'state, Context> FillBuilder<'a, 'buf, 'state, Context> {
     }
 }
 
-/// The first variant is the most flat, and the last is the most expanded variant.
-/// See [`best_fitting!`] macro for a more in-detail documentation
 #[derive(Copy, Clone)]
 pub struct BestFitting<'a, Context> {
     variants: Arguments<'a, Context>,
@@ -2580,16 +2552,6 @@ pub struct BestFitting<'a, Context> {
 }
 
 impl<'a, Context> BestFitting<'a, Context> {
-    /// Creates a new best fitting IR with the given variants.
-    ///
-    /// Callers are required to ensure that the number of variants given
-    /// is at least 2.
-    ///
-    /// You're looking for a way to create a `BestFitting` object, use the `best_fitting![least_expanded, most_expanded]` macro.
-    ///
-    /// # Panics
-    ///
-    /// When the slice contains less than two variants.
     pub const fn from_arguments_unchecked(variants: Arguments<'a, Context>) -> Self {
         assert!(
             variants.0.len() >= 2,
@@ -2602,106 +2564,106 @@ impl<'a, Context> BestFitting<'a, Context> {
         }
     }
 
-    /// Changes the mode used by this best fitting element to determine whether a variant fits.
-    ///
-    /// ## Examples
-    ///
-    /// ### All Lines
-    ///
-    /// ```
-    /// use ruff_formatter::{Formatted, LineWidth, format, format_args, SimpleFormatOptions};
-    /// use ruff_formatter::prelude::*;
-    ///
-    /// # fn main() -> FormatResult<()> {
-    /// let formatted = format!(
-    ///     SimpleFormatContext::default(),
-    ///     [
-    ///         best_fitting!(
-    ///             // Everything fits on a single line
-    ///             format_args!(
-    ///                 group(&format_args![
-    ///                     token("["),
-    ///                         soft_block_indent(&format_args![
-    ///                         token("1,"),
-    ///                         soft_line_break_or_space(),
-    ///                         token("2,"),
-    ///                         soft_line_break_or_space(),
-    ///                         token("3"),
-    ///                     ]),
-    ///                     token("]")
-    ///                 ]),
-    ///                 space(),
-    ///                 token("+"),
-    ///                 space(),
-    ///                 token("aVeryLongIdentifier")
-    ///             ),
-    ///
-    ///             // Breaks after `[` and prints each elements on a single line
-    ///             // The group is necessary because the variant, by default is printed in flat mode and a
-    ///             // hard line break indicates that the content doesn't fit.
-    ///             format_args!(
-    ///                 token("["),
-    ///                 group(&block_indent(&format_args![token("1,"), hard_line_break(), token("2,"), hard_line_break(), token("3")])).should_expand(true),
-    ///                 token("]"),
-    ///                 space(),
-    ///                 token("+"),
-    ///                 space(),
-    ///                 token("aVeryLongIdentifier")
-    ///             ),
-    ///
-    ///             // Adds parentheses and indents the body, breaks after the operator
-    ///             format_args!(
-    ///                 token("("),
-    ///                 block_indent(&format_args![
-    ///                     token("["),
-    ///                     block_indent(&format_args![
-    ///                         token("1,"),
-    ///                         hard_line_break(),
-    ///                         token("2,"),
-    ///                         hard_line_break(),
-    ///                         token("3"),
-    ///                     ]),
-    ///                     token("]"),
-    ///                     hard_line_break(),
-    ///                     token("+"),
-    ///                     space(),
-    ///                     token("aVeryLongIdentifier")
-    ///                 ]),
-    ///                 token(")")
-    ///             )
-    ///         ).with_mode(BestFittingMode::AllLines)
-    ///     ]
-    /// )?;
-    ///
-    /// let document = formatted.into_document();
-    ///
-    /// // Takes the first variant if everything fits on a single line
-    /// assert_eq!(
-    ///     "[1, 2, 3] + aVeryLongIdentifier",
-    ///     Formatted::new(document.clone(), SimpleFormatContext::default())
-    ///         .print()?
-    ///         .as_code()
-    /// );
-    ///
-    /// // It takes the second if the first variant doesn't fit on a single line. The second variant
-    /// // has some additional line breaks to make sure inner groups don't break
-    /// assert_eq!(
-    ///     "[\n\t1,\n\t2,\n\t3\n] + aVeryLongIdentifier",
-    ///     Formatted::new(document.clone(), SimpleFormatContext::new(SimpleFormatOptions { line_width: 23.try_into().unwrap(), ..SimpleFormatOptions::default() }))
-    ///         .print()?
-    ///         .as_code()
-    /// );
-    ///
-    /// // Prints the last option as last resort
-    /// assert_eq!(
-    ///     "(\n\t[\n\t\t1,\n\t\t2,\n\t\t3\n\t]\n\t+ aVeryLongIdentifier\n)",
-    ///     Formatted::new(document.clone(), SimpleFormatContext::new(SimpleFormatOptions { line_width: 22.try_into().unwrap(), ..SimpleFormatOptions::default() }))
-    ///         .print()?
-    ///         .as_code()
-    /// );
-    /// # Ok(())
-    /// # }
-    /// ```
+    #[doc = " Changes the mode used by this best fitting element to determine whether a variant fits."]
+    #[doc = ""]
+    #[doc = " ## Examples"]
+    #[doc = ""]
+    #[doc = " ### All Lines"]
+    #[doc = ""]
+    #[doc = " ```"]
+    #[doc = " use ruff_formatter::{Formatted, LineWidth, format, format_args, SimpleFormatOptions};"]
+    #[doc = " use ruff_formatter::prelude::*;"]
+    #[doc = ""]
+    #[doc = " # fn main() -> FormatResult<()> {"]
+    #[doc = " let formatted = format!("]
+    #[doc = "     SimpleFormatContext::default(),"]
+    #[doc = "     ["]
+    #[doc = "         best_fitting!("]
+    #[doc = "             // Everything fits on a single line"]
+    #[doc = "             format_args!("]
+    #[doc = "                 group(&format_args!["]
+    #[doc = "                     token(\"[\"),"]
+    #[doc = "                         soft_block_indent(&format_args!["]
+    #[doc = "                         token(\"1,\"),"]
+    #[doc = "                         soft_line_break_or_space(),"]
+    #[doc = "                         token(\"2,\"),"]
+    #[doc = "                         soft_line_break_or_space(),"]
+    #[doc = "                         token(\"3\"),"]
+    #[doc = "                     ]),"]
+    #[doc = "                     token(\"]\")"]
+    #[doc = "                 ]),"]
+    #[doc = "                 space(),"]
+    #[doc = "                 token(\"+\"),"]
+    #[doc = "                 space(),"]
+    #[doc = "                 token(\"aVeryLongIdentifier\")"]
+    #[doc = "             ),"]
+    #[doc = ""]
+    #[doc = "             // Breaks after `[` and prints each elements on a single line"]
+    #[doc = "             // The group is necessary because the variant, by default is printed in flat mode and a"]
+    #[doc = "             // hard line break indicates that the content doesn't fit."]
+    #[doc = "             format_args!("]
+    #[doc = "                 token(\"[\"),"]
+    #[doc = "                 group(&block_indent(&format_args![token(\"1,\"), hard_line_break(), token(\"2,\"), hard_line_break(), token(\"3\")])).should_expand(true),"]
+    #[doc = "                 token(\"]\"),"]
+    #[doc = "                 space(),"]
+    #[doc = "                 token(\"+\"),"]
+    #[doc = "                 space(),"]
+    #[doc = "                 token(\"aVeryLongIdentifier\")"]
+    #[doc = "             ),"]
+    #[doc = ""]
+    #[doc = "             // Adds parentheses and indents the body, breaks after the operator"]
+    #[doc = "             format_args!("]
+    #[doc = "                 token(\"(\"),"]
+    #[doc = "                 block_indent(&format_args!["]
+    #[doc = "                     token(\"[\"),"]
+    #[doc = "                     block_indent(&format_args!["]
+    #[doc = "                         token(\"1,\"),"]
+    #[doc = "                         hard_line_break(),"]
+    #[doc = "                         token(\"2,\"),"]
+    #[doc = "                         hard_line_break(),"]
+    #[doc = "                         token(\"3\"),"]
+    #[doc = "                     ]),"]
+    #[doc = "                     token(\"]\"),"]
+    #[doc = "                     hard_line_break(),"]
+    #[doc = "                     token(\"+\"),"]
+    #[doc = "                     space(),"]
+    #[doc = "                     token(\"aVeryLongIdentifier\")"]
+    #[doc = "                 ]),"]
+    #[doc = "                 token(\")\")"]
+    #[doc = "             )"]
+    #[doc = "         ).with_mode(BestFittingMode::AllLines)"]
+    #[doc = "     ]"]
+    #[doc = " )?;"]
+    #[doc = ""]
+    #[doc = " let document = formatted.into_document();"]
+    #[doc = ""]
+    #[doc = " // Takes the first variant if everything fits on a single line"]
+    #[doc = " assert_eq!("]
+    #[doc = "     \"[1, 2, 3] + aVeryLongIdentifier\","]
+    #[doc = "     Formatted::new(document.clone(), SimpleFormatContext::default())"]
+    #[doc = "         .print()?"]
+    #[doc = "         .as_code()"]
+    #[doc = " );"]
+    #[doc = ""]
+    #[doc = " // It takes the second if the first variant doesn't fit on a single line. The second variant"]
+    #[doc = " // has some additional line breaks to make sure inner groups don't break"]
+    #[doc = " assert_eq!("]
+    #[doc = "     \"[\\n\\t1,\\n\\t2,\\n\\t3\\n] + aVeryLongIdentifier\","]
+    #[doc = "     Formatted::new(document.clone(), SimpleFormatContext::new(SimpleFormatOptions { line_width: 23.try_into().unwrap(), ..SimpleFormatOptions::default() }))"]
+    #[doc = "         .print()?"]
+    #[doc = "         .as_code()"]
+    #[doc = " );"]
+    #[doc = ""]
+    #[doc = " // Prints the last option as last resort"]
+    #[doc = " assert_eq!("]
+    #[doc = "     \"(\\n\\t[\\n\\t\\t1,\\n\\t\\t2,\\n\\t\\t3\\n\\t]\\n\\t+ aVeryLongIdentifier\\n)\","]
+    #[doc = "     Formatted::new(document.clone(), SimpleFormatContext::new(SimpleFormatOptions { line_width: 22.try_into().unwrap(), ..SimpleFormatOptions::default() }))"]
+    #[doc = "         .print()?"]
+    #[doc = "         .as_code()"]
+    #[doc = " );"]
+    #[doc = " # Ok(())"]
+    #[doc = " # }"]
+    #[doc = " ```"]
     #[must_use]
     pub fn with_mode(mut self, mode: BestFittingMode) -> Self {
         self.mode = mode;

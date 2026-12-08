@@ -156,8 +156,6 @@ pub(crate) fn derive_impl(input: DeriveInput) -> syn::Result<proc_macro2::TokenS
     })
 }
 
-/// Parses an attribute in the form of `#[doc = " [name](https://example.com/)"]`
-/// into a tuple of link label and URL.
 fn parse_doc_attr(doc_attr: &Attribute) -> syn::Result<(String, String)> {
     let Meta::NameValue(MetaNameValue {
         value:

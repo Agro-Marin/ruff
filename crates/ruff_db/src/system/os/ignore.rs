@@ -1,5 +1,3 @@
-//! Checks whether paths are ignored during incremental project indexing.
-
 use crate::system::SystemPath;
 use crate::system::walk_directory::IgnoreIncremental;
 

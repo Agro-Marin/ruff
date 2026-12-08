@@ -7,20 +7,20 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::flake8_builtins::helpers::shadows_builtin;
 
-/// ## What it does
-/// Checks for lambda arguments that use the same names as Python builtins.
-///
-/// ## Why is this bad?
-/// Reusing a builtin name for the name of a lambda argument increases the
-/// difficulty of reading and maintaining the code and can cause
-/// non-obvious errors. Readers may mistake the variable for the
-/// builtin, and vice versa.
-///
-/// Builtins can be marked as exceptions to this rule via the
-/// [`lint.flake8-builtins.ignorelist`] configuration option.
-///
-/// ## Options
-/// - `lint.flake8-builtins.ignorelist`
+#[doc = r#"## What it does
+Checks for lambda arguments that use the same names as Python builtins.
+
+## Why is this bad?
+Reusing a builtin name for the name of a lambda argument increases the
+difficulty of reading and maintaining the code and can cause
+non-obvious errors. Readers may mistake the variable for the
+builtin, and vice versa.
+
+Builtins can be marked as exceptions to this rule via the
+[`lint.flake8-builtins.ignorelist`] configuration option.
+
+## Options
+- `lint.flake8-builtins.ignorelist`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.9.0", category = Category::Pedantic)]
 pub(crate) struct BuiltinLambdaArgumentShadowing {
@@ -35,7 +35,6 @@ impl Violation for BuiltinLambdaArgumentShadowing {
     }
 }
 
-/// A006
 pub(crate) fn builtin_lambda_argument_shadowing(checker: &Checker, lambda: &ExprLambda) {
     let Some(parameters) = lambda.parameters.as_ref() else {
         return;

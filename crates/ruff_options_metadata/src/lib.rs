@@ -1,31 +1,22 @@
 use std::fmt::{Debug, Display, Formatter};
 
-/// Visits [`OptionsMetadata`].
-///
-/// An instance of [`Visit`] represents the logic for inspecting an object's options metadata.
 pub trait Visit {
-    /// Visits an [`OptionField`] value named `name`.
     fn record_field(&mut self, name: &str, field: OptionField);
 
-    /// Visits an [`OptionSet`] value named `name`.
     fn record_set(&mut self, name: &str, group: OptionSet);
 }
 
-/// Returns metadata for its options.
 pub trait OptionsMetadata {
-    /// Visits the options metadata of this object by calling `visit` for each option.
     fn record(visit: &mut dyn Visit);
 
     fn documentation() -> Option<&'static str> {
         None
     }
 
-    /// The TOML representation of this option group.
     fn kind() -> OptionSetKind {
         OptionSetKind::Table
     }
 
-    /// Returns the extracted metadata.
     fn metadata() -> OptionSet
     where
         Self: Sized + 'static,
@@ -47,14 +38,11 @@ where
     }
 }
 
-/// Metadata of an option that can either be a [`OptionField`] or [`OptionSet`].
 #[derive(Clone, Debug)]
 #[cfg_attr(feature = "serde", derive(::serde::Serialize), serde(untagged))]
 pub enum OptionEntry {
-    /// A single option.
     Field(OptionField),
 
-    /// A set of options.
     Set(OptionSet),
 }
 
@@ -76,22 +64,14 @@ impl Display for OptionEntry {
     }
 }
 
-/// The TOML representation of an option group.
 #[derive(Debug, Copy, Clone)]
 pub enum OptionSetKind {
-    /// A TOML table, declared with `[name]`.
     Table,
-    /// A TOML array of tables, declared with `[[name]]`.
     Array {
-        /// Example fields to include when declaring an array entry for a nested option group.
         example: &'static str,
     },
 }
 
-/// A set of options.
-///
-/// It extracts the options by calling the [`OptionsMetadata::record`] of a type implementing
-/// [`OptionsMetadata`].
 #[derive(Copy, Clone)]
 pub struct OptionSet {
     record: fn(&mut dyn Visit),
@@ -111,7 +91,6 @@ impl OptionSet {
         }
     }
 
-    /// Visits the options in this set by calling `visit` for each option.
     pub fn record(&self, visit: &mut dyn Visit) {
         let record = self.record;
         record(visit);
@@ -126,156 +105,156 @@ impl OptionSet {
         self.kind
     }
 
-    /// Returns `true` if this set has an option that resolves to `name`.
-    ///
-    /// The name can be separated by `.` to find a nested option.
-    ///
-    /// ## Examples
-    ///
-    /// ### Test for the existence of a child option
-    ///
-    /// ```rust
-    /// # use ruff_options_metadata::{OptionField, OptionsMetadata, Visit};
-    ///
-    /// struct WithOptions;
-    ///
-    /// impl OptionsMetadata for WithOptions {
-    ///     fn record(visit: &mut dyn Visit) {
-    ///         visit.record_field("ignore-git-ignore", OptionField {
-    ///             doc: "Whether Ruff should respect the gitignore file",
-    ///             default: "false",
-    ///             value_type: "bool",
-    ///             example: "",
-    ///             scope: None,
-    ///             deprecated: None,
-    ///         });
-    ///     }
-    /// }
-    ///
-    /// assert!(WithOptions::metadata().has("ignore-git-ignore"));
-    /// assert!(!WithOptions::metadata().has("does-not-exist"));
-    /// ```
-    /// ### Test for the existence of a nested option
-    ///
-    /// ```rust
-    /// # use ruff_options_metadata::{OptionField, OptionsMetadata, Visit};
-    ///
-    /// struct Root;
-    ///
-    /// impl OptionsMetadata for Root {
-    ///     fn record(visit: &mut dyn Visit) {
-    ///         visit.record_field("ignore-git-ignore", OptionField {
-    ///             doc: "Whether Ruff should respect the gitignore file",
-    ///             default: "false",
-    ///             value_type: "bool",
-    ///             example: "",
-    ///             scope: None,
-    ///             deprecated: None
-    ///         });
-    ///
-    ///         visit.record_set("format", Nested::metadata());
-    ///     }
-    /// }
-    ///
-    /// struct Nested;
-    ///
-    /// impl OptionsMetadata for Nested {
-    ///     fn record(visit: &mut dyn Visit) {
-    ///         visit.record_field("hard-tabs", OptionField {
-    ///             doc: "Use hard tabs for indentation and spaces for alignment.",
-    ///             default: "false",
-    ///             value_type: "bool",
-    ///             example: "",
-    ///             scope: None,
-    ///             deprecated: None
-    ///         });
-    ///     }
-    /// }
-    ///
-    /// assert!(Root::metadata().has("format.hard-tabs"));
-    /// assert!(!Root::metadata().has("format.spaces"));
-    /// assert!(!Root::metadata().has("lint.hard-tabs"));
-    /// ```
+    #[doc = " Returns `true` if this set has an option that resolves to `name`."]
+    #[doc = ""]
+    #[doc = " The name can be separated by `.` to find a nested option."]
+    #[doc = ""]
+    #[doc = " ## Examples"]
+    #[doc = ""]
+    #[doc = " ### Test for the existence of a child option"]
+    #[doc = ""]
+    #[doc = " ```rust"]
+    #[doc = " # use ruff_options_metadata::{OptionField, OptionsMetadata, Visit};"]
+    #[doc = ""]
+    #[doc = " struct WithOptions;"]
+    #[doc = ""]
+    #[doc = " impl OptionsMetadata for WithOptions {"]
+    #[doc = "     fn record(visit: &mut dyn Visit) {"]
+    #[doc = "         visit.record_field(\"ignore-git-ignore\", OptionField {"]
+    #[doc = "             doc: \"Whether Ruff should respect the gitignore file\","]
+    #[doc = "             default: \"false\","]
+    #[doc = "             value_type: \"bool\","]
+    #[doc = "             example: \"\","]
+    #[doc = "             scope: None,"]
+    #[doc = "             deprecated: None,"]
+    #[doc = "         });"]
+    #[doc = "     }"]
+    #[doc = " }"]
+    #[doc = ""]
+    #[doc = " assert!(WithOptions::metadata().has(\"ignore-git-ignore\"));"]
+    #[doc = " assert!(!WithOptions::metadata().has(\"does-not-exist\"));"]
+    #[doc = " ```"]
+    #[doc = " ### Test for the existence of a nested option"]
+    #[doc = ""]
+    #[doc = " ```rust"]
+    #[doc = " # use ruff_options_metadata::{OptionField, OptionsMetadata, Visit};"]
+    #[doc = ""]
+    #[doc = " struct Root;"]
+    #[doc = ""]
+    #[doc = " impl OptionsMetadata for Root {"]
+    #[doc = "     fn record(visit: &mut dyn Visit) {"]
+    #[doc = "         visit.record_field(\"ignore-git-ignore\", OptionField {"]
+    #[doc = "             doc: \"Whether Ruff should respect the gitignore file\","]
+    #[doc = "             default: \"false\","]
+    #[doc = "             value_type: \"bool\","]
+    #[doc = "             example: \"\","]
+    #[doc = "             scope: None,"]
+    #[doc = "             deprecated: None"]
+    #[doc = "         });"]
+    #[doc = ""]
+    #[doc = "         visit.record_set(\"format\", Nested::metadata());"]
+    #[doc = "     }"]
+    #[doc = " }"]
+    #[doc = ""]
+    #[doc = " struct Nested;"]
+    #[doc = ""]
+    #[doc = " impl OptionsMetadata for Nested {"]
+    #[doc = "     fn record(visit: &mut dyn Visit) {"]
+    #[doc = "         visit.record_field(\"hard-tabs\", OptionField {"]
+    #[doc = "             doc: \"Use hard tabs for indentation and spaces for alignment.\","]
+    #[doc = "             default: \"false\","]
+    #[doc = "             value_type: \"bool\","]
+    #[doc = "             example: \"\","]
+    #[doc = "             scope: None,"]
+    #[doc = "             deprecated: None"]
+    #[doc = "         });"]
+    #[doc = "     }"]
+    #[doc = " }"]
+    #[doc = ""]
+    #[doc = " assert!(Root::metadata().has(\"format.hard-tabs\"));"]
+    #[doc = " assert!(!Root::metadata().has(\"format.spaces\"));"]
+    #[doc = " assert!(!Root::metadata().has(\"lint.hard-tabs\"));"]
+    #[doc = " ```"]
     pub fn has(&self, name: &str) -> bool {
         self.find(name).is_some()
     }
 
-    /// Returns `Some` if this set has an option that resolves to `name` and `None` otherwise.
-    ///
-    /// The name can be separated by `.` to find a nested option.
-    ///
-    /// ## Examples
-    ///
-    /// ### Find a child option
-    ///
-    /// ```rust
-    /// # use ruff_options_metadata::{OptionEntry, OptionField, OptionsMetadata, Visit};
-    ///
-    /// struct WithOptions;
-    ///
-    /// static IGNORE_GIT_IGNORE: OptionField = OptionField {
-    ///     doc: "Whether Ruff should respect the gitignore file",
-    ///     default: "false",
-    ///     value_type: "bool",
-    ///     example: "",
-    ///     scope: None,
-    ///     deprecated: None
-    ///  };
-    ///
-    /// impl OptionsMetadata for WithOptions {
-    ///     fn record(visit: &mut dyn Visit) {
-    ///         visit.record_field("ignore-git-ignore", IGNORE_GIT_IGNORE.clone());
-    ///     }
-    /// }
-    ///
-    /// assert_eq!(WithOptions::metadata().find("ignore-git-ignore").and_then(OptionEntry::into_field), Some(IGNORE_GIT_IGNORE.clone()));
-    /// assert!(WithOptions::metadata().find("does-not-exist").is_none());
-    /// ```
-    /// ### Find a nested option
-    ///
-    /// ```rust
-    /// # use std::assert_matches;
-    /// # use ruff_options_metadata::{OptionEntry, OptionField, OptionsMetadata, Visit};
-    ///
-    /// static HARD_TABS: OptionField = OptionField {
-    ///     doc: "Use hard tabs for indentation and spaces for alignment.",
-    ///     default: "false",
-    ///     value_type: "bool",
-    ///     example: "",
-    ///     scope: None,
-    ///     deprecated: None
-    /// };
-    ///
-    /// struct Root;
-    ///
-    /// impl OptionsMetadata for Root {
-    ///     fn record(visit: &mut dyn Visit) {
-    ///         visit.record_field("ignore-git-ignore", OptionField {
-    ///             doc: "Whether Ruff should respect the gitignore file",
-    ///             default: "false",
-    ///             value_type: "bool",
-    ///             example: "",
-    ///             scope: None,
-    ///             deprecated: None
-    ///         });
-    ///
-    ///         visit.record_set("format", Nested::metadata());
-    ///     }
-    /// }
-    ///
-    /// struct Nested;
-    ///
-    /// impl OptionsMetadata for Nested {
-    ///     fn record(visit: &mut dyn Visit) {
-    ///         visit.record_field("hard-tabs", HARD_TABS.clone());
-    ///     }
-    /// }
-    ///
-    /// assert_eq!(Root::metadata().find("format.hard-tabs").and_then(OptionEntry::into_field), Some(HARD_TABS.clone()));
-    /// assert_matches!(Root::metadata().find("format"), Some(OptionEntry::Set(_)));
-    /// assert!(Root::metadata().find("format.spaces").is_none());
-    /// assert!(Root::metadata().find("lint.hard-tabs").is_none());
-    /// ```
+    #[doc = " Returns `Some` if this set has an option that resolves to `name` and `None` otherwise."]
+    #[doc = ""]
+    #[doc = " The name can be separated by `.` to find a nested option."]
+    #[doc = ""]
+    #[doc = " ## Examples"]
+    #[doc = ""]
+    #[doc = " ### Find a child option"]
+    #[doc = ""]
+    #[doc = " ```rust"]
+    #[doc = " # use ruff_options_metadata::{OptionEntry, OptionField, OptionsMetadata, Visit};"]
+    #[doc = ""]
+    #[doc = " struct WithOptions;"]
+    #[doc = ""]
+    #[doc = " static IGNORE_GIT_IGNORE: OptionField = OptionField {"]
+    #[doc = "     doc: \"Whether Ruff should respect the gitignore file\","]
+    #[doc = "     default: \"false\","]
+    #[doc = "     value_type: \"bool\","]
+    #[doc = "     example: \"\","]
+    #[doc = "     scope: None,"]
+    #[doc = "     deprecated: None"]
+    #[doc = "  };"]
+    #[doc = ""]
+    #[doc = " impl OptionsMetadata for WithOptions {"]
+    #[doc = "     fn record(visit: &mut dyn Visit) {"]
+    #[doc = "         visit.record_field(\"ignore-git-ignore\", IGNORE_GIT_IGNORE.clone());"]
+    #[doc = "     }"]
+    #[doc = " }"]
+    #[doc = ""]
+    #[doc = " assert_eq!(WithOptions::metadata().find(\"ignore-git-ignore\").and_then(OptionEntry::into_field), Some(IGNORE_GIT_IGNORE.clone()));"]
+    #[doc = " assert!(WithOptions::metadata().find(\"does-not-exist\").is_none());"]
+    #[doc = " ```"]
+    #[doc = " ### Find a nested option"]
+    #[doc = ""]
+    #[doc = " ```rust"]
+    #[doc = " # use std::assert_matches;"]
+    #[doc = " # use ruff_options_metadata::{OptionEntry, OptionField, OptionsMetadata, Visit};"]
+    #[doc = ""]
+    #[doc = " static HARD_TABS: OptionField = OptionField {"]
+    #[doc = "     doc: \"Use hard tabs for indentation and spaces for alignment.\","]
+    #[doc = "     default: \"false\","]
+    #[doc = "     value_type: \"bool\","]
+    #[doc = "     example: \"\","]
+    #[doc = "     scope: None,"]
+    #[doc = "     deprecated: None"]
+    #[doc = " };"]
+    #[doc = ""]
+    #[doc = " struct Root;"]
+    #[doc = ""]
+    #[doc = " impl OptionsMetadata for Root {"]
+    #[doc = "     fn record(visit: &mut dyn Visit) {"]
+    #[doc = "         visit.record_field(\"ignore-git-ignore\", OptionField {"]
+    #[doc = "             doc: \"Whether Ruff should respect the gitignore file\","]
+    #[doc = "             default: \"false\","]
+    #[doc = "             value_type: \"bool\","]
+    #[doc = "             example: \"\","]
+    #[doc = "             scope: None,"]
+    #[doc = "             deprecated: None"]
+    #[doc = "         });"]
+    #[doc = ""]
+    #[doc = "         visit.record_set(\"format\", Nested::metadata());"]
+    #[doc = "     }"]
+    #[doc = " }"]
+    #[doc = ""]
+    #[doc = " struct Nested;"]
+    #[doc = ""]
+    #[doc = " impl OptionsMetadata for Nested {"]
+    #[doc = "     fn record(visit: &mut dyn Visit) {"]
+    #[doc = "         visit.record_field(\"hard-tabs\", HARD_TABS.clone());"]
+    #[doc = "     }"]
+    #[doc = " }"]
+    #[doc = ""]
+    #[doc = " assert_eq!(Root::metadata().find(\"format.hard-tabs\").and_then(OptionEntry::into_field), Some(HARD_TABS.clone()));"]
+    #[doc = " assert_matches!(Root::metadata().find(\"format\"), Some(OptionEntry::Set(_)));"]
+    #[doc = " assert!(Root::metadata().find(\"format.spaces\").is_none());"]
+    #[doc = " assert!(Root::metadata().find(\"lint.hard-tabs\").is_none());"]
+    #[doc = " ```"]
     pub fn find(&self, name: &str) -> Option<OptionEntry> {
         struct FindOptionVisitor<'a> {
             option: Option<OptionEntry>,
@@ -337,7 +316,6 @@ impl OptionSet {
     }
 }
 
-/// Visitor that writes out the names of all fields and sets.
 struct DisplayVisitor<'fmt, 'buf> {
     f: &'fmt mut Formatter<'buf>,
     result: std::fmt::Result,
@@ -389,11 +367,8 @@ impl Debug for OptionSet {
 #[cfg_attr(feature = "serde", derive(::serde::Serialize))]
 pub struct OptionField {
     pub doc: &'static str,
-    /// Ex) `"false"`
     pub default: &'static str,
-    /// Ex) `"bool"`
     pub value_type: &'static str,
-    /// Ex) `"per-file-ignores"`
     pub scope: Option<&'static str>,
     pub example: &'static str,
     pub deprecated: Option<Deprecated>,

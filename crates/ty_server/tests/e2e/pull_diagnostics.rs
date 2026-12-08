@@ -398,7 +398,6 @@ def foo(
     Ok(())
 }
 
-/// Regression test for <https://github.com/astral-sh/ty/issues/2310>
 #[test]
 fn stack_size() -> Result<()> {
     use std::fmt::Write;
@@ -637,7 +636,6 @@ def foo() -> str:
     Ok(())
 }
 
-/// Settings invalidate cached workspace results only when the reported diagnostics change.
 #[test]
 fn workspace_diagnostic_caching_settings_changed() -> Result<()> {
     let root = SystemPath::new("src");
@@ -904,12 +902,6 @@ fn consume_all_progress_notifications(server: &mut TestServer) -> Result<()> {
     Ok(())
 }
 
-/// Tests that the server sends partial results for workspace diagnostics
-/// if a client sets the `partial_result_token` in the request.
-///
-/// Note: In production, the server throttles the partial results to one every 50ms. However,
-/// this behavior makes testing very hard. That's why the server, in tests, sends a partial response
-/// as soon as it batched at least 2 diagnostics together.
 #[test]
 fn workspace_diagnostic_streaming() -> Result<()> {
     const NUM_FILES: usize = 5;
@@ -1015,8 +1007,6 @@ fn workspace_pull_finishes_when_all_diagnostics_were_streamed() -> Result<()> {
     Ok(())
 }
 
-/// Tests that the server's diagnostic streaming (partial results) work correctly
-/// with result ids.
 #[test]
 fn workspace_diagnostic_streaming_with_caching() -> Result<()> {
     const NUM_FILES: usize = 7;
@@ -1154,10 +1144,6 @@ fn sort_workspace_report_items(items: &mut [WorkspaceDocumentDiagnosticReport]) 
     items.sort_unstable_by(|a, b| item_uri(a).cmp(item_uri(b)));
 }
 
-/// The LSP specification requires that the server sends a response for every request.
-///
-/// This test verifies that the server responds to a long-polling workspace diagnostic request
-/// when the server is shut down.
 #[test]
 fn workspace_diagnostic_long_polling_responds_on_shutdown() -> Result<()> {
     let _filter = filter_result_id();
@@ -1185,8 +1171,6 @@ def hello() -> str:
     Ok(())
 }
 
-/// Tests that the server responds to a long-polling workspace diagnostic request
-/// after a change introduced a new diagnostic.
 #[test]
 fn workspace_diagnostic_long_polling_responds_on_change() -> Result<()> {
     let _filter = filter_result_id();
@@ -1233,10 +1217,6 @@ def hello() -> str:
     Ok(())
 }
 
-/// The LSP specification requires that the server responds to each request with exactly one response.
-///
-/// This test verifies that the server sends one response (and not two) if a long polling workspace diagnostic request
-/// is cancelled.
 #[test]
 fn workspace_diagnostic_long_polling_responds_on_cancellation() -> Result<()> {
     let _filter = filter_result_id();
@@ -1266,11 +1246,6 @@ def hello() -> str:
     Ok(())
 }
 
-/// This test verifies an entire workspace diagnostic cycle with long-polling:
-/// * Initial suspend with no diagnostics
-/// * Change the file to introduce a diagnostic, server should respond with the new diagnostics
-/// * Send a second workspace diagnostic request, which should suspend again because the diagnostics haven't changed
-/// * Change the file again to fix the diagnostic, server should respond with no diagnostics
 #[test]
 fn workspace_diagnostic_long_polling_suspend_change_suspend_cycle() -> Result<()> {
     let _filter = filter_result_id();
@@ -1354,19 +1329,6 @@ def hello() -> str:
     Ok(())
 }
 
-/// Regression test for diagnostics disappearing in some cases.
-///
-/// The specific way this fails is when a file that was never in the "open
-/// file set" is closed. When that happens, there was a bug where the
-/// open file set was completely cleared. This in turn would result in
-/// `Project::should_check_file` returning `false` for any other open file. And
-/// that would finally result in an empty set of diagnostics being returned,
-/// which would effectively clear any existing diagnostics.
-///
-/// Moreover, since the file was no longer in the open set, there's likely
-/// other mysterious failures happening.
-///
-/// See: <https://github.com/astral-sh/ty-vscode/issues/342>
 #[test]
 fn closing_external_file_preserves_open_files() -> Result<()> {
     let _filter = filter_result_id();
@@ -1469,9 +1431,6 @@ fn create_workspace_server_with_file(
         .wait_until_workspaces_are_initialized())
 }
 
-/// Sends a workspace diagnostic request to the server.
-///
-/// Unlike [`TestServer::workspace_diagnostic_request`], this function does not wait for the response.
 pub(crate) fn send_workspace_diagnostic_request(server: &mut TestServer) -> lsp_server::RequestId {
     server.send_request::<WorkspaceDiagnosticRequest>(WorkspaceDiagnosticParams {
         identifier: None,

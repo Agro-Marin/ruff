@@ -11,24 +11,24 @@ use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Violation};
 use crate::{Edit, Fix};
 
-/// ## What it does
-/// Checks for compound statements (multiple statements on the same line).
-///
-/// ## Why is this bad?
-/// According to [PEP 8], "compound statements are generally discouraged".
-///
-/// ## Example
-/// ```python
-/// if foo == "blah": do_blah_thing()
-/// ```
-///
-/// Use instead:
-/// ```python
-/// if foo == "blah":
-///     do_blah_thing()
-/// ```
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#other-recommendations
+#[doc = r#"## What it does
+Checks for compound statements (multiple statements on the same line).
+
+## Why is this bad?
+According to [PEP 8], "compound statements are generally discouraged".
+
+## Example
+```python
+if foo == "blah": do_blah_thing()
+```
+
+Use instead:
+```python
+if foo == "blah":
+    do_blah_thing()
+```
+
+[PEP 8]: https://peps.python.org/pep-0008/#other-recommendations"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.245", category = Category::Formatting)]
 pub(crate) struct MultipleStatementsOnOneLineColon;
@@ -40,26 +40,26 @@ impl Violation for MultipleStatementsOnOneLineColon {
     }
 }
 
-/// ## What it does
-/// Checks for multiline statements on one line.
-///
-/// ## Why is this bad?
-/// According to [PEP 8], including multi-clause statements on the same line is
-/// discouraged.
-///
-/// ## Example
-/// ```python
-/// do_one(); do_two(); do_three()
-/// ```
-///
-/// Use instead:
-/// ```python
-/// do_one()
-/// do_two()
-/// do_three()
-/// ```
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#other-recommendations
+#[doc = r#"## What it does
+Checks for multiline statements on one line.
+
+## Why is this bad?
+According to [PEP 8], including multi-clause statements on the same line is
+discouraged.
+
+## Example
+```python
+do_one(); do_two(); do_three()
+```
+
+Use instead:
+```python
+do_one()
+do_two()
+do_three()
+```
+
+[PEP 8]: https://peps.python.org/pep-0008/#other-recommendations"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.245", category = Category::Formatting)]
 pub(crate) struct MultipleStatementsOnOneLineSemicolon;
@@ -71,21 +71,21 @@ impl Violation for MultipleStatementsOnOneLineSemicolon {
     }
 }
 
-/// ## What it does
-/// Checks for statements that end with an unnecessary semicolon.
-///
-/// ## Why is this bad?
-/// A trailing semicolon is unnecessary and should be removed.
-///
-/// ## Example
-/// ```python
-/// do_four();  # useless semicolon
-/// ```
-///
-/// Use instead:
-/// ```python
-/// do_four()
-/// ```
+#[doc = r#"## What it does
+Checks for statements that end with an unnecessary semicolon.
+
+## Why is this bad?
+A trailing semicolon is unnecessary and should be removed.
+
+## Example
+```python
+do_four();  # useless semicolon
+```
+
+Use instead:
+```python
+do_four()
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.245", category = Category::Formatting)]
 pub(crate) struct UselessSemicolon;
@@ -101,7 +101,6 @@ impl AlwaysFixableViolation for UselessSemicolon {
     }
 }
 
-/// E701, E702, E703
 pub(crate) fn compound_statements(
     context: &LintContext,
     tokens: &Tokens,
@@ -303,8 +302,6 @@ pub(crate) fn compound_statements(
     }
 }
 
-/// Returns `true` if there are any non-trivia tokens from the given token
-/// iterator till the given end offset.
 fn has_non_trivia_tokens_till(token_iter: TokenIterWithContext<'_>, cell_end: TextSize) -> bool {
     for token in token_iter {
         if token.start() >= cell_end {

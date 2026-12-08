@@ -1,5 +1,3 @@
-//! Presents collected pytest tests as editor items.
-
 use ruff_db::parsed::parsed_module;
 use ruff_python_ast::identifier::Identifier;
 use ruff_text_size::{Ranged, TextRange};
@@ -9,14 +7,6 @@ use ty_python_semantic::pytest_tests_in_file;
 
 use crate::{Db, FxIndexMap};
 
-/// Returns collected pytest test functions and their containing classes in source order.
-///
-/// Collection follows pytest's default conventions, including `unittest.TestCase` methods.
-/// Class items are included only when they contain a collected test, either directly or in a nested
-/// class.
-///
-/// Multiple possible definitions of the same target produce one item, using the first definition's
-/// source location. Methods from alternative class definitions are combined under that class item.
 fn discover_pytest_tests<'db>(
     db: &'db dyn Db,
     file: ProgramFile<'db>,
@@ -66,42 +56,27 @@ fn discover_pytest_tests<'db>(
     collector.into_vec()
 }
 
-/// A collected pytest test function or a class containing collected pytest tests.
 #[derive(Debug, PartialEq, Eq)]
 struct DiscoveredPytestTest {
-    /// File-relative pytest target, such as `TestUsers::test_lookup`.
-    ///
-    /// This identifier is unchanged by edits that only move the item's source location.
     id: String,
-    /// Whether this item is a class or a function/method.
     kind: DiscoveredPytestTestKind,
-    /// The source range of the test binding or class name.
     range: TextRange,
-    /// The collected test name or class name shown in the editor.
-    /// For `TestUsers::test_lookup`, this is `test_lookup`.
     label: String,
-    /// The containing class's identifier, or `None` for a module-level item.
-    /// For `TestUsers::test_lookup`, this is `Some("TestUsers")`.
     parent: Option<String>,
 }
 
-/// Whether an editor item represents a test class or a test function/method.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum DiscoveredPytestTestKind {
-    /// A class containing collected tests.
     Class,
-    /// A collected function or method, including `unittest.TestCase` methods.
     Function,
 }
 
-/// Collects one item per pytest target in discovery order.
 #[derive(Default)]
 struct TestCollector {
     items: FxIndexMap<String, DiscoveredPytestTest>,
 }
 
 impl TestCollector {
-    /// Inserts an item if its target is new and returns the target identifier.
     fn insert(
         &mut self,
         name: &str,

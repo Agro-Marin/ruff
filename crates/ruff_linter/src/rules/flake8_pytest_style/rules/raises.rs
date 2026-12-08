@@ -11,46 +11,46 @@ use crate::registry::Rule;
 
 use crate::rules::flake8_pytest_style::helpers::is_empty_or_null_string;
 
-/// ## What it does
-/// Checks for `pytest.raises` context managers with multiple statements.
-///
-/// This rule allows `pytest.raises` bodies to contain `for`
-/// loops with empty bodies (e.g., `pass` or `...` statements), to test
-/// iterator behavior.
-///
-/// ## Why is this bad?
-/// When a `pytest.raises` is used as a context manager and contains multiple
-/// statements, it can lead to the test passing when it actually should fail.
-///
-/// A `pytest.raises` context manager should only contain a single simple
-/// statement that raises the expected exception.
-///
-/// ## Example
-/// ```python
-/// import pytest
-///
-///
-/// def test_foo():
-///     with pytest.raises(MyError):
-///         setup()
-///         func_to_test()  # not executed if `setup()` raises `MyError`
-///         assert foo()  # not executed
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import pytest
-///
-///
-/// def test_foo():
-///     setup()
-///     with pytest.raises(MyError):
-///         func_to_test()
-///     assert foo()
-/// ```
-///
-/// ## References
-/// - [`pytest` documentation: `pytest.raises`](https://docs.pytest.org/en/latest/reference/reference.html#pytest-raises)
+#[doc = r#"## What it does
+Checks for `pytest.raises` context managers with multiple statements.
+
+This rule allows `pytest.raises` bodies to contain `for`
+loops with empty bodies (e.g., `pass` or `...` statements), to test
+iterator behavior.
+
+## Why is this bad?
+When a `pytest.raises` is used as a context manager and contains multiple
+statements, it can lead to the test passing when it actually should fail.
+
+A `pytest.raises` context manager should only contain a single simple
+statement that raises the expected exception.
+
+## Example
+```python
+import pytest
+
+
+def test_foo():
+    with pytest.raises(MyError):
+        setup()
+        func_to_test()  # not executed if `setup()` raises `MyError`
+        assert foo()  # not executed
+```
+
+Use instead:
+```python
+import pytest
+
+
+def test_foo():
+    setup()
+    with pytest.raises(MyError):
+        func_to_test()
+    assert foo()
+```
+
+## References
+- [`pytest` documentation: `pytest.raises`](https://docs.pytest.org/en/latest/reference/reference.html#pytest-raises)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.208", category = Category::Suspicious)]
 pub(crate) struct PytestRaisesWithMultipleStatements;
@@ -62,58 +62,58 @@ impl Violation for PytestRaisesWithMultipleStatements {
     }
 }
 
-/// ## What it does
-/// Checks for `pytest.raises` calls without a `match` or `check` parameter.
-///
-/// ## Why is this bad?
-/// `pytest.raises(Error)` will catch any `Error` and may catch errors that are
-/// unrelated to the code under test. To avoid this, `pytest.raises` should be
-/// called with a `match` parameter (to constrain the exception message) or a
-/// `check` parameter (to constrain the exception itself). The exception names
-/// that require a `match` or `check` parameter can be configured via the
-/// [`lint.flake8-pytest-style.raises-require-match-for`] and
-/// [`lint.flake8-pytest-style.raises-extend-require-match-for`] settings.
-///
-/// ## Example
-/// ```python
-/// import pytest
-///
-///
-/// def test_foo():
-///     with pytest.raises(ValueError):
-///         ...
-///
-///     # empty string is also an error
-///     with pytest.raises(ValueError, match=""):
-///         ...
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import pytest
-///
-///
-/// def test_foo():
-///     with pytest.raises(ValueError, match="expected message"):
-///         ...
-/// ```
-///
-/// Or, for pytest 8.4.0 and later:
-/// ```python
-/// import pytest
-///
-///
-/// def test_foo():
-///     with pytest.raises(OSError, check=lambda e: e.errno == 42):
-///         ...
-/// ```
-///
-/// ## Options
-/// - `lint.flake8-pytest-style.raises-require-match-for`
-/// - `lint.flake8-pytest-style.raises-extend-require-match-for`
-///
-/// ## References
-/// - [`pytest` documentation: `pytest.raises`](https://docs.pytest.org/en/latest/reference/reference.html#pytest-raises)
+#[doc = r#"## What it does
+Checks for `pytest.raises` calls without a `match` or `check` parameter.
+
+## Why is this bad?
+`pytest.raises(Error)` will catch any `Error` and may catch errors that are
+unrelated to the code under test. To avoid this, `pytest.raises` should be
+called with a `match` parameter (to constrain the exception message) or a
+`check` parameter (to constrain the exception itself). The exception names
+that require a `match` or `check` parameter can be configured via the
+[`lint.flake8-pytest-style.raises-require-match-for`] and
+[`lint.flake8-pytest-style.raises-extend-require-match-for`] settings.
+
+## Example
+```python
+import pytest
+
+
+def test_foo():
+    with pytest.raises(ValueError):
+        ...
+
+    # empty string is also an error
+    with pytest.raises(ValueError, match=""):
+        ...
+```
+
+Use instead:
+```python
+import pytest
+
+
+def test_foo():
+    with pytest.raises(ValueError, match="expected message"):
+        ...
+```
+
+Or, for pytest 8.4.0 and later:
+```python
+import pytest
+
+
+def test_foo():
+    with pytest.raises(OSError, check=lambda e: e.errno == 42):
+        ...
+```
+
+## Options
+- `lint.flake8-pytest-style.raises-require-match-for`
+- `lint.flake8-pytest-style.raises-extend-require-match-for`
+
+## References
+- [`pytest` documentation: `pytest.raises`](https://docs.pytest.org/en/latest/reference/reference.html#pytest-raises)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.208", category = Category::Pedantic)]
 pub(crate) struct PytestRaisesTooBroad {
@@ -131,38 +131,38 @@ impl Violation for PytestRaisesTooBroad {
     }
 }
 
-/// ## What it does
-/// Checks for `pytest.raises` calls without an expected exception.
-///
-/// ## Why is this bad?
-/// `pytest.raises` expects to receive an expected exception as its first
-/// argument. If omitted, the `pytest.raises` call will fail at runtime.
-/// The rule will also accept calls without an expected exception but with
-/// `match` and/or `check` keyword arguments, which are also valid after
-/// pytest version 8.4.0.
-///
-/// ## Example
-/// ```python
-/// import pytest
-///
-///
-/// def test_foo():
-///     with pytest.raises():
-///         do_something()
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import pytest
-///
-///
-/// def test_foo():
-///     with pytest.raises(SomeException):
-///         do_something()
-/// ```
-///
-/// ## References
-/// - [`pytest` documentation: `pytest.raises`](https://docs.pytest.org/en/latest/reference/reference.html#pytest-raises)
+#[doc = r#"## What it does
+Checks for `pytest.raises` calls without an expected exception.
+
+## Why is this bad?
+`pytest.raises` expects to receive an expected exception as its first
+argument. If omitted, the `pytest.raises` call will fail at runtime.
+The rule will also accept calls without an expected exception but with
+`match` and/or `check` keyword arguments, which are also valid after
+pytest version 8.4.0.
+
+## Example
+```python
+import pytest
+
+
+def test_foo():
+    with pytest.raises():
+        do_something()
+```
+
+Use instead:
+```python
+import pytest
+
+
+def test_foo():
+    with pytest.raises(SomeException):
+        do_something()
+```
+
+## References
+- [`pytest` documentation: `pytest.raises`](https://docs.pytest.org/en/latest/reference/reference.html#pytest-raises)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.208", category = Category::Correctness)]
 pub(crate) struct PytestRaisesWithoutException;
@@ -186,7 +186,6 @@ const fn is_non_trivial_with_body(body: &[Stmt]) -> bool {
     }
 }
 
-/// PT010
 pub(crate) fn raises_call(checker: &Checker, call: &ast::ExprCall, qualified_name: &QualifiedName) {
     if is_pytest_raises(qualified_name) {
         if checker.is_rule_enabled(Rule::PytestRaisesWithoutException) {
@@ -222,7 +221,6 @@ pub(crate) fn raises_call(checker: &Checker, call: &ast::ExprCall, qualified_nam
     }
 }
 
-/// PT012
 pub(crate) fn complex_raises(checker: &Checker, stmt: &Stmt, items: &[WithItem], body: &[Stmt]) {
     let raises_called = items.iter().any(|item| match &item.context_expr {
         Expr::Call(ast::ExprCall { func, .. }) => checker
@@ -253,7 +251,6 @@ pub(crate) fn complex_raises(checker: &Checker, stmt: &Stmt, items: &[WithItem],
     }
 }
 
-/// PT011
 fn exception_needs_match(checker: &Checker, exception: &Expr) {
     if let Some(qualified_name) = checker
         .semantic()

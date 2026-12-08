@@ -508,9 +508,6 @@ fn simple_assignment_does_not_enter_salsa_cycle() {
     assert_eq!(cycles, Vec::<String>::new());
 }
 
-/// Mutually dependent loop conditions must not select different fixed points depending on which
-/// imported variable is inferred first. Both inputs are `Never`, so neither conditional assignment
-/// can execute. Regression test for <https://github.com/astral-sh/ty/issues/4577>.
 #[test]
 fn loop_variable_types_are_independent_of_file_order() -> anyhow::Result<()> {
     for (x_condition, y_condition) in [
@@ -609,17 +606,6 @@ fn loop_predicate_tracks_changes_to_bool_method() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Comparison truthiness widens consistently in expression, statement, and definition inference
-/// when an override is present in only one iteration.
-///
-/// A missing override falls back to the expression type's truthiness. Widening must compare the
-/// effective truthiness from both iterations, including this fallback. Discarding an override from
-/// the previous iteration could otherwise make a previously ambiguous condition definite again.
-///
-/// We construct inference results directly because mdtests cannot prescribe intermediate Salsa
-/// results. A Python cycle can converge before widening starts, or drop an override without
-/// changing any final types or diagnostics. No known Python example exposes the failures checked
-/// here, so this is defensive coverage of the widening invariant.
 #[test]
 fn comparison_truthiness_widens_across_sparse_cycle_results() -> anyhow::Result<()> {
     let mut db = setup_db();
@@ -725,10 +711,6 @@ fn comparison_truthiness_widens_across_sparse_cycle_results() -> anyhow::Result<
     Ok(())
 }
 
-/// Resolving environment-guard provenance must not re-enter inference of the scope being checked.
-/// This lookup runs during scope inference; asking for completed use-site types would create a
-/// Salsa cycle. Cycle recovery can hide that mistake in the final diagnostics, so inspect Salsa's
-/// events as well as checking that each condition produces a diagnostic.
 #[test]
 fn redundant_condition_lookup_does_not_reenter_scope_inference() -> anyhow::Result<()> {
     for source in [
@@ -770,13 +752,6 @@ fn redundant_condition_lookup_does_not_reenter_scope_inference() -> anyhow::Resu
     Ok(())
 }
 
-/// Repeated conditions share cached definition and reachability summaries. Reassigned names need
-/// different definitions at each read, but share the index of their original assignment guards.
-/// Rebuilding that index for every condition would make these examples quadratic even if their
-/// diagnostics were unchanged. Attribute fallback lookup also shares its definition summary.
-/// Lazy closure reads share both the summary and boundness analysis of their outer bindings.
-/// Conditions on distinct names also share the reachability summaries for preceding calls,
-/// rather than traversing an increasingly long call prefix for each name.
 #[test]
 fn repeated_tuple_conditions_share_provenance() -> anyhow::Result<()> {
     let repetitions = 100;
@@ -841,8 +816,6 @@ if value_{index}:
     Ok(())
 }
 
-/// Test that a symbol known to be unbound in a scope does not still trigger cycle-causing
-/// reachability-constraint checks in that scope.
 #[test]
 fn unbound_symbol_no_reachability_constraint_check() {
     let mut db = setup_db();
@@ -1933,8 +1906,6 @@ fn dependency_implicit_instance_attribute() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// This test verifies that changing a class's declaration in a non-meaningful way (e.g. by adding a comment)
-/// doesn't trigger type inference for expressions that depend on the class's members.
 #[test]
 fn dependency_own_instance_member() -> anyhow::Result<()> {
     fn x_rhs_expression(db: &TestDb) -> Expression<'_> {
@@ -2138,8 +2109,6 @@ fn dependency_implicit_class_member() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Inferring the result of a call-expression shouldn't need to re-run after
-/// a trivial change to the function's file (e.g. by adding a docstring to the function).
 #[test]
 fn call_type_doesnt_rerun_when_only_callee_changed() -> anyhow::Result<()> {
     let mut db = setup_db();

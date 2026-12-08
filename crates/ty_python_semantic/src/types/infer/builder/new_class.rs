@@ -18,11 +18,6 @@ use ruff_python_ast as ast;
 use ty_python_core::definition::Definition;
 
 impl<'db> TypeInferenceBuilder<'db, '_> {
-    /// Infer a `types.new_class(name, bases, kwds, exec_body)` call.
-    ///
-    /// This method *does not* call `infer_expression` on the object being called;
-    /// it is assumed that the type for this AST node has already been inferred before this method
-    /// is called.
     pub(super) fn infer_new_class_call(
         &mut self,
         call_expr: &ast::ExprCall,
@@ -170,10 +165,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         Type::ClassLiteral(ClassLiteral::Dynamic(dynamic_class))
     }
 
-    /// Deferred inference for assigned `types.new_class()` calls.
-    ///
-    /// Infers the bases argument that was skipped during initial inference to handle
-    /// forward references and recursive definitions.
     pub(super) fn infer_new_class_deferred(
         &mut self,
         definition: Definition<'db>,
@@ -210,8 +201,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         self.validate_dynamic_type_bases(bases_arg, &bases, name, DynamicClassKind::NewClass);
     }
 
-    /// Preserve normal call-binding diagnostics for `types.new_class()` while still allowing
-    /// special inference of the name and bases arguments.
     fn validate_new_class_call_arguments(
         &mut self,
         call_expr: &ast::ExprCall,

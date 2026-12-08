@@ -11,49 +11,49 @@ use crate::codes::Category;
 use crate::fix::snippet::SourceCodeSnippet;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks the following constructs, all of which can be replaced by
-/// `next(iter(...))`:
-///
-/// - `list(...)[0]`
-/// - `tuple(...)[0]`
-/// - `list(i for i in ...)[0]`
-/// - `[i for i in ...][0]`
-/// - `list(...).pop(0)`
-///
-/// ## Why is this bad?
-/// Calling e.g. `list(...)` will create a new list of the entire collection,
-/// which can be very expensive for large collections. If you only need the
-/// first element of the collection, you can use `next(...)` or
-/// `next(iter(...)` to lazily fetch the first element. The same is true for
-/// the other constructs.
-///
-/// ## Example
-/// ```python
-/// head = list(x)[0]
-/// head = [x * x for x in range(10)][0]
-/// ```
-///
-/// Use instead:
-/// ```python
-/// head = next(iter(x))
-/// head = next(x * x for x in range(10))
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe, as migrating from (e.g.) `list(...)[0]`
-/// to `next(iter(...))` can change the behavior of your program in two ways:
-///
-/// 1. First, all above-mentioned constructs will eagerly evaluate the entire
-///    collection, while `next(iter(...))` will only evaluate the first
-///    element. As such, any side effects that occur during iteration will be
-///    delayed.
-/// 2. Second, accessing members of a collection via square bracket notation
-///    `[0]` or the `pop()` function will raise `IndexError` if the collection
-///    is empty, while `next(iter(...))` will raise `StopIteration`.
-///
-/// ## References
-/// - [Iterators and Iterables in Python: Run Efficient Iterations](https://realpython.com/python-iterators-iterables/#when-to-use-an-iterator-in-python)
+#[doc = r#"## What it does
+Checks the following constructs, all of which can be replaced by
+`next(iter(...))`:
+
+- `list(...)[0]`
+- `tuple(...)[0]`
+- `list(i for i in ...)[0]`
+- `[i for i in ...][0]`
+- `list(...).pop(0)`
+
+## Why is this bad?
+Calling e.g. `list(...)` will create a new list of the entire collection,
+which can be very expensive for large collections. If you only need the
+first element of the collection, you can use `next(...)` or
+`next(iter(...)` to lazily fetch the first element. The same is true for
+the other constructs.
+
+## Example
+```python
+head = list(x)[0]
+head = [x * x for x in range(10)][0]
+```
+
+Use instead:
+```python
+head = next(iter(x))
+head = next(x * x for x in range(10))
+```
+
+## Fix safety
+This rule's fix is marked as unsafe, as migrating from (e.g.) `list(...)[0]`
+to `next(iter(...))` can change the behavior of your program in two ways:
+
+1. First, all above-mentioned constructs will eagerly evaluate the entire
+   collection, while `next(iter(...))` will only evaluate the first
+   element. As such, any side effects that occur during iteration will be
+   delayed.
+2. Second, accessing members of a collection via square bracket notation
+   `[0]` or the `pop()` function will raise `IndexError` if the collection
+   is empty, while `next(iter(...))` will raise `StopIteration`.
+
+## References
+- [Iterators and Iterables in Python: Run Efficient Iterations](https://realpython.com/python-iterators-iterables/#when-to-use-an-iterator-in-python)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.278", category = Category::Performance)]
 pub(crate) struct UnnecessaryIterableAllocationForFirstElement {
@@ -73,7 +73,6 @@ impl AlwaysFixableViolation for UnnecessaryIterableAllocationForFirstElement {
     }
 }
 
-/// RUF015
 pub(crate) fn unnecessary_iterable_allocation_for_first_element(checker: &Checker, expr: &Expr) {
     let value = match expr {
         Expr::Subscript(ast::ExprSubscript { value, slice, .. }) => {
@@ -128,7 +127,6 @@ pub(crate) fn unnecessary_iterable_allocation_for_first_element(checker: &Checke
     )));
 }
 
-/// Check that the slice [`Expr`] is a slice of the first element (e.g., `x[0]`).
 fn is_zero(expr: &Expr) -> bool {
     matches!(
         expr,
@@ -141,21 +139,10 @@ fn is_zero(expr: &Expr) -> bool {
 
 #[derive(Debug)]
 struct IterationTarget {
-    /// The [`TextRange`] of the target.
     range: TextRange,
-    /// Whether the target is an iterable (e.g., a generator). If not, the target must be wrapped
-    /// in `iter(...)` prior to calling `next(...)`.
     iterable: bool,
 }
 
-/// Return the [`IterationTarget`] of an expression, if the expression can be sliced into (i.e.,
-/// is a list comprehension, or call to `list` or `tuple`).
-///
-/// For example, given `list(x)`, returns the range of `x`. Given `[x * x for x in y]`, returns the
-/// range of `x * x for x in y`.
-///
-/// As a special-case, given `[x for x in y]`, returns the range of `y` (rather than the
-/// redundant comprehension).
 fn match_iteration_target(expr: &Expr, semantic: &SemanticModel) -> Option<IterationTarget> {
     let result = match expr {
         Expr::Call(ast::ExprCall {
@@ -254,8 +241,6 @@ fn match_iteration_target(expr: &Expr, semantic: &SemanticModel) -> Option<Itera
     Some(result)
 }
 
-/// Returns the [`Expr`] target for a comprehension, if the comprehension is "simple"
-/// (e.g., `x` for `[i for i in x]`).
 fn match_simple_comprehension(elt: &Expr, generators: &[Comprehension]) -> Option<TextRange> {
     let [
         generator @ Comprehension {

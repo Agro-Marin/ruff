@@ -83,75 +83,43 @@ mod loop_bindings_visitor;
 
 #[derive(Clone, Debug, Default)]
 struct Loop {
-    /// Flow states at each `break` in the current loop.
     break_states: Vec<FlowSnapshot>,
-    /// Flow states at each `continue` in the current loop.
     continue_states: Vec<FlowSnapshot>,
 }
 
-/// A narrowing alias: a variable whose RHS is a narrowing expression
-/// (e.g., `is_none = x is None`).
 #[derive(Clone, Debug)]
 struct NarrowingAlias<'ast> {
-    /// The RHS expression (e.g., `x is None`).
     expression: &'ast ast::Expr,
-    /// The scope whose place table should be used to resolve the aliased expression.
     expression_scope: FileScopeId,
-    /// Places that, if reassigned, should invalidate this alias.
     narrowed_places: PossiblyNarrowedPlaces,
-    /// The first definition ID allocated after the alias assignment.
     first_definition_after_alias: ScopedDefinitionId,
 }
 
 struct ScopeInfo<'ast> {
     file_scope_id: FileScopeId,
-    /// Current loop state; None if we are not currently visiting a loop
     current_loop: Option<Loop>,
-    /// Saved narrowing aliases from the enclosing scope, restored on `pop_scope`.
     narrowing_aliases: FxHashMap<Name, NarrowingAlias<'ast>>,
-    /// `global` and `nonlocal` declarations from scopes nested under this one. This is used for:
-    ///
-    /// 1. Visibility of nested writes. A nested function that binds a variable might affect the
-    ///    inferred type of that variable in an outer scope. After each nested scope is closed, we
-    ///    install synthetic definitions to refer to visible nested writes, which we read from this
-    ///    map. (Note that *which kind* of nested writes is visible isn't necessarily known at that
-    ///    point; we stash both kinds and decide which one to use at inference time.)
-    /// 2. Semantic syntax errors for invalid `nonlocal` declarations. A `nonlocal` declaration is
-    ///    required to resolve to a local variable, and that variable must not be declared `global`
-    ///    or defined in the global scope. (This is why we track all `nonlocal` declarations, even
-    ///    if there's no binding in their scope.)
-    ///
-    /// When we're trying to figure out what scope a `nonlocal` declaration resolves to, we have to
-    /// remember that the definition of a local variable can come after a nested function that
-    /// mentions it. Similarly, when we're trying to figure out whether `global` bindings from a
-    /// nested scopes are visible in the current scope, we have to remember that a `global`
-    /// declaration can also come after nested function definitions. We build up these maps as we
-    /// encounter each `global` and `nonlocal` keyword, but we generally need to wait until scopes
-    /// are popped (or later, at inference time) to analyze them.
     nested_global_or_nonlocal_declarations: NestedGlobalOrNonlocalDeclarations,
-    /// Text ranges for `global` and `nonlocal` declarations in this scope, which we use to
-    /// populate `nested_global_or_nonlocal_declarations` when we reach end of scope.
     this_scope_global_or_nonlocal_declarations: FxHashMap<Name, TextRange>,
-    /// Free symbol uses from nested scopes that may resolve to this scope.
     pending_captures: PendingCaptures,
 }
 
 type NestedGlobalOrNonlocalDeclarations = FxHashMap<Name, SmallVec<[NestedDeclaration; 1]>>;
 
-/// Captures cannot be resolved until the enclosing scope is complete because a later binding can
-/// make the name local. For example, `inner` captures `outer`'s local `value`, even though the
-/// binding appears after `inner` is defined:
-///
-/// ```python
-/// def outer():
-///     def inner():
-///         return value
-///
-///     value = 1
-/// ```
-///
-/// Each pending capture remembers the bindings visible when the nested scope was created and, for
-/// lazy scopes, any bindings added afterward.
+#[doc = " Captures cannot be resolved until the enclosing scope is complete because a later binding can"]
+#[doc = " make the name local. For example, `inner` captures `outer`'s local `value`, even though the"]
+#[doc = " binding appears after `inner` is defined:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " def outer():"]
+#[doc = "     def inner():"]
+#[doc = "         return value"]
+#[doc = ""]
+#[doc = "     value = 1"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Each pending capture remembers the bindings visible when the nested scope was created and, for"]
+#[doc = " lazy scopes, any bindings added afterward."]
 type PendingCaptures = FxHashMap<Name, SmallVec<[PendingCapture; 1]>>;
 
 #[derive(Debug)]
@@ -163,8 +131,6 @@ struct PendingCapture {
 
 #[derive(Debug)]
 struct UnresolvedCapture {
-    /// The scope containing the free symbol use. Retaining this lets final resolution apply class
-    /// scope visibility rules correctly as the capture is propagated outward.
     nested_scope: FileScopeId,
     name: Name,
     laziness: ScopeLaziness,
@@ -240,36 +206,22 @@ pub(super) struct SemanticIndexBuilder<'db, 'ast> {
     source_type: PySourceType,
     module: &'ast ParsedModuleRef,
     scope_stack: Vec<ScopeInfo<'ast>>,
-    /// The assignments we're currently visiting, with
-    /// the most recent visit at the end of the Vec.
     current_assignments: Vec<CurrentAssignment<'ast, 'db>>,
-    /// The statements we're currently visiting, with
-    /// the most recent visit at the end of the Vec.
     current_statements: Vec<CurrentStatement<'ast, 'db>>,
-    /// The match case we're currently visiting.
     current_match_case: Option<CurrentMatchCase<'ast, 'db>>,
-    /// The name of the first function parameter of the innermost function that we're currently visiting.
     current_first_parameter_name: Option<&'ast str>,
 
-    /// The scope of a boolean test whose subexpressions we are currently visiting.
-    ///
-    /// See [`Self::visit_boolean_test`] for details on how this field is used.
     active_boolean_test_scope: Option<FileScopeId>,
 
-    /// Per-scope exception contexts for nested `try` and `with` statements.
     exception_context_stack_manager: ExceptionContextStackManager,
 
-    /// Flags about the file's global scope
     has_future_annotations: bool,
-    /// Whether we are currently visiting an `if TYPE_CHECKING` block.
     in_type_checking_block: bool,
 
     resolver_environment: ResolverEnvironment<'db>,
     python_version: PythonVersion,
     source_text: OnceCell<SourceText>,
     semantic_checker: SemanticSyntaxChecker,
-    /// Whether the current statement is inside a `try` statement, including its `except`, `else`,
-    /// and `finally` suites. Used for semantic syntax checks independently of handler activity.
     in_try_statement: bool,
 
     scopes: IndexVec<FileScopeId, Scope>,
@@ -288,26 +240,15 @@ pub(super) struct SemanticIndexBuilder<'db, 'ast> {
     enclosing_lambda_statements: FxHashMap<ExpressionNodeKey, Statement<'db>>,
     collections_by_use: FxHashMap<ExpressionNodeKey, Definition<'db>>,
     uses_by_collection: FxHashMap<Definition<'db>, Vec<(Statement<'db>, ExpressionNodeKey)>>,
-    /// Hashset of all [`FileScopeId`]s that correspond to [generator functions].
-    ///
-    /// [generator functions]: https://docs.python.org/3/glossary.html#term-generator
     generator_functions: FxHashSet<FileScopeId>,
-    /// Hashset of all [`FileScopeId`]s that correspond to asynchronous comprehensions.
     async_comprehensions: FxHashSet<FileScopeId>,
-    /// Node indices of syntactic annotation roots.
     annotations: Vec<NodeIndex>,
-    /// Snapshots taken when an eager scope finishes. These never need to be updated.
     eager_snapshots: Vec<(EnclosingSnapshotKey, ScopedEnclosingSnapshotId)>,
-    /// A reassignment can update lazy snapshots of the same name in several nested scopes.
     lazy_snapshots: FxHashMap<Name, Vec<(EnclosingSnapshotKey, ScopedEnclosingSnapshotId)>>,
-    /// Errors collected by the `semantic_checker`.
     semantic_syntax_errors: RefCell<Vec<SemanticSyntaxError>>,
 
-    /// Maps alias variable names to their narrowing expressions (same-scope only).
-    /// TODO: cross-scope alias narrowing support
     narrowing_aliases: FxHashMap<Name, NarrowingAlias<'ast>>,
 
-    /// Alias metadata for predicate leaf names in the current file.
     alias_predicates: FxHashMap<ExpressionNodeKey, NarrowingAliasPredicate<'db>>,
 }
 
@@ -413,7 +354,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         definitions[0]
     }
 
-    /// See [`SemanticIndex::visible_ancestor_scopes`].
     fn visible_ancestor_scopes(
         &self,
         scope: FileScopeId,
@@ -421,10 +361,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         AncestorsIter::new(&self.scopes, scope).visible()
     }
 
-    /// Returns the scope ID of the current scope if the current scope
-    /// is a method inside a class body or an eagerly executed scope inside a method.
-    /// Returns `None` otherwise, e.g. if the current scope is a function body outside of a class, or if the current scope is not a
-    /// function body.
     fn is_method_or_eagerly_executed_in_method(&self) -> Option<FileScopeId> {
         let mut scopes_rev = self
             .scope_stack
@@ -455,9 +391,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         }
     }
 
-    /// Checks if a symbol name is bound in any intermediate eager scopes
-    /// between the current scope and the specified method scope.
-    ///
     fn is_symbol_bound_in_intermediate_eager_scopes(
         &self,
         symbol_name: &str,
@@ -481,14 +414,12 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         false
     }
 
-    /// Push a new loop, returning the outer loop, if any.
     fn push_loop(&mut self) -> Option<Loop> {
         self.current_scope_info_mut()
             .current_loop
             .replace(Loop::default())
     }
 
-    /// Pop a loop, replacing with the previous saved outer loop, if any.
     fn pop_loop(&mut self, outer_loop: Option<Loop>) -> Loop {
         std::mem::replace(&mut self.current_scope_info_mut().current_loop, outer_loop)
             .expect("pop_loop() should not be called without a prior push_loop()")
@@ -731,31 +662,31 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         }
     }
 
-    /// Any lazy snapshots of the place that have been reassigned are obsolete, so update them.
-    /// ```py
-    /// def outer() -> None:
-    ///     x = None
-    ///
-    ///     def inner2() -> None:
-    ///         # `inner` can be referenced before its definition,
-    ///         # but `inner2` must still be called after the definition of `inner` for this call to be valid.
-    ///         inner()
-    ///
-    ///         # In this scope, `x` may refer to `x = None` or `x = 1`.
-    ///         reveal_type(x)  # revealed: None | Literal[1]
-    ///
-    ///     # Reassignment of `x` after the definition of `inner2`.
-    ///     # Update lazy snapshots of `x` for `inner2`.
-    ///     x = 1
-    ///
-    ///     def inner() -> None:
-    ///         # In this scope, `x = None` appears as being shadowed by `x = 1`.
-    ///         reveal_type(x)  # revealed: Literal[1]
-    ///
-    ///     # No reassignment of `x` after the definition of `inner`, so we can safely use a lazy snapshot for `inner` as is.
-    ///     inner()
-    ///     inner2()
-    /// ```
+    #[doc = " Any lazy snapshots of the place that have been reassigned are obsolete, so update them."]
+    #[doc = " ```py"]
+    #[doc = " def outer() -> None:"]
+    #[doc = "     x = None"]
+    #[doc = ""]
+    #[doc = "     def inner2() -> None:"]
+    #[doc = "         # `inner` can be referenced before its definition,"]
+    #[doc = "         # but `inner2` must still be called after the definition of `inner` for this call to be valid."]
+    #[doc = "         inner()"]
+    #[doc = ""]
+    #[doc = "         # In this scope, `x` may refer to `x = None` or `x = 1`."]
+    #[doc = "         reveal_type(x)  # revealed: None | Literal[1]"]
+    #[doc = ""]
+    #[doc = "     # Reassignment of `x` after the definition of `inner2`."]
+    #[doc = "     # Update lazy snapshots of `x` for `inner2`."]
+    #[doc = "     x = 1"]
+    #[doc = ""]
+    #[doc = "     def inner() -> None:"]
+    #[doc = "         # In this scope, `x = None` appears as being shadowed by `x = 1`."]
+    #[doc = "         reveal_type(x)  # revealed: Literal[1]"]
+    #[doc = ""]
+    #[doc = "     # No reassignment of `x` after the definition of `inner`, so we can safely use a lazy snapshot for `inner` as is."]
+    #[doc = "     inner()"]
+    #[doc = "     inner2()"]
+    #[doc = " ```"]
     fn update_lazy_snapshots(&mut self, symbol: ScopedSymbolId) {
         let current_scope = self.current_scope();
         let current_place_table = &self.place_tables[current_scope];
@@ -814,7 +745,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         FrozenMap::from_entries(snapshots)
     }
 
-    /// Finds the nearest visible ancestor scope that actually owns a local binding for `name`.
     fn resolve_nested_reference_scope(
         &self,
         nested_scope: FileScopeId,
@@ -831,9 +761,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
             })
     }
 
-    /// Returns the `NestedGlobalOrNonlocalDeclarations` that are still visible to the enclosing
-    /// scope, including those contributed by `global` and `nonlocal` keywords in the popped scope,
-    /// but excluding nested `nonlocal`s that resolved to the popped scope.
     fn pop_scope(&mut self) -> NestedGlobalOrNonlocalDeclarations {
         self.exception_context_stack_manager.exit_scope();
 
@@ -996,8 +923,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         &mut self.use_def_maps[scope_id].reachability_constraints
     }
 
-    /// If the given expression is a use of an unannotated collection initializer, returns
-    /// the definition of the initializer.
     fn unannotated_collection_initializer_binding(
         &self,
         use_id: ScopedUseId,
@@ -1034,11 +959,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
             .then_some(definition)
     }
 
-    /// Try to register a narrowing alias for a simple name assignment.
-    ///
-    /// Any pre-existing alias entry for the `target` name has already been removed by
-    /// [`Self::invalidate_narrowing_aliases_for`] in the binding pathway that ran before
-    /// this call, so we only need to decide whether to insert a new entry.
     fn try_register_narrowing_alias(&mut self, target: &ast::Expr, value: Option<&'ast ast::Expr>) {
         let Some(target_name_expr) = target.as_name_expr() else {
             return;
@@ -1071,7 +991,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         }
     }
 
-    /// Invalidate any narrowing aliases affected by a new definition of `place`.
     fn invalidate_narrowing_aliases_for(&mut self, place: ScopedPlaceId) {
         let place_table = &self.place_tables[self.current_scope()];
         let associated_members = place_table.associated_place_ids(place);
@@ -1115,8 +1034,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         }
     }
 
-    /// Walk a predicate expression tree, calling `f` on each leaf position
-    /// where an alias Name could appear.
     fn walk_narrowing_alias_predicate<'expr>(
         expr: &'expr ast::Expr,
         f: &mut impl FnMut(&'expr ast::Expr),
@@ -1151,7 +1068,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         }
     }
 
-    /// Register alias predicates for alias Names found in a predicate expression.
     fn register_narrowing_alias_predicates(&mut self, expr: &'ast ast::Expr) {
         Self::walk_narrowing_alias_predicate(expr, &mut |leaf| {
             let Some(name) = leaf.as_name_expr() else {
@@ -1200,7 +1116,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         });
     }
 
-    /// Add narrowed places from aliased expressions to the possibly-narrowed set.
     fn add_alias_narrowed_places(&self, expr: &ast::Expr, places: &mut PossiblyNarrowedPlaces) {
         Self::walk_narrowing_alias_predicate(expr, &mut |leaf| {
             let key = ExpressionNodeKey::from(leaf);
@@ -1221,8 +1136,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         self.current_use_def_map().snapshot()
     }
 
-    /// Takes specialized truthy/falsy flow states for condition expressions whose evaluation can
-    /// leave different bindings behind depending on the condition outcome.
     fn take_condition_flow_snapshots(
         &mut self,
         expr: &ast::Expr,
@@ -1260,8 +1173,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         self.current_use_def_map_mut().merge(state);
     }
 
-    /// Add a symbol to the place table and the use-def map.
-    /// Return the [`ScopedPlaceId`] that uniquely identifies the symbol in both.
     fn add_symbol(&mut self, name: Name) -> ScopedSymbolId {
         let (symbol_id, added) = self.current_place_table_mut().add_symbol(Symbol::new(name));
         if added {
@@ -1270,8 +1181,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         symbol_id
     }
 
-    /// Add a place to the place table and the use-def map.
-    /// Return the [`ScopedPlaceId`] that uniquely identifies the place in both.
     fn add_place(&mut self, place_expr: PlaceExpr) -> ScopedPlaceId {
         let (place_id, added) = self.current_place_table_mut().add_place(place_expr);
         if added {
@@ -1401,13 +1310,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         self.definitions_by_node.entry(key).or_default()
     }
 
-    /// Add a [`Definition`] associated with the `definition_node` AST node.
-    ///
-    /// ## Panics
-    ///
-    /// This method panics if `debug_assertions` are enabled and the `definition_node` AST node
-    /// already has a [`Definition`] associated with it. This is an important invariant to maintain
-    /// for all nodes *except* [`ast::Alias`] nodes representing `*` imports.
     fn add_definition(
         &mut self,
         place: ScopedPlaceId,
@@ -1418,7 +1320,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         definition
     }
 
-    /// Create a definition without making its declaration or binding visible in control flow.
     fn create_definition(
         &mut self,
         place: ScopedPlaceId,
@@ -1451,12 +1352,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         self.current_use_def_map_mut().delete_binding(place);
     }
 
-    /// Push a new [`Definition`] onto the list of definitions
-    /// associated with the `definition_node` AST node.
-    ///
-    /// Most AST nodes can only be associated with at most one [`Definition`]. Generally prefer
-    /// `add_definition` above, which enforces that. This method should currently only be used with
-    /// `*` imports and loop headers.
     fn push_additional_definition(
         &mut self,
         place: ScopedPlaceId,
@@ -1466,11 +1361,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         self.record_definition(place, definition, None);
     }
 
-    /// Create a [`Definition`] without recording it in control flow.
-    ///
-    /// Returns the new definition and the number of definitions now associated with its AST
-    /// node. Loop headers are not stored by AST node, so their count is zero. Prefer
-    /// [`Self::create_definition`] when the node must have exactly one definition.
     fn create_additional_definition(
         &mut self,
         place: ScopedPlaceId,
@@ -1496,12 +1386,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         (definition, num_definitions)
     }
 
-    /// Records an already-created definition in the current scope.
-    ///
-    /// `previous_definitions` controls whether a new binding replaces earlier bindings. By
-    /// default, ordinary assignments replace them and loop headers keep them. Comprehension
-    /// bindings choose explicitly because an assignment that only runs on some paths must keep
-    /// the earlier binding.
     fn record_definition(
         &mut self,
         place: ScopedPlaceId,
@@ -1550,8 +1434,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         }
     }
 
-    /// Declare an annotated name assignment whose value will be bound after visiting its RHS.
-    /// Other targets and annotations without a RHS are recorded in full by `add_definition`.
     fn begin_annotated_assignment(
         &mut self,
         node: &'ast ast::StmtAnnAssign,
@@ -1573,7 +1455,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         Some(PendingAnnotatedAssignment { definition })
     }
 
-    /// Bind the value of an annotated assignment whose declaration was recorded before its RHS.
     fn finish_annotated_assignment(
         &mut self,
         pending: PendingAnnotatedAssignment<'db>,
@@ -1585,9 +1466,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         definition
     }
 
-    /// Record one binding while keeping aliases, captures, and lazy snapshots in sync.
-    /// The callback receives the definition's place and must append that binding to the current
-    /// use-def map.
     fn record_binding_with(
         &mut self,
         definition: Definition<'db>,
@@ -1698,9 +1576,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         }
     }
 
-    /// Create loop header definitions for places that are bound or invalidated within a loop.
-    /// Return the `LoopHeaderId` referenced by those definitions, the set of place IDs, and the
-    /// lower bound `ScopedDefinitionId` for definitions created within the loop.
     fn synthesize_loop_header_definitions(
         &mut self,
         loop_stmt: LoopStmtRef<'ast>,
@@ -1733,10 +1608,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         (loop_header_id, bound_place_ids, loop_min_definition_id)
     }
 
-    /// Build a `LoopHeader` that tracks all the variables bound in a loop, which will be visible
-    /// to uses in the same loop via "loop header definitions". We call this after merging control
-    /// flow from all the loop-back edges, most importantly at the end of the loop body, and also
-    /// at any `continue` statements.
     fn populate_loop_header(
         &mut self,
         loop_header_places: &FxHashSet<ScopedPlaceId>,
@@ -1812,16 +1683,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         }
     }
 
-    /// Records assignment-expression bindings from a comprehension in its containing scope.
-    ///
-    /// The value expression still belongs to the comprehension scope, so the real definition
-    /// stays there. The synthetic definition lets the containing scope observe that binding while
-    /// retaining the comprehension's scope for type inference.
-    ///
-    /// ```python
-    /// [(last := item) for item in items]
-    /// print(last)  # `last` is owned by this containing scope.
-    /// ```
     fn synthesize_comprehension_binding_definitions(
         &mut self,
         nested_bindings: NestedGlobalOrNonlocalDeclarations,
@@ -1872,14 +1733,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         }
     }
 
-    /// Summarizes whether the comprehension's live exit paths bind `name`.
-    ///
-    /// For example, `value` is only possibly bound after this comprehension because the walrus is
-    /// skipped when `flag` is false:
-    ///
-    /// ```python
-    /// [(value := item) if flag else None for item in items]
-    /// ```
     fn comprehension_binding_status(
         &mut self,
         name: &str,
@@ -1900,15 +1753,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         status
     }
 
-    /// Passes a walrus binding out through nested comprehensions.
-    ///
-    /// ```python
-    /// [[(last := item) for item in row] for row in rows]
-    /// print(last)  # `last` belongs to the scope outside both comprehensions.
-    /// ```
-    ///
-    /// Each comprehension passes the binding out one level. This preserves the order and
-    /// conditions under which the assignment is evaluated.
     fn forward_comprehension_binding(
         &mut self,
         name: &Name,
@@ -1938,16 +1782,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
             .or_insert(first_declaration.range);
     }
 
-    /// Marks a comprehension walrus target as a write to the containing Python scope.
-    ///
-    /// The iteration variable remains local to the comprehension, while the walrus target does
-    /// not:
-    ///
-    /// ```python
-    /// [(result := item) for item in items]
-    /// print(result)  # valid
-    /// print(item)    # `item` is not defined here
-    /// ```
     fn mark_comprehension_named_target(&mut self, place: ScopedPlaceId, range: TextRange) {
         if self.scopes[self.current_scope()].kind() != ScopeKind::Comprehension {
             return;
@@ -2068,67 +1902,67 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         self.visit_boolean_test(test, ExpressionContext::Condition);
     }
 
-    /// Visit a boolean test.
-    ///
-    /// A boolean test is an expression that Python tests for truthiness, such as an `if`
-    /// condition or the operand of a `not` expression. ty's `redundant-condition` and
-    /// `redundant-condition-strict` rules can warn when such a test is always true or
-    /// always false. The rules try hard to avoid emitting duplicate diagnostics on the
-    /// same boolean test, however: in this case, a naive implementation would emit two
-    /// diagnostics on the `if` test, since there is both an `if` condition that is always
-    /// falsy and a `not` operand that is always truthy:
-    ///
-    /// ```py
-    /// def func(): ...
-    ///
-    /// if not func:  # one diagnostic, or two?
-    ///     pass
-    /// ```
-    ///
-    /// To determine whether diagnostics on boolean-test subexpressions need to be suppressed,
-    /// the rules need to be able to reliably know whether a boolean test is nested within
-    /// another outer boolean test. The [`super::UseDefMap`] answers these queries by storing
-    /// [`NodeIndex`]es for each outermost boolean test in any given scope.
-    ///
-    /// [`Self::visit_boolean_test`] is responsible for instructing the [`UseDefMapBuilder`]
-    /// to record a new outermost boolean test. The method is called whenever we visit a boolean
-    /// test such as an `if` condition, `while` condition, `assert` condition or `not` operand,
-    /// and it consults the [`Self::active_boolean_test_scope`] field to inform its decision:
-    ///
-    /// - If the field is `None`, it knows that the expression currently being visited is not
-    ///   nested inside another outermost boolean test, so the expression currently being
-    ///   visited should be recorded
-    /// - If the field is `Some(scope)`, the scope must be compared against the scope currently
-    ///   being visited. If it's a new scope, it should be recorded; if it's the same scope, it
-    ///   should not.
-    ///
-    /// As further examples, in the following snippet, `ready` is a function object, which is
-    /// always truthy. Each use of `not ready` should therefore produce a warning suggesting a
-    /// call to `ready`:
-    ///
-    /// ```python
-    /// def ready() -> bool:
-    ///     return True
-    ///
-    /// def consume(value: object) -> bool:
-    ///     return bool(value)
-    ///
-    /// if consume(not ready):
-    ///     print("Condition passed")
-    ///
-    /// if consume(lambda: not ready):
-    ///     print("Condition passed")
-    /// ```
-    ///
-    /// For the first `if`, we record `consume(not ready)`. Its diagnostic check will also
-    /// examine the test of `ready`, so we do not record `ready` separately. While visiting the
-    /// call's arguments, this field keeps the call's scope ID even though the arguments are
-    /// evaluated with `ExpressionContext::Value`.
-    ///
-    /// For the second `if`, the `lambda` body is checked independently in its own scope. Storing
-    /// the scope ID lets `visit_boolean_test` recognize that the test of `ready` inside the
-    /// `lambda` needs its own entry. This field is temporary visitor state; only the recorded
-    /// expression node IDs are retained in the semantic index.
+    #[doc = " Visit a boolean test."]
+    #[doc = ""]
+    #[doc = " A boolean test is an expression that Python tests for truthiness, such as an `if`"]
+    #[doc = " condition or the operand of a `not` expression. ty's `redundant-condition` and"]
+    #[doc = " `redundant-condition-strict` rules can warn when such a test is always true or"]
+    #[doc = " always false. The rules try hard to avoid emitting duplicate diagnostics on the"]
+    #[doc = " same boolean test, however: in this case, a naive implementation would emit two"]
+    #[doc = " diagnostics on the `if` test, since there is both an `if` condition that is always"]
+    #[doc = " falsy and a `not` operand that is always truthy:"]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " def func(): ..."]
+    #[doc = ""]
+    #[doc = " if not func:  # one diagnostic, or two?"]
+    #[doc = "     pass"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " To determine whether diagnostics on boolean-test subexpressions need to be suppressed,"]
+    #[doc = " the rules need to be able to reliably know whether a boolean test is nested within"]
+    #[doc = " another outer boolean test. The [`super::UseDefMap`] answers these queries by storing"]
+    #[doc = " [`NodeIndex`]es for each outermost boolean test in any given scope."]
+    #[doc = ""]
+    #[doc = " [`Self::visit_boolean_test`] is responsible for instructing the [`UseDefMapBuilder`]"]
+    #[doc = " to record a new outermost boolean test. The method is called whenever we visit a boolean"]
+    #[doc = " test such as an `if` condition, `while` condition, `assert` condition or `not` operand,"]
+    #[doc = " and it consults the [`Self::active_boolean_test_scope`] field to inform its decision:"]
+    #[doc = ""]
+    #[doc = " - If the field is `None`, it knows that the expression currently being visited is not"]
+    #[doc = "   nested inside another outermost boolean test, so the expression currently being"]
+    #[doc = "   visited should be recorded"]
+    #[doc = " - If the field is `Some(scope)`, the scope must be compared against the scope currently"]
+    #[doc = "   being visited. If it's a new scope, it should be recorded; if it's the same scope, it"]
+    #[doc = "   should not."]
+    #[doc = ""]
+    #[doc = " As further examples, in the following snippet, `ready` is a function object, which is"]
+    #[doc = " always truthy. Each use of `not ready` should therefore produce a warning suggesting a"]
+    #[doc = " call to `ready`:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def ready() -> bool:"]
+    #[doc = "     return True"]
+    #[doc = ""]
+    #[doc = " def consume(value: object) -> bool:"]
+    #[doc = "     return bool(value)"]
+    #[doc = ""]
+    #[doc = " if consume(not ready):"]
+    #[doc = "     print(\"Condition passed\")"]
+    #[doc = ""]
+    #[doc = " if consume(lambda: not ready):"]
+    #[doc = "     print(\"Condition passed\")"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " For the first `if`, we record `consume(not ready)`. Its diagnostic check will also"]
+    #[doc = " examine the test of `ready`, so we do not record `ready` separately. While visiting the"]
+    #[doc = " call's arguments, this field keeps the call's scope ID even though the arguments are"]
+    #[doc = " evaluated with `ExpressionContext::Value`."]
+    #[doc = ""]
+    #[doc = " For the second `if`, the `lambda` body is checked independently in its own scope. Storing"]
+    #[doc = " the scope ID lets `visit_boolean_test` recognize that the test of `ready` inside the"]
+    #[doc = " `lambda` needs its own entry. This field is temporary visitor state; only the recorded"]
+    #[doc = " expression node IDs are retained in the semantic index."]
     fn visit_boolean_test(&mut self, test: &'ast ast::Expr, context: ExpressionContext) {
         let scope = self.current_scope();
         let previous = self.active_boolean_test_scope.replace(scope);
@@ -2140,21 +1974,15 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         self.active_boolean_test_scope = previous;
     }
 
-    /// Adds a new predicate to the list of all predicates, but does not record it. Returns the
-    /// predicate ID for later recording using
-    /// [`SemanticIndexBuilder::record_narrowing_constraint_id_for_places`].
     fn add_predicate(&mut self, predicate: PredicateOrLiteral<'db>) -> ScopedPredicateId {
         self.current_use_def_map_mut().add_predicate(predicate)
     }
 
-    /// Negates a predicate and adds it to the list of all predicates, does not record it.
     fn add_negated_predicate(&mut self, predicate: PredicateOrLiteral<'db>) -> ScopedPredicateId {
         self.current_use_def_map_mut()
             .add_predicate(predicate.negated())
     }
 
-    /// Records a previously added narrowing constraint by adding it to the live bindings
-    /// of the specified places.
     fn record_narrowing_constraint_id_for_places(
         &mut self,
         predicate: ScopedPredicateId,
@@ -2164,10 +1992,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
             .record_narrowing_constraint_for_places(predicate, places);
     }
 
-    /// Adds and records a narrowing constraint for only the places that could possibly be narrowed.
-    ///
-    /// Returns the `ScopedPredicateId` for the positive predicate, which can later be passed to
-    /// `record_negated_narrowing_constraint` to record the opposite result of the same check.
     fn record_narrowing_constraint(
         &mut self,
         predicate: PredicateOrLiteral<'db>,
@@ -2179,10 +2003,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         predicate_id
     }
 
-    /// Computes the conservative set of places that could possibly be narrowed by a predicate.
-    ///
-    /// This uses the closure-based approach to avoid calling Salsa queries that depend on
-    /// the semantic index (which is still being built).
     fn compute_possibly_narrowed_places(
         &self,
         predicate: &PredicateOrLiteral<'db>,
@@ -2219,12 +2039,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         }
     }
 
-    /// Negates the given predicate and then adds it as a narrowing constraint to the places
-    /// that could possibly be narrowed.
-    ///
-    /// Takes the `ScopedPredicateId` from the positive recording so that both constraints refer to
-    /// the same check. This lets the positive and negative cases cancel after a complete
-    /// `if`/`else`.
     fn record_negated_narrowing_constraint(
         &mut self,
         predicate: PredicateOrLiteral<'db>,
@@ -2235,13 +2049,10 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
             .record_negated_narrowing_constraint_for_places(predicate_id, &possibly_narrowed);
     }
 
-    /// Records that all remaining statements in the current block are unreachable.
     fn mark_unreachable(&mut self) {
         self.current_use_def_map_mut().mark_unreachable();
     }
 
-    /// Records that the current state can enter any active `finally` suites before the current
-    /// terminal control-flow transfer reaches its destination.
     fn record_terminal_finally_entry(&mut self) {
         let mut exception_context_stack_manager =
             std::mem::take(&mut self.exception_context_stack_manager);
@@ -2249,41 +2060,41 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         self.exception_context_stack_manager = exception_context_stack_manager;
     }
 
-    /// Returns whether an exception raised while evaluating `scope` can propagate directly to its
-    /// enclosing scope.
-    ///
-    /// Generator expressions follow the eager comprehension-scope convention used throughout our
-    /// flow model. Although generators are lazy at runtime, their bodies are assumed to execute
-    /// immediately, since in practice they are almost always eagerly iterated over.
-    ///
-    /// ```python
-    /// try:
-    ///     (may_raise() for _ in [0])
-    /// except Exception:
-    ///     ...
-    /// ```
+    #[doc = " Returns whether an exception raised while evaluating `scope` can propagate directly to its"]
+    #[doc = " enclosing scope."]
+    #[doc = ""]
+    #[doc = " Generator expressions follow the eager comprehension-scope convention used throughout our"]
+    #[doc = " flow model. Although generators are lazy at runtime, their bodies are assumed to execute"]
+    #[doc = " immediately, since in practice they are almost always eagerly iterated over."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " try:"]
+    #[doc = "     (may_raise() for _ in [0])"]
+    #[doc = " except Exception:"]
+    #[doc = "     ..."]
+    #[doc = " ```"]
     fn exception_checkpoint_crosses_scope_boundary(&self, scope_id: FileScopeId) -> bool {
         self.scopes[scope_id].is_eager()
     }
 
-    /// Records the current flow state immediately before an operation that may raise an exception.
-    ///
-    /// This models exceptions from ordinary operations, not every possible interruption. In
-    /// particular, we do not add arbitrary exception points for asynchronously raised exceptions
-    /// such as those originating in signal handlers.
-    ///
-    /// Child expressions must already have been visited, so their completed assignments are
-    /// visible if the parent operation fails:
-    ///
-    /// ```python
-    /// state = 0
-    /// try:
-    ///     may_raise(state := 1)
-    /// except Exception:
-    ///     reveal_type(state)  # Literal[1]
-    /// ```
-    ///
-    /// Skips snapshot construction when no enclosing `try` or `with` context can handle exceptions.
+    #[doc = " Records the current flow state immediately before an operation that may raise an exception."]
+    #[doc = ""]
+    #[doc = " This models exceptions from ordinary operations, not every possible interruption. In"]
+    #[doc = " particular, we do not add arbitrary exception points for asynchronously raised exceptions"]
+    #[doc = " such as those originating in signal handlers."]
+    #[doc = ""]
+    #[doc = " Child expressions must already have been visited, so their completed assignments are"]
+    #[doc = " visible if the parent operation fails:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " state = 0"]
+    #[doc = " try:"]
+    #[doc = "     may_raise(state := 1)"]
+    #[doc = " except Exception:"]
+    #[doc = "     reveal_type(state)  # Literal[1]"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Skips snapshot construction when no enclosing `try` or `with` context can handle exceptions."]
     fn record_exception_checkpoint(&mut self) {
         if !self
             .exception_context_stack_manager
@@ -2304,10 +2115,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         }
     }
 
-    /// Returns whether accessing a name, attribute, or subscript can raise.
-    ///
-    /// Only a definitely bound name in the current flow state is known to be safe. In particular,
-    /// a builtin-looking name may be shadowed by a local binding that has not been visited yet.
     fn place_access_can_raise(&mut self, expr: &ast::Expr, is_use: bool) -> bool {
         let ast::Expr::Name(name) = expr else {
             return true;
@@ -2327,14 +2134,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
                 })
     }
 
-    /// Returns whether evaluating and truth-testing `expr` cannot invoke Python user code.
-    ///
-    /// Identity comparisons are safe, but testing an arbitrary value may call `__bool__`:
-    ///
-    /// ```python
-    /// if value is None: ...  # safe
-    /// if value: ...  # can raise
-    /// ```
     fn condition_evaluation_is_known_safe(expr: &ast::Expr) -> bool {
         if expr.is_literal_expr() || matches!(expr, ast::Expr::Lambda(_)) {
             return true;
@@ -2366,10 +2165,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         }
     }
 
-    /// Returns whether evaluating `expr` cannot invoke Python user code.
-    ///
-    /// Unlike [`Self::condition_evaluation_is_known_safe`], this does not truth-test the resulting
-    /// value, so loading a name is safe even when that value's `__bool__` method could raise.
     fn expression_evaluation_is_known_safe(expr: &ast::Expr) -> bool {
         if expr.is_literal_expr() || matches!(expr, ast::Expr::Name(_) | ast::Expr::Lambda(_)) {
             return true;
@@ -2388,13 +2183,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         }
     }
 
-    /// Returns whether iterating `expr` uses an exact builtin iterator that cannot raise anything
-    /// other than `StopIteration` (ignoring ambient failures such as `MemoryError`).
-    ///
-    /// ```python
-    /// for value in [1, 2]: ...  # safe
-    /// for value in values: ...  # can invoke user-defined iteration
-    /// ```
     fn iteration_is_known_safe(expr: &ast::Expr) -> bool {
         matches!(
             expr,
@@ -2405,16 +2193,11 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         ) && Self::expression_evaluation_is_known_safe(expr)
     }
 
-    /// Records a reachability constraint that always evaluates to "ambiguous".
     fn record_ambiguous_reachability(&mut self) {
         self.current_use_def_map_mut()
             .record_reachability_constraint(ScopedReachabilityConstraintId::AMBIGUOUS);
     }
 
-    /// Record a constraint that affects the reachability of the current position in the semantic
-    /// index analysis. For example, if we encounter a `if test:` branch, we immediately record
-    /// a `test` constraint, because if `test` later (during type checking) evaluates to `False`,
-    /// we know that all statements that follow in this path of control flow will be unreachable.
     fn record_reachability_constraint(
         &mut self,
         predicate: PredicateOrLiteral<'db>,
@@ -2423,7 +2206,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         self.record_reachability_constraint_id(predicate_id)
     }
 
-    /// Similar to [`Self::record_reachability_constraint`], but takes a [`ScopedPredicateId`].
     fn record_reachability_constraint_id(
         &mut self,
         predicate_id: ScopedPredicateId,
@@ -2437,7 +2219,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         reachability_constraint
     }
 
-    /// Record the negation of a given reachability constraint.
     fn record_negated_reachability_constraint(
         &mut self,
         reachability_constraint: ScopedReachabilityConstraintId,
@@ -2478,7 +2259,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         self.current_statements.last_mut()
     }
 
-    /// Return whether a pattern contains any capture that changes the current flow state.
     fn pattern_has_bindings(pattern: &ast::Pattern) -> bool {
         match pattern {
             ast::Pattern::MatchValue(_) | ast::Pattern::MatchSingleton(_) => false,
@@ -2512,7 +2292,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         }
     }
 
-    /// Returns whether matching a pattern can invoke Python user code.
     fn pattern_can_raise(pattern: &ast::Pattern) -> bool {
         match pattern {
             ast::Pattern::MatchValue(_)
@@ -2672,8 +2451,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         (predicate, predicate_id)
     }
 
-    /// Retain captures that bind the entire subject to its original name. These definitions
-    /// still refer to the saved subject if a guard fails, so later cases can narrow them.
     fn extend_match_subject_bindings(
         &self,
         pattern: &ast::Pattern,
@@ -2706,13 +2483,10 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         }
     }
 
-    /// Record an expression that needs to be a Salsa ingredient, because we need to infer its type
-    /// standalone (type narrowing tests, RHS of an assignment.)
     fn add_standalone_expression(&mut self, expression_node: &ast::Expr) -> Expression<'db> {
         self.add_standalone_expression_impl(expression_node, ExpressionKind::Normal, None)
     }
 
-    /// Record a predicate in the context in which Python tests it.
     fn add_predicate_expression(
         &mut self,
         node: &ast::Expr,
@@ -2728,9 +2502,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         )
     }
 
-    /// Record an expression that is immediately assigned to a target, and that needs to be a Salsa
-    /// ingredient, because we need to infer its type standalone (type narrowing tests, RHS of an
-    /// assignment.)
     fn add_standalone_assigned_expression(
         &mut self,
         expression_node: &ast::Expr,
@@ -2743,8 +2514,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         )
     }
 
-    /// Same as [`SemanticIndexBuilder::add_standalone_expression`], but marks the expression as a
-    /// *type* expression, which makes sure that it will later be inferred as such.
     fn add_standalone_type_expression(&mut self, expression_node: &ast::Expr) -> Expression<'db> {
         self.add_standalone_expression_impl(expression_node, ExpressionKind::TypeExpression, None)
     }
@@ -2868,17 +2637,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         nested_scope
     }
 
-    /// This method does several things:
-    /// - It pushes a new scope onto the stack for visiting
-    ///   a list/dict/set comprehension or generator expression
-    /// - Inside that scope, it visits a list of [`Comprehension`] nodes,
-    ///   assumed to be the "generators" that compose a comprehension
-    ///   (that is, the `for x in y` and `for y in z` parts of `x for x in y for y in z`).
-    /// - Inside that scope, it also calls a closure for visiting the outer `elt`
-    ///   of a list/dict/set comprehension or generator expression
-    /// - It then pops the new scope off the stack
-    ///
-    /// [`Comprehension`]: ast::Comprehension
     fn with_generators_scope(
         &mut self,
         scope: NodeWithScopeRef,
@@ -2957,15 +2715,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         comprehension_scope
     }
 
-    /// Visits a comprehension filter on its truthy path and returns the filtered-out path.
-    ///
-    /// A false filter skips the rest of the current iteration, but assignments performed while
-    /// evaluating the filter remain observable:
-    ///
-    /// ```python
-    /// [item for item in items if (last := item)]
-    /// print(last)
-    /// ```
     fn visit_comprehension_filter(&mut self, if_expr: &'ast ast::Expr) -> FlowSnapshot {
         self.visit_condition(if_expr);
         let condition_flow_snapshot = self.flow_snapshot_for_condition(if_expr);
@@ -3021,8 +2770,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         }
     }
 
-    /// Creates the definition now so the semantic index can resolve the parameter's AST node.
-    /// Its binding and optional declaration are recorded when the scope's use-def map is finished.
     fn declare_stub_parameter(
         &mut self,
         node: ParameterDefinitionNodeRef<'ast>,
@@ -3116,10 +2863,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
             .mark_parameter();
     }
 
-    /// Add an unpackable assignment for the given [`Unpackable`].
-    ///
-    /// This method handles assignments that can contain unpacking like assignment statements,
-    /// for statements, etc.
     fn add_unpackable_assignment(
         &mut self,
         unpackable: &Unpackable<'ast>,
@@ -3505,8 +3248,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         }
     }
 
-    /// Visits a conditional expression without reserving its flow snapshots in every recursive
-    /// expression-visitor frame. This matters for deeply nested expressions in unoptimized builds.
     fn visit_if_expression(&mut self, node: &'ast ast::ExprIf, context: ExpressionContext) {
         let ast::ExprIf {
             body, test, orelse, ..
@@ -3537,7 +3278,6 @@ impl<'db, 'ast> SemanticIndexBuilder<'db, 'ast> {
         self.flow_merge(post_body);
     }
 
-    /// Keeps short-circuit flow snapshots out of the common recursive expression-visitor frame.
     fn visit_bool_expression(&mut self, node: &'ast ast::ExprBoolOp, context: ExpressionContext) {
         let ast::ExprBoolOp { values, op, .. } = node;
         let mut snapshots = vec![];
@@ -5435,8 +5175,6 @@ impl SemanticSyntaxContext for SemanticIndexBuilder<'_, '_> {
     }
 }
 
-/// A simple-name annotated assignment with an RHS whose declaration is already recorded.
-/// Created only by `begin_annotated_assignment`; finishing it records the value binding.
 #[derive(Copy, Clone, Debug, PartialEq)]
 struct PendingAnnotatedAssignment<'db> {
     definition: Definition<'db>,
@@ -5486,18 +5224,14 @@ impl CurrentAssignment<'_, '_> {
 
 #[derive(Default)]
 struct CurrentStatement<'ast, 'db> {
-    /// A list of lambda expressions contained in this statement.
     lambda_expressions: Vec<&'ast ast::ExprLambda>,
-    /// A list of collection definitions whose uses are contained in this statement.
     collection_uses: Vec<(Definition<'db>, ExpressionNodeKey)>,
 }
 
 #[derive(Debug, PartialEq)]
 struct CurrentMatchCase<'ast, 'db> {
-    /// The pattern that's part of the current match case.
     pattern: &'ast ast::Pattern,
 
-    /// The predicate for the complete match case.
     predicate: PatternPredicate<'db>,
 }
 
@@ -5568,9 +5302,6 @@ impl<'ast> Unpackable<'ast> {
     }
 }
 
-/// Returns the single argument to `__all__.extend()`, if it is a call to `__all__.extend()`
-/// where it looks like the argument might be a `submodule.__all__` expression.
-/// Else, returns `None`.
 fn dunder_all_extend_argument(value: &ast::Expr) -> Option<&ast::Expr> {
     let ast::ExprCall {
         func,
@@ -5609,12 +5340,6 @@ fn dunder_all_extend_argument(value: &ast::Expr) -> Option<&ast::Expr> {
     (attr == "__all__").then_some(value)
 }
 
-/// Returns `true` for syntactically direct `range(...)` calls.
-///
-/// This avoids adding reachability predicates for every `for` loop target to the TDD graph. We only
-/// emit the predicate for syntactically direct `range(...)` calls; type checking later verifies that
-/// the callee resolves to the built-in `range` and determines whether the range is statically
-/// non-empty.
 fn is_direct_range_call(expr: &ast::Expr) -> bool {
     expr.expression_value()
         .as_call_expr()
@@ -5622,10 +5347,6 @@ fn is_direct_range_call(expr: &ast::Expr) -> bool {
         .is_some_and(|name| name.id == "range")
 }
 
-/// Returns the static truthiness of a literal iterable.
-///
-/// Returns [`Truthiness::Unknown`] for other expressions and when starred elements or dictionary
-/// unpacking make the literal's emptiness ambiguous.
 fn literal_iterable_truthiness(expr: &ast::Expr) -> Truthiness {
     match expr {
         ast::Expr::Tuple(_)
@@ -5638,7 +5359,6 @@ fn literal_iterable_truthiness(expr: &ast::Expr) -> Truthiness {
     }
 }
 
-/// Returns if the expression is a `TYPE_CHECKING` expression.
 fn is_if_type_checking(expr: &ast::Expr) -> bool {
     match expr {
         ast::Expr::Name(ast::ExprName { id, .. }) => id == "TYPE_CHECKING",
@@ -5649,7 +5369,6 @@ fn is_if_type_checking(expr: &ast::Expr) -> bool {
     }
 }
 
-/// Returns if the expression is a `not TYPE_CHECKING` expression.
 fn is_if_not_type_checking(expr: &ast::Expr) -> bool {
     matches!(
         expr,

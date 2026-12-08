@@ -17,41 +17,41 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{Applicability, Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for `NamedTuple` declarations that use functional syntax.
-///
-/// ## Why is this bad?
-/// `NamedTuple` subclasses can be defined either through a functional syntax
-/// (`Foo = NamedTuple(...)`) or a class syntax (`class Foo(NamedTuple): ...`).
-///
-/// The class syntax is more readable and generally preferred over the
-/// functional syntax, which exists primarily for backwards compatibility
-/// with `collections.namedtuple`.
-///
-/// ## Example
-/// ```python
-/// from typing import NamedTuple
-///
-/// Foo = NamedTuple("Foo", [("a", int), ("b", str)])
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from typing import NamedTuple
-///
-///
-/// class Foo(NamedTuple):
-///     a: int
-///     b: str
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe if there are any comments within the
-/// range of the `NamedTuple` definition, as these will be dropped by the
-/// autofix.
-///
-/// ## References
-/// - [Python documentation: `typing.NamedTuple`](https://docs.python.org/3/library/typing.html#typing.NamedTuple)
+#[doc = r#"## What it does
+Checks for `NamedTuple` declarations that use functional syntax.
+
+## Why is this bad?
+`NamedTuple` subclasses can be defined either through a functional syntax
+(`Foo = NamedTuple(...)`) or a class syntax (`class Foo(NamedTuple): ...`).
+
+The class syntax is more readable and generally preferred over the
+functional syntax, which exists primarily for backwards compatibility
+with `collections.namedtuple`.
+
+## Example
+```python
+from typing import NamedTuple
+
+Foo = NamedTuple("Foo", [("a", int), ("b", str)])
+```
+
+Use instead:
+```python
+from typing import NamedTuple
+
+
+class Foo(NamedTuple):
+    a: int
+    b: str
+```
+
+## Fix safety
+This rule's fix is marked as unsafe if there are any comments within the
+range of the `NamedTuple` definition, as these will be dropped by the
+autofix.
+
+## References
+- [Python documentation: `typing.NamedTuple`](https://docs.python.org/3/library/typing.html#typing.NamedTuple)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.155", category = Category::Style)]
 pub(crate) struct ConvertNamedTupleFunctionalToClass {
@@ -74,7 +74,6 @@ impl Violation for ConvertNamedTupleFunctionalToClass {
     }
 }
 
-/// UP014
 pub(crate) fn convert_named_tuple_functional_to_class(
     checker: &Checker,
     stmt: &Stmt,
@@ -132,7 +131,6 @@ pub(crate) fn convert_named_tuple_functional_to_class(
     }
 }
 
-/// Return the typename, args, keywords, and base class.
 fn match_named_tuple_assign<'a>(
     targets: &'a [Expr],
     value: &'a Expr,
@@ -156,7 +154,6 @@ fn match_named_tuple_assign<'a>(
     Some((typename, args, keywords, func))
 }
 
-/// Generate a [`Stmt::AnnAssign`] representing the provided field definition.
 fn create_field_assignment_stmt(field: Name, annotation: &Expr) -> Stmt {
     ast::StmtAnnAssign {
         target: Box::new(
@@ -177,7 +174,6 @@ fn create_field_assignment_stmt(field: Name, annotation: &Expr) -> Stmt {
     .into()
 }
 
-/// Create a list of field assignments from the `NamedTuple` fields argument.
 fn create_fields_from_fields_arg(fields: &Expr) -> Option<Suite> {
     let fields = fields.as_list_expr()?;
     if fields.is_empty() {
@@ -213,7 +209,6 @@ fn create_fields_from_fields_arg(fields: &Expr) -> Option<Suite> {
     }
 }
 
-/// Create a list of field assignments from the `NamedTuple` keyword arguments.
 fn create_fields_from_keywords(keywords: &[Keyword]) -> Option<Suite> {
     keywords
         .iter()
@@ -226,8 +221,6 @@ fn create_fields_from_keywords(keywords: &[Keyword]) -> Option<Suite> {
         .collect()
 }
 
-/// Generate a `StmtKind:ClassDef` statement based on the provided body and
-/// keywords.
 fn create_class_def_stmt(typename: &str, body: Suite, base_class: &Expr) -> Stmt {
     ast::StmtClassDef {
         name: Identifier::new(typename.to_string(), TextRange::default()),
@@ -246,7 +239,6 @@ fn create_class_def_stmt(typename: &str, body: Suite, base_class: &Expr) -> Stmt
     .into()
 }
 
-/// Generate a `Fix` to convert a `NamedTuple` assignment to a class definition.
 fn convert_to_class(
     stmt: &Stmt,
     typename: &str,

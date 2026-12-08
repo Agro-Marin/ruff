@@ -10,60 +10,60 @@ use crate::rules::pylint::helpers::is_known_dunder_method;
 use crate::{Edit, Fix, FixAvailability, Violation};
 use ruff_python_ast::PythonVersion;
 
-/// ## What it does
-/// Checks for explicit use of dunder methods, like `__str__` and `__add__`.
-///
-/// ## Why is this bad?
-/// Dunder names are not meant to be called explicitly and, in most cases, can
-/// be replaced with builtins or operators.
-///
-/// ## Fix safety
-/// This fix is always unsafe. When replacing dunder method calls with operators
-/// or builtins, the behavior can change in the following ways:
-///
-/// 1. Types may implement only a subset of related dunder methods. Calling a
-///    missing dunder method directly returns `NotImplemented`, but using the
-///    equivalent operator raises a `TypeError`.
-///    ```python
-///    class C: pass
-///    c = C()
-///    c.__gt__(1)  # before fix: NotImplemented
-///    c > 1        # after fix: raises TypeError
-///    ```
-/// 2. Instance-assigned dunder methods are ignored by operators and builtins.
-///    ```python
-///    class C: pass
-///    c = C()
-///    c.__bool__ = lambda: False
-///    c.__bool__() # before fix: False
-///    bool(c)      # after fix: True
-///    ```
-///
-/// 3. Even with built-in types, behavior can differ.
-///    ```python
-///    (1).__gt__(1.0)  # before fix: NotImplemented
-///    1 > 1.0          # after fix: False
-///    ```
-///
-/// ## Example
-/// ```python
-/// three = (3.0).__str__()
-/// twelve = "1".__add__("2")
-///
-///
-/// def is_greater_than_two(x: int) -> bool:
-///     return x.__gt__(2)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// three = str(3.0)
-/// twelve = "1" + "2"
-///
-///
-/// def is_greater_than_two(x: int) -> bool:
-///     return x > 2
-/// ```
+#[doc = r#"## What it does
+Checks for explicit use of dunder methods, like `__str__` and `__add__`.
+
+## Why is this bad?
+Dunder names are not meant to be called explicitly and, in most cases, can
+be replaced with builtins or operators.
+
+## Fix safety
+This fix is always unsafe. When replacing dunder method calls with operators
+or builtins, the behavior can change in the following ways:
+
+1. Types may implement only a subset of related dunder methods. Calling a
+   missing dunder method directly returns `NotImplemented`, but using the
+   equivalent operator raises a `TypeError`.
+   ```python
+   class C: pass
+   c = C()
+   c.__gt__(1)  # before fix: NotImplemented
+   c > 1        # after fix: raises TypeError
+   ```
+2. Instance-assigned dunder methods are ignored by operators and builtins.
+   ```python
+   class C: pass
+   c = C()
+   c.__bool__ = lambda: False
+   c.__bool__() # before fix: False
+   bool(c)      # after fix: True
+   ```
+
+3. Even with built-in types, behavior can differ.
+   ```python
+   (1).__gt__(1.0)  # before fix: NotImplemented
+   1 > 1.0          # after fix: False
+   ```
+
+## Example
+```python
+three = (3.0).__str__()
+twelve = "1".__add__("2")
+
+
+def is_greater_than_two(x: int) -> bool:
+    return x.__gt__(2)
+```
+
+Use instead:
+```python
+three = str(3.0)
+twelve = "1" + "2"
+
+
+def is_greater_than_two(x: int) -> bool:
+    return x > 2
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.1.12", category = Category::Complexity)]
 pub(crate) struct UnnecessaryDunderCall {
@@ -94,7 +94,6 @@ impl Violation for UnnecessaryDunderCall {
     }
 }
 
-/// PLC2801
 pub(crate) fn unnecessary_dunder_call(checker: &Checker, call: &ast::ExprCall) {
     let Expr::Attribute(ast::ExprAttribute { value, attr, .. }) = call.func.as_ref() else {
         return;
@@ -221,7 +220,6 @@ pub(crate) fn unnecessary_dunder_call(checker: &Checker, call: &ast::ExprCall) {
     }
 }
 
-/// Return `true` if this is a dunder method that is allowed to be called explicitly.
 fn allowed_dunder_constants(dunder_method: &str, target_version: PythonVersion) -> bool {
     if matches!(
         dunder_method,
@@ -265,13 +263,9 @@ fn allowed_dunder_constants(dunder_method: &str, target_version: PythonVersion) 
 
 #[derive(Debug, Copy, Clone)]
 enum DunderReplacement {
-    /// A dunder method that is an operator.
     Operator(&'static str, &'static str, OperatorPrecedence),
-    /// A dunder method that is a right-side operator.
     ROperator(&'static str, &'static str, OperatorPrecedence),
-    /// A dunder method that is a builtin.
     Builtin(&'static str, &'static str),
-    /// A dunder method that is a message only.
     MessageOnly(&'static str),
 }
 
@@ -559,10 +553,6 @@ impl DunderReplacement {
     }
 }
 
-/// Returns `true` if this is a dunder method that is excusable in a nested expression. Some
-/// methods are otherwise unusable in lambda expressions and elsewhere, as they can only be
-/// represented as
-/// statements.
 fn allow_nested_expression(dunder_name: &str, semantic: &SemanticModel) -> bool {
     semantic.current_expression_parent().is_some()
         && matches!(
@@ -588,7 +578,6 @@ fn allow_nested_expression(dunder_name: &str, semantic: &SemanticModel) -> bool 
         )
 }
 
-/// Returns `true` if the [`SemanticModel`] is currently in a dunder method definition.
 fn in_dunder_method_definition(semantic: &SemanticModel) -> bool {
     semantic.current_statements().any(|statement| {
         let Stmt::FunctionDef(func_def) = statement else {

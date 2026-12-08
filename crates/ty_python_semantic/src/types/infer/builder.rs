@@ -196,20 +196,12 @@ mod typevar;
 
 use super::comparisons;
 
-/// How to determine the binding type for a definition that also declares its target.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum DeclaredAndInferredType<'db> {
-    /// The declaration supplies the binding type. A qualifier-only declaration in a stub
-    /// binds the name even though its value's type is unknown.
     FromDeclaration(DeclaredType<'db>),
-    /// Declared and inferred types might be different, we need to check assignability.
     MightBeDifferent {
         declared_ty: DeclaredType<'db>,
         inferred_ty: Type<'db>,
-        /// `true` when the annotation specifies a value type, as in `x: ClassVar[Any]`.
-        /// `false` for a bare qualifier such as `x: ClassVar`, even if `declared_ty` contains
-        /// an inherited type. For example, if `x` inherits `Any`, assigning `1` to it binds
-        /// the name to `Literal[1]` in the class body. An explicit `ClassVar[Any]` binds it to `Any`.
         has_explicit_type: bool,
     },
 }
@@ -228,10 +220,6 @@ fn should_preserve_inferred_binding_type(ty: Type<'_>) -> bool {
     matches!(ty, Type::KnownInstance(KnownInstanceType::Field(_)))
 }
 
-/// We currently store one dataclass field-specifiers inline, because that covers standard
-/// dataclasses. attrs uses 2 specifiers, pydantic and strawberry use 3 specifiers. SQLAlchemy
-/// uses 7 field specifiers. We could probably store more inline if this turns out to be a
-/// performance problem. For now, we optimize for memory usage.
 const NUM_FIELD_SPECIFIERS_INLINE: usize = 1;
 
 enum SourcePlace<'db> {
@@ -254,179 +242,81 @@ impl SourcePlace<'_> {
     }
 }
 
-/// Builder to infer all types in a region.
-///
-/// A builder is used by creating it with [`new()`](TypeInferenceBuilder::new), and then calling
-/// [`finish_expression()`](TypeInferenceBuilder::finish_expression), [`finish_definition()`](TypeInferenceBuilder::finish_definition), or [`finish_scope()`](TypeInferenceBuilder::finish_scope) on it, which returns
-/// type inference result.
-///
-/// There are a few different kinds of methods in the type inference builder, and the naming
-/// distinctions are a bit subtle.
-///
-/// The `finish` methods call [`infer_region`](TypeInferenceBuilder::infer_region), which delegates
-/// to one of [`infer_region_scope`](TypeInferenceBuilder::infer_region_scope),
-/// [`infer_region_definition`](TypeInferenceBuilder::infer_region_definition),
-/// [`infer_region_function_decorators`](TypeInferenceBuilder::infer_region_function_decorators),
-/// [`infer_region_deferred`](TypeInferenceBuilder::infer_region_deferred), or
-/// [`infer_region_expression`](TypeInferenceBuilder::infer_region_expression), depending which
-/// kind of [`InferenceRegion`] we are inferring types for.
-///
-/// Scope inference starts with the scope body, walking all statements and expressions and
-/// recording the types of each expression in the inference result. Most of the methods
-/// here (with names like `infer_*_statement` or `infer_*_expression` or some other node kind) take
-/// a single AST node and are called as part of this AST visit.
-///
-/// When the visit encounters a node which creates a [`Definition`], we look up the definition in
-/// the semantic index and call the [`infer_definition_types()`] query on it, which creates another
-/// [`TypeInferenceBuilder`] just for that definition, and we merge the returned inference result
-/// into the one we are currently building for the entire scope. Using the query in this way
-/// ensures that if we first infer types for some scattered definitions in a scope, and later for
-/// the entire scope, we don't re-infer any types, we reuse the cached inference for those
-/// definitions and their sub-expressions.
-///
-/// Functions with a name like `infer_*_definition` take both a node and a [`Definition`], and are
-/// called by [`infer_region_definition`](TypeInferenceBuilder::infer_region_definition).
-///
-/// So for example we have both
-/// [`infer_function_definition_statement`](TypeInferenceBuilder::infer_function_definition_statement),
-/// which takes just the function AST node, and
-/// [`infer_function_definition`](TypeInferenceBuilder::infer_function_definition), which takes
-/// both the node and the [`Definition`] id. The former is called as part of walking the AST, and
-/// it just looks up the [`Definition`] for that function in the semantic index and calls
-/// [`infer_definition_types()`] on it, which will create a new [`TypeInferenceBuilder`] with
-/// [`InferenceRegion::Definition`], and in that builder
-/// [`infer_region_definition`](TypeInferenceBuilder::infer_region_definition) will call
-/// [`infer_function_definition`](TypeInferenceBuilder::infer_function_definition) to actually
-/// infer a type for the definition.
-///
-/// Similarly, when we encounter a standalone-inferable expression (right-hand side of an
-/// assignment, type narrowing guard), we use the [`infer_expression_types()`] query to ensure we
-/// don't infer its types more than once.
 pub(super) struct TypeInferenceBuilder<'db, 'ast> {
     context: InferContext<'db, 'ast>,
 
     index: &'db SemanticIndex<'db>,
     region: InferenceRegion<'db>,
 
-    /// The types of every expression in this region.
     expressions: FxHashMap<ExpressionNodeKey, Type<'db>>,
 
-    /// Truthiness overrides for evaluating comparison chains directly as conditions.
-    /// See [`ExpressionInferenceExtra::comparison_truthiness`] for why these are stored
-    /// separately from expression types.
     comparison_truthiness: FxHashMap<ExpressionNodeKey, Truthiness>,
 
-    /// An expression cache shared across builders during multi-inference.
     expression_cache: Option<Rc<RefCell<ExpressionCache<'db>>>>,
 
-    /// Reachability evaluations reused while inferring this region.
-    ///
-    /// Most inference regions never evaluate reachability, so allocate the cache lazily. Speculative
-    /// builders share an initialized cache with their parent so repeated place lookups performed
-    /// during multi-inference can reuse predicate truthiness computed by the parent builder.
     reachability_cache: OnceCell<Rc<ReachabilityEvaluationCache<'db>>>,
 
-    /// Type qualifiers (`Required`, `NotRequired`, etc.) for annotation expressions.
-    /// Only populated for expressions that have non-empty qualifiers.
     qualifiers: FxHashMap<ExpressionNodeKey, TypeQualifiers>,
 
-    /// Metadata for type expressions.
-    /// Only populated for expressions that have non-empty flags.
     type_expression_flags: FxHashMap<ExpressionNodeKey, TypeExpressionFlags>,
 
-    /// The constraints on any collection initializers that are accessed in this region.
     collection_use_constraints: FxHashMap<Definition<'db>, FxIndexSet<Type<'db>>>,
 
-    /// Expressions that are string annotations
     string_annotations: FxHashSet<ExpressionNodeKey>,
 
-    /// Name loads inferred as deferred.
     deferred_name_loads: FxHashSet<ExpressionNodeKey>,
 
-    /// Expected types for expression nodes tracked for IDE completion.
     expected_types: FxHashMap<ExpressionNodeKey, Type<'db>>,
 
-    /// The scope this region is part of.
     scope: ScopeId<'db>,
 
-    /// The types of every binding in this region.
-    ///
-    /// The list should only contain one entry per binding at most.
     bindings: VecMap<Definition<'db>, Type<'db>>,
 
-    /// The types and type qualifiers of every valid declaration in this region.
-    ///
-    /// The list should only contain one entry per declaration at most.
     declarations: VecMap<Definition<'db>, DeclaredType<'db>>,
 
-    /// The definitions with deferred sub-parts.
-    ///
-    /// The list should only contain one entry per definition.
     deferred: VecSet<Definition<'db>>,
 
-    /// The returned types and their corresponding ranges of the region, if it is a function body.
     return_types_and_ranges: Vec<TypeAndRange<'db>>,
 
-    /// A set of functions that have been defined **and** called in this region.
-    ///
-    /// This is a set because the same function could be called multiple times in the same region.
-    /// This is mainly used in [`post_inference::overloaded_function::check_overloaded_function`] to
-    /// check an overloaded function that is shadowed by a function with the same name in this
-    /// scope but has been called before. For example:
-    ///
-    /// ```py
-    /// from typing import overload
-    ///
-    /// @overload
-    /// def foo() -> None: ...
-    /// @overload
-    /// def foo(x: int) -> int: ...
-    /// def foo(x: int | None) -> int | None: return x
-    ///
-    /// foo()  # An overloaded function that was defined in this scope have been called
-    ///
-    /// def foo(x: int) -> int:
-    ///     return x
-    /// ```
-    ///
-    /// To keep the calculation deterministic, we use an `FxIndexSet` whose order is determined by the sequence of insertion calls.
+    #[doc = " A set of functions that have been defined **and** called in this region."]
+    #[doc = ""]
+    #[doc = " This is a set because the same function could be called multiple times in the same region."]
+    #[doc = " This is mainly used in [`post_inference::overloaded_function::check_overloaded_function`] to"]
+    #[doc = " check an overloaded function that is shadowed by a function with the same name in this"]
+    #[doc = " scope but has been called before. For example:"]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " from typing import overload"]
+    #[doc = ""]
+    #[doc = " @overload"]
+    #[doc = " def foo() -> None: ..."]
+    #[doc = " @overload"]
+    #[doc = " def foo(x: int) -> int: ..."]
+    #[doc = " def foo(x: int | None) -> int | None: return x"]
+    #[doc = ""]
+    #[doc = " foo()  # An overloaded function that was defined in this scope have been called"]
+    #[doc = ""]
+    #[doc = " def foo(x: int) -> int:"]
+    #[doc = "     return x"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " To keep the calculation deterministic, we use an `FxIndexSet` whose order is determined by the sequence of insertion calls."]
     called_functions: FxIndexSet<FunctionType<'db>>,
 
-    /// Aliases whose type-expression diagnostics are collected once during file checking.
     legacy_aliases: FxIndexSet<Definition<'db>>,
 
-    /// Whether we are in a context that binds unbound typevars.
     typevar_binding_context: Option<Definition<'db>>,
 
-    /// The deferred state of inferring types of certain expressions within the region.
-    ///
-    /// This is different from [`InferenceRegion::Deferred`] which works on the entire definition
-    /// while this is relevant for specific expressions within the region itself and is updated
-    /// during the inference process.
-    ///
-    /// For example, when inferring the types of an annotated assignment, the type of an annotation
-    /// expression could be deferred if the file has `from __future__ import annotations` import or
-    /// is a stub file but we're still in a non-deferred region.
     deferred_state: DeferredExpressionState,
 
-    /// For decorated function or class definitions, the type before applying decorators.
     undecorated_type: Option<Type<'db>>,
 
-    /// Input types for decorator applications that need validation after inference.
-    ///
-    /// Recheck these calls after inference so formatting diagnostics cannot pull deferred
-    /// function defaults into definition inference cycles, and protocol bases are fully inferred.
     deferred_decorator_calls: Vec<(ExpressionNodeKey, Type<'db>)>,
 
-    /// The fallback type for missing expressions/bindings/declarations or recursive type inference.
     cycle_recovery: Option<Type<'db>>,
 
-    /// If the inference region refers to a definition, whether synthesized dictionary-key
-    /// assignments derived from its right-hand side should be discarded.
     discards_dict_key_assignments: bool,
 
-    /// A list of `dataclass_transform` field specifiers that are "active" (when inferring
-    /// the right hand side of an annotated assignment in a class that is a dataclass).
     dataclass_field_specifiers: SmallVec<[Type<'db>; NUM_FIELD_SPECIFIERS_INLINE]>,
 }
 
@@ -514,10 +404,6 @@ fn transparent_callable_decorator_result<'db>(
 }
 
 impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
-    /// How big a string do we build before bailing?
-    ///
-    /// This is a fairly arbitrary number. It should be *far* more than enough
-    /// for most use cases, but we can reevaluate it later if useful.
     pub(super) const MAX_STRING_LITERAL_SIZE: usize = 4096;
 
     pub(super) fn for_definition(
@@ -538,7 +424,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         )
     }
 
-    /// Creates a new builder for inferring types in a region.
     pub(super) fn new(
         db: &'db dyn Db,
         env: &'ast ProgramEnvironment<'db>,
@@ -782,8 +667,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         }
     }
 
-    /// Replacing an expression's type also replaces any truthiness override. A newly inferred
-    /// comparison may no longer need an override, so extending the sparse map alone is not enough.
     fn extend_expression_types(
         &mut self,
         expressions: impl IntoIterator<Item = (ExpressionNodeKey, Type<'db>)>,
@@ -798,7 +681,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         }
     }
 
-    /// Merges expression results without claiming bindings owned by their enclosing statement.
     fn extend_expression_without_bindings(&mut self, inference: &ExpressionInference<'db>) {
         self.extend_expression_types(inference.expressions.iter().copied());
 
@@ -939,7 +821,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         self.scope
     }
 
-    /// Attaches the call site's scope so generic argument matching can detect recursive calls.
     fn bindings_for_call(&self, callable_type: Type<'db>) -> Bindings<'db> {
         let db = self.db();
         callable_type
@@ -956,9 +837,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
             .is_in_type_checking_block(scope.file_scope_id(self.db()), node.range())
     }
 
-    /// Returns whether the current scope is the body of a dataclass or dataclass-transform class.
-    ///
-    /// Methods and nested functions have separate scopes and are not considered class bodies.
     fn is_in_dataclass_like_class_body(&self) -> bool {
         let db = self.db();
         let scope = self.scope();
@@ -974,11 +852,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
                 })
     }
 
-    /// If the current scope is a class body scope of a dataclass-like class, populate
-    /// `self.dataclass_field_specifiers` with the field specifiers from the class's
-    /// `dataclass_params` or `dataclass_transform` parameters. This is needed so that
-    /// calls to field-specifier functions are recognized during type inference of the
-    /// right-hand side of annotated assignments.
     fn setup_dataclass_field_specifiers(&mut self) {
         fn field_specifiers<'db>(
             db: &'db dyn Db,
@@ -1006,9 +879,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         }
     }
 
-    /// Setup a shared expression cache for multi-inference.
-    ///
-    /// Returns `false` if the expression cache was already initialized.
     fn setup_expression_cache(&mut self) -> bool {
         if self.expression_cache.is_some() {
             false
@@ -1022,9 +892,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         self.expression_cache = None;
     }
 
-    /// Are we currently inferring types in file with deferred types?
-    /// This is true for stub files, for files with `__future__.annotations`, and
-    /// by default for all source files in Python 3.14 and later.
     fn defer_annotations(&self) -> bool {
         let db = self.db();
         self.index.has_future_annotations()
@@ -1032,14 +899,10 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
             || self.program_environment().python_version(db) >= PythonVersion::PY314
     }
 
-    /// Are we currently in a context where name resolution should be deferred
-    /// (`__future__.annotations`, stub file, or stringified annotation)?
     fn is_deferred(&self) -> bool {
         self.deferred_state.is_deferred()
     }
 
-    /// Return the node key of the given AST node, or the key of the outermost enclosing string
-    /// literal, if the node originates from inside a stringified annotation.
     fn enclosing_node_key(&self, node: AnyNodeRef<'_>) -> NodeKey {
         match self.deferred_state {
             DeferredExpressionState::InStringAnnotation(enclosing_node_key) => enclosing_node_key,
@@ -1055,10 +918,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         self.deferred_state.in_string_annotation()
     }
 
-    /// Temporarily changes lookup behavior without discarding the current string annotation.
-    ///
-    /// Parsed string nodes do not belong to the module's semantic index, so their enclosing
-    /// annotation must remain available even when nested expressions request another lookup mode.
     fn replace_deferred_state(
         &mut self,
         state: DeferredExpressionState,
@@ -1070,7 +929,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         previous
     }
 
-    /// Get the already-inferred type of an expression node, or Unknown.
     fn expression_type(&self, expr: &ast::Expr) -> Type<'db> {
         self.try_expression_type(expr).unwrap_or_else(Type::unknown)
     }
@@ -1082,24 +940,17 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
             .or(self.fallback_type())
     }
 
-    /// Return an already-inferred type for `expr`, or infer it with `tcx` if needed.
-    ///
-    /// This is used in places where an expression may already have been inferred earlier with a
-    /// more specific type context, and re-inferring it would be redundant or would duplicate
-    /// diagnostics.
     fn get_or_infer_expression(&mut self, expr: &ast::Expr, tcx: TypeContext<'db>) -> Type<'db> {
         self.try_expression_type(expr)
             .unwrap_or_else(|| self.infer_expression(expr, tcx))
     }
 
-    /// Store qualifiers for an annotation expression.
     fn store_qualifiers(&mut self, expr: &ast::Expr, qualifiers: TypeQualifiers) {
         if !qualifiers.is_empty() {
             self.qualifiers.insert(expr.into(), qualifiers);
         }
     }
 
-    /// Store metadata for a type expression.
     fn store_type_expression_flags(
         &mut self,
         expr: impl Into<ExpressionNodeKey>,
@@ -1115,7 +966,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
             .insert(flags);
     }
 
-    /// Get metadata for a type expression from the current inference result.
     fn type_expression_flags(&self, expr: impl Into<ExpressionNodeKey>) -> TypeExpressionFlags {
         self.type_expression_flags
             .get(&expr.into())
@@ -1123,18 +973,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
             .unwrap_or_default()
     }
 
-    /// Get the type of an expression from any scope in the same file.
-    ///
-    /// If the expression is in the current scope, and we are inferring the entire scope, just look
-    /// up the expression in our own results, otherwise call [`infer_scope_types()`] for the scope
-    /// of the expression.
-    ///
-    /// ## Panics
-    ///
-    /// If the expression is in the current scope but we haven't yet inferred a type for it.
-    ///
-    /// Can cause query cycles if the expression is from a different scope and type inference is
-    /// already in progress for that scope (further up the stack).
     fn file_expression_type(&self, expression: &ast::Expr) -> Type<'db> {
         let file_scope = self.index.expression_scope_id(expression);
         let expr_scope = file_scope.to_scope_id(self.db(), self.program_file());
@@ -1146,7 +984,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         }
     }
 
-    /// Get metadata for a type expression from any scope in the same file.
     fn file_type_expression_flags(&self, expression: &ast::Expr) -> TypeExpressionFlags {
         let file_scope = self.index.expression_scope_id(expression);
         let expr_scope = file_scope.to_scope_id(self.db(), self.program_file());
@@ -1160,7 +997,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         }
     }
 
-    /// Infers types in the given [`InferenceRegion`].
     fn infer_region(&mut self) {
         match self.region {
             InferenceRegion::Statement(statement) => self.infer_region_statement(statement),
@@ -1549,10 +1385,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         }
     }
 
-    /// Add a binding for the given definition.
-    ///
-    /// Returns the result of the `infer_value_ty` closure, which is called with the declared type
-    /// as type context.
     fn add_binding<'a>(
         &mut self,
         node: AnyNodeRef<'a>,
@@ -1699,8 +1531,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         }
     }
 
-    /// For a member binding without a live place declaration, obtain its type context from
-    /// normal attribute or subscript lookup on its receiver.
     fn fallback_member_type_context(&mut self, node: AnyNodeRef<'_>) -> TypeContext<'db> {
         let db = self.db();
         if let AnyNodeRef::ExprAttribute(ast::ExprAttribute { value, attr, .. }) = node {
@@ -1734,24 +1564,24 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         TypeContext::default()
     }
 
-    /// Returns the owner of an assignment redirected by `global` or `nonlocal`.
-    ///
-    /// `global` assignments target the module symbol, while `nonlocal` assignments target the
-    /// closest owning function-like scope. Local assignments and forwarding declarations whose
-    /// owner cannot be resolved return `None`.
-    ///
-    /// ```python
-    /// x = 0
-    ///
-    /// def outer():
-    ///     y = 0
-    ///
-    ///     def inner():
-    ///         global x
-    ///         nonlocal y
-    ///         x = 1  # owned by the module scope
-    ///         y = 1  # owned by `outer`
-    /// ```
+    #[doc = " Returns the owner of an assignment redirected by `global` or `nonlocal`."]
+    #[doc = ""]
+    #[doc = " `global` assignments target the module symbol, while `nonlocal` assignments target the"]
+    #[doc = " closest owning function-like scope. Local assignments and forwarding declarations whose"]
+    #[doc = " owner cannot be resolved return `None`."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " x = 0"]
+    #[doc = ""]
+    #[doc = " def outer():"]
+    #[doc = "     y = 0"]
+    #[doc = ""]
+    #[doc = "     def inner():"]
+    #[doc = "         global x"]
+    #[doc = "         nonlocal y"]
+    #[doc = "         x = 1  # owned by the module scope"]
+    #[doc = "         y = 1  # owned by `outer`"]
+    #[doc = " ```"]
     fn forwarded_assignment_owner(
         &self,
         scope: FileScopeId,
@@ -1796,8 +1626,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         None
     }
 
-    /// Returns `true` if `symbol_id` should be looked up in the global scope, skipping intervening
-    /// local scopes.
     fn skip_non_global_scopes(
         &self,
         file_scope_id: FileScopeId,
@@ -1974,14 +1802,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         self.bindings.insert(definition, inferred_ty);
     }
 
-    /// Checks an assigned value against its target's declared type and reports any mismatch.
-    ///
-    /// Returns `true` when the value is assignable, even if the stricter `unsound-assignment`
-    /// rule reports that it is not a subtype. Returns `false` when the value is not assignable,
-    /// in which case `invalid-assignment` is reported instead.
-    ///
-    /// The `unsound-assignment` rule is deliberately limited to name bindings; assignments to
-    /// attributes and subscripts are outside its scope.
     fn validate_assignment_type(
         &self,
         target_node: AnyNodeRef,
@@ -2067,7 +1887,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         }
     }
 
-    /// Check both alias syntaxes, including union members that disappear during expansion.
     fn check_type_alias_cycle(&mut self, name: &str, value: &ast::Expr) {
         let db = self.db();
         let value_ty = self.expression_type(value);
@@ -2086,16 +1905,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         }
     }
 
-    /// If the current scope is a method inside an enclosing class,
-    /// return `Some(class)` where `class` represents the enclosing class.
-    ///
-    /// If the current scope is not a method inside an enclosing class,
-    /// return `None`.
-    ///
-    /// Note that this method will only return `Some` if the immediate parent scope
-    /// is a class scope OR the immediate parent scope is an annotation scope
-    /// and the grandparent scope is a class scope. This means it has different
-    /// behaviour to the [`super::nearest_enclosing_class`] function.
     fn class_context_of_current_method(&self) -> Option<ClassType<'db>> {
         let current_scope_id = self.scope().file_scope_id(self.db());
         let class_definition = self.index.class_definition_of_method(current_scope_id)?;
@@ -2103,10 +1912,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
             .map(|class_literal| class_literal.default_specialization(self.db()))
     }
 
-    /// Report an undeclared protocol attribute written through a method receiver.
-    ///
-    /// The instance or class receiver may be referenced directly, from an eager nested scope, or
-    /// through a capture in a nested function.
     fn report_undeclared_protocol_attribute(&self, target: &ast::ExprAttribute) {
         let db = self.db();
         let Some(receiver) = target.value.as_name_expr() else {
@@ -2134,9 +1939,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         diagnostic::report_undeclared_protocol_attribute(&self.context, target, protocol);
     }
 
-    /// If the current scope is a (non-lambda) function, return that function's AST node.
-    ///
-    /// If the current scope is not a function (or it is a lambda function), return `None`.
     fn current_function_definition(&self) -> Option<&ast::StmtFunctionDef> {
         let current_scope_id = self.scope().file_scope_id(self.db());
         let current_scope = self.index.scope(current_scope_id);
@@ -2172,9 +1974,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
             .map(move |decorator| definition_types.expression_type(&decorator.expression))
     }
 
-    /// Returns `true` if the current scope is the function body scope of a function overload (that
-    /// is, the stub declaration decorated with `@overload`, not the implementation), or an
-    /// abstract method (decorated with `@abstractmethod`.)
     fn in_function_overload_or_abstractmethod(&self) -> bool {
         let Some(function) = self.current_function_definition() else {
             return false;
@@ -2196,11 +1995,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
             })
     }
 
-    /// Infer the body of a module, class, or function scope.
-    ///
-    /// As a memory optimization, store `LiteralString` for a leading docstring instead of
-    /// interning its exact contents. Type inference does not currently use the docstring's type;
-    /// if it needs the exact type in the future, infer the docstring normally instead.
     fn infer_scope_body(&mut self, suite: &[ast::Stmt]) {
         if let Some((ast::Stmt::Expr(statement), body)) = suite.split_first()
             && statement.value.is_string_literal_expr()
@@ -2443,12 +2237,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
             .insert(self, target_ty);
     }
 
-    /// Infers the type of a context expression (`with expr`) and returns the target's type
-    ///
-    /// Returns [`Type::unknown`] if the context expression doesn't implement the context manager protocol.
-    ///
-    /// ## Terminology
-    /// See [PEP343](https://peps.python.org/pep-0343/#standard-terminology).
     fn infer_context_expression(
         &mut self,
         context_expression: &ast::Expr,
@@ -2628,11 +2416,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         .insert(self, symbol_ty);
     }
 
-    /// Infer the type for a loop header definition.
-    ///
-    /// The loop header sees all the bindings that originate in the loop and are visible at a
-    /// loop-back edge (either the end of the loop body or a `continue` statement). See `struct
-    /// LoopHeader` in the semantic index for more on how all this fits together.
     fn infer_loop_header_definition(
         &mut self,
         loop_header_kind: &LoopHeaderDefinitionKind,
@@ -3007,15 +2790,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         }
     }
 
-    /// Infer the (definition) types involved in a `target` expression.
-    ///
-    /// This is used for assignment statements, for statements, etc. with a single or multiple
-    /// targets (unpacking). If `target` is an attribute expression, we check that the assignment
-    /// is valid. For 'target's that are definitions, this check happens elsewhere.
-    ///
-    /// The `infer_value_expr` function is used to infer the type of the `value` expression which
-    /// are not `Name` expressions. The returned type is the one that is eventually assigned to the
-    /// `target`.
     fn infer_target(
         &mut self,
         target: &ast::Expr,
@@ -3031,8 +2805,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         }
     }
 
-    /// Returns `true` if `property_ty` is a property whose deleter returns `Never`/`NoReturn`
-    /// when called for deletion on `object_ty`.
     fn property_deleter_returns_never(&self, property_ty: Type<'db>, object_ty: Type<'db>) -> bool {
         let env = self.program_environment();
         let db = self.db();
@@ -3827,7 +3599,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         )))
     }
 
-    /// Sentinel names can be unqualified or include their exact enclosing class path.
     fn sentinel_name_matches_target(&self, name: &str, target_name: &Name) -> bool {
         if name == target_name.as_str() {
             return true;
@@ -4054,11 +3825,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         }
     }
 
-    /// Infer a `TypeAliasType("Name", value)` call in a simple assignment context.
-    ///
-    /// Follows the same pattern as [`Self::infer_newtype_expression`]: validates the
-    /// arguments, constructs a [`ManualPEP695TypeAliasType`], and defers inference of
-    /// the value argument.
     fn infer_typealiastype_call(
         &mut self,
         target: &ast::Expr,
@@ -4153,7 +3919,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         ))
     }
 
-    /// Infer the deferred value type of a `TypeAliasType`.
     fn infer_typealiastype_assignment_deferred(
         &mut self,
         definition: Definition<'db>,
@@ -4514,7 +4279,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         }
     }
 
-    /// Infer an annotated assignment's annotation using the file's deferred-annotation semantics.
     fn infer_annotated_assignment_annotation(
         &mut self,
         assignment: &AnnotatedAssignmentDefinitionKind,
@@ -4531,7 +4295,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         declared
     }
 
-    /// Resolve the value type for a bare `ClassVar` that repeats an inherited qualifier.
     fn inherited_class_var_type(&self, target: &ast::Expr) -> Option<Type<'db>> {
         let db = self.db();
         let env = self.program_environment();
@@ -4554,7 +4317,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         }
     }
 
-    /// Initialize a declaration cycle without discarding its annotation diagnostics or metadata.
     pub(super) fn infer_annotated_assignment_cycle_initial(
         mut self,
         definition: Definition<'db>,
@@ -4567,7 +4329,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         self.finish_inferred_definition(definition)
     }
 
-    /// Infer the types in an annotated assignment definition.
     fn infer_annotated_assignment_definition(
         &mut self,
         assignment: &'db AnnotatedAssignmentDefinitionKind,
@@ -4989,7 +4750,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         }
     }
 
-    /// Infer an augmented operator, returning its recovery type if the operation fails.
     fn infer_augmented_op(
         &mut self,
         assignment: &ast::StmtAugAssign,
@@ -5496,8 +5256,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         self.infer_expression(expression, TypeContext::default())
     }
 
-    /// Preserve the descriptor behavior of a transparent callable decorator when it is written
-    /// as the equivalent assignment form in a class body.
     fn apply_desugared_decorator(
         &mut self,
         decorator_ty: Type<'db>,
@@ -5524,10 +5282,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         transparent_callable_decorator_result(db, env, &bindings, decorated_ty).unwrap_or(return_ty)
     }
 
-    /// Apply a decorator to a function or class type and return the resulting type.
-    ///
-    /// Constructor semantics for class-like decorators are handled by `Type::bindings`, so we
-    /// can always use `try_call` here.
     fn apply_decorator(
         &mut self,
         decorator_ty: Type<'db>,
@@ -5741,7 +5495,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         }
     }
 
-    /// Returns the maximum number of fixpoint iterations to perform when inferring this generic call.
     fn fixpoint_iteration_limit(
         &self,
         binding: &CallableBinding<'db>,
@@ -6105,8 +5858,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         result
     }
 
-    /// Infer generic call arguments under fixpoint iteration, allowing arguments to contribute
-    /// type context constraints to other siblings.
     #[expect(clippy::too_many_arguments)]
     fn infer_and_check_argument_types_unified(
         &mut self,
@@ -6228,7 +5979,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         result
     }
 
-    /// Collects the type contexts used to infer the arguments of a call expression.
     fn collect_call_arguments_type_context<'bindings>(
         &self,
         argument_types: &CallArguments<'_, 'db>,
@@ -6287,7 +6037,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
             .collect()
     }
 
-    /// Infers every call argument using the provided set of type context.
     fn infer_all_argument_types(
         &mut self,
         ast_arguments: ArgumentsIter<'_>,
@@ -6508,27 +6257,27 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         self.infer_with_type_context_fallback(peer_tcx, tcx, infer_expression)
     }
 
-    /// Tries `tcx`, retrying with `fallback_tcx` if inference reports diagnostics other than
-    /// `allowed_lint`. Only the chosen attempt's types and diagnostics are retained.
-    ///
-    /// For a cast's value, the outer context can introduce errors by supplying parameter types to
-    /// an unannotated lambda:
-    ///
-    /// ```py
-    /// from typing import Callable, cast
-    ///
-    /// def convert(value: int) -> str:
-    ///     return str(value)
-    ///
-    /// def callback() -> Callable[[int | None], str]:
-    ///     return cast(Callable[[int | None], str], lambda value: convert(value))  # no diagnostic
-    /// ```
-    ///
-    /// With the outer context, the lambda parameter has type `int | None`, so its call to `convert`
-    /// produces an `invalid-argument-type` diagnostic. Retrying without that context leaves the
-    /// parameter's type unknown, and the cast is neither redundant nor disjoint. Casts allow
-    /// `redundant-cast` diagnostics from nested casts so that those warnings do not interrupt
-    /// context propagation.
+    #[doc = " Tries `tcx`, retrying with `fallback_tcx` if inference reports diagnostics other than"]
+    #[doc = " `allowed_lint`. Only the chosen attempt's types and diagnostics are retained."]
+    #[doc = ""]
+    #[doc = " For a cast's value, the outer context can introduce errors by supplying parameter types to"]
+    #[doc = " an unannotated lambda:"]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " from typing import Callable, cast"]
+    #[doc = ""]
+    #[doc = " def convert(value: int) -> str:"]
+    #[doc = "     return str(value)"]
+    #[doc = ""]
+    #[doc = " def callback() -> Callable[[int | None], str]:"]
+    #[doc = "     return cast(Callable[[int | None], str], lambda value: convert(value))  # no diagnostic"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " With the outer context, the lambda parameter has type `int | None`, so its call to `convert`"]
+    #[doc = " produces an `invalid-argument-type` diagnostic. Retrying without that context leaves the"]
+    #[doc = " parameter's type unknown, and the cast is neither redundant nor disjoint. Casts allow"]
+    #[doc = " `redundant-cast` diagnostics from nested casts so that those warnings do not interrupt"]
+    #[doc = " context propagation."]
     fn infer_with_type_context_fallback(
         &mut self,
         tcx: TypeContext<'db>,
@@ -6578,7 +6327,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         types.expression_type(expression)
     }
 
-    /// Infer the type of an expression.
     fn infer_expression_impl(
         &mut self,
         expression: &ast::Expr,
@@ -6642,10 +6390,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         self.infer_value_expression_impl(expression, tcx)
     }
 
-    /// Infer an expression without implicitly treating this root as a `TypeForm`.
-    ///
-    /// Child expressions still use their normal contextual inference, so the
-    /// expression's existing bidirectional behavior is preserved.
     fn infer_value_expression_impl(
         &mut self,
         expression: &ast::Expr,
@@ -6716,7 +6460,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         self.finish_expression_type(expression, ty, tcx)
     }
 
-    /// Apply context before recording an inferred expression type.
     fn finish_expression_type(
         &mut self,
         expression: &ast::Expr,
@@ -6728,7 +6471,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         ty
     }
 
-    /// Applies the provided type context to an already inferred type.
     fn apply_type_context(
         &mut self,
         expression: &ast::Expr,
@@ -6881,10 +6623,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         }
     }
 
-    /// Specialize a bare generic class value based on type context.
-    ///
-    /// This allows `list` to be specialized to `list[str]` given the type context
-    /// `type[list[str]]` or `Callable[[], list[str]]`.
     fn specialize_generic_class_from_context(&self, ty: Type<'db>, target: Type<'db>) -> Type<'db> {
         let db = self.db();
         let env = self.program_environment();
@@ -6940,8 +6678,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         assert_eq!(previous, None);
     }
 
-    /// Whether this region's inference should record expected types for string-literal
-    /// completions. They're only ever read for files open in the editor.
     fn collects_expected_types(&self) -> bool {
         self.db().is_open_file(self.file())
     }
@@ -7216,16 +6952,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         result.unwrap_or_else(|| self.infer_tuple_expression_impl(tuple, tcx))
     }
 
-    /// Infers a tuple literal against one member of its expected union. Returns `None` when
-    /// the literal cannot match that member.
-    ///
-    /// ```python
-    /// value: tuple[int, list[int]] | tuple[str, list[str]] = ("tag", [])
-    /// ```
-    ///
-    /// `"tag"` rules out the first member before we infer `[]` in that context. The
-    /// second member gives `[]` the type `list[str]`. Unpacking and literal promotion
-    /// still need whole-tuple inference.
     fn infer_tuple_for_union_member(
         &mut self,
         tuple: &ast::ExprTuple,
@@ -7420,11 +7146,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         })
     }
 
-    /// Infers a set element, optionally with a fallback context for an incomplete `TypedDict` key.
-    ///
-    /// When normal set element context is available, semantic inference keeps that context. If a
-    /// `TypedDict` key fallback is also available, it is only added to the stored expected type used
-    /// by IDE string-literal completions.
     fn infer_set_element(
         &mut self,
         elt: &ast::Expr,
@@ -7451,10 +7172,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         inferred_ty
     }
 
-    /// Returns a fallback type context for completing a `TypedDict` key while editing.
-    ///
-    /// While editing `{"key": value}` as a `TypedDict` literal, `{"key"}` parses as a set
-    /// until the colon is typed. This preserves key completions in that transient state.
     fn incomplete_typed_dict_key_context(
         &self,
         set: &ast::ExprSet,
@@ -8084,7 +7801,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         Type::from(class_type).to_instance_approximation(db, env)
     }
 
-    /// Infer the type of the `iter` expression of the first comprehension.
     fn infer_first_comprehension_iter(&mut self, comprehensions: &[ast::Comprehension]) {
         let mut comprehensions_iter = comprehensions.iter();
         let Some(first_comprehension) = comprehensions_iter.next() else {
@@ -8093,14 +7809,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         self.infer_maybe_standalone_expression(&first_comprehension.iter, TypeContext::default());
     }
 
-    /// Derive the type context for a generator expression's yielded element from the expected type
-    /// of the generator expression itself.
-    ///
-    /// We model the generator expression as a synthetic `GeneratorType[T, None, None]` or
-    /// `AsyncGeneratorType[T, None]`, then ask constraint-set assignability to solve for `T` against
-    /// the expected annotation. The solved `T` becomes the type context for the expression being
-    /// yielded, so normal assignability handles protocols and unions like `Iterable[int] | None`
-    /// without adding target-specific special cases here.
     fn generator_yield_type_context(
         &self,
         tcx: TypeContext<'db>,
@@ -8216,8 +7924,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         }
     }
 
-    /// Return specialization(s) of the collection class (list, dict, set) based on the type context and the inferred
-    /// element / key-value types from the comprehension expression.
     fn infer_comprehension_specialization<const N: usize>(
         &mut self,
         collection_class: KnownClass,
@@ -8627,7 +8333,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         add.insert(self, ty)
     }
 
-    /// Evaluate an already-inferred expression, preserving the absence of a result.
     fn expression_truthiness(
         &self,
         expression: &ast::Expr,
@@ -8843,11 +8548,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         ))
     }
 
-    /// Attempt to narrow a splatted dictionary argument based on the narrowed types of individual
-    /// keys, if any.
-    ///
-    /// Returns the intersection between the dictionary type and a synthesized typed dict of any narrowed
-    /// keys, or `None` otherwise.
     fn try_narrow_dict_kwargs(
         &self,
         argument_type: Type<'db>,
@@ -8945,8 +8645,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         ))
     }
 
-    /// Infer the variadic argument types needed for call binding and emit the shared diagnostics
-    /// for invalid `*args` and `**kwargs` inputs.
     fn prepare_call_arguments<'a>(
         &mut self,
         arguments: &'a ast::Arguments,
@@ -9042,10 +8740,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         self.infer_call_expression_impl(call_expression, callable_type, tcx)
     }
 
-    /// Infer a callable expression without introducing new type variable bindings.
-    ///
-    /// An assignment such as `items = list[T]()` creates an instance, not a generic alias.
-    /// Unlike `Items = list[T]`, it requires `T` to be bound in an enclosing generic scope.
     fn infer_callee(&mut self, expression: &ast::Expr) -> Type<'db> {
         let previous_binding_context = self.typevar_binding_context.take();
         let previous_check_unbound = self
@@ -9080,20 +8774,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         )
     }
 
-    /// Infers a truthiness-refined `range` instance for literal built-in `range(...)` calls.
-    ///
-    /// The refinement only records whether the constructed range is statically non-empty. Dynamic
-    /// arguments, keyword arguments, starred arguments, shadowed `range` callables, and invalid
-    /// literal forms fall back to the ordinary `range` instance.
-    ///
-    /// This uses the argument types inferred by normal call binding; it does not re-infer
-    /// arguments just to compute the refinement.
-    ///
-    /// ```python
-    /// range(3)        # known non-empty
-    /// range(3, 0, -1) # known non-empty
-    /// range(n)        # ordinary range
-    /// ```
     fn infer_builtin_range_instance_type(
         &self,
         callable_type: Type<'db>,
@@ -10114,34 +9794,34 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         ty
     }
 
-    /// Compute the type for reads such as `box.value` or `items[0]` in loop iterations after
-    /// `box` or `items` has been assigned a new object.
-    ///
-    /// A check on `box.value` before `box = Box()` describes the old box, not the new one.
-    /// We start again from the type given by attribute lookup, then apply any checks made
-    /// after the assignment. For example:
-    ///
-    /// ```py
-    /// class Box:
-    ///     value: int | None
-    ///
-    /// def f(box: Box):
-    ///     assert box.value is not None
-    ///     for _ in range(2):
-    ///         reveal_type(box.value)  # revealed: int
-    ///         box = Box()
-    ///         assert box.value is not None
-    /// ```
-    ///
-    /// The first assertion gives `int` for the first iteration. After `box = Box()`, the
-    /// new box's value could be `None`; the second assertion narrows it to `int` for the
-    /// next iteration. This helper computes that contribution from the previous iteration.
-    ///
-    /// `fallback_ty` is the starting type before applying those later checks: `int | None`
-    /// here. The caller obtains it when inferring the attribute or item read being checked,
-    /// including any narrowing already applied from enclosing scopes. This helper reuses
-    /// that type; it does not look it up at the assignment or at the end of the loop.
-    /// Recursive calls preserve checks made after the assignment within nested loops as well.
+    #[doc = " Compute the type for reads such as `box.value` or `items[0]` in loop iterations after"]
+    #[doc = " `box` or `items` has been assigned a new object."]
+    #[doc = ""]
+    #[doc = " A check on `box.value` before `box = Box()` describes the old box, not the new one."]
+    #[doc = " We start again from the type given by attribute lookup, then apply any checks made"]
+    #[doc = " after the assignment. For example:"]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " class Box:"]
+    #[doc = "     value: int | None"]
+    #[doc = ""]
+    #[doc = " def f(box: Box):"]
+    #[doc = "     assert box.value is not None"]
+    #[doc = "     for _ in range(2):"]
+    #[doc = "         reveal_type(box.value)  # revealed: int"]
+    #[doc = "         box = Box()"]
+    #[doc = "         assert box.value is not None"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " The first assertion gives `int` for the first iteration. After `box = Box()`, the"]
+    #[doc = " new box's value could be `None`; the second assertion narrows it to `int` for the"]
+    #[doc = " next iteration. This helper computes that contribution from the previous iteration."]
+    #[doc = ""]
+    #[doc = " `fallback_ty` is the starting type before applying those later checks: `int | None`"]
+    #[doc = " here. The caller obtains it when inferring the attribute or item read being checked,"]
+    #[doc = " including any narrowing already applied from enclosing scopes. This helper reuses"]
+    #[doc = " that type; it does not look it up at the assignment or at the end of the loop."]
+    #[doc = " Recursive calls preserve checks made after the assignment within nested loops as well."]
     fn loop_header_fallback_type(
         &self,
         definition: Definition<'db>,
@@ -10183,7 +9863,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         ty
     }
 
-    /// Check if the given ty is `@deprecated` or not
     fn check_deprecated<T: Ranged>(&self, ranged: T, ty: Type<'db>) {
         if let Type::ClassLiteral(class_literal) = ty {
             let Some(deprecated) = class_literal.deprecated(self.db()) else {
@@ -10237,11 +9916,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         diag.add_primary_tag(ruff_db::diagnostic::DiagnosticTag::Deprecated);
     }
 
-    /// Report the distinct deprecated targets of one operation in a single diagnostic.
-    /// Deduplicate by source function or overload. Keep a shared deprecation message in the
-    /// primary annotation so it appears in concise output. Put differing messages in separate
-    /// subdiagnostics with their declarations so each message's prose and line breaks remain
-    /// readable. The summary names the possible deprecated targets in both output formats.
     fn report_deprecated_functions(
         &self,
         ranged: impl Ranged,
@@ -10311,9 +9985,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         diagnostic.add_primary_tag(ruff_db::diagnostic::DiagnosticTag::Deprecated);
     }
 
-    /// Report deprecations selected by a call, excluding implementations already reported by
-    /// explicit function references. Calls on other objects can invoke deprecated methods
-    /// implicitly, so their implementations still need to be reported.
     fn report_deprecated_call(
         &self,
         ranged: impl Ranged,
@@ -10333,26 +10004,26 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         );
     }
 
-    /// Check the accessor invoked by an attribute operation, using the deprecations
-    /// retained by member lookup or assignment validation. `access` describes the operation,
-    /// which may differ from the AST context: an augmented assignment also reads its target.
-    ///
-    /// ```python
-    /// from typing_extensions import deprecated
-    ///
-    /// class C:
-    ///     @property
-    ///     @deprecated("old getter")
-    ///     def value(self) -> int:
-    ///         return 0
-    ///
-    ///     @value.setter
-    ///     def value(self, new: int) -> None: ...
-    ///
-    /// c = C()
-    /// c.value = 1   # Only invokes the non-deprecated setter.
-    /// c.value += 1  # Also invokes the deprecated getter.
-    /// ```
+    #[doc = " Check the accessor invoked by an attribute operation, using the deprecations"]
+    #[doc = " retained by member lookup or assignment validation. `access` describes the operation,"]
+    #[doc = " which may differ from the AST context: an augmented assignment also reads its target."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " from typing_extensions import deprecated"]
+    #[doc = ""]
+    #[doc = " class C:"]
+    #[doc = "     @property"]
+    #[doc = "     @deprecated(\"old getter\")"]
+    #[doc = "     def value(self) -> int:"]
+    #[doc = "         return 0"]
+    #[doc = ""]
+    #[doc = "     @value.setter"]
+    #[doc = "     def value(self, new: int) -> None: ..."]
+    #[doc = ""]
+    #[doc = " c = C()"]
+    #[doc = " c.value = 1   # Only invokes the non-deprecated setter."]
+    #[doc = " c.value += 1  # Also invokes the deprecated getter."]
+    #[doc = " ```"]
     fn check_deprecated_property(
         &self,
         attribute: &ast::ExprAttribute,
@@ -10365,7 +10036,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         );
     }
 
-    /// Retrieve the lexical operand produced for this expression in the current scope.
     fn indexed_source_place(&self, expr: ast::ExprRef<'_>) -> Option<SourcePlace<'db>> {
         if !self.in_string_annotation()
             && let Some(operand) = self.index.expression_place_use(expr)
@@ -10378,7 +10048,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         }
     }
 
-    /// Separately parsed annotations and synthetic references resolve from their syntax.
     fn source_place(&self, expr: ast::ExprRef<'_>) -> Option<SourcePlace<'db>> {
         self.indexed_source_place(expr)
             .or_else(|| PlaceExpr::try_from_expr(expr).map(SourcePlace::Syntax))
@@ -10388,7 +10057,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         self.infer_name_load_with_definition(name_node).0
     }
 
-    /// Resolve a name once, retaining its definition for type-alias interpretation.
     fn infer_name_load_with_definition(
         &mut self,
         name_node: &ast::ExprName,
@@ -10420,9 +10088,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         (ty.inner_type(), definition)
     }
 
-    /// Infer the type of the value read from a place expression.
-    ///
-    /// This also returns the [`ConstraintKey`]s used by expression-level narrowing.
     fn infer_place_load(
         &mut self,
         source_place: &SourcePlace,
@@ -10603,7 +10268,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         })
     }
 
-    /// Infer an attribute load, returning its recovery type if lookup fails.
     fn infer_attribute_load(
         &mut self,
         attribute: &ast::ExprAttribute,
@@ -10613,8 +10277,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         self.infer_attribute_load_impl(attribute, value_type)
     }
 
-    /// Reject access to a generic instance attribute through a class while retaining the normal
-    /// attribute type for recovery. Reads and writes use the same restriction.
     fn validate_generic_class_attribute_access(
         &self,
         attribute: &ast::ExprAttribute,
@@ -10641,7 +10303,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         false
     }
 
-    /// Infer an attribute load on a known receiver, returning its recovery type if lookup fails.
     fn infer_attribute_load_impl(
         &mut self,
         attribute: &ast::ExprAttribute,
@@ -11309,17 +10970,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         .value_type
     }
 
-    /// Computes the output of a chain of (one) boolean operation, consuming as input an iterator
-    /// of operations and calling the `infer_ty` for each to infer their types.
-    /// The iterator is consumed even if the boolean evaluation can be short-circuited,
-    /// in order to ensure the invariant that all expressions are evaluated when inferring types.
-    /// Returns the value type and the combined truthiness of all but the final operand, which
-    /// is not converted to a boolean when evaluating the chain as a value.
-    ///
-    /// `infer_ty` receives the unguarded union of previous operand types that may contribute to the
-    /// result. This can be used as a type context without losing generic specialization information
-    /// to the truthiness guards applied to the final result type. `needs_peer_type` determines
-    /// whether that union is materialized for each operand.
     fn infer_chained_boolean_types<Iterator, Item, NeedsPeerType, InferType>(
         &mut self,
         op: ast::BoolOp,
@@ -11505,14 +11155,12 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         self.into_expression_inference()
     }
 
-    /// Consume the results already collected by this builder without inferring its region.
     fn into_expression_inference(self) -> ExpressionInference<'db> {
         let region = self.region;
         self.into_expression_cache_entry()
             .into_expression_inference(region)
     }
 
-    /// Consume the results already collected by this builder without compacting them.
     fn into_expression_cache_entry(self) -> FullExpressionCacheEntry<'db> {
         let Self {
             legacy_aliases,
@@ -11924,8 +11572,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         }
     }
 
-    /// Infer the return type of a function body based on the types of
-    /// expressions in reachable `return` statements.
     fn inferred_return_type(&self) -> Option<Type<'db>> {
         if !self.settings().return_type_inference.is_active() {
             return None;
@@ -12043,11 +11689,6 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         self.context.inference_flags
     }
 
-    /// Returns a fresh [`TypeInferenceBuilder`] for the current scope that can be used
-    /// to speculatively infer expressions during multi-inference.
-    ///
-    /// The inference results can be merged into the current inference region using
-    /// [`TypeInferenceBuilder::extend`].
     fn speculate(&self) -> Self {
         let db = self.db();
         let Self {
@@ -12112,18 +11753,12 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         builder
     }
 
-    /// Returns a speculative builder that does not construct diagnostics.
-    ///
-    /// Note that this method may lead to lost diagnostics if the expression cache
-    /// is enabled, as future multi-inference attempts may reuse inference results
-    /// in which diagnostics were suppressed.
     fn speculate_without_diagnostics(&self) -> Self {
         let mut builder = self.speculate();
         builder.context.suppress_diagnostics();
         builder
     }
 
-    /// Extend the current region with the results of a speculative [`TypeInferenceBuilder`].
     fn extend(&mut self, other: Self) {
         let Self {
             legacy_aliases,
@@ -12200,24 +11835,11 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
     }
 }
 
-/// The inferred result of a boolean or comparison chain.
 struct ChainedBooleanResult<'db> {
     value_type: Type<'db>,
-    /// Combined truthiness of all operands except the last.
-    ///
-    /// For `a < b < c`, evaluating the chain as a value tests `a < b` to decide whether to
-    /// short-circuit, but returns `b < c` without testing it if evaluation continues.
-    /// Keeping the preceding checks separate lets comparison inference combine this result
-    /// with the final comparison's truthiness when analyzing the chain as a condition.
-    /// Using `value_type` instead would model testing the returned object again, which can
-    /// give a different answer when a comparison returns an object with mutable truthiness.
     preceding_truthiness: Truthiness,
 }
 
-/// An expression cache shared across builders during multi-inference.
-///
-/// This provides a cheap way of reusing inference results without the overhead
-/// of Salsa standalone expressions.
 #[derive(Default)]
 struct ExpressionCache<'db> {
     entries: FxHashMap<ExpressionNodeKey, ExpressionCacheEntries<'db>>,
@@ -12249,7 +11871,6 @@ impl<'db> ExpressionCache<'db> {
     }
 }
 
-/// The inferred types of a given expression, keyed by type context.
 enum ExpressionCacheEntries<'db> {
     Single(TypeContext<'db>, ExpressionCacheEntry<'db>),
     Many(FxHashMap<TypeContext<'db>, ExpressionCacheEntry<'db>>),
@@ -12286,17 +11907,12 @@ impl<'db> ExpressionCacheEntries<'db> {
     }
 }
 
-/// The inferred types for an expression region under a given type context.
 #[derive(Clone)]
 enum ExpressionCacheEntry<'db> {
     Small(Type<'db>),
     Full(Rc<FullExpressionCacheEntry<'db>>),
 }
 
-/// The full inference results for an expression region.
-///
-/// Unlike [`ExpressionInference`], this type is short-lived, and avoids the cost of compaction
-/// that is otherwise performed for Salsa results.
 struct FullExpressionCacheEntry<'db> {
     legacy_aliases: FxIndexSet<Definition<'db>>,
     expressions: FxHashMap<ExpressionNodeKey, Type<'db>>,
@@ -12383,7 +11999,6 @@ impl<'db> FullExpressionCacheEntry<'db> {
     }
 }
 
-/// Manages the inference of a given expression.
 struct MultiInferenceGuard<'db, 'ast, 'infer> {
     infer_expr:
         &'infer mut dyn FnMut(&mut TypeInferenceBuilder<'db, 'ast>, TypeContext<'db>) -> Type<'db>,
@@ -12392,7 +12007,6 @@ struct MultiInferenceGuard<'db, 'ast, 'infer> {
 }
 
 impl<'db, 'ast, 'infer> MultiInferenceGuard<'db, 'ast, 'infer> {
-    /// Creates a [`MultiInferenceGuard`] for the given expression.
     fn new(
         infer_expr: &'infer mut dyn FnMut(
             &mut TypeInferenceBuilder<'db, 'ast>,
@@ -12406,9 +12020,6 @@ impl<'db, 'ast, 'infer> MultiInferenceGuard<'db, 'ast, 'infer> {
         }
     }
 
-    /// Infer the expression with diagnostics enabled.
-    ///
-    /// This method must be called exactly once in the lifetime of the [`MultiInferenceGuard`].
     fn infer_loud(
         &mut self,
         builder: &mut TypeInferenceBuilder<'db, 'ast>,
@@ -12423,9 +12034,6 @@ impl<'db, 'ast, 'infer> MultiInferenceGuard<'db, 'ast, 'infer> {
         (self.infer_expr)(builder, tcx)
     }
 
-    /// Infer the expression silently, with diagnostics disabled.
-    ///
-    /// This method may be called an unlimited number of times.
     fn infer_silent(
         &mut self,
         builder: &mut TypeInferenceBuilder<'db, 'ast>,
@@ -12449,13 +12057,10 @@ impl Drop for MultiInferenceGuard<'_, '_, '_> {
     }
 }
 
-/// An expression representing the function argument at the given index, along with its type
-/// context.
 type ArgExpr<'db, 'ast> = (usize, &'ast ast::Expr, TypeContext<'db>);
 
 type CallAttempt<'args, 'call, 'db> = (Bindings<'db>, Cow<'args, CallArguments<'call, 'db>>);
 
-/// The set of successful inference attempts for a given call expression.
 struct CallArgumentInference<'args, 'call, 'db> {
     first: CallAttempt<'args, 'call, 'db>,
     rest: Vec<CallAttempt<'args, 'call, 'db>>,
@@ -12489,9 +12094,6 @@ impl<'args, 'call, 'db> CallArgumentInference<'args, 'call, 'db> {
     }
 }
 
-/// How a tuple literal can be inferred against members of its expected union.
-/// With [`Self::FixedElements`], an incompatible element can rule out a fixed-length
-/// tuple member before we infer the remaining elements.
 #[derive(Clone, Copy)]
 enum TupleInferenceMode {
     FixedElements,
@@ -12499,8 +12101,6 @@ enum TupleInferenceMode {
 }
 
 impl TupleInferenceMode {
-    /// Selects whole-tuple inference when unpacking can change element positions or
-    /// when the tuple is large enough to require literal promotion.
     fn for_literal(tuple: &ast::ExprTuple) -> Self {
         if tuple.elts.iter().any(ast::Expr::is_starred_expr)
             || tuple_literal_needs_promotion(&tuple.elts)
@@ -12514,14 +12114,10 @@ impl TupleInferenceMode {
 
 #[derive(Clone, Copy)]
 enum CallArgumentInferenceMode {
-    /// Infer against every candidate type context entirely speculatively.
     Speculate,
 
-    /// Commit a default inference without type context, if there are multiple
-    /// applicable type contexts.
     Commit,
 
-    /// Commit arguments for a call with exactly one candidate signature.
     CommitSingleSignature,
 }
 
@@ -12539,7 +12135,6 @@ impl CallArgumentInferenceMode {
     }
 }
 
-/// The set of type contexts to use when inferring a call-site argument, across all matching overloads.
 #[derive(Debug, PartialEq, Eq)]
 enum MatchingArgumentTypeContext<'db> {
     Unique(Option<ArgumentTypeContext<'db>>),
@@ -12585,7 +12180,6 @@ fn prefer_collection_literal_peer_context<'db>(
             })
 }
 
-/// An iterator over arguments to a functional call.
 #[derive(Clone)]
 enum ArgumentsIter<'a> {
     FromAst(ArgumentsSourceOrder<'a>),
@@ -12613,43 +12207,13 @@ impl<'a> Iterator for ArgumentsIter<'a> {
     }
 }
 
-/// The deferred state of a specific expression in an inference region.
 #[derive(Default, Debug, Clone, Copy)]
 enum DeferredExpressionState {
-    /// The expression is not deferred.
     #[default]
     None,
 
-    /// The expression is deferred.
-    ///
-    /// In the following example,
-    /// ```py
-    /// from __future__ import annotation
-    ///
-    /// a: tuple[int, "ForwardRef"] = ...
-    /// ```
-    ///
-    /// The expression `tuple` and `int` are deferred but `ForwardRef` (after parsing) is both
-    /// deferred and in a string annotation context.
     Deferred,
 
-    /// The expression is in a string annotation context.
-    ///
-    /// This is required to differentiate between a deferred annotation and a string annotation.
-    /// The former can occur when there's a `from __future__ import annotations` statement or we're
-    /// in a stub file.
-    ///
-    /// In the following example,
-    /// ```py
-    /// a: "List[int]" = ...
-    /// b: tuple[int, "ForwardRef"] = ...
-    /// ```
-    ///
-    /// The annotation of `a` is completely inside a string while for `b`, it's only partially
-    /// stringified.
-    ///
-    /// This variant wraps a [`NodeKey`] that allows us to retrieve the original
-    /// [`ast::ExprStringLiteral`] node which created the string annotation.
     InStringAnnotation(NodeKey),
 }
 
@@ -12676,11 +12240,6 @@ impl From<bool> for DeferredExpressionState {
     }
 }
 
-/// Struct collecting string parts when inferring a formatted string. Infers a string literal if the
-/// concatenated string is small enough, otherwise infers a literal string.
-///
-/// If the formatted string contains an expression (with a representation unknown at compile time),
-/// infers an instance of `builtins.str`.
 #[derive(Debug)]
 struct StringPartsCollector {
     concatenated: Option<CompactString>,
@@ -12708,15 +12267,10 @@ impl StringPartsCollector {
         }
     }
 
-    /// Add an expression whose `__str__` return type is `LiteralString`.
-    /// The exact value is unknown, so we can't track the concatenated string,
-    /// but the result is still `LiteralString`.
     fn add_literal_string_expression(&mut self) {
         self.concatenated = None;
     }
 
-    /// Add an expression whose `__str__` return type is not `LiteralString`.
-    /// The result will degrade to `str`.
     fn add_non_literal_string_expression(&mut self) {
         self.concatenated = None;
         self.contains_non_literal_str = true;
@@ -12736,11 +12290,6 @@ impl StringPartsCollector {
     }
 }
 
-/// Map based on a `Vec`. It doesn't enforce
-/// uniqueness on insertion. Instead, it relies on the caller
-/// that elements are unique. For example, the way we visit definitions
-/// in the `TypeInference` builder already implicitly guarantees that each definition
-/// is only visited once.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct VecMap<K, V>(Vec<(K, V)>);
 
@@ -12832,11 +12381,6 @@ impl<K, V> ExactSizeIterator for VecMapIterator<'_, K, V> {
     }
 }
 
-/// Set based on a `Vec`. It doesn't enforce
-/// uniqueness on insertion. Instead, it relies on the caller
-/// that elements are unique. For example, the way we visit definitions
-/// in the `TypeInference` builder make already implicitly guarantees that each definition
-/// is only visited once.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct VecSet<V>(Vec<V>);
 
@@ -12900,7 +12444,6 @@ struct AddBinding<'db, 'ast> {
     node: AnyNodeRef<'ast>,
     qualifiers: TypeQualifiers,
     is_local: bool,
-    /// Whether `Final` comes from an actual declaration, rather than an import.
     has_final_declaration: bool,
 }
 
@@ -13035,15 +12578,6 @@ impl<'db, 'ast> AddBinding<'db, 'ast> {
         inferred_ty
     }
 
-    /// Arbitrary `__getitem__`/`__setitem__` methods on a class do not
-    /// necessarily guarantee that the passed-in value for `__setitem__` is stored and
-    /// can be retrieved unmodified via `__getitem__`. Therefore, we currently only
-    /// perform assignment-based narrowing on a few built-in classes (`list`, `dict`,
-    /// `bytesarray`, `TypedDict`, and `collections` types) where we are confident that
-    /// this kind of narrowing can be performed soundly. This is the same approach as
-    /// pyright. TODO: Other standard library classes may also be considered safe. Also,
-    /// subclasses of these safe classes that do not override `__getitem__/__setitem__`
-    /// may be considered safe.
     fn is_safe_mutable_class(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,

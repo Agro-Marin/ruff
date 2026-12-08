@@ -4,8 +4,6 @@ use crate::visitor::transformer::{Transformer, walk_expr, walk_keyword};
 use crate::{self as ast};
 use crate::{Expr, Keyword};
 
-/// Change an expression's location (recursively) to match a desired, fixed
-/// range.
 pub fn relocate_expr(expr: &mut Expr, range: TextRange) {
     Relocator { range }.visit_expr(expr);
 }

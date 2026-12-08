@@ -6,48 +6,48 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for lock objects that are created and immediately discarded in
-/// `with` statements.
-///
-/// ## Why is this bad?
-/// Creating a lock (via `threading.Lock` or similar) in a `with` statement
-/// has no effect, as locks are only relevant when shared between threads.
-///
-/// Instead, assign the lock to a variable outside the `with` statement,
-/// and share that variable between threads.
-///
-/// ## Example
-/// ```python
-/// import threading
-///
-/// counter = 0
-///
-///
-/// def increment():
-///     global counter
-///
-///     with threading.Lock():
-///         counter += 1
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import threading
-///
-/// counter = 0
-/// lock = threading.Lock()
-///
-///
-/// def increment():
-///     global counter
-///
-///     with lock:
-///         counter += 1
-/// ```
-///
-/// ## References
-/// - [Python documentation: `Lock Objects`](https://docs.python.org/3/library/threading.html#lock-objects)
+#[doc = r#"## What it does
+Checks for lock objects that are created and immediately discarded in
+`with` statements.
+
+## Why is this bad?
+Creating a lock (via `threading.Lock` or similar) in a `with` statement
+has no effect, as locks are only relevant when shared between threads.
+
+Instead, assign the lock to a variable outside the `with` statement,
+and share that variable between threads.
+
+## Example
+```python
+import threading
+
+counter = 0
+
+
+def increment():
+    global counter
+
+    with threading.Lock():
+        counter += 1
+```
+
+Use instead:
+```python
+import threading
+
+counter = 0
+lock = threading.Lock()
+
+
+def increment():
+    global counter
+
+    with lock:
+        counter += 1
+```
+
+## References
+- [Python documentation: `Lock Objects`](https://docs.python.org/3/library/threading.html#lock-objects)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.5.0", category = Category::Correctness)]
 pub(crate) struct UselessWithLock;
@@ -59,7 +59,6 @@ impl Violation for UselessWithLock {
     }
 }
 
-/// PLW2101
 pub(crate) fn useless_with_lock(checker: &Checker, with: &ast::StmtWith) {
     for item in &with.items {
         let Some(call) = item.context_expr.as_call_expr() else {

@@ -9,32 +9,32 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::pylint::helpers::in_dunder_method;
 
-/// ## What it does
-/// Checks for `__init__` methods that return values.
-///
-/// ## Why is this bad?
-/// The `__init__` method is the constructor for a given Python class,
-/// responsible for initializing, rather than creating, new objects.
-///
-/// The `__init__` method has to return `None`. Returning any value from
-/// an `__init__` method will result in a runtime error.
-///
-/// ## Example
-/// ```python
-/// class Example:
-///     def __init__(self):
-///         return []
-/// ```
-///
-/// Use instead:
-/// ```python
-/// class Example:
-///     def __init__(self):
-///         self.value = []
-/// ```
-///
-/// ## References
-/// - [CodeQL: `py-explicit-return-in-init`](https://codeql.github.com/codeql-query-help/python/py-explicit-return-in-init/)
+#[doc = r#"## What it does
+Checks for `__init__` methods that return values.
+
+## Why is this bad?
+The `__init__` method is the constructor for a given Python class,
+responsible for initializing, rather than creating, new objects.
+
+The `__init__` method has to return `None`. Returning any value from
+an `__init__` method will result in a runtime error.
+
+## Example
+```python
+class Example:
+    def __init__(self):
+        return []
+```
+
+Use instead:
+```python
+class Example:
+    def __init__(self):
+        self.value = []
+```
+
+## References
+- [CodeQL: `py-explicit-return-in-init`](https://codeql.github.com/codeql-query-help/python/py-explicit-return-in-init/)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.248", category = Category::Correctness)]
 pub(crate) struct ReturnInInit;
@@ -46,7 +46,6 @@ impl Violation for ReturnInInit {
     }
 }
 
-/// PLE0101
 pub(crate) fn return_in_init(checker: &Checker, stmt: &Stmt) {
     if let Stmt::Return(ast::StmtReturn {
         value,

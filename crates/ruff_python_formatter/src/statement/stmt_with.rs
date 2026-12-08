@@ -134,104 +134,86 @@ impl FormatNodeRule<StmtWith> for FormatStmtWith {
 
 #[derive(Clone, Copy, Debug)]
 enum WithItemsLayout<'a> {
-    /// The with statement's only item has a parenthesized context manager.
-    ///
-    /// ```python
-    /// with (
-    ///     a + b
-    /// ):
-    ///     ...
-    ///
-    /// with (
-    ///     a + b
-    /// ) as b:
-    ///     ...
-    /// ```
-    ///
-    /// In this case, prefer keeping the parentheses around the context expression instead of parenthesizing the entire
-    /// with item.
-    ///
-    /// Ensure that this layout is compatible with [`Self::SingleWithoutTarget`] because removing the parentheses
-    /// results in the formatter taking that layout when formatting the file again
+    #[doc = " The with statement's only item has a parenthesized context manager."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " with ("]
+    #[doc = "     a + b"]
+    #[doc = " ):"]
+    #[doc = "     ..."]
+    #[doc = ""]
+    #[doc = " with ("]
+    #[doc = "     a + b"]
+    #[doc = " ) as b:"]
+    #[doc = "     ..."]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " In this case, prefer keeping the parentheses around the context expression instead of parenthesizing the entire"]
+    #[doc = " with item."]
+    #[doc = ""]
+    #[doc = " Ensure that this layout is compatible with [`Self::SingleWithoutTarget`] because removing the parentheses"]
+    #[doc = " results in the formatter taking that layout when formatting the file again"]
     SingleParenthesizedContextManager(&'a WithItem),
 
-    /// The with statement's only item has no target.
-    ///
-    /// ```python
-    /// with a + b:
-    ///     ...
-    /// ```
-    ///
-    /// In this case, use
-    /// [`maybe_parenthesize_expression`](crate::expression::maybe_parenthesize_expression) to
-    /// format the context expression to get the exact same formatting as when formatting an
-    /// expression in any other clause header.
-    ///
-    /// Only used for Python 3.9+
-    ///
-    /// Be careful that [`Self::SingleParenthesizedContextManager`] and this layout are compatible because
-    /// adding parentheses around a [`WithItem`] will result in the context expression being parenthesized in
-    /// the next formatting pass.
+    #[doc = " The with statement's only item has no target."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " with a + b:"]
+    #[doc = "     ..."]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " In this case, use"]
+    #[doc = " [`maybe_parenthesize_expression`](crate::expression::maybe_parenthesize_expression) to"]
+    #[doc = " format the context expression to get the exact same formatting as when formatting an"]
+    #[doc = " expression in any other clause header."]
+    #[doc = ""]
+    #[doc = " Only used for Python 3.9+"]
+    #[doc = ""]
+    #[doc = " Be careful that [`Self::SingleParenthesizedContextManager`] and this layout are compatible because"]
+    #[doc = " adding parentheses around a [`WithItem`] will result in the context expression being parenthesized in"]
+    #[doc = " the next formatting pass."]
     SingleWithoutTarget(&'a WithItem),
 
-    /// It's a single with item with a target. Use the optional parentheses layout (see [`optional_parentheses`])
-    /// to mimic the `maybe_parenthesize_expression` behavior.
-    ///
-    /// ```python
-    /// with (
-    ///     a + b as b
-    /// ):
-    ///     ...
-    /// ```
-    ///
-    /// Only used for Python 3.9+
+    #[doc = " It's a single with item with a target. Use the optional parentheses layout (see [`optional_parentheses`])"]
+    #[doc = " to mimic the `maybe_parenthesize_expression` behavior."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " with ("]
+    #[doc = "     a + b as b"]
+    #[doc = " ):"]
+    #[doc = "     ..."]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Only used for Python 3.9+"]
     SingleWithTarget(&'a WithItem),
 
-    /// The target python version doesn't support parenthesized context managers because it is Python 3.8 or older.
-    ///
-    /// In this case, never add parentheses and join the with items with spaces.
-    ///
-    /// ```python
-    /// with ContextManager1(
-    ///     aaaaaaaaaaaaaaa, b
-    /// ), ContextManager2(), ContextManager3(), ContextManager4():
-    ///     pass
-    /// ```
+    #[doc = " The target python version doesn't support parenthesized context managers because it is Python 3.8 or older."]
+    #[doc = ""]
+    #[doc = " In this case, never add parentheses and join the with items with spaces."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " with ContextManager1("]
+    #[doc = "     aaaaaaaaaaaaaaa, b"]
+    #[doc = " ), ContextManager2(), ContextManager3(), ContextManager4():"]
+    #[doc = "     pass"]
+    #[doc = " ```"]
     Python38OrOlder,
 
-    /// Wrap the with items in parentheses if they don't fit on a single line and join them by soft line breaks.
-    ///
-    /// ```python
-    /// with (
-    ///     ContextManager1(aaaaaaaaaaaaaaa, b),
-    ///     ContextManager1(),
-    ///     ContextManager1(),
-    ///     ContextManager1(),
-    /// ):
-    ///     pass
-    /// ```
-    ///
-    /// Only used for Python 3.9+.
+    #[doc = " Wrap the with items in parentheses if they don't fit on a single line and join them by soft line breaks."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " with ("]
+    #[doc = "     ContextManager1(aaaaaaaaaaaaaaa, b),"]
+    #[doc = "     ContextManager1(),"]
+    #[doc = "     ContextManager1(),"]
+    #[doc = "     ContextManager1(),"]
+    #[doc = " ):"]
+    #[doc = "     pass"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Only used for Python 3.9+."]
     ParenthesizeIfExpands,
 
-    /// Always parenthesize because the context managers open-parentheses have a trailing comment:
-    ///
-    /// ```python
-    /// with (  # comment
-    ///       CtxManager() as example
-    /// ):
-    ///    ...
-    /// ```
-    ///
-    /// Or because it is a single item with a trailing or leading comment.
-    ///
-    /// ```python
-    /// with (
-    ///    # leading
-    ///    CtxManager()
-    ///    # trailing
-    /// ): pass
-    /// ```
     Parenthesized,
 }
 

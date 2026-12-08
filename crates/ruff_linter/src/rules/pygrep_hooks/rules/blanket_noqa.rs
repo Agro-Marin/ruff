@@ -8,37 +8,37 @@ use crate::codes::Category;
 use crate::noqa::{self, Directive, FileNoqaDirectives, NoqaDirectives};
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Check for `noqa` annotations that suppress all diagnostics, as opposed to
-/// targeting specific diagnostics.
-///
-/// ## Why is this bad?
-/// Suppressing all diagnostics can hide issues in the code.
-///
-/// Blanket `noqa` annotations are also more difficult to interpret and
-/// maintain, as the annotation does not clarify which diagnostics are intended
-/// to be suppressed.
-///
-/// ## Example
-/// ```python
-/// from .base import *  # noqa
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from .base import *  # noqa: F403
-/// ```
-///
-/// ## Fix safety
-/// This rule will attempt to fix blanket `noqa` annotations that appear to
-/// be unintentional. For example, given `# noqa F401`, the rule will suggest
-/// inserting a colon, as in `# noqa: F401`.
-///
-/// While modifying `noqa` comments is generally safe, doing so may introduce
-/// additional diagnostics.
-///
-/// ## References
-/// - [Ruff documentation](https://docs.astral.sh/ruff/configuration/#error-suppression)
+#[doc = r#"## What it does
+Check for `noqa` annotations that suppress all diagnostics, as opposed to
+targeting specific diagnostics.
+
+## Why is this bad?
+Suppressing all diagnostics can hide issues in the code.
+
+Blanket `noqa` annotations are also more difficult to interpret and
+maintain, as the annotation does not clarify which diagnostics are intended
+to be suppressed.
+
+## Example
+```python
+from .base import *  # noqa
+```
+
+Use instead:
+```python
+from .base import *  # noqa: F403
+```
+
+## Fix safety
+This rule will attempt to fix blanket `noqa` annotations that appear to
+be unintentional. For example, given `# noqa F401`, the rule will suggest
+inserting a colon, as in `# noqa: F401`.
+
+While modifying `noqa` comments is generally safe, doing so may introduce
+additional diagnostics.
+
+## References
+- [Ruff documentation](https://docs.astral.sh/ruff/configuration/#error-suppression)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.200", category = Category::Pedantic)]
 pub(crate) struct BlanketNOQA {
@@ -73,7 +73,6 @@ impl Violation for BlanketNOQA {
     }
 }
 
-/// PGH004
 pub(crate) fn blanket_noqa(
     context: &LintContext,
     noqa_directives: &NoqaDirectives,

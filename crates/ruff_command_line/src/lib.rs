@@ -1,5 +1,3 @@
-//! Utilities shared by the Ruff and ty command-line interfaces.
-
 mod color;
 
 pub use color::TerminalColor;
@@ -8,11 +6,6 @@ use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::Path;
 
-/// Expands `@path` arguments unless the literal path, including `@`, exists.
-///
-/// Response files contain one argument per line and may refer to other response files.
-/// Relative paths are resolved from the current working directory. Expansion happens before
-/// option parsing, so the same rules apply before and after `--`.
 pub fn expand_args(args: impl Iterator<Item = OsString>) -> io::Result<Vec<OsString>> {
     let mut expanded = Vec::with_capacity(args.size_hint().0);
     for arg in args {

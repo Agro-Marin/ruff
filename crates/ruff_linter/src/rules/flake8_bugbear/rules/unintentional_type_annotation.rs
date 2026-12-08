@@ -7,22 +7,22 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for the unintentional use of type annotations.
-///
-/// ## Why is this bad?
-/// The use of a colon (`:`) in lieu of an assignment (`=`) can be syntactically valid, but
-/// is almost certainly a mistake when used in a subscript or attribute assignment.
-///
-/// ## Example
-/// ```python
-/// a["b"]: 1
-/// ```
-///
-/// Use instead:
-/// ```python
-/// a["b"] = 1
-/// ```
+#[doc = r#"## What it does
+Checks for the unintentional use of type annotations.
+
+## Why is this bad?
+The use of a colon (`:`) in lieu of an assignment (`=`) can be syntactically valid, but
+is almost certainly a mistake when used in a subscript or attribute assignment.
+
+## Example
+```python
+a["b"]: 1
+```
+
+Use instead:
+```python
+a["b"] = 1
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.250", category = Category::Suspicious)]
 pub(crate) struct UnintentionalTypeAnnotation;
@@ -35,7 +35,6 @@ impl Violation for UnintentionalTypeAnnotation {
     }
 }
 
-/// B032
 pub(crate) fn unintentional_type_annotation(
     checker: &Checker,
     target: &Expr,

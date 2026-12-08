@@ -7,24 +7,24 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::odoo::helpers::{in_addon, is_test_path};
 
-/// ## What it does
-/// Checks for addon code outside tests that imports `odoo.orm` or one of its
-/// submodules.
-///
-/// ## Why is this bad?
-/// Addon code reaches the ORM through the façades `odoo.api`, `odoo.fields`
-/// and `odoo.models`; `odoo.orm.*` is the framework's internal layout and moves
-/// without notice.
-///
-/// ## Example
-/// ```python
-/// from odoo.orm.fields import Char
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from odoo import fields
-/// ```
+#[doc = r#"## What it does
+Checks for addon code outside tests that imports `odoo.orm` or one of its
+submodules.
+
+## Why is this bad?
+Addon code reaches the ORM through the façades `odoo.api`, `odoo.fields`
+and `odoo.models`; `odoo.orm.*` is the framework's internal layout and moves
+without notice.
+
+## Example
+```python
+from odoo.orm.fields import Char
+```
+
+Use instead:
+```python
+from odoo import fields
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Restriction)]
 pub(crate) struct OrmImport {
@@ -47,7 +47,6 @@ fn is_orm(name: &str) -> bool {
     name == "odoo.orm" || name.starts_with("odoo.orm.")
 }
 
-/// E8508
 pub(crate) fn orm_import(checker: &Checker, stmt: &Stmt) {
     let path = checker.path();
     if !in_addon(path) || is_test_path(path) || checker.semantic().in_type_checking_block() {

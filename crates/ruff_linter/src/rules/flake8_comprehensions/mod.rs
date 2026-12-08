@@ -1,4 +1,3 @@
-//! Rules from [flake8-comprehensions](https://pypi.org/project/flake8-comprehensions/).
 mod fixes;
 mod helpers;
 pub(crate) mod rules;

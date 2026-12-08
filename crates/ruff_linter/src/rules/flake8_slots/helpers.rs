@@ -1,6 +1,5 @@
 use ruff_python_ast::{self as ast, Expr, Stmt};
 
-/// Return `true` if the given body contains a `__slots__` assignment.
 pub(super) fn has_slots(body: &[Stmt]) -> bool {
     for stmt in body {
         match stmt {

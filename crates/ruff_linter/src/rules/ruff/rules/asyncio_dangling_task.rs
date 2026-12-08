@@ -10,63 +10,63 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for `asyncio.create_task` and `asyncio.ensure_future` calls
-/// that do not store a reference to the returned result.
-///
-/// ## Why is this bad?
-/// Per the `asyncio` documentation, the event loop only retains a weak
-/// reference to tasks. If the task returned by `asyncio.create_task` and
-/// `asyncio.ensure_future` is not stored in a variable, or a collection,
-/// or otherwise referenced, it may be garbage collected at any time. This
-/// can lead to unexpected and inconsistent behavior, as your tasks may or
-/// may not run to completion.
-///
-/// ## Example
-/// ```python
-/// import asyncio
-///
-/// for i in range(10):
-///     # This creates a weak reference to the task, which may be garbage
-///     # collected at any time.
-///     asyncio.create_task(some_coro(param=i))
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import asyncio
-///
-/// background_tasks = set()
-///
-/// for i in range(10):
-///     task = asyncio.create_task(some_coro(param=i))
-///
-///     # Add task to the set. This creates a strong reference.
-///     background_tasks.add(task)
-///
-///     # To prevent keeping references to finished tasks forever,
-///     # make each task remove its own reference from the set after
-///     # completion:
-///     task.add_done_callback(background_tasks.discard)
-/// ```
-///
-/// Or, for Python 3.11 and later, use structured concurrency with
-/// `asyncio.TaskGroup` when the tasks should be awaited as part of the current
-/// operation:
-/// ```python
-/// import asyncio
-///
-///
-/// async def main() -> None:
-///     async with asyncio.TaskGroup() as tg:
-///         for i in range(10):
-///             tg.create_task(some_coro(param=i))
-/// ```
-///
-/// ## References
-/// - [_The Heisenbug lurking in your async code_](https://textual.textualize.io/blog/2023/02/11/the-heisenbug-lurking-in-your-async-code/)
-/// - [Python documentation: `asyncio.create_task`](https://docs.python.org/3/library/asyncio-task.html#asyncio.create_task)
-/// - [Python documentation: `asyncio.TaskGroup`](https://docs.python.org/3/library/asyncio-task.html#asyncio.TaskGroup)
+#[doc = r#"## What it does
+Checks for `asyncio.create_task` and `asyncio.ensure_future` calls
+that do not store a reference to the returned result.
+
+## Why is this bad?
+Per the `asyncio` documentation, the event loop only retains a weak
+reference to tasks. If the task returned by `asyncio.create_task` and
+`asyncio.ensure_future` is not stored in a variable, or a collection,
+or otherwise referenced, it may be garbage collected at any time. This
+can lead to unexpected and inconsistent behavior, as your tasks may or
+may not run to completion.
+
+## Example
+```python
+import asyncio
+
+for i in range(10):
+    # This creates a weak reference to the task, which may be garbage
+    # collected at any time.
+    asyncio.create_task(some_coro(param=i))
+```
+
+Use instead:
+```python
+import asyncio
+
+background_tasks = set()
+
+for i in range(10):
+    task = asyncio.create_task(some_coro(param=i))
+
+    # Add task to the set. This creates a strong reference.
+    background_tasks.add(task)
+
+    # To prevent keeping references to finished tasks forever,
+    # make each task remove its own reference from the set after
+    # completion:
+    task.add_done_callback(background_tasks.discard)
+```
+
+Or, for Python 3.11 and later, use structured concurrency with
+`asyncio.TaskGroup` when the tasks should be awaited as part of the current
+operation:
+```python
+import asyncio
+
+
+async def main() -> None:
+    async with asyncio.TaskGroup() as tg:
+        for i in range(10):
+            tg.create_task(some_coro(param=i))
+```
+
+## References
+- [_The Heisenbug lurking in your async code_](https://textual.textualize.io/blog/2023/02/11/the-heisenbug-lurking-in-your-async-code/)
+- [Python documentation: `asyncio.create_task`](https://docs.python.org/3/library/asyncio-task.html#asyncio.create_task)
+- [Python documentation: `asyncio.TaskGroup`](https://docs.python.org/3/library/asyncio-task.html#asyncio.TaskGroup)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.247", category = Category::Pedantic)]
 pub(crate) struct AsyncioDanglingTask {
@@ -82,7 +82,6 @@ impl Violation for AsyncioDanglingTask {
     }
 }
 
-/// RUF006
 pub(crate) fn asyncio_dangling_task(checker: &Checker, expr: &Expr, semantic: &SemanticModel) {
     let Expr::Call(ast::ExprCall { func, .. }) = expr else {
         return;
@@ -129,7 +128,6 @@ pub(crate) fn asyncio_dangling_task(checker: &Checker, expr: &Expr, semantic: &S
     }
 }
 
-/// RUF006
 pub(crate) fn asyncio_dangling_binding(scope: &Scope, checker: &Checker) {
     let semantic = checker.semantic();
     for binding_id in scope.binding_ids() {

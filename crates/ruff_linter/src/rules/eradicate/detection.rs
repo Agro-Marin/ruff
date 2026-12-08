@@ -1,4 +1,3 @@
-/// See: [eradicate.py](https://github.com/myint/eradicate/blob/98f199940979c94447a461d50d27862b118b282d/eradicate.py)
 use aho_corasick::AhoCorasick;
 use itertools::Itertools;
 use regex::{Regex, RegexSet};
@@ -70,7 +69,6 @@ static POSITIVE_CASES: LazyLock<RegexSet> = LazyLock::new(|| {
     .unwrap()
 });
 
-/// Returns `true` if a comment contains Python code.
 pub(crate) fn comment_contains_code(line: &str, task_tags: &[String]) -> bool {
     let line = line
         .trim_start_matches(|char| char == '#' || is_python_whitespace(char))

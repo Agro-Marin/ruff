@@ -1,15 +1,3 @@
-/*!
-An abstraction for adding new imports to a single Python source file.
-
-This importer is based on a similar abstraction in `ruff_linter::importer`.
-Both of them use the lower-level `ruff_python_importer::Insertion` primitive.
-The main differences here are:
-
-1. This works with ty's semantic model instead of ruff's.
-2. This finds top-level imports for diagnostic fixes, completions, and inlay hints.
-3. It doesn't have as many facilities as `ruff_linter`'s importer.
-*/
-
 use rustc_hash::FxHashMap;
 
 use ruff_db::PythonFile;
@@ -32,31 +20,16 @@ use ty_python_core::scope::FileScopeId;
 use ty_python_core::{ProgramFile, semantic_index};
 
 pub struct Importer<'a> {
-    /// The ty Salsa database.
     db: &'a dyn Db,
-    /// The file corresponding to the module that
-    /// we want to insert an import statement into.
     file: ProgramFile<'a>,
-    /// The parsed module ref.
     parsed: &'a ParsedModuleRef,
-    /// The tokens representing the Python AST.
     tokens: &'a Tokens,
-    /// The source code for `file`.
     source: SourceText,
-    /// The cached source style for formatting inserted code.
     stylist: &'a Stylist<'static>,
-    /// The list of visited, top-level runtime imports in the Python AST.
     imports: &'a [AstNodeRef<ast::Stmt>],
 }
 
 impl<'a> Importer<'a> {
-    /// Create a new importer.
-    ///
-    /// The `file` given should correspond to the module that we want
-    /// to insert an import statement into.
-    ///
-    /// Source style and top-level imports are cached per file, so callers
-    /// can construct an importer without rescanning the source or AST.
     pub fn new(db: &'a dyn Db, file: ProgramFile<'a>, parsed: &'a ParsedModuleRef) -> Self {
         let imports = top_level_imports(db, file.python_file(db));
 
@@ -71,27 +44,10 @@ impl<'a> Importer<'a> {
         }
     }
 
-    /// The file's indentation unit, shared with inserted imports and diagnostic fixes.
     pub(crate) fn indentation(&self) -> &str {
         self.stylist.indentation().as_str()
     }
 
-    /// Builds a set of members in scope at the given AST node and position.
-    ///
-    /// Callers should use this routine to build "in scope members" to be used
-    /// with repeated calls to `Importer::import`. This does some work up-front
-    /// to avoid doing it for every call to `Importer::import`.
-    ///
-    /// In general, `at` should be equivalent to `node.start()` (from the
-    /// [`ruff_text_size::Ranged`] trait). However, in some cases, identifying
-    /// a good AST node for where the cursor is can be difficult, where as
-    /// knowing the precise position of the cursor is easy. The AST node in
-    /// that circumstance may be a very poor approximation that may still
-    /// result in good auto-import results.
-    ///
-    /// This API is designed with completions in mind. That is, we might have
-    /// many possible candidates to add as an import while the position we want
-    /// to insert them remains invariant.
     pub fn members_in_scope_at(
         &self,
         node: ast::AnyNodeRef<'_>,
@@ -100,36 +56,6 @@ impl<'a> Importer<'a> {
         MembersInScope::new(self.db, self.file, self.parsed, node, at)
     }
 
-    /// Builds a best-effort import action for this module, usually for an IDE completion.
-    ///
-    /// This method always returns an action, even when it cannot avoid every name conflict.
-    /// For diagnostic fixes inside this crate, `Self::import_for_diagnostic` additionally checks
-    /// bindings without querying inferred types and may decline the import.
-    ///
-    /// The given request is assumed to be valid. That is, the module
-    /// is assumed to be importable and the member is assumed to be a
-    /// valid thing to import from the given module.
-    ///
-    /// When possible (particularly when there is no existing import
-    /// statement to satisfy the given request), the import style on
-    /// the request is respected. When there is an existing import,
-    /// then the existing style is always respected instead.
-    ///
-    /// `members` should be a map of symbols in scope at the position
-    /// where the imported symbol should be available. This is used
-    /// to craft import statements in a way that doesn't conflict with
-    /// symbols in scope. If it's not feasible to provide this map, then
-    /// providing an empty map is generally fine. But it does mean that
-    /// the resulting import may shadow (or be shadowed by) some other
-    /// symbol.
-    ///
-    /// The "import action" returned includes an edit for inserting
-    /// the actual import (if necessary) along with the symbol text
-    /// that should be used to refer to the imported symbol. While
-    /// the symbol text may be expected to just be equivalent to the
-    /// request's `member`, it can be different. For example, there
-    /// might be an alias, or the corresponding module might already be
-    /// imported in a qualified way.
     pub fn import(&self, request: ImportRequest<'_>, members: &MembersInScope) -> ImportAction {
         let importing_file = ImportingFile::File(
             self.file.file(self.db),
@@ -201,119 +127,119 @@ impl<'a> Importer<'a> {
         }
     }
 
-    /// Builds an import action for a diagnostic fix, returning `None` if its name cannot be used
-    /// confidently at the proposed use site.
-    ///
-    /// [`Self::import`] uses a caller-supplied [`MembersInScope`] to choose an import style and
-    /// always returns an action. This is useful for completions: a candidate can still be offered
-    /// when resolving every possible conflict would be too restrictive. However, constructing
-    /// that map with [`Self::members_in_scope_at`] queries inferred types. Doing so while emitting
-    /// an inference diagnostic can re-enter the inference that is producing the diagnostic.
-    ///
-    /// This method instead checks bindings in the semantic index, without inferring their types.
-    /// It accepts a new name only if visible scopes have no binding or declaration for it, and
-    /// reuses an existing name only if it is a top-level runtime import that has not been
-    /// reassigned or deleted. These checks are deliberately conservative: a later reassignment
-    /// can prevent reuse even when the import would still be available at `at`.
-    ///
-    /// Both APIs assume that the requested module is importable and that it provides the requested
-    /// member. The caller must check Python-version and dependency requirements; neither API
-    /// establishes them. The examples below assume Python 3.11 or newer.
-    ///
-    /// # When the simpler API is sufficient
-    ///
-    /// An `undefined-reveal` diagnostic already establishes that `reveal_type` is unbound here:
-    ///
-    /// ```python
-    /// def show(value: int) -> None:
-    ///     reveal_type(value)
-    /// ```
-    ///
-    /// That fix can call [`Self::import`] with
-    /// `ImportRequest::import_from("typing", "reveal_type").force()` and an empty
-    /// [`MembersInScope`]. Forcing a `from` import avoids introducing a module name that could be
-    /// shadowed. Applying the returned import edit produces:
-    ///
-    /// ```python
-    /// from typing import reveal_type
-    ///
-    /// def show(value: int) -> None:
-    ///     reveal_type(value)
-    /// ```
-    ///
-    /// A fix that introduces a new call cannot generally assume that its chosen function name is
-    /// unbound. For example, `assert_never` could already name a function parameter. An empty
-    /// [`MembersInScope`] would conceal that conflict from [`Self::import`].
-    ///
-    /// # When an existing import is shadowed
-    ///
-    /// For an unforced request for `typing.assert_never`, [`Self::import`] can reuse an existing
-    /// `import typing as t` and return `t.assert_never`, even with a populated [`MembersInScope`].
-    /// Its conflict avoidance chooses between the requested module and member names; it does not
-    /// validate that an alias found in an existing import still refers to that import at the use
-    /// site. A caller adding an exhaustiveness check could therefore produce this incorrect call:
-    ///
-    /// ```python
-    /// import typing as t
-    ///
-    /// def handle(value: int | str, t: int) -> None:
-    ///     if isinstance(value, int):
-    ///         print(value)
-    ///     elif isinstance(value, str):
-    ///         print(value)
-    ///     else:
-    ///         t.assert_never(value)  # `t` is the integer parameter, not the module.
-    /// ```
-    ///
-    /// This method rejects that alias and tries a `from` import instead. It returns an import edit
-    /// and `assert_never` as the symbol text, allowing the caller to construct this fix:
-    ///
-    /// ```python
-    /// from typing import assert_never
-    /// import typing as t
-    ///
-    /// def handle(value: int | str, t: int) -> None:
-    ///     if isinstance(value, int):
-    ///         print(value)
-    ///     elif isinstance(value, str):
-    ///         print(value)
-    ///     else:
-    ///         assert_never(value)
-    /// ```
-    ///
-    /// The caller must use [`ImportAction::symbol_text`] for the new reference and include any
-    /// [`ImportAction::import`] edit. An unshadowed alias can be reused without an import edit;
-    /// an occupied function name can instead require a qualified reference and a module import.
-    ///
-    /// # When neither import style is usable
-    ///
-    /// Both possible names can already have unrelated bindings:
-    ///
-    /// ```python
-    /// def handle(value: int | str, typing: int, assert_never: int) -> None:
-    ///     if isinstance(value, int):
-    ///         print(value)
-    ///     elif isinstance(value, str):
-    ///         print(value)
-    /// ```
-    ///
-    /// With these members in scope, [`Self::import`] still returns a best-effort action: add
-    /// `import typing` at module level and use `typing.assert_never`. That module-level import
-    /// would remain shadowed by the function parameter. This method returns `None`, so the caller
-    /// can omit the import-dependent fix or offer a different fix. It does not invent a fresh alias.
-    ///
-    /// # Use site and shared implementation
-    ///
-    /// `scope` is the scope where the new reference will be evaluated. `at` is an offset in the
-    /// original source at or before the planned reference: existing imports must precede it, and
-    /// notebook import edits must respect its cell boundaries. The requested import style is
-    /// tried first, followed by forced `from` and module imports. Even a forced request can be
-    /// retried with the other style.
-    ///
-    /// All import lookup, formatting, and edit construction is shared with [`Self::import`]. This
-    /// method calls it for each candidate style and then validates the returned name. The extra
-    /// work here is deciding whether a diagnostic can use that action, not constructing a second
-    /// kind of import edit.
+    #[doc = " Builds an import action for a diagnostic fix, returning `None` if its name cannot be used"]
+    #[doc = " confidently at the proposed use site."]
+    #[doc = ""]
+    #[doc = " [`Self::import`] uses a caller-supplied [`MembersInScope`] to choose an import style and"]
+    #[doc = " always returns an action. This is useful for completions: a candidate can still be offered"]
+    #[doc = " when resolving every possible conflict would be too restrictive. However, constructing"]
+    #[doc = " that map with [`Self::members_in_scope_at`] queries inferred types. Doing so while emitting"]
+    #[doc = " an inference diagnostic can re-enter the inference that is producing the diagnostic."]
+    #[doc = ""]
+    #[doc = " This method instead checks bindings in the semantic index, without inferring their types."]
+    #[doc = " It accepts a new name only if visible scopes have no binding or declaration for it, and"]
+    #[doc = " reuses an existing name only if it is a top-level runtime import that has not been"]
+    #[doc = " reassigned or deleted. These checks are deliberately conservative: a later reassignment"]
+    #[doc = " can prevent reuse even when the import would still be available at `at`."]
+    #[doc = ""]
+    #[doc = " Both APIs assume that the requested module is importable and that it provides the requested"]
+    #[doc = " member. The caller must check Python-version and dependency requirements; neither API"]
+    #[doc = " establishes them. The examples below assume Python 3.11 or newer."]
+    #[doc = ""]
+    #[doc = " # When the simpler API is sufficient"]
+    #[doc = ""]
+    #[doc = " An `undefined-reveal` diagnostic already establishes that `reveal_type` is unbound here:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def show(value: int) -> None:"]
+    #[doc = "     reveal_type(value)"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " That fix can call [`Self::import`] with"]
+    #[doc = " `ImportRequest::import_from(\"typing\", \"reveal_type\").force()` and an empty"]
+    #[doc = " [`MembersInScope`]. Forcing a `from` import avoids introducing a module name that could be"]
+    #[doc = " shadowed. Applying the returned import edit produces:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " from typing import reveal_type"]
+    #[doc = ""]
+    #[doc = " def show(value: int) -> None:"]
+    #[doc = "     reveal_type(value)"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " A fix that introduces a new call cannot generally assume that its chosen function name is"]
+    #[doc = " unbound. For example, `assert_never` could already name a function parameter. An empty"]
+    #[doc = " [`MembersInScope`] would conceal that conflict from [`Self::import`]."]
+    #[doc = ""]
+    #[doc = " # When an existing import is shadowed"]
+    #[doc = ""]
+    #[doc = " For an unforced request for `typing.assert_never`, [`Self::import`] can reuse an existing"]
+    #[doc = " `import typing as t` and return `t.assert_never`, even with a populated [`MembersInScope`]."]
+    #[doc = " Its conflict avoidance chooses between the requested module and member names; it does not"]
+    #[doc = " validate that an alias found in an existing import still refers to that import at the use"]
+    #[doc = " site. A caller adding an exhaustiveness check could therefore produce this incorrect call:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " import typing as t"]
+    #[doc = ""]
+    #[doc = " def handle(value: int | str, t: int) -> None:"]
+    #[doc = "     if isinstance(value, int):"]
+    #[doc = "         print(value)"]
+    #[doc = "     elif isinstance(value, str):"]
+    #[doc = "         print(value)"]
+    #[doc = "     else:"]
+    #[doc = "         t.assert_never(value)  # `t` is the integer parameter, not the module."]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " This method rejects that alias and tries a `from` import instead. It returns an import edit"]
+    #[doc = " and `assert_never` as the symbol text, allowing the caller to construct this fix:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " from typing import assert_never"]
+    #[doc = " import typing as t"]
+    #[doc = ""]
+    #[doc = " def handle(value: int | str, t: int) -> None:"]
+    #[doc = "     if isinstance(value, int):"]
+    #[doc = "         print(value)"]
+    #[doc = "     elif isinstance(value, str):"]
+    #[doc = "         print(value)"]
+    #[doc = "     else:"]
+    #[doc = "         assert_never(value)"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " The caller must use [`ImportAction::symbol_text`] for the new reference and include any"]
+    #[doc = " [`ImportAction::import`] edit. An unshadowed alias can be reused without an import edit;"]
+    #[doc = " an occupied function name can instead require a qualified reference and a module import."]
+    #[doc = ""]
+    #[doc = " # When neither import style is usable"]
+    #[doc = ""]
+    #[doc = " Both possible names can already have unrelated bindings:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " def handle(value: int | str, typing: int, assert_never: int) -> None:"]
+    #[doc = "     if isinstance(value, int):"]
+    #[doc = "         print(value)"]
+    #[doc = "     elif isinstance(value, str):"]
+    #[doc = "         print(value)"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " With these members in scope, [`Self::import`] still returns a best-effort action: add"]
+    #[doc = " `import typing` at module level and use `typing.assert_never`. That module-level import"]
+    #[doc = " would remain shadowed by the function parameter. This method returns `None`, so the caller"]
+    #[doc = " can omit the import-dependent fix or offer a different fix. It does not invent a fresh alias."]
+    #[doc = ""]
+    #[doc = " # Use site and shared implementation"]
+    #[doc = ""]
+    #[doc = " `scope` is the scope where the new reference will be evaluated. `at` is an offset in the"]
+    #[doc = " original source at or before the planned reference: existing imports must precede it, and"]
+    #[doc = " notebook import edits must respect its cell boundaries. The requested import style is"]
+    #[doc = " tried first, followed by forced `from` and module imports. Even a forced request can be"]
+    #[doc = " retried with the other style."]
+    #[doc = ""]
+    #[doc = " All import lookup, formatting, and edit construction is shared with [`Self::import`]. This"]
+    #[doc = " method calls it for each candidate style and then validates the returned name. The extra"]
+    #[doc = " work here is deciding whether a diagnostic can use that action, not constructing a second"]
+    #[doc = " kind of import edit."]
     pub(crate) fn import_for_diagnostic(
         &self,
         request: ImportRequest<'_>,
@@ -391,10 +317,6 @@ impl<'a> Importer<'a> {
         None
     }
 
-    /// Look for an import already in this importer's module that
-    /// satisfies the given request. If found, the corresponding
-    /// import is returned along with the way in which the import
-    /// satisfies the request.
     fn find(
         &self,
         importing_file: ImportingFile<'_>,
@@ -437,7 +359,6 @@ impl<'a> Importer<'a> {
         choice
     }
 
-    /// Find the last `from __future__` import statement in the AST.
     fn find_last_future_import(&self, at: TextSize) -> Option<AstImport<'a>> {
         let notebook = self.source.as_notebook();
 
@@ -475,7 +396,6 @@ impl<'a> Importer<'a> {
     }
 }
 
-/// Detects source style once per file revision, shared by diagnostics and IDE features.
 #[salsa::tracked(returns(ref), no_eq)]
 fn stylist(db: &dyn Db, file: PythonFile<'_>) -> Stylist<'static> {
     let parsed = parsed_module(db, file).load(db);
@@ -494,18 +414,6 @@ fn top_level_imports(db: &dyn Db, file: PythonFile<'_>) -> Box<[AstNodeRef<ast::
         .collect()
 }
 
-/// A map of symbols in scope at a particular location in a module.
-///
-/// Users of an `Importer` must create this map via
-/// [`Importer::members_in_scope_at`] in order to use the [`Importer::import`]
-/// API. This map provides quick access to symbols in scope to help ensure that
-/// the imports inserted are correct and do not conflict with existing symbols.
-///
-/// Note that this isn't perfect. At time of writing (2025-09-16), the importer
-/// makes the trade-off that it's better to insert an incorrect import than to
-/// silently do nothing. Perhaps in the future we can find a way to prompt end
-/// users for a decision. This behavior is modeled after rust-analyzer, which
-/// does the same thing for auto-import on unimported completions.
 #[derive(Debug)]
 pub struct MembersInScope<'ast> {
     at: TextSize,
@@ -513,8 +421,6 @@ pub struct MembersInScope<'ast> {
 }
 
 impl<'ast> MembersInScope<'ast> {
-    /// An empty scope for importing a name that is already known to be unbound.
-    /// This avoids querying inferred types while constructing a diagnostic fix.
     pub(crate) fn empty(at: TextSize) -> Self {
         Self {
             at,
@@ -587,8 +493,6 @@ pub struct MemberInScope<'ast> {
 }
 
 impl MemberInScope<'_> {
-    /// Returns true if this symbol satisfies the given import request. This
-    /// attempts to take the definition site of the symbol into account.
     fn satisfies_anywhere(
         &self,
         db: &dyn Db,
@@ -602,24 +506,12 @@ impl MemberInScope<'_> {
     }
 }
 
-/// A type describing how a symbol was defined.
 #[derive(Debug)]
 enum MemberImportKind<'ast> {
-    /// A symbol was introduced through an import statement.
     Imported(AstImportKind<'ast>),
-    /// A symbol was introduced through something other
-    /// than an import statement.
     Other,
 }
 
-/// The edits needed to insert the import statement.
-///
-/// While this is usually just an edit to add an import statement (or
-/// modify an existing one), it can also sometimes just be a change
-/// to the text that should be inserted for a particular symbol. For
-/// example, if one were to ask for `search` from the `re` module, and
-/// `re` was already imported, then we'd return no edits for import
-/// statements and the text `re.search` to use for the symbol.
 #[derive(Debug)]
 pub struct ImportAction {
     import: Option<Edit>,
@@ -627,40 +519,22 @@ pub struct ImportAction {
 }
 
 impl ImportAction {
-    /// Returns an edit to insert an import statement.
     pub fn import(&self) -> Option<&Edit> {
         self.import.as_ref()
     }
 
-    /// Returns the symbol text that should be used.
-    ///
-    /// Usually this is identical to the symbol text given to the corresponding
-    /// [`ImportRequest`], but this may sometimes be fully qualified based on
-    /// existing imports or import preferences.
     pub fn symbol_text(&self) -> &str {
         &self.symbol_text
     }
 }
 
-/// A borrowed AST of a Python import statement.
 #[derive(Debug, Clone, Copy)]
 struct AstImport<'ast> {
-    /// The original AST statement containing the import.
     stmt: &'ast ast::Stmt,
-    /// The specific type of import.
-    ///
-    /// Storing this means we can do exhaustive case analysis
-    /// on the type of the import without needing to constantly
-    /// unwrap it from a more general `Stmt`. Still, we keep the
-    /// `Stmt` around because some APIs want that.
     kind: AstImportKind<'ast>,
 }
 
 impl<'ast> AstImport<'ast> {
-    /// Returns whether this import satisfies the given request.
-    ///
-    /// If it does, then this returns *how* the import satisfies
-    /// the request.
     fn satisfies(
         self,
         db: &'_ dyn Db,
@@ -673,7 +547,6 @@ impl<'ast> AstImport<'ast> {
     }
 }
 
-/// The specific kind of import.
 #[derive(Debug, Clone, Copy)]
 enum AstImportKind<'ast> {
     Import(&'ast ast::StmtImport),
@@ -688,10 +561,6 @@ impl<'ast> AstImportKind<'ast> {
         }
     }
 
-    /// Returns whether this import satisfies the given request.
-    ///
-    /// If it does, then this returns *how* the import satisfies
-    /// the request.
     fn satisfies<'importer>(
         &'importer self,
         db: &'_ dyn Db,
@@ -732,35 +601,15 @@ impl<'ast> AstImportKind<'ast> {
     }
 }
 
-/// A request to import a module into the global scope of a Python module.
 #[derive(Debug, Clone, Copy)]
 pub struct ImportRequest<'a> {
-    /// The module from which the symbol should be imported (e.g.,
-    /// `foo`, in `from foo import bar`).
     module: &'a str,
-    /// The member to import (e.g., `bar`, in `from foo import bar`).
-    ///
-    /// When `member` is absent, then this request reflects an import
-    /// of the module itself. i.e., `import module`.
     member: Option<&'a str>,
-    /// The preferred style to use when importing the symbol (e.g.,
-    /// `import foo` or `from foo import bar`).
-    ///
-    /// This style isn't respected if the `module` already has
-    /// an import statement. In that case, the existing style is
-    /// respected.
     style: ImportStyle,
-    /// Whether the import style ought to be forced for correctness
-    /// reasons. For example, to avoid shadowing or introducing a
-    /// conflicting name.
     force_style: bool,
 }
 
 impl<'a> ImportRequest<'a> {
-    /// Create a new [`ImportRequest`] from a `module` and `member`.
-    ///
-    /// If `module` has no existing imports, the symbol should be
-    /// imported using the `import` statement.
     pub fn import(module: &'a str, member: &'a str) -> Self {
         Self {
             module,
@@ -770,10 +619,6 @@ impl<'a> ImportRequest<'a> {
         }
     }
 
-    /// Create a new [`ImportRequest`] from a module and member.
-    ///
-    /// If `module` has no existing imports, the symbol should be
-    /// imported using the `import from` statement.
     pub fn import_from(module: &'a str, member: &'a str) -> Self {
         Self {
             module,
@@ -783,11 +628,6 @@ impl<'a> ImportRequest<'a> {
         }
     }
 
-    /// Create a new [`ImportRequest`] for bringing the given module
-    /// into scope.
-    ///
-    /// This is for just importing the module itself, always via an
-    /// `import` statement.
     pub fn module(module: &'a str) -> Self {
         Self {
             module,
@@ -797,9 +637,6 @@ impl<'a> ImportRequest<'a> {
         }
     }
 
-    /// Causes this request to become a command. This will force the
-    /// requested import style, even if another style would be more
-    /// appropriate generally.
     #[must_use]
     pub fn force(self) -> Self {
         Self {
@@ -808,9 +645,6 @@ impl<'a> ImportRequest<'a> {
         }
     }
 
-    /// Attempts to change the import request style so that the chances
-    /// of an import conflict are minimized (although not always reduced
-    /// to zero).
     fn avoid_conflicts(
         self,
         db: &dyn Db,
@@ -868,64 +702,28 @@ impl std::fmt::Display for ImportRequest<'_> {
     }
 }
 
-/// The response to an import request.
 #[derive(Debug)]
 struct ImportResponse<'ast> {
     import: AstImport<'ast>,
     kind: ImportResponseKind<'ast>,
 }
 
-/// The kind of response to an import request.
-///
-/// This encodes the answer to the question: how does a given import
-/// statement satisfy an [`ImportRequest`]? This encodes the different
-/// degrees to the request is satisfied.
 #[derive(Debug)]
 enum ImportResponseKind<'ast> {
-    /// The import satisfies the request as-is. The symbol is already
-    /// imported directly and may be used unqualified.
-    ///
-    /// This always corresponds to a `from <...> import <...>`
-    /// statement. Note that `<...>` may be a wildcard import!
     Unqualified {
-        /// The specific alias in the `from <...> import <...>`
-        /// statement that satisfied the request's `member`.
         alias: &'ast ast::Alias,
     },
-    /// The necessary module is imported, but the symbol itself is not
-    /// in scope. The symbol can be used via `module.symbol`.
-    ///
-    /// This always corresponds to a `import <...>` statement.
     Qualified {
-        /// The specific alias in the import statement that
-        /// satisfied the request's `module`.
         alias: &'ast ast::Alias,
     },
-    /// The necessary module is imported via `from module import ...`,
-    /// but the desired symbol is not listed in `...`.
-    ///
-    /// This always corresponds to a `from <...> import <...>`
-    /// statement.
-    ///
-    /// It is guaranteed that this never contains a wildcard import.
-    /// (otherwise, this import wouldn't be partial).
     Partial,
 }
 
 impl ImportResponseKind<'_> {
-    /// Returns true if this import statement kind should be
-    /// prioritized over the one given.
-    ///
-    /// This assumes that `self` occurs before `other` in the source
-    /// code.
     fn is_prioritized_over(&self, other: &ImportResponseKind<'_>) -> bool {
         self.priority() <= other.priority()
     }
 
-    /// Returns an integer reflecting the "priority" of this
-    /// import kind relative to other import statements.
-    ///
-    /// Lower values indicate higher priority.
     fn priority(&self) -> usize {
         match *self {
             ImportResponseKind::Unqualified { .. } => 0,
@@ -935,13 +733,8 @@ impl ImportResponseKind<'_> {
     }
 }
 
-/// The style of a Python import statement.
 #[derive(Debug, Clone, Copy)]
 enum ImportStyle {
-    /// Import the symbol using the `import` statement (e.g. `import
-    /// foo; foo.bar`).
     Import,
-    /// Import the symbol using the `from` statement (e.g. `from foo
-    /// import bar; bar`).
     ImportFrom,
 }

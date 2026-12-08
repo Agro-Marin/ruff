@@ -7,29 +7,29 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for the use of non-ASCII characters in import statements.
-///
-/// ## Why is this bad?
-/// The use of non-ASCII characters in import statements can cause confusion
-/// and compatibility issues (see: [PEP 672]).
-///
-/// ## Example
-/// ```python
-/// import bár
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import bar
-/// ```
-///
-/// If the module is third-party, use an ASCII-only alias:
-/// ```python
-/// import bár as bar
-/// ```
-///
-/// [PEP 672]: https://peps.python.org/pep-0672/
+#[doc = r#"## What it does
+Checks for the use of non-ASCII characters in import statements.
+
+## Why is this bad?
+The use of non-ASCII characters in import statements can cause confusion
+and compatibility issues (see: [PEP 672]).
+
+## Example
+```python
+import bár
+```
+
+Use instead:
+```python
+import bar
+```
+
+If the module is third-party, use an ASCII-only alias:
+```python
+import bár as bar
+```
+
+[PEP 672]: https://peps.python.org/pep-0672/"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.5.0", category = Category::Pedantic)]
 pub(crate) struct NonAsciiImportName {
@@ -58,13 +58,10 @@ impl Violation for NonAsciiImportName {
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 enum Kind {
-    /// The import uses a non-ASCII alias (e.g., `import foo as bár`).
     Aliased,
-    /// The imported module is non-ASCII, and could be given an ASCII alias (e.g., `import bár`).
     Unaliased,
 }
 
-/// PLC2403
 pub(crate) fn non_ascii_module_import(checker: &Checker, alias: &Alias) {
     if let Some(asname) = &alias.asname {
         if asname.as_str().is_ascii() {

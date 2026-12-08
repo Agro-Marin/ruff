@@ -9,36 +9,36 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for uses of deprecated methods from the `unittest` module.
-///
-/// ## Why is this bad?
-/// The `unittest` module has deprecated aliases for some of its methods.
-/// The deprecated aliases were removed in Python 3.12. Instead of aliases,
-/// use their non-deprecated counterparts.
-///
-/// ## Example
-/// ```python
-/// from unittest import TestCase
-///
-///
-/// class SomeTest(TestCase):
-///     def test_something(self):
-///         self.assertEquals(1, 1)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from unittest import TestCase
-///
-///
-/// class SomeTest(TestCase):
-///     def test_something(self):
-///         self.assertEqual(1, 1)
-/// ```
-///
-/// ## References
-/// - [Python 3.11 documentation: Deprecated aliases](https://docs.python.org/3.11/library/unittest.html#deprecated-aliases)
+#[doc = r#"## What it does
+Checks for uses of deprecated methods from the `unittest` module.
+
+## Why is this bad?
+The `unittest` module has deprecated aliases for some of its methods.
+The deprecated aliases were removed in Python 3.12. Instead of aliases,
+use their non-deprecated counterparts.
+
+## Example
+```python
+from unittest import TestCase
+
+
+class SomeTest(TestCase):
+    def test_something(self):
+        self.assertEquals(1, 1)
+```
+
+Use instead:
+```python
+from unittest import TestCase
+
+
+class SomeTest(TestCase):
+    def test_something(self):
+        self.assertEqual(1, 1)
+```
+
+## References
+- [Python 3.11 documentation: Deprecated aliases](https://docs.python.org/3.11/library/unittest.html#deprecated-aliases)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.155", category = Category::Suspicious)]
 pub(crate) struct DeprecatedUnittestAlias {
@@ -79,7 +79,6 @@ static DEPRECATED_ALIASES: LazyLock<FxHashMap<&'static str, &'static str>> = Laz
     ])
 });
 
-/// UP005
 pub(crate) fn deprecated_unittest_alias(checker: &Checker, expr: &Expr) {
     let Expr::Attribute(ast::ExprAttribute { value, attr, .. }) = expr else {
         return;

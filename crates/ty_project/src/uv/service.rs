@@ -10,39 +10,11 @@ use super::command::unsupported_command_execution;
 use super::{MetadataTarget, ScriptEnvironmentCacheKey, Uv, UvMetadataError};
 use crate::UvSyncProgress;
 
-/// Runs workspace and standalone-script metadata requests with uv.
-///
-/// A project stores one service in its shared `UvEnvironments`, so every database snapshot uses
-/// the same request queue and workers. The queue has no fixed capacity, so submitting work does
-/// not wait for uv. The number of workers still limits concurrent uv processes.
-///
-/// [`UvEnvironments`](crate::UvEnvironments) submits at most one job per project or script at a
-/// time, including jobs whose results have not yet been consumed. It retains only the latest
-/// follow-up and submits it after consuming the previous result. Both request and result queues
-/// are therefore bounded by the number of projects and scripts, not the number of changes.
-/// Superseded jobs are cancelled before execution when possible. Running uv processes are not
-/// interrupted, and cancelled jobs still return a result so their replacements can be scheduled.
-///
-/// The service deliberately owns neither a database nor its `System`. Workers stay alive between
-/// jobs, while the host must be able to apply file changes and completed uv results. Salsa waits
-/// for all database snapshots to be dropped before updating an input. If a worker retained a
-/// snapshot, even an idle worker would block those updates. Workers retain only the configured uv
-/// executable and a detached command executor.
-///
-/// The service only owns scheduling of `uv metadata` calls.
-/// [`UvEnvironments`](crate::UvEnvironments) is the higher level abstraction that
-/// application code should use.
 pub(crate) struct UvMetadataService {
     workers: OnceLock<Result<UvWorkerPool, UvMetadataError>>,
 
-    /// Channel, where to send the background results to.
     results_sender: Sender<UvMetadataResult>,
 
-    /// Signals when new background results are available.
-    ///
-    /// This overlaps with `results_sender`, but the main difference is that it doesn't expose the
-    /// sync result. The LSP and CLI use it as a wake up signal for when to call
-    /// [`UvEnvironments::poll_sync`](crate::UvEnvironments::poll_sync).
     wake_sender: Sender<()>,
 }
 
@@ -55,10 +27,6 @@ impl UvMetadataService {
         }
     }
 
-    /// Submits one background synchronization.
-    ///
-    /// Submission does not wait for queue space. Cancellation skips a job that has not started,
-    /// but still produces a result and wakeup. It does not interrupt a running uv process.
     pub(crate) fn schedule_one(
         &self,
         system: &dyn System,
@@ -132,10 +100,8 @@ impl UvMetadataService {
 
 impl std::panic::RefUnwindSafe for UvMetadataService {}
 
-/// A standalone script environment that should be synchronized by uv.
 #[derive(Debug)]
 pub(crate) struct ScriptSyncTask {
-    /// The script file
     pub(crate) file: File,
     pub(crate) request: ScriptSyncRequest,
 }
@@ -158,10 +124,6 @@ impl ScriptSyncTask {
     }
 }
 
-/// The immutable inputs to one uv synchronization.
-///
-/// The entry state and worker retain cheap clones of the request. These inputs are owned so jobs
-/// can outlive the host operation that scheduled them without retaining its database.
 #[derive(Clone, Debug)]
 pub(crate) struct ScriptSyncRequest(Arc<ScriptSyncRequestData>);
 
@@ -189,7 +151,6 @@ struct ScriptSyncRequestData {
     cache_key: ScriptEnvironmentCacheKey,
 }
 
-/// Identifies a background workspace or script request.
 #[derive(Debug)]
 pub(crate) enum UvSyncTask {
     Workspace(SystemPathBuf),
@@ -205,32 +166,19 @@ impl UvSyncTask {
     }
 }
 
-/// The result of a background uv metadata request.
-///
-/// This keeps the progress reporter alive until the result is consumed or rescheduled.
 pub(crate) struct UvMetadataResult {
     pub(crate) task: UvSyncTask,
-    /// `None` if the worker skipped this request because it was cancelled before execution.
     pub(crate) output: Option<Result<Output, UvMetadataError>>,
     pub(crate) progress: Option<Box<dyn UvSyncProgress>>,
 }
 
-/// Runs a limited number of workspace and script metadata commands concurrently.
 struct UvWorkerPool {
-    /// Disconnects when the pool is dropped so workers abandon buffered jobs.
-    ///
-    /// This field precedes `jobs` so shutdown wins if dropping the pool makes both channels
-    /// ready simultaneously.
     _shutdown: Sender<()>,
 
-    /// Sender end of the pool <-> worker communication.
-    ///
-    /// Used to submit jobs to the workers.
     jobs: Sender<UvJob>,
 }
 
 impl UvWorkerPool {
-    /// Creates worker threads using a detached command executor and resolved uv executable.
     fn new(command_executor: &dyn CommandExecutor, uv: &Uv) -> std::io::Result<Self> {
         let (jobs, job_receiver) = crossbeam::channel::unbounded();
         let (shutdown, shutdown_receiver) = crossbeam::channel::bounded(0);
@@ -263,17 +211,8 @@ struct UvWorker {
     executor: Box<dyn CommandExecutor>,
     uv: Uv,
 
-    /// Receiver end of the pool <-> worker channel.
-    ///
-    /// Used to retrieve jobs.
     jobs: Receiver<UvJob>,
 
-    /// Channel used as a signal when the [`UvWorkerPool`] disconnects.
-    ///
-    /// When `jobs` disconnects, the receiver still yields all elements
-    /// that are already queued, before returning `Disconnect`. We use this
-    /// always-empty channel to be informed immediately if the worker pool disconnects,
-    /// to avoid processing any unnecessary items.
     shutdown: Receiver<()>,
 }
 
@@ -333,16 +272,12 @@ impl UvWorker {
 }
 
 struct UvJob {
-    /// The request to return with the synchronization result.
     task: UvSyncTask,
 
-    /// Checked before invoking uv; does not interrupt an already running process.
     cancellation: CancellationToken,
 
-    /// The sender end of the channel communicating with the sync service.
     result_sender: Sender<UvMetadataResult>,
 
-    /// The wake signal that notifies that there's a new result to process.
     wake_sender: Sender<()>,
     progress: Option<Box<dyn UvSyncProgress>>,
     span: tracing::Span,

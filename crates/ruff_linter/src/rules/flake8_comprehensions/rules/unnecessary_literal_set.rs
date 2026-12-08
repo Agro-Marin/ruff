@@ -9,31 +9,31 @@ use crate::{AlwaysFixableViolation, Edit, Fix};
 
 use crate::rules::flake8_comprehensions::helpers;
 
-/// ## What it does
-/// Checks for `set()` calls that take unnecessary list or tuple literals
-/// as arguments.
-///
-/// ## Why is this bad?
-/// It's unnecessary to use a list or tuple literal within a call to `set()`.
-/// Instead, the expression can be rewritten as a set literal.
-///
-/// ## Example
-/// ```python
-/// set([1, 2])
-/// set((1, 2))
-/// set([])
-/// ```
-///
-/// Use instead:
-/// ```python
-/// {1, 2}
-/// {1, 2}
-/// set()
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe, as it may occasionally drop comments
-/// when rewriting the call. In most cases, though, comments will be preserved.
+#[doc = r#"## What it does
+Checks for `set()` calls that take unnecessary list or tuple literals
+as arguments.
+
+## Why is this bad?
+It's unnecessary to use a list or tuple literal within a call to `set()`.
+Instead, the expression can be rewritten as a set literal.
+
+## Example
+```python
+set([1, 2])
+set((1, 2))
+set([])
+```
+
+Use instead:
+```python
+{1, 2}
+{1, 2}
+set()
+```
+
+## Fix safety
+This rule's fix is marked as unsafe, as it may occasionally drop comments
+when rewriting the call. In most cases, though, comments will be preserved."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.61", category = Category::Complexity)]
 pub(crate) struct UnnecessaryLiteralSet {
@@ -52,7 +52,6 @@ impl AlwaysFixableViolation for UnnecessaryLiteralSet {
     }
 }
 
-/// C405 (`set([1, 2])`)
 pub(crate) fn unnecessary_literal_set(checker: &Checker, call: &ast::ExprCall) {
     let Some(argument) = helpers::exactly_one_argument_with_matching_function(
         "set",

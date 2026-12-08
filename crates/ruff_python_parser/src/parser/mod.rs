@@ -45,7 +45,6 @@ struct NameInterner {
 }
 
 impl NameInterner {
-    /// Returns an inline name directly, or a shared clone of a heap-allocated name.
     fn intern(&mut self, text: &str) -> Name {
         if let Some(name) = Name::new_inline(text) {
             return name;
@@ -61,67 +60,47 @@ impl NameInterner {
 pub(crate) struct Parser<'src> {
     source: &'src str,
 
-    /// Token source for the parser that skips over any non-trivia token.
     tokens: TokenSource<'src>,
 
-    /// Deduplicates the backing allocations for repeated names that do not fit inline.
     name_interner: NameInterner,
 
-    /// Reusable storage for names that need to be constructed by the parser.
     name_buffer: String,
 
-    /// Stores all the syntax errors found during the parsing.
     errors: Vec<ParseError>,
 
-    /// Stores non-fatal syntax errors found during parsing, such as version-related errors.
     unsupported_syntax_errors: Vec<UnsupportedSyntaxError>,
 
-    /// Options for how the code will be parsed.
     options: ParseOptions,
 
-    /// The ID of the current token. This is used to track the progress of the parser
-    /// to avoid infinite loops when the parser is stuck.
     current_token_id: TokenId,
 
-    /// The end of the previous token processed. This is used to determine a node's end.
     prev_token_end: TextSize,
 
-    /// The recovery context in which the parser is currently in.
     recovery_context: RecoveryContext,
 
-    /// The start offset in the source code from which to start parsing at.
     start_offset: TextSize,
 
-    /// Number of active recursive statement, expression, and pattern parsing operations.
     #[cfg(feature = "stacker")]
     recursion_depth: usize,
 
-    /// Reusable, nesting-safe scratch storage for expression lists.
     expr_scratch: ScratchBuffer<Expr>,
 
-    /// Reusable, nesting-safe scratch storage for call keywords.
     keyword_scratch: ScratchBuffer<Keyword>,
 
-    /// Reusable, nesting-safe scratch storage for function and lambda parameters.
     parameter_scratch: ScratchBuffer<ParameterWithDefault>,
 
-    /// Reusable, nesting-safe scratch storage for statement lists.
     stmt_scratch: ScratchBuffer<Stmt>,
 
-    /// Reusable scratch storage for import aliases.
     alias_scratch: ScratchBuffer<Alias>,
 
-    /// Reusable, nesting-safe scratch storage for `elif` and `else` clauses.
     elif_else_scratch: ScratchBuffer<ElifElseClause>,
 }
 
 impl<'src> Parser<'src> {
-    /// Create a new parser for the given source code.
     pub(crate) fn new(source: &'src str, options: ParseOptions) -> Self {
         Parser::new_starts_at(source, TextSize::new(0), options)
     }
 
-    /// Create a new parser for the given source code which starts parsing at the given offset.
     pub(crate) fn new_starts_at(
         source: &'src str,
         start_offset: TextSize,
@@ -152,7 +131,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Consumes the [`Parser`] and returns the parsed [`Parsed`].
     pub(crate) fn parse(mut self) -> Parsed<Mod> {
         let syntax = self.maybe_grow_stack(|parser| match parser.options.mode {
             Mode::Expression | Mode::ParenthesizedExpression => {
@@ -164,14 +142,6 @@ impl<'src> Parser<'src> {
         self.finish(syntax)
     }
 
-    /// Parses a single expression.
-    ///
-    /// This is to be used for [`Mode::Expression`].
-    ///
-    /// ## Recovery
-    ///
-    /// After parsing a single expression, an error is reported and all remaining tokens are
-    /// dropped by the parser.
     fn parse_single_expression(&mut self) -> ModExpression {
         let start = self.node_start();
         let parsed_expr = self.parse_expression_list(ExpressionContext::default());
@@ -203,9 +173,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Parses a Python module.
-    ///
-    /// This is to be used for [`Mode::Module`] and [`Mode::Ipython`].
     fn parse_module(&mut self) -> ModModule {
         let body = self.parse_list_into_thin_vec(RecoveryContextKind::ModuleStatements, |p| {
             p.parse_statement()
@@ -269,7 +236,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Returns the start position for a node that starts at the current token.
     fn node_start(&self) -> TextSize {
         self.current_token_range().start()
     }
@@ -291,7 +257,6 @@ impl<'src> Parser<'src> {
         TextRange::empty(self.prev_token_end)
     }
 
-    /// Moves the parser to the next token.
     fn do_bump(&mut self, kind: TokenKind) {
         if match self.current_token_kind() {
             TokenKind::Dedent => false,
@@ -309,39 +274,29 @@ impl<'src> Parser<'src> {
         self.current_token_id.increment();
     }
 
-    /// Returns the next token kind without consuming it.
     fn peek(&mut self) -> TokenKind {
         self.tokens.peek()
     }
 
-    /// Returns the next two token kinds without consuming it.
     fn peek2(&mut self) -> (TokenKind, TokenKind) {
         self.tokens.peek2()
     }
 
-    /// Returns the current token kind.
     #[inline]
     fn current_token_kind(&self) -> TokenKind {
         self.tokens.current_kind()
     }
 
-    /// Returns the range of the current token.
     #[inline]
     fn current_token_range(&self) -> TextRange {
         self.tokens.current_range()
     }
 
-    /// Returns the current token ID.
     #[inline]
     fn current_token_id(&self) -> TokenId {
         self.current_token_id
     }
 
-    /// Bumps the current token assuming it is of the given kind.
-    ///
-    /// # Panics
-    ///
-    /// If the current token is not of the given kind.
     fn bump(&mut self, kind: TokenKind) {
         assert_eq!(self.current_token_kind(), kind);
 
@@ -494,11 +449,6 @@ impl<'src> Parser<'src> {
         (value.into_boxed_str(), initial_kind)
     }
 
-    /// Bumps the current token assuming it is found in the given token set.
-    ///
-    /// # Panics
-    ///
-    /// If the current token is not found in the given token set.
     fn bump_ts(&mut self, ts: TokenSet) {
         let kind = self.current_token_kind();
         assert!(ts.contains(kind));
@@ -506,11 +456,6 @@ impl<'src> Parser<'src> {
         self.do_bump(kind);
     }
 
-    /// Bumps the current token regardless of its kind and advances to the next token.
-    ///
-    /// # Panics
-    ///
-    /// If the parser is at end of file.
     fn bump_any(&mut self) {
         let kind = self.current_token_kind();
         assert_ne!(kind, TokenKind::EndOfFile);
@@ -518,19 +463,12 @@ impl<'src> Parser<'src> {
         self.do_bump(kind);
     }
 
-    /// Bumps the soft keyword token as an `Identifier` token.
-    ///
-    /// # Panics
-    ///
-    /// If the current token is not a soft keyword.
     fn bump_soft_keyword_as_identifier(&mut self) {
         assert!(self.at_soft_keyword());
 
         self.do_bump(TokenKind::Identifier);
     }
 
-    /// Consume the current token if it is of the given kind. Returns `true` if it matches, `false`
-    /// otherwise.
     fn eat(&mut self, kind: TokenKind) -> bool {
         if self.at(kind) {
             self.do_bump(kind);
@@ -540,7 +478,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Eat the current token if its of the expected kind, otherwise adds an appropriate error.
     fn expect(&mut self, expected: TokenKind) -> bool {
         if self.eat(expected) {
             return true;
@@ -577,8 +514,6 @@ impl<'src> Parser<'src> {
         inner(&mut self.errors, error, ranged.range());
     }
 
-    /// Add an [`UnsupportedSyntaxError`] with the given [`UnsupportedSyntaxErrorKind`] and
-    /// [`TextRange`] if its minimum version is less than [`Parser::target_version`].
     fn add_unsupported_syntax_error(&mut self, kind: UnsupportedSyntaxErrorKind, range: TextRange) {
         if kind.is_unsupported(self.options.target_version) {
             self.unsupported_syntax_errors.push(UnsupportedSyntaxError {
@@ -589,12 +524,10 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Returns `true` if the current token is of the given kind.
     fn at(&self, kind: TokenKind) -> bool {
         self.current_token_kind() == kind
     }
 
-    /// Returns `true` if the current token is found in the given token set.
     fn at_ts(&self, ts: TokenSet) -> bool {
         ts.contains(self.current_token_kind())
     }
@@ -606,8 +539,6 @@ impl<'src> Parser<'src> {
         &self.source[ranged.range()]
     }
 
-    /// Parses a list of elements into a thin vector where each element is parsed using
-    /// the given `parse_element` function.
     fn parse_list_into_thin_vec<T>(
         &mut self,
         recovery_context_kind: RecoveryContextKind,
@@ -619,8 +550,6 @@ impl<'src> Parser<'src> {
         elements
     }
 
-    /// Parses a list of elements where each element is parsed using the given
-    /// `parse_element` function.
     fn parse_list(
         &mut self,
         recovery_context_kind: RecoveryContextKind,
@@ -669,8 +598,6 @@ impl<'src> Parser<'src> {
         self.recovery_context = saved_context;
     }
 
-    /// Parses a comma separated list of elements into a vector where each element
-    /// is parsed using the given `parse_element` function.
     fn parse_comma_separated_list_into_vec<T>(
         &mut self,
         recovery_context_kind: RecoveryContextKind,
@@ -683,7 +610,6 @@ impl<'src> Parser<'src> {
         )
     }
 
-    /// Parses a comma separated list of elements into a vector with an initial capacity.
     fn parse_comma_separated_list_into_vec_with_capacity<T>(
         &mut self,
         recovery_context_kind: RecoveryContextKind,
@@ -695,15 +621,6 @@ impl<'src> Parser<'src> {
         elements
     }
 
-    /// Parses a comma separated list of elements where each element is parsed
-    /// using the given `parse_element` function.
-    ///
-    /// The difference between this function and `parse_comma_separated_list_into_vec`
-    /// is that this function does not return the parsed elements. Instead, it is the
-    /// caller's responsibility to handle the parsed elements. This is the reason
-    /// that the `parse_element` parameter is bound to [`FnMut`] instead of [`Fn`].
-    ///
-    /// Returns `true` if there is a trailing comma present.
     fn parse_comma_separated_list(
         &mut self,
         recovery_context_kind: RecoveryContextKind,
@@ -814,7 +731,6 @@ impl<'src> Parser<'src> {
         false
     }
 
-    /// Creates a checkpoint to which the parser can later return to using [`Self::rewind`].
     fn checkpoint(&self) -> ParserCheckpoint {
         ParserCheckpoint {
             tokens: self.tokens.checkpoint(),
@@ -826,7 +742,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// Restore the parser to the given checkpoint.
     fn rewind(&mut self, checkpoint: ParserCheckpoint) {
         let ParserCheckpoint {
             tokens,
@@ -858,7 +773,6 @@ impl Parser<'_> {
         stacker::maybe_grow(Self::STACK_RED_ZONE, Self::STACK_SIZE, || f(self))
     }
 
-    /// Grows the stack for recursive parser calls only after shallow nesting is exceeded.
     #[inline]
     fn with_recursion<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
         self.recursion_depth += 1;
@@ -928,7 +842,6 @@ enum SequenceMatchPatternParentheses {
 }
 
 impl SequenceMatchPatternParentheses {
-    /// Returns the token kind that closes the parentheses.
     const fn closing_kind(self) -> TokenKind {
         match self {
             SequenceMatchPatternParentheses::Tuple => TokenKind::Rpar,
@@ -936,7 +849,6 @@ impl SequenceMatchPatternParentheses {
         }
     }
 
-    /// Returns `true` if the parentheses are for a list pattern e.g., `case [a, b]: ...`.
     const fn is_list(self) -> bool {
         matches!(self, SequenceMatchPatternParentheses::List)
     }
@@ -944,14 +856,11 @@ impl SequenceMatchPatternParentheses {
 
 #[derive(Debug, PartialEq, Copy, Clone)]
 enum FunctionKind {
-    /// A lambda expression, e.g., `lambda x: x`
     Lambda,
-    /// A function definition, e.g., `def f(x): ...`
     FunctionDef,
 }
 
 impl FunctionKind {
-    /// Returns the token that terminates a list of parameters.
     const fn list_terminator(self) -> TokenKind {
         match self {
             FunctionKind::Lambda => TokenKind::Colon,
@@ -962,39 +871,14 @@ impl FunctionKind {
 
 #[derive(Debug, PartialEq, Copy, Clone)]
 enum WithItemKind {
-    /// A list of `with` items that are surrounded by parentheses.
-    ///
-    /// ```python
-    /// with (item1, item2): ...
-    /// with (item1, item2 as foo): ...
-    /// ```
-    ///
-    /// The parentheses belongs to the `with` statement.
     Parenthesized,
 
-    /// The `with` item has a parenthesized expression.
-    ///
-    /// ```python
-    /// with (item) as foo: ...
-    /// ```
-    ///
-    /// The parentheses belongs to the context expression.
     ParenthesizedExpression,
 
-    /// The `with` items aren't parenthesized in any way.
-    ///
-    /// ```python
-    /// with item: ...
-    /// with item as foo: ...
-    /// with item1, item2: ...
-    /// ```
-    ///
-    /// There are no parentheses around the items.
     Unparenthesized,
 }
 
 impl WithItemKind {
-    /// Returns `true` if the with items are parenthesized.
     const fn is_parenthesized(self) -> bool {
         matches!(self, WithItemKind::Parenthesized)
     }
@@ -1002,20 +886,8 @@ impl WithItemKind {
 
 #[derive(Debug, PartialEq, Eq, Copy, Clone)]
 enum InterpolatedStringElementsKind {
-    /// The regular f-string elements.
-    ///
-    /// For example, the `"hello "`, `x`, and `" world"` elements in:
-    /// ```py
-    /// f"hello {x:.2f} world"
-    /// ```
     Regular(InterpolatedStringKind),
 
-    /// The f-string elements are part of the format specifier.
-    ///
-    /// For example, the `.2f` in:
-    /// ```py
-    /// f"hello {x:.2f} world"
-    /// ```
     FormatSpec(InterpolatedStringKind),
 }
 
@@ -1033,9 +905,7 @@ impl InterpolatedStringElementsKind {
 
 #[derive(Debug, PartialEq, Copy, Clone)]
 enum Parenthesized {
-    /// The elements are parenthesized, e.g., `(a, b)`.
     Yes,
-    /// The elements are not parenthesized, e.g., `a, b`.
     No,
 }
 
@@ -1050,7 +920,6 @@ impl From<bool> for Parenthesized {
 }
 
 impl Parenthesized {
-    /// Returns `true` if the parenthesized value is `Yes`.
     const fn is_yes(self) -> bool {
         matches!(self, Parenthesized::Yes)
     }
@@ -1058,88 +927,58 @@ impl Parenthesized {
 
 #[derive(Copy, Clone, Debug)]
 enum ListTerminatorKind {
-    /// The current token terminates the list.
     Regular,
-    /// The current token doesn't terminate the list, but is useful for better error recovery.
     ErrorRecovery,
 }
 
 #[derive(Copy, Clone, Debug)]
 enum RecoveryContextKind {
-    /// When parsing a list of statements at the module level i.e., at the top level of a file.
     ModuleStatements,
 
-    /// When parsing a list of statements in a block e.g., the body of a function or a class.
     BlockStatements,
 
-    /// The `elif` clauses of an `if` statement
     Elif,
 
-    /// The `except` clauses of a `try` statement
     Except,
 
-    /// When parsing a list of assignment targets
     AssignmentTargets,
 
-    /// When parsing a list of type parameters
     TypeParams,
 
-    /// When parsing a list of names in a `from ... import ...` statement
     ImportFromAsNames(Parenthesized),
 
-    /// When parsing a list of names in an `import` statement
     ImportNames,
 
-    /// When parsing a list of slice elements e.g., `data[1, 2]`.
-    ///
-    /// This is different from `ListElements` as the surrounding context is
-    /// different in that the list is part of a subscript expression.
     Slices,
 
-    /// When parsing a list of elements in a list expression e.g., `[1, 2]`
     ListElements,
 
-    /// When parsing a list of elements in a set expression e.g., `{1, 2}`
     SetElements,
 
-    /// When parsing a list of elements in a dictionary expression e.g., `{1: "a", **data}`
     DictElements,
 
-    /// When parsing a list of elements in a tuple expression e.g., `(1, 2)`
     TupleElements(Parenthesized),
 
-    /// When parsing a list of patterns in a match statement with an optional
-    /// parentheses, e.g., `case a, b: ...`, `case (a, b): ...`, `case [a, b]: ...`
     SequenceMatchPattern(Option<SequenceMatchPatternParentheses>),
 
-    /// When parsing a mapping pattern in a match statement
     MatchPatternMapping,
 
-    /// When parsing a list of arguments in a class pattern for the match statement
     MatchPatternClassArguments,
 
-    /// When parsing a list of arguments in a function call or a class definition
     Arguments,
 
-    /// When parsing a `del` statement
     DeleteTargets,
 
-    /// When parsing a list of identifiers
     Identifiers,
 
-    /// When parsing a list of parameters in a function definition which can be
-    /// either a function definition or a lambda expression.
     Parameters(FunctionKind),
 
-    /// When parsing a list of items in a `with` statement
     WithItems(WithItemKind),
 
-    /// When parsing a list of f-string or t-string elements which are either literal elements, expressions, or interpolations.
     InterpolatedStringElements(InterpolatedStringElementsKind),
 }
 
 impl RecoveryContextKind {
-    /// Returns `true` if a trailing comma is allowed in the current context.
     const fn allow_trailing_comma(self) -> bool {
         match self {
             RecoveryContextKind::Slices
@@ -1162,18 +1001,10 @@ impl RecoveryContextKind {
         }
     }
 
-    /// Returns `true` if the parser is at a token that terminates the list as per the context.
-    ///
-    /// This token could either end the list or is only present for better error recovery. Refer to
-    /// [`is_regular_list_terminator`] to only check against the former.
-    ///
-    /// [`is_regular_list_terminator`]: RecoveryContextKind::is_regular_list_terminator
     fn is_list_terminator(self, p: &Parser) -> bool {
         self.list_terminator_kind(p).is_some()
     }
 
-    /// Returns `true` if the parser is at a token that terminates the list as per the context but
-    /// the token isn't part of the error recovery set.
     #[expect(clippy::inline_always, reason = "reduces list-parser branch misses")]
     #[inline(always)]
     fn is_regular_list_terminator(self, p: &Parser) -> bool {
@@ -1183,8 +1014,6 @@ impl RecoveryContextKind {
         )
     }
 
-    /// Checks the current token the parser is at and returns the list terminator kind if the token
-    /// terminates the list as per the context.
     #[expect(clippy::inline_always, reason = "reduces list-parser branch misses")]
     #[inline(always)]
     fn list_terminator_kind(self, p: &Parser) -> Option<ListTerminatorKind> {
@@ -1603,9 +1432,6 @@ impl RecoveryContext {
         }
     }
 
-    /// Safe conversion to the corresponding [`RecoveryContextKind`] (inverse of [`Self::from_kind`]).
-    ///
-    /// Returns `None` if the `RecoveryContext` is empty or has multiple flags set.
     const fn to_kind(self) -> Option<RecoveryContextKind> {
         Some(match self {
             RecoveryContext::MODULE_STATEMENTS => RecoveryContextKind::ModuleStatements,

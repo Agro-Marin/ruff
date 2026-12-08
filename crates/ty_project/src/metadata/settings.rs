@@ -12,19 +12,6 @@ use crate::metadata::options::{
 use crate::script::inline_script_options;
 use crate::{Db, glob::IncludeExcludeFilter};
 
-/// The resolved [`super::Options`] for the project.
-///
-/// Unlike [`super::Options`], the struct has default values filled in and
-/// uses representations that are optimized for reads (instead of preserving the source representation).
-/// It's also not required that this structure precisely resembles the TOML schema, although
-/// it's encouraged to use a similar structure.
-///
-/// It's worth considering to adding a salsa query for specific settings to
-/// limit the blast radius when only some settings change. For example,
-/// changing the terminal settings shouldn't invalidate any core type-checking queries.
-/// This can be achieved by adding a salsa query for the type checking specific settings.
-///
-/// Settings that are part of [`ty_python_core::program::ProgramSettings`] are not included here.
 #[derive(Clone, Debug, Eq, PartialEq, get_size2::GetSize)]
 pub struct Settings {
     pub(super) baseline: Option<SystemPathBuf>,
@@ -33,11 +20,6 @@ pub struct Settings {
     pub(super) src: SrcSettings,
     pub(super) analysis: AnalysisSettings,
 
-    /// Settings for configuration overrides that apply to specific file patterns.
-    ///
-    /// Each override can specify include/exclude patterns and rule configurations
-    /// that apply to matching files. Multiple overrides can match the same file,
-    /// with later overrides taking precedence.
     pub(super) overrides: Vec<Override>,
 }
 
@@ -102,23 +84,16 @@ impl SrcSettings {
     }
 }
 
-/// A single configuration override that applies to files matching specific patterns.
 #[derive(Debug, Clone, PartialEq, Eq, get_size2::GetSize)]
 pub struct Override {
-    /// File pattern filter to determine which files this override applies to.
     pub(super) files: IncludeExcludeFilter,
 
-    /// The raw options as specified in the configuration (minus `include` and `exclude`.
-    /// Necessary to merge multiple overrides if necessary.
     pub(super) options: Arc<InnerOverrideOptions>,
 
-    /// Pre-resolved rule selection for this override alone.
-    /// Used for efficient lookup when only this override matches a file.
     pub(super) settings: Arc<OverrideSettings>,
 }
 
 impl Override {
-    /// Returns whether this override applies to the given file path.
     fn matches_file(&self, path: &SystemPath) -> bool {
         use crate::glob::{GlobFilterCheckMode, IncludeResult};
 
@@ -130,7 +105,6 @@ impl Override {
     }
 }
 
-/// Resolves the settings for a given file.
 #[salsa::tracked(returns(ref), heap_size=ruff_memory_usage::heap_size)]
 pub(crate) fn file_settings(db: &dyn Db, file: File) -> FileSettings {
     if let Some(options) = inline_script_options(db, file)
@@ -186,16 +160,6 @@ pub(crate) fn file_settings(db: &dyn Db, file: File) -> FileSettings {
     merge_overrides(db, overrides, ())
 }
 
-/// Merges multiple override options, caching the result.
-///
-/// Overrides often apply to multiple files. This query ensures that we avoid
-/// resolving the same override combinations multiple times.
-///
-/// ## What's up with the `()` argument?
-///
-/// This is to make Salsa happy because it requires that queries with only a single argument
-/// take a salsa-struct as argument, which isn't the case here. The `()` enables salsa's
-/// automatic interning for the arguments.
 #[salsa::tracked(returns(clone), heap_size=ruff_memory_usage::heap_size)]
 fn merge_overrides(db: &dyn Db, overrides: Vec<Arc<InnerOverrideOptions>>, _: ()) -> FileSettings {
     let mut overrides = overrides.into_iter().rev();
@@ -227,13 +191,10 @@ fn merge_overrides(db: &dyn Db, overrides: Vec<Arc<InnerOverrideOptions>>, _: ()
     FileSettings::File(Arc::new(OverrideSettings { rules, analysis }))
 }
 
-/// The resolved settings for a file.
 #[derive(Debug, Eq, PartialEq, Clone, get_size2::GetSize)]
 pub(crate) enum FileSettings {
-    /// The file uses the global settings.
     Global,
 
-    /// The file has specific override settings.
     File(Arc<OverrideSettings>),
 }
 
@@ -260,9 +221,6 @@ pub struct OverrideSettings {
 }
 
 impl OverrideSettings {
-    /// Resolves rules and analysis settings using the script's inline `[tool.ty]` table
-    /// in place of the project configuration. In descending order of precedence, the layers
-    /// are CLI or LSP options, the inline table, user configuration, and fallback options.
     fn from_script_options(db: &dyn Db, options: &Options) -> Self {
         let mut rules = None;
         let mut analysis = None;

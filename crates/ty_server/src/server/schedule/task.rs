@@ -10,30 +10,15 @@ type BackgroundFn = Box<dyn FnOnce(&Client) + Send + 'static>;
 
 type BackgroundFnBuilder = Box<dyn FnOnce(&Session) -> BackgroundFn>;
 
-/// Describes how the task should be run.
 #[derive(Clone, Copy, Debug, Default)]
 pub(in crate::server) enum BackgroundSchedule {
-    /// The task should be run on the background thread designated
-    /// for formatting actions. This is a high priority thread.
     #[expect(dead_code)]
     Fmt,
-    /// The task should be run on the general high-priority background
-    /// thread. Reserved for actions caused by the user typing (e.g.syntax highlighting).
     LatencySensitive,
-    /// The task should be run on a regular-priority background thread.
-    /// The default for any request that isn't in the critical path of the user typing.
     #[default]
     Worker,
 }
 
-/// A [`Task`] is a future that has not yet started, and it is the job of
-/// the [`super::Scheduler`] to make that happen, via [`super::Scheduler::dispatch`].
-/// A task can either run on the main thread (in other words, the same thread as the
-/// scheduler) or it can run in a background thread. The main difference between
-/// the two is that background threads only have a read-only snapshot of the session,
-/// while local tasks have exclusive access and can modify it as they please. Keep in mind that
-/// local tasks will **block** the main event loop, so only use local tasks if you **need**
-/// mutable state access or you need the absolute lowest latency possible.
 #[must_use]
 pub(in crate::server) enum Task {
     Background(BackgroundTaskBuilder),
@@ -42,14 +27,6 @@ pub(in crate::server) enum Task {
 
 pub(in crate::server) struct BackgroundTaskBuilder {
     pub(super) schedule: BackgroundSchedule,
-    /// A database modification can cause Salsa to cancel a running request. If the handler
-    /// enables `RetriableRequestHandler::RETRY_ON_CANCELLATION`, the main loop automatically
-    /// retries the request while it is still pending. There is no limit on the number of retries.
-    /// If the worker queue is full or shutdown has started when a retry is due, the main loop
-    /// replies with this error.
-    ///
-    /// Request builders store the handler's `salsa_cancellation_error` here.
-    /// Use `None` for requests that have no response, such as notifications.
     pub(in crate::server) cancellation_error: Option<fn() -> lsp_server::ResponseError>,
     pub(super) builder: BackgroundFnBuilder,
 }
@@ -59,7 +36,6 @@ pub(in crate::server) struct SyncTask {
 }
 
 impl Task {
-    /// Creates a new background task.
     pub(crate) fn background<F>(
         schedule: BackgroundSchedule,
         cancellation_error: Option<fn() -> lsp_server::ResponseError>,
@@ -74,7 +50,6 @@ impl Task {
             builder: Box::new(func),
         })
     }
-    /// Creates a new local task.
     pub(crate) fn sync<F>(func: F) -> Self
     where
         F: FnOnce(&mut Session, &Client) + 'static,
@@ -83,8 +58,6 @@ impl Task {
             func: Box::new(func),
         })
     }
-    /// Creates a local task that immediately
-    /// responds with the provided `request`.
     pub(crate) fn immediate<R>(id: RequestId, result: crate::server::Result<R>) -> Self
     where
         R: Serialize + Send + 'static,
@@ -94,7 +67,6 @@ impl Task {
         })
     }
 
-    /// Creates a local task that does nothing.
     pub(crate) fn nothing() -> Self {
         Self::sync(move |_, _| {})
     }

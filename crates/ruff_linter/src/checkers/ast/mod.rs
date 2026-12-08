@@ -1,26 +1,3 @@
-//! [`Checker`] for AST-based lint rules.
-//!
-//! The [`Checker`] is responsible for traversing over the AST, building up the [`SemanticModel`],
-//! and running any enabled [`Rule`]s at the appropriate place and time.
-//!
-//! The [`Checker`] is structured as a single pass over the AST that proceeds in "evaluation" order.
-//! That is: the [`Checker`] typically iterates over nodes in the order in which they're evaluated
-//! by the Python interpreter. This includes, e.g., deferring function body traversal until after
-//! parent scopes have been fully traversed. Individual rules may also perform internal traversals
-//! of the AST.
-//!
-//! The individual [`Visitor`] implementations within the [`Checker`] typically proceed in four
-//! steps:
-//!
-//! 1. Binding: Bind any names introduced by the current node.
-//! 2. Traversal: Recurse into the children of the current node.
-//! 3. Clean-up: Perform any necessary clean-up after the current node has been fully traversed.
-//! 4. Analysis: Run any relevant lint rules on the current node.
-//!
-//! The first three steps together compose the semantic analysis phase, while the last step
-//! represents the lint-rule analysis phase. In the future, these steps may be separated into
-//! distinct passes over the AST.
-
 use std::cell::{OnceCell, RefCell};
 use std::path::Path;
 
@@ -92,39 +69,36 @@ mod analyze;
 mod annotation;
 mod deferred;
 
-/// State representing whether a docstring is expected or not for the next statement.
 #[derive(Debug, Copy, Clone, PartialEq)]
 pub(crate) enum DocstringState {
-    /// The next statement is expected to be a docstring, but not necessarily so.
-    ///
-    /// For example, in the following code:
-    ///
-    /// ```python
-    /// class Foo:
-    ///     pass
-    ///
-    ///
-    /// def bar(x, y):
-    ///     """Docstring."""
-    ///     return x +  y
-    /// ```
-    ///
-    /// For `Foo`, the state is expected when the checker is visiting the class
-    /// body but isn't going to be present. While, for `bar` function, the docstring
-    /// is expected and present.
+    #[doc = " The next statement is expected to be a docstring, but not necessarily so."]
+    #[doc = ""]
+    #[doc = " For example, in the following code:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " class Foo:"]
+    #[doc = "     pass"]
+    #[doc = ""]
+    #[doc = ""]
+    #[doc = " def bar(x, y):"]
+    #[doc = "     \"\"\"Docstring.\"\"\""]
+    #[doc = "     return x +  y"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " For `Foo`, the state is expected when the checker is visiting the class"]
+    #[doc = " body but isn't going to be present. While, for `bar` function, the docstring"]
+    #[doc = " is expected and present."]
     Expected(ExpectedDocstringKind),
     Other,
 }
 
 impl Default for DocstringState {
-    /// Returns the default docstring state which is to expect a module-level docstring.
     fn default() -> Self {
         Self::Expected(ExpectedDocstringKind::Module)
     }
 }
 
 impl DocstringState {
-    /// Returns the docstring kind if the state is expecting a docstring.
     const fn expected_kind(self) -> Option<ExpectedDocstringKind> {
         match self {
             DocstringState::Expected(kind) => Some(kind),
@@ -133,58 +107,48 @@ impl DocstringState {
     }
 }
 
-/// The kind of an expected docstring.
 #[derive(Debug, Copy, Clone, PartialEq)]
 pub(crate) enum ExpectedDocstringKind {
-    /// A module-level docstring.
-    ///
-    /// For example,
-    /// ```python
-    /// """This is a module-level docstring."""
-    ///
-    /// a = 1
-    /// ```
     Module,
 
-    /// A class-level docstring.
-    ///
-    /// For example,
-    /// ```python
-    /// class Foo:
-    ///     """This is the docstring for `Foo` class."""
-    ///
-    ///     def __init__(self) -> None:
-    ///         ...
-    /// ```
+    #[doc = " A class-level docstring."]
+    #[doc = ""]
+    #[doc = " For example,"]
+    #[doc = " ```python"]
+    #[doc = " class Foo:"]
+    #[doc = "     \"\"\"This is the docstring for `Foo` class.\"\"\""]
+    #[doc = ""]
+    #[doc = "     def __init__(self) -> None:"]
+    #[doc = "         ..."]
+    #[doc = " ```"]
     Class,
 
-    /// A function-level docstring.
-    ///
-    /// For example,
-    /// ```python
-    /// def foo():
-    ///     """This is the docstring for `foo` function."""
-    ///     pass
-    /// ```
+    #[doc = " A function-level docstring."]
+    #[doc = ""]
+    #[doc = " For example,"]
+    #[doc = " ```python"]
+    #[doc = " def foo():"]
+    #[doc = "     \"\"\"This is the docstring for `foo` function.\"\"\""]
+    #[doc = "     pass"]
+    #[doc = " ```"]
     Function,
 
-    /// An attribute-level docstring.
-    ///
-    /// For example,
-    /// ```python
-    /// a = 1
-    /// """This is the docstring for `a` variable."""
-    ///
-    ///
-    /// class Foo:
-    ///     b = 1
-    ///     """This is the docstring for `Foo.b` class variable."""
-    /// ```
+    #[doc = " An attribute-level docstring."]
+    #[doc = ""]
+    #[doc = " For example,"]
+    #[doc = " ```python"]
+    #[doc = " a = 1"]
+    #[doc = " \"\"\"This is the docstring for `a` variable.\"\"\""]
+    #[doc = ""]
+    #[doc = ""]
+    #[doc = " class Foo:"]
+    #[doc = "     b = 1"]
+    #[doc = "     \"\"\"This is the docstring for `Foo.b` class variable.\"\"\""]
+    #[doc = " ```"]
     Attribute,
 }
 
 impl ExpectedDocstringKind {
-    /// Returns the semantic model flag that represents the current docstring state.
     const fn as_flag(self) -> SemanticModelFlags {
         match self {
             ExpectedDocstringKind::Attribute => SemanticModelFlags::ATTRIBUTE_DOCSTRING,
@@ -194,60 +158,31 @@ impl ExpectedDocstringKind {
 }
 
 pub(crate) struct Checker<'a> {
-    /// The [`Parsed`] output for the source code.
     parsed: &'a Parsed<ModModule>,
-    /// An internal cache for parsed string annotations
     parsed_annotations_cache: ParsedAnnotationsCache<'a>,
-    /// The [`Parsed`] output for the type annotation the checker is currently in.
     parsed_type_annotation: Option<&'a ParsedAnnotation>,
-    /// The [`Path`] to the file under analysis.
     path: &'a Path,
-    /// Whether `path` points to an `__init__.py` file.
     in_init_module: OnceCell<bool>,
-    /// The [`Path`] to the package containing the current file.
     package: Option<PackageRoot<'a>>,
-    /// The module representation of the current file (e.g., `foo.bar`).
     pub(crate) module: Module<'a>,
-    /// The [`PySourceType`] of the current file.
     pub(crate) source_type: PySourceType,
-    /// The [`CellOffsets`] for the current file, if it's a Jupyter notebook.
     cell_offsets: Option<&'a CellOffsets>,
-    /// The [`NotebookIndex`] for the current file, if it's a Jupyter notebook.
     notebook_index: Option<&'a NotebookIndex>,
-    /// The [`flags::Noqa`] for the current analysis (i.e., whether to respect suppression
-    /// comments).
     noqa: flags::Noqa,
-    /// The [`NoqaMapping`] for the current analysis (i.e., the mapping from line number to
-    /// suppression commented line number).
     noqa_line_for: &'a NoqaMapping,
-    /// The [`Locator`] for the current file, which enables extraction of source code from byte
-    /// offsets.
     locator: &'a Locator<'a>,
-    /// The [`Stylist`] for the current file, which detects the current line ending, quote, and
-    /// indentation style.
     stylist: &'a Stylist<'a>,
-    /// The [`Indexer`] for the current file, which contains the offsets of all comments and more.
     indexer: &'a Indexer,
-    /// The [`Importer`] for the current file, which enables importing of other modules.
     importer: Importer<'a>,
-    /// The [`SemanticModel`], built up over the course of the AST traversal.
     semantic: SemanticModel<'a>,
-    /// A set of deferred nodes to be visited after the current traversal (e.g., function bodies).
     visit: deferred::Visit<'a>,
-    /// A set of deferred nodes to be analyzed after the AST traversal (e.g., `for` loops).
     analyze: deferred::Analyze,
-    /// The list of names already seen by flake8-bugbear diagnostics, to avoid duplicate violations.
     flake8_bugbear_seen: RefCell<FxHashSet<TextRange>>,
-    /// The end offset of the last visited statement.
     last_stmt_end: TextSize,
-    /// A state describing if a docstring is expected or not.
     docstring_state: DocstringState,
-    /// The target [`PythonVersion`] for version-dependent checks.
     target_version: TargetVersion,
-    /// Helper visitor for detecting semantic syntax errors.
     #[expect(clippy::struct_field_names)]
     semantic_checker: SemanticSyntaxChecker,
-    /// Errors collected by the `semantic_checker`.
     semantic_errors: RefCell<Vec<SemanticSyntaxError>>,
     context: &'a LintContext<'a>,
 }
@@ -317,7 +252,6 @@ impl<'a> Checker<'a> {
 }
 
 impl<'a> Checker<'a> {
-    /// Return `true` if a [`Rule`] is disabled by a `noqa` directive.
     pub(crate) fn rule_is_ignored(&self, code: Rule, offset: TextSize) -> bool {
         if !self.noqa.is_enabled() {
             return false;
@@ -332,7 +266,6 @@ impl<'a> Checker<'a> {
         )
     }
 
-    /// Create a [`Generator`] to generate source code based on the current AST state.
     pub(crate) fn generator(&self) -> Generator<'_> {
         Generator::new(self.stylist.indentation(), self.stylist.line_ending())
     }
@@ -357,7 +290,6 @@ impl<'a> Checker<'a> {
         None
     }
 
-    /// Whether changing this import's module preserves membership in `__lazy_modules__`.
     pub(crate) fn import_rewrite_preserves_laziness(&self, original: &str, target: &str) -> bool {
         if self.lazy_import_context().is_some()
             || matches!(self.semantic.current_statement(), Stmt::ImportFrom(import)
@@ -375,35 +307,23 @@ impl<'a> Checker<'a> {
         )
     }
 
-    /// Return the preferred quote for a generated `StringLiteral` node, given where we are in the
-    /// AST.
     fn preferred_quote(&self) -> Quote {
         self.interpolated_string_quote_style()
             .unwrap_or(self.stylist.quote())
     }
 
-    /// Return the default string flags a generated `StringLiteral` node should use, given where we
-    /// are in the AST.
     pub(crate) fn default_string_flags(&self) -> ast::StringLiteralFlags {
         ast::StringLiteralFlags::empty().with_quote_style(self.preferred_quote())
     }
 
-    /// Return the default bytestring flags a generated `ByteStringLiteral` node should use, given
-    /// where we are in the AST.
     pub(crate) fn default_bytes_flags(&self) -> ast::BytesLiteralFlags {
         ast::BytesLiteralFlags::empty().with_quote_style(self.preferred_quote())
     }
 
-    /// Return the default f-string flags a generated `FString` node should use, given where we are
-    /// in the AST.
     pub(crate) fn default_fstring_flags(&self) -> ast::FStringFlags {
         ast::FStringFlags::empty().with_quote_style(self.preferred_quote())
     }
 
-    /// Returns the appropriate quoting for interpolated strings by reversing the one used outside of
-    /// the interpolated string.
-    ///
-    /// If the current expression in the context is not an interpolated string, returns ``None``.
     pub(crate) fn interpolated_string_quote_style(&self) -> Option<Quote> {
         if !self.semantic.in_interpolated_string() {
             return None;
@@ -422,7 +342,6 @@ impl<'a> Checker<'a> {
             })
     }
 
-    /// Returns the [`SourceRow`] for the given offset.
     pub(crate) fn compute_source_row(&self, offset: TextSize) -> SourceRow {
         #[expect(deprecated)]
         let line = self.locator.compute_line_index(offset);
@@ -436,15 +355,10 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// Returns the [`CommentRanges`] for the parsed source code.
     pub(crate) fn comment_ranges(&self) -> &'a CommentRanges {
         self.indexer.comment_ranges()
     }
 
-    /// Return a [`DiagnosticGuard`] for reporting a diagnostic.
-    ///
-    /// The guard derefs to a [`Diagnostic`], so it can be used to further modify the diagnostic
-    /// before it is added to the collection in the checker on `Drop`.
     pub(crate) fn report_diagnostic<'chk, T: Violation>(
         &'chk self,
         kind: T,
@@ -453,11 +367,6 @@ impl<'a> Checker<'a> {
         self.context.report_diagnostic(kind, range)
     }
 
-    /// Return a [`DiagnosticGuard`] for reporting a diagnostic if the corresponding rule is
-    /// enabled.
-    ///
-    /// The guard derefs to a [`Diagnostic`], so it can be used to further modify the diagnostic
-    /// before it is added to the collection in the checker on `Drop`.
     pub(crate) fn report_diagnostic_if_enabled<'chk, T: Violation>(
         &'chk self,
         kind: T,
@@ -466,10 +375,6 @@ impl<'a> Checker<'a> {
         self.context.report_diagnostic_if_enabled(kind, range)
     }
 
-    /// Return a [`DiagnosticGuard`] for reporting a diagnostic, with its fix title deferred.
-    ///
-    /// Prefer [`Checker::report_diagnostic`] unless you need to attach sub-diagnostics before the
-    /// fix title. See its documentation for more details.
     pub(crate) fn report_custom_diagnostic<'chk, T: Violation>(
         &'chk self,
         kind: T,
@@ -478,17 +383,11 @@ impl<'a> Checker<'a> {
         self.context.report_custom_diagnostic(kind, range)
     }
 
-    /// Adds a [`TextRange`] to the set of ranges of variable names
-    /// flagged in `flake8-bugbear` violations so far.
-    ///
-    /// Returns whether the value was newly inserted.
     pub(crate) fn insert_flake8_bugbear_range(&self, range: TextRange) -> bool {
         let mut ranges = self.flake8_bugbear_seen.borrow_mut();
         ranges.insert(range)
     }
 
-    /// Returns the [`Tokens`] for the parsed type annotation if the checker is in a typing context
-    /// or the parsed source code.
     pub(crate) fn tokens(&self) -> &'a Tokens {
         if let Some(type_annotation) = self.parsed_type_annotation {
             type_annotation.parsed().tokens()
@@ -497,17 +396,10 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// Returns the [`Tokens`] for the parsed source file.
-    ///
-    ///
-    /// Unlike [`Self::tokens`], this method always returns
-    /// the tokens for the current file, even when within a parsed type annotation.
     pub(crate) fn source_tokens(&self) -> &'a Tokens {
         self.parsed.tokens()
     }
 
-    /// The [`Locator`] for the current file, which enables extraction of source code from byte
-    /// offsets.
     pub(crate) const fn locator(&self) -> &'a Locator<'a> {
         self.locator
     }
@@ -516,34 +408,26 @@ impl<'a> Checker<'a> {
         self.locator.contents()
     }
 
-    /// The [`Stylist`] for the current file, which detects the current line ending, quote, and
-    /// indentation style.
     pub(crate) const fn stylist(&self) -> &'a Stylist<'a> {
         self.stylist
     }
 
-    /// The [`Indexer`] for the current file, which contains the offsets of all comments and more.
     pub(crate) const fn indexer(&self) -> &'a Indexer {
         self.indexer
     }
 
-    /// The [`Importer`] for the current file, which enables importing of other modules.
     pub(crate) const fn importer(&self) -> &Importer<'a> {
         &self.importer
     }
 
-    /// The [`SemanticModel`], built up over the course of the AST traversal.
     pub(crate) const fn semantic(&self) -> &SemanticModel<'a> {
         &self.semantic
     }
 
-    /// The [`LinterSettings`] for the current analysis, including the enabled rules.
     pub(crate) const fn settings(&self) -> &'a LinterSettings {
         self.context.settings
     }
 
-    /// Returns whether the file under analysis is an `__init__.py` file.
-    /// The path of the file being checked.
     pub(crate) const fn path(&self) -> &'a Path {
         self.path
     }
@@ -554,43 +438,28 @@ impl<'a> Checker<'a> {
             .get_or_init(|| self.path.ends_with("__init__.py"))
     }
 
-    /// The [`Path`] to the package containing the current file.
     pub(crate) const fn package(&self) -> Option<PackageRoot<'_>> {
         self.package
     }
 
-    /// The [`CellOffsets`] for the current file, if it's a Jupyter notebook.
     pub(crate) const fn cell_offsets(&self) -> Option<&'a CellOffsets> {
         self.cell_offsets
     }
 
-    /// Returns whether the given rule should be checked.
     #[inline]
     pub(crate) const fn is_rule_enabled(&self, rule: Rule) -> bool {
         self.context.is_rule_enabled(rule)
     }
 
-    /// Returns whether any of the given rules should be checked.
     #[inline]
     pub(crate) const fn any_rule_enabled(&self, rules: &[Rule]) -> bool {
         self.context.any_rule_enabled(rules)
     }
 
-    /// Returns the [`IsolationLevel`] to isolate fixes for a given node.
-    ///
-    /// The primary use-case for fix isolation is to ensure that we don't delete all statements
-    /// in a given indented block, which would cause a syntax error. We therefore need to ensure
-    /// that we delete at most one statement per indented block per fixer pass. Fix isolation should
-    /// thus be applied whenever we delete a statement, but can otherwise be omitted.
     pub(crate) fn isolation(node_id: Option<NodeId>) -> IsolationLevel {
         node_id.map_or_default(|node_id| IsolationLevel::Group(node_id.into()))
     }
 
-    /// Parse a stringified type annotation as an AST expression,
-    /// e.g. `"List[str]"` in `x: "List[str]"`
-    ///
-    /// This method is a wrapper around [`ruff_python_parser::typing::parse_type_annotation`]
-    /// that adds caching.
     pub(crate) fn parse_type_annotation(
         &self,
         annotation: &ast::ExprStringLiteral,
@@ -599,11 +468,6 @@ impl<'a> Checker<'a> {
             .lookup_or_parse(annotation, self.locator.contents())
     }
 
-    /// Apply a test to an annotation expression,
-    /// abstracting over the fact that the annotation expression might be "stringized".
-    ///
-    /// A stringized annotation is one enclosed in string quotes:
-    /// `foo: "typing.Any"` means the same thing to a type checker as `foo: typing.Any`.
     pub(crate) fn match_maybe_stringized_annotation(
         &self,
         expr: &ast::Expr,
@@ -619,28 +483,16 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// Push `diagnostic` if the checker is not in a `@no_type_check` context.
     fn report_type_diagnostic<T: Violation>(&self, kind: T, range: TextRange) {
         if !self.semantic.in_no_type_check() {
             self.report_diagnostic(kind, range);
         }
     }
 
-    /// Return the [`PythonVersion`] to use for version-related lint rules.
-    ///
-    /// If the user did not provide a target version, this defaults to the lowest supported Python
-    /// version ([`PythonVersion::default`]).
-    ///
-    /// Note that this method should not be used for version-related syntax errors emitted by the
-    /// parser or the [`SemanticSyntaxChecker`], which should instead default to the _latest_
-    /// supported Python version.
     pub(crate) fn target_version(&self) -> PythonVersion {
         self.target_version.linter_version()
     }
 
-    /// Return the [`PythonVersion`] to use for syntax checking and future-import classification.
-    ///
-    /// This defaults to [`PythonVersion::latest`] when `target_version` is unset.
     pub(crate) fn parser_version(&self) -> PythonVersion {
         self.target_version.parser_version()
     }
@@ -651,14 +503,6 @@ impl<'a> Checker<'a> {
         self.semantic_checker = checker;
     }
 
-    /// Create a [`TypingImporter`] that will import `member` from either `typing` or
-    /// `typing_extensions`.
-    ///
-    /// On Python <`version_added_to_typing`, `member` is imported from `typing_extensions`, while
-    /// on Python >=`version_added_to_typing`, it is imported from `typing`.
-    ///
-    /// If the Python version is less than `version_added_to_typing` but
-    /// `LinterSettings::typing_extensions` is `false`, this method returns `None`.
     pub(crate) fn typing_importer<'b>(
         &'b self,
         member: &'b str,
@@ -678,28 +522,14 @@ impl<'a> Checker<'a> {
         })
     }
 
-    /// Return the [`LintContext`] for the current analysis.
-    ///
-    /// Note that you should always prefer calling methods like `settings`, `report_diagnostic`, or
-    /// `is_rule_enabled` directly on [`Checker`] when possible. This method exists only for the
-    /// rare cases where rules or helper functions need to be accessed by both a `Checker` and a
-    /// `LintContext` in different analysis phases.
     pub(crate) const fn context(&self) -> &'a LintContext<'a> {
         self.context
     }
 
-    /// Return the current [`DocstringState`].
     pub(crate) fn docstring_state(&self) -> DocstringState {
         self.docstring_state
     }
 
-    /// Returns `true` if the expression spanning `range` sits in a docstring position: it makes
-    /// up the whole of the current expression statement, and that statement is either the first
-    /// in a module, class or function body, or follows a simple assignment at module level or
-    /// in class scope (an attribute docstring).
-    ///
-    /// This only checks the position. Whether the expression is of a type that Python treats as
-    /// a docstring (a plain string literal) is up to the caller.
     pub(crate) fn in_docstring_position(&self, range: TextRange) -> bool {
         let stmt = self.semantic.current_statement();
         let Some(ast::StmtExpr { value, .. }) = stmt.as_expr_stmt() else {
@@ -743,10 +573,6 @@ pub(crate) struct TypingImporter<'a, 'b> {
 }
 
 impl TypingImporter<'_, '_> {
-    /// Create an [`Edit`] that makes the requested symbol available at `position`.
-    ///
-    /// See [`Importer::get_or_import_symbol`] for more details on the returned values and
-    /// [`Checker::typing_importer`] for a way to construct a [`TypingImporter`].
     pub(crate) fn import(&self, position: TextSize) -> Result<(Edit, String), ResolutionError> {
         let request = ImportRequest::import_from(self.source_module, self.member);
         self.checker
@@ -2470,7 +2296,6 @@ impl<'a> Visitor<'a> for Checker<'a> {
 }
 
 impl<'a> Checker<'a> {
-    /// Visit a [`Module`].
     fn visit_module(&mut self, python_ast: &'a Suite) {
         if let Some(globals) = Globals::from_body(python_ast) {
             self.semantic.set_globals(globals);
@@ -2478,8 +2303,6 @@ impl<'a> Checker<'a> {
         analyze::module(python_ast, self);
     }
 
-    /// Visit a list of [`Comprehension`] nodes, assumed to be the comprehensions that compose a
-    /// generator expression, like a list or set comprehension.
     fn visit_generators(&mut self, kind: GeneratorKind, generators: &'a [Comprehension]) {
         let mut iterator = generators.iter();
 
@@ -2526,7 +2349,6 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// Visit a body of [`Stmt`] nodes within a type-checking block.
     fn visit_type_checking_block(&mut self, body: &'a [Stmt]) {
         let snapshot = self.semantic.flags;
         self.semantic.flags |= SemanticModelFlags::TYPE_CHECKING_BLOCK;
@@ -2534,7 +2356,6 @@ impl<'a> Checker<'a> {
         self.semantic.flags = snapshot;
     }
 
-    /// Visit an [`Expr`], and treat it as a runtime-evaluated type annotation.
     fn visit_runtime_evaluated_annotation(&mut self, expr: &'a Expr) {
         let snapshot = self.semantic.flags;
         self.semantic.flags |= SemanticModelFlags::RUNTIME_EVALUATED_ANNOTATION;
@@ -2542,7 +2363,6 @@ impl<'a> Checker<'a> {
         self.semantic.flags = snapshot;
     }
 
-    /// Visit an [`Expr`], and treat it as a runtime-required type annotation.
     fn visit_runtime_required_annotation(&mut self, expr: &'a Expr) {
         let snapshot = self.semantic.flags;
         self.semantic.flags |= SemanticModelFlags::RUNTIME_REQUIRED_ANNOTATION;
@@ -2550,7 +2370,6 @@ impl<'a> Checker<'a> {
         self.semantic.flags = snapshot;
     }
 
-    /// Visit an [`Expr`], and treat it as a runtime-ambiguous type annotation.
     fn visit_runtime_ambiguous_annotation(&mut self, expr: &'a Expr) {
         let snapshot = self.semantic.flags;
         self.semantic.flags |= SemanticModelFlags::RUNTIME_AMBIGUOUS_ANNOTATION;
@@ -2558,17 +2377,6 @@ impl<'a> Checker<'a> {
         self.semantic.flags = snapshot;
     }
 
-    /// Visit an [`Expr`], and treat it as the value expression
-    /// of a [PEP 613] type alias.
-    ///
-    /// For example:
-    /// ```python
-    /// from typing import TypeAlias
-    ///
-    /// OptStr: TypeAlias = str | None  # We're visiting the RHS
-    /// ```
-    ///
-    /// [PEP 613]: https://peps.python.org/pep-0613/
     fn visit_annotated_type_alias_value(&mut self, expr: &'a Expr) {
         let snapshot = self.semantic.flags;
         self.semantic.flags |= SemanticModelFlags::ANNOTATED_TYPE_ALIAS;
@@ -2576,15 +2384,6 @@ impl<'a> Checker<'a> {
         self.semantic.flags = snapshot;
     }
 
-    /// Visit an [`Expr`], and treat it as the value expression
-    /// of a [PEP 695] type alias.
-    ///
-    /// For example:
-    /// ```python
-    /// type OptStr = str | None  # We're visiting the RHS
-    /// ```
-    ///
-    /// [PEP 695]: https://peps.python.org/pep-0695/#generic-type-alias
     fn visit_deferred_type_alias_value(&mut self, expr: &'a Expr) {
         let snapshot = self.semantic.flags;
         self.semantic.flags |= SemanticModelFlags::DEFERRED_TYPE_ALIAS;
@@ -2594,7 +2393,6 @@ impl<'a> Checker<'a> {
         self.semantic.flags = snapshot;
     }
 
-    /// Visit an [`Expr`], and treat it as a type definition.
     fn visit_type_definition(&mut self, expr: &'a Expr) {
         let snapshot = self.semantic.flags;
         self.semantic.flags |= SemanticModelFlags::TYPE_DEFINITION;
@@ -2602,7 +2400,6 @@ impl<'a> Checker<'a> {
         self.semantic.flags = snapshot;
     }
 
-    /// Visit an [`Expr`], and treat it as _not_ a type definition.
     fn visit_non_type_definition(&mut self, expr: &'a Expr) {
         let snapshot = self.semantic.flags;
         self.semantic.flags -= SemanticModelFlags::TYPE_DEFINITION;
@@ -2610,7 +2407,6 @@ impl<'a> Checker<'a> {
         self.semantic.flags = snapshot;
     }
 
-    /// Visit an [`Expr`], and treat it as the `typ` argument to `typing.cast`.
     fn visit_cast_type_argument(&mut self, arg: &'a Expr) {
         self.visit_type_definition(arg);
 
@@ -2619,9 +2415,6 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// Visit an [`Expr`], and treat it as a boolean test. This is useful for detecting whether an
-    /// expressions return value is significant, or whether the calling context only relies on
-    /// its truthiness.
     fn visit_boolean_test(&mut self, expr: &'a Expr) {
         let snapshot = self.semantic.flags;
         self.semantic.flags |= SemanticModelFlags::BOOLEAN_TEST;
@@ -2629,7 +2422,6 @@ impl<'a> Checker<'a> {
         self.semantic.flags = snapshot;
     }
 
-    /// Visit an [`ElifElseClause`]
     fn visit_elif_else_clause(&mut self, clause: &'a ElifElseClause) {
         if let Some(test) = &clause.test {
             self.visit_boolean_test(test);
@@ -2637,7 +2429,6 @@ impl<'a> Checker<'a> {
         self.visit_body(&clause.body);
     }
 
-    /// Add a [`Binding`] to the current scope, bound to the given name.
     fn add_binding(
         &mut self,
         name: &'a str,
@@ -2846,17 +2637,6 @@ impl<'a> Checker<'a> {
         })
     }
 
-    /// After initial traversal of the AST, visit all class bases that were deferred.
-    ///
-    /// This method should only be relevant in stub files, where forward references are
-    /// legal in class bases. For other kinds of Python files, using a forward reference
-    /// in a class base is never legal, so `self.visit.class_bases` should always be empty.
-    ///
-    /// For example, in a stub file:
-    /// ```python
-    /// class Foo(list[Bar]): ...  # <-- `Bar` is a forward reference in a class base
-    /// class Bar: ...
-    /// ```
     fn visit_deferred_class_bases(&mut self) {
         let snapshot = self.semantic.snapshot();
         let deferred_bases = std::mem::take(&mut self.visit.class_bases);
@@ -2882,25 +2662,25 @@ impl<'a> Checker<'a> {
         self.semantic.restore(snapshot);
     }
 
-    /// After initial traversal of the AST, visit all "future type definitions".
-    ///
-    /// A "future type definition" is a type definition where [PEP 563] semantics
-    /// apply (i.e., an annotation in a module that has `from __future__ import annotations`
-    /// at the top of the file, or an annotation in a stub file). These type definitions
-    /// support forward references, so they are deferred on initial traversal
-    /// of the source tree.
-    ///
-    /// For example:
-    /// ```python
-    /// from __future__ import annotations
-    ///
-    /// def foo() -> Bar:  # <-- return annotation is a "future type definition"
-    ///     return Bar()
-    ///
-    /// class Bar: pass
-    /// ```
-    ///
-    /// [PEP 563]: https://peps.python.org/pep-0563/
+    #[doc = " After initial traversal of the AST, visit all \"future type definitions\"."]
+    #[doc = ""]
+    #[doc = " A \"future type definition\" is a type definition where [PEP 563] semantics"]
+    #[doc = " apply (i.e., an annotation in a module that has `from __future__ import annotations`"]
+    #[doc = " at the top of the file, or an annotation in a stub file). These type definitions"]
+    #[doc = " support forward references, so they are deferred on initial traversal"]
+    #[doc = " of the source tree."]
+    #[doc = ""]
+    #[doc = " For example:"]
+    #[doc = " ```python"]
+    #[doc = " from __future__ import annotations"]
+    #[doc = ""]
+    #[doc = " def foo() -> Bar:  # <-- return annotation is a \"future type definition\""]
+    #[doc = "     return Bar()"]
+    #[doc = ""]
+    #[doc = " class Bar: pass"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " [PEP 563]: https://peps.python.org/pep-0563/"]
     fn visit_deferred_future_type_definitions(&mut self) {
         let snapshot = self.semantic.snapshot();
         while !self.visit.future_type_definitions.is_empty() {
@@ -2922,19 +2702,6 @@ impl<'a> Checker<'a> {
         self.semantic.restore(snapshot);
     }
 
-    /// After initial traversal of the AST, visit all [type parameter definitions].
-    ///
-    /// Type parameters natively support forward references,
-    /// so are always deferred during initial traversal of the source tree.
-    ///
-    /// For example:
-    /// ```python
-    /// class Foo[T: Bar]: pass  # <-- Forward reference used in definition of type parameter `T`
-    /// type X[T: Bar] = Foo[T]  # <-- Ditto
-    /// class Bar: pass
-    /// ```
-    ///
-    /// [type parameter definitions]: https://docs.python.org/3/reference/executionmodel.html#annotation-scopes
     fn visit_deferred_type_param_definitions(&mut self) {
         let snapshot = self.semantic.snapshot();
         while !self.visit.type_param_definitions.is_empty() {
@@ -2950,17 +2717,17 @@ impl<'a> Checker<'a> {
         self.semantic.restore(snapshot);
     }
 
-    /// After initial traversal of the AST, visit all "string type definitions",
-    /// i.e., type definitions that are enclosed within quotes so as to allow
-    /// the type definition to use forward references.
-    ///
-    /// For example:
-    /// ```python
-    /// def foo() -> "Bar":  # <-- return annotation is a "string type definition"
-    ///     return Bar()
-    ///
-    /// class Bar: pass
-    /// ```
+    #[doc = " After initial traversal of the AST, visit all \"string type definitions\","]
+    #[doc = " i.e., type definitions that are enclosed within quotes so as to allow"]
+    #[doc = " the type definition to use forward references."]
+    #[doc = ""]
+    #[doc = " For example:"]
+    #[doc = " ```python"]
+    #[doc = " def foo() -> \"Bar\":  # <-- return annotation is a \"string type definition\""]
+    #[doc = "     return Bar()"]
+    #[doc = ""]
+    #[doc = " class Bar: pass"]
+    #[doc = " ```"]
     fn visit_deferred_string_type_definitions(&mut self) {
         let snapshot = self.semantic.snapshot();
         while !self.visit.string_type_definitions.is_empty() {
@@ -3042,11 +2809,6 @@ impl<'a> Checker<'a> {
         self.semantic.restore(snapshot);
     }
 
-    /// After initial traversal of the AST, visit all function bodies.
-    ///
-    /// Function bodies are always deferred on initial traversal of the source tree,
-    /// as the body of a function may validly contain references to global-scope symbols
-    /// that were not yet defined at the point when the function was defined.
     fn visit_deferred_functions(&mut self) {
         let snapshot = self.semantic.snapshot();
         while !self.visit.functions.is_empty() {
@@ -3073,9 +2835,6 @@ impl<'a> Checker<'a> {
         self.semantic.restore(snapshot);
     }
 
-    /// After initial traversal of the source tree has been completed,
-    /// visit all lambdas. Lambdas are deferred during the initial traversal
-    /// for the same reason as function bodies.
     fn visit_deferred_lambdas(&mut self) {
         let snapshot = self.semantic.snapshot();
         while !self.visit.lambdas.is_empty() {
@@ -3127,9 +2886,6 @@ impl<'a> Checker<'a> {
         self.semantic.restore(snapshot);
     }
 
-    /// After initial traversal of the source tree has been completed,
-    /// recursively visit all AST nodes that were deferred on the first pass.
-    /// This includes lambdas, functions, type parameters, and type annotations.
     fn visit_deferred(&mut self) {
         while !self.visit.is_empty() {
             self.visit_deferred_class_bases();
@@ -3141,7 +2897,6 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// Run any lint rules that operate over the module exports (i.e., members of `__all__`).
     fn visit_exports(&mut self) {
         let snapshot = self.semantic.snapshot();
 
@@ -3199,10 +2954,6 @@ impl<'a> Checker<'a> {
         self.semantic.restore(snapshot);
     }
 
-    /// Report whether a module-level `__all__` assignment is being visited.
-    ///
-    /// This differs from [`SemanticModel::in_dunder_all_definition`], which is set only while
-    /// adding bindings for the entries in `__all__`.
     pub(crate) fn in_dunder_all_assignment(&self, parent: &Stmt) -> bool {
         if !self.semantic.current_scope().kind.is_module() {
             return false;
@@ -3352,10 +3103,6 @@ pub(crate) fn check_ast(
     semantic_errors.into_inner()
 }
 
-/// A type for collecting diagnostics in a given file.
-///
-/// [`LintContext::report_diagnostic`] can be used to obtain a [`DiagnosticGuard`], which will push
-/// a [`Violation`] to the contained [`Diagnostic`] collection on `Drop`.
 pub(crate) struct LintContext<'a> {
     diagnostics: RefCell<Vec<Diagnostic>>,
     source_file: LazySourceFile<'a>,
@@ -3364,7 +3111,6 @@ pub(crate) struct LintContext<'a> {
 }
 
 impl<'a> LintContext<'a> {
-    /// Create a new collector for `path` with an empty collection of `Diagnostic`s.
     pub(crate) fn new(path: &'a Path, contents: &'a str, settings: &'a LinterSettings) -> Self {
         let ignored = crate::fs::ignores_from_path(path, &settings.per_file_ignores);
         let rules = settings.rules.clone().without(&ignored);
@@ -3377,10 +3123,6 @@ impl<'a> LintContext<'a> {
         }
     }
 
-    /// Return a [`DiagnosticGuard`] for reporting a diagnostic.
-    ///
-    /// The guard derefs to a [`Diagnostic`], so it can be used to further modify the diagnostic
-    /// before it is added to the collection in the context on `Drop`.
     pub(crate) fn report_diagnostic<'chk, T: Violation>(
         &'chk self,
         kind: T,
@@ -3394,11 +3136,6 @@ impl<'a> LintContext<'a> {
         }
     }
 
-    /// Return a [`DiagnosticGuard`] for reporting a diagnostic if the corresponding rule is
-    /// enabled.
-    ///
-    /// The guard derefs to a [`Diagnostic`], so it can be used to further modify the diagnostic
-    /// before it is added to the collection in the context on `Drop`.
     pub(crate) fn report_diagnostic_if_enabled<'chk, T: Violation>(
         &'chk self,
         kind: T,
@@ -3417,10 +3154,6 @@ impl<'a> LintContext<'a> {
         }
     }
 
-    /// Return a [`DiagnosticGuard`] for reporting a diagnostic, with its fix title deferred.
-    ///
-    /// Prefer [`LintContext::report_diagnostic`] unless you need to attach sub-diagnostics before
-    /// the fix title. See its documentation for more details.
     #[expect(clippy::needless_pass_by_value)]
     pub(crate) fn report_custom_diagnostic<'chk, T: Violation>(
         &'chk self,
@@ -3452,11 +3185,6 @@ impl<'a> LintContext<'a> {
         guard
     }
 
-    /// Return a [`DiagnosticGuard`] for reporting a diagnostic, with its fix title deferred, if the
-    /// corresponding rule is enabled.
-    ///
-    /// Prefer [`LintContext::report_diagnostic_if_enabled`] unless you need to attach
-    /// sub-diagnostics before the fix title. See its documentation for more details.
     #[expect(unused)]
     fn report_custom_diagnostic_if_enabled<'chk, T: Violation>(
         &'chk self,
@@ -3502,7 +3230,6 @@ impl<'a> LintContext<'a> {
         self.diagnostics.get_mut().iter()
     }
 
-    /// The [`LinterSettings`] for the current analysis, including the enabled rules.
     pub(crate) const fn settings(&self) -> &LinterSettings {
         self.settings
     }
@@ -3536,80 +3263,43 @@ impl LazySourceFile<'_> {
 
 type BeforeDropFn = Box<dyn Fn(&mut Diagnostic)>;
 
-/// An abstraction for mutating a diagnostic.
-///
-/// Callers can build this guard by starting with `Checker::report_diagnostic`.
-///
-/// The primary function of this guard is to add the underlying diagnostic to the `Checker`'s list
-/// of diagnostics on `Drop`, while dereferencing to the underlying diagnostic for mutations like
-/// adding fixes or parent ranges.
 pub(crate) struct DiagnosticGuard<'a, 'b> {
-    /// The parent checker that will receive the diagnostic on `Drop`.
     context: &'a LintContext<'b>,
-    /// The diagnostic that we want to report.
-    ///
-    /// This is always `Some` until the `Drop` (or `defuse`) call.
     diagnostic: Option<Diagnostic>,
-    /// Functions to call before dropping the guard and storing the diagnostic.
     before_drop_fns: SmallVec<[BeforeDropFn; 1]>,
     rule: Rule,
 }
 
 impl DiagnosticGuard<'_, '_> {
-    /// Consume the underlying `Diagnostic` without emitting it.
-    ///
-    /// In general you should avoid constructing diagnostics that may not be emitted, but this
-    /// method can be used where this is unavoidable.
     pub(crate) fn defuse(mut self) {
         self.diagnostic = None;
     }
 
-    /// Set the message on the primary annotation for this diagnostic.
-    ///
-    /// If a message already exists on the primary annotation, then this
-    /// overwrites the existing message.
-    ///
-    /// This message is associated with the primary annotation created
-    /// for every `Diagnostic` that uses the `DiagnosticGuard` API.
-    /// Specifically, the annotation is derived from the `TextRange` given to
-    /// the `LintContext::report_diagnostic` API.
-    ///
-    /// Callers can add additional primary or secondary annotations via the
-    /// `DerefMut` trait implementation to a `Diagnostic`.
     pub(crate) fn set_primary_annotation_message(&mut self, message: impl IntoDiagnosticMessage) {
 
         let ann = self.primary_annotation_mut().unwrap();
         ann.set_message(message);
     }
 
-    /// Adds a tag on the primary annotation for this diagnostic.
-    ///
-    /// This tag is associated with the primary annotation created
-    /// for every `Diagnostic` that uses the `DiagnosticGuard` API.
-    /// Specifically, the annotation is derived from the `TextRange` given to
-    /// the `LintContext::report_diagnostic` API.
-    ///
-    /// Callers can add additional primary or secondary annotations via the
-    /// `DerefMut` trait implementation to a `Diagnostic`.
     pub(crate) fn add_primary_tag(&mut self, tag: DiagnosticTag) {
         let ann = self.primary_annotation_mut().unwrap();
         ann.push_tag(tag);
     }
 
-    /// Register a function to call before dropping the guard.
-    ///
-    /// This is intended for use with the [`Checker::report_custom_diagnostic`]
-    /// or [`LintContext::report_custom_diagnostic`] methods in cases where a
-    /// fix title should be added as a `help` diagnostic after all other
-    /// sub-diagnostics. `report_custom_diagnostic` uses this method to defer
-    /// adding the fix title, but you can defer additional diagnostics if you
-    /// want them to appear after the fix title. For example:
-    ///
-    /// ```ignore
-    /// let mut diagnostic = checker.report_custom_diagnostic(MyViolation, range);
-    /// diagnostic.info("This will appear first");
-    /// diagnostic.before_drop(|diag| diag.info("This will appear last, after the fix title"));
-    /// ```
+    #[doc = " Register a function to call before dropping the guard."]
+    #[doc = ""]
+    #[doc = " This is intended for use with the [`Checker::report_custom_diagnostic`]"]
+    #[doc = " or [`LintContext::report_custom_diagnostic`] methods in cases where a"]
+    #[doc = " fix title should be added as a `help` diagnostic after all other"]
+    #[doc = " sub-diagnostics. `report_custom_diagnostic` uses this method to defer"]
+    #[doc = " adding the fix title, but you can defer additional diagnostics if you"]
+    #[doc = " want them to appear after the fix title. For example:"]
+    #[doc = ""]
+    #[doc = " ```ignore"]
+    #[doc = " let mut diagnostic = checker.report_custom_diagnostic(MyViolation, range);"]
+    #[doc = " diagnostic.info(\"This will appear first\");"]
+    #[doc = " diagnostic.before_drop(|diag| diag.info(\"This will appear last, after the fix title\"));"]
+    #[doc = " ```"]
     fn before_drop<F>(&mut self, f: F)
     where
         F: Fn(&mut Diagnostic) + 'static,
@@ -3626,7 +3316,6 @@ impl DiagnosticGuard<'_, '_> {
             .resolve_applicability(self.rule, fix.applicability())
     }
 
-    /// Set the [`Fix`] used to fix the diagnostic.
     #[inline]
     pub(crate) fn set_fix(&mut self, fix: Fix) {
         if !self.context.rules.should_fix(self.rule) {
@@ -3640,8 +3329,6 @@ impl DiagnosticGuard<'_, '_> {
             .set_fix(fix.with_applicability(applicability));
     }
 
-    /// Set the [`Fix`] used to fix the diagnostic, if the provided function returns `Ok`.
-    /// Otherwise, log the error.
     #[inline]
     pub(crate) fn try_set_fix(&mut self, func: impl FnOnce() -> anyhow::Result<Fix>) {
         match func() {
@@ -3650,8 +3337,6 @@ impl DiagnosticGuard<'_, '_> {
         }
     }
 
-    /// Set the [`Fix`] used to fix the diagnostic, if the provided function returns `Ok`.
-    /// Otherwise, log the error.
     #[inline]
     pub(crate) fn try_set_optional_fix(
         &mut self,
@@ -3664,7 +3349,6 @@ impl DiagnosticGuard<'_, '_> {
         }
     }
 
-    /// Add a secondary annotation with the given message and range.
     pub(crate) fn secondary_annotation<'a>(
         &mut self,
         message: impl IntoDiagnosticMessage + 'a,
@@ -3680,7 +3364,6 @@ impl DiagnosticGuard<'_, '_> {
         self.diagnostic.as_mut().unwrap().annotate(ann);
     }
 
-    /// Add a secondary annotation without a message at the given range.
     pub(crate) fn secondary_annotation_without_message(&mut self, range: impl Ranged) {
         let span = Span::from(self.context.source_file().clone()).with_range(range.range());
         let ann = Annotation::secondary(span);
@@ -3696,7 +3379,6 @@ impl std::ops::Deref for DiagnosticGuard<'_, '_> {
     }
 }
 
-/// Return a mutable borrow of the diagnostic in this guard.
 impl std::ops::DerefMut for DiagnosticGuard<'_, '_> {
     fn deref_mut(&mut self) -> &mut Diagnostic {
         self.diagnostic.as_mut().unwrap()

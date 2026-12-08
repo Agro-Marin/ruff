@@ -40,9 +40,6 @@ type ProcessSatisfied<'a, 'db, L, B> = dyn Fn(
     ) -> ControlFlow<B>
     + 'a;
 
-/// Whether [`SolutionWalker`] walks a BDD or its negation. (We can walk the negation of a BDD
-/// lazily, which is more efficient than actually constructing the negation and then walking it
-/// normally.)
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub(super) enum Polarity {
     Positive,
@@ -72,34 +69,18 @@ impl<B> Break<B> {
 
 pub(super) struct SolutionWalker<'db, L> {
     source_orders: FxIndexSet<AtomicConstraintId>,
-    /// The relation before non-inferable variables are projected away. Used to recover the
-    /// original upper bounds for diagnostics, since projected paths can contain derived bounds
-    /// that obscure the original evidence.
     original_node: NodeId,
     inferable: TypeVarSet<'db>,
     inferable_support: Support,
     limits: L,
-    /// How many rejected paths can be rechecked within the traversal budget.
     remaining_failed_paths: Option<usize>,
 
     declared_constraint_solutions: FxHashMap<BoundTypeVarIdentity<'db>, Type<'db>>,
 
-    /// Nodes that we have already explored. We can't cache this only on the node ID, since the
-    /// constraints that are in scope when we encounter the node can affect how we interpret its
-    /// downstream edges. But we also don't want to consider _all_ of the constraints on the path;
-    /// we only want to consider the ones that are relevant to the node and its descendants.
     explored_nodes: FxHashSet<ExploredNodeKey>,
 
-    /// Nodes that we have already checked the satisfiability of.
     node_is_satisfiable_on_path_cache: FxHashMap<ExploredNodeKey, bool>,
 
-    /// Candidate solutions for each satisfiable path in the BDD.
-    ///
-    /// We will check these solutions against the declared upper bounds (TODO and constraints) of
-    /// all relevant typevars (both inferable and non-inferable). Note that we will still create a
-    /// candidate solution for satisfiable paths that do _not_ satisfy the upper bounds and
-    /// constraints. Those paths will have a [`validity`][CandidateSolution::validity] of
-    /// [`Invalid`][SolutionValidity::Invalid].
     pending: Vec<PendingCandidateSolution<'db>>,
 
     unspecialized_type_var_policy: UnspecializedTypeVarPolicy,
@@ -108,11 +89,8 @@ pub(super) struct SolutionWalker<'db, L> {
 }
 
 struct PendingCandidateSolution<'db> {
-    /// The candidate solution for a satisfiable path in the BDD
     candidate: CandidateSolution<'db>,
 
-    /// The `source_orders` of the constraints in the path that this candidate solution was created
-    /// from. We retain this so that our final result is sorted in a stable order.
     source_orders: Vec<usize>,
 }
 
@@ -150,7 +128,6 @@ impl<'db, L: SolutionLimits> SolutionWalker<'db, L> {
         self
     }
 
-    /// Returns an iterator of the positive and negative constraints on the current path
     fn constrained_assignments(
         path: &PathAssignments,
     ) -> impl Iterator<Item = AtomicConstraintId> + Clone {
@@ -159,8 +136,6 @@ impl<'db, L: SolutionLimits> SolutionWalker<'db, L> {
             .filter_map(|(assignment, _)| assignment.as_constrained())
     }
 
-    /// Returns an iterator of the constraints on the current path that mention any typevar in the
-    /// given support
     fn constrained_assignments_mentioning(
         storage: &ConstraintSetStorage<'db>,
         path: &PathAssignments,
@@ -177,8 +152,6 @@ impl<'db, L: SolutionLimits> SolutionWalker<'db, L> {
             })
     }
 
-    /// With every atom on this path false, the diagram reaches its false terminal.
-    /// Add those assignments to the path and check whether they can hold together.
     pub(super) fn has_all_negative_counterexample(
         &self,
         db: &'db dyn Db,
@@ -213,8 +186,6 @@ impl<'db, L: SolutionLimits> SolutionWalker<'db, L> {
             .map_continue(|satisfiable| !satisfiable)
     }
 
-    /// Visit a BDD node and all of its descendants. We will add pending candidate solutions for
-    /// any satisfiable path we discover from the node.
     #[expect(clippy::too_many_arguments)]
     pub(super) fn visit_node(
         &mut self,
@@ -246,9 +217,6 @@ impl<'db, L: SolutionLimits> SolutionWalker<'db, L> {
         self.visit_node_inner(db, env, storage, path, polarity, node, validations)
     }
 
-    /// Count the visits required to validate independent binary choices of lower bounds, e.g.
-    /// `(A ≤ T or B ≤ T) and (C ≤ T or D ≤ T)`. Each rejected path repeats its lower-bound
-    /// scan during failure attribution.
     fn binary_lower_bound_visits(
         &self,
         db: &'db dyn Db,
@@ -338,8 +306,6 @@ impl<'db, L: SolutionLimits> SolutionWalker<'db, L> {
         Some((visits, bounds_per_path))
     }
 
-    /// Visit a BDD node and all of its descendants, invoking the `process_satisfied` callback for
-    /// any satisfiable path that is discovered.
     #[expect(clippy::too_many_arguments)]
     fn visit_node_inner(
         &mut self,
@@ -442,9 +408,6 @@ impl<'db, L: SolutionLimits> SolutionWalker<'db, L> {
         ControlFlow::Continue(())
     }
 
-    /// Returns whether there is _any_ satisfiable path in `node`, assuming that the assignments in
-    /// `path` already hold. Avoids walking the entire subtree if possible, by returning early once
-    /// we find the first satisfied path.
     #[expect(clippy::too_many_arguments)]
     fn node_is_satisfiable_on_path(
         &mut self,
@@ -667,7 +630,6 @@ impl<'db, L: SolutionLimits> SolutionWalker<'db, L> {
         ControlFlow::Continue(())
     }
 
-    /// Visits one of the outgoing edges from a BDD node.
     #[expect(clippy::too_many_arguments)]
     fn visit_atomic_edge<B>(
         &mut self,
@@ -776,16 +738,6 @@ impl<'db, L: SolutionLimits> SolutionWalker<'db, L> {
         evidence.finish(db, env, storage, bound_typevar, self.inferable)
     }
 
-    /// Check an inferable variable's lower bound against its declared upper bound without
-    /// restricting caller-fixed variables.
-    ///
-    /// For example, if `S <= T`, `T: str`, `T` is inferable, and `S` is fixed by the caller, the
-    /// ordinary path walk can derive `S <= str` and accept the path under that condition. That
-    /// condition must instead hold for every specialization permitted by `S`'s own declaration;
-    /// an unconstrained `S` might be `int`.
-    ///
-    /// TODO(#29027): Scoped quantifiers may allow this check to be expressed more directly by
-    /// universally quantifying the caller-fixed variables.
     fn inferred_lower_satisfies_upper_bound(
         &mut self,
         db: &'db dyn Db,
@@ -914,9 +866,6 @@ impl<'db, L: SolutionLimits> SolutionWalker<'db, L> {
         !when.is_never_satisfied(db, env, storage, self.inferable, when_source_order)
     }
 
-    /// Finds evidence that excludes every declared constraint without relying on both sides of
-    /// the inferred range together. A conflict between otherwise valid bounds is not itself a
-    /// violation of the type variable's declaration.
     fn constraint_failure_evidence(
         &mut self,
         db: &'db dyn Db,
@@ -1025,8 +974,6 @@ impl<'db, L: SolutionLimits> SolutionWalker<'db, L> {
         )
     }
 
-    /// Having found a satisfiable path in the BDD, validates that path against the declared upper
-    /// bound (TODO and constraints) of all relevant typevars.
     fn validate_satisfied_path(
         &mut self,
         db: &'db dyn Db,
@@ -1392,16 +1339,6 @@ impl<'db, L: SolutionLimits> SolutionWalker<'db, L> {
         ControlFlow::Continue(satisfied.into_inner())
     }
 
-    /// Create a pending candidate solution for the current path.
-    ///
-    /// This method is fallible because a path to the `true` terminal might still be unsatisfiable,
-    /// if it introduces conflicting bounds for a typevar. (The sequent map _should_ detect most
-    /// cases of conflicting bounds, but we have some final last-minute checks here to catch cases
-    /// that the sequent map can't handle yet.)
-    ///
-    /// TODO(dcreager): I consider this a bug in the sequent map, which should be addressed in its
-    /// own right, since there are many other methods that assume that a path to `true` terminal
-    /// indicates satisfiability.
     fn pending_candidate_solution(
         &self,
         db: &'db dyn Db,
@@ -1569,11 +1506,6 @@ impl<'db, L: SolutionLimits> SolutionWalker<'db, L> {
         ControlFlow::Continue(true)
     }
 
-    /// Having already determined that a satisfiable path violates the declared upper bounds (TODO
-    /// and constraints) of the relevant typevars, determines _which particular_ upper bounds or
-    /// constraints were violated. Adds an [`Invalid`][SolutionValidity::Invalid] candidate
-    /// solution for the path recording those violations, so that a later stage can transform them
-    /// into useful diagnostics.
     fn attribute_typevar_failures(
         &mut self,
         db: &'db dyn Db,
@@ -1721,10 +1653,8 @@ impl<'db, L: SolutionLimits> SolutionWalker<'db, L> {
     }
 }
 
-/// Validations that must be verified for each candidate solution.
 #[derive(Default)]
 struct Validations<'db> {
-    /// Type variables whose assignments can affect declared-domain validation.
     support: Support,
     upper_bounds: FxIndexMap<BoundTypeVarInstance<'db>, UpperBound>,
     constrained: FxIndexMap<BoundTypeVarInstance<'db>, Constrained<'db>>,

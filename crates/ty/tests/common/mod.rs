@@ -1,5 +1,3 @@
-//! Shared fixtures for ty CLI integration tests.
-
 use std::{
     path::{Path, PathBuf},
     process::Command,
@@ -86,7 +84,6 @@ impl CliTest {
         Ok(())
     }
 
-    /// Add a filter to the settings and rebind them.
     #[must_use]
     pub fn with_filter(mut self, pattern: &str, replacement: &str) -> Self {
         self.settings.add_filter(pattern, replacement);

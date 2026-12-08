@@ -1,5 +1,3 @@
-//! Settings for the `flake8-quotes` plugin.
-
 use serde::{Deserialize, Serialize};
 use std::fmt::{Display, Formatter};
 
@@ -11,10 +9,10 @@ use ruff_macros::CacheKey;
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 #[derive(Default)]
 pub enum Quote {
-    /// Use double quotes.
+    #[doc = " Use double quotes."]
     #[default]
     Double,
-    /// Use single quotes.
+    #[doc = " Use single quotes."]
     Single,
 }
 
@@ -71,7 +69,6 @@ impl Quote {
         }
     }
 
-    /// Get the character used to represent this quote.
     pub(crate) const fn as_char(self) -> char {
         match self {
             Self::Double => '"',

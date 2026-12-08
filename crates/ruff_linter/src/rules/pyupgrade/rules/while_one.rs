@@ -6,30 +6,30 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for `while` loops that use `1` as their condition.
-///
-/// ## Why is this bad?
-/// `while 1:` is a Python 2 idiom, where `True` was a global that could be
-/// rebound and so had to be loaded and tested on every iteration. In Python 3
-/// `True` is a keyword, so both spellings compile to the same bytecode and
-/// `while True:` is clearer about the loop being infinite.
-///
-/// ## Example
-/// ```python
-/// while 1:
-///     print("Hello, world!")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// while True:
-///     print("Hello, world!")
-/// ```
-///
-/// ## References
-/// - [Python documentation: `while`](https://docs.python.org/3/reference/compound_stmts.html#the-while-statement)
-/// - [PEP 285 – Adding a bool type](https://peps.python.org/pep-0285/)
+#[doc = r#"## What it does
+Checks for `while` loops that use `1` as their condition.
+
+## Why is this bad?
+`while 1:` is a Python 2 idiom, where `True` was a global that could be
+rebound and so had to be loaded and tested on every iteration. In Python 3
+`True` is a keyword, so both spellings compile to the same bytecode and
+`while True:` is clearer about the loop being infinite.
+
+## Example
+```python
+while 1:
+    print("Hello, world!")
+```
+
+Use instead:
+```python
+while True:
+    print("Hello, world!")
+```
+
+## References
+- [Python documentation: `while`](https://docs.python.org/3/reference/compound_stmts.html#the-while-statement)
+- [PEP 285 – Adding a bool type](https://peps.python.org/pep-0285/)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.16.3", category = Category::Style)]
 pub(crate) struct WhileOne;
@@ -45,7 +45,6 @@ impl AlwaysFixableViolation for WhileOne {
     }
 }
 
-/// UP048
 pub(crate) fn while_one(checker: &Checker, while_stmt: &ast::StmtWhile) {
     let Expr::NumberLiteral(ast::ExprNumberLiteral {
         value: Number::Int(value),

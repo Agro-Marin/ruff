@@ -7,29 +7,29 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for trailing whitespace after a decorator's opening `@`.
-///
-/// ## Why is this bad?
-/// Including whitespace after the `@` symbol is not compliant with
-/// [PEP 8].
-///
-/// ## Example
-///
-/// ```python
-/// @ decorator
-/// def func():
-///    pass
-/// ```
-///
-/// Use instead:
-/// ```python
-/// @decorator
-/// def func():
-///   pass
-/// ```
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#maximum-line-length
+#[doc = r#"## What it does
+Checks for trailing whitespace after a decorator's opening `@`.
+
+## Why is this bad?
+Including whitespace after the `@` symbol is not compliant with
+[PEP 8].
+
+## Example
+
+```python
+@ decorator
+def func():
+   pass
+```
+
+Use instead:
+```python
+@decorator
+def func():
+  pass
+```
+
+[PEP 8]: https://peps.python.org/pep-0008/#maximum-line-length"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.5.1", category = Category::Formatting)]
 pub(crate) struct WhitespaceAfterDecorator;
@@ -45,7 +45,6 @@ impl AlwaysFixableViolation for WhitespaceAfterDecorator {
     }
 }
 
-/// E204
 pub(crate) fn whitespace_after_decorator(checker: &Checker, decorator_list: &[Decorator]) {
     for decorator in decorator_list {
         let decorator_text = checker.locator().slice(decorator);

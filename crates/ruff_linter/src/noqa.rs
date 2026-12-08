@@ -26,11 +26,6 @@ use crate::settings::types::PreviewMode;
 use crate::suppression::{self, Suppressions};
 use crate::warn_user_once;
 
-/// Generates an array of edits that matches the length of `diagnostics`.
-/// Each potential edit in the array is paired, in order, with the associated diagnostic.
-/// Each edit will add a suppression comment to the appropriate line in the source to hide
-/// the diagnostic. These edits may conflict with each other and should not be applied
-/// simultaneously.
 #[expect(clippy::too_many_arguments)]
 pub fn generate_suppression_edits(
     path: &Path,
@@ -60,13 +55,9 @@ pub fn generate_suppression_edits(
     build_suppression_edits_by_diagnostic(comments, locator, line_ending, None, suppression_kind)
 }
 
-/// A directive to ignore a set of rules either for a given line of Python source code or an entire file (e.g.,
-/// `# noqa: F401, F841` or `#ruff: noqa: F401, F841`).
 #[derive(Debug)]
 pub(crate) enum Directive<'a> {
-    /// The `noqa` directive ignores all rules (e.g., `# noqa`).
     All(All),
-    /// The `noqa` directive ignores specific rules (e.g., `# noqa: F401, F841`).
     Codes(Codes<'a>),
 }
 
@@ -85,13 +76,11 @@ pub(crate) struct All {
 }
 
 impl Ranged for All {
-    /// The range of the `noqa` directive.
     fn range(&self) -> TextRange {
         self.range
     }
 }
 
-/// An individual rule code in a `noqa` directive (e.g., `F401`).
 #[derive(Debug)]
 pub(crate) struct Code<'a> {
     code: &'a str,
@@ -99,7 +88,6 @@ pub(crate) struct Code<'a> {
 }
 
 impl<'a> Code<'a> {
-    /// The code that is ignored by the `noqa` directive.
     pub(crate) fn as_str(&self) -> &'a str {
         self.code
     }
@@ -112,7 +100,6 @@ impl Display for Code<'_> {
 }
 
 impl Ranged for Code<'_> {
-    /// The range of the rule code.
     fn range(&self) -> TextRange {
         self.range
     }
@@ -125,13 +112,10 @@ pub(crate) struct Codes<'a> {
 }
 
 impl Codes<'_> {
-    /// Returns an iterator over the [`Code`]s in the `noqa` directive.
     pub(crate) fn iter(&self) -> std::slice::Iter<'_, Code<'_>> {
         self.codes.iter()
     }
 
-    /// Returns `true` if the string list of `codes` includes `code` (or an alias
-    /// thereof).
     pub(crate) fn includes<T: for<'a> PartialEq<&'a str>>(&self, needle: &T) -> bool {
         self.iter()
             .any(|code| *needle == get_redirect_target(code.as_str()).unwrap_or(code.as_str()))
@@ -143,13 +127,11 @@ impl Codes<'_> {
 }
 
 impl Ranged for Codes<'_> {
-    /// The range of the `noqa` directive.
     fn range(&self) -> TextRange {
         self.range
     }
 }
 
-/// Returns `true` if the given [`Rule`] is ignored at the specified `lineno`.
 pub(crate) fn rule_is_ignored(
     code: Rule,
     offset: TextSize,
@@ -175,17 +157,13 @@ pub(crate) fn rule_is_ignored(
     }
 }
 
-/// A summary of the file-level exemption as extracted from [`FileNoqaDirectives`].
 #[derive(Debug)]
 pub(crate) enum FileExemption {
-    /// The file is exempt from all rules.
     All(Vec<Rule>),
-    /// The file is exempt from the given rules.
     Codes(Vec<Rule>),
 }
 
 impl FileExemption {
-    /// Returns `true` if the file is exempt from the given rule.
     pub(crate) fn includes(&self, needle: Rule) -> bool {
         match self {
             FileExemption::All(_) => true,
@@ -193,7 +171,6 @@ impl FileExemption {
         }
     }
 
-    /// Returns `true` if the file is exempt from the rule with the given name.
     pub(crate) fn includes_name(&self, needle: LintName) -> bool {
         match self {
             FileExemption::All(_) => true,
@@ -201,8 +178,6 @@ impl FileExemption {
         }
     }
 
-    /// Returns `true` if the file exemption lists the rule directly, rather than via a blanket
-    /// exemption.
     pub(crate) fn enumerates(&self, needle: Rule) -> bool {
         let codes = match self {
             FileExemption::All(codes) => codes,
@@ -232,31 +207,23 @@ impl<'a> From<&'a FileNoqaDirectives<'a>> for FileExemption {
     }
 }
 
-/// The directive for a file-level exemption (e.g., `# ruff: noqa`) from an individual line.
 #[derive(Debug)]
 pub(crate) struct FileNoqaDirectiveLine<'a> {
-    /// The range of the text line for which the noqa directive applies.
     pub(crate) range: TextRange,
-    /// The blanket noqa directive.
     pub(crate) parsed_file_exemption: Directive<'a>,
-    /// The codes that are ignored by the parsed exemptions.
     pub(crate) matches: Vec<Rule>,
 }
 
 impl Ranged for FileNoqaDirectiveLine<'_> {
-    /// The range of the `noqa` directive.
     fn range(&self) -> TextRange {
         self.range
     }
 }
 
-/// All file-level exemptions (e.g., `# ruff: noqa`) from a given Python file.
 #[derive(Debug)]
 pub(crate) struct FileNoqaDirectives<'a>(Vec<FileNoqaDirectiveLine<'a>>);
 
 impl<'a> FileNoqaDirectives<'a> {
-    /// Extract the [`FileNoqaDirectives`] for a given Python source file, enumerating any rules
-    /// that are globally ignored within the file.
     pub(crate) fn extract(
         locator: &Locator<'a>,
         comment_ranges: &CommentRanges,
@@ -342,14 +309,12 @@ impl<'a> FileNoqaDirectives<'a> {
     }
 }
 
-/// Output of lexing a `noqa` directive.
 #[derive(Debug)]
 pub(crate) struct NoqaLexerOutput<'a> {
     warnings: Vec<LexicalWarning>,
     directive: Directive<'a>,
 }
 
-/// Lexes in-line `noqa` comment, e.g. `# noqa: F401`
 fn lex_inline_noqa(
     comment_range: TextRange,
     source: &str,
@@ -358,8 +323,6 @@ fn lex_inline_noqa(
     lexer.lex_inline_noqa()
 }
 
-/// Return the range of the rule identifier at `offset` within `comment_range`, if it exists and is
-/// part of a file-level or line-level `noqa` comment.
 pub(crate) fn rule_identifier_range_at_offset(
     source: &str,
     comment_range: TextRange,
@@ -382,7 +345,6 @@ pub(crate) fn rule_identifier_range_at_offset(
         .find(|range| range.contains(offset))
 }
 
-/// Lexes file-level exemption comment, e.g. `# ruff: noqa: F401`
 fn lex_file_exemption(
     comment_range: TextRange,
     source: &str,
@@ -397,34 +359,17 @@ pub(crate) fn lex_codes(text: &str) -> Result<Vec<Code<'_>>, LexicalError> {
     Ok(lexer.codes)
 }
 
-/// Lexer for `noqa` comment lines.
-///
-/// Assumed to be initialized with range or offset starting
-/// at the `#` at the beginning of a `noqa` comment.
 #[derive(Debug)]
 struct NoqaLexer<'a> {
-    /// Length between offset and end of comment range
     line_length: TextSize,
-    /// Contains convenience methods for lexing
     cursor: Cursor<'a>,
-    /// Byte offset of the start of putative `noqa` comment
-    ///
-    /// Note: This is updated in the course of lexing in the case
-    /// where there are multiple comments in a comment range.
-    /// Ex) `# comment # noqa: F401`
-    /// start^         ^-- changed to here during lexing
     offset: TextSize,
-    /// Non-fatal warnings collected during lexing
     warnings: Vec<LexicalWarning>,
-    /// Tracks whether we are lexing in a context with a missing delimiter
-    /// e.g. at `C` in `F401C402`.
     missing_delimiter: bool,
-    /// Rule codes collected during lexing
     codes: Vec<Code<'a>>,
 }
 
 impl<'a> NoqaLexer<'a> {
-    /// Initialize [`NoqaLexer`] in the given range of source text.
     fn in_range(range: TextRange, source: &'a str) -> Self {
         Self {
             line_length: range.len(),
@@ -505,7 +450,6 @@ impl<'a> NoqaLexer<'a> {
         Ok(None)
     }
 
-    /// Collect codes in `noqa` comment.
     fn lex_directive(mut self) -> Result<NoqaLexerOutput<'a>, LexicalError> {
         let range = TextRange::at(self.offset, self.position());
 
@@ -626,7 +570,6 @@ impl<'a> NoqaLexer<'a> {
         Ok(())
     }
 
-    /// Push current token to stack of [`Code`] objects
     fn push_code(&mut self, code: &'a str) {
         self.codes.push(Code {
             code,
@@ -634,13 +577,11 @@ impl<'a> NoqaLexer<'a> {
         });
     }
 
-    /// Consume whitespace
     #[inline]
     fn eat_whitespace(&mut self) {
         self.cursor.eat_while(char::is_whitespace);
     }
 
-    /// Current token range relative to offset
     #[inline]
     fn token_range(&self) -> TextRange {
         let end = self.position();
@@ -649,14 +590,12 @@ impl<'a> NoqaLexer<'a> {
         TextRange::at(end - len, len)
     }
 
-    /// Retrieves the current position of the cursor within the line.
     #[inline]
     fn position(&self) -> TextSize {
         self.line_length - self.cursor.text_len()
     }
 }
 
-/// Helper to check if "noqa" (case-insensitive) appears at the given position
 #[inline]
 fn is_noqa_uncased(text: &str) -> bool {
     matches!(
@@ -665,7 +604,6 @@ fn is_noqa_uncased(text: &str) -> bool {
     )
 }
 
-/// Indicates recoverable error encountered while lexing with [`NoqaLexer`]
 #[derive(Debug, Clone, Copy)]
 enum LexicalWarning {
     MissingItem(TextRange),
@@ -692,15 +630,10 @@ impl Ranged for LexicalWarning {
     }
 }
 
-/// Fatal error occurring while lexing a `noqa` comment as in [`NoqaLexer`]
 #[derive(Debug)]
 pub(crate) enum LexicalError {
-    /// The `noqa` directive was missing valid codes (e.g., `# noqa: unused-import` instead of `# noqa: F401`).
     MissingCodes,
-    /// The `noqa` directive used an invalid suffix (e.g., `# noqa; F401` instead of `# noqa: F401`).
     InvalidSuffix,
-    /// The `noqa` code matched the regex "[A-Z]+[0-9]+" with text remaining
-    /// (e.g. `# noqa: F401abc`)
     InvalidCodeSuffix,
 }
 
@@ -725,16 +658,12 @@ impl Display for LexicalError {
 
 impl Error for LexicalError {}
 
-/// The kind of suppression comment to be added to suppress a diagnostic.
 #[derive(Copy, Clone, Debug)]
 pub enum SuppressionKind {
-    /// A `noqa` comment
     Noqa,
-    /// A `ruff: ignore` comment
     Ignore,
 }
 
-/// Adds suppression comments to suppress all messages of a file.
 #[expect(clippy::too_many_arguments)]
 pub(crate) fn add_suppression(
     path: &Path,
@@ -1109,8 +1038,6 @@ fn generate_suppression_edit<'a>(
     }
 }
 
-/// Returns the range to replace when updating an existing suppression directive, along with whether
-/// the directive is on an otherwise blank line.
 fn suppression_edit_range(
     locator: &Locator,
     line_range: TextRange,
@@ -1138,18 +1065,13 @@ fn push_codes<I: Display>(writer: &mut dyn std::fmt::Write, codes: impl Iterator
 
 #[derive(Debug)]
 pub(crate) struct NoqaDirectiveLine<'a> {
-    /// The range of the text line for which the noqa directive applies.
     pub(crate) range: TextRange,
-    /// The noqa directive.
     pub(crate) directive: Directive<'a>,
-    /// The codes that are ignored by the directive.
     pub(crate) matches: Vec<Rule>,
-    /// Whether the directive applies to `range.end`.
     pub(crate) includes_end: bool,
 }
 
 impl Ranged for NoqaDirectiveLine<'_> {
-    /// The range of the `noqa` directive.
     fn range(&self) -> TextRange {
         self.range
     }
@@ -1250,8 +1172,6 @@ impl<'a> NoqaDirectives<'a> {
     }
 }
 
-/// Remaps offsets falling into one of the ranges to instead check for a noqa comment on the
-/// line specified by the offset.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct NoqaMapping {
     ranges: Vec<TextRange>,
@@ -1264,7 +1184,6 @@ impl NoqaMapping {
         }
     }
 
-    /// Returns the re-mapped position or `position` if no mapping exists.
     pub(crate) fn resolve(&self, offset: TextSize) -> TextSize {
         let index = self.ranges.binary_search_by(|range| {
             if range.end() < offset {

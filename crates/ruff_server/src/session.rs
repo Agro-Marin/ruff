@@ -1,5 +1,3 @@
-//! Data model, state management, and configuration resolution.
-
 use std::path::Path;
 use std::sync::Arc;
 
@@ -26,30 +24,20 @@ mod options;
 mod request_queue;
 mod settings;
 
-/// The global state for the LSP
 pub(crate) struct Session {
-    /// Used to retrieve information about open documents and settings.
     index: index::Index,
-    /// The global position encoding, negotiated during LSP initialization.
     position_encoding: PositionEncoding,
-    /// Global settings provided by the client.
     global_settings: GlobalClientSettings,
 
-    /// Set at startup so client settings cannot enable external formatting in an untrusted workspace.
     workspace_trust: WorkspaceTrust,
 
-    /// Tracks what LSP features the client supports and doesn't support.
     resolved_client_capabilities: Arc<ResolvedClientCapabilities>,
 
-    /// Tracks the pending requests between client and server.
     request_queue: RequestQueue,
 
-    /// Has the client requested the server to shutdown.
     shutdown_requested: bool,
 }
 
-/// An immutable snapshot of `Session` that references
-/// a specific document.
 pub(crate) struct DocumentSnapshot {
     resolved_client_capabilities: Arc<ResolvedClientCapabilities>,
     client_settings: Arc<settings::ClientSettings>,
@@ -100,7 +88,6 @@ impl Session {
         self.index.key_from_uri(uri)
     }
 
-    /// Creates a document snapshot with the URI referencing the document to snapshot.
     pub(crate) fn take_snapshot(&self, uri: Uri) -> Option<DocumentSnapshot> {
         let key = self.key_from_uri(uri);
         Some(DocumentSnapshot {
@@ -115,19 +102,14 @@ impl Session {
         })
     }
 
-    /// Iterates over the LSP URIs for all open text documents. These URIs are valid file paths.
     pub(super) fn text_document_uris(&self) -> impl Iterator<Item = &Uri> + '_ {
         self.index.text_document_uris()
     }
 
-    /// Iterates over the LSP URIs for all open notebook documents. These URIs are valid file paths.
     pub(super) fn notebook_document_uris(&self) -> impl Iterator<Item = &Uri> + '_ {
         self.index.notebook_document_uris()
     }
 
-    /// Updates a text document at the associated `key`.
-    ///
-    /// The document key must point to a text document, or this will throw an error.
     pub(crate) fn update_text_document(
         &mut self,
         key: &DocumentKey,
@@ -140,11 +122,6 @@ impl Session {
             .update_text_document(key, content_changes, new_version, encoding)
     }
 
-    /// Updates a notebook document at the associated `key` with potentially new
-    /// cell, metadata, and version values.
-    ///
-    /// The document key must point to a notebook document or cell, or this will
-    /// throw an error.
     pub(crate) fn update_notebook_document(
         &mut self,
         key: &DocumentKey,
@@ -157,37 +134,28 @@ impl Session {
             .update_notebook_document(key, cells, metadata, version, encoding)
     }
 
-    /// Registers a notebook document at the provided `uri`.
-    /// If a document is already open here, it will be overwritten.
     pub(crate) fn open_notebook_document(&mut self, uri: Uri, document: NotebookDocument) {
         self.index.open_notebook_document(uri, document);
     }
 
-    /// Registers a text document at the provided `uri`.
-    /// If a document is already open here, it will be overwritten.
     pub(crate) fn open_text_document(&mut self, uri: Uri, document: TextDocument) {
         self.index.open_text_document(uri, document);
     }
 
-    /// De-registers a document, specified by its key.
-    /// Calling this multiple times for the same document is a logic error.
     pub(crate) fn close_document(&mut self, key: &DocumentKey) -> crate::Result<()> {
         self.index.close_document(key)?;
         Ok(())
     }
 
-    /// Reloads the settings index based on the provided changes.
     pub(crate) fn reload_settings(&mut self, changes: &[FileEvent], client: &Client) {
         self.index.reload_settings(changes, client);
     }
 
-    /// Open a workspace folder at the given `uri`.
     pub(crate) fn open_workspace_folder(&mut self, uri: Uri, client: &Client) -> crate::Result<()> {
         self.index
             .open_workspace_folder(uri, &self.global_settings, client)
     }
 
-    /// Close a workspace folder at the given `uri`.
     pub(crate) fn close_workspace_folder(&mut self, uri: &Uri) -> crate::Result<()> {
         self.index.close_workspace_folder(uri)?;
         Ok(())
@@ -201,22 +169,18 @@ impl Session {
         self.position_encoding
     }
 
-    /// Returns an iterator over the paths to the configuration files in the index.
     pub(crate) fn config_file_paths(&self) -> impl Iterator<Item = &Path> {
         self.index.config_file_paths()
     }
 
-    /// Returns the resolved global client settings.
     pub(crate) fn global_client_settings(&self) -> &ClientSettings {
         self.global_settings.to_settings()
     }
 
-    /// Returns the number of open documents in the session.
     pub(crate) fn open_documents_len(&self) -> usize {
         self.index.open_documents_len()
     }
 
-    /// Returns an iterator over the workspace root folders in the session.
     pub(crate) fn workspace_root_folders(&self) -> impl Iterator<Item = &Path> {
         self.index.workspace_root_folders()
     }
@@ -254,7 +218,6 @@ impl DocumentSnapshot {
         self.position_encoding
     }
 
-    /// Returns `true` if this snapshot represents a notebook cell.
     pub(crate) const fn is_notebook_cell(&self) -> bool {
         matches!(
             &self.document_ref,

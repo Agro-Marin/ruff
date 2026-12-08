@@ -15,8 +15,6 @@ use ty_server::ClientOptions;
 
 use crate::TestServerBuilder;
 
-/// Tests that the default value of inlay hints settings is correct i.e., they're all enabled
-/// by default.
 #[test]
 fn default_inlay_hints() -> Result<()> {
     let workspace_root = SystemPath::new("src");
@@ -185,7 +183,6 @@ y = foo(Thing())
     Ok(())
 }
 
-/// Tests that disabling variable types inlay hints works correctly.
 #[test]
 fn variable_inlay_hints_disabled() -> Result<()> {
     let workspace_root = SystemPath::new("src");
@@ -260,7 +257,6 @@ fn variable_inlay_hints_disabled_for_virtual_file() -> Result<()> {
     Ok(())
 }
 
-/// Tests that we get edit suggestions for unimported parts of the inlay hint.
 #[test]
 fn default_inlay_hints_auto_import() -> Result<()> {
     let workspace_root = SystemPath::new("src");
@@ -358,8 +354,6 @@ def get_a() -> A:
     Ok(())
 }
 
-/// A burst of inlay-hint requests must not prevent completed requests or a later hover
-/// from receiving responses.
 #[test]
 fn inlay_hint_burst_does_not_block_responses() -> Result<()> {
     const REQUEST_COUNT: u32 = 103;

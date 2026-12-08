@@ -7,26 +7,26 @@ use crate::codes::Category;
 use crate::fix::edits::{Parentheses, remove_argument};
 use crate::{AlwaysFixableViolation, Fix};
 
-/// ## What it does
-/// Checks for `range` calls with an unnecessary `start` argument.
-///
-/// ## Why is this bad?
-/// `range(0, x)` is equivalent to `range(x)`, as `0` is the default value for
-/// the `start` argument. Omitting the `start` argument makes the code more
-/// concise and idiomatic.
-///
-/// ## Example
-/// ```python
-/// range(0, 3)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// range(3)
-/// ```
-///
-/// ## References
-/// - [Python documentation: `range`](https://docs.python.org/3/library/stdtypes.html#range)
+#[doc = r#"## What it does
+Checks for `range` calls with an unnecessary `start` argument.
+
+## Why is this bad?
+`range(0, x)` is equivalent to `range(x)`, as `0` is the default value for
+the `start` argument. Omitting the `start` argument makes the code more
+concise and idiomatic.
+
+## Example
+```python
+range(0, 3)
+```
+
+Use instead:
+```python
+range(3)
+```
+
+## References
+- [Python documentation: `range`](https://docs.python.org/3/library/stdtypes.html#range)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.286", category = Category::Complexity)]
 pub(crate) struct UnnecessaryRangeStart;
@@ -42,7 +42,6 @@ impl AlwaysFixableViolation for UnnecessaryRangeStart {
     }
 }
 
-/// PIE808
 pub(crate) fn unnecessary_range_start(checker: &Checker, call: &ast::ExprCall) {
     if !call.arguments.keywords.is_empty() {
         return;

@@ -13,56 +13,56 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{Applicability, Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for `TypedDict` declarations that use functional syntax.
-///
-/// ## Why is this bad?
-/// `TypedDict` types can be defined either through a functional syntax
-/// (`Foo = TypedDict(...)`) or a class syntax (`class Foo(TypedDict): ...`).
-///
-/// The class syntax is more readable and generally preferred over the
-/// functional syntax.
-///
-/// Nonetheless, there are some situations in which it is impossible to use
-/// the class-based syntax. This rule will not apply to those cases. Namely,
-/// it is impossible to use the class-based syntax if any `TypedDict` fields are:
-/// - Not valid [python identifiers] (for example, `@x`)
-/// - [Python keywords] such as `in`
-/// - [Private names] such as `__id` that would undergo [name mangling] at runtime
-///   if the class-based syntax was used
-/// - [Dunder names] such as `__int__` that can confuse type checkers if they're used
-///   with the class-based syntax.
-///
-/// ## Example
-/// ```python
-/// from typing import TypedDict
-///
-/// Foo = TypedDict("Foo", {"a": int, "b": str})
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from typing import TypedDict
-///
-///
-/// class Foo(TypedDict):
-///     a: int
-///     b: str
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe if there are any comments within the
-/// range of the `TypedDict` definition, as these will be dropped by the
-/// autofix.
-///
-/// ## References
-/// - [Python documentation: `typing.TypedDict`](https://docs.python.org/3/library/typing.html#typing.TypedDict)
-///
-/// [Private names]: https://docs.python.org/3/tutorial/classes.html#private-variables
-/// [name mangling]: https://docs.python.org/3/reference/expressions.html#private-name-mangling
-/// [python identifiers]: https://docs.python.org/3/reference/lexical_analysis.html#identifiers
-/// [Python keywords]: https://docs.python.org/3/reference/lexical_analysis.html#keywords
-/// [Dunder names]: https://docs.python.org/3/reference/lexical_analysis.html#reserved-classes-of-identifiers
+#[doc = r#"## What it does
+Checks for `TypedDict` declarations that use functional syntax.
+
+## Why is this bad?
+`TypedDict` types can be defined either through a functional syntax
+(`Foo = TypedDict(...)`) or a class syntax (`class Foo(TypedDict): ...`).
+
+The class syntax is more readable and generally preferred over the
+functional syntax.
+
+Nonetheless, there are some situations in which it is impossible to use
+the class-based syntax. This rule will not apply to those cases. Namely,
+it is impossible to use the class-based syntax if any `TypedDict` fields are:
+- Not valid [python identifiers] (for example, `@x`)
+- [Python keywords] such as `in`
+- [Private names] such as `__id` that would undergo [name mangling] at runtime
+  if the class-based syntax was used
+- [Dunder names] such as `__int__` that can confuse type checkers if they're used
+  with the class-based syntax.
+
+## Example
+```python
+from typing import TypedDict
+
+Foo = TypedDict("Foo", {"a": int, "b": str})
+```
+
+Use instead:
+```python
+from typing import TypedDict
+
+
+class Foo(TypedDict):
+    a: int
+    b: str
+```
+
+## Fix safety
+This rule's fix is marked as unsafe if there are any comments within the
+range of the `TypedDict` definition, as these will be dropped by the
+autofix.
+
+## References
+- [Python documentation: `typing.TypedDict`](https://docs.python.org/3/library/typing.html#typing.TypedDict)
+
+[Private names]: https://docs.python.org/3/tutorial/classes.html#private-variables
+[name mangling]: https://docs.python.org/3/reference/expressions.html#private-name-mangling
+[python identifiers]: https://docs.python.org/3/reference/lexical_analysis.html#identifiers
+[Python keywords]: https://docs.python.org/3/reference/lexical_analysis.html#keywords
+[Dunder names]: https://docs.python.org/3/reference/lexical_analysis.html#reserved-classes-of-identifiers"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.155", category = Category::Pedantic)]
 pub(crate) struct ConvertTypedDictFunctionalToClass {
@@ -84,7 +84,6 @@ impl Violation for ConvertTypedDictFunctionalToClass {
     }
 }
 
-/// UP013
 pub(crate) fn convert_typed_dict_functional_to_class(
     checker: &Checker,
     stmt: &Stmt,
@@ -120,8 +119,6 @@ pub(crate) fn convert_typed_dict_functional_to_class(
     }
 }
 
-/// Return the class name, arguments, keywords and base class for a `TypedDict`
-/// assignment.
 fn match_typed_dict_assign<'a>(
     targets: &'a [Expr],
     value: &'a Expr,
@@ -145,7 +142,6 @@ fn match_typed_dict_assign<'a>(
     Some((class_name, arguments, func))
 }
 
-/// Generate a [`Stmt::AnnAssign`] representing the provided field definition.
 fn create_field_assignment_stmt(field: &str, annotation: &Expr) -> Stmt {
     ast::StmtAnnAssign {
         target: Box::new(
@@ -166,7 +162,6 @@ fn create_field_assignment_stmt(field: &str, annotation: &Expr) -> Stmt {
     .into()
 }
 
-/// Generate a `StmtKind:ClassDef` statement based on the provided body, keywords, and base class.
 fn create_class_def_stmt(
     class_name: &str,
     body: Suite,
@@ -253,7 +248,6 @@ fn fields_from_keywords(keywords: &[Keyword]) -> Option<Suite> {
         .collect()
 }
 
-/// Match the fields and class keywords from a `TypedDict` call.
 fn match_fields_and_keywords(arguments: &Arguments) -> Option<(Suite, &[Keyword])> {
     match (&*arguments.args, &*arguments.keywords) {
         ([_typename, fields], keywords) => match fields {
@@ -284,7 +278,6 @@ fn match_fields_and_keywords(arguments: &Arguments) -> Option<(Suite, &[Keyword]
     }
 }
 
-/// Generate a `Fix` to convert a `TypedDict` from functional to class.
 fn convert_to_class(
     stmt: &Stmt,
     class_name: &str,

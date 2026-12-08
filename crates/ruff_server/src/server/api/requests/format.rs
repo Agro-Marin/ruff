@@ -41,7 +41,6 @@ impl super::BackgroundDocumentRequestHandler for Format {
     }
 }
 
-/// Formats either a full text document or each individual cell in a single notebook document.
 pub(super) fn format_full_document(snapshot: &DocumentSnapshot) -> Result<Fixes> {
     let mut fixes = Fixes::default();
     let query = snapshot.query();
@@ -72,8 +71,6 @@ pub(super) fn format_full_document(snapshot: &DocumentSnapshot) -> Result<Fixes>
     Ok(fixes)
 }
 
-/// Formats either a full text document or an specific notebook cell. If the query within the snapshot is a notebook document
-/// with no selected cell, this will throw an error.
 fn format_document(snapshot: &DocumentSnapshot) -> Result<super::FormatResponse> {
     let text_document = snapshot
         .query()

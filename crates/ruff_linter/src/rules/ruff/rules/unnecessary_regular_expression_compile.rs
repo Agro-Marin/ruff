@@ -7,31 +7,31 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for `re.compile()` calls whose result is used immediately and only
-/// once, e.g. `re.compile(pattern).match(string)`.
-///
-/// ## Why is this bad?
-/// Compiling a pattern inline and immediately calling a method on it is
-/// equivalent to calling the corresponding top-level `re` function, such as
-/// `re.match` or `re.sub`. The top-level function is shorter.
-///
-/// ## Example
-/// ```python
-/// import re
-///
-/// re.compile(pattern).match(string)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import re
-///
-/// re.match(pattern, string)
-/// ```
-///
-/// ## References
-/// - [Python documentation: `re.compile`](https://docs.python.org/3/library/re.html#re.compile)
+#[doc = r#"## What it does
+Checks for `re.compile()` calls whose result is used immediately and only
+once, e.g. `re.compile(pattern).match(string)`.
+
+## Why is this bad?
+Compiling a pattern inline and immediately calling a method on it is
+equivalent to calling the corresponding top-level `re` function, such as
+`re.match` or `re.sub`. The top-level function is shorter.
+
+## Example
+```python
+import re
+
+re.compile(pattern).match(string)
+```
+
+Use instead:
+```python
+import re
+
+re.match(pattern, string)
+```
+
+## References
+- [Python documentation: `re.compile`](https://docs.python.org/3/library/re.html#re.compile)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.17.2", category = Category::Complexity)]
 pub(crate) struct UnnecessaryRegularExpressionCompile {
@@ -52,7 +52,6 @@ impl Violation for UnnecessaryRegularExpressionCompile {
     }
 }
 
-/// `unnecessary-regular-expression-compile`
 pub(crate) fn unnecessary_regular_expression_compile(checker: &Checker, call: &ExprCall) {
     let semantic = checker.semantic();
     if !semantic.seen_module(Modules::RE) {
@@ -79,14 +78,6 @@ pub(crate) fn unnecessary_regular_expression_compile(checker: &Checker, call: &E
     );
 }
 
-/// If `pattern.<attr>(<arguments>)` is equivalent to a call to the top-level `re.<attr>(...)`,
-/// returns that function's name.
-///
-/// `search`, `match`, `fullmatch`, `findall`, and `finditer` accept optional `pos`/`endpos`
-/// arguments that the top-level functions do not (their trailing argument is `flags`), so they only
-/// reduce when called with the single `string` argument. The parameters of `sub`, `subn`, and
-/// `split` are a positional prefix of the top-level functions', so any explicit argument shape
-/// reduces; unpacked (`*`/`**`) arguments have an unknown shape and never reduce.
 fn reducible_re_method(attr: &str, arguments: &Arguments) -> Option<&'static str> {
     if arguments.args.iter().any(Expr::is_starred_expr)
         || arguments
@@ -110,7 +101,6 @@ fn reducible_re_method(attr: &str, arguments: &Arguments) -> Option<&'static str
     })
 }
 
-/// Returns `true` if `func` resolves to `re.compile`.
 fn is_re_compile(func: &Expr, semantic: &SemanticModel) -> bool {
     semantic.matches_qualified_name(func, &["re", "compile"])
 }

@@ -39,7 +39,6 @@ pub fn version() -> String {
         .to_string()
 }
 
-/// Perform global constructor initialization.
 #[cfg(target_family = "wasm")]
 #[expect(unsafe_code)]
 pub fn before_main() {
@@ -65,10 +64,6 @@ pub fn run() {
     console_error_panic_hook::set_once();
 }
 
-/// Initializes the logger with the given log level.
-///
-/// ## Panics
-/// If this function is called more than once.
 #[wasm_bindgen(js_name = "initLogging")]
 pub fn init_logging(level: LogLevel) {
     console_log::init_with_level(level.into())
@@ -106,7 +101,6 @@ pub struct Workspace {
 
 #[wasm_bindgen]
 impl Workspace {
-    /// Creates a workspace with options that take precedence over configuration files.
     #[wasm_bindgen(constructor)]
     pub fn new(
         root: &str,
@@ -137,7 +131,6 @@ impl Workspace {
         })
     }
 
-    /// Replaces the options set at construction, taking precedence over configuration files.
     #[wasm_bindgen(js_name = "updateOptions")]
     pub fn update_options(&mut self, options: JsValue) -> Result<(), Error> {
         let options = Options::deserialize_with(
@@ -249,7 +242,6 @@ impl Workspace {
         Ok(())
     }
 
-    /// Checks a single file.
     #[wasm_bindgen(js_name = "checkFile")]
     pub fn check_file(&self, file_id: &FileHandle) -> Result<Vec<Diagnostic>, Error> {
         let result = self.db.check_file(file_id.file);
@@ -265,14 +257,12 @@ impl Workspace {
             .collect())
     }
 
-    /// Checks all open files
     pub fn check(&self) -> Result<Vec<Diagnostic>, Error> {
         let result = self.db.check();
 
         Ok(result.into_iter().map(Diagnostic::wrap).collect())
     }
 
-    /// Returns the parsed AST for `path`
     pub fn parsed(&self, file_id: &FileHandle) -> Result<String, Error> {
         let parsed = ruff_db::parsed::parsed_module(
             &self.db,
@@ -287,7 +277,6 @@ impl Workspace {
         formatted_file(&self.db, file_id.file).map_err(into_error)
     }
 
-    /// Returns the token stream for `path` serialized as a string.
     pub fn tokens(&self, file_id: &FileHandle) -> Result<String, Error> {
         let parsed = ruff_db::parsed::parsed_module(
             &self.db,
@@ -785,8 +774,6 @@ impl Workspace {
             .collect())
     }
 
-    /// Gets a file handle for a vendored file by its path.
-    /// This allows vendored files to participate in LSP features like hover, completions, etc.
     #[wasm_bindgen(js_name = "getVendoredFile")]
     pub fn get_vendored_file(&self, path: &str) -> Result<FileHandle, Error> {
         let vendored_path = VendoredPath::new(path);
@@ -966,7 +953,6 @@ impl Diagnostic {
             .into()
     }
 
-    /// Returns the code action for this diagnostic, if it has a fix.
     #[wasm_bindgen(js_name = "codeAction")]
     pub fn code_action(&self, workspace: &Workspace) -> Option<CodeAction> {
         let fix = self
@@ -1056,7 +1042,6 @@ fn edit_to_text_edit(workspace: &Workspace, file: File, edit: &Edit) -> TextEdit
     }
 }
 
-/// A code action that can be applied to fix a diagnostic.
 #[wasm_bindgen]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CodeAction {
@@ -1131,10 +1116,8 @@ impl Range {
 #[wasm_bindgen]
 #[derive(Copy, Clone, Eq, PartialEq, Debug)]
 pub struct Position {
-    /// One indexed line number
     pub line: usize,
 
-    /// One indexed column number (the nth character on the line)
     pub column: usize,
 }
 
@@ -1284,15 +1267,11 @@ impl From<PositionEncoding> for ruff_source_file::PositionEncoding {
 #[wasm_bindgen]
 #[derive(Clone)]
 pub struct LocationLink {
-    /// The target file path
     #[wasm_bindgen(getter_with_clone)]
     pub path: String,
 
-    /// The full range of the target
     pub full_range: Range,
-    /// The target's range that should be selected/highlighted
     pub selection_range: Option<Range>,
-    /// The range of the origin.
     pub origin_selection_range: Option<Range>,
 }
 

@@ -1,25 +1,3 @@
-//! A visitor and query to find all global-scope symbols that are exported from a module
-//! when a wildcard import is used.
-//!
-//! For example, if a module `foo` contains `from bar import *`, which symbols from the global
-//! scope of `bar` are imported into the global namespace of `foo`?
-//!
-//! ## Why is this a separate query rather than a part of semantic indexing?
-//!
-//! This query is called by the [`super::SemanticIndexBuilder`] in order to add the correct
-//! [`super::Definition`]s to the semantic index of a module `foo` if `foo` has a
-//! `from bar import *` statement in its global namespace. Adding the correct `Definition`s to
-//! `foo`'s [`super::SemanticIndex`] requires knowing which symbols are exported from `bar`.
-//!
-//! If we determined the set of exported names during semantic indexing rather than as a
-//! separate query, we would need to complete semantic indexing on `bar` in order to
-//! complete analysis of the global namespace of `foo`. Since semantic indexing is somewhat
-//! expensive, this would be undesirable. A separate query allows us to avoid this issue.
-//!
-//! An additional concern is that the recursive nature of this query means that it must be able
-//! to handle cycles. We do this using fixpoint iteration; adding fixpoint iteration to the
-//! whole [`super::semantic_index()`] query would probably be prohibitively expensive.
-
 use ruff_db::parsed::parsed_module;
 
 use ruff_python_ast::{

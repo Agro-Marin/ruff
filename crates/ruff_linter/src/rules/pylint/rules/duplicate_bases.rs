@@ -10,51 +10,51 @@ use crate::codes::Category;
 use crate::fix::edits::{Parentheses, remove_argument};
 use crate::{Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for duplicate base classes in class definitions.
-///
-/// ## Why is this bad?
-/// Including duplicate base classes will raise a `TypeError` at runtime.
-///
-/// ## Example
-/// ```python
-/// class Foo:
-///     pass
-///
-///
-/// class Bar(Foo, Foo):
-///     pass
-/// ```
-///
-/// Use instead:
-/// ```python
-/// class Foo:
-///     pass
-///
-///
-/// class Bar(Foo):
-///     pass
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe if there's comments in the
-/// base classes, as comments may be removed.
-///
-/// For example, the fix would be marked as unsafe in the following case:
-/// ```python
-/// class Foo:
-///     pass
-///
-///
-/// class Bar(
-///     Foo,  # comment
-///     Foo,
-/// ):
-///     pass
-/// ```
-///
-/// ## References
-/// - [Python documentation: Class definitions](https://docs.python.org/3/reference/compound_stmts.html#class-definitions)
+#[doc = r#"## What it does
+Checks for duplicate base classes in class definitions.
+
+## Why is this bad?
+Including duplicate base classes will raise a `TypeError` at runtime.
+
+## Example
+```python
+class Foo:
+    pass
+
+
+class Bar(Foo, Foo):
+    pass
+```
+
+Use instead:
+```python
+class Foo:
+    pass
+
+
+class Bar(Foo):
+    pass
+```
+
+## Fix safety
+This rule's fix is marked as unsafe if there's comments in the
+base classes, as comments may be removed.
+
+For example, the fix would be marked as unsafe in the following case:
+```python
+class Foo:
+    pass
+
+
+class Bar(
+    Foo,  # comment
+    Foo,
+):
+    pass
+```
+
+## References
+- [Python documentation: Class definitions](https://docs.python.org/3/reference/compound_stmts.html#class-definitions)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.269", category = Category::Correctness)]
 pub(crate) struct DuplicateBases {
@@ -76,7 +76,6 @@ impl Violation for DuplicateBases {
     }
 }
 
-/// PLE0241
 pub(crate) fn duplicate_bases(checker: &Checker, name: &str, arguments: Option<&Arguments>) {
     let Some(arguments) = arguments else {
         return;

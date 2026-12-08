@@ -273,24 +273,11 @@ pub fn check_types(db: &dyn Db, file: ProgramFile<'_>) -> Vec<Diagnostic> {
     diagnostics
 }
 
-/// Infer the type of a binding.
 pub(crate) fn binding_type<'db>(db: &'db dyn Db, definition: Definition<'db>) -> Type<'db> {
     let inference = infer_definition_types(db, definition);
     inference.binding_type(definition)
 }
 
-/// Returns whether a definition may represent a value that exists at runtime.
-///
-/// Type-checking-only decorators and guards never represent runtime values. Private type-variable
-/// declarations, PEP 613 and PEP 695 aliases, and unambiguous implicit aliases in stub files
-/// are also typing-only, while public aliases and genuine runtime values remain visible.
-///
-/// ```python
-/// _T = TypeVar("_T")  # Typing-only helper.
-/// _Alias: TypeAlias = list[int]  # Typing-only alias.
-/// _runtime_typevar = make_typevar()  # Runtime value.
-/// _runtime_callback = callbacks[0]  # Runtime value.
-/// ```
 #[salsa::tracked(returns(copy))]
 pub(crate) fn may_exist_at_runtime<'db>(db: &'db dyn Db, definition: Definition<'db>) -> bool {
     let file = definition.program_file(db);
@@ -369,7 +356,6 @@ pub(crate) fn may_exist_at_runtime<'db>(db: &'db dyn Db, definition: Definition<
     }
 }
 
-/// Infer the type of a declaration, returning `Rejected` if it is not valid.
 pub(crate) fn inferred_declaration<'db>(
     db: &'db dyn Db,
     definition: Definition<'db>,
@@ -378,12 +364,6 @@ pub(crate) fn inferred_declaration<'db>(
     inference.inferred_declaration(definition)
 }
 
-/// Infer the type of a (possibly deferred) sub-expression of a [`Definition`].
-///
-/// Supports expressions that are evaluated within a type-params sub-scope.
-///
-/// ## Panics
-/// If the expression is absent from the semantic index for the definition's file.
 fn definition_expression_type<'db>(
     db: &'db dyn Db,
     definition: Definition<'db>,
@@ -396,11 +376,6 @@ fn definition_expression_type<'db>(
     definition_expression_type_in_scope(db, definition, expression, scope)
 }
 
-/// Infer a definition's expression using an explicitly supplied evaluation scope.
-///
-/// [`definition_expression_type`] can look up the scope of a string literal used as an annotation,
-/// but not the scope of nodes parsed from its contents: those nodes are absent from the semantic
-/// index. This helper lets the caller supply the enclosing annotation's scope for such nodes.
 fn definition_expression_type_in_scope<'db>(
     db: &'db dyn Db,
     definition: Definition<'db>,
@@ -425,10 +400,6 @@ fn definition_expression_type_in_scope<'db>(
     }
 }
 
-/// Infer the type and qualifiers of a deferred annotation expression that is a sub-expression of
-/// a [`Definition`].
-///
-/// Supports expressions that are evaluated within a type-params sub-scope.
 fn definition_expression_annotation<'db>(
     db: &'db dyn Db,
     definition: Definition<'db>,
@@ -455,21 +426,11 @@ fn definition_expression_annotation<'db>(
     }
 }
 
-/// Active recursion state shared across nested type operations.
-///
-/// A transformation cache belongs to one mapping, but recursion can span specialization,
-/// materialization, and meta-type projection. Preserve this context when starting a new mapping
-/// visitor. Each operation keeps its own guards because its recursion keys and cycle fallbacks
-/// differ.
 #[derive(Default)]
 struct TypeRecursionContext<'db> {
     meta_type: MetaTypeRecursion<'db>,
 }
 
-/// Guards shared by meta-type projections and the specializations they trigger.
-///
-/// Each projection also tracks direct alias recursion locally: those cycles add no new classes,
-/// whereas re-entering through another projection can introduce metaclasses.
 #[derive(Default)]
 struct MetaTypeRecursion<'db> {
     aliases: ActiveRecursionDetector<(Program<'db>, TypeAliasType<'db>)>,
@@ -496,15 +457,9 @@ struct DependentMaterialization<'db> {
     dependencies: Box<[MaterializationDependency<'db>]>,
 }
 
-/// A [`TypeTransformer`] that is used in `apply_type_mapping` methods.
-///
-/// Some recursive transformations visit the same type under more than one mapping mode within a
-/// single call chain. Keep separate cycle caches for those modes so one transformation cannot
-/// reuse the result of another.
 pub(crate) struct ApplyTypeMappingVisitor<'env, 'db> {
     env: &'env ProgramEnvironment<'db>,
     recursion_context: Option<&'env TypeRecursionContext<'db>>,
-    /// Whether materialization also transforms type-variable bounds and defaults.
     materialize_typevar_bounds_and_defaults: bool,
     default: OnceCell<Box<TypeTransformer<'db, ApplyTypeMappingTag>>>,
     top_materialization: OnceCell<Box<TypeTransformer<'db, ApplyTypeMappingTag>>>,
@@ -659,14 +614,12 @@ impl<'env, 'db> ApplyTypeMappingVisitor<'env, 'db> {
     }
 }
 
-/// A [`CycleDetector`] that is used in `find_legacy_typevars` methods.
 pub(crate) type FindLegacyTypeVarsVisitor<'db> =
     CycleDetector<'db, FindLegacyTypeVars, Type<'db>, (), 3>;
 
 #[derive(Debug)]
 pub(crate) struct FindLegacyTypeVars;
 
-/// A [`CycleDetector`] that is used in `visit_specialization` methods.
 type SpecializationVisitor<'db> =
     CycleDetector<'db, VisitSpecialization, (Type<'db>, TypeVarVariance), (), 3>;
 struct VisitSpecialization;
@@ -686,18 +639,13 @@ impl<'db> HasIdentity<'db> for (Type<'db>, TypeVarVariance) {
     }
 }
 
-/// The standard-library `typing` module or its `typing_extensions` backport.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, get_size2::GetSize)]
 pub enum TypingModule {
-    /// The standard-library `typing` module.
     Typing,
-    /// The `typing_extensions` backport.
     TypingExtensions,
 }
 
 impl TypingModule {
-    /// Return the module for a `TypedDict` special form, including a union of the special forms
-    /// exported by `typing` and `typing_extensions`.
     fn from_typed_dict_type<'db>(db: &'db dyn Db, ty: Type<'db>) -> Option<Self> {
         match ty {
             Type::SpecialForm(SpecialFormType::TypedDict(module)) => Some(module),
@@ -737,20 +685,6 @@ impl TypingModule {
     }
 }
 
-/// Whether a type represents the upper or lower bound of a gradual type.
-///
-/// For generic specializations, this matters only if there is at least one invariant or constrained
-/// type parameter. For example, we represent `Top[list[Any]]` as a `GenericAlias` with
-/// `MaterializationKind` set to Top, which we denote as `Top[list[Any]]`.
-/// A type `Top[list[T]]` includes all fully static list types `list[U]` where `U` is
-/// a supertype of `Bottom[T]` and a subtype of `Top[T]`.
-///
-/// Similarly, there is `Bottom[list[Any]]`.
-/// This type is harder to make sense of in a set-theoretic framework, but
-/// it is a subtype of all materializations of `list[Any]`.
-///
-/// Recursive type aliases also retain their materialization kind so that materializing the alias
-/// body preserves stable recursive references.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, get_size2::GetSize)]
 pub enum MaterializationKind {
     Top,
@@ -758,7 +692,6 @@ pub enum MaterializationKind {
 }
 
 impl MaterializationKind {
-    /// Flip the materialization type: `Top` becomes `Bottom` and vice versa.
     #[must_use]
     const fn flip(self) -> Self {
         match self {
@@ -768,10 +701,6 @@ impl MaterializationKind {
     }
 }
 
-/// The descriptor protocol distinguishes two kinds of descriptors. Non-data descriptors
-/// define a `__get__` method, while data descriptors additionally define a `__set__`
-/// method or a `__delete__` method. This enum is used to categorize attributes into two
-/// groups: (1) data descriptors and (2) normal attributes or non-data descriptors.
 #[derive(Clone, Debug, Copy, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) enum AttributeKind {
     DataDescriptor,
@@ -784,11 +713,6 @@ impl AttributeKind {
     }
 }
 
-/// An interned description of an invalid implicit `__get__` call.
-///
-/// Member lookup carries this compact context through unions and fallbacks. Expression inference
-/// reconstructs the concrete [`CallError`] if the invalid access remains after applying lookup
-/// fallbacks and local assignment information.
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 struct DescriptorGetCallContext<'db> {
     #[returns(copy)]
@@ -804,7 +728,6 @@ struct DescriptorGetCallContext<'db> {
 impl get_size2::GetSize for DescriptorGetCallContext<'_> {}
 
 impl<'db> DescriptorGetCallContext<'db> {
-    /// Reconstructs the implicit call and returns its error if the call is still invalid.
     fn into_error(self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Option<CallError<'db>> {
         let descriptor_type = self.descriptor_type(db);
         let instance = self.instance(db).unwrap_or_else(|| Type::none(db, env));
@@ -819,14 +742,12 @@ impl<'db> DescriptorGetCallContext<'db> {
     }
 }
 
-/// The type and descriptor kind produced by an implicit `__get__` call.
 #[derive(Clone, Debug, Copy, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) struct DescriptorGetResult<'db> {
     pub(crate) return_type: Type<'db>,
     kind: AttributeKind,
 }
 
-/// A failed implicit descriptor call together with its recovery value.
 #[derive(Clone, Debug, Copy, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) struct DescriptorGetError<'db> {
     fallback: DescriptorGetResult<'db>,
@@ -834,7 +755,6 @@ pub(crate) struct DescriptorGetError<'db> {
 }
 
 impl<'db> DescriptorGetError<'db> {
-    /// Returns the descriptor's declared return type and kind despite the invalid call.
     pub(crate) const fn fallback(self) -> DescriptorGetResult<'db> {
         self.fallback
     }
@@ -855,33 +775,26 @@ fn descriptor_get_result<'db>(
     }
 }
 
-/// An operation that failed while resolving an attribute.
 #[derive(Clone, Debug, Copy, Hash, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 enum MemberLookupErrorKind<'db> {
     DescriptorGet(DescriptorGetCallContext<'db>),
 
-    /// An invalid fallback call, represented by its receiver and requested attribute name.
-    ///
-    /// Retaining only these arguments avoids storing call bindings in cached lookup results.
     GetAttr {
         receiver: Type<'db>,
         name: Type<'db>,
     },
 
-    /// An invalid module-level `__getattr__` call, stored without its call bindings.
     ModuleGetAttr {
         callable: Type<'db>,
         name: Type<'db>,
     },
 
-    /// An invalid attribute-interception call, represented by its receiver and attribute name.
     GetAttribute {
         receiver: Type<'db>,
         name: Type<'db>,
     },
 }
 
-/// A failed member lookup together with the member used to recover from the error.
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 struct MemberLookupError<'db> {
     #[returns(copy)]
@@ -893,7 +806,6 @@ struct MemberLookupError<'db> {
 impl get_size2::GetSize for MemberLookupError<'_> {}
 
 impl<'db> MemberLookupError<'db> {
-    /// Reports the failed implicit call unless the lookup is shadowed or used for deletion.
     fn report_diagnostic(
         self,
         context: &InferContext<'db, '_>,
@@ -970,13 +882,6 @@ impl<'db> MemberLookupError<'db> {
         }
     }
 
-    /// Reports a failed module `__getattr__` call on a `from` import.
-    ///
-    /// Imports defer this diagnostic until they have ruled out a real submodule:
-    ///
-    /// ```python
-    /// from package import missing  # Calls package.__getattr__("missing").
-    /// ```
     fn report_module_getattr_import_diagnostic(
         self,
         context: &InferContext<'db, '_>,
@@ -991,7 +896,6 @@ impl<'db> MemberLookupError<'db> {
         }
     }
 
-    /// Recreates a failed module `__getattr__` call without caching its call bindings.
     fn module_getattr_call_failure(
         self,
         db: &'db dyn Db,
@@ -1007,22 +911,14 @@ impl<'db> MemberLookupError<'db> {
     }
 }
 
-/// A resolved member or an implicit-call error that retains its recovery value.
-///
-/// Unlike [`crate::place::LookupResult`], errors here describe failed attribute-access operations,
-/// not undefined or possibly undefined places.
 type MemberLookupResult<'db> = Result<ResolvedMember<'db>, MemberLookupError<'db>>;
 
-/// A member and the property accessors needed to report deprecations at its use site.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 enum ResolvedMember<'db> {
-    /// A member with no deprecated property accessors.
     Plain(PlaceAndQualifiers<'db>),
-    /// A member with deprecated property accessors, stored separately to keep ordinary lookups compact.
     WithDeprecations(DeprecatedMember<'db>),
 }
 
-/// Only members with deprecated property accessors need this additional storage.
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 struct DeprecatedMember<'db> {
     #[returns(copy)]
@@ -1033,8 +929,6 @@ struct DeprecatedMember<'db> {
 
 impl get_size2::GetSize for DeprecatedMember<'_> {}
 
-/// Deprecated property accessors retained independently of descriptor types. Distinct property
-/// objects are disjoint types, but either can implement an attribute on an intersection.
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 struct PropertyDeprecations<'db> {
     #[returns(ref)]
@@ -1061,13 +955,10 @@ impl<'db> PropertyDeprecations<'db> {
         Self::new(db, self.getters(db), [].as_slice(), [].as_slice())
     }
 
-    /// Retain either alternative's deprecations: a union can invoke either accessor.
     fn union(self, db: &'db dyn Db, other: Self) -> Self {
         self.combine(db, other, false)
     }
 
-    /// Retain deprecations only for access kinds deprecated in both alternatives. A
-    /// non-deprecated getter can suppress read warnings without suppressing write warnings.
     fn intersection(self, db: &'db dyn Db, other: Self) -> Self {
         self.combine(db, other, true)
     }
@@ -1117,7 +1008,6 @@ impl<'db> ResolvedMember<'db> {
         }
     }
 
-    /// Transform the member's value type without changing its property accessor deprecations.
     fn map_type(self, db: &'db dyn Db, f: impl FnOnce(Type<'db>) -> Type<'db>) -> Self {
         Self::new(
             db,
@@ -1127,8 +1017,6 @@ impl<'db> ResolvedMember<'db> {
     }
 }
 
-/// Combine accessor deprecations from alternative lookup paths. A non-deprecated path (`None`)
-/// does not suppress deprecations from another possible path.
 fn union_deprecated_properties<'db>(
     db: &'db dyn Db,
     left: Option<PropertyDeprecations<'db>>,
@@ -1168,8 +1056,6 @@ fn map_member_lookup_type<'db>(
     }
 }
 
-/// Callers pass each union alternative as `element`. If a receiver is provided, this function
-/// intersects it with `element` before looking up the member.
 fn lookup_member_on_union_element<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1293,14 +1179,6 @@ impl<'db> From<Place<'db>> for MemberLookupResult<'db> {
     }
 }
 
-/// This enum is used to control the behavior of the descriptor protocol implementation.
-/// When invoked on a class object, the fallback type (a class attribute) can shadow a
-/// non-data descriptor of the meta-type (the class's metaclass). However, this is not
-/// true for instances. When invoked on an instance, the fallback type (an attribute on
-/// the instance) cannot completely shadow a non-data descriptor of the meta-type (the
-/// class), because we do not currently attempt to statically infer if an instance
-/// attribute is definitely defined (i.e. to check whether a particular method has been
-/// called).
 #[derive(Clone, Debug, Copy, PartialEq)]
 enum InstanceFallbackShadowsNonDataDescriptor {
     Yes,
@@ -1310,50 +1188,50 @@ enum InstanceFallbackShadowsNonDataDescriptor {
 bitflags! {
     #[derive(Clone, Debug, Copy, PartialEq, Eq, Hash)]
     pub(crate) struct MemberLookupPolicy: u8 {
-        /// Dunder methods are looked up on the meta-type of a type without potentially falling
-        /// back on attributes on the type itself. For example, when implicitly invoked on an
-        /// instance, dunder methods are not looked up as instance attributes. And when invoked
-        /// on a class, dunder methods are only looked up on the metaclass, not the class itself.
-        ///
-        /// All other attributes use the `WithInstanceFallback` policy.
-        ///
-        /// If this flag is set - look up the attribute on the meta-type only.
+        #[doc = " Dunder methods are looked up on the meta-type of a type without potentially falling"]
+        #[doc = " back on attributes on the type itself. For example, when implicitly invoked on an"]
+        #[doc = " instance, dunder methods are not looked up as instance attributes. And when invoked"]
+        #[doc = " on a class, dunder methods are only looked up on the metaclass, not the class itself."]
+        #[doc = ""]
+        #[doc = " All other attributes use the `WithInstanceFallback` policy."]
+        #[doc = ""]
+        #[doc = " If this flag is set - look up the attribute on the meta-type only."]
         const NO_INSTANCE_FALLBACK = 1 << 0;
 
-        /// When looking up an attribute on a class, we sometimes need to avoid
-        /// looking up attributes defined on the `object` class. Usually because
-        /// typeshed doesn't properly encode runtime behavior (e.g. see how `__new__` & `__init__`
-        /// are handled during class creation).
-        ///
-        /// If this flag is set - exclude attributes defined on `object` when looking up attributes.
+        #[doc = " When looking up an attribute on a class, we sometimes need to avoid"]
+        #[doc = " looking up attributes defined on the `object` class. Usually because"]
+        #[doc = " typeshed doesn't properly encode runtime behavior (e.g. see how `__new__` & `__init__`"]
+        #[doc = " are handled during class creation)."]
+        #[doc = ""]
+        #[doc = " If this flag is set - exclude attributes defined on `object` when looking up attributes."]
         const MRO_NO_OBJECT_FALLBACK = 1 << 1;
 
-        /// When looking up an attribute on a class, we sometimes need to avoid
-        /// looking up attributes defined on `type` if this is the metaclass of the class.
-        ///
-        /// This is similar to no object fallback above
+        #[doc = " When looking up an attribute on a class, we sometimes need to avoid"]
+        #[doc = " looking up attributes defined on `type` if this is the metaclass of the class."]
+        #[doc = ""]
+        #[doc = " This is similar to no object fallback above"]
         const META_CLASS_NO_TYPE_FALLBACK = 1 << 2;
 
-        /// Skip looking up attributes on the builtin `int` and `str` classes.
+        #[doc = " Skip looking up attributes on the builtin `int` and `str` classes."]
         const MRO_NO_INT_OR_STR_LOOKUP = 1 << 3;
 
-        /// Do not call `__getattr__` during member lookup.
+        #[doc = " Do not call `__getattr__` during member lookup."]
         const NO_GETATTR_LOOKUP = 1 << 4;
 
-        /// Ignore members that are only available through a dynamic type or a divergent marker.
-        ///
-        /// This is used when detecting descriptors. An `Any` or `Unknown` base can provide any
-        /// member, but that does not mean that every subclass should be treated as a descriptor.
-        /// Likewise, a divergent marker from cyclic inference does not establish a concrete member.
+        #[doc = " Ignore members that are only available through a dynamic type or a divergent marker."]
+        #[doc = ""]
+        #[doc = " This is used when detecting descriptors. An `Any` or `Unknown` base can provide any"]
+        #[doc = " member, but that does not mean that every subclass should be treated as a descriptor."]
+        #[doc = " Likewise, a divergent marker from cyclic inference does not establish a concrete member."]
         const REQUIRE_CONCRETE = 1 << 5;
 
-        /// Add the class's type variables to constructor signatures so they can be inferred
-        /// from the arguments. A method bound to an existing instance already has a fixed
-        /// class specialization, including when it is accessed through `super()`.
-        ///
-        /// TODO: Arguably this does not deserve to be a member lookup policy; instead, we should
-        /// track the owned and inherited generic contexts separately in `Signature` and not
-        /// preemptively merge them.
+        #[doc = " Add the class's type variables to constructor signatures so they can be inferred"]
+        #[doc = " from the arguments. A method bound to an existing instance already has a fixed"]
+        #[doc = " class specialization, including when it is accessed through `super()`."]
+        #[doc = ""]
+        #[doc = " TODO: Arguably this does not deserve to be a member lookup policy; instead, we should"]
+        #[doc = " track the owned and inherited generic contexts separately in `Signature` and not"]
+        #[doc = " preemptively merge them."]
         const INHERIT_GENERIC_CONTEXT = 1 << 6;
     }
 }
@@ -1361,41 +1239,30 @@ bitflags! {
 impl get_size2::GetSize for MemberLookupPolicy {}
 
 impl MemberLookupPolicy {
-    /// Only look up the attribute on the meta-type.
-    ///
-    /// If false - Look up the attribute on the meta-type, but fall back to attributes on the instance
-    /// if the meta-type attribute is not found or if the meta-type attribute is not a data
-    /// descriptor.
     const fn no_instance_fallback(self) -> bool {
         self.contains(Self::NO_INSTANCE_FALLBACK)
     }
 
-    /// Exclude attributes defined on `object` when looking up attributes.
     const fn mro_no_object_fallback(self) -> bool {
         self.contains(Self::MRO_NO_OBJECT_FALLBACK)
     }
 
-    /// Exclude attributes defined on `type` when looking up meta-class-attributes.
     const fn meta_class_no_type_fallback(self) -> bool {
         self.contains(Self::META_CLASS_NO_TYPE_FALLBACK)
     }
 
-    /// Exclude attributes defined on `int` or `str` when looking up attributes.
     const fn mro_no_int_or_str_fallback(self) -> bool {
         self.contains(Self::MRO_NO_INT_OR_STR_LOOKUP)
     }
 
-    /// Do not call `__getattr__` during member lookup.
     const fn no_getattr_lookup(self) -> bool {
         self.contains(Self::NO_GETATTR_LOOKUP)
     }
 
-    /// Ignore members that are only available through a dynamic type.
     const fn require_concrete(self) -> bool {
         self.contains(Self::REQUIRE_CONCRETE)
     }
 
-    /// Include the class's type variables when inferring a constructor signature.
     const fn inherit_generic_context(self) -> bool {
         self.contains(Self::INHERIT_GENERIC_CONTEXT)
     }
@@ -1407,7 +1274,6 @@ impl Default for MemberLookupPolicy {
     }
 }
 
-/// The common key for class-member and instance-member lookup.
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 struct MemberLookupKey<'db> {
     #[returns(copy)]
@@ -1420,7 +1286,6 @@ struct MemberLookupKey<'db> {
     policy: MemberLookupPolicy,
 }
 
-/// Meta data for `Type::Todo`, which represents a known limitation in ty.
 #[cfg(debug_assertions)]
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, get_size2::GetSize)]
 pub struct TodoType(&'static str);
@@ -1443,9 +1308,6 @@ impl std::fmt::Display for TodoType {
     }
 }
 
-/// Create a `Type::Todo` variant to represent a known limitation in the type system.
-///
-/// It can be created by specifying a custom message: `todo_type!("PEP 604 not supported")`.
 #[cfg(debug_assertions)]
 macro_rules! todo_type {
     ($message:literal) => {{
@@ -1495,19 +1357,13 @@ macro_rules! todo_type {
 pub use crate::types::definition::TypeDefinition;
 pub(crate) use todo_type;
 
-/// The role a function definition plays in a property's descriptor protocol.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PropertyAccessorRole {
-    /// `@property def x(self)` — runs on read.
     Getter,
-    /// `@x.setter def x(self, value)` — runs on write.
     Setter,
-    /// `@x.deleter def x(self)` — runs on `del`.
     Deleter,
 }
 
-/// The nominal class of a precise property. Known classes remain lazy so synthesized properties
-/// do not need to resolve typeshed just to record their class.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 pub enum PropertyInstanceClass<'db> {
     Builtin,
@@ -1541,7 +1397,6 @@ impl<'db> PropertyInstanceClass<'db> {
     }
 }
 
-/// Identifies the actual implementation, rather than a method with the same name on a subclass.
 fn is_property_method<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1567,7 +1422,6 @@ fn is_property_method<'db>(
         .is_some_and(|original| original.literal(db) == function.literal(db))
 }
 
-/// Recognizes inherited property descriptor methods without replacing subclass overrides.
 fn property_wrapper_descriptor<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1590,7 +1444,6 @@ fn property_wrapper_descriptor<'db>(
     }
 }
 
-/// Source methods for property accessors, including accessors replaced by decorators.
 #[derive(
     Clone, Copy, Debug, Default, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue,
 )]
@@ -1600,7 +1453,6 @@ pub struct PropertyAccessorDefinitions<'db> {
     deleter: Option<Definition<'db>>,
 }
 
-/// Represents a property with known accessors and the standard descriptor behavior.
 #[salsa::interned(debug, constructor=new_internal, heap_size=ruff_memory_usage::heap_size)]
 pub struct PropertyInstanceType<'db> {
     #[returns(copy)]
@@ -1611,7 +1463,6 @@ pub struct PropertyInstanceType<'db> {
     pub deleter: Option<Type<'db>>,
     #[returns(copy)]
     instance_class: PropertyInstanceClass<'db>,
-    /// Source definitions survive decorators that replace accessors with callable objects.
     #[returns(copy)]
     accessor_definitions: PropertyAccessorDefinitions<'db>,
 }
@@ -1694,7 +1545,6 @@ impl<'db> PropertyInstanceType<'db> {
         )
     }
 
-    /// Records the source of an accessor supplied by a method decorator.
     fn with_accessor_definition(
         self,
         db: &'db dyn Db,
@@ -1730,7 +1580,6 @@ impl<'db> PropertyInstanceType<'db> {
         )
     }
 
-    /// Pairs retained accessor types with their source methods, independently of decorators.
     fn accessors_with_functions(
         self,
         db: &'db dyn Db,
@@ -1757,12 +1606,6 @@ impl<'db> PropertyInstanceType<'db> {
         self.instance_class(db).to_instance(db, env)
     }
 
-    /// Returns the [`PropertyAccessorRole`] that `def` plays in this property, or `None` when
-    /// `def` is not one of this property's accessors.
-    ///
-    /// Each accessor slot is a function-literal `Type`; an accessor may be overloaded, so a
-    /// definition is matched against every overload signature and the implementation, not just
-    /// the implementation's definition.
     pub fn accessor_role(
         self,
         db: &'db dyn Db,
@@ -1891,10 +1734,10 @@ impl<'db> PropertyInstanceType<'db> {
 }
 
 bitflags! {
-    /// Used to store metadata about a dataclass or dataclass-like class.
-    /// For the precise meaning of the fields, see [1].
-    ///
-    /// [1]: https://docs.python.org/3/library/dataclasses.html
+    #[doc = " Used to store metadata about a dataclass or dataclass-like class."]
+    #[doc = " For the precise meaning of the fields, see [1]."]
+    #[doc = ""]
+    #[doc = " [1]: https://docs.python.org/3/library/dataclasses.html"]
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
     pub struct DataclassFlags: u16 {
         const INIT = 1 << 0;
@@ -1960,9 +1803,6 @@ impl From<DataclassTransformerFlags> for DataclassFlags {
     }
 }
 
-/// Metadata for a dataclass. Stored inside a `Type::DataclassDecorator(…)`
-/// instance that we use as the return type of a `dataclasses.dataclass` and
-/// dataclass-transformer decorator calls.
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 pub struct DataclassParams<'db> {
     #[returns(copy)]
@@ -2026,143 +1866,46 @@ fn normalize_field_specifiers<'db>(
         .collect()
 }
 
-/// Representation of a type: a set of possible values at runtime.
-///
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 pub enum Type<'db> {
-    /// The dynamic type: a statically unknown set of values
     Dynamic(DynamicType<'db>),
-    /// An unresolved value during cyclic inference, or a recursive type marker.
     Divergent(DivergentType),
-    /// A recursive type whose references are bound by its body.
-    /// See the module documentation in `recursive.rs` for details.
     Recursive(RecursiveType<'db>),
-    /// A variable in a recursive type body, with no standalone type semantics.
-    ///
-    /// This is syntax, not a dynamic type or an inference variable. It must remain
-    /// under its binder during structural transformations. Semantic operations,
-    /// including assignability, must only receive types with no unbound references.
     RecursiveVar(RecursiveVar<'db>),
-    /// The empty set of values
     Never,
-    /// A specific function object
     FunctionLiteral(FunctionType<'db>),
-    /// Represents a callable `instance.method` where `instance` is an instance of a class
-    /// and `method` is a method (of that class).
-    ///
-    /// See [`BoundMethodType`] for more information.
-    ///
-    /// TODO: consider replacing this with `Callable & Instance(MethodType)`?
-    /// I.e. if we have a method `def f(self, x: int) -> str`, and see it being called as
-    /// `instance.f`, we could partially apply (and check) the `instance` argument against
-    /// the `self` parameter, and return a `MethodType & Callable[[int], str]`.
-    /// One drawback would be that we could not show the bound instance when that type is displayed.
     BoundMethod(BoundMethodType<'db>),
-    /// Represents a specific instance of a bound method type for a builtin class.
-    ///
-    /// TODO: consider replacing this with `Callable & types.MethodWrapperType` type?
-    /// The `Callable` type would need to be overloaded -- e.g. `types.FunctionType.__get__` has
-    /// this behaviour when a method is accessed on a class vs an instance:
-    ///
-    /// ```txt
-    ///  * (None,   type)         ->  Literal[function_on_which_it_was_called]
-    ///  * (object, type | None)  ->  BoundMethod[instance, function_on_which_it_was_called]
-    /// ```
     KnownBoundMethod(KnownBoundMethodType<'db>),
-    /// Represents a specific instance of `types.WrapperDescriptorType`.
-    ///
-    /// TODO: Similar to above, this could eventually be replaced by a generic `Callable`
-    /// type.
     WrapperDescriptor(WrapperDescriptorKind),
-    /// A special callable that is returned by a `dataclass(…)` call. It is usually
-    /// used as a decorator. Note that this is only used as a return type for actual
-    /// `dataclass` calls, not for the argumentless `@dataclass` decorator.
     DataclassDecorator(DataclassParams<'db>),
-    /// A special callable that is returned by a `dataclass_transform(…)` call.
     DataclassTransformer(DataclassTransformerParams<'db>),
-    /// The type of an arbitrary callable object with a certain specified signature.
     Callable(CallableType<'db>),
-    /// A specific module object
     ModuleLiteral(ModuleLiteralType<'db>),
-    /// A specific class object (either from a `class` statement or `type()` call)
     ClassLiteral(ClassLiteral<'db>),
-    /// A specialization of a generic class
     GenericAlias(GenericAlias<'db>),
-    /// The set of all class objects that are subclasses of the given class (C), spelled `type[C]`.
     SubclassOf(SubclassOfType<'db>),
-    /// The set of Python objects with the given class in their __class__'s method resolution order.
-    /// Construct this variant using the `Type::instance` constructor function.
     NominalInstance(NominalInstanceType<'db>),
-    /// The set of Python objects that conform to the interface described by a given protocol.
-    /// Construct this variant using the `Type::instance` constructor function.
     ProtocolInstance(ProtocolInstanceType<'db>),
-    /// A single Python object that requires special treatment in the type system,
-    /// and which exists at a location that can be known prior to any analysis by ty.
     SpecialForm(SpecialFormType),
-    /// Singleton types that are heavily special-cased by ty, and which are usually
-    /// created as a result of some runtime operation (e.g. a type-alias statement,
-    /// a typevar definition, or `Generic[T]` in a class's bases list).
     KnownInstance(KnownInstanceType<'db>),
-    /// A Python property with specialized getter, setter, and deleter types.
     PropertyInstance(PropertyInstanceType<'db>),
-    /// An interpreter-created descriptor for an instance slot.
     SlotDescriptor(SlotDescriptorType<'db>),
-    /// The set of objects in any of the types in the union
     Union(UnionType<'db>),
-    /// The set of objects in all of the types in the intersection
     Intersection(IntersectionType<'db>),
-    /// An enum instance with one or more canonical enum members excluded.
     EnumComplement(EnumComplementType<'db>),
-    /// Represents objects whose `__bool__` method is deterministic:
-    /// - `AlwaysTruthy`: `__bool__` always returns `True`
-    /// - `AlwaysFalsy`: `__bool__` always returns `False`
     AlwaysTruthy,
     AlwaysFalsy,
-    /// A literal value type.
     LiteralValue(LiteralValueType<'db>),
-    /// An instance of a typevar. When the generic class or function binding this typevar is
-    /// specialized, we will replace the typevar with its specialization.
     TypeVar(BoundTypeVarInstance<'db>),
-    /// A bound super object like `super()` or `super(A, A())`
-    /// This type doesn't handle an unbound super object like `super(A)`; for that we just use
-    /// a `Type::NominalInstance` of `builtins.super`.
     BoundSuper(BoundSuperType<'db>),
-    /// A subtype of `bool` that allows narrowing in both positive and negative cases.
     TypeIs(TypeIsType<'db>),
-    /// A subtype of `bool` that allows narrowing in only the positive case.
     TypeGuard(TypeGuardType<'db>),
-    /// The set of type-form objects that represent a type assignable to the argument.
     TypeForm(TypeFormType<'db>),
-    /// A type that represents an inhabitant of a `TypedDict`.
     TypedDict(TypedDictType<'db>),
-    /// An aliased type (lazily not-yet-unpacked to its value type).
     TypeAlias(TypeAliasType<'db>),
-    /// The set of Python objects that belong to a `typing.NewType` subtype. Note that
-    /// `typing.NewType` itself is a `Type::ClassLiteral` with `KnownClass::NewType`, and the
-    /// identity callables it returns (which behave like subtypes in type expressions) are of
-    /// `Type::KnownInstance` with `KnownInstanceType::NewType`. This `Type` refers to the objects
-    /// wrapped/returned by a specific one of those identity callables, or by another that inherits
-    /// from it.
     NewTypeInstance(NewType<'db>),
 }
 
-/// A captured parameter list, another `ParamSpec`, or an intersection of those values.
-///
-/// An intersection of callables describes a callable supporting every constituent signature, so it
-/// accurately represents a conjunction of upper bounds on a `ParamSpec`. A union of callables
-/// describes alternative callable types rather than their shared calling interface, so it's not an
-/// accurate representation of a conjunction of lower bounds on a `ParamSpec`.
-///
-/// For example, callbacks accepting `(int, object)` and `(object, int)` share the calling interface
-/// `(int, int)`. A callable accepting only two integers satisfies that shared interface but
-/// satisfies neither original callable type, so `(int, int)` does not belong to the union
-/// `(int, object) | (object, int)`. Supporting conjunctions of lower bounds on a `ParamSpec`
-/// requires constructing a common signature (e.g. constructing `(int, int)` from the conjunction
-/// of `(object, int)` and `(int, object)`); until we implement that, union-valued solutions are
-/// rejected.
-///
-/// Use [`Type::as_paramspec_value`] to validate callable kinds, whole `ParamSpec` references,
-/// and the members of positive-only intersections.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum ParamSpecValue<'db> {
     Callable(CallableType<'db>),
@@ -2171,7 +1914,6 @@ enum ParamSpecValue<'db> {
 }
 
 impl<'db> ParamSpecValue<'db> {
-    /// Maps captured parameter lists and `ParamSpec` references, retaining their intersection.
     fn try_map(
         self,
         db: &'db dyn Db,
@@ -2192,7 +1934,6 @@ impl<'db> ParamSpecValue<'db> {
         }
     }
 
-    /// Reifies captured parameter lists as callables for argument matching and checking.
     fn to_callable_type(self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Option<Type<'db>> {
         match self {
             Self::Callable(callable) => Some(Type::Callable(callable.into_regular(db))),
@@ -2217,17 +1958,13 @@ impl<'db> From<ParamSpecValue<'db>> for Type<'db> {
     }
 }
 
-/// The result of discarding disjoint elements from a union.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 enum DiscardDisjointUnionElementsResult<'db> {
-    /// The remaining type, or the unchanged input if it is not a union.
     Retained(Type<'db>),
-    /// Every union element is disjoint from the target.
     AllDisjoint,
 }
 
 impl<'db> DiscardDisjointUnionElementsResult<'db> {
-    /// Returns the retained type, or `Never` if every union element was disjoint.
     fn or_never(self) -> Type<'db> {
         match self {
             Self::Retained(ty) => ty,
@@ -2235,7 +1972,6 @@ impl<'db> DiscardDisjointUnionElementsResult<'db> {
         }
     }
 
-    /// Returns the retained type, or `original` if every union element was disjoint.
     fn unless_all_disjoint(self, original: Type<'db>) -> Type<'db> {
         match self {
             Self::Retained(ty) => ty,
@@ -2244,31 +1980,6 @@ impl<'db> DiscardDisjointUnionElementsResult<'db> {
     }
 }
 
-/// The result of projecting class-object types into the corresponding instance types.
-///
-/// An exact projection preserves all class-object constraints relevant to a `type[T]` relation;
-/// where `to_meta_type` is a faithful inverse, it round-trips semantically. An over-approximation
-/// may discard class-object constraints and cannot establish a subtype relation in target
-/// position.
-///
-/// For example, given these Python classes:
-///
-/// ```py
-/// class Base: ...
-/// class Child(Base): ...
-/// ```
-///
-/// `type[Base]` projects to `Base` exactly: both admit `Child`. In contrast,
-/// `TypeOf[Base]` (the type of the expression `Base`) admits only the `Base` class object, but
-/// also projects to `Base`, which admits `Child` instances. That projection is an
-/// over-approximation. For a final, non-generic nominal class, the projection is exact because
-/// there are no subclasses. For a final generic class `C[T = int]`, projecting the bare class `C`
-/// to the instance type `C[int]` is still an over-approximation: `type[C[int]]` also admits the
-/// distinct alias object `C[int]`.
-///
-/// Protocol and `TypedDict` instance types admit structural subtypes whose class objects need not
-/// inherit from the original class. Projecting their class literals or generic aliases is therefore
-/// an over-approximation even when the class is final.
 #[derive(Copy, Clone, Debug)]
 pub(crate) enum InstanceProjection<T> {
     Exact(T),
@@ -2304,8 +2015,6 @@ impl<T> InstanceProjection<T> {
     }
 }
 
-/// An ordered pair of types and their Python version shared by type-relation and set-theoretic
-/// queries.
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 struct TypePair<'db> {
     #[returns(copy)]
@@ -2318,7 +2027,6 @@ struct TypePair<'db> {
 
 impl get_size2::GetSize for TypePair<'_> {}
 
-/// Helper for `recursive_type_normalized_impl` for `TypeGuardLike` types.
 fn recursive_type_normalize_type_guard_like<'db, T: TypeGuardLike<'db>>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -2339,27 +2047,9 @@ fn recursive_type_normalize_type_guard_like<'db, T: TypeGuardLike<'db>>(
     Some(guard.with_type(db, ty))
 }
 
-/// Whether generator-type extraction supplies defaults for iterator annotations.
-///
-/// `Iterator[T]` and `AsyncIterator[T]` constrain yielded values but do not declare
-/// send or return types. Defaults used to check a generator body do not describe
-/// an arbitrary iterator's termination value or establish a send requirement.
 #[derive(Clone, Copy)]
 enum GeneratorTypeMode {
-    /// Extract parameters exposed by `Generator` or `AsyncGenerator`, without
-    /// supplying defaults for plain iterators.
-    ///
-    /// Use this when inferring a delegated iterator's `yield from` result or
-    /// determining whether an outer generator annotation declares a send type.
-    /// An `Iterator[T]` can terminate with `StopIteration(42)`, so its annotation
-    /// does not imply that the `yield from` result is `None`.
     GeneratorOnly,
-    /// Also recognize `Iterator[T]` and `AsyncIterator[T]`, using `T` as the yield
-    /// type and `None` as both the send and return types.
-    ///
-    /// These defaults support inference of `yield` expressions and validation of
-    /// `yield` and `return` statements in generator bodies. Return-type extraction
-    /// also uses this mode, including when inferring `await` expressions.
     IteratorDefaults,
 }
 
@@ -2372,7 +2062,6 @@ struct GeneratorTypes<'db> {
 }
 
 impl<'db> GeneratorTypes<'db> {
-    /// Apply a generator's materialization with the variance of each operation.
     fn materialize(
         self,
         db: &'db dyn Db,
@@ -2408,7 +2097,6 @@ impl<'db> Type<'db> {
         Self::Divergent(DivergentType::new(id))
     }
 
-    /// Returns a divergent marker for a cycle in type alias inference.
     fn divergent_alias(id: salsa::Id) -> Self {
         Self::Divergent(DivergentType {
             flags: DivergentFlags::FROM_TYPE_ALIAS,
@@ -2455,8 +2143,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Returns `true` if both types reference the same recursive query, or both represent
-    /// pending narrowing, regardless of materialization state.
     fn same_divergent_marker(self, other: Type<'db>) -> bool {
         match (self, other) {
             (Type::Divergent(left), Type::Divergent(right)) => left.same_marker(right),
@@ -2464,9 +2150,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// If `self` is a materialized `Divergent` type, returns the concrete type it should
-    /// behave as: `object` for top-materialized, `Never` for bottom-materialized.
-    /// Returns `None` if `self` is not `Divergent` or has not been materialized.
     fn materialized_divergent_fallback(self) -> Option<Type<'db>> {
         let Type::Divergent(divergent) = self else {
             return None;
@@ -2479,7 +2162,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Negating a divergent marker preserves the marker and flips its materialization, if any.
     fn negated_divergent(self) -> Option<Type<'db>> {
         let Type::Divergent(divergent) = self else {
             return None;
@@ -2493,12 +2175,6 @@ impl<'db> Type<'db> {
         })
     }
 
-    /// Checks whether the visited type contents contain no dynamic types.
-    ///
-    /// This is not a complete test for semantic staticness: the visitor skips original function
-    /// signatures and can find `Any` inside already-materialized types such as `Top[list[Any]]`.
-    /// Callers that need to determine whether top and bottom materializations differ should compare
-    /// those materializations directly.
     fn is_fully_static(self, db: &'db dyn Db, env: &ProgramEnvironment) -> bool {
         dynamic_content(db, env, self).is_absent()
     }
@@ -2533,7 +2209,6 @@ impl<'db> Type<'db> {
         )
     }
 
-    /// Returns `true` if this type contains a `Self` type variable.
     fn contains_self(self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> bool {
         if let Type::NominalInstance(instance) = self
             && !instance.is_definition_generic(db)
@@ -2546,10 +2221,6 @@ impl<'db> Type<'db> {
         })
     }
 
-    /// Returns `true` if this type supports eager `Self` binding via `bind_self_typevars`.
-    ///
-    /// `FunctionLiteral`, `BoundMethod`, and function-like `Callable` types return `false`
-    /// because their `Self` binding is deferred to call time via the signature binding path.
     fn supports_self_binding(&self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> bool {
         match self {
             Type::FunctionLiteral(_) | Type::BoundMethod(_) | Type::KnownBoundMethod(_) => false,
@@ -2558,13 +2229,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Bind `Self` type variables in this type to a concrete self type.
-    ///
-    /// Uses MRO-based matching: a `Self` typevar is only bound if its owner class
-    /// is in the MRO of the self type's class.
-    ///
-    /// Types that defer `Self` binding to call time (functions, bound methods, function-like
-    /// callables) are skipped; see `supports_self_binding`.
     fn bind_self_typevars(
         self,
         db: &'db dyn Db,
@@ -2583,12 +2247,10 @@ impl<'db> Type<'db> {
         )
     }
 
-    /// Returns `true` if `self` is [`Type::Callable`].
     const fn is_callable_type(&self) -> bool {
         matches!(self, Type::Callable(..))
     }
 
-    /// Returns `true` if `self` is [`Type::ProtocolInstance`].
     const fn is_protocol_instance(&self) -> bool {
         matches!(self, Type::ProtocolInstance(..))
     }
@@ -2662,7 +2324,6 @@ impl<'db> Type<'db> {
         matches!(self, Type::SpecialForm(SpecialFormType::TypeAlias))
     }
 
-    /// Whether this type wraps an alias body that can be unfolded.
     const fn is_alias_like(self) -> bool {
         matches!(self, Type::TypeAlias(_) | Type::Recursive(_))
     }
@@ -2688,10 +2349,6 @@ impl<'db> Type<'db> {
         matches!(self, Type::GenericAlias(_))
     }
 
-    /// Returns whether this type represents a specialization of a generic type.
-    ///
-    /// For example, whereas `<class 'list'>` is a generic type, `<class 'list[int]'>`
-    /// is a specialization of that type.
     fn is_specialized_generic(self, db: &'db dyn Db) -> bool {
         match self {
             Type::Union(union) => union
@@ -2738,11 +2395,6 @@ impl<'db> Type<'db> {
         self.is_dynamic() && !self.is_divergent()
     }
 
-    /// Returns `true` if this type is an awaitable that should be awaited before being discarded.
-    ///
-    /// Currently checks for instances of `types.CoroutineType` (returned by `async def` calls).
-    /// Unions are considered awaitable only if every element is awaitable.
-    /// Intersections are considered awaitable if any positive element is awaitable.
     fn is_awaitable(self, db: &'db dyn Db) -> bool {
         match self {
             Type::NominalInstance(instance) => {
@@ -2760,7 +2412,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Is a value of this type only usable in typing contexts?
     pub fn is_type_check_only(&self, db: &'db dyn Db) -> bool {
         match self {
             Type::ClassLiteral(class_literal) => class_literal.type_check_only(db),
@@ -2771,7 +2422,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Returns whether this type is marked as deprecated via `@warnings.deprecated`.
     pub fn is_deprecated(&self, db: &'db dyn Db) -> bool {
         match self {
             Type::FunctionLiteral(f) => f.implementation_deprecated(db).is_some(),
@@ -2781,7 +2431,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// If the type is a specialized instance of the given `KnownClass`, returns the specialization.
     fn known_specialization(
         &self,
         db: &'db dyn Db,
@@ -2792,7 +2441,6 @@ impl<'db> Type<'db> {
         self.specialization_of(db, env, class_literal)
     }
 
-    /// If the type is a specialized instance of the given class, returns the specialization.
     fn specialization_of(
         self,
         db: &'db dyn Db,
@@ -2804,7 +2452,6 @@ impl<'db> Type<'db> {
             .map(|(_, specialization)| specialization)
     }
 
-    /// If this type is a class instance or class-backed `TypedDict`, returns its specialization.
     fn class_specialization(
         self,
         db: &'db dyn Db,
@@ -2820,7 +2467,6 @@ impl<'db> Type<'db> {
             .and_then(|(class_literal, specialization)| Some((class_literal, specialization?)))
     }
 
-    /// If this type is a class instance, returns its class.
     fn nominal_class(
         self,
         db: &'db dyn Db,
@@ -2851,25 +2497,16 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Returns `true` if this type may contain preferred type mappings when provided as type context
-    /// during generic call inference.
-    ///
-    /// This is the case for any type which may contain types in non-covariant position within it,
-    /// e.g., nominal instances of a generic class, or callables.
     fn may_prefer_declared_type(self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> bool {
         self.class_specialization(db, env).is_some()
             || self.expand_eagerly(db, env).is_callable_type()
     }
 
-    /// Returns the top materialization (or upper bound materialization) of this type, which is the
-    /// most general form of the type that is fully static.
     #[must_use]
     fn top_materialization(&self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Type<'db> {
         (*self).materialization(db, env, MaterializationKind::Top)
     }
 
-    /// Returns the bottom materialization (or lower bound materialization) of this type, which is
-    /// the most specific form of the type that is fully static.
     #[must_use]
     fn bottom_materialization(&self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Type<'db> {
         (*self).materialization(db, env, MaterializationKind::Bottom)
@@ -2925,10 +2562,6 @@ impl<'db> Type<'db> {
         self.materialize(db, materialization_kind, &ApplyTypeMappingVisitor::new(env))
     }
 
-    /// If this type is an instance type where the class has a tuple spec, returns the tuple spec.
-    ///
-    /// I.e., for the type `tuple[int, str]`, this will return the tuple spec `[int, str]`.
-    /// For a subclass of `tuple[int, str]`, it will return the same tuple spec.
     fn tuple_instance_spec(
         &self,
         db: &'db dyn Db,
@@ -2938,16 +2571,6 @@ impl<'db> Type<'db> {
             .and_then(|instance| instance.tuple_spec(db, env))
     }
 
-    /// If this type is an *exact* tuple type (*not* a subclass of `tuple`), returns the
-    /// tuple spec.
-    ///
-    /// You usually don't want to use this method, as you usually want to consider a subclass
-    /// of a tuple type in the same way as the `tuple` type itself. Only use this method if you
-    /// are certain that a *literal tuple* is required, and that a subclass of tuple will not
-    /// do.
-    ///
-    /// I.e., for the type `tuple[int, str]`, this will return the tuple spec `[int, str]`.
-    /// But for a subclass of `tuple[int, str]`, it will return `None`.
     pub(crate) fn exact_tuple_instance_spec(
         &self,
         db: &'db dyn Db,
@@ -2956,23 +2579,6 @@ impl<'db> Type<'db> {
             .and_then(|instance| instance.own_tuple_spec(db))
     }
 
-    /// Returns the materialization of this type depending on the given `variance`.
-    ///
-    /// More concretely, `T'`, the materialization of `T`, is the type `T` with all occurrences of
-    /// the dynamic types (`Any`, `Unknown`, `Todo`) replaced as follows:
-    ///
-    /// - In covariant position, it's replaced with `object`, or the type variable's upper bound
-    ///   when the dynamic type is a bounded generic argument
-    /// - In contravariant position, it's replaced with `Never`
-    /// - In invariant position, we replace the object with a special form recording that it's the top
-    ///   or bottom materialization.
-    ///
-    /// This is implemented as a type mapping. Some specific objects have `materialize()` or
-    /// `materialize_impl()` methods. The rule of thumb is:
-    ///
-    /// - `materialize()` calls `apply_type_mapping()` (or `apply_type_mapping_impl()`)
-    /// - `materialize_impl()` gets called from `apply_type_mapping()` or from another
-    ///   `materialize_impl()`
     fn materialize(
         &self,
         db: &'db dyn Db,
@@ -2991,7 +2597,6 @@ impl<'db> Type<'db> {
         any_over_type(db, env, self, false, |ty| ty.is_dynamic())
     }
 
-    /// Returns the specialized Python property represented by this type.
     pub const fn as_property_instance(self) -> Option<PropertyInstanceType<'db>> {
         match self {
             Type::PropertyInstance(property) => Some(property),
@@ -3013,7 +2618,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Resolve aliases and recursive binders at the outermost level.
     fn resolve_type_alias(self, db: &'db dyn Db) -> Type<'db> {
         let mut ty = self;
         let mut seen = SmallVec::<[Type<'db>; 4]>::new();
@@ -3038,9 +2642,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Resolve outermost aliases and expand aliases that expose top-level union elements.
-    ///
-    /// Aliases nested inside non-union types remain unexpanded.
     fn expand_top_level_aliases(self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Self {
         match self.resolve_type_alias(db) {
             Type::Union(union) if union.has_aliases(db) => union.expand_aliases(db, env),
@@ -3048,10 +2649,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Selects the constructor used for a type variable's upper bound.
-    ///
-    /// The meta-type of `object` simplifies to permissive bare `type`, so retain the exact class
-    /// object instead. Resolve aliases first so an alias of `object` cannot bypass that behavior.
     fn constructor_for_typevar_bound(
         self,
         db: &'db dyn Db,
@@ -3065,8 +2662,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Returns `Some(UnionType)` if this type behaves like a union. Apart from explicit unions,
-    /// this returns `Some` for `TypeAlias`es of unions and `NewType`s of `float` and `complex`.
     fn as_union_like(self, db: &'db dyn Db) -> Option<UnionType<'db>> {
         match self.resolve_type_alias(db) {
             Type::Union(union) => Some(union),
@@ -3161,9 +2756,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Turn a class literal (`Type::ClassLiteral` or `Type::GenericAlias`) into a `ClassType`.
-    /// Since a `ClassType` must be specialized, apply the default specialization to any
-    /// unspecialized generic class literal.
     fn to_class_type(self, db: &'db dyn Db) -> Option<ClassType<'db>> {
         match self {
             Type::ClassLiteral(class_literal) => Some(class_literal.default_specialization(db)),
@@ -3209,9 +2801,6 @@ impl<'db> Type<'db> {
         matches!(self, Type::Intersection(_))
     }
 
-    /// Returns whether this is a "real" intersection type. (Negated types are represented by an
-    /// intersection containing a single negative branch, which this method does _not_ consider a
-    /// "real" intersection.)
     fn is_nontrivial_intersection(self, db: &'db dyn Db) -> bool {
         match self {
             Type::Intersection(intersection) => !intersection.is_simple_negation(db),
@@ -3296,7 +2885,6 @@ impl<'db> Type<'db> {
             .is_some_and(literal::LiteralValueType::is_string)
     }
 
-    /// Detects types which are valid to appear inside a `Literal[…]` type annotation.
     fn is_literal_or_union_of_literals(
         &self,
         db: &'db dyn Db,
@@ -3322,7 +2910,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Create a promotable string literal.
     pub(crate) fn string_literal<T>(db: &'db dyn Db, string: T) -> Self
     where
         T: salsa::Lookup<CompactString> + std::hash::Hash,
@@ -3333,17 +2920,14 @@ impl<'db> Type<'db> {
         )))
     }
 
-    /// Create a promotable enum literal.
     fn enum_literal(value: EnumLiteralType<'db>) -> Self {
         Self::LiteralValue(LiteralValueType::promotable(value))
     }
 
-    /// Create a promotable integer literal.
     pub(crate) fn int_literal(int: i64) -> Self {
         Self::LiteralValue(LiteralValueType::promotable(int))
     }
 
-    /// Create a promotable single-character string literal.
     fn single_char_string_literal(db: &'db dyn Db, c: char) -> Self {
         Self::LiteralValue(LiteralValueType::promotable(StringLiteralType::new(
             db,
@@ -3351,19 +2935,16 @@ impl<'db> Type<'db> {
         )))
     }
 
-    /// Create a promotable bytes literal.
     fn bytes_literal(db: &'db dyn Db, bytes: &[u8]) -> Self {
         Self::LiteralValue(LiteralValueType::promotable(BytesLiteralType::new(
             db, bytes,
         )))
     }
 
-    /// Create a promotable boolean literal.
     pub fn bool_literal(value: bool) -> Self {
         Self::LiteralValue(LiteralValueType::promotable(value))
     }
 
-    /// Create a `LiteralString`.
     fn literal_string() -> Self {
         Self::LiteralValue(LiteralValueType::unpromotable(
             LiteralValueTypeKind::LiteralString,
@@ -3437,8 +3018,6 @@ impl<'db> Type<'db> {
         if yes { self.negate(db, env) } else { *self }
     }
 
-    /// Return `true` if it is possible to spell an equivalent type to this one
-    /// in user annotations without nonstandard extensions to the type system
     fn is_spellable(&self, db: &'db dyn Db) -> bool {
         match self {
             Type::RecursiveVar(_) => {
@@ -3479,8 +3058,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Return `true` if `self` is a type that is suitable for displaying
-    /// in a "Did you mean...?" hint message in diagnostics
     fn is_hintable(&self, db: &'db dyn Db) -> bool {
         match self {
             Type::RecursiveVar(_) => {
@@ -3547,14 +3124,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// If the type is a union (or a type alias that resolves to a union), filters union elements
-    /// based on the provided predicate.
-    ///
-    /// Aliases among the elements are expanded first. An element may itself be an alias for a
-    /// union, which is otherwise left unexpanded so diagnostics can name it, but filtering is a
-    /// set operation and has to see the members rather than the name.
-    ///
-    /// Otherwise, returns the type unchanged.
     fn filter_union(
         self,
         db: &'db dyn Db,
@@ -3575,11 +3144,6 @@ impl<'db> Type<'db> {
         union.filter(db, f)
     }
 
-    /// If the type is a union, removes union elements that are disjoint from `target`.
-    ///
-    /// Returns [`DiscardDisjointUnionElementsResult::AllDisjoint`] if every union element is removed.
-    /// Non-union inputs, including `Never`, are returned unchanged as
-    /// [`DiscardDisjointUnionElementsResult::Retained`].
     fn discard_disjoint_union_elements(
         self,
         db: &'db dyn Db,
@@ -3600,8 +3164,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Returns the fallback instance type that a literal is an instance of, or `None` if the type
-    /// is not a literal.
     fn literal_fallback_instance(
         self,
         db: &'db dyn Db,
@@ -3617,11 +3179,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Promote (possibly nested) literals to types that these literals are instances of.
-    ///
-    /// Note that this function tries to promote literals to a more user-friendly form than their
-    /// fallback instance type. For example, `def _() -> int` is promoted to `Callable[[], int]`,
-    /// as opposed to `FunctionType`.
     pub(crate) fn promote(self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Type<'db> {
         self.apply_type_mapping(
             db,
@@ -3631,12 +3188,6 @@ impl<'db> Type<'db> {
         )
     }
 
-    /// Finalizes the element type of a mutable collection after combining its element evidence.
-    /// Literal types supplied by explicit annotations remain unpromotable. Without contextual
-    /// constraints, singleton types also widen: `[None]` permits later mutation, as does the list
-    /// created by `*rest, = (None,)`.
-    /// Evidence from later collection uses also passes through this helper, since those types
-    /// have not necessarily undergone the promotion applied to literal elements during inference.
     fn promote_collection_element_type(
         self,
         db: &'db dyn Db,
@@ -3661,7 +3212,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Promote a top-level singleton type (like `None`, `EllipsisType`) to `T | Unknown`.
     pub(crate) fn promote_singletons(
         self,
         db: &'db dyn Db,
@@ -3670,11 +3220,6 @@ impl<'db> Type<'db> {
         self.promote_singletons_impl(db, env)
     }
 
-    /// Promote class literals to the class objects represented by `type[...]`.
-    ///
-    /// This is intentionally separate from regular promotion. Applying it during collection
-    /// inference would lose useful precision for local and module-level collections of class
-    /// objects.
     fn promote_class_literals(self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Type<'db> {
         self.apply_type_mapping(
             db,
@@ -3684,10 +3229,6 @@ impl<'db> Type<'db> {
         )
     }
 
-    /// Recursively promote singleton types (like `None`, `EllipsisType`) to
-    /// `T | Unknown` within nominal type parameters, without recursing into unions.
-    /// Used for collection literal inference so that `[None]` is inferred as
-    /// `list[None | Unknown]` rather than `list[None]`.
     fn promote_singletons_recursively(
         self,
         db: &'db dyn Db,
@@ -3701,7 +3242,6 @@ impl<'db> Type<'db> {
         )
     }
 
-    /// Like [`Type::promote`], but does not recurse into nested types.
     fn promote_impl(self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Type<'db> {
         match self {
             Type::LiteralValue(literal) if literal.is_promotable() => {
@@ -3712,7 +3252,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Like [`Type::promote_singletons_recursively`], but does not recurse into nested types.
     fn promote_singletons_impl(self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Type<'db> {
         match self {
             Type::NominalInstance(instance) if instance.is_singleton(db) => {
@@ -3722,20 +3261,20 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Performs nest reduction for recursive types (types that contain `Divergent` types).
-    /// For example, consider the following implicit attribute inference:
-    /// ```python
-    /// class C:
-    ///     def f(self, other: "C"):
-    ///         self.x = (other.x, 1)
-    ///
-    /// reveal_type(C().x) # revealed: Unknown | tuple[Divergent, Literal[1]]
-    /// ```
-    ///
-    /// A query that performs implicit attribute type inference enters a cycle because the attribute is recursively defined, and the cycle initial value is set to `Divergent`.
-    /// In the next (1st) cycle it is inferred to be `tuple[Divergent, Literal[1]]`, and in the 2nd cycle it becomes `tuple[tuple[Divergent, Literal[1]], Literal[1]]`.
-    /// If this continues, the query will not converge, so this method is called in the cycle recovery function.
-    /// Then `tuple[tuple[Divergent, Literal[1]], Literal[1]]` is replaced with `tuple[Divergent, Literal[1]]` and the query converges.
+    #[doc = " Performs nest reduction for recursive types (types that contain `Divergent` types)."]
+    #[doc = " For example, consider the following implicit attribute inference:"]
+    #[doc = " ```python"]
+    #[doc = " class C:"]
+    #[doc = "     def f(self, other: \"C\"):"]
+    #[doc = "         self.x = (other.x, 1)"]
+    #[doc = ""]
+    #[doc = " reveal_type(C().x) # revealed: Unknown | tuple[Divergent, Literal[1]]"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " A query that performs implicit attribute type inference enters a cycle because the attribute is recursively defined, and the cycle initial value is set to `Divergent`."]
+    #[doc = " In the next (1st) cycle it is inferred to be `tuple[Divergent, Literal[1]]`, and in the 2nd cycle it becomes `tuple[tuple[Divergent, Literal[1]], Literal[1]]`."]
+    #[doc = " If this continues, the query will not converge, so this method is called in the cycle recovery function."]
+    #[doc = " Then `tuple[tuple[Divergent, Literal[1]], Literal[1]]` is replaced with `tuple[Divergent, Literal[1]]` and the query converges."]
     #[must_use]
     pub(crate) fn recursive_type_normalized(
         self,
@@ -3764,8 +3303,6 @@ impl<'db> Type<'db> {
         })
     }
 
-    /// Discard unresolved narrowing while preserving recursive structure around it. A bare
-    /// pending marker carries no recursive identity and must not make a union recursively defined.
     fn pending_narrowing_normalized(
         self,
         db: &'db dyn Db,
@@ -3820,22 +3357,22 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Normalizes types including divergent types (recursive types), which is necessary for convergence of fixed-point iteration.
-    /// When `nested` is true, propagate `None`. That is, if the type contains a `Divergent` type, the return value of this method is `None` (so we can use the `?` operator).
-    /// When `nested` is false, create a type containing `Divergent` types instead of propagating `None` (we should use `unwrap_or(Divergent)`).
-    /// This is to preserve the structure of the non-divergent parts of the type instead of completely collapsing the type containing a `Divergent` type into a `Divergent` type.
-    /// ```python
-    /// tuple[tuple[Divergent, Literal[1]], Literal[1]].recursive_type_normalized(nested: false)
-    /// => tuple[
-    ///     tuple[Divergent, Literal[1]].recursive_type_normalized_impl(nested: true).unwrap_or(Divergent),
-    ///     Literal[1].recursive_type_normalized_impl(nested: true).unwrap_or(Divergent)
-    /// ]
-    /// => tuple[Divergent, Literal[1]]
-    /// ```
-    /// Generic nominal types such as `list[T]` and `tuple[T]` should send `nested=true` for `T`. This is necessary for normalization.
-    /// Structural types such as union and intersection do not need to send `nested=true` for element types; that is, types that are "flat" from the perspective of recursive types. `T | U` should send `nested` as is for `T`, `U`.
-    /// For other types, the decision depends on whether they are interpreted as nominal or structural.
-    /// For example, `KnownInstanceType::UnionType` should simply send `nested` as is.
+    #[doc = " Normalizes types including divergent types (recursive types), which is necessary for convergence of fixed-point iteration."]
+    #[doc = " When `nested` is true, propagate `None`. That is, if the type contains a `Divergent` type, the return value of this method is `None` (so we can use the `?` operator)."]
+    #[doc = " When `nested` is false, create a type containing `Divergent` types instead of propagating `None` (we should use `unwrap_or(Divergent)`)."]
+    #[doc = " This is to preserve the structure of the non-divergent parts of the type instead of completely collapsing the type containing a `Divergent` type into a `Divergent` type."]
+    #[doc = " ```python"]
+    #[doc = " tuple[tuple[Divergent, Literal[1]], Literal[1]].recursive_type_normalized(nested: false)"]
+    #[doc = " => tuple["]
+    #[doc = "     tuple[Divergent, Literal[1]].recursive_type_normalized_impl(nested: true).unwrap_or(Divergent),"]
+    #[doc = "     Literal[1].recursive_type_normalized_impl(nested: true).unwrap_or(Divergent)"]
+    #[doc = " ]"]
+    #[doc = " => tuple[Divergent, Literal[1]]"]
+    #[doc = " ```"]
+    #[doc = " Generic nominal types such as `list[T]` and `tuple[T]` should send `nested=true` for `T`. This is necessary for normalization."]
+    #[doc = " Structural types such as union and intersection do not need to send `nested=true` for element types; that is, types that are \"flat\" from the perspective of recursive types. `T | U` should send `nested` as is for `T`, `U`."]
+    #[doc = " For other types, the decision depends on whether they are interpreted as nominal or structural."]
+    #[doc = " For example, `KnownInstanceType::UnionType` should simply send `nested` as is."]
     fn recursive_type_normalized_impl(
         self,
         db: &'db dyn Db,
@@ -3954,11 +3491,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Recursively visit a type and its specializations.
-    ///
-    /// The provided closure will be called on the type itself and its nested types, along with
-    /// their variance with respect to the outermost type. Repeated types with the same variance
-    /// may be skipped.
     fn visit_specialization<F>(self, db: &'db dyn Db, env: &ProgramEnvironment<'db>, mut f: F)
     where
         F: FnMut(Type<'db>, TypeVarVariance),
@@ -4039,10 +3571,6 @@ impl<'db> Type<'db> {
         });
     }
 
-    /// Return true if there is just a single inhabitant for this type.
-    ///
-    /// Note: This function aims to have no false positives, but might return `false`
-    /// for more complicated types that are actually singletons.
     fn is_singleton(self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> bool {
         match self {
             Type::RecursiveVar(_) => {
@@ -4118,13 +3646,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// This function is roughly equivalent to `find_name_in_mro` as defined in the [descriptor guide] or
-    /// [`_PyType_Lookup`] in CPython's `Objects/typeobject.c`. It should typically be called through
-    /// [`Type::class_member`], unless it is known that `self` is a class-like type. This function returns
-    /// `None` if called on an instance-like type.
-    ///
-    /// [descriptor guide]: https://docs.python.org/3/howto/descriptor.html#invocation-from-an-instance
-    /// [`_PyType_Lookup`]: https://github.com/python/cpython/blob/e285232c76606e3be7bf216efb1be1e742423e4b/Objects/typeobject.c#L5223
     fn find_name_in_mro(
         &self,
         db: &'db dyn Db,
@@ -4304,11 +3825,6 @@ impl<'db> Type<'db> {
         lookup_dunder_new_inner(db, env.program(db), self, policy)
     }
 
-    /// Look up an attribute in the MRO of the meta-type of `self`. This returns class-level attributes
-    /// when called on an instance-like type, and metaclass attributes when called on a class-like type.
-    ///
-    /// Basically corresponds to `self.to_meta_type().find_name_in_mro(name)`, except for the handling
-    /// of union and intersection types.
     fn class_member(
         self,
         db: &'db dyn Db,
@@ -4448,8 +3964,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// A protocol's implicit `__hash__ = None` belongs to the protocol class itself.
-    /// A structural implementation can provide a hash or disable hashing.
     fn unspecified_protocol_hash(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -4460,11 +3974,6 @@ impl<'db> Type<'db> {
             .map_type(|hash| UnionType::from_two_elements(db, env, hash, Type::none(db, env)))
     }
 
-    /// Look up the class member that participates in descriptor access through an instance.
-    ///
-    /// The meta-type of a type variable preserves method binding to that type variable, but it does
-    /// not carry attributes stored in a nominal upper-bound class's namespace by its metaclass.
-    /// Add those attributes using the same lookup as a concrete nominal instance.
     fn instance_lookup_class_member_with_policy(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -4503,11 +4012,6 @@ impl<'db> Type<'db> {
         Self::class_member_with_policy_inner(db, key)
     }
 
-    /// Look up attributes stored in the namespace of a class object.
-    ///
-    /// Besides attributes present in the class MRO, this includes attributes assigned to
-    /// instances of its metaclass. For example, `cls.x = ...` in `Meta.__init__` stores `x`
-    /// on each class object constructed by `Meta`.
     fn class_object_member(
         self,
         db: &'db dyn Db,
@@ -4578,27 +4082,27 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Look up metaclass instance members in a constructed class's namespace.
-    ///
-    /// A class object is an instance of its metaclass, and its instance storage is also the class
-    /// namespace consulted when looking up attributes through instances of that class.
-    ///
-    /// ```python
-    /// class Meta(type):
-    ///     generated: int
-    ///
-    /// class C(metaclass=Meta): ...
-    ///
-    /// reveal_type(C().generated)  # int
-    /// ```
-    ///
-    /// An own class binding or `ClassVar` contract shadows a normal generated attribute. During
-    /// instance lookup, the result participates in the existing descriptor and instance-fallback
-    /// logic.
-    ///
-    /// Metaclass instance members participate, including inherited declarations and attributes
-    /// inferred from instance methods. Class-body-only bindings remain attributes of the
-    /// metaclass itself and are excluded.
+    #[doc = " Look up metaclass instance members in a constructed class's namespace."]
+    #[doc = ""]
+    #[doc = " A class object is an instance of its metaclass, and its instance storage is also the class"]
+    #[doc = " namespace consulted when looking up attributes through instances of that class."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " class Meta(type):"]
+    #[doc = "     generated: int"]
+    #[doc = ""]
+    #[doc = " class C(metaclass=Meta): ..."]
+    #[doc = ""]
+    #[doc = " reveal_type(C().generated)  # int"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " An own class binding or `ClassVar` contract shadows a normal generated attribute. During"]
+    #[doc = " instance lookup, the result participates in the existing descriptor and instance-fallback"]
+    #[doc = " logic."]
+    #[doc = ""]
+    #[doc = " Metaclass instance members participate, including inherited declarations and attributes"]
+    #[doc = " inferred from instance methods. Class-body-only bindings remain attributes of the"]
+    #[doc = " metaclass itself and are excluded."]
     fn class_namespace_member(
         self,
         db: &'db dyn Db,
@@ -4718,22 +4222,22 @@ impl<'db> Type<'db> {
         .or_fall_back_to(db, env, || dynamic_instance_fallback)
     }
 
-    /// This function roughly corresponds to looking up an attribute in the `__dict__` of an object.
-    /// For instance-like types, this goes through the classes MRO and discovers attribute assignments
-    /// in methods, as well as class-body declarations that we consider to be evidence for the presence
-    /// of an instance attribute.
-    ///
-    /// For example, an instance of the following class has instance members `a` and `b`, but `c` is
-    /// just a class attribute that would not be discovered by this method:
-    /// ```py
-    /// class C:
-    ///     a: int
-    ///
-    ///     c = 1
-    ///
-    ///     def __init__(self):
-    ///         self.b: str = "a"
-    /// ```
+    #[doc = " This function roughly corresponds to looking up an attribute in the `__dict__` of an object."]
+    #[doc = " For instance-like types, this goes through the classes MRO and discovers attribute assignments"]
+    #[doc = " in methods, as well as class-body declarations that we consider to be evidence for the presence"]
+    #[doc = " of an instance attribute."]
+    #[doc = ""]
+    #[doc = " For example, an instance of the following class has instance members `a` and `b`, but `c` is"]
+    #[doc = " just a class attribute that would not be discovered by this method:"]
+    #[doc = " ```py"]
+    #[doc = " class C:"]
+    #[doc = "     a: int"]
+    #[doc = ""]
+    #[doc = "     c = 1"]
+    #[doc = ""]
+    #[doc = "     def __init__(self):"]
+    #[doc = "         self.b: str = \"a\""]
+    #[doc = " ```"]
     fn instance_member(
         &self,
         db: &'db dyn Db,
@@ -4852,10 +4356,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Access an attribute of this type without invoking the descriptor protocol. This
-    /// method corresponds to `inspect.getattr_static(<object of type 'self'>, name)`.
-    ///
-    /// See also: [`Type::member`]
     fn static_member(
         &self,
         db: &'db dyn Db,
@@ -4878,25 +4378,23 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Collect deprecated accessor implementations without inferring their signatures or
-    /// intersecting their function or descriptor types. Retain the declarations so callers can
-    /// report deprecations after descriptor lookup replaces the property with its value type:
-    ///
-    /// ```python
-    /// from typing_extensions import deprecated
-    ///
-    /// class C:
-    ///     @property
-    ///     @deprecated("old getter")
-    ///     def value(self) -> int: ...
-    ///
-    /// C().value  # Warn about the getter, even though the attribute has type `int`.
-    /// ```
-    ///
-    /// Overload deprecations require a resolved call and do not apply to accessor references.
+    #[doc = " Collect deprecated accessor implementations without inferring their signatures or"]
+    #[doc = " intersecting their function or descriptor types. Retain the declarations so callers can"]
+    #[doc = " report deprecations after descriptor lookup replaces the property with its value type:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " from typing_extensions import deprecated"]
+    #[doc = ""]
+    #[doc = " class C:"]
+    #[doc = "     @property"]
+    #[doc = "     @deprecated(\"old getter\")"]
+    #[doc = "     def value(self) -> int: ..."]
+    #[doc = ""]
+    #[doc = " C().value  # Warn about the getter, even though the attribute has type `int`."]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Overload deprecations require a resolved call and do not apply to accessor references."]
     fn property_deprecations(self, db: &'db dyn Db) -> Option<PropertyDeprecations<'db>> {
-        /// Append deprecated implementations, preserving earlier entries if a non-deprecated
-        /// intersection alternative suppresses this accessor's deprecations.
         fn collect<'db>(
             db: &'db dyn Db,
             accessor: Type<'db>,
@@ -4968,8 +4466,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Returns the descriptor result type for directly dynamic values and gradual class-object
-    /// values.
     fn dynamic_descriptor_type(self) -> Option<Type<'db>> {
         match self {
             Type::Dynamic(_) => Some(self),
@@ -4980,25 +4476,25 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Looks up `__get__` on the meta-type of `self` and calls it with `self`, `instance`, and
-    /// `owner`. Unlike other dunder methods, `__get__` is not itself looked up using the
-    /// descriptor protocol.
-    ///
-    /// Returns the resulting type and descriptor kind, or an error retaining the recovery value
-    /// when the implicit call is invalid. Returns `Ok(None)` when `__get__` is not defined.
-    ///
-    /// For example, accessing `C().value` below implicitly supplies the descriptor value, the
-    /// `C` instance, and `C`, so the declared method is missing two parameters:
-    ///
-    /// ```python
-    /// class Descriptor:
-    ///     def __get__(self): ...
-    ///
-    /// class C:
-    ///     value = Descriptor()
-    ///
-    /// C().value
-    /// ```
+    #[doc = " Looks up `__get__` on the meta-type of `self` and calls it with `self`, `instance`, and"]
+    #[doc = " `owner`. Unlike other dunder methods, `__get__` is not itself looked up using the"]
+    #[doc = " descriptor protocol."]
+    #[doc = ""]
+    #[doc = " Returns the resulting type and descriptor kind, or an error retaining the recovery value"]
+    #[doc = " when the implicit call is invalid. Returns `Ok(None)` when `__get__` is not defined."]
+    #[doc = ""]
+    #[doc = " For example, accessing `C().value` below implicitly supplies the descriptor value, the"]
+    #[doc = " `C` instance, and `C`, so the declared method is missing two parameters:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " class Descriptor:"]
+    #[doc = "     def __get__(self): ..."]
+    #[doc = ""]
+    #[doc = " class C:"]
+    #[doc = "     value = Descriptor()"]
+    #[doc = ""]
+    #[doc = " C().value"]
+    #[doc = " ```"]
     pub(crate) fn try_call_dunder_get(
         self,
         db: &'db dyn Db,
@@ -5151,8 +4647,6 @@ impl<'db> Type<'db> {
         try_call_dunder_get_inner(db, env.program(db), self, instance, owner)
     }
 
-    /// Reads a value stored on a class, binding its descriptor to the given instance or class.
-    /// A descriptor that rejects this access cannot satisfy a read requirement.
     fn class_variable_read_type(
         self,
         db: &'db dyn Db,
@@ -5172,9 +4666,6 @@ impl<'db> Type<'db> {
             .filter(|_| error.is_none())
     }
 
-    /// Look up `__get__` on the meta-type of `attribute`, and call it with `attribute`, `instance`,
-    /// and `owner` as arguments. This method exists as a separate step as we need to handle unions
-    /// and intersections explicitly.
     fn try_call_dunder_get_on_attribute(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -5359,8 +4850,6 @@ impl<'db> Type<'db> {
         (member, kind, error)
     }
 
-    /// Looks for a concrete `__set__` or `__delete__` method. A type such as `type[Any]`
-    /// can hold a data descriptor without declaring either method.
     fn has_data_descriptor_method(self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> bool {
         matches!(self, Type::PropertyInstance(_) | Type::SlotDescriptor(_))
             || ["__set__", "__delete__"].into_iter().any(|name| {
@@ -5370,28 +4859,14 @@ impl<'db> Type<'db> {
             })
     }
 
-    /// Returns whether this type is a data descriptor, i.e. defines `__set__` or `__delete__`.
-    /// If this type is a union, requires all elements of union to be data descriptors.
-    /// A directly dynamic type is treated as a data descriptor because it could inhabit one.
     fn is_data_descriptor(self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> bool {
         self.is_data_descriptor_impl(db, env.program(db), false)
     }
 
-    /// Returns whether this type should be considered a possible data descriptor.
-    /// If this type is a union, returns true if _any_ element is a data descriptor.
-    /// This is used to determine whether an attribute assignment is valid for narrowing.
-    /// For practical convenience, dynamic union elements are not considered possible data
-    /// descriptors here, because doing so would disable narrowing too frequently.
     fn may_be_data_descriptor(self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> bool {
         self.is_data_descriptor_impl(db, env.program(db), true)
     }
 
-    /// Returns whether this type is known not to be a data descriptor.
-    ///
-    /// Descriptor uncertainty propagates through outer unions, intersections, and aliases.
-    /// `TypeForm` values and inexact `type[...]` values are also uncertain because their bounds
-    /// describe the represented instance types, not the runtime values whose metaclasses determine
-    /// descriptor behavior.
     fn is_definitely_non_data_descriptor(
         self,
         db: &'db dyn Db,
@@ -5474,20 +4949,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Implementation of the descriptor protocol.
-    ///
-    /// This method roughly performs the following steps:
-    ///
-    /// - Look up the attribute `name` on the meta-type of `self`. Call the result `meta_attr`.
-    /// - Call `__get__` on the meta-type of `meta_attr`, if it exists. If the call succeeds,
-    ///   replace `meta_attr` with the result of the call. Also check if `meta_attr` is a *data*
-    ///   descriptor by testing if `__set__` or `__delete__` exist.
-    /// - If `meta_attr` is a data descriptor, return it.
-    /// - Otherwise, if `fallback` is bound, return `fallback`.
-    /// - Otherwise, return `meta_attr`.
-    ///
-    /// In addition to that, we also handle various cases of possibly-unbound symbols and fall
-    /// back to lower-precedence stages of the descriptor protocol by building union types.
     fn invoke_descriptor_protocol(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -5501,10 +4962,6 @@ impl<'db> Type<'db> {
         Self::resolve_descriptor_access(db, env, meta_attr_plain, receiver, fallback, policy)
     }
 
-    /// Apply descriptor precedence to already-resolved class and instance members.
-    ///
-    /// Override checks supply one owner's declarations here, retaining the same descriptor,
-    /// slot, and instance-storage behavior as ordinary access without looking up an override.
     fn resolve_descriptor_access(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -5660,11 +5117,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Access an attribute of this type, potentially invoking the descriptor protocol.
-    /// Corresponds to `getattr(<object of type 'self'>, name)`.
-    ///
-    /// See also: [`Type::static_member`]
-    ///
     #[must_use]
     fn member(
         self,
@@ -5677,7 +5129,6 @@ impl<'db> Type<'db> {
             .member(db)
     }
 
-    /// Performs member lookup while retaining errors from implicit attribute-access methods.
     fn try_member_lookup(
         self,
         db: &'db dyn Db,
@@ -5693,8 +5144,6 @@ impl<'db> Type<'db> {
         )
     }
 
-    /// Variance accounts for aliases without expanding recursive specializations and ignores
-    /// parameters used only in bivariant positions, such as unused type alias arguments.
     fn depends_on_type_parameters(
         self,
         db: &'db dyn Db,
@@ -5707,11 +5156,6 @@ impl<'db> Type<'db> {
         })
     }
 
-    /// Whether class access exposes an instance attribute whose type depends on the class's
-    /// type parameters. Specializing a class does not give it separate attribute storage:
-    /// `Box[int].value` and `Box[str].value` both refer to `Box.value` at runtime.
-    /// A `type[Box[int]]` receiver can refer to a concrete subclass with its own attributes,
-    /// so this restriction only applies to class literals and generic aliases.
     fn has_generic_instance_attribute(
         self,
         db: &'db dyn Db,
@@ -5777,8 +5221,6 @@ impl<'db> Type<'db> {
         })
     }
 
-    /// Similar to [`Type::member`], but allows the caller to specify what policy should be used
-    /// when looking up attributes. See [`MemberLookupPolicy`] for more information.
     pub(crate) fn member_lookup_with_policy(
         self,
         db: &'db dyn Db,
@@ -5791,11 +5233,6 @@ impl<'db> Type<'db> {
             .member(db)
     }
 
-    /// Perform member lookup while optionally binding descriptors and `Self` to a more precise
-    /// receiver than the type whose members are being searched.
-    ///
-    /// Intersection member lookup searches each positive element separately, but the resulting
-    /// attribute is still bound to the full intersection.
     fn member_lookup_with_policy_and_receiver(
         self,
         db: &'db dyn Db,
@@ -5840,8 +5277,6 @@ impl<'db> Type<'db> {
             key: MemberLookupKey<'db>,
             receiver: Option<Type<'db>>,
         ) -> MemberLookupResult<'db> {
-            /// Widen a class literal `<class 'C'>` to `type[C]` when this attribute read can
-            /// produce a different class.
             fn promote_attribute_class_literals<'db>(
                 db: &'db dyn Db,
                 env: &ProgramEnvironment<'db>,
@@ -6620,11 +6055,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Return the type of `len()` on a type if it is known more precisely than `int`,
-    /// or `None` otherwise.
-    ///
-    /// In the second case, the return type of `len()` in `typeshed` (`int`)
-    /// is used as a fallback.
     fn len(&self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Option<Type<'db>> {
         fn non_negative_int_literal<'db>(
             db: &'db dyn Db,
@@ -6675,7 +6105,6 @@ impl<'db> Type<'db> {
         non_negative_int_literal(db, env, return_ty)
     }
 
-    /// If this type is a `ParamSpec` type variable, returns it. Otherwise, returns `None`.
     fn as_paramspec_typevar(self, db: &'db dyn Db) -> Option<Type<'db>> {
         match self {
             Type::TypeVar(tv) if tv.is_paramspec(db) => Some(self),
@@ -6715,8 +6144,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Returns the key and value types of this object if it was unpacked using `**`,
-    /// or `None` if the object does not support unpacking.
     fn unpack_keys_and_items(
         self,
         db: &'db dyn Db,
@@ -6753,16 +6180,6 @@ impl<'db> Type<'db> {
         Some((key_ty, value_ty))
     }
 
-    /// Returns a [`Bindings`] that can be used to analyze a call to this type. You must call
-    /// [`match_parameters`][Bindings::match_parameters] and [`check_types`][Bindings::check_types]
-    /// to fully analyze a particular call site.
-    ///
-    /// Note that we return a [`Bindings`] for all types, even if the type is not callable.
-    /// "Callable" can be subtle for a union type, since some union elements might be callable and
-    /// some not. A union is callable if every element type is callable — but even then, the
-    /// elements might be inconsistent, such that there's no argument list that's valid for all
-    /// elements. It's usually best to only worry about "callability" relative to a particular
-    /// argument list, via [`try_call`][Self::try_call] and [`CallErrorKind::NotCallable`].
     fn bindings(self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Bindings<'db> {
         if let Type::ClassLiteral(ClassLiteral::Static(class)) = self {
             return Self::static_class_bindings(db, env, class);
@@ -6770,8 +6187,6 @@ impl<'db> Type<'db> {
         self.bindings_impl(db, env, &ActiveRecursionDetector::default())
     }
 
-    /// Caches constructors for static classes in their own program.
-    /// Keeping this out of line leaves other call frames small.
     #[inline(never)]
     #[expect(
         clippy::unnecessary_wraps,
@@ -7318,7 +6733,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Prepares the built-in or inferred constructor signature for a class literal.
     fn class_literal_bindings(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -7630,7 +7044,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Resolves a `__new__` descriptor before the constructor supplies its implicit `cls`.
     fn resolve_dunder_new_callable(
         self,
         db: &'db dyn Db,
@@ -7905,12 +7318,6 @@ impl<'db> Type<'db> {
         })
     }
 
-    /// Calls `self`. Returns a [`CallError`] if `self` is (always or possibly) not callable, or if
-    /// the arguments are not compatible with the formal parameters.
-    ///
-    /// You get back a [`Bindings`] for both successful and unsuccessful calls.
-    /// It contains information about which formal parameters each argument was matched to,
-    /// and about any errors matching arguments and parameters.
     fn try_call(
         self,
         db: &'db dyn Db,
@@ -7930,7 +7337,6 @@ impl<'db> Type<'db> {
             )
     }
 
-    /// Call a unary operator's dunder, retaining the original receiver when evaluating a bound.
     fn try_call_unary_dunder(
         self,
         db: &'db dyn Db,
@@ -7972,10 +7378,6 @@ impl<'db> Type<'db> {
         Ok(OperatorResult::from_bindings(db, env, &bindings))
     }
 
-    /// Look up a dunder method on the meta-type of `self` and call it.
-    ///
-    /// Returns an `Err` if the dunder method can't be called,
-    /// or the given arguments are not valid.
     fn try_call_dunder(
         self,
         db: &'db dyn Db,
@@ -7994,13 +7396,6 @@ impl<'db> Type<'db> {
         )
     }
 
-    /// Same as `try_call_dunder`, but allows specifying a policy for the member lookup. In
-    /// particular, this allows to specify `MemberLookupPolicy::MRO_NO_OBJECT_FALLBACK` to avoid
-    /// looking up dunder methods on `object`, which is needed for functions like `__init__`,
-    /// `__new__`, or `__setattr__`.
-    ///
-    /// Note that `NO_INSTANCE_FALLBACK` is always added to the policy, since implicit calls to
-    /// dunder methods never access instance members.
     fn try_call_dunder_with_policy(
         self,
         db: &'db dyn Db,
@@ -8075,13 +7470,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Attempt to call a dunder method defined on a class itself.
-    ///
-    /// This is used for methods like `__class_getitem__` which are implicitly called
-    /// when subscripting the class itself (e.g., `MyClass[int]`). These dunder methods
-    /// need to be looked up on the metaclass AND the class itself. So unlike
-    /// `try_call_dunder`, this does NOT add `NO_INSTANCE_FALLBACK`, allowing the lookup
-    /// to find methods defined on the class when `self` is a class literal.
     fn try_call_dunder_on_class(
         self,
         db: &'db dyn Db,
@@ -8122,12 +7510,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Return whether a custom `__getattribute__` could affect this lookup.
-    ///
-    /// Reusing the receiver class's existing MRO classification avoids interning a member-lookup
-    /// key just to determine whether an override exists. Class objects use their metaclass instead.
-    /// An unknown base can intercept a missing attribute or bypass a failing descriptor, but cannot
-    /// invalidate a definitely defined member.
     fn custom_getattribute_may_affect_lookup(
         self,
         db: &'db dyn Db,
@@ -8164,11 +7546,6 @@ impl<'db> Type<'db> {
         })
     }
 
-    /// Apply `__getattr__` / `__getattribute__` fallback to an attribute-lookup result.
-    ///
-    /// A custom `__getattribute__` can intercept even an always-defined normal lookup result.
-    /// Otherwise, an undefined or possibly-undefined result falls back to `__getattribute__` and
-    /// then `__getattr__` on the meta-type of `self`.
     fn fallback_to_getattr(
         self,
         db: &'db dyn Db,
@@ -8276,21 +7653,6 @@ impl<'db> Type<'db> {
         member_lookup_or_fall_back_to(db, env, result, custom_getattr_result)
     }
 
-    /// Flatten typevars in a union or intersection by resolving them to their upper bounds
-    /// or constraints.
-    ///
-    /// This function is used to properly handle iteration over intersections containing
-    /// typevars with union bounds. For example, given `T & tuple[object, ...]` where
-    /// `T: tuple[int, ...] | list[str]`, this will:
-    /// 1. Replace `T` with `tuple[int, ...] | list[str]`.
-    /// 2. Rebuild through the intersection builder, which distributes to get:
-    ///    `(tuple[int, ...] & tuple[object, ...]) | (list[str] & tuple[object, ...])`.
-    /// 3. The builder simplifies each part (e.g., list is disjoint from `tuple`, which
-    ///    simplifies to `Never`).
-    /// 4. Final result: `tuple[int, ...]`.
-    ///
-    /// This only flattens typevars directly in unions and intersections; it does not descend
-    /// into generic types or other nested structures.
     fn flatten_typevars(self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Type<'db> {
         match self {
             Type::TypeVar(tvar) => match tvar.require_bound_or_constraints(db, env) {
@@ -8323,7 +7685,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Resolve the type of an `await …` expression where `self` is the type of the awaitable.
     fn try_await(
         self,
         db: &'db dyn Db,
@@ -8347,7 +7708,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Extract the yield, send, and return types of a generator.
     fn generator_types(
         self,
         db: &'db dyn Db,
@@ -8489,10 +7849,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Extract explicit send constraints from a generator function's return annotation.
-    ///
-    /// An iterator annotation does not expose `send`, but its presence in a union must not
-    /// discard the send constraints from other generator alternatives.
     fn generator_annotation_send_type(
         self,
         db: &'db dyn Db,
@@ -8524,10 +7880,6 @@ impl<'db> Type<'db> {
             .and_then(|generator_types| generator_types.return_ty)
     }
 
-    /// Find a delegated generator's send type that cannot accept `send_ty`.
-    ///
-    /// Check union members independently to preserve gradual assignability. Intersecting
-    /// `list[int]` and `list[str]` would give `Never`, incorrectly rejecting `list[Any]`.
     fn incompatible_yield_from_send_type(
         self,
         db: &'db dyn Db,
@@ -8548,10 +7900,6 @@ impl<'db> Type<'db> {
         (!send_ty.is_assignable_to(db, env, inner_send_ty)).then_some(inner_send_ty)
     }
 
-    /// Return the instance approximation, discarding whether the projection is exact.
-    ///
-    /// Use this only when an over-approximation is sound, such as constructor inference or a
-    /// source-side relation. Target-side subtype checks must use [`Self::to_instance`].
     #[must_use]
     fn to_instance_approximation(
         self,
@@ -8562,7 +7910,6 @@ impl<'db> Type<'db> {
             .map(InstanceProjection::into_inner)
     }
 
-    /// Project this class-object type into its instance type while preserving projection quality.
     #[must_use]
     fn to_instance(
         self,
@@ -8641,15 +7988,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// If we see a value of this type used as a type expression, what type does it name?
-    ///
-    /// For example, the builtin `int` as a value expression is of type
-    /// `Type::ClassLiteral(builtins.int)`, that is, it is the `int` class itself. As a type
-    /// expression, it names the type `Type::NominalInstance(builtins.int)`, that is, all objects whose
-    /// `__class__` is `int`.
-    ///
-    /// The `scope_id` and `typevar_binding_context` arguments must always come from the file we are currently inferring, so
-    /// as to avoid cross-module AST dependency.
     fn in_type_expression(
         &self,
         db: &'db dyn Db,
@@ -8914,16 +8252,10 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// The type `NoneType` / `None`
     pub fn none(db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Type<'db> {
         KnownClass::NoneType.to_instance(db, env)
     }
 
-    /// Given a type that is assumed to represent an instance of a class,
-    /// return a type that represents that class itself.
-    ///
-    /// Note: the return type of `type(obj)` is subtly different from this.
-    /// See `Self::dunder_class` for more details.
     #[must_use]
     fn to_meta_type(self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Type<'db> {
         self.to_meta_type_with_recursion(db, env, &TypeRecursionContext::default())
@@ -9115,11 +8447,6 @@ impl<'db> Type<'db> {
         to_meta_type_inner(db, env, self, context, &ActiveRecursionDetector::default())
     }
 
-    /// Get the type of the `__class__` attribute of this type.
-    ///
-    /// For most types, this is equivalent to the meta type of this type. `TypedDict` types return
-    /// `type[dict[str, object]]`, because their inhabitants are instances of `dict` at runtime.
-    /// Class-backed protocols return their structural `type[Protocol]` view.
     #[must_use]
     fn dunder_class(self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Type<'db> {
         match self {
@@ -9153,8 +8480,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Freshens a member's method binders to avoid capturing typevars in incoming class arguments.
-    /// Constructor lookup must do this before adding the inherited class generic context.
     fn freshen_member_for_owner_specialization(
         self,
         db: &'db dyn Db,
@@ -9220,11 +8545,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Projects a member from its generic owner, applying the owner's specialization to both
-    /// ordinary occurrences and the domain of any retained synthetic `Self` variable.
-    ///
-    /// Rewriting the `Self` domain is specific to this projection boundary. Inference and other
-    /// ordinary specializations must preserve that domain as fixed evidence.
     fn apply_optional_owner_specialization_to_member(
         self,
         db: &'db dyn Db,
@@ -9237,12 +8557,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Applies a specialization to this type, replacing any typevars with the types that they are
-    /// specialized to.
-    ///
-    /// Note that this does not specialize generic classes, functions, or type aliases! That is a
-    /// different operation that is performed explicitly (via a subscript operation), or implicitly
-    /// via a call to the generic object.
     fn apply_specialization(
         self,
         db: &'db dyn Db,
@@ -9251,10 +8565,6 @@ impl<'db> Type<'db> {
         self.apply_specialization_impl(db, specialization, false)
     }
 
-    /// Applies either an ordinary specialization or an enclosing-owner specialization.
-    ///
-    /// Both modes share the same leaf fast paths. They differ only in whether a retained synthetic
-    /// `Self` domain is part of the substitution.
     fn apply_specialization_impl(
         self,
         db: &'db dyn Db,
@@ -9546,8 +8856,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Maps the current node. The caller handles expansion and caching, so each branch of an
-    /// expanded callable can supply its own bindings while sharing the visitor for nested types.
     fn map_type(
         self,
         db: &'db dyn Db,
@@ -9831,9 +9139,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Locates any legacy `TypeVar`s in this type, and adds them to a set. This is used to build
-    /// up a generic context from any legacy `TypeVar`s that appear in a function parameter list or
-    /// `Generic` specialization.
     fn find_legacy_typevars(
         self,
         db: &'db dyn Db,
@@ -10188,8 +9493,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Bind all unbound legacy type variables to the given context and then
-    /// add all legacy typevars to the provided set.
     fn bind_and_find_all_legacy_typevars(
         self,
         db: &'db dyn Db,
@@ -10210,7 +9513,6 @@ impl<'db> Type<'db> {
         .find_legacy_typevars(db, env, None, variables);
     }
 
-    /// Replace default types in parameters of callables with `Unknown`.
     fn replace_parameter_defaults(
         self,
         db: &'db dyn Db,
@@ -10224,8 +9526,6 @@ impl<'db> Type<'db> {
         )
     }
 
-    /// Returns the eagerly expanded type.
-    /// In the case of recursive type aliases, this will diverge, so that part will be replaced with `Divergent`.
     fn expand_eagerly(self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Type<'db> {
         self.expand_eagerly_(db, env.program(db))
     }
@@ -10248,11 +9548,6 @@ impl<'db> Type<'db> {
         )
     }
 
-    /// Return the string representation of this type when converted to string as it would be
-    /// provided by the `__str__` method.
-    ///
-    /// When not available, this should fall back to the value of `[Type::repr]`.
-    /// Note: this method is used in the builtins `format`, `print`, `str.format` and `f-strings`.
     #[must_use]
     fn str(&self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Type<'db> {
         match self {
@@ -10290,8 +9585,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Return the string representation of this type as it would be provided by the  `__repr__`
-    /// method at runtime.
     #[must_use]
     fn repr(&self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Type<'db> {
         match self {
@@ -10316,15 +9609,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Returns where this type is defined.
-    ///
-    /// It's the foundation for the editor's "Go to type definition" feature
-    /// where the user clicks on a value and it takes them to where the value's type is defined.
-    ///
-    /// This method returns `None` for unions and most intersections because how these
-    /// should be handled, especially when some variants don't have definitions, is
-    /// specific to the call site. Exact singleton finite intersections delegate to
-    /// their only alternative, since there is no ambiguity to preserve there.
     pub fn definition(
         &self,
         db: &'db dyn Db,
@@ -10461,29 +9745,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Returns a tuple of two spans. The first is
-    /// the span for the identifier of the function
-    /// definition for `self`. The second is
-    /// the span for the parameter in the function
-    /// definition for `self`.
-    ///
-    /// If there are no meaningful spans, then this
-    /// returns `None`. For example, when this type
-    /// isn't callable.
-    ///
-    /// When `parameter_index` is `None`, then the
-    /// second span returned covers the entire parameter
-    /// list.
-    ///
-    /// # Performance
-    ///
-    /// Note that this may introduce cross-module
-    /// dependencies. This can have an impact on
-    /// the effectiveness of incremental caching
-    /// and should therefore be used judiciously.
-    ///
-    /// An example of a good use case is to improve
-    /// a diagnostic.
     fn parameter_span(
         &self,
         db: &'db dyn Db,
@@ -10500,23 +9761,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Returns a collection of useful spans for a
-    /// function signature. These are useful for
-    /// creating annotations on diagnostics.
-    ///
-    /// If there are no meaningful spans, then this
-    /// returns `None`. For example, when this type
-    /// isn't callable.
-    ///
-    /// # Performance
-    ///
-    /// Note that this may introduce cross-module
-    /// dependencies. This can have an impact on
-    /// the effectiveness of incremental caching
-    /// and should therefore be used judiciously.
-    ///
-    /// An example of a good use case is to improve
-    /// a diagnostic.
     fn function_spans(&self, db: &'db dyn Db) -> Option<FunctionSpans> {
         match self {
             Type::FunctionLiteral(function) => Some(function.spans(db)),
@@ -10541,7 +9785,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Apply defaults to free legacy type variables before converting a referenced value to a type.
     fn default_specialize(self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Type<'db> {
         let mut variables = FxOrderSet::default();
         self.find_legacy_typevars(db, env, None, &mut variables);
@@ -10565,8 +9808,6 @@ impl<'db> Type<'db> {
         }
     }
 
-    /// Return whether the negation of this type is a subtype of `target`, reusing `negated_cache`
-    /// for type shapes whose negation must still be materialized.
     fn negation_is_subtype_of_cached(
         self,
         db: &'db dyn Db,
@@ -10592,11 +9833,8 @@ impl<'db> Type<'db> {
     }
 }
 
-/// Checked dunder calls, retaining union alternatives within each intersection component.
 enum DunderBindings<'db> {
-    /// A complete call result, including finite alternatives or an `object` fallback.
     Single(Box<Bindings<'db>>),
-    /// Successful calls on positive intersection components.
     Intersection(Vec<Bindings<'db>>),
 }
 
@@ -10654,11 +9892,6 @@ impl<'db> DunderBindings<'db> {
 }
 
 impl<'db> IntersectionType<'db> {
-    /// Return whether the negation of this intersection is a subtype of `target`.
-    ///
-    /// Applying De Morgan's law to an intersection produces a union. Checking each branch
-    /// directly avoids constructing and simplifying that temporary union, which can be costly
-    /// for the large intersections produced by repeated narrowing.
     fn negation_is_subtype_of(
         self,
         db: &'db dyn Db,
@@ -10964,16 +10197,11 @@ impl PromotionMode {
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq, get_size2::GetSize)]
 pub enum PromotionKind {
-    /// Default promotion behaviour: recurse into nested types
     Regular,
-    /// Promote class literals recursively without promoting other literal types.
     ClassLiteralsOnly,
-    /// Singleton-only promotion recursively descends through nominal instances
-    /// without recursing into unions or non-nominal types.
     SingletonsOnly,
 }
 
-/// Returns the class recorded in a `Self` typevar's origin.
 fn self_typevar_origin_class_literal<'db>(
     db: &'db dyn Db,
     bound_typevar: BoundTypeVarInstance<'db>,
@@ -10998,10 +10226,6 @@ fn class_mro_literals<'db>(
         .collect()
 }
 
-/// Information needed to bind `Self` typevars to a concrete type.
-///
-/// Uses the binding context and MRO-based matching against the class recorded in a `Self`
-/// typevar's origin.
 #[derive(Clone, Debug, Eq, PartialEq, get_size2::GetSize)]
 pub struct SelfBinding<'db> {
     ty: Type<'db>,
@@ -11042,7 +10266,6 @@ impl<'db> SelfBinding<'db> {
         }
     }
 
-    /// Returns whether `bound_typevar` should be replaced by this binding's concrete self type.
     fn should_bind(&self, db: &'db dyn Db, bound_typevar: BoundTypeVarInstance<'db>) -> bool {
         if !bound_typevar.typevar(db).is_self(db) {
             return false;
@@ -11060,81 +10283,35 @@ impl<'db> SelfBinding<'db> {
     }
 }
 
-/// A mapping that can be applied to a type, producing another type. This is applied inductively to
-/// the components of complex types.
-///
-/// This is represented as an enum (with some variants using `Cow`), and not an `FnMut` trait,
-/// since we sometimes have to apply type mappings lazily (e.g., to the signature of a function
-/// literal).
 #[derive(Clone, Debug, Eq, PartialEq, get_size2::GetSize)]
 pub enum TypeMapping<'a, 'db> {
-    /// Applies a specialization to the type
     ApplySpecialization(ApplySpecialization<'a, 'db>),
-    /// Applies a specialization and materializes only substituted typevars.
-    ///
-    /// The `materialization_kind` is flipped in contravariant positions.
     ApplySpecializationWithMaterialization {
         specialization: ApplySpecialization<'a, 'db>,
         materialization_kind: MaterializationKind,
     },
-    /// A structural substitution constructed only by the recursive-type binder.
     ApplyRecursiveSubstitution(RecursiveMapping<'a, 'db>),
-    /// Replaces any literal types with their corresponding promoted type form (e.g. `Literal["string"]`
-    /// to `str`, or `def _() -> int` to `Callable[[], int]`).
     Promote(PromotionMode, PromotionKind),
-    /// Binds a legacy typevar with the generic context (class, function, type alias) that it is
-    /// being used in.
     BindLegacyTypevars(BindingContext<'db>),
-    /// Freshens typevars bound by a generic context occurrence by adding a shared delta.
     FreshenBoundTypeVars {
         generic_context: GenericContext<'db>,
         delta: u32,
     },
-    /// Binds any `typing.Self` typevar with a particular `self` class.
     BindSelf(SelfBinding<'db>),
-    /// Replaces `typing.Self` when adapting a synthesized method to another class or schema.
     ReplaceSelf {
         new_origin: SelfTypeVarOrigin<'db>,
         new_upper_bound: Type<'db>,
     },
-    /// Create the top or bottom materialization of a type.
     Materialize(MaterializationKind),
-    /// Replace default types in parameters of callables with `Unknown`. This is used to avoid infinite
-    /// recursion when the type of the default value of a parameter depends on the callable itself.
     ReplaceParameterDefaults,
-    /// Apply eager expansion to the type.
-    /// In the case of recursive type aliases, this will diverge, so that part will be replaced with `Divergent`.
     EagerExpansion,
 
-    /// Updates any `Callable` types in a function signature return type to be generic if possible.
     RescopeReturnCallables(&'a FxHashMap<CallableType<'db>, CallableType<'db>>),
 
-    /// This type mapping is used in return type inference. It "promotes" certain types to supertypes
-    /// or to dynamic types in order to prevent nested definitions from leaking into the inferred
-    /// return type.
-    ///
-    /// For example, consider this unannotated decorator:
-    /// ```python
-    ///  def register(event: str):
-    ///      def wrapper(func):
-    ///          # ...
-    ///          return func
-    ///
-    ///      return wrapper
-    /// ```
-    ///
-    /// We do not want to infer `def wrapper(func) -> Unknown` as the return type of `register`. This would
-    /// not just expose internal details, it would also incorrectly suggest that each call to `register`
-    /// returns the same function object. Instead, we generalize to an anonymous `(func) -> Unknown` callable.
-    ///
-    /// For nested classes, we cannot easily do the same, so we return `Unknown` instead. In the future, to
-    /// improve this, we might want to synthesize a protocol that has the same attributes and methods as the
-    /// nested class.
     GeneralizeLocalTypes(ScopeId<'db>),
 }
 
 impl<'db> TypeMapping<'_, 'db> {
-    /// Returns the mapping for nested types when a callable has selected outer parameter lists.
     fn without_bindings(&self) -> Option<Self> {
         match self {
             Self::ApplySpecialization(ApplySpecialization::WithBindings {
@@ -11151,9 +10328,6 @@ impl<'db> TypeMapping<'_, 'db> {
         }
     }
 
-    /// Updates the generic context of a [`Signature`] according to the current type mapping.
-    ///
-    /// Returns `None` if the mapping removes all type variables from the context.
     fn update_signature_generic_context(
         &self,
         db: &'db dyn Db,
@@ -11238,7 +10412,6 @@ impl<'db> TypeMapping<'_, 'db> {
         }
     }
 
-    /// Returns a new `TypeMapping` that should be applied in contravariant positions.
     fn flip(&self) -> Self {
         match self {
             TypeMapping::Materialize(materialization_kind) => {
@@ -11265,21 +10438,17 @@ impl<'db> TypeMapping<'_, 'db> {
         }
     }
 
-    /// Whether this mapping rewrites type structure without semantic normalization.
-    ///
-    /// Binding and unfolding may traverse open recursive bodies, so neither inference queries
-    /// nor semantic operations may run on the intermediate types.
     const fn is_structural(&self) -> bool {
         matches!(self, TypeMapping::ApplyRecursiveSubstitution(_))
     }
 }
 
 bitflags! {
-    /// Metadata retained when recursive inference recovers to a divergent marker.
+    #[doc = " Metadata retained when recursive inference recovers to a divergent marker."]
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
     struct DivergentFlags: u8 {
-        /// The cycle comes from type alias inference. Value inference can also diverge,
-        /// for example when an assignment feeds into the next iteration of a loop.
+        #[doc = " The cycle comes from type alias inference. Value inference can also diverge,"]
+        #[doc = " for example when an assignment feeds into the next iteration of a loop."]
         const FROM_TYPE_ALIAS = 1 << 0;
     }
 }
@@ -11288,26 +10457,14 @@ impl get_size2::GetSize for DivergentFlags {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum DivergentOrigin {
-    /// A back-reference to the query that caused a recursive inference cycle.
     Recursive(salsa::Id),
-    /// A predicate's narrowing is not yet known. This carries no recursive type identity.
     PendingNarrowing,
 }
 
-/// An internal marker used while resolving cyclic type inference.
-///
-/// Recursive markers identify a query whose result is needed to infer its own inputs. Pending
-/// narrowing instead records that a predicate's constraints are not yet available; it does not
-/// reference a recursive type. Both must survive dynamic type reduction
-/// (e.g. `Divergent` is assignable to `@Todo`, but `@Todo | Divergent` must not be reduced to `@Todo`).
-/// Otherwise, type inference cannot converge properly.
-/// For detailed properties of this type, see the unit test at the end of the file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct DivergentType {
     origin: DivergentOrigin,
     flags: DivergentFlags,
-    /// If this divergent marker has been materialized, preserve whether it should behave like the
-    /// top (`object`) or bottom (`Never`) bound while still remaining recognizable as divergent.
     materialization: Option<MaterializationKind>,
 }
 
@@ -11340,43 +10497,13 @@ impl DivergentType {
 
 #[derive(Copy, Clone, Debug, Eq, Hash, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub enum DynamicType<'db> {
-    /// An explicitly annotated `typing.Any`
     Any,
-    /// An unannotated value, or a dynamic type resulting from an error
     Unknown,
-    /// Similar to `Unknown`, this represents a dynamic type that has been explicitly specialized
-    /// with legacy typevars, e.g. `UnknownClass[T]`, where `T` is a legacy typevar. We keep track
-    /// of the type variables in the generic context in case this type is later specialized again.
-    ///
-    /// TODO: Once we implement <https://github.com/astral-sh/ty/issues/1711>, this variant might
-    /// not be needed anymore.
     UnknownGeneric(GenericContext<'db>),
-    /// An unspecialized type variable during generic call inference.
-    ///
-    /// TODO: This variant should be removed once type variables are unified across nested generic
-    /// calls. For now, we replace unspecialized type variables with this marker type, and ignore them
-    /// during generic inference.
     UnspecializedTypeVar,
-    /// A provisional marker inferred for a lambda parameter before access to its declared type.
     UnknownLambdaParameter,
-    /// A special variant that represents that `Unknown` was inferred due to an invalid use of
-    /// `Concatenate` in a type expression.
-    ///
-    /// TODO: this is a bit of a hack. `infer_type_expression` should really return a `Result`;
-    /// if it did, this variant wouldn't be necessary.
     InvalidConcatenateUnknown,
-    /// A special variant that indicates the result of overload matching is ambiguous.
-    /// Ref: <https://typing.python.org/en/latest/spec/overload.html#step-5>
     AmbiguousOverload,
-    /// Temporary type for symbols that can't be inferred yet because of missing implementations.
-    ///
-    /// This variant should eventually be removed once ty is spec-compliant.
-    ///
-    /// General rule: `Todo` should only propagate when the presence of the input `Todo` caused the
-    /// output to be unknown. An output should only be `Todo` if fixing all `Todo` inputs to be not
-    /// `Todo` would change the output type.
-    ///
-    /// This variant should be created with the `todo_type!` macro.
     Todo(TodoType),
 }
 
@@ -11406,33 +10533,33 @@ impl std::fmt::Display for DynamicType<'_> {
 }
 
 bitflags! {
-    /// Type qualifiers from annotations or synthesized member metadata.
+    #[doc = " Type qualifiers from annotations or synthesized member metadata."]
     #[derive(Copy, Clone, Debug, Eq, PartialEq, Default, Hash)]
     pub struct TypeQualifiers: u16 {
-        /// `typing.ClassVar`
+        #[doc = " `typing.ClassVar`"]
         const CLASS_VAR = 1 << 0;
-        /// `typing.Final`
+        #[doc = " `typing.Final`"]
         const FINAL     = 1 << 1;
-        /// `dataclasses.InitVar`
+        #[doc = " `dataclasses.InitVar`"]
         const INIT_VAR  = 1 << 2;
-        /// `typing_extensions.Required`
+        #[doc = " `typing_extensions.Required`"]
         const REQUIRED = 1 << 3;
-        /// `typing_extensions.NotRequired`
+        #[doc = " `typing_extensions.NotRequired`"]
         const NOT_REQUIRED = 1 << 4;
-        /// `typing_extensions.ReadOnly`, or a synthesized read-only class attribute.
+        #[doc = " `typing_extensions.ReadOnly`, or a synthesized read-only class attribute."]
         const READ_ONLY = 1 << 5;
-        /// A non-standard type qualifier that marks implicit instance attributes, i.e.
-        /// instance attributes that are only implicitly defined via `self.x = …` in
-        /// the body of a class method.
+        #[doc = " A non-standard type qualifier that marks implicit instance attributes, i.e."]
+        #[doc = " instance attributes that are only implicitly defined via `self.x = …` in"]
+        #[doc = " the body of a class method."]
         const IMPLICIT_INSTANCE_ATTRIBUTE = 1 << 6;
-        /// A non-standard type qualifier that marks a type returned from a module-level
-        /// `__getattr__` function. We need this in order to implement precedence of submodules
-        /// over module-level `__getattr__`, for compatibility with other type checkers.
+        #[doc = " A non-standard type qualifier that marks a type returned from a module-level"]
+        #[doc = " `__getattr__` function. We need this in order to implement precedence of submodules"]
+        #[doc = " over module-level `__getattr__`, for compatibility with other type checkers."]
         const FROM_MODULE_GETATTR = 1 << 7;
-        /// A read-only attribute introduced by a nested `class` statement. Subclasses can override
-        /// it covariantly. The class object has type `<class 'C'>` when read through the defining
-        /// class and `type[C]` when read through a receiver that includes subclasses and could see
-        /// an override.
+        #[doc = " A read-only attribute introduced by a nested `class` statement. Subclasses can override"]
+        #[doc = " it covariantly. The class object has type `<class 'C'>` when read through the defining"]
+        #[doc = " class and `type[C]` when read through a receiver that includes subclasses and could see"]
+        #[doc = " an override."]
         const NESTED_CLASS = 1 << 8;
     }
 }
@@ -11440,10 +10567,6 @@ bitflags! {
 impl get_size2::GetSize for TypeQualifiers {}
 
 impl TypeQualifiers {
-    /// Get the name of a type qualifier.
-    ///
-    /// Note that this function can only be called on sets with a single member.
-    /// Panics if more than a single bit is set.
     pub fn name(self) -> &'static str {
         match self {
             Self::CLASS_VAR => "ClassVar",
@@ -11461,10 +10584,6 @@ impl TypeQualifiers {
         }
     }
 
-    /// Returns `true` if this is a non-standard qualifier.
-    ///
-    /// Non-standard qualifiers are internal implementation details like
-    /// `IMPLICIT_INSTANCE_ATTRIBUTE` and `FROM_MODULE_GETATTR`.
     pub fn is_non_standard(self) -> bool {
         const NON_STANDARD: TypeQualifiers = TypeQualifiers::IMPLICIT_INSTANCE_ATTRIBUTE
             .union(TypeQualifiers::FROM_MODULE_GETATTR)
@@ -11473,13 +10592,6 @@ impl TypeQualifiers {
     }
 }
 
-/// When inferring the type of an annotation expression, we can also encounter type qualifiers
-/// such as `ClassVar` or `Final`. These do not affect the inferred type itself, but rather
-/// control how a particular place can be accessed or modified. This struct holds a type and
-/// a set of type qualifiers.
-///
-/// Example: `Annotated[ClassVar[tuple[int]], "metadata"]` would have type `tuple[int]` and the
-/// qualifier `ClassVar`.
 #[derive(Clone, Debug, Copy, Eq, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub(crate) struct TypeAndQualifiers<'db, T = Type<'db>> {
     inner: T,
@@ -11488,7 +10600,6 @@ pub(crate) struct TypeAndQualifiers<'db, T = Type<'db>> {
     provenance: Provenance<'db>,
 }
 
-/// A bare qualifier such as `Final` can declare a name without specifying its type.
 pub(crate) type DeclaredType<'db> = TypeAndQualifiers<'db, Option<Type<'db>>>;
 
 impl<'db, T: Copy> TypeAndQualifiers<'db, T> {
@@ -11518,13 +10629,11 @@ impl<'db, T: Copy> TypeAndQualifiers<'db, T> {
         self.origin
     }
 
-    /// Return `self` with an additional qualifier added to the set of qualifiers.
     fn with_qualifier(mut self, qualifier: TypeQualifiers) -> Self {
         self.qualifiers |= qualifier;
         self
     }
 
-    /// Return the set of type qualifiers.
     pub(crate) fn qualifiers(&self) -> TypeQualifiers {
         self.qualifiers
     }
@@ -11556,61 +10665,34 @@ impl<'db> DeclaredType<'db> {
     }
 }
 
-/// Error struct providing information on type(s) that were deemed to be invalid
-/// in a type expression context, and the type we should therefore fallback to
-/// for the problematic type expression.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 pub struct InvalidTypeExpressionError<'db> {
     fallback_type: Type<'db>,
     invalid_expressions: smallvec::SmallVec<[InvalidTypeExpression<'db>; 1]>,
 }
 
-/// Enumeration of various types that are invalid in type-expression contexts
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 enum InvalidTypeExpression<'db> {
-    /// Some types always require exactly one argument when used in a type expression
     RequiresOneArgument(SpecialFormType),
-    /// Some types always require at least one argument when used in a type expression
     RequiresArguments(SpecialFormType),
-    /// Some types always require at least two arguments when used in a type expression
     RequiresTwoArguments(SpecialFormType),
-    /// The `Protocol` class is invalid in type expressions
     Protocol,
-    /// Same for `Generic`
     Generic,
-    /// Same for `@deprecated`
     Deprecated,
-    /// Same for `dataclasses.Field`
     Field,
-    /// Same for `ty_extensions._internal.ConstraintSet`
     ConstraintSet,
-    /// Same for `ty_extensions._internal.ConstraintSetSolution`
     ConstraintSetSolution,
-    /// Same for `ty_extensions._internal.GenericContext`
     GenericContext,
-    /// Same for `ty_extensions._internal.Specialization`
     Specialization,
-    /// Same for `NamedTupleSpec`
     NamedTupleSpec,
-    /// Same for `typing.TypedDict`
     TypedDict,
-    /// Same for `typing.TypeAlias`, anywhere except for as the sole annotation on an annotated
-    /// assignment
     TypeAlias,
-    /// Same for `typing.Concatenate`, anywhere except for as the first parameter of a `Callable`
-    /// type expression
     Concatenate,
-    /// Type qualifiers are always invalid in type expressions
     TypeQualifier(TypeQualifier),
-    /// `typing.Self` cannot be used in `@staticmethod` definitions.
     TypingSelfInStaticMethod,
-    /// `typing.Self` cannot be used in type aliases.
     TypingSelfInTypeAlias,
-    /// `typing.Self` cannot be used in metaclass definitions.
     TypingSelfInMetaclass,
-    /// `typing.Self` cannot be used with an incompatible explicit method receiver.
     TypingSelfWithIncompatibleReceiver(BoundTypeVarInstance<'db>),
-    /// Some types are always invalid in type expressions
     InvalidType(Type<'db>, ScopeId<'db>),
     InvalidBareParamSpec(TypeVarInstance<'db>),
     InvalidBareTypeVarTuple(TypeVarInstance<'db>),
@@ -11854,13 +10936,9 @@ impl<'db> InvalidTypeExpression<'db> {
     }
 }
 
-/// Error returned if a type is not awaitable.
 #[derive(Debug)]
 enum AwaitError<'db> {
-    /// `__await__` is either missing, potentially unbound or cannot be called with provided
-    /// arguments.
     Call(CallDunderError<'db>),
-    /// `__await__` resolved successfully, but its return type is known not to be a generator.
     InvalidReturnType(Type<'db>, Box<Bindings<'db>>),
 }
 
@@ -11958,20 +11036,9 @@ impl<'db> AwaitError<'db> {
 
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 pub struct ModuleLiteralType<'db> {
-    /// The imported module.
     #[returns(copy)]
     pub module: Module<'db>,
 
-    /// The file in which this module was imported.
-    ///
-    /// If the module is a module that could have submodules (a package),
-    /// we need this in order to know which submodules should be attached to it as attributes
-    /// (because the submodules were also imported in this file). For a package, this should
-    /// therefore always be `Some()`. If the module is not a package, however, this should
-    /// always be `None`: this helps reduce memory usage (the information is redundant for
-    /// single-file modules), and ensures that two module-literal types that both refer to
-    /// the same underlying single-file module are understood by ty as being equivalent types
-    /// in all situations.
     #[returns(copy)]
     _importing_file: Option<ProgramFile<'db>>,
 }
@@ -11987,57 +11054,6 @@ impl<'db> ModuleLiteralType<'db> {
         self._importing_file(db)
     }
 
-    /// Get the submodule attributes we believe to be defined on this module.
-    ///
-    /// Note that `ModuleLiteralType` is per-importing-file, so this analysis
-    /// includes "imports the importing file has performed".
-    ///
-    ///
-    /// # Danger! Powerful Hammer!
-    ///
-    /// These results immediately make the attribute always defined in the importing file,
-    /// shadowing any other attribute in the module with the same name, even if the
-    /// non-submodule-attribute is in fact always the one defined in practice.
-    ///
-    /// Intuitively this means `available_submodule_attributes` "win all tie-breaks",
-    /// with the idea that if we're ever confused about complicated code then usually
-    /// the import is the thing people want in scope.
-    ///
-    /// However this "always defined, always shadows" rule if applied too aggressively
-    /// creates VERY confusing conclusions that break perfectly reasonable code.
-    ///
-    /// For instance, consider a package which has a `myfunc` submodule which defines a
-    /// `myfunc` function (a common idiom). If the package "re-exports" this function
-    /// (`from .myfunc import myfunc`), then at runtime in python
-    /// `from mypackage import myfunc` should import the function and not the submodule.
-    ///
-    /// However, if we were to consider `from mypackage import myfunc` as introducing
-    /// the attribute `mypackage.myfunc` in `available_submodule_attributes`, we would
-    /// fail to ever resolve the function. This is because `available_submodule_attributes`
-    /// is *so early* and *so powerful* in our analysis that **this conclusion would be
-    /// used when actually resolving `from mypackage import myfunc`**!
-    ///
-    /// This currently cannot be fixed by considering the actual symbols defined in `mypackage`,
-    /// because `available_submodule_attributes` is an *input* to that analysis.
-    ///
-    /// We should therefore avoid marking something as an `available_submodule_attribute`
-    /// when the import could be importing a non-submodule (a function, class, or value).
-    ///
-    ///
-    /// # Rules
-    ///
-    /// Because of the excessive power and danger of this method, we currently have only one rule:
-    ///
-    /// * If the importing file includes `import x.y` then `x.y` is defined in the importing file.
-    ///   This is an easy rule to justify because `import` can only ever import a module, and the
-    ///   only reason to do it is to explicitly introduce those submodules and attributes, so it
-    ///   *should* shadow any non-submodule of the same name.
-    ///
-    /// `from x.y import z` instances are currently ignored because the `x.y` part may not be a
-    /// side-effect the user actually cares about, and the `z` component may not be a submodule.
-    ///
-    /// We instead prefer handling most other import effects as definitions in the scope of
-    /// the current file (i.e. `ty_python_core::definition::ImportFromDefinitionNodeRef`).
     fn available_submodule_attributes(&self, db: &'db dyn Db) -> impl Iterator<Item = Name> {
         self.importing_file(db)
             .into_iter()
@@ -12062,19 +11078,6 @@ impl<'db> ModuleLiteralType<'db> {
         Some(Type::module_literal(db, importing_file, submodule))
     }
 
-    /// Resolves a missing member through the module's `__getattr__` function.
-    ///
-    /// Invalid calls retain their declared return type for recovery while deferring the diagnostic
-    /// until the caller determines whether the fallback actually takes precedence.
-    ///
-    /// ```python
-    /// # example.py
-    /// def __getattr__() -> str: ...
-    ///
-    /// # Another module:
-    /// import example
-    /// example.missing  # Invalid call; the recovery type is str.
-    /// ```
     fn try_module_getattr(
         self,
         db: &'db dyn Db,
@@ -12122,10 +11125,6 @@ impl<'db> ModuleLiteralType<'db> {
         Place::Undefined.into()
     }
 
-    /// Looks up a module member while preserving failed module-level `__getattr__` calls.
-    ///
-    /// The failed call and its recovery type are retained so direct attribute access and `from`
-    /// imports can report the error after resolving lookup precedence.
     fn static_member(
         self,
         db: &'db dyn Db,
@@ -12176,22 +11175,16 @@ impl<'db> ModuleLiteralType<'db> {
     }
 }
 
-/// Either the explicit `metaclass=` keyword of the class, or the inferred metaclass of one of its base classes.
 #[derive(Debug, Clone, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 pub(super) struct MetaclassCandidate<'db> {
     metaclass: ClassType<'db>,
-    /// The base that supplied this candidate, including the `Protocol` pseudo-base,
-    /// or `None` for the class's own metaclass.
     base: Option<ClassBase<'db>>,
 }
 
-/// Information about a `@dataclass_transform`-decorated metaclass.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 pub(super) struct MetaclassTransformInfo<'db> {
     params: DataclassTransformerParams<'db>,
 
-    /// Whether the metaclass providing these parameters was declared on the class itself
-    /// (via an explicit `metaclass=` keyword) rather than inherited from a base class.
     from_explicit_metaclass: bool,
 }
 
@@ -12203,8 +11196,6 @@ pub struct TypeIsType<'db> {
     #[returns(copy)]
     materialization_kind: Option<MaterializationKind>,
 
-    /// The ID of the scope to which the place belongs
-    /// and the ID of the place itself within that scope.
     #[returns(copy)]
     place_info: Option<(ScopeId<'db>, ScopedPlaceId)>,
 }
@@ -12227,14 +11218,14 @@ impl<'db> TypeIsType<'db> {
         Some(format!("{}", table.place(place)))
     }
 
-    /// Construct an unbound `TypeIs` return type from the user-written type expression.
-    ///
-    /// ```python
-    /// from typing import TypeIs
-    ///
-    /// def is_tuple(value: object) -> TypeIs[tuple[int, ...]]:
-    ///     return isinstance(value, tuple)
-    /// ```
+    #[doc = " Construct an unbound `TypeIs` return type from the user-written type expression."]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " from typing import TypeIs"]
+    #[doc = ""]
+    #[doc = " def is_tuple(value: object) -> TypeIs[tuple[int, ...]]:"]
+    #[doc = "     return isinstance(value, tuple)"]
+    #[doc = " ```"]
     fn from_type_expression(db: &'db dyn Db, ty: Type<'db>) -> Type<'db> {
         Type::TypeIs(Self::new(db, ty, None, None))
     }
@@ -12340,8 +11331,6 @@ impl<'db> VarianceInferable<'db> for TypeIsType<'db> {
 pub struct TypeGuardType<'db> {
     #[returns(copy)]
     return_type: Type<'db>,
-    /// The ID of the scope to which the place belongs
-    /// and the ID of the place itself within that scope.
     #[returns(copy)]
     place_info: Option<(ScopeId<'db>, ScopedPlaceId)>,
 }
@@ -12403,22 +11392,15 @@ impl<'db> VarianceInferable<'db> for TypeGuardType<'db> {
     }
 }
 
-/// Common trait for `TypeIs` and `TypeGuard` types that share similar structure
-/// but have different semantic behaviors.
 pub(crate) trait TypeGuardLike<'db>: Copy {
-    /// The name of this type guard form (for error messages and display)
     const FORM_NAME: &'static str;
 
-    /// Get the annotation argument stored in the type guard form.
     fn type_argument(self, db: &'db dyn Db) -> Type<'db>;
 
-    /// Get the human-readable place name if bound
     fn place_name(self, db: &'db dyn Db) -> Option<String>;
 
-    /// Create a new instance with a different type argument, wrapped in Type.
     fn with_type(self, db: &'db dyn Db, ty: Type<'db>) -> Type<'db>;
 
-    /// The `SpecialFormType` for display purposes
     fn special_form() -> SpecialFormType;
 }
 
@@ -12462,11 +11444,6 @@ impl<'db> TypeGuardLike<'db> for TypeGuardType<'db> {
     }
 }
 
-/// Walk the MRO of this class and return the last class just before the specified known base.
-/// This determines the owner and upper bound of `Self` on synthesized fallback methods.
-///
-/// Preserve the class's specialization so that a method on `Child[int]` has a bound such as
-/// `Base[int]`, rather than retaining the type variable in `Base[T@Child]`.
 pub(super) fn determine_self_class<'db>(
     db: &'db dyn Db,
     class: ClassType<'db>,

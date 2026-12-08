@@ -8,21 +8,21 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for repeated keyword arguments in function calls.
-///
-/// ## Why is this bad?
-/// Python does not allow repeated keyword arguments in function calls. If a
-/// function is called with the same keyword argument multiple times, the
-/// interpreter will raise an exception.
-///
-/// ## Example
-/// ```python
-/// func(1, 2, c=3, **{"c": 4})
-/// ```
-///
-/// ## References
-/// - [Python documentation: Argument](https://docs.python.org/3/glossary.html#term-argument)
+#[doc = r#"## What it does
+Checks for repeated keyword arguments in function calls.
+
+## Why is this bad?
+Python does not allow repeated keyword arguments in function calls. If a
+function is called with the same keyword argument multiple times, the
+interpreter will raise an exception.
+
+## Example
+```python
+func(1, 2, c=3, **{"c": 4})
+```
+
+## References
+- [Python documentation: Argument](https://docs.python.org/3/glossary.html#term-argument)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.5.0", category = Category::Correctness)]
 pub(crate) struct RepeatedKeywordArgument {
@@ -37,7 +37,6 @@ impl Violation for RepeatedKeywordArgument {
     }
 }
 
-/// PLE1132
 pub(crate) fn repeated_keyword_argument(checker: &Checker, call: &ExprCall) {
     let ExprCall { arguments, .. } = call;
 

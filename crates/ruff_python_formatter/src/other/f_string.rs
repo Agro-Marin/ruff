@@ -6,10 +6,6 @@ use crate::string::{StringNormalizer, StringQuotes};
 use ruff_formatter::write;
 use ruff_python_ast::{FString, StringFlags};
 
-/// Formats an f-string which is part of a larger f-string expression.
-///
-/// For example, this would be used to format the f-string part in `"foo" f"bar {x}"`
-/// or the standalone f-string in `f"foo {x} bar"`.
 #[derive(Default)]
 pub struct FormatFString;
 

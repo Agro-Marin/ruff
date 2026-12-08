@@ -19,62 +19,62 @@ use crate::codes::Category;
 use crate::rules::pyupgrade::helpers::curly_escape;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for `printf`-style string formatting, and offers to replace it with
-/// `str.format` calls.
-///
-/// ## Why is this bad?
-/// `printf`-style string formatting has a number of quirks, and leads to less
-/// readable code than using `str.format` calls or f-strings. In general, prefer
-/// the newer `str.format` and f-strings constructs over `printf`-style string
-/// formatting.
-///
-/// ## Example
-///
-/// ```python
-/// "%s, %s" % ("Hello", "World")  # "Hello, World"
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// "{}, {}".format("Hello", "World")  # "Hello, World"
-/// ```
-///
-/// ```python
-/// f"{'Hello'}, {'World'}"  # "Hello, World"
-/// ```
-///
-/// ## Fix safety
-///
-/// In cases where the format string contains a single generic format specifier
-/// (e.g. `%s`), and the right-hand side is an ambiguous expression,
-/// we cannot offer a safe fix.
-///
-/// For example, given:
-///
-/// ```python
-/// "%s" % val
-/// ```
-///
-/// `val` could be a single-element tuple, _or_ a single value (not
-/// contained in a tuple). Both of these would resolve to the same
-/// formatted string when using `printf`-style formatting, but
-/// resolve differently when using f-strings:
-///
-/// ```python
-/// val = 1
-/// print("%s" % val)  # "1"
-/// print("{}".format(val))  # "1"
-///
-/// val = (1,)
-/// print("%s" % val)  # "1"
-/// print("{}".format(val))  # "(1,)"
-/// ```
-///
-/// ## References
-/// - [Python documentation: `printf`-style String Formatting](https://docs.python.org/3/library/stdtypes.html#old-string-formatting)
-/// - [Python documentation: `str.format`](https://docs.python.org/3/library/stdtypes.html#str.format)
+#[doc = r#"## What it does
+Checks for `printf`-style string formatting, and offers to replace it with
+`str.format` calls.
+
+## Why is this bad?
+`printf`-style string formatting has a number of quirks, and leads to less
+readable code than using `str.format` calls or f-strings. In general, prefer
+the newer `str.format` and f-strings constructs over `printf`-style string
+formatting.
+
+## Example
+
+```python
+"%s, %s" % ("Hello", "World")  # "Hello, World"
+```
+
+Use instead:
+
+```python
+"{}, {}".format("Hello", "World")  # "Hello, World"
+```
+
+```python
+f"{'Hello'}, {'World'}"  # "Hello, World"
+```
+
+## Fix safety
+
+In cases where the format string contains a single generic format specifier
+(e.g. `%s`), and the right-hand side is an ambiguous expression,
+we cannot offer a safe fix.
+
+For example, given:
+
+```python
+"%s" % val
+```
+
+`val` could be a single-element tuple, _or_ a single value (not
+contained in a tuple). Both of these would resolve to the same
+formatted string when using `printf`-style formatting, but
+resolve differently when using f-strings:
+
+```python
+val = 1
+print("%s" % val)  # "1"
+print("{}".format(val))  # "1"
+
+val = (1,)
+print("%s" % val)  # "1"
+print("{}".format(val))  # "(1,)"
+```
+
+## References
+- [Python documentation: `printf`-style String Formatting](https://docs.python.org/3/library/stdtypes.html#old-string-formatting)
+- [Python documentation: `str.format`](https://docs.python.org/3/library/stdtypes.html#str.format)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.229", category = Category::Style)]
 pub(crate) struct PrintfStringFormatting;
@@ -116,7 +116,6 @@ fn simplify_conversion_flag(flags: CConversionFlags) -> String {
     flag_string
 }
 
-/// Convert a [`PercentFormat`] struct into a `String`.
 fn handle_part(part: &CFormatPart<String>) -> Cow<'_, str> {
     match part {
         CFormatPart::Literal(item) => curly_escape(item),
@@ -194,7 +193,6 @@ fn handle_part(part: &CFormatPart<String>) -> Cow<'_, str> {
     }
 }
 
-/// Convert a [`CFormatString`] into a `String`.
 fn percent_to_format(format_string: &CFormatString) -> String {
     format_string
         .iter()
@@ -202,7 +200,6 @@ fn percent_to_format(format_string: &CFormatString) -> String {
         .collect()
 }
 
-/// If a tuple has one argument, remove the comma; otherwise, return it as-is.
 fn clean_params_tuple<'a>(right: &Expr, locator: &Locator<'a>) -> Cow<'a, str> {
     if let Expr::Tuple(tuple) = &right {
         if tuple.len() == 1 {
@@ -223,8 +220,6 @@ fn clean_params_tuple<'a>(right: &Expr, locator: &Locator<'a>) -> Cow<'a, str> {
     Cow::Borrowed(locator.slice(right))
 }
 
-/// Converts a dictionary to a function call while preserving as much styling as
-/// possible.
 fn clean_params_dictionary(right: &Expr, locator: &Locator, stylist: &Stylist) -> Option<String> {
     let is_multi_line = locator.contains_line_break(right.range());
     let mut contents = String::new();
@@ -296,8 +291,6 @@ fn clean_params_dictionary(right: &Expr, locator: &Locator, stylist: &Stylist) -
     Some(contents)
 }
 
-/// Returns `true` if the sequence of [`PercentFormatPart`] indicate that an
-/// [`Expr`] can be converted.
 fn convertible(format_string: &CFormatString, params: &Expr) -> bool {
     for (.., format_part) in format_string.iter() {
         let CFormatPart::Spec(fmt) = format_part else {
@@ -350,7 +343,6 @@ fn convertible(format_string: &CFormatString, params: &Expr) -> bool {
     true
 }
 
-/// UP031
 pub(crate) fn printf_string_formatting(
     checker: &Checker,
     bin_op: &ast::ExprBinOp,

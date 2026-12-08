@@ -7,37 +7,37 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for uses of `assert expression, print(message)`.
-///
-/// ## Why is this bad?
-/// If an `assert x, y` assertion fails, the Python interpreter raises an
-/// `AssertionError`, and the evaluated value of `y` is used as the contents of
-/// that assertion error. The `print` function always returns `None`, however,
-/// so the evaluated value of a call to `print` will always be `None`.
-///
-/// Using a `print` call in this context will therefore output the message to
-/// `stdout`, before raising an empty `AssertionError(None)`. Instead, remove
-/// the `print` and pass the message directly as the second expression,
-/// allowing `stderr` to capture the message in a well-formatted context.
-///
-/// ## Example
-/// ```python
-/// assert False, print("This is a message")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// assert False, "This is a message"
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe, as changing the second expression
-/// will result in a different `AssertionError` message being raised, as well as
-/// a change in `stdout` output.
-///
-/// ## References
-/// - [Python documentation: `assert`](https://docs.python.org/3/reference/simple_stmts.html#the-assert-statement)
+#[doc = r#"## What it does
+Checks for uses of `assert expression, print(message)`.
+
+## Why is this bad?
+If an `assert x, y` assertion fails, the Python interpreter raises an
+`AssertionError`, and the evaluated value of `y` is used as the contents of
+that assertion error. The `print` function always returns `None`, however,
+so the evaluated value of a call to `print` will always be `None`.
+
+Using a `print` call in this context will therefore output the message to
+`stdout`, before raising an empty `AssertionError(None)`. Instead, remove
+the `print` and pass the message directly as the second expression,
+allowing `stderr` to capture the message in a well-formatted context.
+
+## Example
+```python
+assert False, print("This is a message")
+```
+
+Use instead:
+```python
+assert False, "This is a message"
+```
+
+## Fix safety
+This rule's fix is marked as unsafe, as changing the second expression
+will result in a different `AssertionError` message being raised, as well as
+a change in `stdout` output.
+
+## References
+- [Python documentation: `assert`](https://docs.python.org/3/reference/simple_stmts.html#the-assert-statement)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.8.0", category = Category::Correctness)]
 pub(crate) struct AssertWithPrintMessage;
@@ -53,10 +53,6 @@ impl AlwaysFixableViolation for AssertWithPrintMessage {
     }
 }
 
-/// RUF030
-///
-/// Checks if the `msg` argument to an `assert` statement is a `print` call, and if so,
-/// replace the message with the arguments to the `print` call.
 pub(crate) fn assert_with_print_message(checker: &Checker, stmt: &ast::StmtAssert) {
     if let Some(Expr::Call(call)) = stmt.msg.as_deref() {
         let semantic = checker.semantic();
@@ -76,13 +72,6 @@ pub(crate) fn assert_with_print_message(checker: &Checker, stmt: &ast::StmtAsser
     }
 }
 
-/// Extracts the arguments from a `print` call and converts them to some kind of string
-/// expression.
-///
-/// Three cases are handled:
-/// - if there are no arguments, return `None` so that `diagnostic` can remove `msg` from `assert`;
-/// - if all of `print` arguments including `sep` are string literals, return a `Expr::StringLiteral`;
-/// - otherwise, return a `Expr::FString`.
 mod print_arguments {
     use itertools::Itertools;
     use ruff_python_ast::{
@@ -94,13 +83,6 @@ mod print_arguments {
 
     use crate::checkers::ast::Checker;
 
-    /// Converts an expression to a list of `FStringElement`s.
-    ///
-    /// Three cases are handled:
-    /// - if the expression is a string literal, each part of the string will be converted to a
-    ///   `FStringLiteralElement`.
-    /// - if the expression is an f-string, the elements will be returned as-is.
-    /// - otherwise, the expression will be wrapped in a `FStringExpressionElement`.
     fn expr_to_fstring_elements(expr: &Expr) -> Vec<InterpolatedStringElement> {
         match expr {
             Expr::StringLiteral(string) => string
@@ -130,13 +112,6 @@ mod print_arguments {
         }
     }
 
-    /// Converts a list of `FStringElement`s to a list of `StringLiteral`s.
-    ///
-    /// If any of the elements are not string literals, `None` is returned.
-    ///
-    /// This is useful (in combination with [`expr_to_fstring_elements`]) for
-    /// checking if the `sep` and `args` arguments to `print` are all string
-    /// literals.
     fn fstring_elements_to_string_literals<'a>(
         mut elements: impl ExactSizeIterator<Item = &'a InterpolatedStringElement>,
         flags: StringLiteralFlags,
@@ -156,10 +131,6 @@ mod print_arguments {
         })
     }
 
-    /// Converts the `sep` and `args` arguments to a [`Expr::StringLiteral`].
-    ///
-    /// This function will return [`None`] if any of the arguments are not string literals,
-    /// or if there are no arguments at all.
     fn args_to_string_literal_expr<'a>(
         args: impl ExactSizeIterator<Item = &'a Vec<InterpolatedStringElement>>,
         sep: impl ExactSizeIterator<Item = &'a InterpolatedStringElement>,
@@ -200,16 +171,6 @@ mod print_arguments {
         }))
     }
 
-    /// Converts the `sep` and `args` arguments to a [`Expr::FString`].
-    ///
-    /// This function will only return [`None`] if there are no arguments at all.
-    ///
-    /// ## Note
-    /// This function will always return an f-string, even if all arguments are string literals.
-    /// This can produce unnecessary f-strings.
-    ///
-    /// Also note that the iterator arguments of this function are consumed,
-    /// as opposed to the references taken by [`args_to_string_literal_expr`].
     fn args_to_fstring_expr(
         mut args: impl ExactSizeIterator<Item = Vec<InterpolatedStringElement>>,
         sep: impl ExactSizeIterator<Item = InterpolatedStringElement>,
@@ -236,19 +197,6 @@ mod print_arguments {
         }))
     }
 
-    /// Attempts to convert the `print` arguments to a suitable string expression.
-    ///
-    /// If the `sep` argument is provided, it will be used as the separator between
-    /// arguments. Otherwise, a space will be used.
-    ///
-    /// `end` and `file` keyword arguments are ignored, as they don't affect the
-    /// output of the `print` statement.
-    ///
-    /// ## Returns
-    ///
-    /// - [`Some`]<[`Expr::StringLiteral`]> if all arguments including `sep` are string literals.
-    /// - [`Some`]<[`Expr::FString`]> if any of the arguments are not string literals.
-    /// - [`None`] if the `print` contains no positional arguments at all.
     pub(super) fn to_expr(arguments: &Arguments, checker: &Checker) -> Option<Expr> {
         let sep = arguments
             .find_keyword("sep")

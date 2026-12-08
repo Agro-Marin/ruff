@@ -13,32 +13,32 @@ use crate::{AlwaysFixableViolation, Edit, Fix};
 
 use crate::rules::flynt::helpers;
 
-/// ## What it does
-/// Checks for `str.join` calls that can be replaced with f-strings.
-///
-/// ## Why is this bad?
-/// f-strings are more readable and generally preferred over `str.join` calls.
-///
-/// ## Example
-/// ```python
-/// " ".join((foo, bar))
-/// ```
-///
-/// Use instead:
-/// ```python
-/// f"{foo} {bar}"
-/// ```
-///
-/// ## Fix safety
-/// The fix is always marked unsafe because the evaluation of the f-string
-/// expressions will default to calling the `__format__` method of each
-/// object, whereas `str.join` expects each object to be an instance of
-/// `str` and uses the corresponding string. Therefore it is possible for
-/// the values of the resulting strings to differ, or for one expression
-/// to raise an exception while the other does not.
-///
-/// ## References
-/// - [Python documentation: f-strings](https://docs.python.org/3/reference/lexical_analysis.html#f-strings)
+#[doc = r#"## What it does
+Checks for `str.join` calls that can be replaced with f-strings.
+
+## Why is this bad?
+f-strings are more readable and generally preferred over `str.join` calls.
+
+## Example
+```python
+" ".join((foo, bar))
+```
+
+Use instead:
+```python
+f"{foo} {bar}"
+```
+
+## Fix safety
+The fix is always marked unsafe because the evaluation of the f-string
+expressions will default to calling the `__format__` method of each
+object, whereas `str.join` expects each object to be an instance of
+`str` and uses the corresponding string. Therefore it is possible for
+the values of the resulting strings to differ, or for one expression
+to raise an exception while the other does not.
+
+## References
+- [Python documentation: f-strings](https://docs.python.org/3/reference/lexical_analysis.html#f-strings)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.266", category = Category::Complexity)]
 pub(crate) struct StaticJoinToFString {
@@ -70,7 +70,6 @@ fn is_static_length(elts: &[Expr]) -> bool {
     elts.iter().all(|e| !e.is_starred_expr())
 }
 
-/// Build an f-string consisting of `joinees` joined by `joiner` with `flags`.
 fn build_fstring(joiner: &str, joinees: &[Expr], flags: FStringFlags) -> Option<Expr> {
     if joinees.iter().all(Expr::is_string_literal_expr) {
         let mut flags: Option<ast::StringLiteralFlags> = None;
@@ -151,7 +150,6 @@ fn build_fstring(joiner: &str, joinees: &[Expr], flags: FStringFlags) -> Option<
     Some(node.into())
 }
 
-/// FLY002
 pub(crate) fn static_join_to_fstring(checker: &Checker, expr: &Expr, joiner: &str) {
     let Expr::Call(ast::ExprCall {
         arguments: Arguments { args, keywords, .. },

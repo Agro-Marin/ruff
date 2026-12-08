@@ -25,27 +25,27 @@ impl fmt::Display for VarKind {
     }
 }
 
-/// ## What it does
-/// Checks that type `TypeVar`s, `ParamSpec`s, and `TypeVarTuple`s in stubs
-/// have names prefixed with `_`.
-///
-/// ## Why is this bad?
-/// Prefixing type parameters with `_` avoids accidentally exposing names
-/// internal to the stub.
-///
-/// ## Example
-/// ```pyi
-/// from typing import TypeVar
-///
-/// T = TypeVar("T")
-/// ```
-///
-/// Use instead:
-/// ```pyi
-/// from typing import TypeVar
-///
-/// _T = TypeVar("_T")
-/// ```
+#[doc = r#"## What it does
+Checks that type `TypeVar`s, `ParamSpec`s, and `TypeVarTuple`s in stubs
+have names prefixed with `_`.
+
+## Why is this bad?
+Prefixing type parameters with `_` avoids accidentally exposing names
+internal to the stub.
+
+## Example
+```pyi
+from typing import TypeVar
+
+T = TypeVar("T")
+```
+
+Use instead:
+```pyi
+from typing import TypeVar
+
+_T = TypeVar("_T")
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.245", category = Category::Style)]
 pub(crate) struct UnprefixedTypeParam {
@@ -60,7 +60,6 @@ impl Violation for UnprefixedTypeParam {
     }
 }
 
-/// PYI001
 pub(crate) fn prefix_type_params(checker: &Checker, value: &Expr, targets: &[Expr]) {
     if !checker.semantic().seen_typing() {
         return;

@@ -7,30 +7,30 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for deprecated NumPy type aliases.
-///
-/// ## Why is this bad?
-/// NumPy's `np.int` has long been an alias of the builtin `int`; the same
-/// is true of `np.float` and others. These aliases exist primarily
-/// for historic reasons, and have been a cause of frequent confusion
-/// for newcomers.
-///
-/// These aliases were deprecated in 1.20, and removed in 1.24.
-/// Note, however, that `np.bool` and `np.long` were reintroduced in 2.0 with
-/// different semantics, and are thus omitted from this rule.
-///
-/// ## Example
-/// ```python
-/// import numpy as np
-///
-/// np.int
-/// ```
-///
-/// Use instead:
-/// ```python
-/// int
-/// ```
+#[doc = r#"## What it does
+Checks for deprecated NumPy type aliases.
+
+## Why is this bad?
+NumPy's `np.int` has long been an alias of the builtin `int`; the same
+is true of `np.float` and others. These aliases exist primarily
+for historic reasons, and have been a cause of frequent confusion
+for newcomers.
+
+These aliases were deprecated in 1.20, and removed in 1.24.
+Note, however, that `np.bool` and `np.long` were reintroduced in 2.0 with
+different semantics, and are thus omitted from this rule.
+
+## Example
+```python
+import numpy as np
+
+np.int
+```
+
+Use instead:
+```python
+int
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.247", category = Category::Suspicious)]
 pub(crate) struct NumpyDeprecatedTypeAlias {
@@ -52,7 +52,6 @@ impl Violation for NumpyDeprecatedTypeAlias {
     }
 }
 
-/// NPY001
 pub(crate) fn deprecated_type_alias(checker: &Checker, expr: &Expr) {
     if !checker.semantic().seen_module(Modules::NUMPY) {
         return;

@@ -35,12 +35,12 @@ use ty_python_core::Truthiness;
 use ty_python_core::definition::Definition;
 
 bitflags! {
-    /// Used for `TypedDict` class parameters.
-    /// Keeps track of the keyword arguments that were passed-in during class definition.
-    /// (see https://typing.python.org/en/latest/spec/typeddict.html)
+    #[doc = " Used for `TypedDict` class parameters."]
+    #[doc = " Keeps track of the keyword arguments that were passed-in during class definition."]
+    #[doc = " (see https://typing.python.org/en/latest/spec/typeddict.html)"]
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
     pub struct TypedDictParams: u8 {
-        /// Whether keys are required by default (`total=True`)
+        #[doc = " Whether keys are required by default (`total=True`)"]
         const TOTAL = 1 << 0;
     }
 }
@@ -53,34 +53,17 @@ impl Default for TypedDictParams {
     }
 }
 
-/// The undeclared-item policy of a `TypedDict`.
-///
-/// An implicitly open `TypedDict` may contain hidden items, but those items are not directly
-/// accessible through most operations. A `TypedDict` with explicit extra items exposes those items
-/// with a known type.
 #[derive(
     Debug, Default, Clone, Copy, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue,
 )]
 pub enum TypedDictOpenness<'db> {
-    /// Undeclared items may exist at runtime, but are not directly accessible through most
-    /// `TypedDict` operations.
     #[default]
     ImplicitlyOpen,
-    /// Undeclared items cannot exist.
     Closed,
-    /// Undeclared items are explicitly exposed with the given value type and mutability.
     Extra(TypedDictExtraItems<'db>),
 }
 
 impl<'db> TypedDictOpenness<'db> {
-    /// Creates an explicit extra-items policy, canonicalizing `Never` to [`Self::Closed`].
-    ///
-    /// This makes the two equivalent declarations below share the same internal representation:
-    ///
-    /// ```python
-    /// class ByExtraItems(TypedDict, extra_items=Never): ...
-    /// class ByClosed(TypedDict, closed=True): ...
-    /// ```
     pub(crate) fn extra(db: &'db dyn Db, declared_ty: Type<'db>, is_read_only: bool) -> Self {
         if declared_ty.resolve_type_alias(db).is_never() {
             Self::Closed
@@ -92,11 +75,6 @@ impl<'db> TypedDictOpenness<'db> {
         }
     }
 
-    /// Returns extra items only when they were explicitly declared.
-    ///
-    /// An implicitly open `TypedDict` returns `None` here because its hidden items are not directly
-    /// accessible. Use [`Self::effective_extra_items`] for structural relations that must account
-    /// for those hidden items.
     pub(crate) const fn explicit_extra_items(self) -> Option<TypedDictExtraItems<'db>> {
         match self {
             Self::Extra(extra_items) => Some(extra_items),
@@ -104,10 +82,6 @@ impl<'db> TypedDictOpenness<'db> {
         }
     }
 
-    /// Returns the effective extra-items policy.
-    ///
-    /// An implicitly open `TypedDict` behaves like it has read-only extra items of type `object`
-    /// for these purposes, while a closed `TypedDict` has no extra items.
     pub(crate) fn effective_extra_items(self) -> Option<TypedDictExtraItems<'db>> {
         match self {
             Self::ImplicitlyOpen => Some(TypedDictExtraItems {
@@ -170,11 +144,6 @@ impl<'db> TypedDictOpenness<'db> {
     }
 }
 
-/// The value type and mutability of a `TypedDict`'s extra items.
-///
-/// This represents either an explicit `extra_items` declaration or the synthetic read-only
-/// `object` policy returned for an implicitly open `TypedDict` by
-/// [`TypedDictOpenness::effective_extra_items`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 pub struct TypedDictExtraItems<'db> {
     pub(crate) declared_ty: Type<'db>,
@@ -206,24 +175,16 @@ pub(super) fn functional_typed_dict_field(
         .build()
 }
 
-/// Type that represents the set of all inhabitants (`dict` instances) that conform to
-/// a given `TypedDict` schema.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 pub enum TypedDictType<'db> {
-    /// A reference to the class (inheriting from `typing.TypedDict`) that specifies the
-    /// schema of this `TypedDict`.
     Class(ClassType<'db>),
-    /// A `TypedDict` that doesn't correspond to a class definition, either because it's been
-    /// `normalized`, or because it's been synthesized to represent constraints.
     Synthesized(SynthesizedTypedDictType<'db>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, get_size2::GetSize)]
 pub enum SynthesizedTypedDictKind {
     Schema,
-    /// Constraints on operands of a non-mutating merge.
     Patch,
-    /// Constraints on sources of an in-place update, including their hidden items.
     UpdatePatch,
 }
 
@@ -265,10 +226,6 @@ impl<'db> TypedDictType<'db> {
         }
     }
 
-    /// Returns whether this `TypedDict` is implicitly open, closed, or has explicit extra items.
-    ///
-    /// A class-based `TypedDict` inherits the first explicit policy from its bases unless it
-    /// declares its own `closed` or `extra_items` argument.
     pub(crate) fn openness(self, db: &'db dyn Db) -> TypedDictOpenness<'db> {
         #[salsa::tracked(
             returns(copy),
@@ -350,15 +307,10 @@ impl<'db> TypedDictType<'db> {
         }
     }
 
-    /// Returns extra items only when they were explicitly declared.
     pub(crate) fn explicit_extra_items(self, db: &'db dyn Db) -> Option<TypedDictExtraItems<'db>> {
         self.openness(db).explicit_extra_items()
     }
 
-    /// Returns a type that contains every value that may be stored in this `TypedDict`.
-    ///
-    /// An implicitly open `TypedDict` immediately returns `object` because hidden items may have
-    /// any value type. This also avoids unnecessarily materializing its declared items.
     pub(crate) fn value_type(self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Type<'db> {
         let openness = self.openness(db);
         if openness.is_implicitly_open() {
@@ -375,10 +327,6 @@ impl<'db> TypedDictType<'db> {
         builder.build()
     }
 
-    /// Returns the type of keys that may be present in this `TypedDict`.
-    ///
-    /// A closed `TypedDict` has a finite set of literal keys. Open and extra-items `TypedDict`s may
-    /// contain arbitrary string keys.
     pub(crate) fn key_type(self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Type<'db> {
         if !self.openness(db).is_closed() {
             return KnownClass::Str.to_instance(db, env);
@@ -393,10 +341,6 @@ impl<'db> TypedDictType<'db> {
             .build()
     }
 
-    /// Returns whether a literal string key must, cannot, or might be present.
-    ///
-    /// An undeclared key can still exist in an implicitly open `TypedDict` or one with explicit
-    /// extra items. An optional field with an uninhabited value type can never be present.
     pub(crate) fn key_membership_truthiness(self, db: &'db dyn Db, key: &str) -> Truthiness {
         match self.items(db).get(key) {
             Some(field) if field.is_required() => Truthiness::AlwaysTrue,
@@ -407,10 +351,6 @@ impl<'db> TypedDictType<'db> {
         }
     }
 
-    /// Returns the field exposed by a literal key.
-    ///
-    /// Undeclared keys synthesize a field only for explicit extra items. Hidden items on an
-    /// implicitly open `TypedDict` are intentionally not directly accessible.
     pub(crate) fn item(self, db: &'db dyn Db, key: &str) -> Option<TypedDictField<'db>> {
         self.items(db).get(key).cloned().or_else(|| {
             let extra_items = self.explicit_extra_items(db)?;
@@ -422,12 +362,6 @@ impl<'db> TypedDictType<'db> {
         })
     }
 
-    /// Returns the type that a value must be assignable to when initializing an arbitrary string
-    /// key.
-    ///
-    /// The runtime key may name either an extra item or any declared item, so the result is the
-    /// intersection of all possible destination item types. Returns `None` unless extra items are
-    /// explicit.
     pub(crate) fn arbitrary_key_initialization_type(
         self,
         db: &'db dyn Db,
@@ -436,11 +370,6 @@ impl<'db> TypedDictType<'db> {
         self.arbitrary_key_initialization_type_excluding(db, env, &OrderSet::new())
     }
 
-    /// Returns the arbitrary-key initialization type after excluding keys that are known to be
-    /// shadowed.
-    ///
-    /// This is used while validating merged dictionary literals, where later entries determine the
-    /// final value for a known key.
     fn arbitrary_key_initialization_type_excluding(
         self,
         db: &'db dyn Db,
@@ -461,10 +390,6 @@ impl<'db> TypedDictType<'db> {
         ))
     }
 
-    /// Returns the type that a value must be assignable to when mutating an arbitrary string key.
-    ///
-    /// A mutation may target any declared or extra item, so no such mutation is allowed if any
-    /// possible destination is read-only.
     pub(crate) fn arbitrary_key_mutation_type(
         self,
         db: &'db dyn Db,
@@ -481,10 +406,6 @@ impl<'db> TypedDictType<'db> {
         self.arbitrary_key_initialization_type(db, env)
     }
 
-    /// Returns whether operations that delete an arbitrary key are safe.
-    ///
-    /// Operations such as `clear()` and `popitem()` require a closed `TypedDict` or mutable explicit
-    /// extra items, and cannot be exposed when any declared item is required or read-only.
     pub(crate) fn supports_arbitrary_key_deletion(self, db: &'db dyn Db) -> bool {
         let openness_supports_deletion = match self.openness(db) {
             TypedDictOpenness::ImplicitlyOpen => false,
@@ -499,10 +420,6 @@ impl<'db> TypedDictType<'db> {
                 .all(|field| !field.is_required() && !field.is_read_only())
     }
 
-    /// Returns the value type if this `TypedDict` is a subtype of `dict[str, VT]`.
-    ///
-    /// This requires mutable explicit extra items and optional, mutable declared items whose value
-    /// types are equivalent to the extra-items type.
     pub(crate) fn dict_value_type(
         self,
         db: &'db dyn Db,
@@ -513,8 +430,6 @@ impl<'db> TypedDictType<'db> {
         })
     }
 
-    /// Like [`Self::dict_value_type`], but uses the caller's equivalence or mutual-assignability
-    /// check so recursive comparisons can share their cycle guards.
     pub(super) fn dict_value_type_if(
         self,
         db: &'db dyn Db,
@@ -626,7 +541,6 @@ impl<'db> TypedDictType<'db> {
         Self::from_schema_items_with_openness(db, items, TypedDictOpenness::ImplicitlyOpen)
     }
 
-    /// Creates a synthesized schema while preserving its undeclared-item policy.
     fn from_schema_items_with_openness(
         db: &'db dyn Db,
         items: TypedDictSchema<'db>,
@@ -643,10 +557,6 @@ impl<'db> TypedDictType<'db> {
         Self::Synthesized(SynthesizedTypedDictType::patch(db, items, openness))
     }
 
-    /// Returns a partial version of this `TypedDict` where all fields are optional. This is used
-    /// to model non-mutating PEP 584 merge operands, accepting dictionary literals that supply any
-    /// subset of known keys, and also accepting other `TypedDict`s as long as any overlapping keys
-    /// are compatible.
     pub(crate) fn to_partial(self, db: &'db dyn Db) -> Self {
         let items: TypedDictSchema<'db> = self
             .items(db)
@@ -657,12 +567,6 @@ impl<'db> TypedDictType<'db> {
         Self::from_patch_items_with_openness(db, items, self.openness(db))
     }
 
-    /// Returns a patch version of this `TypedDict` for in-place mutations such as `update()` and
-    /// `__ior__` (`|=`).
-    ///
-    /// All fields become optional, and read-only fields become bottom-typed. This preserves the
-    /// PEP 705 rule that these operations must reject any source that can write a read-only key,
-    /// while still accepting `NotRequired[Never]` placeholders for keys that cannot be present.
     pub(crate) fn to_update_patch(self, db: &'db dyn Db) -> Self {
         let items: TypedDictSchema<'db> = self
             .items(db)
@@ -1051,65 +955,6 @@ impl<'c, 'db> TypeRelationChecker<'_, 'c, 'db> {
 }
 
 impl<'c, 'db> DisjointnessChecker<'_, 'c, 'db> {
-    /// Two `TypedDict`s `A` and `B` are disjoint if it's impossible to come up with a third
-    /// `TypedDict` `C` that's fully-static and assignable to both of them.
-    ///
-    /// `TypedDict` assignability is determined field-by-field, so we determine disjointness
-    /// similarly. Fields that are present in both `A` and `B` can conflict directly. A required or
-    /// mutable optional field that's only in one side can also conflict with the other side's
-    /// openness: a closed `TypedDict` rejects it, and explicit extra items constrain whether it can
-    /// be present.
-    ///
-    /// There are three properties of each field to consider: the declared type, whether it's
-    /// mutable ("mut" vs "imm" below), and whether it's required ("req" vs "opt" below). Here's a
-    /// table summary of the restrictions on the declared type of a source field (for us that means
-    /// in `C`, which we want to be assignable to both `A` and `B`) given a destination field (for
-    /// us that means in either `A` or `B`). For completeness we'll also include the possibility
-    /// that the source field is missing entirely, though we'll soon see that we can ignore that
-    /// case. This table is essentially what [`TypeRelationChecker::check_typeddict_pair`] implements
-    /// above. Here "equivalent" means the source and destination types must be equivalent/compatible,
-    /// "assignable" means the source must be assignable to the destination, and "-" means the
-    /// assignment is never allowed:
-    ///
-    /// | dest ↓ source →  | mut + req  | mut + opt  | imm + req  | imm + opt  |   \[missing]  |
-    /// |------------------|------------|------------|------------|------------|---------------|
-    /// |    mut + req     | equivalent |     -      |     -      |     -      |       -       |
-    /// |    mut + opt     |     -      | equivalent |     -      |     -      |       -       |
-    /// |    imm + req     | assignable |     -      | assignable |     -      |       -       |
-    /// |    imm + opt     | assignable | assignable | assignable | assignable | \[dest is obj]|
-    ///
-    /// We can cut that table down substantially by noticing two things:
-    ///
-    /// - We don't need to consider the cases where the source field (in `C`) is `ReadOnly`/"imm",
-    ///   because the mutable version of the same field is always "strictly more assignable". In
-    ///   other words, nothing in the `TypedDict` assignability rules ever requires a source field
-    ///   to be immutable.
-    /// - We don't need to consider the special case where the source field is missing, because
-    ///   that's only allowed when the destination is `ReadOnly[NotRequired[object]]`, which is
-    ///   compatible with *any* choice of source field.
-    ///
-    /// The cases we actually need to reason about are this smaller table:
-    ///
-    /// | dest ↓ source →  | mut + req  | mut + opt  |
-    /// |------------------|------------|------------|
-    /// |    mut + req     | equivalent |     -      |
-    /// |    mut + opt     |     -      | equivalent |
-    /// |    imm + req     | assignable |     -      |
-    /// |    imm + opt     | assignable | assignable |
-    ///
-    /// So, given a field name that's in both `A` and `B`, here are the conditions where it's
-    /// *impossible* to choose a source field for `C` that's compatible with both destinations,
-    /// which tells us that `A` and `B` are disjoint:
-    ///
-    /// 1. If one side is "mut+opt" (which forces the field in `C` to be "opt") and the other side
-    ///    is "req" (which forces the field in `C` to be "req").
-    /// 2. If both sides are mutable, and their types are not equivalent/compatible. (Because the
-    ///    type in `C` must be compatible with both of them.)
-    /// 3. If one sides is mutable, and its type is not assignable to the immutable side's type.
-    ///    (Because the type in `C` must be compatible with the mutable side.)
-    /// 4. If both sides are immutable, and their types are disjoint. (Because the type in `C` must
-    ///    be assignable to both.)
-    ///
     pub(super) fn check_typeddict_pair(
         &self,
         db: &'db dyn Db,
@@ -1363,7 +1208,6 @@ pub(crate) fn walk_typed_dict_type<'db, V: visitor::TypeVisitor<'db> + ?Sized>(
     walk_typed_dict_fields(db, typed_dict, visitor);
 }
 
-/// Visit a `TypedDict`'s declared field types, including its extra-item type.
 pub(super) fn walk_typed_dict_fields<'db, V: visitor::TypeVisitor<'db> + ?Sized>(
     db: &'db dyn Db,
     typed_dict: TypedDictType<'db>,
@@ -1454,14 +1298,6 @@ pub(super) fn deferred_functional_typed_dict_schema<'db>(
     schema
 }
 
-/// Resolves the undeclared-item policy of a functional `TypedDict` definition.
-///
-/// The `extra_items` expression is inferred as an annotation so qualifiers such as `ReadOnly` are
-/// preserved. `extra_items=Never` is canonicalized to the same closed policy as `closed=True`.
-///
-/// ```python
-/// Movie = TypedDict("Movie", {"name": str}, extra_items=ReadOnly[int])
-/// ```
 #[salsa::tracked(
     returns(copy),
     cycle_initial = |_, _, _| TypedDictOpenness::ImplicitlyOpen,
@@ -1524,9 +1360,7 @@ pub(super) fn typed_dict_params_from_class_def(class_stmt: &StmtClassDef) -> Typ
 
 #[derive(Debug, Clone, Copy)]
 pub(super) enum TypedDictAssignmentKind {
-    /// For subscript assignments like `d["key"] = value`
     Subscript,
-    /// For constructor arguments like `MyTypedDict(key=value)`
     Constructor,
 }
 
@@ -1550,7 +1384,6 @@ impl TypedDictAssignmentKind {
     }
 }
 
-/// A helper that validates assignments of a value to a specific key on a `TypedDict`.
 pub(super) struct TypedDictKeyAssignment<'a, 'db, 'ast> {
     pub(super) context: &'a InferContext<'db, 'ast>,
     pub(super) typed_dict: TypedDictType<'db>,
@@ -1712,11 +1545,6 @@ impl<'db> TypedDictKeyAssignment<'_, 'db, '_> {
     }
 }
 
-/// Validates that all required keys are provided in a `TypedDict` construction.
-///
-/// Reports errors for any keys that are required but not provided.
-///
-/// Returns true if the assignment is valid, or false otherwise.
 fn validate_typed_dict_required_keys<'db, 'ast>(
     context: &InferContext<'db, 'ast>,
     typed_dict: TypedDictType<'db>,
@@ -1755,29 +1583,14 @@ pub(crate) struct UnpackedTypedDictKey<'db> {
     pub(crate) definition: Option<Definition<'db>>,
 }
 
-/// A normalized view of a `TypedDict`-shaped value used when unpacking it.
-///
-/// Union and intersection inputs are combined into one set of possible keys and one openness
-/// policy describing arbitrary undeclared keys.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct UnpackedTypedDict<'db> {
-    /// Declared keys that may be present after unpacking.
     pub(crate) keys: BTreeMap<Name, UnpackedTypedDictKey<'db>>,
     pub(crate) openness: TypedDictOpenness<'db>,
 }
 
-/// Shapes of unpacked values, reused while checking one literal against multiple union arms.
 pub(super) type UnpackedTypedDictCache<'db> = FxHashMap<Type<'db>, Option<UnpackedTypedDict<'db>>>;
 
-/// Combines the openness policies of intersected `TypedDict`-shaped values.
-///
-/// An intersection must satisfy every constituent, so `Closed` dominates, `ImplicitlyOpen` adds no
-/// constraint, and explicit extra-item value types are intersected. Conceptually,
-/// `ImplicitlyOpen & Extra[int]` becomes a read-only `Extra[int]`, while
-/// `Closed & Extra[int]` is `Closed`.
-///
-/// The combined explicit policy can be read-only because unpacking observes extra items but never
-/// writes through the synthesized policy.
 fn intersect_unpacked_typed_dict_openness<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1806,17 +1619,6 @@ fn intersect_unpacked_typed_dict_openness<'db>(
     }
 }
 
-/// Combines the openness policies of unioned `TypedDict`-shaped values.
-///
-/// A union may contain extra items from any constituent, so `Closed` contributes no values and
-/// explicit extra-item value types are unioned. An `ImplicitlyOpen` constituent widens explicit
-/// extra items to `object` while preserving explicit-extra-item behavior: conceptually,
-/// `ImplicitlyOpen | Extra[int]` becomes a read-only `Extra[object]`. With no explicit extra items,
-/// any implicitly open constituent makes the result `ImplicitlyOpen`; otherwise the result is
-/// `Closed`.
-///
-/// As with intersections, a synthesized explicit policy is read-only because unpacking only
-/// observes its values.
 fn union_unpacked_typed_dict_openness<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1848,15 +1650,6 @@ fn union_unpacked_typed_dict_openness<'db>(
     }
 }
 
-/// Extracts `TypedDict` keys, their value types, and whether they are required when an unpacked
-/// `**kwargs` value has this type, resolving type aliases and handling intersections and unions.
-///
-/// For intersections, returns ALL declared keys from ALL `TypedDict` types (union of keys),
-/// because unpacking a value of an intersection type may expose any key declared by any
-/// constituent `TypedDict`. For keys that appear in multiple `TypedDict`s, the value types are
-/// intersected, and the key is considered required if any constituent `TypedDict` requires it.
-/// For unions, returns all keys that may appear in any arm, unioning value types for shared keys,
-/// and a key is only considered required if every arm requires it.
 pub(crate) fn extract_unpacked_typed_dict_keys_from_value_type<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1865,7 +1658,6 @@ pub(crate) fn extract_unpacked_typed_dict_keys_from_value_type<'db>(
     extract_unpacked_typed_dict_from_value_type(db, env, ty).map(|unpacked| unpacked.keys)
 }
 
-/// Extracts the declared keys and openness from a `TypedDict`-shaped value.
 pub(crate) fn extract_unpacked_typed_dict_from_value_type<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -2069,11 +1861,6 @@ fn merge_unpacked_key_definitions<'db>(
     if existing == new { existing } else { None }
 }
 
-/// Extracts unpacked `TypedDict` keys for a `**kwargs` annotation only when the annotation
-/// explicitly uses `Unpack[...]`.
-///
-/// Per [PEP 692](https://peps.python.org/pep-0692/#typeddict-unions), this accepts only a concrete
-/// `TypedDict` target, or a type alias resolving to one.
 pub(crate) fn extract_unpacked_typed_dict_keys_from_kwargs_annotation<'db>(
     db: &'db dyn Db,
     annotated_type: Type<'db>,
@@ -2101,10 +1888,6 @@ pub(crate) fn extract_unpacked_typed_dict_keys_from_kwargs_annotation<'db>(
     )
 }
 
-/// Infers each unpacked `**kwargs` constructor argument exactly once.
-///
-/// Mixed positional-and-keyword `TypedDict` construction needs to inspect unpacked keyword types
-/// in multiple validation passes. Precomputing them avoids re-inference in speculative builders.
 pub(super) fn infer_unpacked_keyword_types<'db>(
     arguments: &Arguments,
     mut expression_type_fn: impl FnMut(&ast::Expr, TypeContext<'db>) -> Type<'db>,
@@ -2132,11 +1915,6 @@ fn unpacked_keyword_is_gradual<'db>(db: &'db dyn Db, ty: Type<'db>) -> bool {
     }
 }
 
-/// Collects constructor keys that are guaranteed to be provided by keyword arguments.
-///
-/// Explicit keyword arguments always provide their key. For `**kwargs`, only required keys are
-/// guaranteed to be present; optional keys may be omitted at runtime and cannot suppress missing
-/// key diagnostics for the positional mapping.
 pub(super) fn collect_guaranteed_keyword_keys<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -2184,7 +1962,6 @@ pub(super) fn collect_guaranteed_keyword_keys<'db>(
     provided_keys
 }
 
-/// Collects keys guaranteed by one unpacked constructor argument.
 fn collect_guaranteed_keys_from_merged_unpacked_keyword<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -2230,10 +2007,6 @@ fn collect_guaranteed_keys_from_merged_unpacked_keyword<'db>(
     }
 }
 
-/// Returns a `TypedDict` schema with `excluded_keys` removed.
-///
-/// This is used for mixed positional-and-keyword constructor calls, where guaranteed keyword
-/// arguments override any same-named keys from the positional mapping.
 fn typed_dict_without_keys<'db>(
     db: &'db dyn Db,
     typed_dict: TypedDictType<'db>,
@@ -2253,11 +2026,6 @@ fn typed_dict_without_keys<'db>(
     TypedDictType::from_schema_items_with_openness(db, filtered_items, typed_dict.openness(db))
 }
 
-/// Returns a `TypedDict` schema for mixed positional-constructor inference.
-///
-/// Keys that are guaranteed to be overridden by later keyword arguments stay in the schema as
-/// optional `object` fields. This preserves missing-key context for the remaining fields while
-/// avoiding premature validation of shadowed keys inside nested dict-literal branches.
 pub(super) fn typed_dict_with_relaxed_keys<'db>(
     db: &'db dyn Db,
     typed_dict: TypedDictType<'db>,
@@ -2287,33 +2055,13 @@ fn full_object_ty_annotation(ty: Type<'_>) -> Option<Type<'_>> {
     (ty.is_union() || ty.is_intersection()).then_some(ty)
 }
 
-/// AST nodes attached to a `TypedDict` key assignment diagnostic.
-///
-/// Example: for `Target(source, b=2)`, this bundles the full constructor call together with the
-/// expression nodes that should be highlighted for the key and value being validated.
 #[derive(Clone, Copy)]
 struct TypedDictAssignmentNodes<'ast> {
-    /// The outer `TypedDict` constructor or unpacking site.
-    ///
-    /// Example: this is the `Target(source, b=2)` call when validating a mixed constructor.
     typed_dict: AnyNodeRef<'ast>,
-    /// The syntax node used to label the key location in diagnostics.
-    ///
-    /// Example: this is the `b=2` keyword for an explicit key, or the `source` expression when a
-    /// positional `TypedDict` supplies the key.
     key: AnyNodeRef<'ast>,
-    /// The syntax node used to label the value location in diagnostics.
-    ///
-    /// Example: this is the `2` in `Target(source, b=2)`, or the `source` expression when the
-    /// positional argument provides both the key and value type information.
     value: AnyNodeRef<'ast>,
 }
 
-/// Validates a set of extracted `TypedDict`-like keys against a constructor target.
-///
-/// This is shared by `**kwargs` validation and mixed constructor calls where the first positional
-/// argument is itself `TypedDict`-shaped. It reports per-key diagnostics using the supplied
-/// nodes and returns the subset of keys that are guaranteed to be present.
 fn validate_extracted_typed_dict_keys<'db, 'ast>(
     context: &InferContext<'db, 'ast>,
     typed_dict: TypedDictType<'db>,
@@ -2350,11 +2098,6 @@ fn validate_extracted_typed_dict_keys<'db, 'ast>(
     (provided_keys, valid)
 }
 
-/// Validates the arbitrary keys of a `TypedDict`-shaped constructor argument.
-///
-/// The source's effective extra items must be valid for every target field they could provide and
-/// for the target's explicit extra-items type. Implicitly open sources retain ty's existing
-/// leniency when constructing another implicitly open `TypedDict`.
 fn validate_extracted_typed_dict_openness<'db, 'ast>(
     context: &InferContext<'db, 'ast>,
     typed_dict: TypedDictType<'db>,
@@ -2432,13 +2175,6 @@ fn validate_extracted_typed_dict_openness<'db, 'ast>(
     false
 }
 
-/// Validates a mixed-constructor positional argument when its type can be viewed as a `TypedDict`.
-///
-/// If `arg_ty` exposes concrete `TypedDict` keys, only keys that overlap the constructor target
-/// are validated directly. This preserves the structural leniency of positional `TypedDict`
-/// arguments while still checking declared keys precisely in mixed calls. Returns `None` when the
-/// argument is not `TypedDict`-shaped and the caller should fall back to ordinary assignability
-/// checks.
 fn validate_from_typed_dict_argument<'db, 'ast>(
     context: &InferContext<'db, 'ast>,
     typed_dict: TypedDictType<'db>,
@@ -2537,12 +2273,6 @@ fn record_guaranteed_typed_dict_constructor_key<'db, 'ast>(
     }
 }
 
-/// Validates a `TypedDict` constructor call.
-///
-/// This handles keyword-only construction, a single positional mapping argument, and mixed
-/// positional-and-keyword calls. Dictionary literals are validated entry-by-entry so we can report
-/// extra keys and per-field type mismatches precisely; non-literal positional arguments fall back
-/// to assignability against the target `TypedDict`.
 pub(super) fn validate_typed_dict_constructor<'db, 'ast>(
     context: &InferContext<'db, 'ast>,
     typed_dict: TypedDictType<'db>,
@@ -2672,8 +2402,6 @@ pub(super) fn validate_typed_dict_constructor<'db, 'ast>(
     }
 }
 
-/// Validates a `TypedDict` constructor call with a single positional dictionary argument
-/// e.g. `Person({"name": "Alice", "age": 30})`
 fn validate_from_dict_literal<'db, 'ast>(
     context: &InferContext<'db, 'ast>,
     typed_dict: TypedDictType<'db>,
@@ -2704,8 +2432,6 @@ fn validate_from_dict_literal<'db, 'ast>(
     provided_keys.into_keys().collect()
 }
 
-/// Validates a `TypedDict` constructor call with keywords
-/// e.g. `Person(name="Alice", age=30)` or `Person(**other_typed_dict)`
 fn validate_from_keywords<'db, 'ast>(
     context: &InferContext<'db, 'ast>,
     typed_dict: TypedDictType<'db>,
@@ -2908,8 +2634,6 @@ fn validate_merged_dict_literal<'db, 'ast>(
     valid
 }
 
-/// Validates one unpacked constructor argument while preserving merged `**{...}` overwrite
-/// semantics.
 #[expect(clippy::too_many_arguments)]
 fn validate_merged_unpacked_keyword_argument<'db, 'ast>(
     context: &InferContext<'db, 'ast>,
@@ -3012,8 +2736,6 @@ fn validate_merged_unpacked_keyword_argument<'db, 'ast>(
     true
 }
 
-/// Validates a `TypedDict` dictionary literal assignment,
-/// e.g. `person: Person = {"name": "Alice", "age": 30}`
 pub(super) fn validate_typed_dict_dict_literal<'db>(
     context: &InferContext<'db, '_>,
     typed_dict: TypedDictType<'db>,
@@ -3058,7 +2780,6 @@ pub struct SynthesizedTypedDictType<'db> {
     pub(crate) items: TypedDictSchema<'db>,
     #[returns(copy)]
     pub(crate) kind: SynthesizedTypedDictKind,
-    /// Whether keys absent from `items` are hidden, forbidden, or explicitly typed.
     #[returns(copy)]
     pub(crate) openness: TypedDictOpenness<'db>,
 }
@@ -3190,7 +2911,6 @@ impl<'db> TypedDictField<'db> {
         self.flags.contains(TypedDictFieldFlags::READ_ONLY)
     }
 
-    /// Returns `false` for optional fields whose declared type is uninhabited.
     pub(crate) fn may_be_present(&self, db: &'db dyn Db) -> bool {
         self.is_required() || !self.declared_ty.resolve_type_alias(db).is_never()
     }
@@ -3199,7 +2919,6 @@ impl<'db> TypedDictField<'db> {
         self.first_declaration
     }
 
-    /// Create a `TypedDictField` from a [`Field`] with `FieldKind::TypedDict`.
     pub(crate) fn from_field(field: &super::class::Field<'db>) -> Self {
         TypedDictFieldBuilder::new(field.declared_ty)
             .required(field.is_required())
@@ -3279,10 +2998,6 @@ bitflags! {
 
 impl get_size2::GetSize for TypedDictFieldFlags {}
 
-/// Yield each shared key and its values from both `BTreeMap`s. Take advantage
-/// of the fact that keys are sorted to walk through each map once without doing any lookups. It
-/// would be nice if `BTreeMap` had something like `BTreeSet::intersection` that did this for us,
-/// but as far as I know we have to do it ourselves. Life is hard.
 fn btreemap_items_with_same_key<'a, K, V1, V2>(
     left: &'a BTreeMap<K, V1>,
     right: &'a BTreeMap<K, V2>,

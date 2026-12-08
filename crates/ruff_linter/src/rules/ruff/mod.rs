@@ -1,5 +1,3 @@
-//! Ruff-specific rules.
-
 mod helpers;
 pub(crate) mod rules;
 pub mod settings;
@@ -135,9 +133,6 @@ mod tests {
         Ok(())
     }
 
-    /// Test that RUF072 (useless-finally) and RUF047 (needless-else) converge
-    /// when both are enabled on the same `try` statement: RUF072 removes the
-    /// empty `finally` and RUF047 removes the empty `else` independently
     #[test]
     fn useless_finally_and_needless_else() -> Result<()> {
         use ruff_python_ast::{PySourceType, SourceType};
@@ -155,9 +150,6 @@ mod tests {
         Ok(())
     }
 
-    /// Test that RUF072 (useless-finally) and SIM105 (suppressible-exception)
-    /// converge: RUF072 removes the empty `finally` first, unblocking SIM105
-    /// to rewrite `try/except: pass` into `contextlib.suppress()`
     #[test]
     fn useless_finally_and_suppressible_exception() -> Result<()> {
         use ruff_python_ast::{PySourceType, SourceType};
@@ -177,8 +169,6 @@ mod tests {
         Ok(())
     }
 
-    /// Test that RUF072 + RUF047 + SIM105 converge when all three non-body
-    /// clauses (except, else, finally) are no-ops
     #[test]
     fn useless_finally_and_needless_else_and_suppressible_exception() -> Result<()> {
         use ruff_python_ast::{PySourceType, SourceType};
@@ -199,9 +189,6 @@ mod tests {
         Ok(())
     }
 
-    /// Test that RUF047 (needless-else) and RUF050 (unnecessary-if) converge
-    /// when both are enabled: RUF047 removes the empty `else` first, then
-    /// RUF050 removes the remaining empty `if` on the next fix iteration.
     #[test]
     fn unnecessary_if_and_needless_else() -> Result<()> {
         use ruff_python_ast::{PySourceType, SourceType};
@@ -219,10 +206,6 @@ mod tests {
         Ok(())
     }
 
-    /// Reproduces issue #9472: F401 removes unused imports leaving empty `if`
-    /// blocks, then RUF050 removes those, then F401 cleans up the now-unused
-    /// guard imports. Verifies the full chain converges and produces the
-    /// expected output.
     #[test]
     fn unnecessary_if_and_unused_import() -> Result<()> {
         use ruff_python_ast::{PySourceType, SourceType};

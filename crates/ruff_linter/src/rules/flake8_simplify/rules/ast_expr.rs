@@ -11,41 +11,41 @@ use crate::codes::Category;
 use crate::fix::snippet::SourceCodeSnippet;
 use crate::{AlwaysFixableViolation, Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Check for environment variables that are not capitalized.
-///
-/// ## Why is this bad?
-/// By convention, environment variables should be capitalized.
-///
-/// Furthermore, `os.environ` behaves differently across platforms. On Windows,
-/// `os.environ` automatically converts environment variable names to uppercase.
-/// This means that if you define a lowercase environment variable (e.g., `foo=1`),
-/// iterating over `os.environ` will yield `FOO` on Windows, but
-/// `foo` on Linux and macOS. This can lead to subtle bugs in cross-platform code
-/// if it assumes environment variables preserve their original case.
-///
-/// ## Example
-/// ```python
-/// import os
-///
-/// os.environ["foo"]
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import os
-///
-/// os.environ["FOO"]
-/// ```
-///
-/// ## Fix safety
-///
-/// This fix is always marked as unsafe because automatically capitalizing environment variable names
-/// can change program behavior in environments where the variable names are case-sensitive, such as most
-/// Unix-like systems.
-///
-/// ## References
-/// - [Python documentation: `os.environ`](https://docs.python.org/3/library/os.html#os.environ)
+#[doc = r#"## What it does
+Check for environment variables that are not capitalized.
+
+## Why is this bad?
+By convention, environment variables should be capitalized.
+
+Furthermore, `os.environ` behaves differently across platforms. On Windows,
+`os.environ` automatically converts environment variable names to uppercase.
+This means that if you define a lowercase environment variable (e.g., `foo=1`),
+iterating over `os.environ` will yield `FOO` on Windows, but
+`foo` on Linux and macOS. This can lead to subtle bugs in cross-platform code
+if it assumes environment variables preserve their original case.
+
+## Example
+```python
+import os
+
+os.environ["foo"]
+```
+
+Use instead:
+```python
+import os
+
+os.environ["FOO"]
+```
+
+## Fix safety
+
+This fix is always marked as unsafe because automatically capitalizing environment variable names
+can change program behavior in environments where the variable names are case-sensitive, such as most
+Unix-like systems.
+
+## References
+- [Python documentation: `os.environ`](https://docs.python.org/3/library/os.html#os.environ)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.218", category = Category::Pedantic)]
 pub(crate) struct UncapitalizedEnvironmentVariables {
@@ -76,30 +76,30 @@ impl Violation for UncapitalizedEnvironmentVariables {
     }
 }
 
-/// ## What it does
-/// Checks for `dict.get()` calls that pass `None` as the default value.
-///
-/// ## Why is this bad?
-/// `None` is the default value for `dict.get()`, so it is redundant to pass it
-/// explicitly.
-///
-/// ## Example
-/// ```python
-/// ages = {"Tom": 23, "Maria": 23, "Dog": 11}
-/// age = ages.get("Cat", None)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// ages = {"Tom": 23, "Maria": 23, "Dog": 11}
-/// age = ages.get("Cat")
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as safe, unless the expression contains comments.
-///
-/// ## References
-/// - [Python documentation: `dict.get`](https://docs.python.org/3/library/stdtypes.html#dict.get)
+#[doc = r#"## What it does
+Checks for `dict.get()` calls that pass `None` as the default value.
+
+## Why is this bad?
+`None` is the default value for `dict.get()`, so it is redundant to pass it
+explicitly.
+
+## Example
+```python
+ages = {"Tom": 23, "Maria": 23, "Dog": 11}
+age = ages.get("Cat", None)
+```
+
+Use instead:
+```python
+ages = {"Tom": 23, "Maria": 23, "Dog": 11}
+age = ages.get("Cat")
+```
+
+## Fix safety
+This rule's fix is marked as safe, unless the expression contains comments.
+
+## References
+- [Python documentation: `dict.get`](https://docs.python.org/3/library/stdtypes.html#dict.get)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.261", category = Category::Pedantic)]
 pub(crate) struct DictGetWithNoneDefault {
@@ -128,16 +128,10 @@ impl AlwaysFixableViolation for DictGetWithNoneDefault {
     }
 }
 
-/// Returns whether the given environment variable is allowed to be lowercase.
-///
-/// References:
-/// - <https://unix.stackexchange.com/a/212972/>
-/// - <https://about.gitlab.com/blog/2021/01/27/we-need-to-talk-no-proxy/#http_proxy-and-https_proxy/>
 fn is_lowercase_allowed(env_var: &str) -> bool {
     matches!(env_var, "https_proxy" | "http_proxy" | "no_proxy")
 }
 
-/// SIM112
 pub(crate) fn use_capital_environment_variables(checker: &Checker, expr: &Expr) {
     if !checker.semantic().seen_module(Modules::OS) {
         return;
@@ -250,7 +244,6 @@ fn check_os_environ_subscript(checker: &Checker, expr: &Expr) {
     )));
 }
 
-/// SIM910
 pub(crate) fn dict_get_with_none_default(checker: &Checker, expr: &Expr) {
     let Expr::Call(ast::ExprCall {
         func,

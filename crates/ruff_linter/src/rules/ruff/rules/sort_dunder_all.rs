@@ -11,91 +11,91 @@ use crate::rules::ruff::rules::sequence_sorting::{
 };
 use crate::{Applicability, Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for `__all__` definitions that are not ordered
-/// according to an "isort-style" sort.
-///
-/// An isort-style sort orders items first according to their casing:
-/// SCREAMING_SNAKE_CASE names (conventionally used for global constants)
-/// come first, followed by CamelCase names (conventionally used for
-/// classes), followed by anything else. Within each category,
-/// a [natural sort](https://en.wikipedia.org/wiki/Natural_sort_order)
-/// is used to order the elements.
-///
-/// Note that "isort-style" sorting here refers to how `isort` categorizes
-/// and orders imported symbols by casing (similar to `isort`'s
-/// [`order-by-type`](https://isort.readthedocs.io/en/latest/configuration/options.html#order-by-type)
-/// setting), rather than `isort`'s
-/// [`sort-reexports`](https://isort.readthedocs.io/en/latest/configuration/options.html#sort-re-exports)
-/// option, which sorts `__all__` strictly lexicographically.
-///
-/// ## Why is this bad?
-/// Consistency is good. Use a common convention for `__all__` to make your
-/// code more readable and idiomatic.
-///
-/// ## Example
-/// ```python
-/// import sys
-///
-/// __all__ = [
-///     "b",
-///     "c",
-///     "a",
-/// ]
-///
-/// if sys.platform == "win32":
-///     __all__ += ["z", "y"]
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import sys
-///
-/// __all__ = [
-///     "a",
-///     "b",
-///     "c",
-/// ]
-///
-/// if sys.platform == "win32":
-///     __all__ += ["y", "z"]
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe if there are any comments that take up
-/// a whole line by themselves inside the `__all__` definition, for example:
-/// ```py
-/// __all__ = [
-///     # eggy things
-///     "duck_eggs",
-///     "chicken_eggs",
-///     # hammy things
-///     "country_ham",
-///     "parma_ham",
-/// ]
-/// ```
-///
-/// This is a common pattern used to delimit categories within a module's API,
-/// but it would be out of the scope of this rule to attempt to maintain these
-/// categories when alphabetically sorting the items of `__all__`.
-///
-/// The fix is also marked as unsafe if there are more than two `__all__` items
-/// on a single line and that line also has a trailing comment, since here it
-/// is impossible to accurately gauge which item the comment should be moved
-/// with when sorting `__all__`:
-/// ```py
-/// __all__ = [
-///     "a", "c", "e",  # a comment
-///     "b", "d", "f",  # a second  comment
-/// ]
-/// ```
-///
-/// Other than this, the rule's fix is marked as always being safe, in that
-/// it should very rarely alter the semantics of any Python code.
-/// However, note that (although it's rare) the value of `__all__`
-/// could be read by code elsewhere that depends on the exact
-/// iteration order of the items in `__all__`, in which case this
-/// rule's fix could theoretically cause breakage.
+#[doc = r#"## What it does
+Checks for `__all__` definitions that are not ordered
+according to an "isort-style" sort.
+
+An isort-style sort orders items first according to their casing:
+SCREAMING_SNAKE_CASE names (conventionally used for global constants)
+come first, followed by CamelCase names (conventionally used for
+classes), followed by anything else. Within each category,
+a [natural sort](https://en.wikipedia.org/wiki/Natural_sort_order)
+is used to order the elements.
+
+Note that "isort-style" sorting here refers to how `isort` categorizes
+and orders imported symbols by casing (similar to `isort`'s
+[`order-by-type`](https://isort.readthedocs.io/en/latest/configuration/options.html#order-by-type)
+setting), rather than `isort`'s
+[`sort-reexports`](https://isort.readthedocs.io/en/latest/configuration/options.html#sort-re-exports)
+option, which sorts `__all__` strictly lexicographically.
+
+## Why is this bad?
+Consistency is good. Use a common convention for `__all__` to make your
+code more readable and idiomatic.
+
+## Example
+```python
+import sys
+
+__all__ = [
+    "b",
+    "c",
+    "a",
+]
+
+if sys.platform == "win32":
+    __all__ += ["z", "y"]
+```
+
+Use instead:
+```python
+import sys
+
+__all__ = [
+    "a",
+    "b",
+    "c",
+]
+
+if sys.platform == "win32":
+    __all__ += ["y", "z"]
+```
+
+## Fix safety
+This rule's fix is marked as unsafe if there are any comments that take up
+a whole line by themselves inside the `__all__` definition, for example:
+```py
+__all__ = [
+    # eggy things
+    "duck_eggs",
+    "chicken_eggs",
+    # hammy things
+    "country_ham",
+    "parma_ham",
+]
+```
+
+This is a common pattern used to delimit categories within a module's API,
+but it would be out of the scope of this rule to attempt to maintain these
+categories when alphabetically sorting the items of `__all__`.
+
+The fix is also marked as unsafe if there are more than two `__all__` items
+on a single line and that line also has a trailing comment, since here it
+is impossible to accurately gauge which item the comment should be moved
+with when sorting `__all__`:
+```py
+__all__ = [
+    "a", "c", "e",  # a comment
+    "b", "d", "f",  # a second  comment
+]
+```
+
+Other than this, the rule's fix is marked as always being safe, in that
+it should very rarely alter the semantics of any Python code.
+However, note that (although it's rare) the value of `__all__`
+could be read by code elsewhere that depends on the exact
+iteration order of the items in `__all__`, in which case this
+rule's fix could theoretically cause breakage."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.8.0", category = Category::Style)]
 pub(crate) struct UnsortedDunderAll;
@@ -115,8 +115,6 @@ impl Violation for UnsortedDunderAll {
 
 const SORTING_STYLE: SortingStyle = SortingStyle::Isort;
 
-/// Sort an `__all__` definition represented by a `StmtAssign` AST node.
-/// For example: `__all__ = ["b", "c", "a"]`.
 pub(crate) fn sort_dunder_all_assign(
     checker: &Checker,
     ast::StmtAssign { value, targets, .. }: &ast::StmtAssign,
@@ -126,15 +124,12 @@ pub(crate) fn sort_dunder_all_assign(
     }
 }
 
-/// Sort an `__all__` mutation represented by a `StmtAugAssign` AST node.
-/// For example: `__all__ += ["b", "c", "a"]`.
 pub(crate) fn sort_dunder_all_aug_assign(checker: &Checker, node: &ast::StmtAugAssign) {
     if node.op.is_add() {
         sort_dunder_all(checker, &node.target, &node.value);
     }
 }
 
-/// Sort a tuple or list passed to `__all__.extend()`.
 pub(crate) fn sort_dunder_all_extend_call(
     checker: &Checker,
     ast::ExprCall {
@@ -159,20 +154,12 @@ pub(crate) fn sort_dunder_all_extend_call(
     }
 }
 
-/// Sort an `__all__` definition represented by a `StmtAnnAssign` AST node.
-/// For example: `__all__: list[str] = ["b", "c", "a"]`.
 pub(crate) fn sort_dunder_all_ann_assign(checker: &Checker, node: &ast::StmtAnnAssign) {
     if let Some(value) = &node.value {
         sort_dunder_all(checker, &node.target, value);
     }
 }
 
-/// RUF022
-/// Sort a tuple or list that defines or mutates the global variable `__all__`.
-///
-/// This routine checks whether the tuple or list is sorted, and emits a
-/// violation if it is not sorted. If the tuple/list was not sorted,
-/// it attempts to set a `Fix` on the violation.
 fn sort_dunder_all(checker: &Checker, target: &ast::Expr, node: &ast::Expr) {
     let ast::Expr::Name(ast::ExprName { id, .. }) = target else {
         return;
@@ -217,15 +204,6 @@ fn sort_dunder_all(checker: &Checker, target: &ast::Expr, node: &ast::Expr) {
     }
 }
 
-/// Attempt to return `Some(fix)`, where `fix` is a `Fix`
-/// that can be set on the diagnostic to sort the user's
-/// `__all__` definition
-///
-/// Return `None` if it's a multiline `__all__` definition
-/// and the token-based analysis in
-/// `MultilineDunderAllValue::from_source_range()` encounters
-/// something it doesn't expect, meaning the violation
-/// is unfixable in this instance.
 fn create_fix(
     range: TextRange,
     elts: &[ast::Expr],

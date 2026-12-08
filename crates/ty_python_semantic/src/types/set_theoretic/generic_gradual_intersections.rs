@@ -8,36 +8,29 @@ use crate::types::{
 use crate::{Db, ProgramEnvironment};
 
 pub(super) enum GenericIntersection<'db> {
-    /// Replace both intersection elements with this equivalent type.
-    /// For example, intersecting `list[int]` and `list[Any]` produces `list[int]`.
     Simplified(Type<'db>),
 
-    /// Preserve both elements and skip subsequent subtype and disjointness checks for this pair.
-    ///
-    /// Those checks can expand a recursive generic type's body and rebuild the intersection with
-    /// different type arguments. For example:
-    ///
-    /// ```python
-    /// class Co[T]:
-    ///     def get(self) -> T: ...
-    ///
-    /// class Child[T](Co[T]): ...
-    ///
-    /// type Growing[T] = T | list[Co[Growing[list[T]]] & Child[object]]
-    /// ```
-    ///
-    /// Checking `Co[Growing[int]] & Child[object]` can require checking
-    /// `Co[Growing[list[int]]] & Child[object]`, then another intersection with `list[list[int]]`,
-    /// and so on. Unlike returning `None`, this result tells the caller not to try other reductions
-    /// that could restart that expansion.
+    #[doc = " Preserve both elements and skip subsequent subtype and disjointness checks for this pair."]
+    #[doc = ""]
+    #[doc = " Those checks can expand a recursive generic type's body and rebuild the intersection with"]
+    #[doc = " different type arguments. For example:"]
+    #[doc = ""]
+    #[doc = " ```python"]
+    #[doc = " class Co[T]:"]
+    #[doc = "     def get(self) -> T: ..."]
+    #[doc = ""]
+    #[doc = " class Child[T](Co[T]): ..."]
+    #[doc = ""]
+    #[doc = " type Growing[T] = T | list[Co[Growing[list[T]]] & Child[object]]"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " Checking `Co[Growing[int]] & Child[object]` can require checking"]
+    #[doc = " `Co[Growing[list[int]]] & Child[object]`, then another intersection with `list[list[int]]`,"]
+    #[doc = " and so on. Unlike returning `None`, this result tells the caller not to try other reductions"]
+    #[doc = " that could restart that expansion."]
     Recursive,
 }
 
-/// Simplify same-class gradual intersections and intersections with top-materialized subclasses.
-///
-/// For example, `list[int] & list[Any]` simplifies to `list[int]`, while
-/// `Sequence[int] & Sequence[Any]` simplifies to `Sequence[int & Any]`.
-/// A recursive pair is returned separately so callers can also skip relation-based reductions.
 pub(super) fn generic_gradual_intersection<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -51,13 +44,6 @@ pub(super) fn generic_gradual_intersection<'db>(
         .or_else(|| base_top_intersection(db, env, right, left))
 }
 
-/// Intersect a fully static nominal base with a generic subclass.
-///
-/// The subclass's identity MRO determines which subclass type variables specialize the base.
-/// Restricting those variables by the base's variance preserves invariant subclass
-/// materializations instead of incorrectly collapsing, for example,
-/// `Sequence[int] & Top[list[Any]]` to `list[int]`.
-/// Subclass arguments that do not specialize the base retain their gradualness.
 fn base_top_intersection<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -191,10 +177,6 @@ fn base_top_intersection<'db>(
     ))
 }
 
-/// Intersect two specializations of the same generic class if `general` only differs from
-/// `specific` by using dynamic types.
-///
-/// For example, `list[Any]` dynamically generalizes `list[int]`, while `list[str]` does not.
 fn dynamic_generalization_intersection<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,

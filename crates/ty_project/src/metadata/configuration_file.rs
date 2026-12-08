@@ -7,7 +7,6 @@ use ruff_ranged_value::ValueSource;
 
 use super::options::{Options, TyTomlError};
 
-/// A `ty.toml` configuration file with the options it contains.
 pub(crate) struct ConfigurationFile {
     path: SystemPathBuf,
     options: Options,
@@ -33,10 +32,6 @@ impl ConfigurationFile {
             }),
         }
     }
-    /// Loads the user-level configuration file if it exists.
-    ///
-    /// Returns `None` if the file does not exist or if the concept of user-level configurations
-    /// doesn't exist on `system`.
     pub(crate) fn user(system: &dyn System) -> Result<Option<Self>, ConfigurationFileError> {
         let Some(configuration_directory) = system.user_config_directory() else {
             return Ok(None);
@@ -68,7 +63,6 @@ impl ConfigurationFile {
         }
     }
 
-    /// Returns the path to the configuration file.
     pub(crate) fn path(&self) -> &SystemPath {
         &self.path
     }

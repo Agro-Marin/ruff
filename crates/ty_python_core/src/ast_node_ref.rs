@@ -10,36 +10,10 @@ use ruff_python_ast::{AnyNodeRef, NodeIndex};
 use ruff_python_ast::{AnyRootNodeRef, HasNodeIndex};
 use ruff_text_size::Ranged;
 
-/// Reference to an AST node.
-///
-/// This type acts as a reference to an AST node within a given module that remains
-/// stable regardless of whether the AST is garbage collected. As such, accessing a
-/// node through the [`AstNodeRef`] requires a reference to the current [`ParsedModuleRef`]
-/// for the module containing the node.
-///
-/// ## Usage in salsa tracked structs
-/// It's important that [`AstNodeRef`] fields in salsa tracked structs are tracked fields
-/// (attributed with `#[tracked`]). It prevents that the tracked struct gets a new ID
-/// every time the AST changes, which in turn, invalidates the result of any query
-/// that takes said tracked struct as a query argument or returns the tracked struct as part of its result.
-///
-/// For example, marking the [`AstNodeRef`] as tracked on `Expression`
-/// has the effect that salsa will consider the expression as "unchanged" for as long as it:
-///
-/// * belongs to the same file
-/// * belongs to the same scope
-/// * has the same kind
-/// * was created in the same order
-///
-/// This means that changes to expressions in other scopes don't invalidate the expression's id, giving
-/// us some form of scope-stable identity for expressions. Only queries accessing the node field
-/// run on every AST change. All other queries only run when the expression's identity changes.
 #[derive(Clone)]
 pub struct AstNodeRef<T> {
-    /// The index of the node in the AST.
     index: NodeIndex,
 
-    /// Debug information.
     #[cfg(debug_assertions)]
     kind: ruff_python_ast::NodeKind,
     #[cfg(debug_assertions)]
@@ -64,10 +38,6 @@ where
     for<'ast> AnyNodeRef<'ast>: From<&'ast T>,
     for<'ast> &'ast T: TryFrom<AnyRootNodeRef<'ast>>,
 {
-    /// Creates a new `AstNodeRef` that references `node`.
-    ///
-    /// This method may panic or produce unspecified results if the provided module is from a
-    /// different file, Python version, or Salsa revision than the module to which the node belongs.
     pub fn new(module_ref: &ParsedModuleRef, node: &T) -> Self {
         let index = node.node_index().load();
         debug_assert_eq!(module_ref.get_by_index(index).try_into().ok(), Some(node));
@@ -86,10 +56,6 @@ where
         }
     }
 
-    /// Returns a reference to the wrapped node.
-    ///
-    /// This method may panic or produce unspecified results if the provided module is from a
-    /// different file, Python version, or Salsa revision than the module to which the node belongs.
     #[track_caller]
     pub fn node<'ast>(&self, module_ref: &'ast ParsedModuleRef) -> &'ast T {
         #[cfg(debug_assertions)]

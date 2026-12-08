@@ -7,34 +7,34 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for calls of the form `map(int, __version__.split("."))`.
-///
-/// ## Why is this bad?
-/// `__version__` does not always contain integral-like elements.
-///
-/// ```python
-/// import matplotlib  # `__version__ == "3.9.1.post-1"` in our environment
-///
-/// # ValueError: invalid literal for int() with base 10: 'post1'
-/// tuple(map(int, matplotlib.__version__.split(".")))
-/// ```
-///
-/// See also [*Version specifiers* | Packaging spec][version-specifier].
-///
-/// ## Example
-/// ```python
-/// tuple(map(int, matplotlib.__version__.split(".")))
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import packaging.version as version
-///
-/// version.parse(matplotlib.__version__)
-/// ```
-///
-/// [version-specifier]: https://packaging.python.org/en/latest/specifications/version-specifiers/#version-specifiers
+#[doc = r#"## What it does
+Checks for calls of the form `map(int, __version__.split("."))`.
+
+## Why is this bad?
+`__version__` does not always contain integral-like elements.
+
+```python
+import matplotlib  # `__version__ == "3.9.1.post-1"` in our environment
+
+# ValueError: invalid literal for int() with base 10: 'post1'
+tuple(map(int, matplotlib.__version__.split(".")))
+```
+
+See also [*Version specifiers* | Packaging spec][version-specifier].
+
+## Example
+```python
+tuple(map(int, matplotlib.__version__.split(".")))
+```
+
+Use instead:
+```python
+import packaging.version as version
+
+version.parse(matplotlib.__version__)
+```
+
+[version-specifier]: https://packaging.python.org/en/latest/specifications/version-specifiers/#version-specifiers"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.10.0", category = Category::Suspicious)]
 pub(crate) struct MapIntVersionParsing;
@@ -46,7 +46,6 @@ impl Violation for MapIntVersionParsing {
     }
 }
 
-/// RUF048
 pub(crate) fn map_int_version_parsing(checker: &Checker, call: &ast::ExprCall) {
     let semantic = checker.semantic();
 
@@ -91,7 +90,6 @@ fn map_call_with_two_arguments<'a>(
     Some((first, second))
 }
 
-/// Whether `expr` has the form `__version__.split(".")` or `something.__version__.split(".")`.
 fn is_dunder_version_split_dot(expr: &ast::Expr) -> bool {
     let ast::Expr::Call(ast::ExprCall {
         func, arguments, ..

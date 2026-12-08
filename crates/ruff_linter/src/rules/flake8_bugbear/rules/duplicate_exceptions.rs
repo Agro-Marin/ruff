@@ -13,36 +13,36 @@ use crate::registry::Rule;
 use crate::{AlwaysFixableViolation, Violation};
 use crate::{Edit, Fix};
 
-/// ## What it does
-/// Checks for `try-except` blocks with duplicate exception handlers.
-///
-/// ## Why is this bad?
-/// Duplicate exception handlers are redundant, as the first handler will catch
-/// the exception, making the second handler unreachable.
-///
-/// ## Example
-/// ```python
-/// try:
-///     ...
-/// except ValueError:
-///     ...
-/// except ValueError:
-///     ...
-/// ```
-///
-/// Use instead:
-/// ```python
-/// try:
-///     ...
-/// except ValueError:
-///     ...
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as safe, unless the exception handler contains comments.
-///
-/// ## References
-/// - [Python documentation: `except` clause](https://docs.python.org/3/reference/compound_stmts.html#except-clause)
+#[doc = r#"## What it does
+Checks for `try-except` blocks with duplicate exception handlers.
+
+## Why is this bad?
+Duplicate exception handlers are redundant, as the first handler will catch
+the exception, making the second handler unreachable.
+
+## Example
+```python
+try:
+    ...
+except ValueError:
+    ...
+except ValueError:
+    ...
+```
+
+Use instead:
+```python
+try:
+    ...
+except ValueError:
+    ...
+```
+
+## Fix safety
+This rule's fix is marked as safe, unless the exception handler contains comments.
+
+## References
+- [Python documentation: `except` clause](https://docs.python.org/3/reference/compound_stmts.html#except-clause)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.67", category = Category::Correctness)]
 pub(crate) struct DuplicateTryBlockException {
@@ -62,35 +62,35 @@ impl Violation for DuplicateTryBlockException {
     }
 }
 
-/// ## What it does
-/// Checks for exception handlers that catch duplicate exceptions.
-///
-/// ## Why is this bad?
-/// Including the same exception multiple times in the same handler is redundant,
-/// as the first exception will catch the exception, making the second exception
-/// unreachable. The same applies to exception hierarchies, as a handler for a
-/// parent exception (like `Exception`) will also catch child exceptions (like
-/// `ValueError`).
-///
-/// ## Example
-/// ```python
-/// try:
-///     ...
-/// except (ValueError, ValueError):
-///     ...
-/// ```
-///
-/// Use instead:
-/// ```python
-/// try:
-///     ...
-/// except ValueError:
-///     ...
-/// ```
-///
-/// ## References
-/// - [Python documentation: `except` clause](https://docs.python.org/3/reference/compound_stmts.html#except-clause)
-/// - [Python documentation: Exception hierarchy](https://docs.python.org/3/library/exceptions.html#exception-hierarchy)
+#[doc = r#"## What it does
+Checks for exception handlers that catch duplicate exceptions.
+
+## Why is this bad?
+Including the same exception multiple times in the same handler is redundant,
+as the first exception will catch the exception, making the second exception
+unreachable. The same applies to exception hierarchies, as a handler for a
+parent exception (like `Exception`) will also catch child exceptions (like
+`ValueError`).
+
+## Example
+```python
+try:
+    ...
+except (ValueError, ValueError):
+    ...
+```
+
+Use instead:
+```python
+try:
+    ...
+except ValueError:
+    ...
+```
+
+## References
+- [Python documentation: `except` clause](https://docs.python.org/3/reference/compound_stmts.html#except-clause)
+- [Python documentation: Exception hierarchy](https://docs.python.org/3/library/exceptions.html#exception-hierarchy)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.67", category = Category::Correctness)]
 pub(crate) struct DuplicateHandlerException {
@@ -125,7 +125,6 @@ fn type_pattern(elts: Vec<&Expr>) -> Expr {
     .into()
 }
 
-/// B014
 fn duplicate_handler_exceptions<'a>(
     checker: &Checker,
     expr: &'a Expr,
@@ -185,7 +184,6 @@ fn duplicate_handler_exceptions<'a>(
     seen
 }
 
-/// B025
 pub(crate) fn duplicate_exceptions(checker: &Checker, handlers: &[ExceptHandler]) {
     let mut seen: FxHashSet<UnqualifiedName> = FxHashSet::default();
     let mut duplicates: FxHashMap<UnqualifiedName, Vec<&Expr>> = FxHashMap::default();

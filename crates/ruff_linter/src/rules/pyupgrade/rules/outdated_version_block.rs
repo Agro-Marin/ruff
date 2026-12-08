@@ -17,41 +17,41 @@ use crate::{Edit, Fix, FixAvailability, Violation};
 use ruff_python_ast::PythonVersion;
 use ruff_python_semantic::SemanticModel;
 
-/// ## What it does
-/// Checks for conditional blocks gated on `sys.version_info` comparisons
-/// that are outdated for the minimum supported Python version.
-///
-/// ## Why is this bad?
-/// In Python, code can be conditionally executed based on the active
-/// Python version by comparing against the `sys.version_info` tuple.
-///
-/// If a code block is only executed for Python versions older than the
-/// minimum supported version, it should be removed.
-///
-/// ## Example
-/// ```python
-/// import sys
-///
-/// if sys.version_info < (3, 0):
-///     print("py2")
-/// else:
-///     print("py3")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// print("py3")
-/// ```
-///
-/// ## Options
-/// - `target-version`
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe because it will remove all code,
-/// comments, and annotations within unreachable version blocks.
-///
-/// ## References
-/// - [Python documentation: `sys.version_info`](https://docs.python.org/3/library/sys.html#sys.version_info)
+#[doc = r#"## What it does
+Checks for conditional blocks gated on `sys.version_info` comparisons
+that are outdated for the minimum supported Python version.
+
+## Why is this bad?
+In Python, code can be conditionally executed based on the active
+Python version by comparing against the `sys.version_info` tuple.
+
+If a code block is only executed for Python versions older than the
+minimum supported version, it should be removed.
+
+## Example
+```python
+import sys
+
+if sys.version_info < (3, 0):
+    print("py2")
+else:
+    print("py3")
+```
+
+Use instead:
+```python
+print("py3")
+```
+
+## Options
+- `target-version`
+
+## Fix safety
+This rule's fix is marked as unsafe because it will remove all code,
+comments, and annotations within unreachable version blocks.
+
+## References
+- [Python documentation: `sys.version_info`](https://docs.python.org/3/library/sys.html#sys.version_info)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.240", category = Category::Suspicious)]
 pub(crate) struct OutdatedVersionBlock {
@@ -88,7 +88,6 @@ enum Reason {
     Invalid,
 }
 
-/// UP036
 pub(crate) fn outdated_version_block(checker: &Checker, stmt_if: &StmtIf) {
     for branch in if_elif_branches(stmt_if) {
         let Expr::Compare(compare) = &branch.test else {
@@ -201,7 +200,6 @@ pub(crate) fn outdated_version_block(checker: &Checker, stmt_if: &StmtIf) {
     }
 }
 
-/// Returns true if the `check_version` is always less than the [`PythonVersion`].
 fn version_always_less_than(
     check_version: &[Int],
     py_version: PythonVersion,
@@ -250,17 +248,6 @@ fn version_always_less_than(
     }
 }
 
-/// Fix a branch that is known to always evaluate to `false`.
-///
-/// For example, when running with a minimum supported version of Python 3.8, the following branch
-/// would be considered redundant:
-/// ```python
-/// if sys.version_info < (3, 7): ...
-/// ```
-///
-/// In this case, the fix would involve removing the branch; however, there are multiple cases to
-/// consider. For example, if the `if` has an `else`, then the `if` should be removed, and the
-/// `else` should be inlined at the top level.
 fn fix_always_false_branch(
     checker: &Checker,
     stmt_if: &StmtIf,
@@ -343,13 +330,6 @@ fn fix_always_false_branch(
     }
 }
 
-/// Fix a branch that is known to always evaluate to `true`.
-///
-/// For example, when running with a minimum supported version of Python 3.8, the following branch
-/// would be considered redundant, as it's known to always evaluate to `true`:
-/// ```python
-/// if sys.version_info >= (3, 8): ...
-/// ```
 fn fix_always_true_branch(
     checker: &Checker,
     stmt_if: &StmtIf,
@@ -401,7 +381,6 @@ fn fix_always_true_branch(
     }
 }
 
-/// Return the version tuple as a sequence of [`Int`] values.
 fn extract_version(elts: &[Expr]) -> Option<Vec<Int>> {
     let mut version: Vec<Int> = vec![];
     for elt in elts {
@@ -417,12 +396,6 @@ fn extract_version(elts: &[Expr]) -> Option<Vec<Int>> {
     Some(version)
 }
 
-/// Returns `true` if the expression is related to `sys.version_info`.
-///
-/// This includes:
-/// - Direct access: `sys.version_info`
-/// - Subscript access: `sys.version_info[:2]`, `sys.version_info[0]`
-/// - Major version attribute: `sys.version_info.major`
 fn is_valid_version_info(semantic: &SemanticModel, left: &Expr) -> bool {
     semantic.matches_qualified_name(map_subscript(left), &["sys", "version_info"])
         || semantic.matches_qualified_name(left, &["sys", "version_info", "major"])

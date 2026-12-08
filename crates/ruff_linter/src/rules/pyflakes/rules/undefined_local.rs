@@ -8,31 +8,31 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for undefined local variables.
-///
-/// ## Why is this bad?
-/// Referencing a local variable before it has been assigned will raise
-/// an `UnboundLocalError` at runtime.
-///
-/// ## Example
-/// ```python
-/// x = 1
-///
-///
-/// def foo():
-///     x += 1
-/// ```
-///
-/// Use instead:
-/// ```python
-/// x = 1
-///
-///
-/// def foo():
-///     global x
-///     x += 1
-/// ```
+#[doc = r#"## What it does
+Checks for undefined local variables.
+
+## Why is this bad?
+Referencing a local variable before it has been assigned will raise
+an `UnboundLocalError` at runtime.
+
+## Example
+```python
+x = 1
+
+
+def foo():
+    x += 1
+```
+
+Use instead:
+```python
+x = 1
+
+
+def foo():
+    global x
+    x += 1
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.24", category = Category::Correctness)]
 pub(crate) struct UndefinedLocal {
@@ -47,7 +47,6 @@ impl Violation for UndefinedLocal {
     }
 }
 
-/// F823
 pub(crate) fn undefined_local(checker: &Checker, scope_id: ScopeId, scope: &Scope) {
     if scope.kind.is_function() {
         for (name, binding_id) in scope.bindings() {

@@ -1,10 +1,6 @@
-//! Detect Python package roots and file associations.
-
 use std::path::{Path, PathBuf};
 
 
-/// Return `true` if the directory at the given `Path` appears to be a Python
-/// package.
 pub fn is_package(path: &Path, namespace_packages: &[PathBuf]) -> bool {
     namespace_packages
         .iter()
@@ -12,7 +8,6 @@ pub fn is_package(path: &Path, namespace_packages: &[PathBuf]) -> bool {
         || path.join("__init__.py").is_file()
 }
 
-/// Return the package root for the given path to a directory with Python file.
 pub fn detect_package_root<'a>(path: &'a Path, namespace_packages: &[PathBuf]) -> Option<&'a Path> {
     let mut current = None;
     for parent in path.ancestors() {

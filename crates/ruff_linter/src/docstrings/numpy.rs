@@ -1,5 +1,3 @@
-//! Abstractions for NumPy-style docstrings.
-
 use crate::docstrings::sections::SectionKind;
 
 pub(crate) static NUMPY_SECTIONS: &[SectionKind] = &[

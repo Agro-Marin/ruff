@@ -9,34 +9,34 @@ use crate::codes::Category;
 use crate::rules::airflow::helpers::is_airflow_builtin_or_provider;
 use crate::{FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for calls to runtime-varying functions (such as `datetime.now()`)
-/// used as arguments in Airflow Dag or task constructors.
-///
-/// ## Why is this bad?
-/// Using runtime-varying values as arguments to Dag or task constructors
-/// causes the serialized Dag hash to change on every parse, creating
-/// infinite Dag versions in the `dag_version` and `serialized_dag` tables.
-/// This leads to unbounded database growth and can eventually cause
-/// out-of-memory conditions.
-///
-/// ## Example
-/// ```python
-/// from datetime import datetime
-///
-/// from airflow import DAG
-///
-/// dag = DAG(dag_id="my_dag", start_date=datetime.now())
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from datetime import datetime
-///
-/// from airflow import DAG
-///
-/// dag = DAG(dag_id="my_dag", start_date=datetime(2024, 1, 1))
-/// ```
+#[doc = r#"## What it does
+Checks for calls to runtime-varying functions (such as `datetime.now()`)
+used as arguments in Airflow Dag or task constructors.
+
+## Why is this bad?
+Using runtime-varying values as arguments to Dag or task constructors
+causes the serialized Dag hash to change on every parse, creating
+infinite Dag versions in the `dag_version` and `serialized_dag` tables.
+This leads to unbounded database growth and can eventually cause
+out-of-memory conditions.
+
+## Example
+```python
+from datetime import datetime
+
+from airflow import DAG
+
+dag = DAG(dag_id="my_dag", start_date=datetime.now())
+```
+
+Use instead:
+```python
+from datetime import datetime
+
+from airflow import DAG
+
+dag = DAG(dag_id="my_dag", start_date=datetime(2024, 1, 1))
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.15.6", category = Category::Correctness)]
 pub(crate) struct Airflow3DagDynamicValue {
@@ -55,7 +55,6 @@ impl Violation for Airflow3DagDynamicValue {
     }
 }
 
-/// AIR304
 pub(crate) fn airflow_3_dag_dynamic_value(checker: &Checker, call: &ExprCall) {
     if !checker.semantic().seen_module(Modules::AIRFLOW) {
         return;
@@ -81,8 +80,6 @@ pub(crate) fn airflow_3_dag_dynamic_value(checker: &Checker, call: &ExprCall) {
     }
 }
 
-/// Check if the qualified name refers to a Dag constructor, `@dag` decorator,
-/// operator, sensor, or `@task` decorator.
 fn is_dag_or_task_constructor(qualified_name: &QualifiedName) -> bool {
     let segments = qualified_name.segments();
     matches!(segments, ["airflow", .., "DAG" | "dag"])
@@ -91,11 +88,6 @@ fn is_dag_or_task_constructor(qualified_name: &QualifiedName) -> bool {
         || is_airflow_builtin_or_provider(segments, "sensors", "Sensor")
 }
 
-/// Recursively check an expression for calls to known runtime-varying functions.
-/// Returns the call expression and a display name (e.g., `"datetime.now"`) if found.
-///
-/// The set of traversed expression variants mirrors [`any_over_expr`] in
-/// `ruff_python_ast::helpers` so that no nested sub-expression is silently skipped.
 fn find_runtime_varying_call<'a>(
     expr: &'a Expr,
     semantic: &SemanticModel,
@@ -263,8 +255,6 @@ fn find_runtime_varying_call<'a>(
     }
 }
 
-/// Check an interpolated string element (f-string or t-string) for runtime-varying calls,
-/// including format specifications.
 fn find_runtime_in_interpolated_element<'a>(
     element: &'a InterpolatedStringElement,
     semantic: &SemanticModel,

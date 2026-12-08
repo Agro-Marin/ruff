@@ -9,31 +9,31 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for uses of `io.open`.
-///
-/// ## Why is this bad?
-/// In Python 3, `io.open` is an alias for `open`. Prefer using `open` directly,
-/// as it is more idiomatic.
-///
-/// ## Example
-/// ```python
-/// import io
-///
-/// with io.open("file.txt") as f:
-///     ...
-/// ```
-///
-/// Use instead:
-/// ```python
-/// with open("file.txt") as f:
-///     ...
-/// ```
-/// ## Fix safety
-/// This rule's fix is marked as safe, unless the expression contains comments.
-///
-/// ## References
-/// - [Python documentation: `io.open`](https://docs.python.org/3/library/io.html#io.open)
+#[doc = r#"## What it does
+Checks for uses of `io.open`.
+
+## Why is this bad?
+In Python 3, `io.open` is an alias for `open`. Prefer using `open` directly,
+as it is more idiomatic.
+
+## Example
+```python
+import io
+
+with io.open("file.txt") as f:
+    ...
+```
+
+Use instead:
+```python
+with open("file.txt") as f:
+    ...
+```
+## Fix safety
+This rule's fix is marked as safe, unless the expression contains comments.
+
+## References
+- [Python documentation: `io.open`](https://docs.python.org/3/library/io.html#io.open)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.196", category = Category::Style)]
 pub(crate) struct OpenAlias;
@@ -51,7 +51,6 @@ impl Violation for OpenAlias {
     }
 }
 
-/// UP020
 pub(crate) fn open_alias(checker: &Checker, call: &ExprCall, qualified_name: &QualifiedName) {
     if matches!(qualified_name.segments(), ["io", "open"]) {
         let mut diagnostic = checker.report_diagnostic(OpenAlias, call.range());

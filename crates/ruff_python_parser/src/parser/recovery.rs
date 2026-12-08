@@ -2,29 +2,6 @@ use ruff_python_ast::name::Name;
 use ruff_python_ast::{self as ast, Expr, ExprContext, Pattern};
 use ruff_text_size::{Ranged, TextLen, TextRange};
 
-/// Convert the given [`Pattern`] to an [`Expr`].
-///
-/// This is used to convert an invalid use of pattern to their equivalent expression
-/// to preserve the structure of the pattern.
-///
-/// The conversion is done as follows:
-/// - `PatternMatchSingleton`: Boolean and None literals
-/// - `PatternMatchValue`: The value itself
-/// - `PatternMatchSequence`: List literal
-/// - `PatternMatchMapping`: Dictionary literal
-/// - `PatternMatchClass`: Call expression
-/// - `PatternMatchStar`: Starred expression
-/// - `PatternMatchAs`: The pattern itself or the name
-/// - `PatternMatchOr`: Binary expression with `|` operator
-///
-/// Note that the sequence pattern is always converted to a list literal even
-/// if it was surrounded by parentheses.
-///
-/// # Note
-///
-/// This function returns an invalid [`ast::ExprName`] if the given pattern is a [`Pattern::MatchAs`]
-/// with both the pattern and name present. This is because it cannot be converted to an expression
-/// without dropping one of them as there's no way to represent `x as y` as a valid expression.
 pub(super) fn pattern_to_expr(pattern: Pattern) -> Expr {
     match pattern {
         Pattern::MatchSingleton(ast::PatternMatchSingleton {

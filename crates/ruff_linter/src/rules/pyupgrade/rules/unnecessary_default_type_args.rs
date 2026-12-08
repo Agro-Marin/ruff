@@ -6,60 +6,60 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Applicability, Edit, Fix};
 
-/// ## What it does
-/// Checks for unnecessary default type arguments for `Generator` and
-/// `AsyncGenerator` on Python 3.13+.
-///
-/// ## Why is this bad?
-/// Python 3.13 introduced the ability for type parameters to specify default
-/// values. Following this change, several standard-library classes were
-/// updated to add default values for some of their type parameters. For
-/// example, `Generator[int]` is now equivalent to
-/// `Generator[int, None, None]`, as the second and third type parameters of
-/// `Generator` now default to `None`.
-///
-/// Omitting type arguments that match the default values can make the code
-/// more concise and easier to read.
-///
-/// ## Example
-///
-/// ```python
-/// from collections.abc import Generator, AsyncGenerator
-///
-///
-/// def sync_gen() -> Generator[int, None, None]:
-///     yield 42
-///
-///
-/// async def async_gen() -> AsyncGenerator[int, None]:
-///     yield 42
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// from collections.abc import Generator, AsyncGenerator
-///
-///
-/// def sync_gen() -> Generator[int]:
-///     yield 42
-///
-///
-/// async def async_gen() -> AsyncGenerator[int]:
-///     yield 42
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as safe, unless the type annotation contains comments.
-///
-/// ## Options
-/// - `target-version`
-///
-/// ## References
-/// - [PEP 696 – Type Defaults for Type Parameters](https://peps.python.org/pep-0696/)
-/// - [Annotating generators and coroutines](https://docs.python.org/3/library/typing.html#annotating-generators-and-coroutines)
-/// - [Python documentation: `typing.Generator`](https://docs.python.org/3/library/typing.html#typing.Generator)
-/// - [Python documentation: `typing.AsyncGenerator`](https://docs.python.org/3/library/typing.html#typing.AsyncGenerator)
+#[doc = r#"## What it does
+Checks for unnecessary default type arguments for `Generator` and
+`AsyncGenerator` on Python 3.13+.
+
+## Why is this bad?
+Python 3.13 introduced the ability for type parameters to specify default
+values. Following this change, several standard-library classes were
+updated to add default values for some of their type parameters. For
+example, `Generator[int]` is now equivalent to
+`Generator[int, None, None]`, as the second and third type parameters of
+`Generator` now default to `None`.
+
+Omitting type arguments that match the default values can make the code
+more concise and easier to read.
+
+## Example
+
+```python
+from collections.abc import Generator, AsyncGenerator
+
+
+def sync_gen() -> Generator[int, None, None]:
+    yield 42
+
+
+async def async_gen() -> AsyncGenerator[int, None]:
+    yield 42
+```
+
+Use instead:
+
+```python
+from collections.abc import Generator, AsyncGenerator
+
+
+def sync_gen() -> Generator[int]:
+    yield 42
+
+
+async def async_gen() -> AsyncGenerator[int]:
+    yield 42
+```
+
+## Fix safety
+This rule's fix is marked as safe, unless the type annotation contains comments.
+
+## Options
+- `target-version`
+
+## References
+- [PEP 696 – Type Defaults for Type Parameters](https://peps.python.org/pep-0696/)
+- [Annotating generators and coroutines](https://docs.python.org/3/library/typing.html#annotating-generators-and-coroutines)
+- [Python documentation: `typing.Generator`](https://docs.python.org/3/library/typing.html#typing.Generator)
+- [Python documentation: `typing.AsyncGenerator`](https://docs.python.org/3/library/typing.html#typing.AsyncGenerator)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.8.0", category = Category::Complexity)]
 pub(crate) struct UnnecessaryDefaultTypeArgs;
@@ -75,7 +75,6 @@ impl AlwaysFixableViolation for UnnecessaryDefaultTypeArgs {
     }
 }
 
-/// UP043
 pub(crate) fn unnecessary_default_type_args(checker: &Checker, expr: &Expr) {
     let Expr::Subscript(ast::ExprSubscript { value, slice, .. }) = expr else {
         return;
@@ -141,9 +140,6 @@ pub(crate) fn unnecessary_default_type_args(checker: &Checker, expr: &Expr) {
     ));
 }
 
-/// Trim trailing `None` literals from the given elements.
-///
-/// For example, given `[int, None, None]`, return `[int]`.
 fn trim_trailing_none(elts: &[Expr]) -> &[Expr] {
     match elts.iter().rposition(|elt| !elt.is_none_literal_expr()) {
         Some(trimmed_last_index) => elts[..=trimmed_last_index].as_ref(),
@@ -151,18 +147,13 @@ fn trim_trailing_none(elts: &[Expr]) -> &[Expr] {
     }
 }
 
-/// Type annotations that include default type arguments as of Python 3.13.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum DefaultedTypeAnnotation {
-    /// `typing.Generator[YieldType, SendType = None, ReturnType = None]`
     Generator,
-    /// `typing.AsyncGenerator[YieldType, SendType = None]`
     AsyncGenerator,
 }
 
 impl DefaultedTypeAnnotation {
-    /// Returns the [`DefaultedTypeAnnotation`], if the given expression is a type annotation that
-    /// includes default type arguments.
     fn from_expr(expr: &Expr, semantic: &ruff_python_semantic::SemanticModel) -> Option<Self> {
         let qualified_name = semantic.resolve_qualified_name(expr)?;
 
@@ -185,7 +176,6 @@ impl DefaultedTypeAnnotation {
         }
     }
 
-    /// Trim any unnecessary default type arguments from the given elements.
     fn trim_unnecessary_defaults(self, elts: &[Expr]) -> Vec<Expr> {
         match self {
             Self::Generator => {

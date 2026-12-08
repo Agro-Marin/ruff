@@ -7,24 +7,24 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for uses of Django's `RawSQL` function.
-///
-/// ## Why is this bad?
-/// Django's `RawSQL` function can be used to execute arbitrary SQL queries,
-/// which can in turn lead to SQL injection vulnerabilities.
-///
-/// ## Example
-/// ```python
-/// from django.db.models.expressions import RawSQL
-/// from django.contrib.auth.models import User
-///
-/// User.objects.annotate(val=RawSQL("%s" % input_param, []))
-/// ```
-///
-/// ## References
-/// - [Django documentation: SQL injection protection](https://docs.djangoproject.com/en/dev/topics/security/#sql-injection-protection)
-/// - [Common Weakness Enumeration: CWE-89](https://cwe.mitre.org/data/definitions/89.html)
+#[doc = r#"## What it does
+Checks for uses of Django's `RawSQL` function.
+
+## Why is this bad?
+Django's `RawSQL` function can be used to execute arbitrary SQL queries,
+which can in turn lead to SQL injection vulnerabilities.
+
+## Example
+```python
+from django.db.models.expressions import RawSQL
+from django.contrib.auth.models import User
+
+User.objects.annotate(val=RawSQL("%s" % input_param, []))
+```
+
+## References
+- [Django documentation: SQL injection protection](https://docs.djangoproject.com/en/dev/topics/security/#sql-injection-protection)
+- [Common Weakness Enumeration: CWE-89](https://cwe.mitre.org/data/definitions/89.html)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.2.0", category = Category::Security)]
 pub(crate) struct DjangoRawSql;
@@ -36,7 +36,6 @@ impl Violation for DjangoRawSql {
     }
 }
 
-/// S611
 pub(crate) fn django_raw_sql(checker: &Checker, call: &ast::ExprCall) {
     if !checker.semantic().seen_module(Modules::DJANGO) {
         return;

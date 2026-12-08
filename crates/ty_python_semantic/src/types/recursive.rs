@@ -1,67 +1,3 @@
-//! Structural recursive types and their binding and substitution operations.
-//!
-//! A structural recursive type describes recursion within the type itself.
-//! We write `μa. B` for a recursive type with body `B`, where occurrences of the recursive
-//! variable `a` refer to the whole type. The `μa` is called a binder: it determines
-//! what `a` refers to within `B`. For example:
-//!
-//! ```text
-//! R = μa. tuple[int, a | None]
-//! ```
-//!
-//! Such a recursive type is constructed, for example,
-//! from the implicit type alias `R = tuple[int, "R | None"]`.
-//!
-//! A type is *closed* if every recursive variable is bound within that type;
-//! otherwise, it is *open* (there is a dangling reference).
-//! All types exposed to ordinary type operations must be closed, including during
-//! intermediate normalization steps. The binding and substitution operations
-//! in this module must maintain that invariant: an open body cannot be passed
-//! directly to operations such as assignability checking.
-//!
-//! Substitution replaces occurrences of a variable with a type. It is
-//! *capture-avoiding* when it preserves which binder every remaining variable refers
-//! to, including variables in the inserted expression. We write `B[a := R]` for this
-//! substitution of `R` for `a` in `B`. Unfolding exposes one layer of a recursive type
-//! by substituting the whole type for its bound references:
-//!
-//! ```text
-//! unfold(μa. B) = B[a := μa. B]
-//! unfold(R) = tuple[int, R | None]
-//! ```
-//!
-//! The result is closed, so ordinary type operations can inspect it. Binding works in
-//! the other direction: it replaces applications of a recursive type with variables.
-//! Mutually recursive bodies share a `RecursiveTypeGraph`; a `RecursiveType` selects one
-//! body by index, and each `RecursiveVar` refers to another index in that same graph.
-//! Unfolding replaces these variables with applications sharing the original graph,
-//! without copying the other bodies. Importing a body into a graph remaps its indices
-//! so that references retain their binding scope. During cycle recovery, references to older
-//! approximations use the newest available body for their originating alias query.
-//!
-//! A *type constructor* takes type arguments and produces a type. Recursive types can
-//! also be parameterized this way. With type variable `T`, the alias
-//! `Tree = tuple[T, "Tree[list[T]] | None"]` has the recursive type constructor:
-//!
-//! ```text
-//! μF. λT. tuple[T, F[list[T]] | None]
-//! ```
-//!
-//! Here `μF` binds the recursive constructor, and `λT` binds its type parameter.
-//! The occurrence `F[list[T]]` is stored as `RecursiveVar` with the constructor's
-//! graph index and unspecialized arguments `[list[T]]`.
-//!
-//! To infer `x[1]` for `x: Tree[int]`, first unfold `x`'s type: substitute the constructor
-//! for `F`, then apply `T := int`. This order closes the body before specializing it:
-//!
-//! ```text
-//! unfold((μF. λT. tuple[T, F[list[T]] | None])[int])
-//! = tuple[int, (μF. λT. tuple[T, F[list[T]] | None])[list[int]] | None]
-//! = tuple[int, Tree[list[int]] | None]
-//! ```
-//!
-//! Tuple subscripting then selects the element at index 1: `x[1]: Tree[list[int]] | None`.
-
 use std::cell::{Cell, RefCell};
 
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -80,21 +16,12 @@ use super::{
 };
 use crate::{Db, ProgramEnvironment};
 
-/// A reference to a constructor in the enclosing recursive graph.
-/// An escaping reference has no type semantics; in particular, it is neither a
-/// gradual type nor an assignability operand.
-/// Only recursive-type binding and substitution operations may construct or operate on recursive variables.
 #[salsa::interned(debug, constructor=new_internal, heap_size=ruff_memory_usage::heap_size)]
 pub struct RecursiveVar<'db> {
-    /// The constructor's index in the enclosing graph. Graph-local references keep mutually
-    /// recursive bodies shared during unfolding, avoiding substitution through nested binders.
     #[returns(copy)]
     index: usize,
     #[returns(copy)]
     materialization_kind: Option<MaterializationKind>,
-    /// The unspecialized arguments of this occurrence, in the alias definition's scope.
-    /// For `Tree = tuple[T, "Tree[list[T]] | None"]`, these are `[list[T]]`.
-    /// Unfolding substitutes the enclosing application's arguments for the type parameters.
     #[returns(copy)]
     arguments: Option<Specialization<'db>>,
 }
@@ -102,7 +29,6 @@ pub struct RecursiveVar<'db> {
 impl get_size2::GetSize for RecursiveVar<'_> {}
 
 impl<'db> RecursiveVar<'db> {
-    /// Resolve or remap graph references while preserving their arguments.
     pub(super) fn apply_type_mapping_impl(
         self,
         db: &'db dyn Db,
@@ -142,32 +68,24 @@ impl<'db> RecursiveVar<'db> {
     }
 }
 
-/// A structural substitution that only the recursive-type binder can construct.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, get_size2::GetSize)]
 pub struct RecursiveMapping<'a, 'db>(RecursiveSubstitution<'a, 'db>);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, get_size2::GetSize)]
 enum RecursiveSubstitution<'a, 'db> {
-    /// Replace graph variables with closed applications sharing the graph.
     Unfold(RecursiveType<'db>),
-    /// Collect a closed inference result into a graph rooted at the recovered query.
     Bind(&'a RecursiveTypeGraphBuilder<'db>),
-    /// Import an open body, resolving its references in the source graph.
     Import(&'a RecursiveTypeGraphBuilder<'db>, RecursiveTypeGraph<'db>),
 }
 
-/// An unspecialized constructor body and its originating alias query.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 pub struct RecursiveTypeNode<'db> {
     definition: Definition<'db>,
     cycle: RecursiveCycle,
-    /// The originating query's recovery iteration; zero denotes its initial seed.
-    /// Compare only nodes from the same query.
     iteration: u32,
     body: Type<'db>,
 }
 
-/// Bodies in a recursive component share one binding scope.
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 pub struct RecursiveTypeGraph<'db> {
     #[returns(ref)]
@@ -177,7 +95,6 @@ pub struct RecursiveTypeGraph<'db> {
 impl get_size2::GetSize for RecursiveTypeGraph<'_> {}
 
 impl<'db> RecursiveTypeGraph<'db> {
-    /// Compare the ordered bodies without the iteration metadata used to select them.
     fn has_same_bodies(self, db: &'db dyn Db, other: Self) -> bool {
         let nodes = self.nodes(db);
         let other_nodes = other.nodes(db);
@@ -190,7 +107,6 @@ impl<'db> RecursiveTypeGraph<'db> {
     }
 }
 
-/// Collect the newest available body for each query, remapping references in its source scope.
 #[derive(Debug, PartialEq, Eq)]
 struct RecursiveTypeGraphBuilder<'db> {
     cycle: RecursiveCycle,
@@ -256,32 +172,19 @@ impl<'db> RecursiveTypeGraphBuilder<'db> {
     }
 }
 
-/// Identifies an alias query whose provisional recursive references are being bound.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(super) struct RecursiveCycle(salsa::Id);
 
 impl get_size2::GetSize for RecursiveCycle {}
 
-/// An application of a structural recursive type constructor.
-/// The private body remains unspecialized; `arguments` records this application's
-/// substitution for the constructor's type parameters. Unfolding replaces recursive
-/// references with closed types, then applies that substitution before exposing the
-/// result to ordinary type operations.
-/// Use the binding operations in this module to construct recursive types.
 #[salsa::interned(debug, constructor=new_internal, heap_size=ruff_memory_usage::heap_size)]
 pub struct RecursiveType<'db> {
-    /// Shared unspecialized bodies; specialization only changes this application's arguments.
     #[returns(copy)]
     graph: RecursiveTypeGraph<'db>,
-    /// Selects a body in `graph`. Sharing the graph and indexing its bodies avoids rebuilding
-    /// nested binders for mutually recursive types when unfolding a reference.
     #[returns(copy)]
     index: usize,
-    /// The actual arguments for this application, which may themselves contain type variables.
-    /// They are applied when unfolding; the stored body remains unspecialized.
     #[returns(copy)]
     pub(super) arguments: Option<Specialization<'db>>,
-    /// The lazy materialization applied to this recursive alias, if any.
     #[returns(copy)]
     pub(super) materialization_kind: Option<MaterializationKind>,
 }
@@ -290,12 +193,10 @@ impl get_size2::GetSize for RecursiveType<'_> {}
 
 #[salsa::tracked]
 impl<'db> RecursiveType<'db> {
-    /// The defining symbol of this constructor, including for qualified references.
     pub(super) fn definition(self, db: &'db dyn Db) -> Definition<'db> {
         self.graph(db).nodes(db)[self.index(db)].definition
     }
 
-    /// Resolve a variable in this graph without expanding or specializing its body.
     pub(super) fn reference(self, db: &'db dyn Db, variable: RecursiveVar<'db>) -> Self {
         Self::new_internal(
             db,
@@ -325,7 +226,6 @@ impl<'db> RecursiveType<'db> {
         )
     }
 
-    /// Summarize the open constructor body without applying semantic substitutions.
     pub(super) fn cycle_summary(self, db: &'db dyn Db) -> &'db AliasCycleSummary<'db> {
         #[salsa::tracked(
             returns(ref),
@@ -343,7 +243,6 @@ impl<'db> RecursiveType<'db> {
         cycle_summary_impl(db, self.constructor(db), ())
     }
 
-    /// Seed a query cycle with a one-node graph representing `μa. a`.
     pub(super) fn initial(
         db: &'db dyn Db,
         definition: Definition<'db>,
@@ -365,7 +264,6 @@ impl<'db> RecursiveType<'db> {
         Self::new_internal(db, graph, 0, arguments, None)
     }
 
-    /// Close recursive occurrences after inferring an alias's constructor expression.
     pub(super) fn recover(
         db: &'db dyn Db,
         definition: Definition<'db>,
@@ -391,8 +289,6 @@ impl<'db> RecursiveType<'db> {
         result
     }
 
-    /// Bind references to this alias's query cycle in a closed inference result.
-    /// Each bound occurrence retains its arguments and refers to the graph's root node.
     fn bind(
         self,
         db: &'db dyn Db,
@@ -473,13 +369,11 @@ impl<'db> RecursiveType<'db> {
         )
     }
 
-    /// Parameters bound by this recursive type constructor.
     pub(super) fn parameters(self, db: &'db dyn Db) -> Option<GenericContext<'db>> {
         self.arguments(db)
             .map(|arguments| arguments.generic_context(db))
     }
 
-    /// The declared alias name, shared by all specializations of this constructor.
     pub(super) fn name(self, db: &'db dyn Db) -> &'db str {
         let definition = self.definition(db);
         place_table(db, definition.scope(db))
@@ -487,7 +381,6 @@ impl<'db> RecursiveType<'db> {
             .name()
     }
 
-    /// The source alias's definition and name, if this binder comes from an alias.
     #[expect(
         clippy::unnecessary_wraps,
         reason = "Keep alias metadata optional for inferred recursive types"
@@ -496,7 +389,6 @@ impl<'db> RecursiveType<'db> {
         Some((self.definition(db), self.name(db)))
     }
 
-    /// Restore the formal arguments and remove materialization for constructor analysis.
     pub(super) fn constructor(self, db: &'db dyn Db) -> Self {
         self.with_materialization(db, None).with_arguments(
             db,
@@ -505,15 +397,10 @@ impl<'db> RecursiveType<'db> {
         )
     }
 
-    /// The program in which the recursive type's body was constructed.
     pub fn environment(self, db: &'db dyn Db) -> ProgramEnvironment<'db> {
         ProgramEnvironment::from_definition(self.definition(db))
     }
 
-    /// Substitute closed types for references before exposing the body.
-    ///
-    /// Report whether unfolding returns exactly `Type::Recursive(self)`. An unfolded
-    /// type can still contain recursive references, so callers must retain their recursion guards.
     pub fn unfold(self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> UnfoldResult<'db> {
         let unfolded = if self.materialization_kind(db).is_some()
             && !self.may_have_unbounded_specialization(db)
@@ -538,7 +425,6 @@ impl<'db> RecursiveType<'db> {
         }
     }
 
-    /// Share the closed, specialized body across mappings with different visitors.
     #[salsa::tracked(
         returns(copy),
         cycle_initial=|_, _, recursive: RecursiveType<'db>| Type::Recursive(recursive),
@@ -558,7 +444,6 @@ impl<'db> RecursiveType<'db> {
         }
     }
 
-    /// Substitute graph references or transform this application's arguments.
     pub(super) fn apply_type_mapping_impl(
         self,
         db: &'db dyn Db,
@@ -662,24 +547,14 @@ impl<'db> RecursiveType<'db> {
     }
 }
 
-/// The outcome of unfolding one layer of a [`RecursiveType`].
-///
-/// Mapping transforms the unfolded value while retaining the original recursive type
-/// when unfolding made no progress.
 #[derive(Debug, Clone, Copy)]
 #[must_use]
 pub enum UnfoldResult<'db, T = Type<'db>> {
-    /// The unfolded type, or a value produced by mapping it.
     Unfolded(T),
-    /// Unfolding returns the original recursive type, for example for `μa. a`.
     Unchanged(RecursiveType<'db>),
 }
 
 impl<'db> UnfoldResult<'db, Type<'db>> {
-    /// Return the unfolded or mapped type, or the original recursive type if unfolding made no progress.
-    ///
-    /// Callers that recursively process the returned type must use their own recursion guards.
-    /// Unfolding one layer does not eliminate cycles, even when it makes progress.
     #[inline]
     pub fn into_type(self) -> Type<'db> {
         match self {
@@ -690,7 +565,6 @@ impl<'db> UnfoldResult<'db, Type<'db>> {
 }
 
 impl<'db, T> UnfoldResult<'db, T> {
-    /// Return the contained value if unfolding made progress.
     #[inline]
     pub(crate) fn into_unfolded(self) -> Option<T> {
         match self {
@@ -699,7 +573,6 @@ impl<'db, T> UnfoldResult<'db, T> {
         }
     }
 
-    /// Return whether unfolding made progress and the contained value satisfies `predicate`.
     #[inline]
     #[expect(
         clippy::wrong_self_convention,
@@ -712,7 +585,6 @@ impl<'db, T> UnfoldResult<'db, T> {
         }
     }
 
-    /// Return whether unfolding made no progress or the contained value satisfies `predicate`.
     #[inline]
     #[expect(
         clippy::wrong_self_convention,
@@ -725,7 +597,6 @@ impl<'db, T> UnfoldResult<'db, T> {
         }
     }
 
-    /// Transform the contained value, preserving the original recursive type if unfolding made no progress.
     #[inline]
     pub(crate) fn map<U>(self, operation: impl FnOnce(T) -> U) -> UnfoldResult<'db, U> {
         match self {
@@ -734,7 +605,6 @@ impl<'db, T> UnfoldResult<'db, T> {
         }
     }
 
-    /// Return the contained value, or call `fallback` if unfolding made no progress.
     #[inline]
     pub(crate) fn unwrap_or_else(self, fallback: impl FnOnce() -> T) -> T {
         match self {
@@ -743,7 +613,6 @@ impl<'db, T> UnfoldResult<'db, T> {
         }
     }
 
-    /// Return the contained value, or return `fallback` if unfolding made no progress.
     #[inline]
     pub(crate) fn unwrap_or(self, fallback: T) -> T {
         match self {
@@ -754,19 +623,6 @@ impl<'db, T> UnfoldResult<'db, T> {
 }
 
 impl<'c, 'db> TypeRelationChecker<'_, 'c, 'db> {
-    /// Prove a relation between applications of the same recursive constructor
-    /// (same unspecialized body) based on inclusion or overlap of their type
-    /// arguments' materialization families.
-    ///
-    /// For example, every materialization of `R[int]` is also a materialization of
-    /// `R[Any]`: choosing `int` restricts the possibilities for the argument without
-    /// changing the constructor's body. Comparing arguments lets us establish
-    /// relations between the applications' top and bottom materializations without
-    /// unfolding their bodies, even when unfolding would keep growing the arguments.
-    ///
-    /// Argument comparison is sufficient but not necessary to establish the relation:
-    /// different arguments can produce equivalent alias types. If this check cannot
-    /// establish the relation, the caller can still unfold and compare the bodies.
     pub(super) fn when_recursive_types_relate_by_arguments(
         &self,
         db: &'db dyn Db,
@@ -840,11 +696,6 @@ impl<'c, 'db> TypeRelationChecker<'_, 'c, 'db> {
     }
 }
 
-/// Materialize an unfolding lazily, keeping the marked binder as the recursive fallback.
-///
-/// Comparing a recursive specialization with its materialization can request this same unfolding
-/// before it has finished materializing. Returning the marked binder closes that cycle while
-/// preserving the requested materialization polarity.
 #[salsa::tracked(
     returns(copy),
     cycle_initial=|_, _, recursive: RecursiveType<'db>| Type::Recursive(recursive),
@@ -883,7 +734,6 @@ impl<'db> VarianceInferable<'db> for RecursiveType<'db> {
 }
 
 impl Type<'_> {
-    /// Reject a bare recursive variable at a semantic-operation boundary.
     pub(super) const fn assert_not_recursive_var(self) {
         debug_assert!(
             !matches!(self, Self::RecursiveVar(_)),

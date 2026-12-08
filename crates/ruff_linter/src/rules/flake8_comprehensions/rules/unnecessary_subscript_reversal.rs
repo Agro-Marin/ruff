@@ -6,27 +6,27 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for unnecessary subscript reversal of iterable.
-///
-/// ## Why is this bad?
-/// It's unnecessary to reverse the order of an iterable when passing it
-/// into `reversed()`, `set()` or `sorted()` functions as they will change
-/// the order of the elements again.
-///
-/// ## Example
-/// ```python
-/// sorted(iterable[::-1])
-/// set(iterable[::-1])
-/// reversed(iterable[::-1])
-/// ```
-///
-/// Use instead:
-/// ```python
-/// sorted(iterable)
-/// set(iterable)
-/// iterable
-/// ```
+#[doc = r#"## What it does
+Checks for unnecessary subscript reversal of iterable.
+
+## Why is this bad?
+It's unnecessary to reverse the order of an iterable when passing it
+into `reversed()`, `set()` or `sorted()` functions as they will change
+the order of the elements again.
+
+## Example
+```python
+sorted(iterable[::-1])
+set(iterable[::-1])
+reversed(iterable[::-1])
+```
+
+Use instead:
+```python
+sorted(iterable)
+set(iterable)
+iterable
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.64", category = Category::Complexity)]
 pub(crate) struct UnnecessarySubscriptReversal {
@@ -41,7 +41,6 @@ impl Violation for UnnecessarySubscriptReversal {
     }
 }
 
-/// C415
 pub(crate) fn unnecessary_subscript_reversal(checker: &Checker, call: &ast::ExprCall) {
     let Some(first_arg) = call.arguments.args.first() else {
         return;

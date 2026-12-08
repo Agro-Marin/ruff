@@ -7,16 +7,16 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for a `raise` inside a model's `unlink` override.
-///
-/// ## Why is this bad?
-/// Raising in `unlink` also blocks uninstalling the module.
-/// `@api.ondelete(at_uninstall=False)` refuses the deletion and lets the uninstall
-/// through.
-///
-/// A bare `raise` is not reported: it hands on what `super().unlink()` or the
-/// database refused, and the override adds no refusal of its own.
+#[doc = r#"## What it does
+Checks for a `raise` inside a model's `unlink` override.
+
+## Why is this bad?
+Raising in `unlink` also blocks uninstalling the module.
+`@api.ondelete(at_uninstall=False)` refuses the deletion and lets the uninstall
+through.
+
+A bare `raise` is not reported: it hands on what `super().unlink()` or the
+database refused, and the override adds no refusal of its own."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Correctness)]
 pub(crate) struct RaiseUnlinkOverride;
@@ -58,7 +58,6 @@ impl<'a> StatementVisitor<'a> for Raises<'a> {
     }
 }
 
-/// E8506
 pub(crate) fn raise_unlink_override(checker: &Checker, class: &ast::StmtClassDef) {
     if !looks_like_model_class(class) {
         return;

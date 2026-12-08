@@ -3,7 +3,6 @@ use crate::db::Db;
 use crate::module::Module;
 use crate::resolve;
 
-/// List all available modules, including all sub-modules, sorted in lexicographic order.
 pub fn all_modules<'db>(
     db: &'db dyn Db,
     resolver_environment: ResolverEnvironment<'db>,
@@ -11,7 +10,6 @@ pub fn all_modules<'db>(
     resolve::list_all_modules(db, resolver_environment).to_vec()
 }
 
-/// List all available top-level modules.
 pub fn list_modules<'db>(
     db: &'db dyn Db,
     resolver_environment: ResolverEnvironment<'db>,
@@ -1224,9 +1222,6 @@ not_a_directory
         );
     }
 
-    /// Regardless of search path priority, if we have a "regular" package of
-    /// the same name as a namespace package, the regular package always takes
-    /// priority.
     #[test]
     fn namespace_package_precedence() {
         let TestCase { db, .. } = TestCaseBuilder::new()
@@ -1506,15 +1501,6 @@ not_a_directory
         );
     }
 
-    /// This is a regression test for mishandling of file root matching.
-    ///
-    /// In particular, in some cases, `/` is added as a search root. This
-    /// should in turn match everything. But the way we were setting up the
-    /// wildcard for matching was incorrect for this one specific case. That in
-    /// turn meant that the module resolver couldn't find an appropriate file
-    /// root which in turn caused a panic.
-    ///
-    /// See: <https://github.com/astral-sh/ty/issues/1277>
     #[test]
     fn root_directory_for_search_path_is_okay() {
         let project_directory = SystemPathBuf::from("/project");

@@ -13,7 +13,6 @@ use std::ops::{Deref, DerefMut};
 
 const LINEAR_SEARCH_THRESHOLD: usize = 8;
 
-/// A member access, e.g. `x.y` or `x[1]` or `x["foo"]`.
 #[derive(Clone, Debug, PartialEq, Eq, get_size2::GetSize)]
 pub struct Member {
     expression: MemberExpr,
@@ -32,12 +31,10 @@ impl Member {
         &self.expression
     }
 
-    /// Is the place given a value in its containing scope?
     pub(crate) const fn is_bound(&self) -> bool {
         self.flags.contains(MemberFlags::IS_BOUND)
     }
 
-    /// Is the place declared in its containing scope?
     pub(crate) fn is_declared(&self) -> bool {
         self.flags.contains(MemberFlags::IS_DECLARED)
     }
@@ -54,7 +51,6 @@ impl Member {
         self.flags.insert(MemberFlags::IS_INSTANCE_ATTRIBUTE);
     }
 
-    /// Is the place an instance attribute?
     pub fn is_instance_attribute(&self) -> bool {
         let is_instance_attribute = self.flags.contains(MemberFlags::IS_INSTANCE_ATTRIBUTE);
         if is_instance_attribute {
@@ -67,16 +63,6 @@ impl Member {
         self.flags.insert(flags);
     }
 
-    /// If the place expression has the form `<NAME>.<MEMBER>`
-    /// (meaning it *may* be an instance attribute),
-    /// return `Some(<MEMBER>)`. Else, return `None`.
-    ///
-    /// This method is internal to the semantic-index submodule.
-    /// It *only* checks that the AST structure of the `Place` is
-    /// correct. It does not check whether the `Place` actually occurred in
-    /// a method context, or whether the `<NAME>` actually refers to the first
-    /// parameter of the method (i.e. `self`). To answer those questions,
-    /// use [`Self::as_instance_attribute`].
     fn as_instance_attribute_candidate(&self) -> Option<&str> {
         let mut segments = self.expression().segments();
         let first_segment = segments.next()?;
@@ -88,25 +74,14 @@ impl Member {
         }
     }
 
-    /// Return `true` if the place expression has the form `<NAME>.<MEMBER>`,
-    /// indicating that it *may* be an instance attribute if we are in a method context.
-    ///
-    /// This method is internal to the semantic-index submodule.
-    /// It *only* checks that the AST structure of the `Place` is
-    /// correct. It does not check whether the `Place` actually occurred in
-    /// a method context, or whether the `<NAME>` actually refers to the first
-    /// parameter of the method (i.e. `self`). To answer those questions,
-    /// use [`Self::is_instance_attribute`].
     pub(super) fn is_instance_attribute_candidate(&self) -> bool {
         self.as_instance_attribute_candidate().is_some()
     }
 
-    /// Does the place expression have the form `self.{name}` (`self` is the first parameter of the method)?
     fn is_instance_attribute_named(&self, name: &str) -> bool {
         self.as_instance_attribute() == Some(name)
     }
 
-    /// Return `Some(<ATTRIBUTE>)` if the place expression is an instance attribute.
     pub fn as_instance_attribute(&self) -> Option<&str> {
         if self.is_instance_attribute() {
             debug_assert!(self.as_instance_attribute_candidate().is_some());
@@ -124,10 +99,10 @@ impl std::fmt::Display for Member {
 }
 
 bitflags! {
-    /// Flags that can be queried to obtain information about a member in a given scope.
-    ///
-    /// See the doc-comment at the top of [`super::use_def`] for explanations of what it
-    /// means for a member to be *bound* as opposed to *declared*.
+    #[doc = " Flags that can be queried to obtain information about a member in a given scope."]
+    #[doc = ""]
+    #[doc = " See the doc-comment at the top of [`super::use_def`] for explanations of what it"]
+    #[doc = " means for a member to be *bound* as opposed to *declared*."]
     #[derive(Copy, Clone, Debug, Eq, PartialEq)]
      struct MemberFlags: u8 {
         const IS_BOUND              = 1 << 0;
@@ -138,24 +113,9 @@ bitflags! {
 
 impl get_size2::GetSize for MemberFlags {}
 
-/// An expression accessing a member on a symbol named `symbol_name`, e.g. `x.y.z`.
-///
-/// The parts after the symbol name are called segments, and they can be either:
-/// * An attribute access, e.g. `.y` in `x.y`
-/// * An integer-based subscript, e.g. `[1]` in `x[1]`
-/// * A string-based subscript, e.g. `["foo"]` in `x["foo"]`
-///
-/// Uses a compact representation where the entire expression is stored as a single path.
-/// For example, `foo.bar[0]["baz"]` is stored as:
-/// - path: `foobar0baz`
-/// - segments: stores where each segment starts and its kind (attribute, int subscript, string subscript)
-///
-/// The symbol name can be extracted from the path by taking the text up to the first segment's start offset.
 #[derive(Clone, Debug, PartialEq, Eq, get_size2::GetSize)]
 pub(crate) struct MemberExpr {
-    /// The entire path as a single immutable string.
     path: CharStr,
-    /// Metadata for each segment (in forward order)
     segments: Segments,
 }
 
@@ -184,9 +144,6 @@ impl MemberExpr {
         SegmentsIterator::new(self.path.as_str(), self.segment_infos())
     }
 
-    /// Returns the left most part of the member expression, e.g. `x` in `x.y.z`.
-    ///
-    /// This is the symbol on which the member access is performed.
     fn symbol_name(&self) -> &str {
         self.as_ref().symbol_name()
     }
@@ -203,7 +160,6 @@ impl MemberExpr {
     }
 }
 
-/// A builder for a [`MemberExpr`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct MemberExprBuilder {
     path: CharStr,
@@ -365,10 +321,6 @@ impl MemberExprBuilder {
     }
 }
 
-/// A borrowed or owned fragment collected while building an immutable member path.
-///
-/// AST-backed text is borrowed directly, while formatted subscripts use a temporary [`CharString`].
-/// The complete set of fragments is concatenated once into the builder's [`CharStr`].
 enum MemberPathPart<'a> {
     Borrowed(&'a str),
     Owned(CharString),
@@ -424,7 +376,6 @@ impl PartialEq<&MemberExpr> for MemberExprRef<'_> {
     }
 }
 
-/// Reference to a member expression.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct MemberExprRef<'a> {
     path: &'a str,
@@ -475,14 +426,10 @@ impl Hash for MemberExprRef<'_> {
     }
 }
 
-/// Uniquely identifies a member in a scope.
 #[newtype_index]
 #[derive(Ord, PartialOrd, get_size2::GetSize)]
 pub struct ScopedMemberId;
 
-/// Map from member path to its ID.
-///
-/// Uses a hash table to avoid storing the path twice.
 #[derive(Debug, Default, get_size2::GetSize)]
 struct MemberReverseTable(hashbrown::HashTable<ScopedMemberId>);
 
@@ -516,39 +463,27 @@ impl MemberReverseTable {
     }
 }
 
-/// The members of a scope. Allows lookup by member path and [`ScopedMemberId`].
 #[derive(Default, get_size2::GetSize)]
 pub(super) struct MemberTable {
     members: IndexVec<ScopedMemberId, Member>,
-    /// Reverse lookup retained only when linear search would be expensive.
     reverse: Option<Box<MemberReverseTable>>,
 }
 
 impl MemberTable {
-    /// Returns the member with the given ID.
-    ///
-    /// ## Panics
-    /// If the ID is not valid for this table.
     #[track_caller]
     pub(crate) fn member(&self, id: ScopedMemberId) -> &Member {
         &self.members[id]
     }
 
-    /// Returns a mutable reference to the member with the given ID.
-    ///
-    /// ## Panics
-    /// If the ID is not valid for this table.
     #[track_caller]
     pub(super) fn member_mut(&mut self, id: ScopedMemberId) -> &mut Member {
         &mut self.members[id]
     }
 
-    /// Returns an iterator over all members in the table.
     pub(crate) fn iter(&self) -> std::slice::Iter<'_, Member> {
         self.members.iter()
     }
 
-    /// Returns the ID of the member with the given expression, if it exists.
     pub(crate) fn member_id<'a>(
         &self,
         member: impl Into<MemberExprRef<'a>>,
@@ -604,9 +539,6 @@ impl MemberTableBuilder {
         self.reverse.member_id(&self.table.members, &member)
     }
 
-    /// Adds a member to the table or updates the flags of an existing member if it already exists.
-    ///
-    /// Members are identified by their expression, which is hashed to find the entry in the table.
     pub(super) fn add(&mut self, member: Member) -> (ScopedMemberId, bool) {
         let entry = self.reverse.entry(&self.table.members, &member);
 
@@ -658,16 +590,9 @@ impl DerefMut for MemberTableBuilder {
     }
 }
 
-/// Representation of segments that can be either inline or heap-allocated.
-///
-/// Design choices:
-/// - Uses `Box<[SegmentInfo]>` instead of `ThinVec` because even with a `ThinVec`, the size of `Segments` is still 128 bytes.
-/// - Uses u64 for inline storage. That's the largest size without increasing the overall size of `Segments` and allows to encode up to 7 segments.
 #[derive(Clone, Debug, PartialEq, Eq, get_size2::GetSize)]
 enum Segments {
-    /// Inline storage for up to 7 segments with 6-bit relative offsets (max 63 bytes per segment)
     Small(SmallSegments),
-    /// Heap storage for expressions that don't fit inline
     Heap(Box<[SegmentInfo]>),
 }
 
@@ -703,10 +628,6 @@ impl Segments {
     }
 }
 
-/// Segment metadata - packed into a single u32
-/// Layout: [kind: 2 bits][offset: 30 bits]
-/// - Bits 0-1: `SegmentKind` (0=Attribute, 1=IntSubscript, 2=StringSubscript)
-/// - Bits 2-31: Absolute offset from start of path (up to 1,073,741,823 bytes)
 #[derive(Clone, Copy, PartialEq, Eq, Hash, get_size2::GetSize)]
 struct SegmentInfo(u32);
 
@@ -760,7 +681,6 @@ enum SegmentKind {
     BytesSubscript = 3,
 }
 
-/// Iterator over segments that converts `SegmentInfo` to `Segment` with text slices.
 struct SegmentsIterator<'a, I> {
     path: &'a str,
     segment_infos: I,
@@ -819,24 +739,6 @@ const INLINE_PREV_LEN_MASK: u64 = (1 << INLINE_PREV_LEN_BITS) - 1;
 const INLINE_MAX_SEGMENTS: usize = 7;
 const INLINE_MAX_RELATIVE_OFFSET: u32 = (1 << INLINE_PREV_LEN_BITS) - 1;
 
-/// Compact representation that can store up to 7 segments inline in a u64.
-///
-/// Layout:
-/// - Bits 0-2: Number of segments minus 1 (0-6, representing 1-7 segments)
-/// - Bits 3-10: Segment 0 (2 bits kind + 6 bits relative offset, max 63 bytes)
-/// - Bits 11-18: Segment 1 (2 bits kind + 6 bits relative offset, max 63 bytes)
-/// - Bits 19-26: Segment 2 (2 bits kind + 6 bits relative offset, max 63 bytes)
-/// - Bits 27-34: Segment 3 (2 bits kind + 6 bits relative offset, max 63 bytes)
-/// - Bits 35-42: Segment 4 (2 bits kind + 6 bits relative offset, max 63 bytes)
-/// - Bits 43-50: Segment 5 (2 bits kind + 6 bits relative offset, max 63 bytes)
-/// - Bits 51-58: Segment 6 (2 bits kind + 6 bits relative offset, max 63 bytes)
-/// - Bits 59-63: Unused (5 bits)
-///
-/// Constraints:
-/// - Maximum 7 segments (realistic limit for member access chains)
-/// - Maximum 63-byte relative offset per segment (sufficient for most identifiers)
-/// - Never empty (`segments.len()` >= 1)
-///
 #[derive(Clone, Copy, PartialEq, Eq, get_size2::GetSize)]
 #[repr(transparent)]
 struct SmallSegments(u64);
@@ -886,8 +788,6 @@ impl SmallSegments {
         }
     }
 
-    /// Returns the parent member expression, e.g. `x.b` from `x.b.c`, or `None` if the parent is
-    /// the `symbol` itself (e, g. parent of `x.a` is just `x`).
     const fn parent(self) -> Option<Self> {
         let len = self.len();
         if len <= 1 {
@@ -946,7 +846,6 @@ impl Iterator for SmallSegmentsInfoIterator {
     }
 }
 
-/// Reference view of segments, can be either small (inline) or heap-allocated.
 #[derive(Clone, Copy, Debug)]
 enum SegmentsRef<'a> {
     Small(SmallSegments),
@@ -968,7 +867,6 @@ impl<'a> SegmentsRef<'a> {
         }
     }
 
-    /// Returns a parent view with one fewer segment, or None if <= 1 segment
     fn parent(&self) -> Option<SegmentsRef<'a>> {
         match self {
             Self::Small(small) => small.parent().map(SegmentsRef::Small),
@@ -1005,7 +903,6 @@ impl PartialEq for SegmentsRef<'_> {
 
 impl Eq for SegmentsRef<'_> {}
 
-/// Helper function to hash a single value and return the hash.
 fn hash_single<T: Hash>(value: &T) -> u64 {
     let mut hasher = FxHasher::default();
     value.hash(&mut hasher);

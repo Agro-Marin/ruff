@@ -1,5 +1,3 @@
-//! ## The Ruff Language Server
-
 use std::num::NonZeroUsize;
 
 use anyhow::Context as _;
@@ -32,11 +30,8 @@ const NOTEBOOK_SOURCE_FIX_ALL_RUFF: CodeActionKind =
 const NOTEBOOK_SOURCE_ORGANIZE_IMPORTS_RUFF: CodeActionKind =
     CodeActionKind::new("notebook.source.organizeImports.ruff");
 
-/// A common result type used in most cases where a
-/// result type is needed.
 pub(crate) type Result<T> = anyhow::Result<T>;
 
-/// Whether the server may execute code from the workspace.
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub enum WorkspaceTrust {
     Trusted,

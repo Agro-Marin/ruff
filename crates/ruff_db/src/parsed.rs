@@ -16,21 +16,6 @@ use crate::files::File;
 use crate::source::{read_source_text, source_text};
 use crate::{Db, PythonFile};
 
-/// Returns the parsed AST of `file`, including its token stream.
-///
-/// The query uses Ruff's error-resilient parser. That means that the parser always succeeds to produce an
-/// AST even if the file contains syntax errors. The parse errors
-/// are then accessible through [`Parsed::errors`].
-///
-/// The query is only cached when the [`source_text()`] hasn't changed. This is because
-/// comparing two ASTs is a non-trivial operation and every offset change is directly
-/// reflected in the changed AST offsets.
-/// The other reason is that Ruff's AST doesn't implement `Eq` which Salsa requires
-/// for determining if a query result is unchanged.
-///
-/// The LRU capacity of 200 was picked without any empirical evidence that it's optimal,
-/// instead it's a wild guess that it should be unlikely that incremental changes involve
-/// more than 200 modules. Parsed ASTs within the same revision are never evicted by Salsa.
 #[salsa::tracked(returns(ref), no_eq, heap_size=ruff_memory_usage::heap_size, lru=200)]
 pub fn parsed_module(db: &dyn Db, file: PythonFile<'_>) -> ParsedModule {
     let source_file = file.file(db);
@@ -104,10 +89,6 @@ pub fn parsed_string_annotation(
     Ok(expr)
 }
 
-/// A wrapper around a parsed module.
-///
-/// This type manages instances of the module AST. A particular instance of the AST
-/// is represented with the [`ParsedModuleRef`] type.
 #[derive(Clone, get_size2::GetSize)]
 pub struct ParsedModule {
     file: File,
@@ -126,10 +107,6 @@ impl ParsedModule {
             )))),
         }
     }
-    /// Loads a reference to the parsed module.
-    ///
-    /// Note that holding on to the reference will prevent garbage collection
-    /// of the AST. This method will reparse the module if it has been collected.
     pub fn load(&self, db: &dyn Db) -> ParsedModuleRef {
         let parsed = match self.inner.load_full() {
             Some(parsed) => parsed,
@@ -155,16 +132,6 @@ impl ParsedModule {
         }
     }
 
-    /// Loads the parsed module and simultaneously notes whether the underlying
-    /// file is closed. If so, we proactively clear its AST from the Salsa cache
-    /// when the returned guard is dropped.
-    ///
-    /// This is intended for use in language server operations that scan all of
-    /// the files in a workspace, thereby often exceeding the LRU cache for parsed
-    /// modules. Clearing ASTs proactively helps mitigate unpredictable pauses
-    /// that would otherwise occur on the next database update, but it can also
-    /// reduce the efficiency of our cache, so we should replace this with a more
-    /// robust solution eventually: <https://github.com/astral-sh/ty/issues/3909>.
     pub fn load_then_clear_on_drop(&self, db: &dyn Db) -> ParsedModuleGuard {
         ParsedModuleGuard {
             module: self.load(db),
@@ -172,17 +139,14 @@ impl ParsedModule {
         }
     }
 
-    /// Clear the parsed module, dropping the AST once all references to it are dropped.
     pub fn clear(&self) {
         self.inner.store(None);
     }
 
-    /// Returns the file to which this module belongs.
     pub fn file(&self) -> File {
         self.file
     }
 
-    /// Returns the Python version used to parse this module.
     pub fn python_version(&self) -> PythonVersion {
         self.python_version
     }
@@ -202,7 +166,6 @@ impl PartialEq for ParsedModule {
 
 impl Eq for ParsedModule {}
 
-/// Cheap cloneable wrapper around an instance of a module AST.
 #[derive(Clone)]
 pub struct ParsedModuleRef {
     module: ParsedModule,
@@ -210,17 +173,14 @@ pub struct ParsedModuleRef {
 }
 
 impl ParsedModuleRef {
-    /// Returns a reference to the [`ParsedModule`] that this instance was loaded from.
     pub fn module(&self) -> &ParsedModule {
         &self.module
     }
 
-    /// Number of indexed nodes in the root AST.
     pub fn node_count(&self) -> usize {
         self.indexed.node_count()
     }
 
-    /// Returns a reference to the AST node at the given index.
     pub fn get_by_index<'ast>(&'ast self, index: NodeIndex) -> AnyRootNodeRef<'ast> {
         self.indexed.get_by_index(index)
     }
@@ -234,7 +194,6 @@ impl std::ops::Deref for ParsedModuleRef {
     }
 }
 
-/// A parsed module reference that clears the cached AST on drop if the file was closed when loaded.
 pub struct ParsedModuleGuard {
     module: ParsedModuleRef,
     clear_on_drop: bool,
@@ -256,7 +215,6 @@ impl Drop for ParsedModuleGuard {
     }
 }
 
-/// Returns the heap-size of the currently stored `T` in the `ArcSwap`.
 fn arc_swap_size<T>(arc_swap: &Arc<ArcSwapOption<T>>) -> usize
 where
     T: GetSize,
@@ -275,56 +233,49 @@ mod indexed {
     use ruff_python_ast::*;
     use ruff_python_parser::Parsed;
 
-    /// A wrapper around the AST that allows access to AST nodes by index.
     #[derive(Debug, get_size2::GetSize)]
     pub struct IndexedModule {
         index: IndexedNodes,
         pub parsed: Parsed<ModModule>,
     }
 
-    /// Compact storage for the address and [`RootNodeKind`] of every indexed AST node.
-    ///
-    /// This stores the information needed to reconstruct an [`AnyRootNodeRef`] without retaining
-    /// a fat pointer per node. Entries are divided into fixed-size chunks so that unrelated AST
-    /// allocations do not force every node into a wider representation. Each chunk starts on a
-    /// word boundary in `words`.
-    ///
-    /// # Safety invariant
-    ///
-    /// Every entry preserves the exact exposed address and [`RootNodeKind`] obtained from the same
-    /// [`AnyRootNodeRef`]. Relative entries use lossless address arithmetic and wide entries store
-    /// the full address. The parsed AST is placed in its final [`Arc`] before those addresses are
-    /// collected. Installing the completed index does not move or mutate the parsed AST, and no
-    /// API moves, replaces, or mutably exposes it while the index exists. Lookups pair each stored
-    /// address with `NonNull::with_exposed_provenance` and its original kind.
-    ///
-    /// # Memory reporting
-    ///
-    /// The actual number of words used by the index depends on the relative addresses of the AST
-    /// nodes. Allocator placement can vary between processes, which makes exact accounting noisy
-    /// in CI memory comparisons even when the indexed AST is unchanged. Memory reports normalize
-    /// the payload to a fixed 32 bits per entry. This conservatively covers 99% of entries in the
-    /// measured Ruff corpus while preserving the size reduction over storing a full
-    /// [`AnyRootNodeRef`] per node. The actual encoding is often narrower than 32 bits. This only
-    /// affects memory reporting; the index itself continues to use the narrowest lossless
-    /// representation for each chunk.
+    #[doc = " Compact storage for the address and [`RootNodeKind`] of every indexed AST node."]
+    #[doc = ""]
+    #[doc = " This stores the information needed to reconstruct an [`AnyRootNodeRef`] without retaining"]
+    #[doc = " a fat pointer per node. Entries are divided into fixed-size chunks so that unrelated AST"]
+    #[doc = " allocations do not force every node into a wider representation. Each chunk starts on a"]
+    #[doc = " word boundary in `words`."]
+    #[doc = ""]
+    #[doc = " # Safety invariant"]
+    #[doc = ""]
+    #[doc = " Every entry preserves the exact exposed address and [`RootNodeKind`] obtained from the same"]
+    #[doc = " [`AnyRootNodeRef`]. Relative entries use lossless address arithmetic and wide entries store"]
+    #[doc = " the full address. The parsed AST is placed in its final [`Arc`] before those addresses are"]
+    #[doc = " collected. Installing the completed index does not move or mutate the parsed AST, and no"]
+    #[doc = " API moves, replaces, or mutably exposes it while the index exists. Lookups pair each stored"]
+    #[doc = " address with `NonNull::with_exposed_provenance` and its original kind."]
+    #[doc = ""]
+    #[doc = " # Memory reporting"]
+    #[doc = ""]
+    #[doc = " The actual number of words used by the index depends on the relative addresses of the AST"]
+    #[doc = " nodes. Allocator placement can vary between processes, which makes exact accounting noisy"]
+    #[doc = " in CI memory comparisons even when the indexed AST is unchanged. Memory reports normalize"]
+    #[doc = " the payload to a fixed 32 bits per entry. This conservatively covers 99% of entries in the"]
+    #[doc = " measured Ruff corpus while preserving the size reduction over storing a full"]
+    #[doc = " [`AnyRootNodeRef`] per node. The actual encoding is often narrower than 32 bits. This only"]
+    #[doc = " affects memory reporting; the index itself continues to use the narrowest lossless"]
+    #[doc = " representation for each chunk."]
     #[derive(Debug, Default)]
     struct IndexedNodes {
         chunks: Box<[IndexChunk]>,
         words: Box<[u64]>,
     }
 
-    /// Describes the entries for one consecutive group of node indices.
     #[derive(Debug, get_size2::GetSize)]
     struct IndexChunk {
-        /// Minimum node address in a relative chunk; unused for a wide chunk.
         base: usize,
-        /// Index of this chunk's first word in [`IndexedNodes::words`].
         word_start: u32,
-        /// Number of bits per packed entry.
         entry_bits: u8,
-        /// Number of entries, which is only less than [`IndexedNodes::CHUNK_LEN`] in the last
-        /// chunk.
         entry_count: u8,
         layout: IndexChunkLayout,
     }
@@ -352,22 +303,13 @@ mod indexed {
     #[derive(Copy, Clone, Debug, get_size2::GetSize)]
     #[repr(u8)]
     enum IndexChunkLayout {
-        /// Packs each scaled address offset together with its root-node kind:
-        ///
-        /// ```text
-        /// | address offset | root-node kind |
-        ///   entry_bits - 5       5 bits
-        /// ```
-        ///
-        /// The original address is `base + address_offset * ALIGNMENT`. Entries may cross `u64`
-        /// boundaries and the unused bits at the end of the chunk are padding.
         Relative,
-        /// Stores full addresses followed by a packed stream of root-node kinds:
-        ///
-        /// ```text
-        /// | address 0 | ... | address n - 1 | kind 0 | ... | kind n - 1 |
-        ///     64 bits           64 bits        5 bits          5 bits
-        /// ```
+        #[doc = " Stores full addresses followed by a packed stream of root-node kinds:"]
+        #[doc = ""]
+        #[doc = " ```text"]
+        #[doc = " | address 0 | ... | address n - 1 | kind 0 | ... | kind n - 1 |"]
+        #[doc = "     64 bits           64 bits        5 bits          5 bits"]
+        #[doc = " ```"]
         Wide,
     }
 
@@ -579,8 +521,6 @@ mod indexed {
 
     const _: () = assert!(RootNodeKind::ALL.len() <= 1 << IndexedNodes::KIND_BITS);
 
-    /// Ensure the following sub-AST is indexed, using the parent node's index
-    /// as a basis for unambiguous AST node indices.
     pub fn ensure_indexed(
         parsed: &Parsed<ModExpression>,
         parent_node_index: NodeIndex,
@@ -609,7 +549,6 @@ mod indexed {
     }
 
     impl IndexedModule {
-        /// Create a new [`IndexedModule`] from the given AST.
         pub fn new(parsed: Parsed<ModModule>) -> Arc<Self> {
             let mut visitor = Visitor {
                 nodes: Some(IndexedNodesBuilder::new()),
@@ -640,7 +579,6 @@ mod indexed {
             self.index.len()
         }
 
-        /// Returns the node at the given index.
         pub fn get_by_index<'ast>(&'ast self, index: NodeIndex) -> AnyRootNodeRef<'ast> {
             let index = index
                 .as_u32()
@@ -662,7 +600,6 @@ mod indexed {
         }
     }
 
-    /// A visitor that indexes nodes in source order.
     struct Visitor<'ast> {
         index: u32,
         max_index: u32,

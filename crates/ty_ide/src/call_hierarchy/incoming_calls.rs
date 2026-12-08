@@ -21,14 +21,8 @@ use ty_python_semantic::types::ide_support::static_member_type_for_attribute;
 use ty_python_semantic::types::{PropertyAccessorRole, Type};
 use ty_python_semantic::{HasDefinition as _, HasType as _, ImportAliasResolution, SemanticModel};
 
-/// Salsa snapshots coordinate clone and drop through shared state. For ordinary targets, most
-/// files are rejected by the text prefilter, so process enough files per job to amortize that
-/// coordination. Use a lower minimum than references because matching files do more semantic work,
-/// and dunder targets cannot use the prefilter.
 const MAX_MIN_FILES_PER_PARALLEL_JOB: usize = 16;
 
-/// Find every place in the project that calls the symbol at `offset`, grouped
-/// by enclosing function/method/class/module.
 pub fn incoming_calls(db: &dyn Db, file: ProgramFile<'_>, offset: TextSize) -> Vec<IncomingCall> {
     let module = parsed_module(db, file.python_file(db)).load(db);
     let source_file = file.file(db);
@@ -133,9 +127,7 @@ pub fn incoming_calls(db: &dyn Db, file: ProgramFile<'_>, offset: TextSize) -> V
 
 #[derive(Debug, Clone)]
 pub struct IncomingCall {
-    /// The function/method/class/module that contains the call site(s).
     pub from: CallHierarchyItem,
-    /// Call-site ranges inside `from.file`.
     pub from_ranges: Vec<TextRange>,
 }
 
@@ -145,8 +137,6 @@ struct EnclosingKey {
     selection_range: TextRange,
 }
 
-/// Walk one file's AST and record every call whose callee resolves to one of
-/// `target_definitions`.
 fn call_sites_for_file(
     db: &dyn Db,
     file: ProgramFile<'_>,
@@ -181,15 +171,7 @@ struct CallSitesFinder<'a, 'db> {
     module: &'a ParsedModuleRef,
     tokens: &'a Tokens,
     target_definitions: &'a Definitions<'db>,
-    /// Property accessor role the user originally queried (the definition the
-    /// cursor was on), or `None` when the queried symbol is not a property
-    /// accessor. Used at attribute sites to constrain which co-definitions in
-    /// `target_definitions` are eligible matches. Without this, querying a
-    /// setter would also match reads (via the getter co-definition).
     target_role: Option<PropertyAccessorRole>,
-    /// Name an attribute leaf must spell before semantic resolution, or
-    /// `None` for dunders that can be invoked without spelling their name.
-    /// Bare-name leaves are not gated by this and always resolve semantically.
     needle: Option<&'a str>,
     sites: &'a mut Vec<RawCallSite>,
     ancestors: Vec<AnyNodeRef<'a>>,
@@ -234,9 +216,6 @@ impl<'a> SourceOrderVisitor<'a> for CallSitesFinder<'a, '_> {
 }
 
 impl<'a> CallSitesFinder<'a, '_> {
-    /// Text-level prefilter for call-site leaves. Ordinary attribute leaves
-    /// must spell the queried name; bare-name leaves always resolve
-    /// semantically because they can route through aliases.
     fn leaf_matches_needle(&self, leaf: CalleeLeaf<'_>) -> bool {
         match leaf {
             CalleeLeaf::Name(_) => true,
@@ -273,9 +252,6 @@ impl<'a> CallSitesFinder<'a, '_> {
         });
     }
 
-    /// Record `@property` accesses as implicit invocations of their matching
-    /// accessor: a read calls the getter, a write calls the setter, and a
-    /// `del` calls the deleter.
     fn check_property_access(&mut self, attribute: &'a ast::ExprAttribute) {
         let db = self.db;
         let Some(Type::PropertyInstance(property)) =
@@ -340,13 +316,6 @@ impl<'a> CallSitesFinder<'a, '_> {
         });
     }
 
-    /// Build the item for the semantic scope in which a call site is evaluated.
-    ///
-    /// This differs from taking the nearest syntactic function/class ancestor for
-    /// expressions attached to definitions: a method decorator or parameter
-    /// default is evaluated in its class scope, even though it is nested below the
-    /// method's AST node. Comprehension and annotation scopes have no callable
-    /// hierarchy item of their own, so walk outward until reaching one that does.
     fn enclosing_scope_item(&self, scope_node: AnyNodeRef<'_>) -> CallHierarchyItem {
         let program_file = self.model.program_file();
         let resolver_file = program_file.resolver_file(self.db);
@@ -425,7 +394,6 @@ struct RawCallSite {
     call_site_range: TextRange,
 }
 
-/// Build an item for the module-level enclosing scope (no enclosing function).
 fn module_item(db: &dyn Db, file: ResolverFile<'_>) -> CallHierarchyItem {
     let name = ty_module_resolver::file_to_module(db, file)
         .map(|module| Name::new(module.name(db).last_component()))
@@ -440,10 +408,6 @@ fn module_item(db: &dyn Db, file: ResolverFile<'_>) -> CallHierarchyItem {
     }
 }
 
-/// Returns `true` when `attribute` is the immediate callee of an enclosing
-/// `ExprCall` or `Decorator`. The `ExprCall` / `Decorator` arms in
-/// `CallSitesFinder::enter_node` already record those sites — skipping here
-/// avoids the descriptor-+-call double-count pyright exhibits.
 fn attribute_is_callee_of_parent<'a>(
     ancestors: &[AnyNodeRef<'a>],
     attribute: &'a ast::ExprAttribute,

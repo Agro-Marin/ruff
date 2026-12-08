@@ -6,22 +6,22 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for useless `if`-`else` conditions with identical arms.
-///
-/// ## Why is this bad?
-/// Useless `if`-`else` conditions add unnecessary complexity to the code without
-/// providing any logical benefit. Assigning the value directly is clearer.
-///
-/// ## Example
-/// ```python
-/// foo = x if y else x
-/// ```
-///
-/// Use instead:
-/// ```python
-/// foo = x
-/// ```
+#[doc = r#"## What it does
+Checks for useless `if`-`else` conditions with identical arms.
+
+## Why is this bad?
+Useless `if`-`else` conditions add unnecessary complexity to the code without
+providing any logical benefit. Assigning the value directly is clearer.
+
+## Example
+```python
+foo = x if y else x
+```
+
+Use instead:
+```python
+foo = x
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.9.0", category = Category::Correctness)]
 pub(crate) struct UselessIfElse;
@@ -33,7 +33,6 @@ impl Violation for UselessIfElse {
     }
 }
 
-/// RUF034
 pub(crate) fn useless_if_else(checker: &Checker, if_expr: &ast::ExprIf) {
     let ast::ExprIf {
         body,

@@ -1,5 +1,3 @@
-//! Interface for generating fix edits from higher-level actions (e.g., "remove an argument").
-
 use anyhow::{Context, Result};
 
 use ruff_python_ast::AnyNodeRef;
@@ -23,19 +21,6 @@ use crate::fix::codemods;
 use crate::fix::codemods::CodegenStylist;
 use crate::line_width::{IndentWidth, LineLength, LineWidthBuilder};
 
-/// Return the [`Edit`] to use when deleting a [`Stmt`].
-///
-/// In some cases, this is as simple as deleting the [`TextRange`] of the [`Stmt`]
-/// itself. However, there are a few exceptions:
-/// - If the [`Stmt`] is _not_ the terminal statement in a multi-statement line,
-///   we need to delete up to the start of the next statement (and avoid
-///   deleting any content that precedes the statement).
-/// - If the [`Stmt`] is the terminal statement in a multi-statement line, we need
-///   to avoid deleting any content that precedes the statement.
-/// - If the [`Stmt`] has no trailing and leading content, then it's convenient to
-///   remove the entire start and end lines.
-/// - If the [`Stmt`] is the last statement in its parent body, replace it with a
-///   `pass` instead.
 pub(crate) fn delete_stmt(
     stmt: &Stmt,
     parent: Option<&Stmt>,
@@ -61,7 +46,6 @@ pub(crate) fn delete_stmt(
     }
 }
 
-/// Generate a [`Edit`] to delete a comment (for example: a `noqa` directive).
 pub(crate) fn delete_comment(range: TextRange, locator: &Locator) -> Edit {
     let line_range = locator.line_range(range.start());
 
@@ -104,7 +88,6 @@ pub(crate) fn delete_comment(range: TextRange, locator: &Locator) -> Edit {
     }
 }
 
-/// Generate a `Fix` to remove the specified imports from an `import` statement.
 pub(crate) fn remove_unused_imports<'a>(
     member_names: impl Iterator<Item = &'a str>,
     stmt: &Stmt,
@@ -119,7 +102,6 @@ pub(crate) fn remove_unused_imports<'a>(
     }
 }
 
-/// Edits to make the specified imports explicit, e.g. change `import x` to `import x as x`.
 pub(crate) fn make_redundant_alias<'a>(
     member_names: impl Iterator<Item = &'a str>,
     stmt: &Stmt,
@@ -141,7 +123,6 @@ pub(crate) fn make_redundant_alias<'a>(
         .collect()
 }
 
-/// Fix to add the specified imports to the `__all__` export list.
 pub(crate) fn add_to_dunder_all<'a>(
     names: impl Iterator<Item = &'a str>,
     expr: &Expr,
@@ -188,18 +169,10 @@ pub(crate) fn add_to_dunder_all<'a>(
 
 #[derive(Debug, Copy, Clone)]
 pub(crate) enum Parentheses {
-    /// Remove parentheses, if the removed argument is the only argument left.
     Remove,
-    /// Preserve parentheses, even if the removed argument is the only argument
     Preserve,
 }
 
-/// Generic function to remove arguments or keyword arguments in function
-/// calls and class definitions. (For classes, `args` should be considered
-/// `bases`.)
-///
-/// Supports the removal of parentheses when this is the only (kw)arg left.
-/// For this behavior, set `parentheses` to `Parentheses::Remove`.
 pub(crate) fn remove_argument<T: Ranged>(
     argument: &T,
     arguments: &Arguments,
@@ -256,10 +229,6 @@ pub(crate) fn remove_argument<T: Ranged>(
     }
 }
 
-/// Generic function to add arguments or keyword arguments to function calls.
-///
-/// The new argument will be inserted before the first existing keyword argument in `arguments`, if
-/// there are any present. Otherwise, the new argument is added to the end of the argument list.
 pub(crate) fn add_argument(argument: &str, arguments: &Arguments, tokens: &Tokens) -> Edit {
     if let Some(keyword) = arguments.keywords.first() {
         Edit::insertion(format!("{argument}, "), keyword.start())
@@ -272,7 +241,6 @@ pub(crate) fn add_argument(argument: &str, arguments: &Arguments, tokens: &Token
     }
 }
 
-/// Remove the member at the given index from a sequence of expressions.
 pub(crate) fn remove_member(
     elts: &[ast::Expr],
     index: usize,
@@ -310,10 +278,6 @@ pub(crate) fn remove_member(
     }
 }
 
-/// Generic function to add a (regular) parameter to a function definition.
-///
-/// Returns `None` if the parameter cannot be added without introducing a syntax error (e.g., a
-/// non-default parameter would follow a positional-only parameter with a default value).
 pub(crate) fn add_parameter(
     parameter: &str,
     parameters: &Parameters,
@@ -369,8 +333,6 @@ pub(crate) fn add_parameter(
     }
 }
 
-/// Return a fresh binding name derived from `base` that does not shadow an
-/// existing non-builtin symbol in the current semantic scope.
 pub(crate) fn fresh_binding_name(semantic: &SemanticModel<'_>, base: &str) -> Name {
     if semantic.is_available(base) {
         return Name::new(base);
@@ -386,16 +348,16 @@ pub(crate) fn fresh_binding_name(semantic: &SemanticModel<'_>, base: &str) -> Na
     }
 }
 
-/// Safely adjust the indentation of the indented block at [`TextRange`].
-///
-/// The [`TextRange`] is assumed to represent an entire indented block, including the leading
-/// indentation of that block. For example, to dedent the body here:
-/// ```python
-/// if True:
-///     print("Hello, world!")
-/// ```
-///
-/// The range would be the entirety of `    print("Hello, world!")`.
+#[doc = " Safely adjust the indentation of the indented block at [`TextRange`]."]
+#[doc = ""]
+#[doc = " The [`TextRange`] is assumed to represent an entire indented block, including the leading"]
+#[doc = " indentation of that block. For example, to dedent the body here:"]
+#[doc = " ```python"]
+#[doc = " if True:"]
+#[doc = "     print(\"Hello, world!\")"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " The range would be the entirety of `    print(\"Hello, world!\")`."]
 pub(crate) fn adjust_indentation(
     range: TextRange,
     indentation: &str,
@@ -441,12 +403,10 @@ pub(crate) fn adjust_indentation(
     Ok(module_text)
 }
 
-/// Determine if a vector contains only one, specific element.
 fn is_only<T: PartialEq>(vec: &[T], value: &T) -> bool {
     vec.len() == 1 && vec[0] == *value
 }
 
-/// Determine if a child is the only statement in its body.
 fn is_lone_child(child: &Stmt, parent: &Stmt) -> bool {
     match parent {
         Stmt::FunctionDef(ast::StmtFunctionDef { body, .. })
@@ -500,8 +460,6 @@ fn is_lone_child(child: &Stmt, parent: &Stmt) -> bool {
     false
 }
 
-/// Return the location of a trailing semicolon following a `Stmt`, if it's part
-/// of a multi-statement line.
 fn trailing_semicolon(offset: TextSize, locator: &Locator) -> Option<TextSize> {
     let contents = locator.after(offset);
 
@@ -520,7 +478,6 @@ fn trailing_semicolon(offset: TextSize, locator: &Locator) -> Option<TextSize> {
     None
 }
 
-/// Find the next valid break for a `Stmt` after a semicolon.
 fn next_stmt_break(semicolon: TextSize, locator: &Locator) -> TextSize {
     let start_location = semicolon + TextSize::from(1);
 
@@ -543,7 +500,6 @@ fn next_stmt_break(semicolon: TextSize, locator: &Locator) -> TextSize {
     locator.line_end(start_location)
 }
 
-/// Add leading whitespace to a snippet, if it's immediately preceded an identifier or keyword.
 pub(crate) fn pad_start(mut content: String, start: TextSize, locator: &Locator) -> String {
     if locator
         .up_to(start)
@@ -556,7 +512,6 @@ pub(crate) fn pad_start(mut content: String, start: TextSize, locator: &Locator)
     content
 }
 
-/// Add trailing whitespace to a snippet, if it's immediately followed by an identifier or keyword.
 pub(crate) fn pad_end(mut content: String, end: TextSize, locator: &Locator) -> String {
     if locator
         .after(end)
@@ -569,8 +524,6 @@ pub(crate) fn pad_end(mut content: String, end: TextSize, locator: &Locator) -> 
     content
 }
 
-/// Add leading or trailing whitespace to a snippet, if it's immediately preceded or followed by
-/// an identifier or keyword.
 pub(crate) fn pad(content: String, range: TextRange, locator: &Locator) -> String {
     pad_start(
         pad_end(content, range.end(), locator),
@@ -579,7 +532,6 @@ pub(crate) fn pad(content: String, range: TextRange, locator: &Locator) -> Strin
     )
 }
 
-/// Returns `true` if the fix fits within the maximum configured line length.
 pub(crate) fn fits(
     fix: &str,
     node: AnyNodeRef,
@@ -590,7 +542,6 @@ pub(crate) fn fits(
     all_lines_fit(fix, node, locator, line_length.value() as usize, tab_size)
 }
 
-/// Returns `true` if all lines in the fix are shorter than the given line length.
 fn all_lines_fit(
     fix: &str,
     node: AnyNodeRef,
@@ -634,7 +585,6 @@ mod tests {
     };
     use crate::{Edit, Fix, Locator, Violation};
 
-    /// Parse the given source using [`Mode::Module`] and return the first statement.
     fn parse_first_stmt(source: &str) -> Result<Stmt> {
         let suite = parse_module(source)?.into_suite();
         Ok(suite.into_iter().next().unwrap())

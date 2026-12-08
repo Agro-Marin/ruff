@@ -7,33 +7,33 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for the use of `locals()` in `render` functions.
-///
-/// ## Why is this bad?
-/// Using `locals()` can expose internal variables or other unintentional
-/// data to the rendered template.
-///
-/// ## Example
-/// ```python
-/// from django.shortcuts import render
-///
-///
-/// def index(request):
-///     posts = Post.objects.all()
-///     return render(request, "app/index.html", locals())
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from django.shortcuts import render
-///
-///
-/// def index(request):
-///     posts = Post.objects.all()
-///     context = {"posts": posts}
-///     return render(request, "app/index.html", context)
-/// ```
+#[doc = r#"## What it does
+Checks for the use of `locals()` in `render` functions.
+
+## Why is this bad?
+Using `locals()` can expose internal variables or other unintentional
+data to the rendered template.
+
+## Example
+```python
+from django.shortcuts import render
+
+
+def index(request):
+    posts = Post.objects.all()
+    return render(request, "app/index.html", locals())
+```
+
+Use instead:
+```python
+from django.shortcuts import render
+
+
+def index(request):
+    posts = Post.objects.all()
+    context = {"posts": posts}
+    return render(request, "app/index.html", context)
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.253", category = Category::Security)]
 pub(crate) struct DjangoLocalsInRenderFunction;
@@ -45,7 +45,6 @@ impl Violation for DjangoLocalsInRenderFunction {
     }
 }
 
-/// DJ003
 pub(crate) fn locals_in_render_function(checker: &Checker, call: &ast::ExprCall) {
     if !checker.semantic().seen_module(Modules::DJANGO) {
         return;

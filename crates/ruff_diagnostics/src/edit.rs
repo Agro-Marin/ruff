@@ -5,25 +5,19 @@ use serde::{Deserialize, Serialize};
 
 use ruff_text_size::{Ranged, TextRange, TextSize};
 
-/// A text edit to be applied to a source file. Inserts, deletes, or replaces
-/// content at a given location.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, get_size2::GetSize)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct Edit {
-    /// The start location of the edit.
     range: TextRange,
-    /// The replacement content to insert between the start and end locations.
     content: Option<Box<str>>,
 }
 
 impl Edit {
-    /// Creates an edit that deletes the content in the `start` to `end` range.
     #[inline]
     pub const fn deletion(start: TextSize, end: TextSize) -> Self {
         Self::range_deletion(TextRange::new(start, end))
     }
 
-    /// Creates an edit that deletes the content in `range`.
     pub const fn range_deletion(range: TextRange) -> Self {
         Self {
             content: None,
@@ -31,13 +25,11 @@ impl Edit {
         }
     }
 
-    /// Creates an edit that replaces the content in the `start` to `end` range with `content`.
     #[inline]
     pub fn replacement(content: String, start: TextSize, end: TextSize) -> Self {
         Self::range_replacement(content, TextRange::new(start, end))
     }
 
-    /// Creates an edit that replaces the content in `range` with `content`.
     pub fn range_replacement(content: String, range: TextRange) -> Self {
         debug_assert!(!content.is_empty(), "Prefer `Edit::deletion`");
 
@@ -47,7 +39,6 @@ impl Edit {
         }
     }
 
-    /// Creates an edit that inserts `content` at the [`TextSize`] `at`.
     pub fn insertion(content: String, at: TextSize) -> Self {
         debug_assert!(!content.is_empty(), "Insert content is empty");
 
@@ -57,7 +48,6 @@ impl Edit {
         }
     }
 
-    /// Returns the new content for an insertion or deletion.
     pub fn content(&self) -> Option<&str> {
         self.content.as_deref()
     }
@@ -76,19 +66,16 @@ impl Edit {
         }
     }
 
-    /// Returns `true` if this edit deletes content from the source document.
     #[inline]
     pub fn is_deletion(&self) -> bool {
         self.kind().is_deletion()
     }
 
-    /// Returns `true` if this edit inserts new content into the source document.
     #[inline]
     pub fn is_insertion(&self) -> bool {
         self.kind().is_insertion()
     }
 
-    /// Returns `true` if this edit replaces some existing content with new content.
     #[inline]
     pub fn is_replacement(&self) -> bool {
         self.kind().is_replacement()
@@ -118,13 +105,10 @@ impl Ranged for Edit {
 
 #[derive(Copy, Clone, Eq, PartialEq, Debug)]
 enum EditOperationKind {
-    /// Edit that inserts new content into the source document.
     Insertion,
 
-    /// Edit that deletes content from the source document.
     Deletion,
 
-    /// Edit that replaces content from the source document.
     Replacement,
 }
 

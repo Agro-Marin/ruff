@@ -61,7 +61,6 @@ impl NeedsParentheses for ExprNumberLiteral {
     }
 }
 
-/// Returns the normalized integer string.
 fn normalize_integer(input: &str) -> Cow<'_, str> {
     let mut output = String::new();
     let mut last_index = 0;
@@ -99,7 +98,6 @@ fn normalize_integer(input: &str) -> Cow<'_, str> {
     }
 }
 
-/// Returns the normalized floating number string.
 fn normalize_floating_number(input: &str) -> Cow<'_, str> {
     let mut output = String::new();
     let mut last_index = 0;

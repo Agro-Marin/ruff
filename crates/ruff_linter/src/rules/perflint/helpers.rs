@@ -52,8 +52,6 @@ fn semicolon_before_and_after(
     (semicolon_before, after_semicolon)
 }
 
-/// Finds the range necessary to delete a statement (including any semicolons around it).
-/// Returns the range and whether there were multiple statements on the line
 pub(super) fn statement_deletion_range(
     checker: &Checker,
     statement_range: TextRange,

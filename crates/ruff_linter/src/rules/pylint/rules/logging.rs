@@ -10,37 +10,37 @@ use crate::codes::Category;
 use crate::registry::Rule;
 use crate::rules::pyflakes::cformat::CFormatSummary;
 
-/// ## What it does
-/// Checks for too few positional arguments for a `logging` format string.
-///
-/// ## Why is this bad?
-/// A `TypeError` will be raised if the statement is run.
-///
-/// ## Example
-/// ```python
-/// import logging
-///
-/// try:
-///     function()
-/// except Exception as e:
-///     logging.error("%s error occurred: %s", e)
-///     raise
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import logging
-///
-/// try:
-///     function()
-/// except Exception as e:
-///     logging.error("%s error occurred: %s", type(e), e)
-///     raise
-/// ```
-///
-/// ## Options
-///
-/// - `lint.logger-objects`
+#[doc = r#"## What it does
+Checks for too few positional arguments for a `logging` format string.
+
+## Why is this bad?
+A `TypeError` will be raised if the statement is run.
+
+## Example
+```python
+import logging
+
+try:
+    function()
+except Exception as e:
+    logging.error("%s error occurred: %s", e)
+    raise
+```
+
+Use instead:
+```python
+import logging
+
+try:
+    function()
+except Exception as e:
+    logging.error("%s error occurred: %s", type(e), e)
+    raise
+```
+
+## Options
+
+- `lint.logger-objects`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.252", category = Category::Correctness)]
 pub(crate) struct LoggingTooFewArgs;
@@ -52,37 +52,37 @@ impl Violation for LoggingTooFewArgs {
     }
 }
 
-/// ## What it does
-/// Checks for too many positional arguments for a `logging` format string.
-///
-/// ## Why is this bad?
-/// A `TypeError` will be raised if the statement is run.
-///
-/// ## Example
-/// ```python
-/// import logging
-///
-/// try:
-///     function()
-/// except Exception as e:
-///     logging.error("Error occurred: %s", type(e), e)
-///     raise
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import logging
-///
-/// try:
-///     function()
-/// except Exception as e:
-///     logging.error("%s error occurred: %s", type(e), e)
-///     raise
-/// ```
-///
-/// ## Options
-///
-/// - `lint.logger-objects`
+#[doc = r#"## What it does
+Checks for too many positional arguments for a `logging` format string.
+
+## Why is this bad?
+A `TypeError` will be raised if the statement is run.
+
+## Example
+```python
+import logging
+
+try:
+    function()
+except Exception as e:
+    logging.error("Error occurred: %s", type(e), e)
+    raise
+```
+
+Use instead:
+```python
+import logging
+
+try:
+    function()
+except Exception as e:
+    logging.error("%s error occurred: %s", type(e), e)
+    raise
+```
+
+## Options
+
+- `lint.logger-objects`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.252", category = Category::Correctness)]
 pub(crate) struct LoggingTooManyArgs;
@@ -94,8 +94,6 @@ impl Violation for LoggingTooManyArgs {
     }
 }
 
-/// PLE1205
-/// PLE1206
 pub(crate) fn logging_call(checker: &Checker, call: &ast::ExprCall) {
     if call.arguments.args.iter().any(Expr::is_starred_expr) {
         return;

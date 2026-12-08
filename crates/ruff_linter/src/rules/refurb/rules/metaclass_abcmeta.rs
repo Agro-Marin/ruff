@@ -11,46 +11,46 @@ use crate::fix::edits::{Parentheses, remove_argument};
 use crate::importer::ImportRequest;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for uses of `metaclass=abc.ABCMeta` to define abstract base classes
-/// (ABCs).
-///
-/// ## Why is this bad?
-///
-/// Instead of `class C(metaclass=abc.ABCMeta): ...`, use `class C(ABC): ...`
-/// to define an abstract base class. Inheriting from the `ABC` wrapper class
-/// is semantically identical to setting `metaclass=abc.ABCMeta`, but more
-/// succinct.
-///
-/// ## Example
-/// ```python
-/// import abc
-///
-///
-/// class C(metaclass=abc.ABCMeta):
-///     pass
-/// ```
-///
-/// Use instead:
-/// ```python
-/// import abc
-///
-///
-/// class C(abc.ABC):
-///     pass
-/// ```
-///
-/// ## Fix safety
-/// The rule's fix is unsafe if the class has base classes. This is because the base classes might
-/// be validating the class's other base classes (e.g., `typing.Protocol` does this) or otherwise
-/// alter runtime behavior if more base classes are added.
-/// The rule's fix will also be marked as unsafe if the class has
-/// comments in its argument list that could be deleted.
-///
-///
-/// ## References
-/// - [Python documentation: `abc.ABC`](https://docs.python.org/3/library/abc.html#abc.ABC)
-/// - [Python documentation: `abc.ABCMeta`](https://docs.python.org/3/library/abc.html#abc.ABCMeta)
+#[doc = r#"## What it does
+Checks for uses of `metaclass=abc.ABCMeta` to define abstract base classes
+(ABCs).
+
+## Why is this bad?
+
+Instead of `class C(metaclass=abc.ABCMeta): ...`, use `class C(ABC): ...`
+to define an abstract base class. Inheriting from the `ABC` wrapper class
+is semantically identical to setting `metaclass=abc.ABCMeta`, but more
+succinct.
+
+## Example
+```python
+import abc
+
+
+class C(metaclass=abc.ABCMeta):
+    pass
+```
+
+Use instead:
+```python
+import abc
+
+
+class C(abc.ABC):
+    pass
+```
+
+## Fix safety
+The rule's fix is unsafe if the class has base classes. This is because the base classes might
+be validating the class's other base classes (e.g., `typing.Protocol` does this) or otherwise
+alter runtime behavior if more base classes are added.
+The rule's fix will also be marked as unsafe if the class has
+comments in its argument list that could be deleted.
+
+
+## References
+- [Python documentation: `abc.ABC`](https://docs.python.org/3/library/abc.html#abc.ABC)
+- [Python documentation: `abc.ABCMeta`](https://docs.python.org/3/library/abc.html#abc.ABCMeta)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.2.0", category = Category::Complexity)]
 pub(crate) struct MetaClassABCMeta;
@@ -66,7 +66,6 @@ impl AlwaysFixableViolation for MetaClassABCMeta {
     }
 }
 
-/// FURB180
 pub(crate) fn metaclass_abcmeta(checker: &Checker, class_def: &StmtClassDef) {
     let Some(arguments) = &class_def.arguments.as_ref() else {
         return;

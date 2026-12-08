@@ -2,7 +2,6 @@ use crate::docstring::document::numpy;
 
 use super::{Section, SectionItem, SectionKind};
 
-/// Returns NumPy-style sections that can be rendered structurally.
 pub(super) fn structured_sections(normalized_source: &str) -> Vec<Section> {
     numpy::sections(normalized_source)
         .into_iter()

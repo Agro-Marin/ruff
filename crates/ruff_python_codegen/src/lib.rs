@@ -5,7 +5,6 @@ pub use stylist::{Indentation, Stylist};
 mod generator;
 mod stylist;
 
-/// Run round-trip source code generation on a given Python code.
 pub fn round_trip(code: &str) -> Result<String, ParseError> {
     let parsed = parse_module(code)?;
     let stylist = Stylist::from_tokens(parsed.tokens(), code);

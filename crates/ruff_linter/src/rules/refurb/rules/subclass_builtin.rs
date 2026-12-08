@@ -6,60 +6,60 @@ use crate::codes::Category;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 use crate::{checkers::ast::Checker, importer::ImportRequest};
 
-/// ## What it does
-/// Checks for subclasses of `dict`, `list` or `str`.
-///
-/// ## Why is this bad?
-/// Built-in types don't consistently use their own dunder methods. For example,
-/// `dict.__init__` and `dict.update()` bypass `__setitem__`, making inheritance unreliable.
-///
-/// Use the `UserDict`, `UserList`, and `UserString` objects from the `collections` module
-/// instead.
-///
-/// This rule does not apply to stub files, which should faithfully represent the runtime
-/// implementation and may be out of the author's control.
-///
-/// ## Example
-///
-/// ```python
-/// class UppercaseDict(dict):
-///     def __setitem__(self, key, value):
-///         super().__setitem__(key.upper(), value)
-///
-///
-/// d = UppercaseDict({"a": 1, "b": 2})  # Bypasses __setitem__
-/// print(d)  # {'a': 1, 'b': 2}
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// from collections import UserDict
-///
-///
-/// class UppercaseDict(UserDict):
-///     def __setitem__(self, key, value):
-///         super().__setitem__(key.upper(), value)
-///
-///
-/// d = UppercaseDict({"a": 1, "b": 2})  # Uses __setitem__
-/// print(d)  # {'A': 1, 'B': 2}
-/// ```
-///
-/// ## Fix safety
-/// This fix is marked as unsafe because `isinstance()` checks for `dict`,
-/// `list`, and `str` types will fail when using the corresponding User class.
-/// If you need to pass custom `dict` or `list` objects to code you don't
-/// control, ignore this check. If you do control the code, consider using
-/// the following type checks instead:
-///
-/// * `dict` -> `collections.abc.MutableMapping`
-/// * `list` -> `collections.abc.MutableSequence`
-/// * `str` -> No such conversion exists
-///
-/// ## References
-///
-/// - [Python documentation: `collections`](https://docs.python.org/3/library/collections.html)
+#[doc = r#"## What it does
+Checks for subclasses of `dict`, `list` or `str`.
+
+## Why is this bad?
+Built-in types don't consistently use their own dunder methods. For example,
+`dict.__init__` and `dict.update()` bypass `__setitem__`, making inheritance unreliable.
+
+Use the `UserDict`, `UserList`, and `UserString` objects from the `collections` module
+instead.
+
+This rule does not apply to stub files, which should faithfully represent the runtime
+implementation and may be out of the author's control.
+
+## Example
+
+```python
+class UppercaseDict(dict):
+    def __setitem__(self, key, value):
+        super().__setitem__(key.upper(), value)
+
+
+d = UppercaseDict({"a": 1, "b": 2})  # Bypasses __setitem__
+print(d)  # {'a': 1, 'b': 2}
+```
+
+Use instead:
+
+```python
+from collections import UserDict
+
+
+class UppercaseDict(UserDict):
+    def __setitem__(self, key, value):
+        super().__setitem__(key.upper(), value)
+
+
+d = UppercaseDict({"a": 1, "b": 2})  # Uses __setitem__
+print(d)  # {'A': 1, 'B': 2}
+```
+
+## Fix safety
+This fix is marked as unsafe because `isinstance()` checks for `dict`,
+`list`, and `str` types will fail when using the corresponding User class.
+If you need to pass custom `dict` or `list` objects to code you don't
+control, ignore this check. If you do control the code, consider using
+the following type checks instead:
+
+* `dict` -> `collections.abc.MutableMapping`
+* `list` -> `collections.abc.MutableSequence`
+* `str` -> No such conversion exists
+
+## References
+
+- [Python documentation: `collections`](https://docs.python.org/3/library/collections.html)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.7.3", category = Category::Suspicious)]
 pub(crate) struct SubclassBuiltin {
@@ -85,7 +85,6 @@ impl AlwaysFixableViolation for SubclassBuiltin {
     }
 }
 
-/// FURB189
 pub(crate) fn subclass_builtin(checker: &Checker, class: &StmtClassDef) {
     if checker.source_type.is_stub() {
         return;

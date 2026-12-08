@@ -8,30 +8,30 @@ use crate::codes::Category;
 use crate::fix::edits::{Parentheses, remove_argument};
 use crate::{AlwaysFixableViolation, Fix};
 
-/// ## What it does
-/// Checks for classes that inherit from `object`.
-///
-/// ## Why is this bad?
-/// Since Python 3, all classes inherit from `object` by default, so `object` can
-/// be omitted from the list of base classes.
-///
-/// ## Example
-///
-/// ```python
-/// class Foo(object): ...
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// class Foo: ...
-/// ```
-///
-/// ## Fix safety
-/// This fix is unsafe if it would cause comments to be deleted.
-///
-/// ## References
-/// - [PEP 3115 – Metaclasses in Python 3000](https://peps.python.org/pep-3115/)
+#[doc = r#"## What it does
+Checks for classes that inherit from `object`.
+
+## Why is this bad?
+Since Python 3, all classes inherit from `object` by default, so `object` can
+be omitted from the list of base classes.
+
+## Example
+
+```python
+class Foo(object): ...
+```
+
+Use instead:
+
+```python
+class Foo: ...
+```
+
+## Fix safety
+This fix is unsafe if it would cause comments to be deleted.
+
+## References
+- [PEP 3115 – Metaclasses in Python 3000](https://peps.python.org/pep-3115/)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.155", category = Category::Complexity)]
 pub(crate) struct UselessObjectInheritance {
@@ -50,7 +50,6 @@ impl AlwaysFixableViolation for UselessObjectInheritance {
     }
 }
 
-/// UP004
 pub(crate) fn useless_object_inheritance(checker: &Checker, class_def: &ast::StmtClassDef) {
     let Some(arguments) = class_def.arguments.as_deref() else {
         return;

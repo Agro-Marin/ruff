@@ -15,20 +15,12 @@ use crate::{
     },
 };
 
-/// This type represents bound method objects that are created when a method is accessed
-/// on an instance of a class. For example, the expression `Path("a.txt").touch` creates
-/// a bound method object that represents the `Path.touch` method which is bound to the
-/// instance `Path("a.txt")`.
 #[salsa::interned(debug, constructor=new_internal, heap_size=ruff_memory_usage::heap_size)]
 pub struct BoundMethodType<'db> {
-    /// The callable being bound, exposed as `__func__`. A classmethod can bind a callable
-    /// instance as well as a Python function.
     #[returns(copy)]
     pub(crate) func: Type<'db>,
-    /// Synthesized functions need not have a definition from which to obtain a program.
     #[returns(copy)]
     pub(super) program: Program<'db>,
-    /// Class method binding captures a class object but substitutes its instance type for `Self`.
     #[returns(copy)]
     pub(super) class_method: bool,
     #[returns(copy)]
@@ -49,10 +41,7 @@ impl get_size2::GetSize for ConstrainedBoundMethodReceiver<'_> {}
 
 #[derive(Debug, Copy, Clone, Hash, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 pub enum BoundMethodReceiver<'db> {
-    /// The captured receiver is also used to check the signature.
     Instance(Type<'db>),
-    /// Looking up `x.method` for `T: (A, B)` checks each alternative separately.
-    /// In the `A` alternative, the signature receives `A`, but `__self__` retains `T`.
     Constrained(ConstrainedBoundMethodReceiver<'db>),
 }
 
@@ -168,7 +157,6 @@ impl<'db> BoundMethodType<'db> {
         )
     }
 
-    /// The captured receiver, exposed through the bound method's `__self__` attribute.
     pub(crate) fn self_instance(self, db: &'db dyn Db) -> Type<'db> {
         self.receiver(db).self_instance(db)
     }
@@ -177,7 +165,6 @@ impl<'db> BoundMethodType<'db> {
         self.receiver(db).signature_receiver(db)
     }
 
-    /// Returns the underlying Python function, when the bound callable has a function definition.
     pub(crate) fn function(self, db: &'db dyn Db) -> Option<FunctionType<'db>> {
         self.func(db).as_function_literal()
     }
@@ -192,9 +179,6 @@ impl<'db> BoundMethodType<'db> {
         )
     }
 
-    /// The unbound signatures stored directly on an actual or synthesized function.
-    /// Note that this function returns `None` for unions or intersections
-    /// of callables. These need to be handled by the caller.
     pub(crate) fn unbound_signatures(self, db: &'db dyn Db) -> Option<&'db CallableSignature<'db>> {
         match self.func(db) {
             Type::FunctionLiteral(function) => Some(function.signature(db)),
@@ -203,7 +187,6 @@ impl<'db> BoundMethodType<'db> {
         }
     }
 
-    /// The unbound signatures, including an inferred return type for Python functions.
     pub(super) fn unbound_signatures_with_inferred_return_type(
         self,
         db: &'db dyn Db,
@@ -213,7 +196,6 @@ impl<'db> BoundMethodType<'db> {
             .or_else(|| self.unbound_signatures(db).map(Cow::Borrowed))
     }
 
-    /// Returns the type that replaces any `typing.Self` annotations in the bound method signature.
     pub(crate) fn typing_self_type(self, db: &'db dyn Db) -> Type<'db> {
         let self_instance = self.self_instance(db);
 
@@ -256,11 +238,6 @@ impl<'db> BoundMethodType<'db> {
         )
     }
 
-    /// Converts the wrapped value into callable types with the method's receiver bound
-    /// and `typing.Self` substituted.
-    ///
-    /// Unions retain separate callable alternatives, each of which may contain multiple overloads.
-    /// Returns `None` if the wrapped value cannot be converted to callables.
     #[salsa::tracked(
         returns(as_ref),
         cycle_initial=|db, _, _| Some(CallableTypes::one(CallableType::bottom(db))),
@@ -291,11 +268,6 @@ impl<'db> BoundMethodType<'db> {
             })
     }
 
-    /// Converts the wrapped value into a single callable with its receiver bound
-    /// and `typing.Self` substituted.
-    ///
-    /// Returns `None` if the wrapped value cannot be converted to a callable or has multiple
-    /// callable alternatives. Use [`Self::callables`] to handle multiple alternatives.
     pub(crate) fn into_callable_type(self, db: &'db dyn Db) -> Option<CallableType<'db>> {
         self.callables(db).and_then(CallableTypes::exactly_one)
     }
@@ -364,29 +336,14 @@ impl<'c, 'db> TypeRelationChecker<'_, 'c, 'db> {
     }
 }
 
-/// Represents a specific instance of a bound method type for a builtin class.
-///
-/// Unlike bound methods of user-defined classes, these are not generally instances
-/// of `types.BoundMethodType` at runtime.
 #[derive(Debug, Copy, Clone, Hash, PartialEq, Eq, get_size2::GetSize, salsa::SalsaValue)]
 pub enum KnownBoundMethodType<'db> {
-    /// Method wrapper for `some_function.__get__`
     FunctionTypeDunderGet(InternedType<'db>),
-    /// Native `__call__` wrapper for a function, bound method, or staticmethod descriptor.
     DunderCall(InternedType<'db>),
-    /// Native `types.MethodType.__get__`, which preserves the captured receiver.
     MethodTypeDunderGet(BoundMethodType<'db>),
-    /// Method wrapper for `some_property.__get__`
     PropertyDunderGet(PropertyInstanceType<'db>),
-    /// Method wrapper for `some_property.__set__`
     PropertyDunderSet(PropertyInstanceType<'db>),
-    /// Method wrapper for `some_property.__delete__`
     PropertyDunderDelete(PropertyInstanceType<'db>),
-    /// Method wrapper for `str.startswith`.
-    /// We treat this method specially because we want to be able to infer precise Boolean
-    /// literal return types if the instance and the prefix are both string literals, and
-    /// this allows us to understand statically known branches for common tests such as
-    /// `if sys.platform.startswith("freebsd")`.
     StrStartswith(StringLiteralType<'db>),
 
     ConstraintSetLowerBound,
@@ -522,7 +479,6 @@ impl<'db> KnownBoundMethodType<'db> {
         }
     }
 
-    /// Return the [`KnownClass`] that inhabitants of this type are instances of at runtime
     pub(super) fn class(self) -> KnownClass {
         match self {
             KnownBoundMethodType::FunctionTypeDunderGet(_)
@@ -554,7 +510,6 @@ impl<'db> KnownBoundMethodType<'db> {
         }
     }
 
-    /// Return the call signatures, preserving union alternatives of the captured callable.
     pub(super) fn callables(
         self,
         db: &'db dyn Db,
@@ -1002,16 +957,11 @@ impl<'c, 'db> TypeRelationChecker<'_, 'c, 'db> {
     }
 }
 
-/// Represents a specific instance of `types.WrapperDescriptorType`
 #[derive(Debug, Copy, Clone, Hash, PartialEq, Eq, get_size2::GetSize)]
 pub enum WrapperDescriptorKind {
-    /// `FunctionType.__get__`
     FunctionTypeDunderGet,
-    /// `property.__get__`
     PropertyDunderGet,
-    /// `property.__set__`
     PropertyDunderSet,
-    /// `property.__delete__`
     PropertyDunderDelete,
 }
 
@@ -1021,14 +971,6 @@ impl WrapperDescriptorKind {
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
     ) -> impl Iterator<Item = Signature<'db>> {
-        /// Similar to what we do in [`KnownBoundMethod::signatures`],
-        /// here we also model `types.FunctionType.__get__` (or builtins.property.__get__),
-        /// but now we consider a call to this as a function, i.e. we also expect the `self`
-        /// argument to be passed in.
-        ///
-        /// TODO: Consider merging these synthesized signatures with the ones in
-        /// [`KnownBoundMethod::signatures`], since that one is just this signature
-        /// with the `self` parameters removed.
         fn dunder_get_signatures<'db>(
             db: &'db dyn Db,
             env: &ProgramEnvironment<'db>,

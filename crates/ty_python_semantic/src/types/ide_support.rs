@@ -39,7 +39,6 @@ pub use unused_binding_support::{UnusedBinding, unused_bindings};
 static CLASS_MATCHER: LazyLock<NameMatcher<'static>> =
     LazyLock::new(|| NameMatcher::keyword("class"));
 
-/// Returns the inferred return type of an unannotated function.
 pub fn inlay_hint_return_type<'db>(
     model: &SemanticModel<'db>,
     function: &ast::StmtFunctionDef,
@@ -57,9 +56,6 @@ pub fn inlay_hint_return_type<'db>(
     (!overload.return_ty.is_unknown()).then_some(overload.return_ty)
 }
 
-/// Get the primary definition kind for a name expression within a specific file.
-/// Returns the first definition kind that is reachable for this name in its scope.
-/// This is useful for IDE features like semantic tokens.
 pub fn definition_for_name<'db>(
     model: &SemanticModel<'db>,
     name: &ast::ExprName,
@@ -76,7 +72,6 @@ pub fn definition_for_name<'db>(
     None
 }
 
-/// Returns definitions for IDE navigation, expanding numeric annotations to their accepted classes.
 pub fn definitions_for_name<'db>(
     model: &SemanticModel<'db>,
     name_str: &str,
@@ -123,7 +118,6 @@ pub fn definitions_for_name<'db>(
     definition_resolution::definitions_for_builtin(db, builtins_scope, name_str)
 }
 
-/// Returns definitions for an attribute expression, inferring its receiver through the IDE model.
 pub fn definitions_for_attribute<'db>(
     model: &SemanticModel<'db>,
     attribute: &ast::ExprAttribute,
@@ -139,20 +133,11 @@ pub fn definitions_for_attribute<'db>(
     )
 }
 
-/// A prepared implementation search.
-///
-/// Preparing the finder resolves the class roots and the implementations selected for those roots.
-/// Candidate subclasses can then be scanned one file at a time.
 pub struct ImplementationsFinder<'a> {
-    /// Definitions selected directly for the goto target's roots:
-    /// - Root class definitions for a class-family search
-    /// - Definitions found through each root's MRO for a member-family search.
     initial_definitions: Vec<ResolvedDefinition<'a>>,
 
-    /// Classes whose known subclasses should be scanned for additional implementations.
     roots: FxHashSet<ClassLiteral<'a>>,
 
-    /// Whether scanning should return subclass definitions or same-named members on subclasses.
     kind: ImplementationsFinderKind<'a>,
 }
 
@@ -166,7 +151,6 @@ enum ImplementationsFinderKind<'a> {
 }
 
 impl<'a> ImplementationsFinder<'a> {
-    /// Creates a class-family finder from resolved class roots.
     fn for_class_roots(db: &'a dyn Db, roots: Vec<ClassLiteral<'a>>) -> Self {
         let mut initial_definitions = Vec::new();
         for root in &roots {
@@ -185,7 +169,6 @@ impl<'a> ImplementationsFinder<'a> {
         }
     }
 
-    /// Creates a member-family finder for roots that resolve the member through their MRO.
     fn for_member_roots(
         db: &'a dyn Db,
         roots: Vec<ClassLiteral<'a>>,
@@ -226,10 +209,6 @@ impl<'a> ImplementationsFinder<'a> {
         })
     }
 
-    /// Returns implementations contributed by classes defined in `file`.
-    ///
-    /// Returns `None` without loading an AST if the source text rules out implementations.
-    /// Otherwise, returns the definitions, which may be empty.
     pub fn implementations_for_file<'scan>(
         &'scan self,
         db: &'scan dyn Db,
@@ -260,27 +239,26 @@ impl<'a> ImplementationsFinder<'a> {
         })
     }
 
-    /// Returns the definitions selected directly for the finder's roots.
     pub fn into_initial_definitions(self) -> Vec<ResolvedDefinition<'a>> {
         self.initial_definitions
     }
 
-    /// Creates an `ImplementationsFinder` for an attribute expression `x.y`.
-    ///
-    /// ```py
-    /// def f(animal: Animal):
-    ///     animal.sound
-    ///            ^^^^^
-    /// ```
-    ///
-    /// For a receiver of type `Animal`, this includes the member definition selected through
-    /// `Animal`'s MRO plus same-named definitions on known subclasses such as `Dog` or `Cat`. For a
-    /// receiver of type `Dog`, the root is `Dog`: inherited behavior resolves through `Dog`'s MRO,
-    /// and sibling classes such as `Cat` are not included.
-    ///
-    /// Both `def`-style methods and attribute definitions are returned, whether the attribute is
-    /// declared in the class body (`sound: str = ...`, `sound = ...`, or a bare `sound: str`) or
-    /// assigned to `self` in a method body (`self.sound = ...`).
+    #[doc = " Creates an `ImplementationsFinder` for an attribute expression `x.y`."]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " def f(animal: Animal):"]
+    #[doc = "     animal.sound"]
+    #[doc = "            ^^^^^"]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " For a receiver of type `Animal`, this includes the member definition selected through"]
+    #[doc = " `Animal`'s MRO plus same-named definitions on known subclasses such as `Dog` or `Cat`. For a"]
+    #[doc = " receiver of type `Dog`, the root is `Dog`: inherited behavior resolves through `Dog`'s MRO,"]
+    #[doc = " and sibling classes such as `Cat` are not included."]
+    #[doc = ""]
+    #[doc = " Both `def`-style methods and attribute definitions are returned, whether the attribute is"]
+    #[doc = " declared in the class body (`sound: str = ...`, `sound = ...`, or a bare `sound: str`) or"]
+    #[doc = " assigned to `self` in a method body (`self.sound = ...`)."]
     pub fn for_attribute(
         model: &SemanticModel<'a>,
         attribute: &'a ast::ExprAttribute,
@@ -302,20 +280,20 @@ impl<'a> ImplementationsFinder<'a> {
         ImplementationsFinder::for_member_roots(db, roots, attribute.attr.as_str(), accessor_role)
     }
 
-    /// Creates an `ImplementationsFinder` for a method declaration.
-    ///
-    /// ```py
-    /// class Animal:
-    ///     def speak(self): ...
-    ///         ^^^^^
-    ///
-    /// class Dog(Animal):
-    ///     def speak(self): ...
-    /// ```
-    ///
-    /// The containing class is used as the root. The method's implementation, if present, is returned
-    /// along with same-named methods defined on known transitive subclasses. This does not walk to
-    /// parent classes: on `Dog.speak`, the root is `Dog`, so `Animal.speak` is not included.
+    #[doc = " Creates an `ImplementationsFinder` for a method declaration."]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " class Animal:"]
+    #[doc = "     def speak(self): ..."]
+    #[doc = "         ^^^^^"]
+    #[doc = ""]
+    #[doc = " class Dog(Animal):"]
+    #[doc = "     def speak(self): ..."]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " The containing class is used as the root. The method's implementation, if present, is returned"]
+    #[doc = " along with same-named methods defined on known transitive subclasses. This does not walk to"]
+    #[doc = " parent classes: on `Dog.speak`, the root is `Dog`, so `Animal.speak` is not included."]
     pub fn for_method(
         model: &SemanticModel<'a>,
         function: &'a ast::StmtFunctionDef,
@@ -346,20 +324,20 @@ impl<'a> ImplementationsFinder<'a> {
         )
     }
 
-    /// Creates an `ImplementationsFinder` for a class declaration.
-    ///
-    /// ```py
-    /// class Animal:
-    ///       ^^^^^^
-    ///     pass
-    ///
-    /// class Dog(Animal): ...
-    /// class Cat(Animal): ...
-    /// ```
-    ///
-    /// The clicked class is the root and is returned first, followed by its known transitive
-    /// subclasses such as `Dog` and `Cat`. This walks down the hierarchy only: clicking a subclass
-    /// returns that class and its own subclasses, not its parents.
+    #[doc = " Creates an `ImplementationsFinder` for a class declaration."]
+    #[doc = ""]
+    #[doc = " ```py"]
+    #[doc = " class Animal:"]
+    #[doc = "       ^^^^^^"]
+    #[doc = "     pass"]
+    #[doc = ""]
+    #[doc = " class Dog(Animal): ..."]
+    #[doc = " class Cat(Animal): ..."]
+    #[doc = " ```"]
+    #[doc = ""]
+    #[doc = " The clicked class is the root and is returned first, followed by its known transitive"]
+    #[doc = " subclasses such as `Dog` and `Cat`. This walks down the hierarchy only: clicking a subclass"]
+    #[doc = " returns that class and its own subclasses, not its parents."]
     pub fn for_class(model: &SemanticModel<'a>, class: &ast::StmtClassDef) -> Option<Self> {
         let db = model.db();
         let env = model.program_environment();
@@ -372,27 +350,6 @@ impl<'a> ImplementationsFinder<'a> {
         Some(ImplementationsFinder::for_class_roots(db, vec![root]))
     }
 
-    /// Creates an `ImplementationsFinder` for classes referred to by `resolved`, covering class
-    /// references such as a base class, an annotation, or a constructor call.
-    ///
-    /// ```py
-    /// class Animal: ...
-    ///
-    /// class Dog(Animal): ...
-    ///           ^^^^^^
-    /// ```
-    ///
-    /// The referenced class is the root and is returned first, followed by its known transitive
-    /// subclasses, just like clicking the class declaration.
-    ///
-    /// The resolved definitions' binding types are used rather than the reference's inferred value
-    /// type, because a class used as an annotation (`x: Animal`) infers as an instance of that class,
-    /// which is indistinguishable from an actual instance variable. The resolved definition's type is
-    /// a class object precisely when the reference refers to a class.
-    ///
-    /// Returns `None` when no binding refers to a class object or any binding refers to a non-class
-    /// object (for example an instance variable or method), so callers can fall back to member
-    /// handling.
     pub fn for_class_reference(
         db: &'a dyn Db,
         env: &ProgramEnvironment<'a>,
@@ -438,7 +395,6 @@ impl<'a> ImplementationsFinder<'a> {
     }
 }
 
-/// Finds subclasses of `roots` defined in `file`.
 fn class_implementations_for_file<'db>(
     db: &'db dyn Db,
     file: ProgramFile<'db>,
@@ -461,8 +417,6 @@ fn class_implementations_for_file<'db>(
     definitions
 }
 
-/// Returns the descriptor object type for an attribute expression `x.y`, without invoking the
-/// descriptor protocol. This corresponds to `inspect.getattr_static(x, "y")` at the type level.
 pub fn static_member_type_for_attribute<'db>(
     model: &SemanticModel<'db>,
     attribute: &ast::ExprAttribute,
@@ -474,7 +428,6 @@ pub fn static_member_type_for_attribute<'db>(
         .ignore_possibly_undefined()
 }
 
-/// Finds member implementations contributed by subclasses of `roots` defined in `file`.
 fn member_implementations_for_file<'db>(
     db: &'db dyn Db,
     file: ProgramFile<'db>,
@@ -505,7 +458,6 @@ fn member_implementations_for_file<'db>(
     definitions
 }
 
-/// Returns whether any class in `class`'s MRO is one of `roots`.
 fn class_mro_intersects<'db>(
     db: &'db dyn Db,
     class: ClassLiteral<'db>,
@@ -517,12 +469,6 @@ fn class_mro_intersects<'db>(
         .any(|ancestor| roots.contains(&ancestor.class_literal(db)))
 }
 
-/// Finds the member definitions selected by normal Python MRO lookup for `class`.
-///
-/// This intentionally stops at the first class in the MRO that defines `member_name`; inherited
-/// members should navigate to the definition that actually provides the behavior for the receiver.
-/// The returned vector can be empty when the selected member has no implementation definition,
-/// such as an overload-only method.
 fn mro_member_definitions<'db>(
     db: &'db dyn Db,
     class: ClassLiteral<'db>,
@@ -537,34 +483,34 @@ fn mro_member_definitions<'db>(
         })
 }
 
-/// Returns member definitions for `member_name` that are declared directly in `class`.
-///
-/// ```py
-/// class Animal:
-///     def speak(self): ...
-///
-/// class Dog(Animal):
-///     pass
-///
-/// class Cat(Animal):
-///     def speak(self): ...
-/// ```
-///
-/// For member `speak`, this returns nothing for `Dog` because it only inherits the member, but it
-/// returns `Cat.speak` for `Cat` because it is defined directly in `Cat`.
-///
-/// A class-body definition (method or attribute) takes priority and determines this class's
-/// contribution when present, mirroring the goto-definition lookup in
-/// [`definition_resolution::definitions_for_attribute`]. Otherwise, instance attributes assigned in the
-/// class's own method bodies (`self.member = ...`) are used.
-///
-/// Subclasses that only inherit the member do not add a new implementation target. The inherited
-/// definition is already represented by the ancestor that defines it; this only finds subclasses
-/// that define a new method body or attribute.
-///
-/// Returns `None` if `class` has no reachable user-visible definitions for `member_name`. Returns
-/// `Some` with an empty vector if the class defines the symbol but none of its reachable definitions
-/// produce a navigable implementation matching `accessor_role`.
+#[doc = " Returns member definitions for `member_name` that are declared directly in `class`."]
+#[doc = ""]
+#[doc = " ```py"]
+#[doc = " class Animal:"]
+#[doc = "     def speak(self): ..."]
+#[doc = ""]
+#[doc = " class Dog(Animal):"]
+#[doc = "     pass"]
+#[doc = ""]
+#[doc = " class Cat(Animal):"]
+#[doc = "     def speak(self): ..."]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " For member `speak`, this returns nothing for `Dog` because it only inherits the member, but it"]
+#[doc = " returns `Cat.speak` for `Cat` because it is defined directly in `Cat`."]
+#[doc = ""]
+#[doc = " A class-body definition (method or attribute) takes priority and determines this class's"]
+#[doc = " contribution when present, mirroring the goto-definition lookup in"]
+#[doc = " [`definition_resolution::definitions_for_attribute`]. Otherwise, instance attributes assigned in the"]
+#[doc = " class's own method bodies (`self.member = ...`) are used."]
+#[doc = ""]
+#[doc = " Subclasses that only inherit the member do not add a new implementation target. The inherited"]
+#[doc = " definition is already represented by the ancestor that defines it; this only finds subclasses"]
+#[doc = " that define a new method body or attribute."]
+#[doc = ""]
+#[doc = " Returns `None` if `class` has no reachable user-visible definitions for `member_name`. Returns"]
+#[doc = " `Some` with an empty vector if the class defines the symbol but none of its reachable definitions"]
+#[doc = " produce a navigable implementation matching `accessor_role`."]
 fn own_member_definitions<'db>(
     db: &'db dyn Db,
     class: ClassLiteral<'db>,
@@ -636,7 +582,6 @@ fn own_member_definitions<'db>(
     )
 }
 
-/// Returns whether `definition` is either not a property accessor or has the requested role.
 fn property_accessor_role_matches<'db>(
     db: &'db dyn Db,
     definition: Definition<'db>,
@@ -654,7 +599,6 @@ fn property_accessor_role_matches<'db>(
     })
 }
 
-/// Normalize a member definition to the implementation target that should be navigated to.
 fn member_implementation_definition<'db>(
     db: &'db dyn Db,
     definition: Definition<'db>,
@@ -683,7 +627,6 @@ fn member_implementation_definition<'db>(
     None
 }
 
-/// Normalizes a receiver type into the class roots used for implementation lookup.
 fn collect_implementation_root_classes<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -823,8 +766,6 @@ pub fn typed_dict_key_hover<'db>(
     })
 }
 
-/// Returns definitions for a keyword argument in a call expression.
-/// This resolves the keyword argument to the corresponding parameter(s) in the callable's signature(s).
 pub fn definitions_for_keyword_argument<'db>(
     model: &SemanticModel<'db>,
     keyword: &ast::Keyword,
@@ -857,12 +798,6 @@ pub fn definitions_for_keyword_argument<'db>(
     resolved_definitions
 }
 
-/// Find the definitions for a symbol imported via `from x import y as z` statement.
-/// This function handles the case where the cursor is on the original symbol name `y`.
-/// Returns the same definitions as would be found for the alias `z`.
-/// The `alias_resolution` parameter controls whether symbols imported with local import
-/// aliases (like "x" in "from a import b as x") are resolved to their targets or kept
-/// as aliases.
 pub fn definitions_for_imported_symbol<'db>(
     model: &SemanticModel<'db>,
     import_node: &ast::StmtImportFrom,
@@ -882,10 +817,6 @@ pub fn definitions_for_imported_symbol<'db>(
     )
 }
 
-/// Returns the definition and overload co-definitions for a function declaration.
-///
-/// For overloaded functions this includes sibling overload declarations and the
-/// implementation, if present.
 pub fn definitions_and_overloads_for_function<'db>(
     model: &SemanticModel<'db>,
     function: &ast::StmtFunctionDef,
@@ -905,53 +836,35 @@ pub fn definitions_and_overloads_for_function<'db>(
     }
 }
 
-/// Details about a callable signature for IDE support.
 #[derive(Debug, Clone)]
 pub struct CallSignatureDetails<'db> {
-    /// The signature itself
     pub signature: Signature<'db>,
 
-    /// The display label for this signature (e.g., "(param1: str, param2: int) -> str")
     pub label: String,
 
-    /// The displayed parameters for this signature, in left-to-right order.
     pub parameters: Vec<CallSignatureParameter<'db>>,
 
-    /// The definition where this callable was originally defined (useful for
-    /// extracting docstrings).
     pub definition: Option<Definition<'db>>,
 
-    /// Mapping from argument indices to parameter indices. This helps
-    /// determine which parameter corresponds to which argument position.
     pub argument_to_parameter_mapping: Vec<MatchedArgument<'db>>,
 
-    /// Mapping from argument indices to displayed parameter indices. This accounts for
-    /// displayed signatures that synthesize parameters, like bare `ParamSpec` signatures.
     pub argument_to_displayed_parameter_mapping: Vec<Option<usize>>,
 }
 
-/// A single displayed parameter in a callable signature for IDE support.
 #[derive(Debug, Clone)]
 pub struct CallSignatureParameter<'db> {
-    /// The parameter's source definition, such as the field that supplies a constructor parameter.
     pub definition: Option<Definition<'db>>,
 
-    /// The rendered label of the parameter as shown in the signature.
     pub label: String,
 
-    /// The rendered name of the parameter, used for downstream IDE features.
     pub name: String,
 
-    /// Annotated type of the parameter after applying any inferred specialization.
     pub ty: Type<'db>,
 
-    /// True if the parameter is positional-only.
     pub is_positional_only: bool,
 
-    /// True if the parameter can absorb arbitrarily many positional arguments.
     pub is_variadic: bool,
 
-    /// True if the parameter can absorb arbitrarily many keyword arguments.
     pub is_keyword_variadic: bool,
 }
 
@@ -990,13 +903,6 @@ impl<'db> CallSignatureDetails<'db> {
     }
 }
 
-/// Build the parameter list shown for a rendered signature.
-///
-/// Returns both the displayed parameters and a mapping from each parameter in
-/// `signature` to its displayed parameter index, if any. This accounts for
-/// rendered signatures that synthesize or omit parameters, such as bare
-/// `ParamSpec` signatures, and applies any inferred specialization to the
-/// displayed parameter types.
 fn displayed_parameters_for_signature<'db>(
     db: &'db dyn Db,
     signature: &Signature<'db>,
@@ -1088,10 +994,6 @@ fn displayed_parameters_for_signature<'db>(
     }
 }
 
-/// Extract signature details from a function call expression.
-/// This function analyzes the callable being invoked and returns zero or more
-/// `CallSignatureDetails` objects, each representing one possible signature
-/// (in case of overloads or union types).
 pub fn call_signature_details<'db>(
     model: &SemanticModel<'db>,
     call_expr: &ast::ExprCall,
@@ -1136,8 +1038,6 @@ pub fn call_signature_details<'db>(
     }
 }
 
-/// Resolve overloads for a callable type using call arguments,
-/// returning the single matching signature if exactly one matches.
 fn resolve_single_overload<'db>(
     model: &SemanticModel<'db>,
     callable_type: Type<'db>,
@@ -1171,7 +1071,6 @@ fn resolve_single_overload<'db>(
     resolved.pop()
 }
 
-/// Whether a call argument is interpreted as a value expression or a type expression.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CallArgumentForm {
     Unknown,
@@ -1179,11 +1078,6 @@ pub enum CallArgumentForm {
     Type,
 }
 
-/// Fully binds and type-checks a call expression against the given callee type.
-///
-/// This is the expensive path for call-argument form analysis: it matches call-site arguments to
-/// parameters, checks argument types, and preserves the resulting bindings even when the call is
-/// invalid so IDE features can inspect the best available binding information.
 fn full_type_bindings_for_call<'db>(
     model: &SemanticModel<'db>,
     func_type: Type<'db>,
@@ -1229,7 +1123,6 @@ fn known_type_form_parameter_index(db: &dyn Db, callable_type: Type<'_>) -> Opti
     }
 }
 
-/// Returns the form for a single argument from a binding.
 fn argument_form_from_binding<'db>(
     db: &'db dyn Db,
     callable_binding: &crate::types::call::CallableBinding<'db>,
@@ -1252,10 +1145,6 @@ fn argument_form_from_binding<'db>(
     CallArgumentForm::Unknown
 }
 
-/// Returns the form of each call-site argument in source order.
-///
-/// `CallArgumentForm::Unknown` indicates that an argument is unmatched or its form cannot be
-/// determined unambiguously, for example because a variadic argument maps to multiple parameters.
 pub fn call_argument_forms(
     model: &SemanticModel<'_>,
     call_expr: &ast::ExprCall,
@@ -1319,17 +1208,6 @@ pub fn call_argument_forms(
     argument_forms
 }
 
-/// Given a call expression that has overloads, and whose overload is resolved to a
-/// single option by its arguments, return the type of the Signature.
-///
-/// This is only used for simplifying complex call types, so if we ever detect that
-/// the given callable type *is* simple, or that our answer *won't* be simple, we
-/// bail at out and return None, so that the original type can be used.
-///
-/// We do this because `Type::Signature` intentionally loses a lot of context, and
-/// so it has a "worse" display than say `Type::FunctionLiteral` or `Type::BoundMethod`,
-/// which this analysis would naturally wipe away. The contexts this function
-/// succeeds in are those where we would print a complicated/ugly type anyway.
 pub fn call_type_simplified_by_overloads(
     model: &SemanticModel,
     call_expr: &ast::ExprCall,
@@ -1350,7 +1228,6 @@ pub fn call_type_simplified_by_overloads(
     Some(signature.display(db, env).multiline().to_string())
 }
 
-/// Returns the definitions of the binary operation along with its callable type.
 pub fn definitions_for_bin_op<'db>(
     model: &SemanticModel<'db>,
     binary_op: &ast::ExprBinOp,
@@ -1378,7 +1255,6 @@ pub fn definitions_for_bin_op<'db>(
     Some((definitions, callable_type))
 }
 
-/// Returns the definitions for an unary operator along with their callable types.
 pub fn definitions_for_unary_op<'db>(
     model: &SemanticModel<'db>,
     unary_op: &ast::ExprUnaryOp,
@@ -1440,9 +1316,6 @@ pub fn definitions_for_unary_op<'db>(
     Some((definitions, callable_type))
 }
 
-/// Promotes types in `self` positions.
-///
-/// This is so that we show e.g. `int.__add__` instead of `Literal[4].__add__`.
 fn promote_for_self<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1466,9 +1339,6 @@ fn promote_for_self<'db>(
     }
 }
 
-/// Find the active signature index from `CallSignatureDetails`.
-/// The active signature is the first signature where all arguments present in the call
-/// have valid mappings to parameters (i.e., none of the mappings are None).
 pub fn find_active_signature_from_details(
     signature_details: &[CallSignatureDetails],
 ) -> Option<usize> {
@@ -1503,10 +1373,6 @@ pub fn find_active_signature_from_details(
     Some(best_index)
 }
 
-/// Resolve a call expression to its matching overload's signature details,
-/// using full type checking (not just arity matching) for overload resolution.
-///
-/// Falls back to arity-based matching if type-based resolution fails.
 pub fn resolved_call_signature<'db>(
     model: &SemanticModel<'db>,
     call_expr: &ast::ExprCall,
@@ -1554,7 +1420,6 @@ pub fn resolved_call_signature<'db>(
 
 #[derive(Default)]
 pub struct InlayHintCallArgumentDetails {
-    /// The position of the arguments mapped to their name and the range of the argument definition in the signature.
     pub argument_names: HashMap<usize, (String, Option<FileRange>)>,
 }
 
@@ -1622,7 +1487,6 @@ mod stub_mapping {
     use ty_module_resolver::stub_file_to_real_module;
     use ty_python_core::{ProgramFile, global_scope, semantic_index};
 
-    /// Given a definition that may be in a stub file, find the "real" definition in a non-stub.
     #[tracing::instrument(skip_all)]
     pub fn map_stub_definition<'db>(
         db: &'db dyn Db,
@@ -1737,27 +1601,14 @@ mod stub_mapping {
     }
 }
 
-/// Information about a class in the type hierarchy.
 #[derive(Debug, Clone)]
 pub struct TypeHierarchyClass<'db> {
-    /// The name of the class.
     pub name: Name,
-    /// The file containing the class definition.
     pub file: ResolverFile<'db>,
-    /// The range covering the full class definition header.
     pub full_range: TextRange,
-    /// The range of the class name (for selection/focus).
     pub selection_range: TextRange,
 }
 
-/// Return a type hierarchy item for the class type given.
-///
-/// When the type given doesn't correspond to a class literal, then this always
-/// returns `None`.
-///
-/// This is meant to be used to "prepare" for a subtype or supertype request.
-/// That is, this effectively validates whether the given type can be used in
-/// subsequent requests for supertypes or subtypes.
 pub fn type_hierarchy_prepare<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1767,12 +1618,6 @@ pub fn type_hierarchy_prepare<'db>(
     Some(class_literal_to_hierarchy_info(db, class_literal))
 }
 
-/// Get the direct base classes for the class type given.
-///
-/// When the type given doesn't correspond to a class literal, then this always
-/// returns an empty sequence.
-///
-/// This includes `object` when the given class has no direct base classes.
 pub fn type_hierarchy_supertypes<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1800,10 +1645,6 @@ pub fn type_hierarchy_supertypes<'db>(
     supertypes
 }
 
-/// Get the direct subtypes of the class given in `modules`.
-///
-/// When the type given doesn't correspond to a class literal, then this always
-/// returns an empty sequence.
 pub fn type_hierarchy_subtypes<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1816,15 +1657,6 @@ pub fn type_hierarchy_subtypes<'db>(
     direct_subtypes(db, env, target_class, modules)
 }
 
-/// Finds classes that directly inherit from `target_class`.
-///
-/// ```py
-/// class Animal: ...
-/// class Dog(Animal): ...
-/// class LoudDog(Dog): ...
-/// ```
-///
-/// For `Animal`, this returns `Dog`, but not `LoudDog`.
 fn direct_subtypes<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1882,7 +1714,6 @@ fn direct_subtypes<'db>(
     subtypes
 }
 
-/// Enumerates the reachable class definitions in `file`.
 fn reachable_class_literals_in_file<'db>(
     db: &'db dyn Db,
     file: ProgramFile<'db>,
@@ -1916,7 +1747,6 @@ fn reachable_class_literals_in_file<'db>(
     classes
 }
 
-/// Extract a `ClassLiteral` from a `Type`, handling various type forms.
 fn extract_class_literal<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -1946,10 +1776,6 @@ fn extract_class_literal<'db>(
     }
 }
 
-/// Convert a `ClassLiteral` to `TypeHierarchyClass` info.
-///
-/// For the most part, this is about extracting the right
-/// text ranges.
 fn class_literal_to_hierarchy_info<'db>(
     db: &'db dyn Db,
     class_literal: ClassLiteral<'db>,

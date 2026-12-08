@@ -19,7 +19,6 @@ use crate::{
     },
 };
 
-/// A file-valued workspace initializes successfully and discovers its parent configuration.
 #[test]
 fn single_file_workspace() -> Result<()> {
     let main = SystemPath::new("project/main.py");
@@ -39,7 +38,6 @@ fn single_file_workspace() -> Result<()> {
     Ok(())
 }
 
-/// Test that we can initialize multiple workspace folders.
 #[test]
 fn initialize_multiple_workspace_folders() -> Result<()> {
     let root1 = SystemPath::new("root1");
@@ -68,8 +66,6 @@ fn initialize_multiple_workspace_folders() -> Result<()> {
     Ok(())
 }
 
-/// Tests that we can add a workspace folder after the server
-/// is initialized.
 #[test]
 fn add_workspace_folder_after_init() -> Result<()> {
     let root1 = SystemPath::new("root1");
@@ -109,7 +105,6 @@ fn add_workspace_folder_after_init() -> Result<()> {
     Ok(())
 }
 
-/// Adding a workspace refreshes diagnostics even when diagnostic support is re-registered.
 #[test]
 fn add_workspace_refreshes_diagnostics_with_dynamic_registration() -> Result<()> {
     let root1 = SystemPath::new("root1");
@@ -144,7 +139,6 @@ fn add_workspace_refreshes_diagnostics_with_dynamic_registration() -> Result<()>
     Ok(())
 }
 
-/// Tests that we can add multiple workspace folders simultaneously.
 #[test]
 fn add_multiple_workspace_folders() -> Result<()> {
     let root1 = SystemPath::new("root1");
@@ -189,8 +183,6 @@ fn add_multiple_workspace_folders() -> Result<()> {
     Ok(())
 }
 
-/// Tests that we can remove a workspace folder after the server
-/// is initialized.
 #[test]
 fn remove_workspace_folder_after_init() -> Result<()> {
     let root1 = SystemPath::new("root1");
@@ -229,7 +221,6 @@ fn remove_workspace_folder_after_init() -> Result<()> {
     Ok(())
 }
 
-/// Tests that we can remove multiple workspace folders simultaneously.
 #[test]
 fn remove_multiple_workspace_folders() -> Result<()> {
     let root1 = SystemPath::new("root1");
@@ -273,8 +264,6 @@ fn remove_multiple_workspace_folders() -> Result<()> {
     Ok(())
 }
 
-/// Tests that we can remove a workspace folder even while there
-/// is an open document from that folder.
 #[test]
 fn remove_workspace_folder_with_open_document() -> Result<()> {
     let root1 = SystemPath::new("root1");
@@ -324,7 +313,6 @@ fn remove_workspace_folder_with_open_document() -> Result<()> {
     Ok(())
 }
 
-/// Tests that we can add and remove workspace folders at the same time.
 #[test]
 fn add_and_remove_workspace_folders() -> Result<()> {
     let root1 = SystemPath::new("root1");
@@ -369,7 +357,6 @@ fn add_and_remove_workspace_folders() -> Result<()> {
     Ok(())
 }
 
-/// Replacing the only workspace still refreshes diagnostics for documents that remain open.
 #[test]
 fn replace_only_workspace_refreshes_diagnostics() -> Result<()> {
     let root = SystemPath::new("project");
@@ -414,8 +401,6 @@ fn replace_only_workspace_refreshes_diagnostics() -> Result<()> {
     Ok(())
 }
 
-/// Tests that if we add a workspace folder that has already been
-/// added, then it's a no-op and things still work.
 #[test]
 fn add_existing_workspace_folder_is_no_op() -> Result<()> {
     let root1 = SystemPath::new("root1");
@@ -441,8 +426,6 @@ fn add_existing_workspace_folder_is_no_op() -> Result<()> {
     Ok(())
 }
 
-/// Tests that if we add a workspace folder that has already been
-/// added, then it's a no-op and things still work.
 #[test]
 fn remove_only_workspace() -> Result<()> {
     let root1 = SystemPath::new("root1");
@@ -465,7 +448,6 @@ fn remove_only_workspace() -> Result<()> {
     Ok(())
 }
 
-/// Test that we can have different settings for each workspace folder.
 #[test]
 fn different_settings() -> Result<()> {
     let root1 = SystemPath::new("root1");
@@ -518,11 +500,6 @@ fn different_settings() -> Result<()> {
     Ok(())
 }
 
-/// Test that a file uses the settings from its containing workspace folder, not from a
-/// lexicographically later sibling workspace that merely sorts before the file path.
-///
-/// This exercises the setting lookup through language services: hover stays enabled for
-/// `systemtests`, while `external` keeps its own `disable_language_services = true`.
 #[test]
 fn nested_sibling_workspace_uses_correct_settings() -> Result<()> {
     let systemtests_file = SystemPath::new("systemtests/foo.py");
@@ -560,8 +537,6 @@ def foo() -> str:
     Ok(())
 }
 
-/// Test that a document resolves to the correct project in a multi-root workspace, rather than
-/// to a lexicographically later sibling workspace that merely sorts before the file path.
 #[test]
 fn nested_sibling_workspace_uses_correct_project() -> Result<()> {
     let systemtests_file = SystemPath::new("systemtests/included.py");
@@ -789,18 +764,6 @@ extra-paths = ["../shared"]
     Ok(())
 }
 
-/// Test that workspace folders cannot realistically have different
-/// global settings.
-///
-/// Note that this scenario isn't currently possible in VS Code as of
-/// 2026-01-30 because the global settings are marked as scoped to the
-/// "window," which will prevent VS Code from sending different values
-/// to each workspace folder. But, other non-VS Code clients might
-/// do something different, including allowing workspace folders to
-/// purportedly have different global setting values. (Where "global"
-/// here is referring the ty server's idea of what ought to be global
-/// and not necessarily according to the LSP protocol or the LSP
-/// clients.)
 #[test]
 fn global_settings_precedence() -> Result<()> {
     let root1 = SystemPath::new("root1");
@@ -878,9 +841,6 @@ fn global_settings_precedence() -> Result<()> {
     Ok(())
 }
 
-/// Test that workspace folders can be a vehicle for a change
-/// to global settings. And that when global settings are
-/// changed, it applies to all workspace folders.
 #[test]
 fn global_settings_change() -> Result<()> {
     let root1 = SystemPath::new("root1");
@@ -944,19 +904,6 @@ fn global_settings_change() -> Result<()> {
     Ok(())
 }
 
-/// Asks for workspace diagnostics in a way that anticipates "long polling."
-///
-/// This specifically occurs when there aren't any workspace diagnostics
-/// to report. We use this technique in some (weird) tests where there aren't
-/// any workspaces remaining, and thus expect to not receive any diagnostics.
-///
-/// This also initiates a shutdown of the server, which ultimately cancels
-/// the long polling and returns (an expected empty) workspace diagnostic
-/// response.
-///
-/// NOTE: Using this sparingly, since the way this asserts that long polling
-/// is occurring is by sending a request with a 2-second timeout that we
-/// expect to never have a response for.
 fn get_expected_empty_workspace_diagnostics_and_shutdown(
     mut server: TestServer,
 ) -> WorkspaceDiagnosticReport {

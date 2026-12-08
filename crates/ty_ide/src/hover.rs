@@ -187,9 +187,6 @@ enum AnnotationContext {
     StringAnnotation,
 }
 
-/// Returns the special form and source range for the operator at `target` if it is `~`, `&`, or `|`
-/// in a location recognized by [`is_in_annotation_expression`]. When `target` is a string
-/// annotation, `offset` identifies the operator within it.
 fn annotation_operator(
     model: &SemanticModel<'_>,
     syntax: ast::AnyNodeRef<'_>,
@@ -327,7 +324,6 @@ pub struct Hover<'db> {
 }
 
 impl<'db> Hover<'db> {
-    /// Renders the hover to a string using the specified markup kind.
     pub const fn display<'a>(&'a self, db: &'db dyn Db, kind: MarkupKind) -> impl Display {
         std::fmt::from_fn(move |f| {
             let mut first = true;
@@ -1824,8 +1820,6 @@ mod tests {
         "#);
     }
 
-    /// When the resolved overload has no docstring and neither does the
-    /// implementation, we fall back to showing a sibling overload's docstring.
     #[test]
     fn hover_overloaded_function_uses_sibling_overload_docstring_as_fallback() {
         let test = cursor_test(
@@ -2012,8 +2006,6 @@ mod tests {
         ");
     }
 
-    /// The implementation docstring fallback uses type-aware overload matching
-    /// to avoid picking up an unrelated conditional reassignment of the same name.
     #[test]
     fn hover_overloaded_function_conditionally_reassigned() {
         let test = cursor_test(
@@ -2060,10 +2052,6 @@ mod tests {
         ");
     }
 
-    /// Like [`hover_overloaded_function_conditionally_reassigned`], but the
-    /// resolved overload itself carries a docstring. The signature path
-    /// attaches that docstring directly, so the unrelated reassignment is
-    /// never consulted.
     #[test]
     fn hover_overloaded_function_conditionally_reassigned_overload_has_docstring() {
         let test = cursor_test(
@@ -2111,11 +2099,6 @@ mod tests {
         ");
     }
 
-    /// Like [`hover_overloaded_function_conditionally_reassigned`], but the
-    /// implementation carries a docstring. The type-aware filter in
-    /// `implementation_docstring` keeps the real implementation (whose
-    /// overload chain contains the resolved overload) and drops the
-    /// unrelated reassignment.
     #[test]
     fn hover_overloaded_function_conditionally_reassigned_impl_has_docstring() {
         let test = cursor_test(

@@ -3,10 +3,8 @@ use ruff_text_size::TextSize;
 
 use super::syntax::indentation as visual_indentation;
 
-/// Represents a fenced Markdown code block.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::docstring) struct MarkdownFence<'a> {
-    /// The string used to denote the start and end of the fenced code block.
     marker: &'a str,
 }
 
@@ -15,7 +13,6 @@ impl<'a> MarkdownFence<'a> {
         self.marker
     }
 
-    /// Recognizes the beginning of a fenced code block if one is present on the given line.
     pub(in crate::docstring) fn find(line: &'a str) -> Option<Self> {
         let line = line.trim_start_matches(' ');
         let has_tick_fence = line.starts_with("```");
@@ -35,20 +32,17 @@ impl<'a> MarkdownFence<'a> {
         (!has_tick_fence || !without_leading_fence.contains('`')).then_some(Self { marker: fence })
     }
 
-    /// Returns whether `line` closes this fenced code block.
     pub(in crate::docstring) fn is_closed_by(&self, line: &str) -> bool {
         line.trim_start_matches(' ').starts_with(self.marker)
     }
 }
 
-/// Returns whether `line` starts a recognized preformatted block.
 pub(super) fn starts_preformatted_block(line: &str) -> bool {
     PreformattedBlockScanner::line_starts_doctest(line)
         || MarkdownFence::find(line).is_some()
         || RestLiteralBlockScanner::line_starts_literal_block(line.trim_start())
 }
 
-/// Recognizes preformatted blocks that may occur within a docstring.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub(super) struct PreformattedBlockScanner<'a> {
     active_markdown_fence: Option<MarkdownFence<'a>>,
@@ -56,13 +50,9 @@ pub(super) struct PreformattedBlockScanner<'a> {
     rest_literal_blocks: RestLiteralBlockScanner,
 }
 
-/// The set of characters that can each be used to denote a block quote.
-///
-/// <https://docutils.sourceforge.io/docs/ref/rst/restructuredtext.html#quoted-literal-blocks>
 const QUOTED_LITERAL_BLOCK_QUOTE_CHARACTERS: &str = r##"!"#$%&'()*+,-./:;<=>?@[\]^_`{|}~"##;
 
 impl<'a> PreformattedBlockScanner<'a> {
-    /// Returns whether the scanner is currently inside an accepted preformatted block.
     pub(super) fn is_active(&self) -> bool {
         self.active_markdown_fence.is_some()
             || self.active_doctest_indent.is_some()
@@ -72,8 +62,6 @@ impl<'a> PreformattedBlockScanner<'a> {
             )
     }
 
-    /// Updates internal state to reflect the given line and returns whether or
-    /// not the given line is contained within a preformatted block.
     pub(super) fn consume_preformatted_line(&mut self, line: &'a str) -> bool {
         if let Some(fence) = self.active_markdown_fence {
             if fence.is_closed_by(line) {
@@ -110,31 +98,25 @@ impl<'a> PreformattedBlockScanner<'a> {
         false
     }
 
-    /// Updates internal state for a line outside of any active preformatted block.
     pub(super) fn observe_line_outside_preformatted_block(&mut self, line: &str) {
         self.rest_literal_blocks.observe_marker_in_line(line);
     }
 
-    /// Whether or not the given line marks the start of a doctest.
     fn line_starts_doctest(line: &str) -> bool {
         line.trim_start_matches(' ').starts_with(">>>")
     }
 }
 
-/// Recognizes literal blocks introduced by reST syntax.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub(super) struct RestLiteralBlockScanner {
     state: RestLiteralBlockState,
 }
 
 impl RestLiteralBlockScanner {
-    /// Updates internal state for a possible reST literal block marker.
     fn observe_marker_in_line(&mut self, line: &str) {
         self.observe_marker(line, indentation(line));
     }
 
-    /// Updates internal state for a possible reST literal block marker whose text has already
-    /// been split out from its source line.
     fn observe_marker(&mut self, line: &str, marker_indent: TextSize) {
         let line = line.trim_start();
         if matches!(self.state, RestLiteralBlockState::Inactive)
@@ -147,7 +129,6 @@ impl RestLiteralBlockScanner {
         }
     }
 
-    /// Consumes a line if it is inside a reST literal block already observed by `observe_marker`.
     fn consume_line(&mut self, line: &str) -> bool {
         let current_indent = indentation(line);
         let line_is_empty = line.trim_start().is_empty();
@@ -201,7 +182,6 @@ impl RestLiteralBlockScanner {
         }
     }
 
-    /// Whether or not the given line marks the start of a reST literal block.
     fn line_starts_literal_block(line: &str) -> bool {
         let Some(marker) = Self::literal_block_marker(line) else {
             return false;
@@ -233,7 +213,6 @@ impl RestLiteralBlockScanner {
         )
     }
 
-    /// Tries to identify a marker that introduces a reST literal block.
     fn literal_block_marker(line: &str) -> Option<RestLiteralBlockMarker<'_>> {
         let marker = if let Some(marker) = line.strip_suffix("::") {
             marker
@@ -249,7 +228,6 @@ impl RestLiteralBlockScanner {
         }
     }
 
-    /// Whether or not a particular literal block can contain an unindented quoted literal block.
     fn allows_quoted_literal_block(line: &str) -> bool {
         line.ends_with("::")
             && matches!(
@@ -258,7 +236,6 @@ impl RestLiteralBlockScanner {
             )
     }
 
-    /// Returns the quote character for a quoted literal block line.
     fn quote_character(line: &str, indent: TextSize) -> Option<char> {
         if indentation(line) != indent {
             return None;
@@ -271,14 +248,12 @@ impl RestLiteralBlockScanner {
     }
 }
 
-/// Identifies the syntax that introduced a potential reST literal block.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum RestLiteralBlockMarker<'a> {
     Paragraph,
     Directive(&'a str),
 }
 
-/// Tracks the state of a literal block introduced by reST syntax.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 enum RestLiteralBlockState {
     #[default]
@@ -290,7 +265,6 @@ enum RestLiteralBlockState {
     Active(RestLiteralBlockKind),
 }
 
-/// Tracks the type of an active reST literal block.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum RestLiteralBlockKind {
     Indented { marker_indent: TextSize },

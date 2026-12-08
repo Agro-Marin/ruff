@@ -85,7 +85,6 @@ impl Default for DiagnosticStylesheet {
 }
 
 impl DiagnosticStylesheet {
-    /// Default terminal styling
     pub fn styled() -> Self {
         let bright_blue = AnsiColor::BrightBlue.on_default();
 

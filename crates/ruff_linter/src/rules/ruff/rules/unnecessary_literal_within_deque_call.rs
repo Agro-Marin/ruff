@@ -12,41 +12,41 @@ use crate::codes::Category;
 use crate::fix::edits::{Parentheses, remove_argument};
 use crate::{Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for use of `collections.deque` with an empty iterable as the first argument.
-///
-/// ## Why is this bad?
-/// It's unnecessary to use an empty literal as a deque's iterable, since this is already the default behavior.
-///
-/// ## Example
-///
-/// ```python
-/// from collections import deque
-///
-/// queue = deque(set())
-/// queue = deque([], 10)
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// from collections import deque
-///
-/// queue = deque()
-/// queue = deque(maxlen=10)
-/// ```
-///
-/// ## Fix safety
-///
-/// The fix is marked as unsafe whenever it would delete comments present in the `deque` call or if
-/// there are unrecognized arguments other than `iterable` and `maxlen`.
-///
-/// ## Fix availability
-///
-/// This rule's fix is unavailable if any starred arguments are present after the initial iterable.
-///
-/// ## References
-/// - [Python documentation: `collections.deque`](https://docs.python.org/3/library/collections.html#collections.deque)
+#[doc = r#"## What it does
+Checks for use of `collections.deque` with an empty iterable as the first argument.
+
+## Why is this bad?
+It's unnecessary to use an empty literal as a deque's iterable, since this is already the default behavior.
+
+## Example
+
+```python
+from collections import deque
+
+queue = deque(set())
+queue = deque([], 10)
+```
+
+Use instead:
+
+```python
+from collections import deque
+
+queue = deque()
+queue = deque(maxlen=10)
+```
+
+## Fix safety
+
+The fix is marked as unsafe whenever it would delete comments present in the `deque` call or if
+there are unrecognized arguments other than `iterable` and `maxlen`.
+
+## Fix availability
+
+This rule's fix is unavailable if any starred arguments are present after the initial iterable.
+
+## References
+- [Python documentation: `collections.deque`](https://docs.python.org/3/library/collections.html#collections.deque)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.15.0", category = Category::Complexity)]
 pub(crate) struct UnnecessaryEmptyIterableWithinDequeCall {
@@ -71,7 +71,6 @@ impl Violation for UnnecessaryEmptyIterableWithinDequeCall {
     }
 }
 
-/// RUF037
 pub(crate) fn unnecessary_literal_within_deque_call(
     checker: &Checker,
     deque: &ast::ExprCall,

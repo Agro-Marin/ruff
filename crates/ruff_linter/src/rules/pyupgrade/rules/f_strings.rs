@@ -22,25 +22,25 @@ use crate::rules::pyflakes::format::FormatSummary;
 use crate::rules::pyupgrade::helpers::{curly_escape, curly_unescape};
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for `str.format` calls that can be replaced with f-strings.
-///
-/// ## Why is this bad?
-/// f-strings are more readable and generally preferred over `str.format`
-/// calls.
-///
-/// ## Example
-/// ```python
-/// "{}".format(foo)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// f"{foo}"
-/// ```
-///
-/// ## References
-/// - [Python documentation: f-strings](https://docs.python.org/3/reference/lexical_analysis.html#f-strings)
+#[doc = r#"## What it does
+Checks for `str.format` calls that can be replaced with f-strings.
+
+## Why is this bad?
+f-strings are more readable and generally preferred over `str.format`
+calls.
+
+## Example
+```python
+"{}".format(foo)
+```
+
+Use instead:
+```python
+f"{foo}"
+```
+
+## References
+- [Python documentation: f-strings](https://docs.python.org/3/reference/lexical_analysis.html#f-strings)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.224", category = Category::Complexity)]
 pub(crate) struct FString;
@@ -58,10 +58,6 @@ impl Violation for FString {
     }
 }
 
-/// Like [`FormatSummary`], but maps positional and keyword arguments to their
-/// values. For example, given `{a} {b}".format(a=1, b=2)`, [`FormatSummary`]
-/// would include `"a"` and `'b'` in `kwargs`, mapped to `1` and `2`
-/// respectively.
 #[derive(Debug)]
 struct FormatSummaryValues<'a> {
     args: Vec<&'a Expr>,
@@ -108,38 +104,30 @@ impl<'a> FormatSummaryValues<'a> {
         })
     }
 
-    /// Return the next positional index.
     fn arg_auto(&mut self) -> usize {
         let idx = self.auto_index;
         self.auto_index += 1;
         idx
     }
 
-    /// Return the positional argument at the given index.
     fn arg_positional(&self, index: usize) -> Option<&Expr> {
         self.args.get(index).copied()
     }
 
-    /// Return the keyword argument with the given name.
     fn arg_keyword(&self, key: &str) -> Option<&Expr> {
         self.kwargs.get(key).copied()
     }
 }
 
-/// Return `true` if the string contains quotes.
 fn contains_quotes(string: &str) -> bool {
     string.contains(['\'', '"'])
 }
 
 enum FormatContext {
-    /// The expression is used as a bare format spec (e.g., `{x}`).
     Bare,
-    /// The expression is used with conversion flags, or attribute or subscript access
-    /// (e.g., `{x!r}`, `{x.y}`, `{x[y]}`).
     Accessed,
 }
 
-/// Returns `true` if the expression should be parenthesized when used in an f-string.
 fn parenthesize(expr: &Expr, text: &str, context: FormatContext) -> bool {
     match (context, expr) {
         (
@@ -208,7 +196,6 @@ fn parenthesize(expr: &Expr, text: &str, context: FormatContext) -> bool {
     }
 }
 
-/// Given an [`Expr`], format it for use in a formatted expression within an f-string.
 fn formatted_expr<'a>(expr: &Expr, context: FormatContext, locator: &Locator<'a>) -> Cow<'a, str> {
     let text = locator.slice(expr);
     if parenthesize(expr, text, context) && !(text.starts_with('(') && text.ends_with(')')) {
@@ -220,27 +207,19 @@ fn formatted_expr<'a>(expr: &Expr, context: FormatContext, locator: &Locator<'a>
 
 #[derive(Debug, Clone)]
 enum FStringConversion {
-    /// The format string only contains literal parts and is empty.
     EmptyLiteral,
-    /// The format string only contains literal parts and is non-empty.
     NonEmptyLiteral,
-    /// The format call uses arguments with side effects which are repeated within the
-    /// format string. For example: `"{x} {x}".format(x=foo())`.
     SideEffects,
-    /// The format string should be converted to an f-string.
     Convert(String),
 }
 
 #[derive(Debug, Clone, Eq, PartialEq, Hash)]
 enum IndexOrKeyword {
-    /// The field uses a positional index.
     Index(usize),
-    /// The field uses a keyword name.
     Keyword(String),
 }
 
 impl FStringConversion {
-    /// Convert a string `.format` call to an f-string.
     fn try_convert(
         range: TextRange,
         summary: &mut FormatSummaryValues,
@@ -398,7 +377,6 @@ impl FStringConversion {
     }
 }
 
-/// UP032
 pub(crate) fn f_strings(checker: &Checker, call: &ast::ExprCall, summary: &FormatSummary) {
     if summary.has_nested_parts {
         return;

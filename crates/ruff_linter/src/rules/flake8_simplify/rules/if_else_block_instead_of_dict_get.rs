@@ -14,53 +14,53 @@ use crate::codes::Category;
 use crate::fix::edits::fits;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for `if` statements that can be replaced with `dict.get` calls.
-///
-/// ## Why is this bad?
-/// `dict.get()` calls can be used to replace `if` statements that assign a
-/// value to a variable in both branches, falling back to a default value if
-/// the key is not found. When possible, using `dict.get` is more concise and
-/// more idiomatic.
-///
-/// Under [preview mode](https://docs.astral.sh/ruff/preview), this rule will
-/// also suggest replacing `if`-`else` _expressions_ with `dict.get` calls.
-///
-/// ## Example
-/// ```python
-/// foo = {}
-/// if "bar" in foo:
-///     value = foo["bar"]
-/// else:
-///     value = 0
-/// ```
-///
-/// Use instead:
-/// ```python
-/// foo = {}
-/// value = foo.get("bar", 0)
-/// ```
-///
-/// If preview mode is enabled:
-/// ```python
-/// value = foo["bar"] if "bar" in foo else 0
-/// ```
-///
-/// Use instead:
-/// ```python
-/// value = foo.get("bar", 0)
-/// ```
-///
-/// ## Options
-///
-/// The rule will avoid flagging cases where using the resulting `dict.get` call would exceed the
-/// configured line length, as determined by these options:
-///
-/// - `lint.pycodestyle.max-line-length`
-/// - `indent-width`
-///
-/// ## References
-/// - [Python documentation: Mapping Types](https://docs.python.org/3/library/stdtypes.html#mapping-types-dict)
+#[doc = r#"## What it does
+Checks for `if` statements that can be replaced with `dict.get` calls.
+
+## Why is this bad?
+`dict.get()` calls can be used to replace `if` statements that assign a
+value to a variable in both branches, falling back to a default value if
+the key is not found. When possible, using `dict.get` is more concise and
+more idiomatic.
+
+Under [preview mode](https://docs.astral.sh/ruff/preview), this rule will
+also suggest replacing `if`-`else` _expressions_ with `dict.get` calls.
+
+## Example
+```python
+foo = {}
+if "bar" in foo:
+    value = foo["bar"]
+else:
+    value = 0
+```
+
+Use instead:
+```python
+foo = {}
+value = foo.get("bar", 0)
+```
+
+If preview mode is enabled:
+```python
+value = foo["bar"] if "bar" in foo else 0
+```
+
+Use instead:
+```python
+value = foo.get("bar", 0)
+```
+
+## Options
+
+The rule will avoid flagging cases where using the resulting `dict.get` call would exceed the
+configured line length, as determined by these options:
+
+- `lint.pycodestyle.max-line-length`
+- `indent-width`
+
+## References
+- [Python documentation: Mapping Types](https://docs.python.org/3/library/stdtypes.html#mapping-types-dict)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.219", category = Category::Complexity)]
 pub(crate) struct IfElseBlockInsteadOfDictGet {
@@ -82,7 +82,6 @@ impl Violation for IfElseBlockInsteadOfDictGet {
     }
 }
 
-/// SIM401
 pub(crate) fn if_else_block_instead_of_dict_get(checker: &Checker, stmt_if: &ast::StmtIf) {
     let ast::StmtIf {
         test,
@@ -237,7 +236,6 @@ pub(crate) fn if_else_block_instead_of_dict_get(checker: &Checker, stmt_if: &ast
     }
 }
 
-/// SIM401
 pub(crate) fn if_exp_instead_of_dict_get(
     checker: &Checker,
     expr: &Expr,

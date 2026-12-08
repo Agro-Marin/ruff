@@ -1,10 +1,5 @@
-//! How the Odoo rules read a model class: its attributes, the models it
-//! inherits, and its field declarations.
 use ruff_python_ast::{self as ast, Expr, Stmt};
 
-/// The strings of an attribute value, as `ast.literal_eval` would read it: a
-/// string, or a list or tuple whose every element is a literal. Anything that is
-/// not wholly literal reads as nothing, as `literal_eval` raises on it.
 pub(crate) fn names(expr: &Expr) -> Vec<String> {
     match expr {
         Expr::StringLiteral(string) => vec![string.value.to_str().to_string()],
@@ -23,7 +18,6 @@ pub(crate) fn names(expr: &Expr) -> Vec<String> {
     }
 }
 
-/// Whether `ast.literal_eval` accepts the expression.
 pub(crate) fn is_literal(expr: &Expr) -> bool {
     match expr {
         Expr::StringLiteral(_)
@@ -54,7 +48,6 @@ pub(crate) fn is_literal(expr: &Expr) -> bool {
     }
 }
 
-/// `fields.<Capitalised>(...)`.
 pub(crate) fn field_call(expr: &Expr) -> Option<&ast::ExprCall> {
     let Expr::Call(call) = expr else {
         return None;
@@ -72,7 +65,6 @@ pub(crate) fn field_call(expr: &Expr) -> Option<&ast::ExprCall> {
     (is_fields && capitalised).then_some(call)
 }
 
-/// The field type of a `fields.X(...)` call: `X`.
 pub(crate) fn field_type(call: &ast::ExprCall) -> &str {
     match &*call.func {
         Expr::Attribute(attribute) => attribute.attr.as_str(),
@@ -80,7 +72,6 @@ pub(crate) fn field_type(call: &ast::ExprCall) -> &str {
     }
 }
 
-/// `name = value` and `name: annotation = value`, in declaration order.
 pub(crate) fn class_attributes(
     class: &ast::StmtClassDef,
 ) -> impl Iterator<Item = (&str, &Expr, &Stmt)> {
@@ -101,7 +92,6 @@ pub(crate) fn class_attributes(
     })
 }
 
-/// The models the class's first `_inherit` names.
 pub(crate) fn inherited(class: &ast::StmtClassDef) -> Vec<String> {
     class_attributes(class)
         .find(|(name, ..)| *name == "_inherit")
@@ -109,7 +99,6 @@ pub(crate) fn inherited(class: &ast::StmtClassDef) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// The fields the class declares: public names bound to a `fields.X(...)` call.
 pub(crate) fn field_declarations(
     class: &ast::StmtClassDef,
 ) -> impl Iterator<Item = (&str, &ast::ExprCall, &Stmt)> {

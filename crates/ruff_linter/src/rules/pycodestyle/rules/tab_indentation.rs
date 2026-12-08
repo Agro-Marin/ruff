@@ -8,22 +8,22 @@ use crate::Violation;
 use crate::checkers::ast::LintContext;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for indentation that uses tabs.
-///
-/// ## Why is this bad?
-/// According to [PEP 8], spaces are preferred over tabs (unless used to remain
-/// consistent with code that is already indented with tabs).
-///
-/// ## Formatter compatibility
-/// We recommend against using this rule alongside the [formatter]. The
-/// formatter enforces consistent indentation, making the rule redundant.
-///
-/// The rule is also incompatible with the [formatter] when using
-/// `format.indent-style="tab"`.
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#tabs-or-spaces
-/// [formatter]: https://docs.astral.sh/ruff/formatter
+#[doc = r#"## What it does
+Checks for indentation that uses tabs.
+
+## Why is this bad?
+According to [PEP 8], spaces are preferred over tabs (unless used to remain
+consistent with code that is already indented with tabs).
+
+## Formatter compatibility
+We recommend against using this rule alongside the [formatter]. The
+formatter enforces consistent indentation, making the rule redundant.
+
+The rule is also incompatible with the [formatter] when using
+`format.indent-style="tab"`.
+
+[PEP 8]: https://peps.python.org/pep-0008/#tabs-or-spaces
+[formatter]: https://docs.astral.sh/ruff/formatter"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.254", category = Category::Formatting)]
 pub(crate) struct TabIndentation;
@@ -35,7 +35,6 @@ impl Violation for TabIndentation {
     }
 }
 
-/// W191
 pub(crate) fn tab_indentation(context: &LintContext, locator: &Locator, indexer: &Indexer) {
     let contents = locator.contents().as_bytes();
     let mut offset = 0;
@@ -50,8 +49,6 @@ pub(crate) fn tab_indentation(context: &LintContext, locator: &Locator, indexer:
     }
 }
 
-/// If a line includes tabs in its indentation, returns the range of the
-/// indent.
 fn tab_indentation_at_line_start(
     line_start: TextSize,
     locator: &Locator,

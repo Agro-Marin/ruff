@@ -1,7 +1,3 @@
-//! When building a semantic model, we often need to know which names in a given scope are declared
-//! as `global`. This module provides data structures for storing and querying the set of `global`
-//! names in a given scope.
-
 use std::ops::Index;
 
 use ruff_python_ast::{self as ast, Stmt};
@@ -11,7 +7,6 @@ use rustc_hash::FxHashMap;
 use ruff_index::{IndexVec, newtype_index};
 use ruff_python_ast::statement_visitor::{StatementVisitor, walk_stmt};
 
-/// Id uniquely identifying the set of global names for a given scope.
 #[newtype_index]
 pub struct GlobalsId;
 
@@ -19,7 +14,6 @@ pub struct GlobalsId;
 pub(crate) struct GlobalsArena<'a>(IndexVec<GlobalsId, Globals<'a>>);
 
 impl<'a> GlobalsArena<'a> {
-    /// Inserts a new set of global names into the global names arena and returns its unique id.
     pub(crate) fn push(&mut self, globals: Globals<'a>) -> GlobalsId {
         self.0.push(globals)
     }
@@ -34,14 +28,10 @@ impl<'a> Index<GlobalsId> for GlobalsArena<'a> {
     }
 }
 
-/// The set of global names for a given scope, represented as a map from the name of the global to
-/// the range of the declaration in the source code.
 #[derive(Debug)]
 pub struct Globals<'a>(FxHashMap<&'a str, TextRange>);
 
 impl<'a> Globals<'a> {
-    /// Extracts the set of global names from a given scope, or return `None` if the scope does not
-    /// contain any `global` declarations.
     pub fn from_body(body: &'a [Stmt]) -> Option<Self> {
         let mut builder = GlobalsVisitor::new();
         builder.visit_body(body);
@@ -57,7 +47,6 @@ impl<'a> Globals<'a> {
     }
 }
 
-/// Extracts the set of global names from a given scope.
 #[derive(Debug)]
 struct GlobalsVisitor<'a>(FxHashMap<&'a str, TextRange>);
 

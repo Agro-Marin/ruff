@@ -19,7 +19,6 @@ use std::process::Output;
 use std::sync::Arc;
 use std::{any::Any, path::PathBuf};
 
-/// A system implementation that uses the OS file system.
 #[derive(Debug, Clone)]
 pub struct OsSystem {
     inner: Arc<OsSystemInner>,
@@ -29,8 +28,6 @@ pub struct OsSystem {
 struct OsSystemInner {
     cwd: SystemPathBuf,
 
-    /// Overrides the user's configuration directory for testing.
-    /// This is an `Option<Option<..>>` to allow setting an override of `None`.
     #[cfg(feature = "testing")]
     user_config_directory_override: std::sync::Mutex<Option<Option<SystemPathBuf>>>,
 }
@@ -149,10 +146,6 @@ impl System for OsSystem {
         SystemPathBuf::from_path_buf(strategy.config_dir()).ok()
     }
 
-    /// Returns an absolute cache directory on the system.
-    ///
-    /// On Linux and macOS, uses `$XDG_CACHE_HOME/ty` or `.cache/ty`.
-    /// On Windows, uses `C:\Users\User\AppData\Local\ty\cache`.
     fn cache_dir(&self) -> Option<SystemPathBuf> {
         use etcetera::BaseStrategy as _;
 
@@ -172,10 +165,6 @@ impl System for OsSystem {
         Some(cache_dir)
     }
 
-    /// Creates a builder to recursively walk `path`.
-    ///
-    /// The walker ignores files according to [`::ignore::WalkBuilder::standard_filters`]
-    /// when setting [`WalkDirectoryBuilder::standard_filters`] to true.
     fn walk_directory(&self, path: &SystemPath) -> WalkDirectoryBuilder {
         WalkDirectoryBuilder::new(
             path,
@@ -461,8 +450,6 @@ pub(super) mod testing {
     use crate::system::{OsSystem, SystemPathBuf};
 
     impl OsSystem {
-        /// Overrides the user configuration directory for the current scope
-        /// (for as long as the returned override is not dropped).
         pub fn with_user_config_directory(
             &self,
             directory: Option<SystemPathBuf>,
@@ -476,7 +463,6 @@ pub(super) mod testing {
             }
         }
 
-        /// Returns [`Ok`] if any override is set and [`Err`] otherwise.
         pub(super) fn try_get_user_config_directory_override(
             &self,
         ) -> Result<Option<SystemPathBuf>, ()> {
@@ -488,14 +474,6 @@ pub(super) mod testing {
         }
     }
 
-    /// A scoped override of the [user's configuration directory](crate::System::user_config_directory) for the [`OsSystem`].
-    ///
-    /// Prefer overriding the user's configuration directory for tests that require
-    /// spawning a new process (e.g. CLI tests) by setting the `APPDATA` (windows)
-    /// or `XDG_CONFIG_HOME` (unix and other platforms) environment variables.
-    /// For example, by setting the environment variables when invoking the CLI with insta.
-    ///
-    /// Requires the `testing` feature.
     #[must_use]
     pub struct UserConfigDirectoryOverrideGuard {
         previous: Option<Option<SystemPathBuf>>,

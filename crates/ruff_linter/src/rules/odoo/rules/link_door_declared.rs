@@ -10,22 +10,22 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::odoo::helpers::{callee_name, def_start, in_addon, is_test_path};
 
-/// ## What it does
-/// Checks for a route that reads an `access_token` without declaring
-/// `auth="link"` or reaching a door, and for any use of the retired
-/// `_document_check_access`.
-///
-/// ## Why is this bad?
-/// A token checked anywhere but at a door is a capability nobody can list,
-/// expire or revoke. A route that reads an `access_token` declares
-/// `auth="link"` (`link="<model>:<path argument>"`), or reaches a door:
-/// `env['access.link']._open_record` for an RPC route or a helper, `_resolve`,
-/// a model's or controller's `_open_by_<kind>_token`, or `tools.is_hmac_valid`,
-/// directly or through a function of the same file that does. A door is
-/// declared by that name, so a new one needs no change here.
-/// `_document_check_access` is gone.
-///
-/// A route whose token is no link takes a `noqa` naming its class.
+#[doc = r#"## What it does
+Checks for a route that reads an `access_token` without declaring
+`auth="link"` or reaching a door, and for any use of the retired
+`_document_check_access`.
+
+## Why is this bad?
+A token checked anywhere but at a door is a capability nobody can list,
+expire or revoke. A route that reads an `access_token` declares
+`auth="link"` (`link="<model>:<path argument>"`), or reaches a door:
+`env['access.link']._open_record` for an RPC route or a helper, `_resolve`,
+a model's or controller's `_open_by_<kind>_token`, or `tools.is_hmac_valid`,
+directly or through a function of the same file that does. A door is
+declared by that name, so a new one needs no change here.
+`_document_check_access` is gone.
+
+A route whose token is no link takes a `noqa` naming its class."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Security)]
 pub(crate) struct LinkDoorDeclared {
@@ -64,7 +64,6 @@ const DOORS: &[&str] = &[
 const DOOR_PREFIX: &str = "_open_by_";
 const DOOR_SUFFIX: &str = "_token";
 
-/// A name `_open_by_<kind>_token` is a door wherever it is defined.
 fn is_named_door(name: &str) -> bool {
     name.len() > DOOR_PREFIX.len() + DOOR_SUFFIX.len()
         && name.starts_with(DOOR_PREFIX)
@@ -73,8 +72,6 @@ fn is_named_door(name: &str) -> bool {
 
 const RETIRED: &str = "_document_check_access";
 
-/// What a function does anywhere inside it, its decorators and the functions
-/// it defines included: the names it calls, and whether it reads `access_token`.
 #[derive(Default)]
 struct Facts<'a> {
     called: FxHashSet<&'a str>,
@@ -101,8 +98,6 @@ impl<'a> Visitor<'a> for Facts<'a> {
     }
 }
 
-/// Every function of the module, at any depth, and every use of the retired
-/// method.
 #[derive(Default)]
 struct Module<'a> {
     functions: Vec<(&'a ast::StmtFunctionDef, Facts<'a>)>,
@@ -129,7 +124,6 @@ impl<'a> Visitor<'a> for Module<'a> {
     }
 }
 
-/// The first `route(...)` decorator.
 fn route(function: &ast::StmtFunctionDef) -> Option<&ast::ExprCall> {
     function
         .decorator_list
@@ -140,7 +134,6 @@ fn route(function: &ast::StmtFunctionDef) -> Option<&ast::ExprCall> {
         })
 }
 
-/// The first constant `auth=` of the route is `"link"`.
 fn declares_link(route: &ast::ExprCall) -> bool {
     route
         .arguments
@@ -153,7 +146,6 @@ fn declares_link(route: &ast::ExprCall) -> bool {
         .is_some_and(|keyword| matches!(&keyword.value, Expr::StringLiteral(auth) if auth.value.to_str() == "link"))
 }
 
-/// E8539
 pub(crate) fn link_door_declared(checker: &Checker, suite: &Suite) {
     let path = checker.path();
     if !in_addon(path) || is_test_path(path) {

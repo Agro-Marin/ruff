@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 from enum import Enum
@@ -73,9 +74,7 @@ def to_snake_case(node: str) -> str:
 
 def write_rustdoc(out: list[str], doc: str) -> None:
     for line in doc.split("\n"):
-        out.append(f"/// {line}")
-
-
+        out.append(f"#[doc = {json.dumps(' ' + line, ensure_ascii=False)}]")
 
 
 def load_ast(root: Path) -> Ast:
@@ -83,8 +82,6 @@ def load_ast(root: Path) -> Ast:
     with ast_path.open("rb") as ast_file:
         ast = tomllib.load(ast_file)
     return Ast(ast)
-
-
 
 
 @dataclass
@@ -272,8 +269,6 @@ class FieldType:
         self.inner = extract_type_argument(self.name)
 
 
-
-
 def write_preamble(out: list[str]) -> None:
     out.append("""
     // This is a generated file. Don't modify it by hand!
@@ -282,8 +277,6 @@ def write_preamble(out: list[str]) -> None:
     use crate::name::Name;
     use crate::visitor::source_order::SourceOrderVisitor;
     """)
-
-
 
 
 def write_owned_enum(out: list[str], ast: Ast) -> None:
@@ -357,9 +350,7 @@ def write_owned_enum(out: list[str], ast: Ast) -> None:
         }
         """)
 
-        out.append(
-            "#[allow(dead_code, clippy::match_wildcard_for_single_variants)]"
-        )
+        out.append("#[allow(dead_code, clippy::match_wildcard_for_single_variants)]")
         out.append(f"impl {group.name} {{")
         for node in group.nodes:
             is_name = to_snake_case(node.variant)
@@ -485,8 +476,6 @@ def write_owned_enum(out: list[str], ast: Ast) -> None:
         """)
 
 
-
-
 def write_ref_enum(out: list[str], ast: Ast) -> None:
     """
     Create an enum for each group that contains a reference to a syntax node.
@@ -576,8 +565,6 @@ def write_ref_enum(out: list[str], ast: Ast) -> None:
         """)
 
 
-
-
 def write_anynoderef(out: list[str], ast: Ast) -> None:
     """
     Create the AnyNodeRef type.
@@ -602,7 +589,6 @@ def write_anynoderef(out: list[str], ast: Ast) -> None:
     """
 
     out.append("""
-    /// A flattened enumeration of all AST nodes.
     #[derive(Copy, Clone, Debug, is_macro::Is, PartialEq)]
     #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
     pub enum AnyNodeRef<'a> {
@@ -746,8 +732,6 @@ def write_anynoderef(out: list[str], ast: Ast) -> None:
         """)
 
 
-
-
 def write_root_anynoderef(out: list[str], ast: Ast) -> None:
     """
     Create the AnyRootNodeRef type.
@@ -773,15 +757,6 @@ def write_root_anynoderef(out: list[str], ast: Ast) -> None:
     root_nodes.extend((node.name, node.ty) for node in ast.ungrouped_nodes)
 
     out.append("""
-    /// An enumeration of all AST nodes.
-    ///
-    /// Unlike `AnyNodeRef`, this type does not flatten nested enums, so its variants only
-    /// consist of the "root" AST node types. This is useful as it exposes references to the
-    /// original enums, not just references to their inner values.
-    ///
-    /// For example, `AnyRootNodeRef::Mod` contains a reference to the `Mod` enum, while
-    /// `AnyNodeRef` has top-level `AnyNodeRef::ModModule` and `AnyNodeRef::ModExpression`
-    /// variants.
     #[derive(Copy, Clone, Debug, PartialEq)]
     #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
     pub enum AnyRootNodeRef<'a> {
@@ -793,10 +768,6 @@ def write_root_anynoderef(out: list[str], ast: Ast) -> None:
     """)
 
     out.append("""
-    /// The unflattened enum or struct type stored by an [`AnyRootNodeRef`].
-    ///
-    /// Unlike [`NodeKind`], this does not distinguish variants of root enums such as [`Stmt`]
-    /// and [`Expr`].
     #[derive(Copy, Clone, Debug, Eq, PartialEq)]
     #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
     #[repr(u8)]
@@ -808,7 +779,6 @@ def write_root_anynoderef(out: list[str], ast: Ast) -> None:
     }
 
     impl RootNodeKind {
-        /// All root node kinds in discriminant order.
         pub const ALL: &'static [Self] = &[
     """)
     for name, _ in root_nodes:
@@ -816,7 +786,6 @@ def write_root_anynoderef(out: list[str], ast: Ast) -> None:
     out.append("""
         ];
 
-        /// Returns the root node kind with the given discriminant.
         #[inline]
         pub fn from_u8(value: u8) -> Option<Self> {
             match value {
@@ -915,7 +884,6 @@ def write_root_anynoderef(out: list[str], ast: Ast) -> None:
 
     out.append("""
         impl<'a> AnyRootNodeRef<'a> {
-            /// Decomposes this reference into its root node kind and a type-erased pointer.
             #[inline]
             pub fn into_raw_parts(self) -> (RootNodeKind, std::ptr::NonNull<()>) {
                 match self {
@@ -928,15 +896,15 @@ def write_root_anynoderef(out: list[str], ast: Ast) -> None:
                 }
             }
 
-            /// Reconstructs an AST reference from its root node kind and type-erased pointer.
-            ///
-            /// # Safety
-            ///
-            /// - `pointer` must be properly aligned for and point to the exact root node type
-            ///   represented by `kind`.
-            /// - The pointer's provenance must permit reads of a complete, initialized, and valid
-            ///   value of that type.
-            /// - The pointed-to value must not be moved, dropped, or accessed mutably for `'a`.
+            #[doc = " Reconstructs this reference from its root node kind and type-erased pointer."]
+            #[doc = ""]
+            #[doc = " # Safety"]
+            #[doc = ""]
+            #[doc = " - `pointer` must be properly aligned for and point to the exact root node type"]
+            #[doc = "   represented by `kind`."]
+            #[doc = " - The pointer's provenance must permit reads of a complete, initialized, and valid"]
+            #[doc = "   value of that type."]
+            #[doc = " - The pointed-to value must not be moved, dropped, or accessed mutably for `'a`."]
             #[inline]
             #[expect(unsafe_code, reason = "reconstructs a type-erased AST reference")]
             pub unsafe fn from_raw_parts(kind: RootNodeKind, pointer: std::ptr::NonNull<()>) -> Self {
@@ -969,8 +937,6 @@ def write_root_anynoderef(out: list[str], ast: Ast) -> None:
             }
         }
     """)
-
-
 
 
 def write_nodekind(out: list[str], ast: Ast) -> None:
@@ -1012,8 +978,6 @@ def write_nodekind(out: list[str], ast: Ast) -> None:
         }
     }
     """)
-
-
 
 
 def write_node(out: list[str], ast: Ast) -> None:
@@ -1061,8 +1025,6 @@ def write_node(out: list[str], ast: Ast) -> None:
                 out.append(field_str)
             out.append("}")
             out.append("")
-
-
 
 
 def write_source_order(out: list[str], ast: Ast) -> None:
@@ -1131,8 +1093,6 @@ impl {name} {{
         """)
 
 
-
-
 def generate(ast: Ast) -> list[str]:
     out = []
     write_preamble(out)
@@ -1149,8 +1109,6 @@ def generate(ast: Ast) -> list[str]:
 def write_output(root: Path, out: list[str]) -> None:
     out_path = root.joinpath("crates", "ruff_python_ast", "src", "generated.rs")
     out_path.write_text(rustfmt("\n".join(out)))
-
-
 
 
 def main() -> None:

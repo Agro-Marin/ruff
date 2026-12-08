@@ -8,51 +8,51 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for patches, assignments, and deletions of shared clock and sleep
-/// functions in `time` and `asyncio`.
-///
-/// ## Why is this bad?
-/// If `worker` uses `import time`, then `worker.time` and `time` refer to
-/// the same module. Patching `worker.time.sleep` can make an
-/// `assert_called_once()` check fail when another thread calls `time.sleep`.
-/// The same can happen when another task calls a patched `asyncio.sleep`.
-///
-/// To keep the patch local to `worker`, replace `worker.time` or
-/// `worker.asyncio` with an object that provides the functions `worker` uses.
-///
-/// ## Example
-/// ```python
-/// from unittest.mock import Mock, patch
-///
-/// from example import worker
-///
-/// sleep = Mock()
-/// with patch.object(worker.time, "sleep", sleep):
-///     worker.retry()
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from types import SimpleNamespace
-/// from unittest.mock import Mock, patch
-///
-/// from example import worker
-///
-/// sleep = Mock()
-/// with patch.object(worker, "time", SimpleNamespace(sleep=sleep)):
-///     worker.retry()
-/// ```
-///
-/// ## Known problems
-/// Ruff can flag a patch to `worker.time.sleep` even if a fixture has
-/// replaced `worker.time` with a private clock. It can miss a patch when
-/// the target is a dynamically built string or when the test assigns
-/// `clock = worker.time` and then patches `clock.sleep`.
-///
-/// ## References
-/// - [Python documentation: Where to patch](https://docs.python.org/3/library/unittest.mock.html#where-to-patch)
-/// - [pytest documentation: Monkeypatching](https://docs.pytest.org/en/stable/how-to/monkeypatch.html)
+#[doc = r#"## What it does
+Checks for patches, assignments, and deletions of shared clock and sleep
+functions in `time` and `asyncio`.
+
+## Why is this bad?
+If `worker` uses `import time`, then `worker.time` and `time` refer to
+the same module. Patching `worker.time.sleep` can make an
+`assert_called_once()` check fail when another thread calls `time.sleep`.
+The same can happen when another task calls a patched `asyncio.sleep`.
+
+To keep the patch local to `worker`, replace `worker.time` or
+`worker.asyncio` with an object that provides the functions `worker` uses.
+
+## Example
+```python
+from unittest.mock import Mock, patch
+
+from example import worker
+
+sleep = Mock()
+with patch.object(worker.time, "sleep", sleep):
+    worker.retry()
+```
+
+Use instead:
+```python
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+from example import worker
+
+sleep = Mock()
+with patch.object(worker, "time", SimpleNamespace(sleep=sleep)):
+    worker.retry()
+```
+
+## Known problems
+Ruff can flag a patch to `worker.time.sleep` even if a fixture has
+replaced `worker.time` with a private clock. It can miss a patch when
+the target is a dynamically built string or when the test assigns
+`clock = worker.time` and then patches `clock.sleep`.
+
+## References
+- [Python documentation: Where to patch](https://docs.python.org/3/library/unittest.mock.html#where-to-patch)
+- [pytest documentation: Monkeypatching](https://docs.pytest.org/en/stable/how-to/monkeypatch.html)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.17.3", category = Category::Suspicious)]
 pub(crate) struct SharedClockMock {
@@ -75,7 +75,6 @@ enum PatchApi {
 }
 
 impl PatchApi {
-    /// Recognize imported patch functions before falling back to fixture names.
     fn from_call(checker: &Checker, call: &ExprCall) -> Option<Self> {
         if let Some(name) = checker
             .semantic()
@@ -115,7 +114,6 @@ impl PatchApi {
     }
 }
 
-/// `shared-clock-mock`
 pub(crate) fn shared_clock_mock(checker: &Checker, call: &ExprCall) {
     let Some(api) = PatchApi::from_call(checker, call) else {
         return;
@@ -157,7 +155,6 @@ pub(crate) fn shared_clock_mock(checker: &Checker, call: &ExprCall) {
     report_shared_clock(checker, module, member, range);
 }
 
-/// `shared-clock-mock`
 pub(crate) fn shared_clock_attribute(checker: &Checker, attribute: &ExprAttribute) {
     if let Stmt::AnnAssign(assignment) = checker.semantic().current_statement()
         && assignment.value.is_none()
@@ -199,7 +196,6 @@ fn report_shared_clock(checker: &Checker, module: Option<&str>, member: &str, ra
     }
 }
 
-/// Resolve direct imports and use the final attribute as a heuristic for consumers.
 fn clock_module<'a>(checker: &Checker, target: &'a Expr) -> Option<&'a str> {
     if let Some(name) = checker.semantic().resolve_qualified_name(target) {
         match name.segments() {

@@ -6,9 +6,6 @@ use ruff_text_size::{Ranged, TextRange};
 use crate::Locator;
 use ruff_python_ast::{self as ast, Arguments, Expr};
 
-/// Return `true` if the statement containing the current expression is the last
-/// top-level expression in the cell. This assumes that the source is a Jupyter
-/// Notebook.
 pub(super) fn at_last_top_level_expression_in_cell(
     semantic: &SemanticModel,
     locator: &Locator,
@@ -29,8 +26,6 @@ pub(super) fn at_last_top_level_expression_in_cell(
         })
 }
 
-/// Return `true` if the [`Expr`] appears to be an infinite iterator (e.g., a call to
-/// `itertools.cycle` or similar).
 pub(crate) fn is_infinite_iterable(arg: &Expr, semantic: &SemanticModel) -> bool {
     let Expr::Call(ast::ExprCall {
         func,
@@ -68,7 +63,6 @@ pub(crate) fn is_infinite_iterable(arg: &Expr, semantic: &SemanticModel) -> bool
         })
 }
 
-/// Return `true` if any expression in the iterator appears to be an infinite iterator.
 pub(crate) fn any_infinite_iterables<'a>(
     iter: impl IntoIterator<Item = &'a Expr>,
     semantic: &SemanticModel,

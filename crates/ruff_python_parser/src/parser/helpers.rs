@@ -4,9 +4,6 @@ use ruff_text_size::{Ranged, TextRange};
 
 use crate::error::RelaxedDecoratorError;
 
-/// Set the `ctx` for `Expr::Id`, `Expr::Attribute`, `Expr::Subscript`, `Expr::Starred`,
-/// `Expr::Tuple` and `Expr::List`. If `expr` is either `Expr::Tuple` or `Expr::List`,
-/// recursively sets the `ctx` for their elements.
 pub(super) fn set_expr_ctx(expr: &mut Expr, new_ctx: ExprContext) {
     match expr {
         Expr::Name(ast::ExprName { ctx, .. })
@@ -30,9 +27,6 @@ pub(super) fn set_expr_ctx(expr: &mut Expr, new_ctx: ExprContext) {
     }
 }
 
-/// Converts a [`TokenKind`] into its corresponding [`CmpOp`].
-///
-/// `next` is only needed to distinguish `is not` and `not in`.
 pub(super) const fn token_kind_to_cmp_op(
     current: TokenKind,
     next: Option<TokenKind>,
@@ -52,12 +46,6 @@ pub(super) const fn token_kind_to_cmp_op(
     })
 }
 
-/// Helper for `parse_decorators` to determine if `expr` is a [`dotted_name`] from the decorator
-/// grammar before Python 3.9.
-///
-/// Returns `Some((error, range))` if `expr` is not a `dotted_name`, or `None` if it is a `dotted_name`.
-///
-/// [`dotted_name`]: https://docs.python.org/3.8/reference/compound_stmts.html#grammar-token-dotted-name
 pub(super) fn detect_invalid_pre_py39_decorator_node(
     expr: &Expr,
 ) -> Option<(RelaxedDecoratorError, TextRange)> {

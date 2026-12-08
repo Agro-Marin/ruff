@@ -10,50 +10,50 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for uses of mutable objects as `ContextVar` defaults.
-///
-/// ## Why is this bad?
-///
-/// The `ContextVar` default is evaluated once, when the `ContextVar` is defined.
-///
-/// The same mutable object is then shared across all `.get()` method calls to
-/// the `ContextVar`. If the object is modified, those modifications will persist
-/// across calls, which can lead to unexpected behavior.
-///
-/// Instead, prefer to use immutable data structures. Alternatively, take
-/// `None` as a default, and initialize a new mutable object inside for each
-/// call using the `.set()` method.
-///
-/// Types outside the standard library can be marked as immutable with the
-/// [`lint.flake8-bugbear.extend-immutable-calls`] configuration option.
-///
-/// ## Example
-/// ```python
-/// from contextvars import ContextVar
-///
-///
-/// cv: ContextVar[list] = ContextVar("cv", default=[])
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from contextvars import ContextVar
-///
-///
-/// cv: ContextVar[list | None] = ContextVar("cv", default=None)
-///
-/// ...
-///
-/// if cv.get() is None:
-///     cv.set([])
-/// ```
-///
-/// ## Options
-/// - `lint.flake8-bugbear.extend-immutable-calls`
-///
-/// ## References
-/// - [Python documentation: `contextvars` — Context Variables](https://docs.python.org/3/library/contextvars.html)
+#[doc = r#"## What it does
+Checks for uses of mutable objects as `ContextVar` defaults.
+
+## Why is this bad?
+
+The `ContextVar` default is evaluated once, when the `ContextVar` is defined.
+
+The same mutable object is then shared across all `.get()` method calls to
+the `ContextVar`. If the object is modified, those modifications will persist
+across calls, which can lead to unexpected behavior.
+
+Instead, prefer to use immutable data structures. Alternatively, take
+`None` as a default, and initialize a new mutable object inside for each
+call using the `.set()` method.
+
+Types outside the standard library can be marked as immutable with the
+[`lint.flake8-bugbear.extend-immutable-calls`] configuration option.
+
+## Example
+```python
+from contextvars import ContextVar
+
+
+cv: ContextVar[list] = ContextVar("cv", default=[])
+```
+
+Use instead:
+```python
+from contextvars import ContextVar
+
+
+cv: ContextVar[list | None] = ContextVar("cv", default=None)
+
+...
+
+if cv.get() is None:
+    cv.set([])
+```
+
+## Options
+- `lint.flake8-bugbear.extend-immutable-calls`
+
+## References
+- [Python documentation: `contextvars` — Context Variables](https://docs.python.org/3/library/contextvars.html)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.8.0", category = Category::Suspicious)]
 pub(crate) struct MutableContextvarDefault;
@@ -69,7 +69,6 @@ impl Violation for MutableContextvarDefault {
     }
 }
 
-/// B039
 pub(crate) fn mutable_contextvar_default(checker: &Checker, call: &ast::ExprCall) {
     if !checker.semantic().seen_module(Modules::CONTEXTVARS) {
         return;

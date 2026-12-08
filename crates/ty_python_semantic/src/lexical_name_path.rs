@@ -7,13 +7,13 @@ use ty_python_core::semantic_index;
 
 use crate::Db;
 
-/// Returns the module-relative lexical name path to `definition`.
-///
-/// For example, the path to `method` here is `["Outer", "method"]`:
-/// ```python
-/// class Outer:
-///     def method(): ...
-/// ```
+#[doc = " Returns the module-relative lexical name path to `definition`."]
+#[doc = ""]
+#[doc = " For example, the path to `method` here is `[\"Outer\", \"method\"]`:"]
+#[doc = " ```python"]
+#[doc = " class Outer:"]
+#[doc = "     def method(): ..."]
+#[doc = " ```"]
 pub(crate) fn lexical_name_path_for_definition(
     db: &dyn Db,
     definition: Definition,
@@ -45,9 +45,6 @@ pub(crate) fn lexical_name_path_for_definition(
     Some(path)
 }
 
-/// Computes a lexical name path component for an enclosing scope.
-///
-/// See [`lexical_name_path_for_definition`][] for details.
 pub(crate) fn lexical_name_path_component_for_node(
     parsed: &ParsedModuleRef,
     node: &NodeWithScopeKind,
@@ -73,9 +70,6 @@ pub(crate) fn lexical_name_path_component_for_node(
     Ok(Some(component))
 }
 
-/// Computes the final component of a lexical name path.
-///
-/// See [`lexical_name_path_for_definition`][] for details.
 fn lexical_name_path_component_for_leaf(
     db: &dyn Db,
     parsed: &ParsedModuleRef,

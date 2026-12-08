@@ -1,5 +1,3 @@
-//! Bounded projections of correlated constraint solutions.
-
 use rustc_hash::FxHashSet;
 
 use super::{
@@ -10,15 +8,10 @@ use crate::types::typevar::TypeVarSet;
 use crate::types::{Type, TypeVarVariance};
 use crate::{Db, ProgramEnvironment};
 
-/// Limits for one projection, including preprocessing, path collection, and its result.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct SolutionBudget {
-    /// Satisfied paths collected before per-variable solution selection can reject them.
     pub(crate) paths: usize,
-    /// Interior and terminal visits, shared by preprocessing and path collection.
     pub(crate) visits: usize,
-    /// Set-theoretic terms contributed to the result, including terms exposed by aliases.
-    /// Also bounds storage when retaining alternatives.
     pub(crate) type_terms: usize,
 }
 
@@ -32,10 +25,6 @@ impl Default for SolutionBudget {
     }
 }
 
-/// Why an exact projection could not be completed.
-///
-/// None of these outcomes proves that the constraint set is unsatisfiable. In particular, a
-/// caller must not use the prefix visited before a limit was reached as the complete answer.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum ProjectionError {
     PathBudgetExceeded,
@@ -44,7 +33,6 @@ pub(crate) enum ProjectionError {
     IncompleteSolution,
 }
 
-/// An exact projection of all retained solution paths.
 #[derive(Debug, Eq, PartialEq)]
 pub(crate) enum SolutionProjection<T> {
     Unsatisfiable,
@@ -52,11 +40,6 @@ pub(crate) enum SolutionProjection<T> {
     Constrained(T),
 }
 
-/// A shared limit on the type terms consumed while constructing a projection.
-///
-/// Union projections charge each contribution before adding it. An intersection projection must
-/// additionally use `IntersectionType::bounded_from_elements`, since distributing intersections
-/// over unions can multiply, rather than add, the number of terms.
 pub(crate) struct ProjectionTypeBudget {
     remaining: usize,
 }
@@ -66,8 +49,6 @@ impl ProjectionTypeBudget {
         Self { remaining }
     }
 
-    /// Charges the set-theoretic terms that a type constructor may flatten or inspect. Aliases
-    /// are included so a large union cannot evade the limit by being hidden behind a name.
     pub(crate) fn charge_type<'db>(
         &mut self,
         db: &'db dyn Db,
@@ -110,8 +91,6 @@ impl ProjectionTypeBudget {
 }
 
 impl<'db> ConstraintSet<'db, '_> {
-    /// Computes default solutions for each BDD path within the default projection budget.
-    /// Constraints on non-inferable typevars are not necessarily retained in the solutions.
     pub(crate) fn solutions(
         self,
         db: &'db dyn Db,
@@ -129,19 +108,6 @@ impl<'db> ConstraintSet<'db, '_> {
         )
     }
 
-    /// Computes solutions using a caller-provided selector within the given projection budget.
-    ///
-    /// The selector receives the typevar's variance and explicit lower and upper bounds. Its
-    /// outcome distinguishes missing evidence, invalid paths, and exhausted solution budgets.
-    /// The caller is responsible for combining the resulting paths (typically via union).
-    /// Constraints on non-inferable typevars are not necessarily retained in the solutions.
-    /// The selector must preserve the typevar's declared bound: path validation does not
-    /// revalidate an arbitrary type selected afterward.
-    ///
-    /// Per-variable budget exhaustion preserves available fallback bindings and marks the path
-    /// family as [`SolutionPaths::BudgetExceeded`](super::SolutionPaths::BudgetExceeded).
-    /// Exhausting a limit in the supplied [`SolutionBudget`] instead returns an error without a
-    /// partial path family.
     pub(crate) fn solutions_with(
         self,
         db: &'db dyn Db,
@@ -173,20 +139,6 @@ impl<'db> ConstraintSet<'db, '_> {
         })
     }
 
-    /// Folds complete, correlated solutions without first allocating every solved path.
-    ///
-    /// Raw paths are collected within the traversal limits and sorted in the same source order
-    /// as [`Self::solutions_with`]. The storage borrow is released before invoking either
-    /// callback, so they can safely use the constraint builder. Each call to `fold` receives the
-    /// complete bindings for one retained path, including an empty slice for a valid path on
-    /// which no variable was solved. As with [`Self::solutions_with`], the selector must preserve
-    /// each typevar's declared bound.
-    ///
-    /// The accumulator is returned only if the entire projection succeeds. `fold` must charge
-    /// newly accumulated types to its supplied budget and use bounded constructors for operations
-    /// that can expand them. It should combine alternatives commutatively when their order is not
-    /// meaningful to its consumer. Existing limitations in solution extraction still apply; this
-    /// API does not make an order-sensitive selector or fold order-independent.
     #[expect(clippy::too_many_arguments)]
     pub(crate) fn try_fold_solutions<T>(
         self,

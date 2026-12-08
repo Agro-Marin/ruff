@@ -10,44 +10,44 @@ use crate::codes::Category;
 use crate::fix::edits;
 use crate::{FixAvailability, Violation};
 
-/// ## What it does
-/// Detects duplicate elements in `__all__` definitions.
-///
-/// ## Why is this bad?
-/// Duplicate elements in `__all__` serve no purpose and can indicate copy-paste errors or
-/// incomplete refactoring.
-///
-/// ## Example
-/// ```python
-/// __all__ = [
-///     "DatabaseConnection",
-///     "Product",
-///     "User",
-///     "DatabaseConnection",  # Duplicate
-/// ]
-/// ```
-///
-/// Use instead:
-/// ```python
-/// __all__ = [
-///     "DatabaseConnection",
-///     "Product",
-///     "User",
-/// ]
-/// ```
-///
-/// ## Fix Safety
-/// This rule's fix is marked as unsafe if the replacement would remove comments attached to the
-/// original expression, potentially losing important context or documentation.
-///
-/// For example:
-/// ```python
-/// __all__ = [
-///     "PublicAPI",
-///     # TODO: Remove this in v2.0
-///     "PublicAPI",  # Deprecated alias
-/// ]
-/// ```
+#[doc = r#"## What it does
+Detects duplicate elements in `__all__` definitions.
+
+## Why is this bad?
+Duplicate elements in `__all__` serve no purpose and can indicate copy-paste errors or
+incomplete refactoring.
+
+## Example
+```python
+__all__ = [
+    "DatabaseConnection",
+    "Product",
+    "User",
+    "DatabaseConnection",  # Duplicate
+]
+```
+
+Use instead:
+```python
+__all__ = [
+    "DatabaseConnection",
+    "Product",
+    "User",
+]
+```
+
+## Fix Safety
+This rule's fix is marked as unsafe if the replacement would remove comments attached to the
+original expression, potentially losing important context or documentation.
+
+For example:
+```python
+__all__ = [
+    "PublicAPI",
+    # TODO: Remove this in v2.0
+    "PublicAPI",  # Deprecated alias
+]
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.0", category = Category::Correctness)]
 pub(crate) struct DuplicateEntryInDunderAll;
@@ -65,7 +65,6 @@ impl Violation for DuplicateEntryInDunderAll {
     }
 }
 
-/// Apply RUF068 to `StmtAssign` AST node. For example: `__all__ = ["a", "b", "a"]`.
 pub(crate) fn duplicate_entry_in_dunder_all_assign(
     checker: &Checker,
     ast::StmtAssign { value, targets, .. }: &ast::StmtAssign,
@@ -75,7 +74,6 @@ pub(crate) fn duplicate_entry_in_dunder_all_assign(
     }
 }
 
-/// Apply RUF068 to `StmtAugAssign` AST node. For example: `__all__ += ["a", "b", "a"]`.
 pub(crate) fn duplicate_entry_in_dunder_all_aug_assign(
     checker: &Checker,
     node: &ast::StmtAugAssign,
@@ -85,7 +83,6 @@ pub(crate) fn duplicate_entry_in_dunder_all_aug_assign(
     }
 }
 
-/// Apply RUF068 to `__all__.extend()`.
 pub(crate) fn duplicate_entry_in_dunder_all_extend_call(
     checker: &Checker,
     ast::ExprCall {
@@ -105,8 +102,6 @@ pub(crate) fn duplicate_entry_in_dunder_all_extend_call(
     }
 }
 
-/// Apply RUF068 to a `StmtAnnAssign` AST node.
-/// For example: `__all__: list[str] = ["a", "b", "a"]`.
 pub(crate) fn duplicate_entry_in_dunder_all_ann_assign(
     checker: &Checker,
     node: &ast::StmtAnnAssign,
@@ -116,9 +111,6 @@ pub(crate) fn duplicate_entry_in_dunder_all_ann_assign(
     }
 }
 
-/// RUF068
-/// This routine checks whether `__all__` contains duplicated entries, and emits
-/// a violation if it does.
 fn duplicate_entry_in_dunder_all(checker: &Checker, target: &ast::Expr, value: &ast::Expr) {
     let ast::Expr::Name(ast::ExprName { id, .. }) = target else {
         return;

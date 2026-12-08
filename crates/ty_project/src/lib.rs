@@ -51,82 +51,33 @@ mod uv;
 mod walk;
 pub mod watch;
 
-/// The project as a Salsa ingredient.
-///
-/// ## How is a project different from a program?
-/// There are two (related) motivations:
-///
-/// 1. Program is defined in `ty_python_core` and it can't reference the settings types for the linter and formatter
-///    without introducing a cyclic dependency. The project is defined in a higher level crate
-///    where it can reference these setting types.
-/// 2. Running `ruff check` with different target versions results in different programs (settings) but
-///    it remains the same project. That's why program is a narrowed view of the project only
-///    holding on to the most fundamental settings required for checking.
 #[salsa::input(heap_size=ruff_memory_usage::heap_size)]
 #[derive(Debug)]
 pub struct Project {
-    /// The files that are open in the project.
     #[returns(ref)]
     #[default]
     open_fileset: FxHashSet<File>,
 
-    /// The first-party files of this project.
     #[default]
     #[returns(ref)]
     file_set: IndexedFiles,
 
-    /// The metadata describing the project, including the unresolved options.
-    ///
-    /// We box the metadata here because it's a fairly large type and
-    /// reducing the size of `Project` helps reduce the size of the
-    /// salsa allocated table for `Project`.
     #[returns(deref)]
     pub metadata: Box<ProjectMetadata>,
 
-    /// The resolved project settings.
-    ///
-    /// We box the metadata here because it's a fairly large type and
-    /// reducing the size of `Project` helps reduce the size of the
-    /// salsa allocated table for `Project`.
     #[returns(deref)]
     pub settings: Box<Settings>,
 
-    /// The settings used to construct the Python program for this project.
     #[returns(ref)]
     pub program_settings: ProgramSettings,
 
-    /// The paths that should be included when checking this project.
-    ///
-    /// The default (when this list is empty) is to include all files in the project root
-    /// (that satisfy the configured include and exclude patterns).
-    /// However, it's sometimes desired to only check a subset of the project, e.g. to see
-    /// the diagnostics for a single file or a folder.
-    ///
-    /// This list gets initialized by the paths passed to `ty check <paths>`
-    ///
-    /// ## How is this different from `open_files`?
-    ///
-    /// The `included_paths` is closely related to `open_files`. The only difference is that
-    /// `open_files` is already a resolved set of files whereas `included_paths` is only a list of paths
-    /// that are resolved to files by indexing them. The other difference is that
-    /// new files added to any directory in `included_paths` will be indexed and added to the project
-    /// whereas `open_files` needs to be updated manually (e.g. by the IDE).
-    ///
-    /// In short, `open_files` is cheaper in contexts where the set of files is known, like
-    /// in an IDE when the user only wants to check the open tabs. This could be modeled
-    /// with `included_paths` too but it would require an explicit walk dir step that's simply unnecessary.
     #[default]
     #[returns(deref)]
     included_paths_list: Vec<SystemPathBuf>,
 
-    /// Diagnostics that were generated when resolving the project settings.
     #[returns(deref)]
     settings_diagnostics: Vec<OptionDiagnostic>,
 
-    /// The mode in which the project should be checked.
-    ///
-    /// This changes the behavior of `check` to either check only the open files or all files in
-    /// the project including the virtual files that might exists in the editor.
     #[default]
     #[returns(copy)]
     check_mode: CheckMode,
@@ -135,51 +86,30 @@ pub struct Project {
     #[returns(copy)]
     verbose_flag: bool,
 
-    /// Whether to enforce exclusion rules even to files explicitly passed to ty on the command line.
     #[default]
     #[returns(copy)]
     force_exclude_flag: bool,
 }
 
-/// A progress reporter.
 pub trait ProgressReporter: Send + Sync {
-    /// Initialize the reporter with the number of files.
     fn set_files(&mut self, files: usize);
 
-    /// Report the completion of checking a given file along with its diagnostics.
     fn report_checked_file(&self, db: &ProjectDatabase, file: File, diagnostics: &[Diagnostic]);
 
-    /// Reports settings or IO related diagnostics. The diagnostics
-    /// can belong to different files or no file at all.
-    /// But it's never a file for which [`Self::report_checked_file`] gets called.
     fn report_diagnostics(&mut self, db: &ProjectDatabase, diagnostics: Vec<Diagnostic>);
 }
 
-/// An owned progress reporter for a project or standalone-script uv metadata request.
-///
-/// The worker calls [`Self::started`] and [`Self::finished`] around each uv invocation. The reporter
-/// stays alive across rescheduled requests. The host calls [`Self::completed`] after handling the
-/// final result, or drops the reporter if the request is abandoned.
-/// Background synchronization may move the reporter between threads and outlive the operation that
-/// scheduled it. Implementations must not retain a database because doing so could keep a cancelled
-/// database snapshot alive until synchronization finishes.
 pub trait UvSyncProgress: Send {
-    /// Called immediately before running uv. Cancelled queued requests do not call this method.
     fn started(&mut self) {}
 
-    /// Called when uv returns, including when it returns an error.
     fn finished(&mut self) {}
 
-    /// Called after the final synchronization result is handled, including errors.
-    /// Requests that are rescheduled keep their reporter without completing it.
     fn completed(self: Box<Self>) {}
 }
 
-/// Creates progress reporting when a project metadata refresh is scheduled.
 pub type ProjectSyncProgressFactory<'a> =
     dyn Fn(&dyn Db, Project) -> Option<Box<dyn UvSyncProgress>> + 'a;
 
-/// Reporter that collects all diagnostics into a `Vec`.
 #[derive(Default)]
 pub struct CollectReporter(std::sync::Mutex<Vec<Diagnostic>>);
 
@@ -215,7 +145,6 @@ impl ProgressReporter for CollectReporter {
 
 #[salsa::tracked]
 impl Project {
-    /// Create a project from resolved metadata and settings.
     fn from_metadata(
         db: &dyn Db,
         metadata: ProjectMetadata,
@@ -237,9 +166,6 @@ impl Project {
         .new(db)
     }
 
-    /// Permanently freezes the most heavily read immutable project and program inputs.
-    ///
-    /// This is intentionally not exhaustive.
     fn freeze(self, db: &mut dyn Db) {
         let durability = Durability::NEVER_CHANGE;
         let program_settings = self.program_settings(db).clone();
@@ -280,8 +206,6 @@ impl Project {
         Program::from_settings(db, self.program_settings(db))
     }
 
-    /// Extract dependency information for the resolved Python environment. Unrelated settings and
-    /// source ranges do not invalidate import inference when the extracted information is equal.
     #[salsa::tracked(returns(ref), heap_size=ruff_memory_usage::heap_size)]
     pub(crate) fn dependency_metadata(
         self,
@@ -340,7 +264,6 @@ impl Project {
         }
     }
 
-    /// Update or clear the environment error while retaining the last working search paths.
     fn update_environment_error(self, db: &mut dyn Db, error: &ToProgramSettingsError) {
         let mut settings = self.program_settings(db).clone();
         let last_usable = match settings.python_environment {
@@ -365,22 +288,11 @@ impl Project {
         self.metadata(db).name()
     }
 
-    /// Returns the resolved linter rules for the project.
-    ///
-    /// This is a salsa query to prevent re-computing queries if other, unrelated
-    /// settings change. For example, we don't want that changing the terminal settings
-    /// invalidates any type checking queries.
     #[salsa::tracked(returns(deref), heap_size=ruff_memory_usage::heap_size)]
     pub fn rules(self, db: &dyn Db) -> Arc<RuleSelection> {
         self.settings(db).to_rules()
     }
 
-    /// Returns whether `path` is part of the project and included (see `included_paths_list`).
-    ///
-    /// Unlike [Self::files], this method does not respect `.gitignore` files. It only checks
-    /// the project's include and exclude settings as well as the paths that were passed to `ty check <paths>`.
-    /// This means, that this method is an over-approximation of `Self::files` and may return `true` for paths
-    /// that won't be included when checking the project because they're ignored in a `.gitignore` file.
     pub fn is_file_included(self, db: &dyn Db, path: &SystemPath) -> IncludeResult {
         ProjectFilesFilter::from_project(db, self)
             .is_file_included(path, GlobFilterCheckMode::Adhoc)
@@ -394,8 +306,6 @@ impl Project {
         )
     }
 
-    /// Rediscovers this project from `path` and applies its metadata and settings.
-    /// If discovery fails, the project is left unchanged.
     fn rediscover(
         self,
         db: &mut dyn Db,
@@ -452,7 +362,6 @@ impl Project {
         Ok(self.reload(db, metadata, settings, settings_diagnostics))
     }
 
-    /// Reload the project after its metadata or settings have changed.
     pub fn reload(
         self,
         db: &mut dyn Db,
@@ -492,10 +401,6 @@ impl Project {
         }
     }
 
-    /// Replace stored settings diagnostics after recomputing program settings.
-    ///
-    /// This is used when a change affects [`ty_python_core::program::ProgramSettings`] without
-    /// reloading the full project.
     fn update_settings_diagnostics(
         self,
         db: &mut dyn Db,
@@ -506,7 +411,6 @@ impl Project {
         }
     }
 
-    /// Checks the project and its dependencies according to the project's check mode.
     fn check(self, db: &ProjectDatabase, reporter: &mut dyn ProgressReporter) {
         let project_span = tracing::debug_span!("Project::check");
         let _span = project_span.enter();
@@ -577,7 +481,6 @@ impl Project {
         );
     }
 
-    /// Opens a file in the project.
     pub fn open_file(self, db: &mut dyn Db, file: File) {
         tracing::debug!("Opening file `{}`", file.path(db));
 
@@ -586,7 +489,6 @@ impl Project {
         self.set_open_files(db, open_files);
     }
 
-    /// Closes a file in the project.
     pub fn close_file(self, db: &mut dyn Db, file: File) -> bool {
         tracing::debug!("Closing file `{}`", file.path(db));
 
@@ -624,16 +526,6 @@ impl Project {
         self.force_exclude_flag(db)
     }
 
-    /// Returns the paths that should be checked.
-    ///
-    /// The default is to check the entire project in which case this method returns
-    /// the project root. However, users can specify to only check specific sub-folders or
-    /// even files of a project by using `ty check <paths>`. In that case, this method
-    /// returns the provided absolute paths.
-    ///
-    /// Note: The CLI doesn't prohibit users from specifying paths outside the project root.
-    /// This can be useful to check arbitrary files, but it isn't something we recommend.
-    /// We should try to support this use case but it's okay if there are some limitations around it.
     fn included_paths_or_root(self, db: &dyn Db) -> &[SystemPathBuf] {
         match self.included_paths_list(db) {
             [] => std::slice::from_ref(&self.metadata(db).root),
@@ -641,12 +533,10 @@ impl Project {
         }
     }
 
-    /// Returns the open files in the project.
     fn open_files(self, db: &dyn Db) -> &FxHashSet<File> {
         self.open_fileset(db)
     }
 
-    /// Sets the open files in the project.
     #[tracing::instrument(level = "debug", skip(self, db))]
     pub fn set_open_files(self, db: &mut dyn Db, open_files: FxHashSet<File>) {
         tracing::debug!("Set open project files (count: {})", open_files.len());
@@ -654,15 +544,12 @@ impl Project {
         self.set_open_fileset(db).to(open_files);
     }
 
-    /// Permanently marks the project as never having open files, so reads of the
-    /// open-file state record no salsa dependency. Any later write panics.
     fn freeze_open_files(self, db: &mut dyn Db) {
         self.set_open_fileset(db)
             .with_durability(Durability::NEVER_CHANGE)
             .to(FxHashSet::default());
     }
 
-    /// This takes the open files from the project and returns them.
     fn take_open_files(self, db: &mut dyn Db) -> FxHashSet<File> {
         tracing::debug!("Take open project files");
 
@@ -684,9 +571,6 @@ impl Project {
         index.remove(file);
     }
 
-    /// Removes all indexed project files under `paths`.
-    ///
-    /// This is a no-op if the project files are still lazily indexed.
     #[tracing::instrument(level = "debug", skip(self, db, paths))]
     fn remove_files_under<P, I>(self, db: &mut dyn Db, paths: I)
     where
@@ -750,9 +634,6 @@ impl Project {
         index.insert(file, is_script);
     }
 
-    /// Replaces the diagnostics from indexing the project files with `diagnostics`.
-    ///
-    /// This is a no-op if the project files haven't been indexed yet.
     fn replace_index_diagnostics(self, db: &mut dyn Db, diagnostics: Vec<Diagnostic>) {
         match self.file_set(db).get() {
             Index::Lazy(_) => return,
@@ -767,16 +648,12 @@ impl Project {
         index.set_diagnostics(diagnostics);
     }
 
-    /// Returns whether `file` itself is an explicit check path.
-    ///
-    /// Including a parent directory does not count as explicitly including the file.
     fn is_file_explicitly_included(self, db: &dyn Db, file: File) -> bool {
         self.included_paths_or_root(db)
             .iter()
             .any(|path| file.path(db) == path)
     }
 
-    /// Returns the files belonging to this project.
     pub fn files(self, db: &dyn Db) -> Indexed<'_> {
         let files = self.file_set(db);
 
@@ -801,10 +678,6 @@ impl Project {
         }
     }
 
-    /// Returns all scripts in the project, including explicitly opened scripts.
-    ///
-    /// Scripts are identified solely by the presence of a PEP 723 script metadata block.
-    /// For open files, this includes unsaved changes.
     pub fn script_files(self, db: &dyn Db) -> ScriptFiles<'_> {
         ScriptFiles {
             db,
@@ -813,7 +686,6 @@ impl Project {
         }
     }
 
-    /// Returns the scripts whose uv environments need preparing at startup or after a reload.
     pub fn scripts_to_synchronize(self, db: &dyn Db) -> Vec<File> {
         if self.metadata(db).script_uv_override() == Some(false) {
             return Vec::new();
@@ -829,7 +701,6 @@ impl Project {
         }
     }
 
-    /// Check if the project's settings have any issues
     pub fn check_settings(&self, db: &dyn Db) -> Vec<Diagnostic> {
         let metadata = self.metadata(db);
         let uv_diagnostic = metadata.uv_diagnostic(db).or_else(|| {
@@ -855,7 +726,6 @@ impl Project {
     }
 }
 
-/// An iterable view of a project's scripts.
 pub struct ScriptFiles<'db> {
     db: &'db dyn Db,
     indexed: Indexed<'db>,
@@ -863,7 +733,6 @@ pub struct ScriptFiles<'db> {
 }
 
 impl ScriptFiles<'_> {
-    /// Iterates over the scripts without duplicates.
     pub fn iter(&self) -> impl Iterator<Item = File> + '_ {
         let indexed = self.indexed.scripts();
         indexed.iter().copied().chain(
@@ -884,11 +753,6 @@ fn check_file(db: &dyn Db, file: File) -> Vec<Diagnostic> {
         .unwrap_or_else(|diagnostic| vec![diagnostic.clone()])
 }
 
-/// Returns whether semantic checking and semantic diagnostics should run for `file`.
-///
-/// Scripts with invalid configuration still produce configuration diagnostics and retain a program
-/// for editor operations, but their semantic diagnostics must not be reported.
-/// Call this outside Salsa queries because uv initialization progress is untracked.
 pub fn should_check_semantics(db: &dyn Db, file: File) -> bool {
     if !db.should_check_file(file) || db.uv_environments().is_initialization_pending(db, file) {
         return false;
@@ -901,7 +765,6 @@ pub fn should_check_semantics(db: &dyn Db, file: File) -> bool {
     script.has_valid_settings(db)
 }
 
-/// Whether this is a first-party file, independently of which files receive diagnostics.
 #[salsa::tracked(returns(copy))]
 pub(crate) fn is_project_file(db: &dyn Db, file: File) -> bool {
     if file.path(db).is_vendored_path() {
@@ -912,16 +775,6 @@ pub(crate) fn is_project_file(db: &dyn Db, file: File) -> bool {
     project.files(db).contains(file) || project.open_files(db).contains(&file)
 }
 
-/// Returns `true` if the file should be checked.
-///
-/// This depends on the project's check mode:
-/// * For [`CheckMode::OpenFiles`], it checks if the file is explicitly in the open file set.
-/// * For [`CheckMode::AllFiles`], it checks if the file is virtual, indexed in the project, or in
-///   the open file set.
-///
-/// This query provides a per-file backdating boundary around the project-wide file sets. Updating
-/// either set still revalidates this query, but unchanged results are backdated before invalidation
-/// reaches semantic-index and type-inference queries.
 #[salsa::tracked(returns(copy))]
 pub(crate) fn should_check_file(db: &dyn Db, file: File) -> bool {
     let project = db.project();
@@ -965,11 +818,8 @@ pub(crate) fn should_check_file(db: &dyn Db, file: File) -> bool {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProjectReloadResult {
-    /// Neither project metadata nor settings changed.
     Unchanged,
-    /// Project metadata or settings changed.
     Changed {
-        /// Whether the indexed project files changed.
         files_changed: bool,
     },
 }

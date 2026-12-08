@@ -12,29 +12,29 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for `__bool__` implementations that return a type other than `bool`.
-///
-/// ## Why is this bad?
-/// The `__bool__` method should return a `bool` object. Returning a different
-/// type may cause unexpected behavior.
-///
-/// ## Example
-/// ```python
-/// class Foo:
-///     def __bool__(self):
-///         return 2
-/// ```
-///
-/// Use instead:
-/// ```python
-/// class Foo:
-///     def __bool__(self):
-///         return True
-/// ```
-///
-/// ## References
-/// - [Python documentation: The `__bool__` method](https://docs.python.org/3/reference/datamodel.html#object.__bool__)
+#[doc = r#"## What it does
+Checks for `__bool__` implementations that return a type other than `bool`.
+
+## Why is this bad?
+The `__bool__` method should return a `bool` object. Returning a different
+type may cause unexpected behavior.
+
+## Example
+```python
+class Foo:
+    def __bool__(self):
+        return 2
+```
+
+Use instead:
+```python
+class Foo:
+    def __bool__(self):
+        return True
+```
+
+## References
+- [Python documentation: The `__bool__` method](https://docs.python.org/3/reference/datamodel.html#object.__bool__)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.0", category = Category::Suspicious)]
 pub(crate) struct InvalidBoolReturnType;
@@ -46,7 +46,6 @@ impl Violation for InvalidBoolReturnType {
     }
 }
 
-/// PLE0304
 pub(crate) fn invalid_bool_return(checker: &Checker, function_def: &ast::StmtFunctionDef) {
     if function_def.name.as_str() != "__bool__" {
         return;

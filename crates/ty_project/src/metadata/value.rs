@@ -11,13 +11,13 @@ use crate::glob::{
     AbsolutePortableGlobPattern, PortableGlobError, PortableGlobKind, PortableGlobPattern,
 };
 
-/// A possibly relative path in a configuration file.
-///
-/// Relative paths in configuration files or from CLI options
-/// require different anchoring:
-///
-/// * CLI: The path is relative to the current working directory
-/// * Configuration file: The path is relative to the project's or script's configuration root.
+#[doc = " A possibly relative path in a configuration file."]
+#[doc = ""]
+#[doc = " Relative paths in configuration files or from CLI options"]
+#[doc = " require different anchoring:"]
+#[doc = ""]
+#[doc = " * CLI: The path is relative to the current working directory"]
+#[doc = " * Configuration file: The path is relative to the project's or script's configuration root."]
 #[derive(
     Debug,
     Clone,
@@ -48,7 +48,6 @@ impl RelativePathBuf {
         Self::new(path, ValueSource::Editor)
     }
 
-    /// Returns the relative path as specified by the user.
     pub fn path(&self) -> &SystemPath {
         &self.0
     }
@@ -61,7 +60,6 @@ impl RelativePathBuf {
         self.0.range()
     }
 
-    /// Resolves the absolute path for `self` based on its origin.
     pub fn absolute(&self, configuration_root: &SystemPath, system: &dyn System) -> SystemPathBuf {
         let relative_to = match self.0.source() {
             ValueSource::File(_) | ValueSource::ScriptMetadata(_) => configuration_root,
@@ -125,7 +123,6 @@ impl RelativeGlobPattern {
         Self::new(pattern, ValueSource::Cli)
     }
 
-    /// Resolves the absolute pattern for `self` based on its origin.
     pub(crate) fn absolute(
         &self,
         project_root: &SystemPath,

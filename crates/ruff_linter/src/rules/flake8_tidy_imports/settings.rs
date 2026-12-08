@@ -10,7 +10,7 @@ use ruff_macros::CacheKey;
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct ApiBan {
-    /// The message to display when the API is used.
+    #[doc = " The message to display when the API is used."]
     pub(crate) msg: String,
 }
 
@@ -24,10 +24,10 @@ impl Display for ApiBan {
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub enum Strictness {
-    /// Ban imports that extend into the parent module or beyond.
+    #[doc = " Ban imports that extend into the parent module or beyond."]
     #[default]
     Parents,
-    /// Ban all relative imports.
+    #[doc = " Ban all relative imports."]
     All,
 }
 
@@ -167,9 +167,7 @@ impl ImportSelector {
 }
 
 pub(crate) enum ImportMatch {
-    /// Matched all imports (no specific name).
     All,
-    /// Matched a specific import by name.
     Named(String),
 }
 

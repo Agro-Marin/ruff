@@ -1,5 +1,3 @@
-//! Extract `# noqa`, `# isort: skip`, and `# TODO` directives from tokenized source.
-
 use std::iter::Peekable;
 use std::str::FromStr;
 
@@ -40,9 +38,7 @@ impl Flags {
 
 #[derive(Default, Debug)]
 pub struct IsortDirectives {
-    /// Ranges for which sorting is disabled
     pub(crate) exclusions: Vec<TextRange>,
-    /// Text positions at which splits should be inserted
     pub(crate) splits: Vec<TextSize>,
     pub(crate) skip_file: bool,
 }
@@ -105,7 +101,6 @@ where
     }
 }
 
-/// Extract a mapping from logical line to noqa line.
 fn extract_noqa_line_for(tokens: &Tokens, locator: &Locator, indexer: &Indexer) -> NoqaMapping {
     let mut string_mappings = Vec::new();
 
@@ -191,7 +186,6 @@ fn extract_noqa_line_for(tokens: &Tokens, locator: &Locator, indexer: &Indexer) 
     mappings
 }
 
-/// Extract a set of ranges over which to disable isort.
 fn extract_isort_directives(locator: &Locator, comment_ranges: &CommentRanges) -> IsortDirectives {
     let mut exclusions: Vec<TextRange> = Vec::default();
     let mut splits: Vec<TextSize> = Vec::default();
@@ -241,20 +235,14 @@ fn extract_isort_directives(locator: &Locator, comment_ranges: &CommentRanges) -
     }
 }
 
-/// A comment that contains a [`TodoDirective`]
 pub(crate) struct TodoComment<'a> {
-    /// The comment's text
     pub(crate) content: &'a str,
-    /// The directive found within the comment.
     pub(crate) directive: TodoDirective<'a>,
-    /// The comment's actual [`TextRange`].
     pub(crate) range: TextRange,
-    /// The comment range's position in [`Indexer::comment_ranges`]
     pub(crate) range_index: usize,
 }
 
 impl<'a> TodoComment<'a> {
-    /// Attempt to transform a normal comment into a [`TodoComment`].
     pub(crate) fn from_comment(
         content: &'a str,
         range: TextRange,
@@ -271,16 +259,12 @@ impl<'a> TodoComment<'a> {
 
 #[derive(Debug, PartialEq)]
 pub(crate) struct TodoDirective<'a> {
-    /// The actual directive
     pub(crate) content: &'a str,
-    /// The directive's [`TextRange`] in the file.
     pub(crate) range: TextRange,
-    /// The directive's kind: HACK, XXX, FIXME, or TODO.
     pub(crate) kind: TodoDirectiveKind,
 }
 
 impl<'a> TodoDirective<'a> {
-    /// Extract a [`TodoDirective`] from a comment.
     pub(crate) fn from_comment(comment: &'a str, comment_range: TextRange) -> Option<Self> {
         let mut subset = comment;
 

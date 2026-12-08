@@ -10,56 +10,56 @@ use crate::codes::Category;
 use crate::preview::is_mutable_default_in_dataclass_field_enabled;
 use crate::rules::ruff::helpers::{dataclass_kind, is_class_var_annotation, is_dataclass_field};
 
-/// ## What it does
-/// Checks for mutable default values in dataclass attributes.
-///
-/// ## Why is this bad?
-/// Mutable default values share state across all instances of the dataclass.
-/// This can lead to bugs when the attributes are changed in one instance, as
-/// those changes will unexpectedly affect all other instances.
-///
-/// Instead of sharing mutable defaults, use the `field(default_factory=...)`
-/// pattern.
-///
-/// If the default value is intended to be mutable, it must be annotated with
-/// `typing.ClassVar`; otherwise, a `ValueError` will be raised.
-///
-/// In [preview](https://docs.astral.sh/ruff/preview/) this rule also detects mutable defaults passed via the `default` keyword
-/// argument in `field()` (for stdlib dataclasses), `attrs.field()`, `attr.ib()`,
-/// and `attr.attrib()` calls.
-///
-/// ## Example
-/// ```python
-/// from dataclasses import dataclass
-///
-///
-/// @dataclass
-/// class A:
-///     # A list without a `default_factory` or `ClassVar` annotation
-///     # will raise a `ValueError`.
-///     mutable_default: list[int] = []
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from dataclasses import dataclass, field
-///
-///
-/// @dataclass
-/// class A:
-///     mutable_default: list[int] = field(default_factory=list)
-/// ```
-///
-/// Or:
-/// ```python
-/// from dataclasses import dataclass
-/// from typing import ClassVar
-///
-///
-/// @dataclass
-/// class A:
-///     mutable_default: ClassVar[list[int]] = []
-/// ```
+#[doc = r#"## What it does
+Checks for mutable default values in dataclass attributes.
+
+## Why is this bad?
+Mutable default values share state across all instances of the dataclass.
+This can lead to bugs when the attributes are changed in one instance, as
+those changes will unexpectedly affect all other instances.
+
+Instead of sharing mutable defaults, use the `field(default_factory=...)`
+pattern.
+
+If the default value is intended to be mutable, it must be annotated with
+`typing.ClassVar`; otherwise, a `ValueError` will be raised.
+
+In [preview](https://docs.astral.sh/ruff/preview/) this rule also detects mutable defaults passed via the `default` keyword
+argument in `field()` (for stdlib dataclasses), `attrs.field()`, `attr.ib()`,
+and `attr.attrib()` calls.
+
+## Example
+```python
+from dataclasses import dataclass
+
+
+@dataclass
+class A:
+    # A list without a `default_factory` or `ClassVar` annotation
+    # will raise a `ValueError`.
+    mutable_default: list[int] = []
+```
+
+Use instead:
+```python
+from dataclasses import dataclass, field
+
+
+@dataclass
+class A:
+    mutable_default: list[int] = field(default_factory=list)
+```
+
+Or:
+```python
+from dataclasses import dataclass
+from typing import ClassVar
+
+
+@dataclass
+class A:
+    mutable_default: ClassVar[list[int]] = []
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.262", category = Category::Suspicious)]
 pub(crate) struct MutableDataclassDefault;
@@ -71,7 +71,6 @@ impl Violation for MutableDataclassDefault {
     }
 }
 
-/// RUF008
 pub(crate) fn mutable_dataclass_default(checker: &Checker, class_def: &ast::StmtClassDef) {
     let semantic = checker.semantic();
 

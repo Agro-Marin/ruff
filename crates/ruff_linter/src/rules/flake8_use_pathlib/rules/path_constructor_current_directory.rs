@@ -12,34 +12,34 @@ use crate::fix::edits::{Parentheses, remove_argument};
 use crate::rules::flake8_use_pathlib::helpers::is_pure_path_subclass_with_preview;
 use crate::{AlwaysFixableViolation, Applicability, Edit, Fix};
 
-/// ## What it does
-/// Checks for `pathlib.Path` objects that are initialized with the current
-/// directory.
-///
-/// ## Why is this bad?
-/// The `Path()` constructor defaults to the current directory, so passing it
-/// in explicitly (as `"."`) is unnecessary.
-///
-/// ## Example
-/// ```python
-/// from pathlib import Path
-///
-/// _ = Path(".")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from pathlib import Path
-///
-/// _ = Path()
-/// ```
-///
-/// ## Fix safety
-/// This fix is marked unsafe if there are comments inside the parentheses, as applying
-/// the fix will delete them.
-///
-/// ## References
-/// - [Python documentation: `Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+#[doc = r#"## What it does
+Checks for `pathlib.Path` objects that are initialized with the current
+directory.
+
+## Why is this bad?
+The `Path()` constructor defaults to the current directory, so passing it
+in explicitly (as `"."`) is unnecessary.
+
+## Example
+```python
+from pathlib import Path
+
+_ = Path(".")
+```
+
+Use instead:
+```python
+from pathlib import Path
+
+_ = Path()
+```
+
+## Fix safety
+This fix is marked unsafe if there are comments inside the parentheses, as applying
+the fix will delete them.
+
+## References
+- [Python documentation: `Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.279", category = Category::Pedantic)]
 pub(crate) struct PathConstructorCurrentDirectory;
@@ -55,7 +55,6 @@ impl AlwaysFixableViolation for PathConstructorCurrentDirectory {
     }
 }
 
-/// PTH201
 pub(crate) fn path_constructor_current_directory(
     checker: &Checker,
     call: &ExprCall,

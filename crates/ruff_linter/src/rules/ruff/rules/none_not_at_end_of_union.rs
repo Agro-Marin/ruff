@@ -11,28 +11,28 @@ use crate::codes::Category;
 use crate::fix::edits::pad;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for type annotations where `None` is not at the end of a union.
-///
-/// ## Why is this bad?
-/// Type annotation unions are commutative, meaning that the order of the elements
-/// does not matter. The `None` literal represents the absence of a value. For
-/// readability, it's preferred to write the more informative type expressions first.
-///
-/// ## Example
-/// ```python
-/// def func(arg: None | int): ...
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def func(arg: int | None): ...
-/// ```
-///
-/// ## References
-/// - [Python documentation: Union type](https://docs.python.org/3/library/stdtypes.html#types-union)
-/// - [Python documentation: `typing.Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)
-/// - [Python documentation: `None`](https://docs.python.org/3/library/constants.html#None)
+#[doc = r#"## What it does
+Checks for type annotations where `None` is not at the end of a union.
+
+## Why is this bad?
+Type annotation unions are commutative, meaning that the order of the elements
+does not matter. The `None` literal represents the absence of a value. For
+readability, it's preferred to write the more informative type expressions first.
+
+## Example
+```python
+def func(arg: None | int): ...
+```
+
+Use instead:
+```python
+def func(arg: int | None): ...
+```
+
+## References
+- [Python documentation: Union type](https://docs.python.org/3/library/stdtypes.html#types-union)
+- [Python documentation: `typing.Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)
+- [Python documentation: `None`](https://docs.python.org/3/library/constants.html#None)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.0", category = Category::Style)]
 pub(crate) struct NoneNotAtEndOfUnion;
@@ -50,13 +50,6 @@ impl Violation for NoneNotAtEndOfUnion {
     }
 }
 
-/// Returns `true` if a union expression contains nested sub-unions that would
-/// need to be flattened by a fix.
-///
-/// For PEP 604 unions (`a | b | c`), the AST is left-recursive: `(a | b) | c`.
-/// Only right-hand unions indicate actual nesting from parenthesization, e.g.
-/// `a | (b | c)`. For `typing.Union`, any tuple element that is itself a union
-/// is considered nested.
 fn has_nested_union(semantic: &SemanticModel, expr: &Expr) -> bool {
     match expr {
         Expr::BinOp(ExprBinOp {
@@ -76,8 +69,6 @@ fn has_nested_union(semantic: &SemanticModel, expr: &Expr) -> bool {
     }
 }
 
-/// Returns `true` if `expr` is itself a union type (PEP 604 `|` or
-/// `typing.Union[...]`).
 fn is_union_expr(semantic: &SemanticModel, expr: &Expr) -> bool {
     match expr {
         Expr::BinOp(ExprBinOp {
@@ -89,7 +80,6 @@ fn is_union_expr(semantic: &SemanticModel, expr: &Expr) -> bool {
     }
 }
 
-/// RUF036
 pub(crate) fn none_not_at_end_of_union<'a>(checker: &Checker, union: &'a Expr) {
     let semantic = checker.semantic();
 

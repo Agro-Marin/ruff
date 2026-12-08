@@ -6,7 +6,6 @@ use ruff_text_size::{Ranged, TextSize};
 use ty_python_core::ProgramFile;
 use ty_python_semantic::SemanticModel;
 
-/// Returns the range of the symbol if it can be renamed, None if not.
 pub fn can_rename(
     db: &dyn Db,
     file: ProgramFile<'_>,
@@ -48,8 +47,6 @@ pub fn can_rename(
     Some(goto_target.range())
 }
 
-/// Perform a rename operation on the symbol at the given position.
-/// Returns all locations that need to be updated with the new name.
 pub fn rename(
     db: &dyn Db,
     file: ProgramFile<'_>,
@@ -77,7 +74,6 @@ pub fn rename(
     references(db, file, &goto_target, rename_mode)
 }
 
-/// Helper function to check if a file is included in the project.
 fn is_file_in_project(db: &dyn Db, file: File) -> bool {
     file.path(db).is_system_virtual_path() || db.project().files(db).contains(file)
 }
@@ -2021,8 +2017,6 @@ DC(f=1)
         ");
     }
 
-    /// Renaming from the setter's function name should rename the getter,
-    /// the decorator reference, and the setter function name itself.
     #[test]
     fn rename_property_from_setter() {
         let test = CursorTest::builder()
@@ -2072,8 +2066,6 @@ DC(f=1)
         ");
     }
 
-    /// Renaming from the decorator reference (`@my_property.setter`)
-    /// should rename everything.
     #[test]
     fn rename_property_from_decorator() {
         let test = CursorTest::builder()
@@ -2123,8 +2115,6 @@ DC(f=1)
         ");
     }
 
-    /// Renaming from a usage site should rename the property getter,
-    /// setter, and decorator.
     #[test]
     fn rename_property_from_usage() {
         let test = CursorTest::builder()
@@ -2174,8 +2164,6 @@ DC(f=1)
         ");
     }
 
-    /// Two different properties in the same class: renaming one should
-    /// not affect the other.
     #[test]
     fn rename_property_no_cross_contamination() {
         let test = CursorTest::builder()
@@ -2217,8 +2205,6 @@ DC(f=1)
         ");
     }
 
-    /// A non-property decorator that happens to have a `.setter` attribute
-    /// should not trigger property rename behavior.
     #[test]
     fn rename_non_property_setter_decorator() {
         let test = CursorTest::builder()
@@ -2254,8 +2240,6 @@ DC(f=1)
         ");
     }
 
-    /// When renaming the decorated function (not the one referenced in the decorator),
-    /// we should only rename that function, not the one in the decorator.
     #[test]
     fn rename_non_property_setter_decorator_from_decorated() {
         let test = CursorTest::builder()
@@ -2289,8 +2273,6 @@ DC(f=1)
         ");
     }
 
-    /// A property with differently-named getter and setter should not link them
-    /// together during rename. This is an unusual pattern but valid Python.
     #[test]
     fn rename_property_with_different_setter_name() {
         let test = CursorTest::builder()

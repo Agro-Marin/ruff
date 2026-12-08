@@ -13,56 +13,56 @@ use crate::fix::edits::pad;
 use crate::preview::is_pep604_future_annotations_fix_enabled;
 use crate::{Applicability, Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Check for type annotations that can be rewritten based on [PEP 604] syntax.
-///
-/// ## Why is this bad?
-/// [PEP 604] introduced a new syntax for union type annotations based on the
-/// `|` operator. This syntax is more concise and readable than the previous
-/// `typing.Union` and `typing.Optional` syntaxes.
-///
-/// This rule is enabled when targeting Python 3.10 or later (see:
-/// [`target-version`]). By default, it's _also_ enabled for earlier Python
-/// versions if `from __future__ import annotations` is present, as
-/// `__future__` annotations are not evaluated at runtime. If your code relies
-/// on runtime type annotations (either directly or via a library like
-/// Pydantic), you can disable this behavior for Python versions prior to 3.10
-/// by setting [`lint.pyupgrade.keep-runtime-typing`] to `true`.
-///
-/// ## Example
-/// ```python
-/// from typing import Union
-///
-/// foo: Union[int, str] = 1
-/// ```
-///
-/// Use instead:
-/// ```python
-/// foo: int | str = 1
-/// ```
-///
-/// Note that this rule only checks for usages of `typing.Union`,
-/// while `UP045` checks for `typing.Optional`.
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe on Python versions prior to 3.10 because
-/// using the PEP-604 syntax may lead to runtime errors in libraries that rely
-/// on runtime type annotations, like Pydantic, or in unusual and likely
-/// incorrect type annotations where the type does not support the `|`
-/// operator. The fix is also marked as unsafe when it would remove comments
-/// present within the type annotation being rewritten.
-///
-/// In [preview], this rule can also add its own `__future__` import on Python
-/// 3.9 and earlier, if the [`lint.future-annotations`] setting is enabled. This
-/// also makes the fix unsafe.
-///
-/// ## Options
-/// - `target-version`
-/// - `lint.pyupgrade.keep-runtime-typing`
-/// - `lint.future-annotations`
-///
-/// [PEP 604]: https://peps.python.org/pep-0604/
-/// [preview]: https://docs.astral.sh/ruff/preview/
+#[doc = r#"## What it does
+Check for type annotations that can be rewritten based on [PEP 604] syntax.
+
+## Why is this bad?
+[PEP 604] introduced a new syntax for union type annotations based on the
+`|` operator. This syntax is more concise and readable than the previous
+`typing.Union` and `typing.Optional` syntaxes.
+
+This rule is enabled when targeting Python 3.10 or later (see:
+[`target-version`]). By default, it's _also_ enabled for earlier Python
+versions if `from __future__ import annotations` is present, as
+`__future__` annotations are not evaluated at runtime. If your code relies
+on runtime type annotations (either directly or via a library like
+Pydantic), you can disable this behavior for Python versions prior to 3.10
+by setting [`lint.pyupgrade.keep-runtime-typing`] to `true`.
+
+## Example
+```python
+from typing import Union
+
+foo: Union[int, str] = 1
+```
+
+Use instead:
+```python
+foo: int | str = 1
+```
+
+Note that this rule only checks for usages of `typing.Union`,
+while `UP045` checks for `typing.Optional`.
+
+## Fix safety
+This rule's fix is marked as unsafe on Python versions prior to 3.10 because
+using the PEP-604 syntax may lead to runtime errors in libraries that rely
+on runtime type annotations, like Pydantic, or in unusual and likely
+incorrect type annotations where the type does not support the `|`
+operator. The fix is also marked as unsafe when it would remove comments
+present within the type annotation being rewritten.
+
+In [preview], this rule can also add its own `__future__` import on Python
+3.9 and earlier, if the [`lint.future-annotations`] setting is enabled. This
+also makes the fix unsafe.
+
+## Options
+- `target-version`
+- `lint.pyupgrade.keep-runtime-typing`
+- `lint.future-annotations`
+
+[PEP 604]: https://peps.python.org/pep-0604/
+[preview]: https://docs.astral.sh/ruff/preview/"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.155", category = Category::Style)]
 pub(crate) struct NonPEP604AnnotationUnion;
@@ -80,53 +80,53 @@ impl Violation for NonPEP604AnnotationUnion {
     }
 }
 
-/// ## What it does
-/// Check for `typing.Optional` annotations that can be rewritten based on [PEP 604] syntax.
-///
-/// ## Why is this bad?
-/// [PEP 604] introduced a new syntax for union type annotations based on the
-/// `|` operator. This syntax is more concise and readable than the previous
-/// `typing.Optional` syntax.
-///
-/// This rule is enabled when targeting Python 3.10 or later (see:
-/// [`target-version`]). By default, it's _also_ enabled for earlier Python
-/// versions if `from __future__ import annotations` is present, as
-/// `__future__` annotations are not evaluated at runtime. If your code relies
-/// on runtime type annotations (either directly or via a library like
-/// Pydantic), you can disable this behavior for Python versions prior to 3.10
-/// by setting [`lint.pyupgrade.keep-runtime-typing`] to `true`.
-///
-/// ## Example
-/// ```python
-/// from typing import Optional
-///
-/// foo: Optional[int] = None
-/// ```
-///
-/// Use instead:
-/// ```python
-/// foo: int | None = None
-/// ```
-///
-/// ## Fix safety
-/// This rule's fix is marked as unsafe on Python versions prior to 3.10 because
-/// using the PEP-604 syntax may lead to runtime errors in libraries that rely
-/// on runtime type annotations, like Pydantic, or in unusual and likely
-/// incorrect type annotations where the type does not support the `|`
-/// operator. The fix is also marked as unsafe when it would remove comments
-/// present within the type annotation being rewritten.
-///
-/// In [preview], this rule can also add its own `__future__` import on Python
-/// 3.9 and earlier, if the [`lint.future-annotations`] setting is enabled. This
-/// also makes the fix unsafe.
-///
-/// ## Options
-/// - `target-version`
-/// - `lint.pyupgrade.keep-runtime-typing`
-/// - `lint.future-annotations`
-///
-/// [PEP 604]: https://peps.python.org/pep-0604/
-/// [preview]: https://docs.astral.sh/ruff/preview/
+#[doc = r#"## What it does
+Check for `typing.Optional` annotations that can be rewritten based on [PEP 604] syntax.
+
+## Why is this bad?
+[PEP 604] introduced a new syntax for union type annotations based on the
+`|` operator. This syntax is more concise and readable than the previous
+`typing.Optional` syntax.
+
+This rule is enabled when targeting Python 3.10 or later (see:
+[`target-version`]). By default, it's _also_ enabled for earlier Python
+versions if `from __future__ import annotations` is present, as
+`__future__` annotations are not evaluated at runtime. If your code relies
+on runtime type annotations (either directly or via a library like
+Pydantic), you can disable this behavior for Python versions prior to 3.10
+by setting [`lint.pyupgrade.keep-runtime-typing`] to `true`.
+
+## Example
+```python
+from typing import Optional
+
+foo: Optional[int] = None
+```
+
+Use instead:
+```python
+foo: int | None = None
+```
+
+## Fix safety
+This rule's fix is marked as unsafe on Python versions prior to 3.10 because
+using the PEP-604 syntax may lead to runtime errors in libraries that rely
+on runtime type annotations, like Pydantic, or in unusual and likely
+incorrect type annotations where the type does not support the `|`
+operator. The fix is also marked as unsafe when it would remove comments
+present within the type annotation being rewritten.
+
+In [preview], this rule can also add its own `__future__` import on Python
+3.9 and earlier, if the [`lint.future-annotations`] setting is enabled. This
+also makes the fix unsafe.
+
+## Options
+- `target-version`
+- `lint.pyupgrade.keep-runtime-typing`
+- `lint.future-annotations`
+
+[PEP 604]: https://peps.python.org/pep-0604/
+[preview]: https://docs.astral.sh/ruff/preview/"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.12.0", category = Category::Style)]
 pub(crate) struct NonPEP604AnnotationOptional;
@@ -144,7 +144,6 @@ impl Violation for NonPEP604AnnotationOptional {
     }
 }
 
-/// UP007, UP045
 pub(crate) fn non_pep604_annotation(
     checker: &Checker,
     expr: &Expr,
@@ -269,9 +268,6 @@ pub(crate) fn non_pep604_annotation(
     }
 }
 
-/// Returns `true` if the expression is valid for use in a bitwise union (e.g., `X | Y`). Returns
-/// `false` for lambdas, yield expressions, and other expressions that are invalid in such a
-/// context.
 fn is_allowed_value(expr: &Expr) -> bool {
     match expr {
         Expr::BoolOp(_)
@@ -310,12 +306,10 @@ fn is_allowed_value(expr: &Expr) -> bool {
     }
 }
 
-/// Return `true` if this is an `Optional[typing.NamedTuple]` annotation.
 fn is_optional_named_tuple(checker: &Checker, operator: Pep604Operator, slice: &Expr) -> bool {
     matches!(operator, Pep604Operator::Optional) && is_named_tuple(checker, slice)
 }
 
-/// Return `true` if this is a `Union[...]` annotation containing `typing.NamedTuple`.
 fn is_union_with_named_tuple(checker: &Checker, operator: Pep604Operator, slice: &Expr) -> bool {
     matches!(operator, Pep604Operator::Union)
         && (is_named_tuple(checker, slice)
@@ -324,19 +318,14 @@ fn is_union_with_named_tuple(checker: &Checker, operator: Pep604Operator, slice:
                 .is_some_and(|tuple| tuple.elts.iter().any(|elt| is_named_tuple(checker, elt))))
 }
 
-/// Return `true` if this is a `typing.NamedTuple` annotation.
 fn is_named_tuple(checker: &Checker, expr: &Expr) -> bool {
     checker.semantic().match_typing_expr(expr, "NamedTuple")
 }
 
-/// Return `true` if this is an `Optional[None]` annotation.
 fn is_optional_none(operator: Pep604Operator, slice: &Expr) -> bool {
     matches!(operator, Pep604Operator::Optional) && matches!(slice, Expr::NoneLiteral(_))
 }
 
-/// Collect all non-`None` leaf elements of a chain of `BitOr` binary operations.
-///
-/// For example, `a | None | b` is collected as `[a, b]`.
 fn collect_non_none(expr: &Expr) -> Vec<Expr> {
     fn inner(expr: &Expr, elements: &mut Vec<Expr>) {
         if let Expr::BinOp(ast::ExprBinOp {

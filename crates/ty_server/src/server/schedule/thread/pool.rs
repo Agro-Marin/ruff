@@ -1,12 +1,3 @@
-//! [`Pool`] implements a basic custom thread pool
-//! inspired by the [`threadpool` crate](http://docs.rs/threadpool).
-//! When you spawn a task you specify a thread priority
-//! so the pool can schedule it to run on a thread with that priority.
-//! rust-analyzer uses this to prioritize work based on latency requirements.
-//!
-//! The thread pool is implemented entirely using
-//! the threading utilities in [`crate::server::schedule::thread`].
-
 use super::{Builder, JoinHandle, ThreadPriority};
 use crate::server::MAX_QUEUED_REQUESTS;
 use crossbeam::channel::{Receiver, SendError, Sender, TrySendError};
@@ -26,7 +17,6 @@ struct Job {
 }
 
 impl Pool {
-    /// Reserves space for one job, returning `Full` before the caller builds the work.
     pub(crate) fn spawn(
         &mut self,
         priority: ThreadPriority,
@@ -97,15 +87,12 @@ impl Pool {
     }
 }
 
-/// Holds a place in the job queue until submitted or dropped. The exclusive borrow
-/// of the pool's only sender ensures no other submission can take that place.
 pub(crate) struct PendingJob<'pool> {
     sender: &'pool mut Sender<Job>,
     priority: ThreadPriority,
 }
 
 impl PendingJob<'_> {
-    /// Submits the work to run on a worker thread.
     pub(crate) fn run<F>(self, f: F) -> Result<(), SendError<()>>
     where
         F: FnOnce() + Send + 'static,

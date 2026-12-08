@@ -1,7 +1,3 @@
-//! Type inference for `await` expressions and diagnostics for unused awaitables.
-//!
-//! Shared helpers check where `await` is permitted and construct fixes that add it.
-
 use ruff_db::source::source_text;
 use ruff_diagnostics::{Edit, Fix};
 use ruff_python_ast::{self as ast, PythonVersion};
@@ -56,9 +52,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         }
     }
 
-    /// Returns `true` if `expr` is a call to a known diagnostic function
-    /// (e.g., `reveal_type` or `assert_type`) whose return value should not
-    /// trigger the `unused-awaitable` lint.
     fn is_known_function_call(&self, expr: &ast::Expr) -> bool {
         let ast::Expr::Call(call) = expr else {
             return false;
@@ -73,10 +66,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         )
     }
 
-    /// Returns `true` if adding `await` at `expression` would produce valid Python.
-    ///
-    /// Accounts for asynchronous functions, notebook cells, annotation restrictions, enclosing
-    /// scopes, and the different scoping behavior of comprehensions and generator expressions.
     pub(super) fn can_await_here(&self, expression: &ast::Expr) -> bool {
         let Some(expression_scope) = self.index.try_expression_scope_id(expression) else {
             return false;
@@ -131,7 +120,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         false
     }
 
-    /// Suggest awaiting an expression, adding parentheses if its precedence requires them.
     pub(super) fn await_expression_fix(&self, expression: &ast::Expr) -> Option<Fix> {
         if !self.can_await_here(expression) {
             return None;

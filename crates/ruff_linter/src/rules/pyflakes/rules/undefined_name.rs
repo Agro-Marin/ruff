@@ -3,30 +3,30 @@ use ruff_macros::{ViolationMetadata, derive_message_formats};
 use crate::Violation;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for uses of undefined names.
-///
-/// ## Why is this bad?
-/// An undefined name is likely to raise `NameError` at runtime.
-///
-/// ## Example
-/// ```python
-/// def double():
-///     return n * 2  # raises `NameError` if `n` is undefined when `double` is called
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def double(n):
-///     return n * 2
-/// ```
-///
-/// ## Options
-/// - [`target-version`]: Can be used to configure which symbols Ruff will understand
-///   as being available in the `builtins` namespace.
-///
-/// ## References
-/// - [Python documentation: Naming and binding](https://docs.python.org/3/reference/executionmodel.html#naming-and-binding)
+#[doc = r#"## What it does
+Checks for uses of undefined names.
+
+## Why is this bad?
+An undefined name is likely to raise `NameError` at runtime.
+
+## Example
+```python
+def double():
+    return n * 2  # raises `NameError` if `n` is undefined when `double` is called
+```
+
+Use instead:
+```python
+def double(n):
+    return n * 2
+```
+
+## Options
+- [`target-version`]: Can be used to configure which symbols Ruff will understand
+  as being available in the `builtins` namespace.
+
+## References
+- [Python documentation: Naming and binding](https://docs.python.org/3/reference/executionmodel.html#naming-and-binding)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.20", category = Category::Correctness)]
 pub(crate) struct UndefinedName {

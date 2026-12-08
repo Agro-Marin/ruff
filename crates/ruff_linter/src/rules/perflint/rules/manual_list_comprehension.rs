@@ -15,41 +15,41 @@ use ruff_python_ast::helpers::any_over_expr;
 use ruff_python_semantic::{Binding, analyze::typing::is_list};
 use ruff_source_file::LineRanges;
 use ruff_text_size::{Ranged, TextRange};
-/// ## What it does
-/// Checks for `for` loops that can be replaced by a list comprehension.
-///
-/// ## Why is this bad?
-/// When creating a transformed list from an existing list using a for-loop,
-/// prefer a list comprehension. List comprehensions are more readable and
-/// more performant.
-///
-/// Using the below as an example, the list comprehension is ~10% faster on
-/// Python 3.11, and ~25% faster on Python 3.10.
-///
-/// Note that, as with all `perflint` rules, this is only intended as a
-/// micro-optimization, and will have a negligible impact on performance in
-/// most cases.
-///
-/// ## Example
-/// ```python
-/// original = list(range(10000))
-/// filtered = []
-/// for i in original:
-///     if i % 2:
-///         filtered.append(i)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// original = list(range(10000))
-/// filtered = [x for x in original if x % 2]
-/// ```
-///
-/// If you're appending to an existing list, use the `extend` method instead:
-/// ```python
-/// original = list(range(10000))
-/// filtered.extend(x for x in original if x % 2)
-/// ```
+#[doc = r#"## What it does
+Checks for `for` loops that can be replaced by a list comprehension.
+
+## Why is this bad?
+When creating a transformed list from an existing list using a for-loop,
+prefer a list comprehension. List comprehensions are more readable and
+more performant.
+
+Using the below as an example, the list comprehension is ~10% faster on
+Python 3.11, and ~25% faster on Python 3.10.
+
+Note that, as with all `perflint` rules, this is only intended as a
+micro-optimization, and will have a negligible impact on performance in
+most cases.
+
+## Example
+```python
+original = list(range(10000))
+filtered = []
+for i in original:
+    if i % 2:
+        filtered.append(i)
+```
+
+Use instead:
+```python
+original = list(range(10000))
+filtered = [x for x in original if x % 2]
+```
+
+If you're appending to an existing list, use the `extend` method instead:
+```python
+original = list(range(10000))
+filtered.extend(x for x in original if x % 2)
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.276", category = Category::Pedantic)]
 pub(crate) struct ManualListComprehension {
@@ -95,7 +95,6 @@ impl Violation for ManualListComprehension {
     }
 }
 
-/// PERF401
 pub(crate) fn manual_list_comprehension(checker: &Checker, for_stmt: &ast::StmtFor) {
     let Expr::Name(ast::ExprName {
         id: for_stmt_target_id,

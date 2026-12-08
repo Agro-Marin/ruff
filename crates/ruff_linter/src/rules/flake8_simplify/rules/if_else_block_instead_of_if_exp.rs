@@ -10,68 +10,68 @@ use crate::codes::Category;
 use crate::fix::edits::fits;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Check for `if`-`else`-blocks that can be replaced with a ternary
-/// or binary operator.
-///
-/// The lint is suppressed if the suggested replacement would exceed
-/// the maximum line length configured in [pycodestyle.max-line-length].
-///
-/// ## Why is this bad?
-/// `if`-`else`-blocks that assign a value to a variable in both branches can
-/// be expressed more concisely by using a ternary or binary operator.
-///
-/// ## Example
-///
-/// ```python
-/// if foo:
-///     bar = x
-/// else:
-///     bar = y
-/// ```
-///
-/// Use instead:
-/// ```python
-/// bar = x if foo else y
-/// ```
-///
-/// Or:
-///
-/// ```python
-/// if cond:
-///     z = cond
-/// else:
-///     z = other_cond
-/// ```
-///
-/// Use instead:
-///
-/// ```python
-/// z = cond or other_cond
-/// ```
-///
-/// ## Known issues
-/// This is an opinionated style rule that may not always be to everyone's
-/// taste, especially for code that makes use of complex `if` conditions.
-/// Ternary operators can also make it harder to measure [code coverage]
-/// with tools that use line profiling.
-///
-/// ## Options
-///
-/// - `lint.pycodestyle.max-line-length`
-/// - `indent-width`
-///
-/// ## References
-/// - [Python documentation: Conditional expressions](https://docs.python.org/3/reference/expressions.html#conditional-expressions)
-///
-/// [code coverage]: https://github.com/nedbat/coveragepy/issues/509
-/// [pycodestyle.max-line-length]: https://docs.astral.sh/ruff/settings/#lint_pycodestyle_max-line-length
+#[doc = r#"## What it does
+Check for `if`-`else`-blocks that can be replaced with a ternary
+or binary operator.
+
+The lint is suppressed if the suggested replacement would exceed
+the maximum line length configured in [pycodestyle.max-line-length].
+
+## Why is this bad?
+`if`-`else`-blocks that assign a value to a variable in both branches can
+be expressed more concisely by using a ternary or binary operator.
+
+## Example
+
+```python
+if foo:
+    bar = x
+else:
+    bar = y
+```
+
+Use instead:
+```python
+bar = x if foo else y
+```
+
+Or:
+
+```python
+if cond:
+    z = cond
+else:
+    z = other_cond
+```
+
+Use instead:
+
+```python
+z = cond or other_cond
+```
+
+## Known issues
+This is an opinionated style rule that may not always be to everyone's
+taste, especially for code that makes use of complex `if` conditions.
+Ternary operators can also make it harder to measure [code coverage]
+with tools that use line profiling.
+
+## Options
+
+- `lint.pycodestyle.max-line-length`
+- `indent-width`
+
+## References
+- [Python documentation: Conditional expressions](https://docs.python.org/3/reference/expressions.html#conditional-expressions)
+
+[code coverage]: https://github.com/nedbat/coveragepy/issues/509
+[pycodestyle.max-line-length]: https://docs.astral.sh/ruff/settings/#lint_pycodestyle_max-line-length"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.213", category = Category::Pedantic)]
 pub(crate) struct IfElseBlockInsteadOfIfExp {
-    /// The ternary or binary expression to replace the `if`-`else`-block.
+    #[doc = " The ternary or binary expression to replace the `if`-`else`-block."]
     contents: String,
-    /// Whether to use a binary or ternary assignment.
+    #[doc = " Whether to use a binary or ternary assignment."]
     kind: AssignmentKind,
 }
 
@@ -97,7 +97,6 @@ impl Violation for IfElseBlockInsteadOfIfExp {
     }
 }
 
-/// SIM108
 pub(crate) fn if_else_block_instead_of_if_exp(checker: &Checker, stmt_if: &ast::StmtIf) {
     let ast::StmtIf {
         test,

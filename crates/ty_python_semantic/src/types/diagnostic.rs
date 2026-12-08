@@ -64,7 +64,6 @@ use ty_python_core::{ProgramFile, global_scope, place_table, use_def_map};
 const RUNTIME_CHECKABLE_DOCS_URL: &str =
     "https://docs.python.org/3/library/typing.html#typing.runtime_checkable";
 
-/// Registers all known type check lints.
 pub(crate) fn register_lints(registry: &mut LintRegistryBuilder) {
     registry.register_lint(&AMBIGUOUS_PROTOCOL_MEMBER);
     registry.register_lint(&CALL_TO_FUNCTION_WITH_UNKNOWN_SIGNATURE);
@@ -1652,7 +1651,7 @@ declare_lint! {
 }
 
 declare_lint! {
-    /// Overload declarations and their implementations now have separate rules.
+    #[doc = " Overload declarations and their implementations now have separate rules."]
     static INVALID_OVERLOAD = {
         summary: "detects invalid `@overload` usages",
         status: LintStatus::removed(
@@ -1664,7 +1663,6 @@ declare_lint! {
     }
 }
 
-/// A collection of type check diagnostics.
 #[derive(Default, Eq, PartialEq, get_size2::GetSize)]
 pub struct TypeCheckDiagnostics {
     diagnostics: Vec<Diagnostic>,
@@ -1708,7 +1706,6 @@ impl TypeCheckDiagnostics {
         self.used_suppressions.extend(&other.used_suppressions);
     }
 
-    /// Extend with selected diagnostics while retaining all used suppressions.
     pub(super) fn extend_filtered(
         &mut self,
         other: &TypeCheckDiagnostics,
@@ -1786,7 +1783,6 @@ impl<'a> IntoIterator for &'a TypeCheckDiagnostics {
     }
 }
 
-/// Emit a diagnostic declaring that an index is out of bounds for a tuple.
 pub(super) fn report_index_out_of_bounds(
     context: &InferContext,
     kind: &'static str,
@@ -1806,7 +1802,6 @@ pub(super) fn report_index_out_of_bounds(
     ));
 }
 
-/// Emit a diagnostic declaring that a type does not support subscripting.
 pub(super) fn report_not_subscriptable(
     context: &InferContext,
     node: &ast::ExprSubscript,
@@ -1917,8 +1912,6 @@ fn covariant_supertype_hint<'db>(
     }
 }
 
-/// Add a diagnostic hint for cases like an invalid `list[bool]` to `list[int]` assignment,
-/// that fails due to invariance.
 pub(super) fn add_invariant_generic_hints<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -2000,9 +1993,7 @@ enum DeclarationKind {
 
 #[derive(Copy, Clone)]
 pub(super) enum AssignmentDeclaration<'db> {
-    /// The assignment has its own annotation or a separate declaration in the same file.
     Ordinary(Option<Definition<'db>>),
-    /// A bare `ClassVar` on this assignment takes its value type from a base class.
     InheritedClassVar,
 }
 
@@ -2035,7 +2026,6 @@ impl AssignmentDeclarationAnnotation {
     }
 }
 
-/// Locate the annotation that uniquely declares an assignment target's type.
 fn assignment_declaration_annotation<'db>(
     context: &InferContext<'db, '_>,
     definition_kind: &DefinitionKind<'db>,
@@ -2110,7 +2100,6 @@ enum AssignmentDiagnosticKind {
     Unsound,
 }
 
-/// Return the expression assigned by an ordinary or named assignment.
 fn assignment_value_node<'db, 'ast>(
     context: &InferContext<'db, 'ast>,
     definition_kind: &DefinitionKind<'db>,
@@ -2159,7 +2148,6 @@ fn assignment_value_node<'db, 'ast>(
     }
 }
 
-/// Return the range of an assignment's value, including any surrounding parentheses.
 fn assignment_diagnostic_range(
     context: &InferContext,
     target_node: AnyNodeRef,
@@ -2181,7 +2169,6 @@ fn assignment_diagnostic_range(
         .unwrap_or_else(|| target_node.range())
 }
 
-/// The incompatible element type and source range collected into a starred unpacking target.
 #[derive(Debug)]
 struct StarredAssignmentElement<'db> {
     collected_range: TextRange,
@@ -2267,7 +2254,6 @@ fn annotate_unpacked_assignment_target(
     }
 }
 
-/// Set an assignment's primary message and return whether a message was added.
 fn set_assignment_primary_annotation(
     diagnostic: &mut LintDiagnosticGuard,
     definition_kind: &DefinitionKind,
@@ -2411,7 +2397,6 @@ pub(super) fn report_invalid_assignment<'db>(
     add_invariant_generic_hints(db, env, &mut diag, target_ty, value_ty);
 }
 
-/// Report an assignment whose value is not a subtype of its declared type.
 pub(super) fn report_unsound_assignment<'db>(
     context: &InferContext<'db, '_>,
     target_node: AnyNodeRef,
@@ -2524,7 +2509,6 @@ pub(super) fn report_invalid_attribute_assignment(
     error_context.attach_to(db, env, &mut diag);
 }
 
-/// Reports an invalid implicit call to a descriptor's `__get__` method.
 pub(super) fn report_bad_dunder_get_call<'db>(
     context: &InferContext<'db, '_>,
     failure: &CallError<'db>,
@@ -2582,7 +2566,6 @@ pub(super) fn report_bad_dunder_get_call<'db>(
     }
 }
 
-/// A special method invoked implicitly while accessing an attribute.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum AttributeAccessMethod {
     GetAttr,
@@ -2598,16 +2581,16 @@ impl AttributeAccessMethod {
     }
 }
 
-/// Reports an invalid implicit `__getattr__` or `__getattribute__` call.
-///
-/// ```python
-/// class C:
-///     def __getattr__(self) -> int: ...
-///
-/// C().missing  # Invalid: Python passes the attribute name to __getattr__.
-/// ```
-///
-/// Preserves the underlying call diagnostic and explains why attribute access invoked the method.
+#[doc = " Reports an invalid implicit `__getattr__` or `__getattribute__` call."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " class C:"]
+#[doc = "     def __getattr__(self) -> int: ..."]
+#[doc = ""]
+#[doc = " C().missing  # Invalid: Python passes the attribute name to __getattr__."]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Preserves the underlying call diagnostic and explains why attribute access invoked the method."]
 pub(super) fn report_bad_attribute_access_call<'db>(
     context: &InferContext<'db, '_>,
     failure: &CallError<'db>,
@@ -2634,11 +2617,6 @@ pub(super) fn report_bad_attribute_access_call<'db>(
     );
 }
 
-/// Reports an import that fails while implicitly calling module-level `__getattr__`.
-///
-/// ```python
-/// from package import missing  # Calls package.__getattr__("missing").
-/// ```
 pub(super) fn report_bad_import_call<'db>(
     context: &InferContext<'db, '_>,
     failure: &CallError<'db>,
@@ -3313,8 +3291,6 @@ pub(super) fn report_possibly_missing_attribute(
     };
 }
 
-/// Selects a runtime typing module for a fix, checking declared dependencies and installed exports
-/// when the requested member needs a backport.
 pub(super) fn typing_module_for_fix(
     context: &InferContext,
     member: &str,
@@ -3364,9 +3340,6 @@ pub(super) fn import_literal_for_fix(context: &InferContext, at: TextSize) -> Op
     )
 }
 
-/// Wraps a literal in `Literal[...]`, preserving its spelling, quotes, and escapes.
-/// String annotations retain their original source offsets: `parse_string_annotation` rejects
-/// contents that require unescaping, and parses accepted strings directly from the source file.
 pub(super) fn autofix_with_literal(
     context: &InferContext,
     diagnostic: &mut Diagnostic,
@@ -3407,8 +3380,6 @@ pub(super) fn report_undefined_reveal(context: &InferContext, name: &ast::ExprNa
     }
 }
 
-/// Add an autofix to `diagnostic` that replaces the given node with `NotImplementedError`
-/// iff `NotImplementedError` definitely has a builtin binding from the given scope.
 pub(crate) fn autofix_with_notimplementederror(
     context: &InferContext,
     diagnostic: &mut Diagnostic,
@@ -3637,8 +3608,6 @@ pub(crate) fn report_instance_layout_conflict(
     diagnostic.sub(subdiagnostic);
 }
 
-/// Emit a diagnostic for a metaclass conflict where both conflicting metaclasses
-/// are inherited from base classes.
 pub(super) fn report_conflicting_metaclass_from_bases(
     context: &InferContext,
     node: AnyNodeRef,
@@ -3663,13 +3632,6 @@ pub(super) fn report_conflicting_metaclass_from_bases(
     ));
 }
 
-/// Information regarding the conflicting disjoint bases a class is inferred to have in its MRO.
-///
-/// For each disjoint base, we record information about which element in the class's bases list
-/// caused the disjoint base to be included in the class's MRO.
-///
-/// The inner data is an `IndexMap` to ensure that diagnostics regarding conflicting disjoint bases
-/// are reported in a stable order.
 #[derive(Debug, Default)]
 pub(super) struct IncompatibleBases<'db>(FxIndexMap<DisjointBase<'db>, IncompatibleBaseInfo<'db>>);
 
@@ -3687,7 +3649,6 @@ impl<'db> IncompatibleBases<'db> {
         self.0.insert(base, info);
     }
 
-    /// List the problematic class bases in a human-readable format.
     fn describe_problematic_class_bases(&self, db: &dyn Db) -> String {
         let bad_base_names = self.0.values().map(|info| info.originating_base.name(db));
 
@@ -3698,10 +3659,6 @@ impl<'db> IncompatibleBases<'db> {
         self.0.len()
     }
 
-    /// Two disjoint bases are allowed to coexist in an MRO if one is a subclass of the other.
-    /// This method therefore removes any entry in `self` that is a superclass of one or more
-    /// other entries also contained in `self`, keeping only the most-derived entries. If more
-    /// than one entry remains, no remaining entry is a subclass of another, so they conflict.
     pub(super) fn remove_redundant_entries(&mut self, db: &'db dyn Db) {
         self.0 = self
             .0
@@ -3731,18 +3688,10 @@ impl<'a, 'db> IntoIterator for &'a IncompatibleBases<'db> {
     }
 }
 
-/// Information about which class base the "disjoint base" stems from
 #[derive(Debug, Copy, Clone)]
 pub(super) struct IncompatibleBaseInfo<'db> {
-    /// The index of the problematic base in the [`ast::StmtClassDef`]'s bases list.
     node_index: usize,
 
-    /// The base class in the [`ast::StmtClassDef`]'s bases list that caused
-    /// the disjoint base to be included in the class's MRO.
-    ///
-    /// This won't necessarily be the same class as the `DisjointBase`'s class,
-    /// as the `DisjointBase` may have found its way into the class's MRO by dint of it being a
-    /// superclass of one of the classes in the class definition's bases list.
     originating_base: ClassLiteral<'db>,
 }
 
@@ -4235,9 +4184,6 @@ pub(crate) fn report_undeclared_protocol_member(
     protocol_class: ProtocolClass,
     class_symbol_table: &PlaceTable,
 ) {
-    /// We want to avoid suggesting an annotation for e.g. `x = None`,
-    /// because the user almost certainly doesn't want to write `x: None = None`.
-    /// We also want to avoid suggesting invalid syntax such as `x: <class 'int'> = int`.
     fn should_give_hint<'db>(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -4577,9 +4523,6 @@ fn report_invalid_base<'env, 'db>(
     Some(diagnostic)
 }
 
-/// Uses `non-literal-typed-dict-key` only when every alternative in the rejected key type is
-/// a string of unknown value. This keeps a misspelled literal or a non-string in a mixed union
-/// visible when non-literal key errors are suppressed.
 pub(super) fn typed_dict_subscript_key_lint<'db>(
     context: &InferContext<'db, '_>,
     key: Type<'db>,
@@ -4788,11 +4731,6 @@ pub(super) fn report_named_tuple_field_with_leading_underscore<'db>(
     ));
 }
 
-/// Report a `NamedTuple` field annotated with a type qualifier that `NamedTuple` does not accept.
-///
-/// The diagnostic is anchored to the annotated assignment that introduced the qualifier. It does
-/// not claim that class creation fails at runtime because deferred and wrapped annotations can
-/// preserve the qualifier without passing it directly to `typing._type_check`.
 pub(super) fn report_invalid_named_tuple_field_qualifier<'db>(
     context: &InferContext<'db, '_>,
     field_name: &str,
@@ -4846,16 +4784,11 @@ pub(crate) fn report_cannot_pop_required_field_on_typed_dict<'db>(
     }
 }
 
-/// Enum representing the reason why a key cannot be deleted from a `TypedDict`.
 #[derive(Copy, Clone)]
 pub(crate) enum TypedDictDeleteErrorKind {
-    /// The key exists but is required (not `NotRequired`)
     RequiredKey,
-    /// The key exists but is marked `ReadOnly`.
     ReadOnlyKey,
-    /// The key refers to a read-only extra item.
     ReadOnlyExtraItem,
-    /// The key does not exist in the `TypedDict`
     UnknownKey,
 }
 
@@ -5061,36 +4994,19 @@ pub(crate) fn report_invalid_typevar_default_reference<'db>(
     }
 }
 
-/// A type parameter of a generic ancestor, independent of its specialization.
 #[derive(PartialEq, Eq, Hash, Debug)]
 struct GenericBaseParameter<'db> {
     origin: StaticClassLiteral<'db>,
     parameter_index: usize,
 }
 
-/// A non-dynamic type argument and the inheritance path that supplies it.
 #[derive(Debug)]
 struct GenericBaseConstraint<'db> {
     argument: Type<'db>,
     alias: GenericAlias<'db>,
-    /// The index in the class's explicit bases list, used to locate the diagnostic annotation.
     base_index: usize,
 }
 
-/// Report when separate bases contribute incompatible specializations of a generic ancestor.
-///
-/// For example, if `A` inherits `G[int]` and `B` inherits `G[str]`, neither
-/// `class C(A, B): ...` nor `type("C", (A, B), {})` defines a valid class.
-/// The conflicting specialization can also be inherited indirectly:
-///
-/// ```python
-/// class Grandparent(Generic[T1, T2]): ...
-/// class Parent(Grandparent[T1, T2]): ...
-/// class BadChild(Parent[T1, T2], Grandparent[T2, T1]): ...  # Error
-/// ```
-///
-/// Returns `true` if an inconsistency was found, even when it is inherited or the diagnostic is
-/// disabled.
 pub(crate) fn report_inconsistent_generic_bases<'db>(
     context: &InferContext<'db, '_>,
     header_range: TextRange,
@@ -5455,7 +5371,6 @@ pub(super) fn report_incompatible_method_override<'db>(
     }
 }
 
-/// Reports an incompatible pair of source-defined methods in a resolved MRO.
 pub(super) fn report_incompatible_base_method<'db>(
     context: &InferContext<'db, '_>,
     violation: MethodOverrideViolation,
@@ -6063,8 +5978,6 @@ pub(super) fn report_invalid_total_ordering(
     diagnostic.info("The decorator will raise `ValueError` at runtime");
 }
 
-/// Reports an invalid `total_ordering(cls)` function call where the class
-/// does not define any ordering method.
 pub(super) fn report_invalid_total_ordering_call(
     context: &InferContext<'_, '_>,
     class: ClassLiteral<'_>,
@@ -6088,16 +6001,6 @@ pub(super) fn report_invalid_total_ordering_call(
     diagnostic.info("The function will raise `ValueError` at runtime");
 }
 
-/// This function receives an unresolved `from foo import bar` import,
-/// where `foo` can be resolved to a module but that module does not
-/// have a `bar` member or submodule.
-///
-/// If the `foo` module originates from the standard library and `foo.bar`
-/// *does* exist as a submodule in the standard library on *other* Python
-/// versions, we add a hint to the diagnostic that the user may have
-/// misconfigured their Python version.
-///
-/// The function returns `true` if a hint was added, `false` otherwise.
 pub(super) fn hint_if_stdlib_submodule_exists_on_other_versions(
     db: &dyn Db,
     file: File,
@@ -6139,14 +6042,6 @@ pub(super) fn hint_if_stdlib_submodule_exists_on_other_versions(
     true
 }
 
-/// This function receives an unresolved `foo.bar` attribute access,
-/// where `foo` can be resolved to have a type but that type does not
-/// have a `bar` attribute.
-///
-/// If the type of `foo` has a definition that originates in the
-/// standard library and `foo.bar` *does* exist as an attribute on *other*
-/// Python versions, we add a hint to the diagnostic that the user may have
-/// misconfigured their Python version.
 pub(super) fn hint_if_stdlib_attribute_exists_on_other_versions(
     db: &dyn Db,
     source_file: ProgramFile<'_>,

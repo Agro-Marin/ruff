@@ -22,56 +22,21 @@ use crate::logging::LogLevel;
 use crate::session::client::Client;
 use crate::system::WorkspaceTrust;
 
-/// Initialization options that are set once at server startup that never change.
-///
-/// There are two sets of options that are defined here:
-/// 1. Options that are static, set once and are required at server startup. Any changes to these
-///    options require a server restart to take effect.
-/// 2. Options that are dynamic and can change during the runtime of the server, such as the
-///    diagnostic mode.
-///
-/// The dynamic options are also accepted during the initialization phase, so that we can support
-/// clients that do not support the `workspace/didChangeConfiguration` notification.
-///
-/// Note that this structure has a limitation in that there's no way to specify different options
-/// for different workspaces in the initialization options which means that the server will not
-/// support multiple workspaces for clients that do not implement the `workspace/configuration`
-/// endpoint. Most editors support this endpoint, so this is not a significant limitation.
 #[derive(Clone, Debug, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct InitializationOptions {
-    /// The log level for the language server.
     pub(crate) log_level: Option<LogLevel>,
 
-    /// Path to the log file, defaults to stderr if not set.
-    ///
-    /// Tildes (`~`) and environment variables (e.g., `$HOME`) are expanded.
     pub(crate) log_file: Option<SystemPathBuf>,
 
-    /// Whether the client trusts the files in this workspace.
-    ///
-    /// This corresponds to VS Code's [Workspace Trust]. `untrustedWorkspace: true`
-    /// means Restricted Mode. The default is `false` (trusted).
-    /// Restart the server to change this setting.
-    ///
-    /// [Workspace Trust]: https://code.visualstudio.com/docs/editing/workspaces/workspace-trust
     #[serde(default, rename = "untrustedWorkspace")]
     pub(crate) workspace_trust: WorkspaceTrust,
 
-    /// The remaining client options.
-    ///
-    /// Most of these options are dynamic and can change while the server is running. Static
-    /// experimental options are resolved during initialization.
     #[serde(flatten)]
     pub(crate) options: ClientOptions,
 }
 
 impl InitializationOptions {
-    /// Create the initialization options from the given JSON value that corresponds to the
-    /// initialization options sent by the client.
-    ///
-    /// Invalid settings fall back to defaults, except that the workspace trust setting is
-    /// preserved. An invalid trust setting fails initialization instead of granting trust.
     pub(crate) fn from_value(
         options: Option<Value>,
     ) -> anyhow::Result<(Self, Option<serde_json::Error>)> {
@@ -97,9 +62,6 @@ impl InitializationOptions {
         }
     }
 
-    /// Returns the uv mode that overrides editor, project, and script settings.
-    /// Untrusted workspaces always force [`UseUv::Off`]. In a trusted workspace,
-    /// this returns the mode from `TY_UV`, or `None` if the variable is unset.
     pub(super) fn uv_override(&self, system: &dyn System) -> Option<RangedValue<UseUv>> {
         if self.workspace_trust == WorkspaceTrust::Untrusted {
             Some(RangedValue::new(UseUv::Off, ValueSource::Editor))
@@ -118,17 +80,6 @@ impl InitializationOptions {
     }
 }
 
-/// Options that configure the behavior of the language server.
-///
-/// This is the direct representation of the options that the client sends to the server when
-/// asking for workspace configuration. These options are dynamic and can change during the runtime
-/// of the server via the `workspace/didChangeConfiguration` notification.
-///
-/// The representation of the options is split into two parts:
-/// 1. Global options contains options that are global to the language server. They are applied to
-///    all workspaces managed by the language server.
-/// 2. Workspace options contains options that are specific to a workspace. They are applied to the
-///    workspace these options are associated with.
 #[derive(Clone, Combine, Debug, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct ClientOptions {
@@ -138,8 +89,6 @@ pub struct ClientOptions {
     #[serde(flatten)]
     pub workspace: WorkspaceOptions,
 
-    /// Additional options that aren't valid as per the schema but we accept it to provide better
-    /// error message to the user.
     #[serde(flatten)]
     pub unknown: HashMap<String, Value>,
 }
@@ -197,23 +146,13 @@ impl ClientOptions {
     }
 }
 
-/// Options that are global to the language server.
-///
-/// These are the dynamic options that are applied to all workspaces managed by the language
-/// server.
 #[derive(Clone, Combine, Debug, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct GlobalOptions {
-    /// Diagnostic mode for the language server.
     pub diagnostic_mode: Option<DiagnosticMode>,
 
-    /// Experimental features that the server provides on an opt-in basis.
     pub experimental: Option<Experimental>,
 
-    /// If `true` or [`None`], show syntax errors as diagnostics.
-    ///
-    /// This is useful when using ty with other language servers, allowing the user to refer
-    /// to syntax errors from only one source.
     pub show_syntax_errors: Option<bool>,
 }
 
@@ -231,30 +170,19 @@ impl GlobalOptions {
     }
 }
 
-/// Options that are specific to a workspace.
-///
-/// These are the dynamic options that are applied to a specific workspace.
 #[derive(Clone, Combine, Debug, Serialize, Deserialize, Default, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkspaceOptions {
-    /// Inline configuration, overrides settings from the configuration file.
     pub configuration: Option<ConfigurationMap>,
 
-    /// Path to a `ty.toml` file, similar to `--config-file` on the CLI
     pub configuration_file: Option<String>,
 
-    /// Whether to disable language services like code completions, hover, etc.
     pub disable_language_services: Option<bool>,
 
-    /// Options to configure inlay hints.
     pub inlay_hints: Option<InlayHintOptions>,
 
-    /// Options to configure completions.
     pub completions: Option<CompletionOptions>,
 
-    /// Information about the currently active Python environment in the VS Code Python extension.
-    ///
-    /// This is relevant only for VS Code and is populated by the ty VS Code extension.
     pub python_extension: Option<PythonExtension>,
 }
 
@@ -361,7 +289,6 @@ impl WorkspaceOptions {
     }
 }
 
-/// Resolve the selected editor Python version, if ty supports it.
 fn resolve_editor_python_version(version: &EnvironmentVersion) -> Option<SupportedPythonVersion> {
     let warn_unsupported_editor_python_version = || {
         tracing::warn!(
@@ -424,7 +351,6 @@ impl InlayHintOptions {
 #[serde(rename_all = "camelCase")]
 pub struct CompletionOptions {
     auto_import: Option<bool>,
-    /// Whether callable completions should insert parentheses.
     complete_function_parentheses: Option<bool>,
 }
 
@@ -437,35 +363,26 @@ impl CompletionOptions {
     }
 }
 
-/// Diagnostic mode for the language server.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum DiagnosticMode {
-    /// Disable all diagnostics so that ty can be used as an LSP only
     Off,
 
-    /// Check only currently open files.
     #[default]
     OpenFilesOnly,
 
-    /// Check all files in the workspace.
     Workspace,
 }
 
 impl DiagnosticMode {
-    /// Returns `true` if the diagnostic mode is set to check all files in the workspace.
     pub(crate) const fn is_workspace(self) -> bool {
         matches!(self, DiagnosticMode::Workspace)
     }
 
-    /// Returns `true` if the diagnostic mode is set to check only currently open files.
     pub(crate) const fn is_open_files_only(self) -> bool {
         matches!(self, DiagnosticMode::OpenFilesOnly)
     }
 
-    /// Returns this diagnostic mode as a check mode.
-    ///
-    /// This returns `None` when diagnostics are disabled.
     pub(crate) const fn to_check_mode(self) -> Option<CheckMode> {
         match self {
             DiagnosticMode::Off => None,
@@ -490,11 +407,6 @@ impl Combine for DiagnosticMode {
 #[derive(Clone, Combine, Debug, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Experimental {
-    /// Controls which uv integrations ty uses.
-    ///
-    /// Deprecated for script environments. Set `project-manager.script` in the ty configuration instead.
-    /// This setting is resolved during initialization. Changing it requires restarting the server.
-    /// All uv integrations are disabled in untrusted workspaces.
     pub use_uv: Option<UseUv>,
 }
 

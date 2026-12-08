@@ -379,7 +379,6 @@ html.parser
     Ok(())
 }
 
-/// Regression test for a panic when a code-fix diagnostic points at a string annotation
 #[test]
 fn code_action_invalid_string_annotations() -> Result<()> {
     let workspace_root = SystemPath::new("src");

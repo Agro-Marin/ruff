@@ -8,39 +8,39 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::pep8_naming::settings::IgnoreNames;
 
-/// ## What it does
-/// Checks for class names that do not follow the `CamelCase` convention.
-///
-/// ## Why is this bad?
-/// [PEP 8] recommends the use of the `CapWords` (or `CamelCase`) convention
-/// for class names:
-///
-/// > Class names should normally use the `CapWords` convention.
-/// >
-/// > The naming convention for functions may be used instead in cases where the interface is
-/// > documented and used primarily as a callable.
-/// >
-/// > Note that there is a separate convention for builtin names: most builtin names are single
-/// > words (or two words run together), with the `CapWords` convention used only for exception
-/// > names and builtin constants.
-///
-/// ## Example
-/// ```python
-/// class my_class:
-///     pass
-/// ```
-///
-/// Use instead:
-/// ```python
-/// class MyClass:
-///     pass
-/// ```
-///
-/// ## Options
-/// - `lint.pep8-naming.ignore-names`
-/// - `lint.pep8-naming.extend-ignore-names`
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#class-names
+#[doc = r#"## What it does
+Checks for class names that do not follow the `CamelCase` convention.
+
+## Why is this bad?
+[PEP 8] recommends the use of the `CapWords` (or `CamelCase`) convention
+for class names:
+
+> Class names should normally use the `CapWords` convention.
+>
+> The naming convention for functions may be used instead in cases where the interface is
+> documented and used primarily as a callable.
+>
+> Note that there is a separate convention for builtin names: most builtin names are single
+> words (or two words run together), with the `CapWords` convention used only for exception
+> names and builtin constants.
+
+## Example
+```python
+class my_class:
+    pass
+```
+
+Use instead:
+```python
+class MyClass:
+    pass
+```
+
+## Options
+- `lint.pep8-naming.ignore-names`
+- `lint.pep8-naming.extend-ignore-names`
+
+[PEP 8]: https://peps.python.org/pep-0008/#class-names"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.77", category = Category::Pedantic)]
 pub(crate) struct InvalidClassName {
@@ -55,7 +55,6 @@ impl Violation for InvalidClassName {
     }
 }
 
-/// N801
 pub(crate) fn invalid_class_name(
     checker: &Checker,
     class_def: &Stmt,

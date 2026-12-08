@@ -1,6 +1,3 @@
-//! Definitions and type parameters of legacy type aliases. These include implicit aliases
-//! (`Alias = int`) and PEP 613 aliases (`Alias: TypeAlias = int`).
-
 use ruff_db::parsed::{parsed_module, parsed_string_annotation};
 use ruff_db::source::source_text;
 use ruff_python_ast::helpers::is_dotted_name;
@@ -30,36 +27,12 @@ use crate::{Db, FxOrderSet, ProgramEnvironment};
 
 use super::builder::TypeInferenceBuilder;
 
-/// An eligible alias definition and its declaration style, independent of the defining AST.
 #[derive(Debug, Clone, Copy, Eq, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub(super) struct LegacyTypeAliasDefinition<'db> {
     pub(super) definition: Definition<'db>,
-    /// True for an implicit alias and false for a PEP 613 declaration. If the right-hand side
-    /// is invalid, we may treat an unannotated assignment as a variable. A PEP 613 declaration
-    /// still declares an alias.
-    ///
-    /// This describes the resolved `definition`. For `B = A`, the flag is false when `A` is declared
-    /// with `TypeAlias`. PEP 695 `type` statements are handled separately.
     pub(super) is_implicit: bool,
 }
 
-/// Resolve a definition as a possible legacy type alias.
-///
-/// Resolve imports and implicit forwarding assignments to the underlying alias definition.
-/// Return `None` in these cases:
-///
-/// - An import cannot be resolved to a single definition.
-/// - The definition is not an eligible assignment: for example, a class definition, an
-///   unpacking assignment, an ordinary annotated variable, an unannotated assignment of a
-///   string literal, or an assignment whose right-hand side is a call.
-/// - An implicit name or attribute assignment forwards a class, special form, type variable,
-///   PEP 695 alias, or module. References such as `List = list` use their existing value type
-///   instead of re-inferring the assignment's right-hand side as an alias.
-///
-/// Thus, `None` does not establish that a reference is invalid. Conversely, `Some` identifies
-/// a candidate whose right-hand side still needs to be validated by type-expression inference.
-///
-/// This query keeps callers independent of the defining file's AST.
 #[salsa::tracked(returns(copy), cycle_initial=|_, _, _| None, heap_size=ruff_memory_usage::heap_size)]
 pub(super) fn legacy_type_alias_definition<'db>(
     db: &'db dyn Db,
@@ -145,16 +118,6 @@ pub(super) fn legacy_type_alias_definition<'db>(
     })
 }
 
-/// Find the original assignment for a computed value that cannot be used as a type.
-///
-/// Callers use this to reject references that value-to-type conversion would otherwise accept,
-/// recovering with `Unknown` even when `invalid-type-form` is disabled. The returned definition
-/// also lets diagnostics explain the invalid right-hand side at its original source location.
-///
-/// A class-valued assignment is not necessarily a type declaration: `(lambda: int)()`
-/// produces the existing `int` class, whereas a recognized `NamedTuple` or `type` call
-/// creates a class whose definition is the assignment itself. Unknown source definitions
-/// remain eligible for the usual fallback, including unresolved and ambiguous imports.
 #[salsa::tracked(returns(copy), cycle_initial=|_, _, _, _| None, heap_size=ruff_memory_usage::heap_size)]
 pub(super) fn non_alias_assignment<'db>(
     db: &'db dyn Db,
@@ -215,12 +178,6 @@ pub(super) fn non_alias_assignment<'db>(
     (origin != Some(definition)).then_some(definition)
 }
 
-/// Resolve an import to a single source definition, leaving non-import definitions unchanged.
-///
-/// Use the shared [`resolve_definition`] resolver to follow import aliases and re-exports,
-/// accepting only a single `Definition` result. Multiple targets and module or file-range
-/// targets return `None`. If resolution fails, the shared resolver falls back to the original
-/// import definition; callers still need to check that the result is an assignment.
 fn resolve_imported_definition<'db>(
     db: &'db dyn Db,
     definition: Definition<'db>,
@@ -243,16 +200,6 @@ fn resolve_imported_definition<'db>(
     resolved.definition()
 }
 
-/// Find the definition referenced by `A` in a forwarding assignment such as `B = A` or
-/// `B = module.A`.
-///
-/// For `B = A`, use the semantic index's bindings and declarations to identify A's source
-/// definition. Do not request A's inferred value type: that could re-enter inference of a
-/// recursive alias. Callers can then reuse the source alias's parameters and recursive identity.
-/// For `B = module.A`, infer the receiver's type and obtain the definition from member lookup.
-///
-/// Return `None` when lookup cannot identify a unique usable definition, for example when
-/// bindings are ambiguous or a separate annotation determines the name's type.
 fn forwarding_alias_definition<'db>(
     db: &'db dyn Db,
     definition: Definition<'db>,
@@ -277,8 +224,6 @@ fn forwarding_alias_definition<'db>(
     }
 }
 
-/// Resolve a name to its unique reachable definition. Names parsed from a string annotation
-/// use the enclosing string's scope because they have no use site in the semantic index.
 fn referenced_name_definition<'db>(
     db: &'db dyn Db,
     file: ProgramFile<'db>,
@@ -349,7 +294,6 @@ fn referenced_name_definition<'db>(
     None
 }
 
-/// Return no target for an unbound source, and reject ambiguous or possibly unbound sources.
 fn unique_forwarding_target<'db>(
     db: &'db dyn Db,
     mut bindings: BindingWithConstraintsIterator<'_, 'db>,
@@ -382,20 +326,6 @@ fn unique_forwarding_target<'db>(
     Ok(target)
 }
 
-/// Collect the formal type parameters of a legacy type alias from its right-hand side.
-///
-/// Resolve legacy type-variable references, including those inside string annotations, and bind
-/// them to `definition` in order of first appearance, without duplicates. For example,
-/// `NestedDict = dict[str, "NestedDict[T]"]` binds `T` even though it only occurs in a forward
-/// reference. Literal values and `Annotated` metadata do not contribute parameters.
-///
-/// This collects parameters before the alias's type has been inferred, so
-/// [`infer_legacy_type_alias`](super::infer_legacy_type_alias) can seed a generic
-/// recursive reference. References to the alias itself are skipped when resolving type variables.
-/// Return `None` when no parameters are found; a query cycle also provisionally returns `None`.
-/// This can seed a separate non-generic alias query while parameter discovery is incomplete.
-/// Parameters are part of the alias query's key: discovering them later selects a generic
-/// constructor rather than reusing that provisional non-generic value.
 #[salsa::tracked(returns(copy), cycle_initial=|_, _, _| None, heap_size=ruff_memory_usage::heap_size)]
 pub(in crate::types) fn legacy_type_alias_parameters<'db>(
     db: &'db dyn Db,

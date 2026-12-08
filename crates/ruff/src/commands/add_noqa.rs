@@ -17,7 +17,6 @@ use ruff_workspace::resolver::{
 
 use crate::args::ConfigArguments;
 
-/// Add suppression directives to a collection of files.
 pub(crate) fn add_noqa(
     files: &[PathBuf],
     root_settings: &RootSettings,

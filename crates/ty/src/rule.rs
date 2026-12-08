@@ -48,7 +48,6 @@ impl std::fmt::Display for Explanation<'_> {
     }
 }
 
-/// Explain a single rule.
 pub(crate) fn rule(name: &str, format: HelpFormat) -> Result<()> {
     let registry = default_lint_registry();
     let lint = registry.get(name).map_err(|e| anyhow::anyhow!("{e}"))?;
@@ -65,7 +64,6 @@ pub(crate) fn rule(name: &str, format: HelpFormat) -> Result<()> {
     Ok(())
 }
 
-/// Explain all rules.
 pub(crate) fn rules(format: HelpFormat) -> Result<()> {
     let registry = default_lint_registry();
     let mut lints: Vec<LintId> = registry.lints().to_vec();

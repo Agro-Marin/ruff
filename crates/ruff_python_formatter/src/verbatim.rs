@@ -18,12 +18,6 @@ use crate::statement::clause::ClauseHeader;
 use crate::statement::suite::SuiteChildStatement;
 use crate::statement::trailing_semicolon;
 
-/// Returns `true` if the statements coming after `leading_or_trailing_comments` are suppressed.
-///
-/// The result is only correct if called for statement comments in a non-suppressed range.
-///
-/// # Panics
-/// If `leading_or_trailing_comments` contain any range that's outside of `source`.
 pub(crate) fn starts_suppression(
     leading_or_trailing_comments: &[SourceComment],
     source: &str,
@@ -34,12 +28,6 @@ pub(crate) fn starts_suppression(
     matches!(iter.in_suppression, InSuppression::Yes)
 }
 
-/// Returns `true` if the statements coming after `leading_or_trailing_comments` are no longer suppressed.
-///
-/// The result is only correct if called for statement comments in a suppressed range.
-///
-/// # Panics
-/// If `leading_or_trailing_comments` contain any range that's outside of `source`.
 pub(crate) fn ends_suppression(
     leading_or_trailing_comments: &[SourceComment],
     source: &str,
@@ -50,13 +38,6 @@ pub(crate) fn ends_suppression(
     !matches!(iter.in_suppression, InSuppression::Yes)
 }
 
-/// Disables formatting for all statements between the `first_suppressed` that has a leading `fmt: off` comment
-/// and the first trailing or leading `fmt: on` comment. The statements are formatted as they appear in the source code.
-///
-/// Returns the last formatted statement.
-///
-/// ## Panics
-/// If `first_suppressed` has no leading suppression comment.
 #[cold]
 pub(crate) fn write_suppressed_statements_starting_with_leading_comment<'a>(
     first_suppressed: SuiteChildStatement<'a>,
@@ -95,13 +76,6 @@ pub(crate) fn write_suppressed_statements_starting_with_leading_comment<'a>(
     )
 }
 
-/// Disables formatting for all statements between the `last_formatted` and the first trailing or leading `fmt: on` comment.
-/// The statements are formatted as they appear in the source code.
-///
-/// Returns the last formatted statement.
-///
-/// ## Panics
-/// If `last_formatted` has no trailing suppression comment.
 #[cold]
 pub(crate) fn write_suppressed_statements_starting_with_trailing_comment<'a>(
     last_formatted: SuiteChildStatement<'a>,
@@ -211,8 +185,6 @@ pub(crate) fn write_suppressed_statements_starting_with_trailing_comment<'a>(
     }
 }
 
-/// Formats the statements from `first_suppressed` until the suppression ends (by a `fmt: on` comment)
-/// as they appear in the source code.
 fn write_suppressed_statements<'a>(
     format_off_comment: &SourceComment,
     first_suppressed: SuiteChildStatement<'a>,
@@ -411,33 +383,22 @@ enum InSuppression {
 
 #[derive(Debug)]
 enum SuppressionComments<'a> {
-    /// The first `fmt: off` comment.
     SuppressionStarts {
-        /// The comments appearing before the `fmt: off` comment
         formatted_comments: &'a [SourceComment],
         format_off_comment: &'a SourceComment,
     },
 
-    /// A `fmt: on` comment inside a suppressed range.
     SuppressionEnds {
-        /// The comments before the `fmt: on` comment that should *not* be formatted.
         suppressed_comments: &'a [SourceComment],
         format_on_comment: &'a SourceComment,
 
-        /// The comments after the `fmt: on` comment (if any), that should be formatted.
         formatted_comments: &'a [SourceComment],
 
-        /// Any following `fmt: off` comment if any.
-        /// * `None`: The suppression ends here (for good)
-        /// * `Some`: A `fmt: off`..`fmt: on` .. `fmt: off` sequence. The suppression continues after
-        ///   the `fmt: off` comment.
         format_off_comment: Option<&'a SourceComment>,
     },
 
-    /// Comments that all fall into the suppressed range.
     Suppressed { comments: &'a [SourceComment] },
 
-    /// Comments that all fall into the formatted range.
     Formatted {
         #[expect(unused)]
         comments: &'a [SourceComment],
@@ -481,7 +442,6 @@ impl<'a> CommentRangeIter<'a> {
         }
     }
 
-    /// Returns a slice containing the remaining comments.
     fn as_slice(&self) -> &'a [SourceComment] {
         self.comments
     }
@@ -587,11 +547,6 @@ impl Format<PyFormatContext<'_>> for TrailingFormatOffComment<'_> {
     }
 }
 
-/// Stores the indentation of a statement by storing the number of indentation characters.
-/// Storing the number of indentation characters is sufficient because:
-/// * Two indentations are equal if they result in the same column, regardless of the used tab size.
-///   This implementation makes use of this fact and assumes a tab size of 1.
-/// * The source document is correctly indented because it is valid Python code (or the formatter would have failed parsing the code).
 #[derive(Copy, Clone)]
 struct Indentation(u32);
 
@@ -627,46 +582,41 @@ impl Indentation {
     }
 }
 
-/// Returns `true` for a space or tab character.
-///
-/// This is different than [`is_python_whitespace`](ruff_python_trivia::is_python_whitespace) in
-/// that it returns `false` for a form feed character. Form feed characters are excluded because
-/// they should be preserved in the suppressed output.
 const fn is_indent_whitespace(c: char) -> bool {
     matches!(c, ' ' | '\t')
 }
 
-/// Formats a verbatim range where the top-level nodes are statements (or statement-level comments).
-///
-/// Formats each statement as written in the source code, but adds the right indentation to match
-/// the indentation of formatted statements:
-///
-/// ```python
-/// def test():
-///   print("formatted")
-///   # fmt: off
-///   (
-///     not_formatted + b
-///   )
-///   # fmt: on
-/// ```
-///
-/// Gets formatted as
-///
-/// ```python
-/// def test():
-///     print("formatted")
-///     # fmt: off
-///     (
-///     not_formatted + b
-///     )
-///     # fmt: on
-/// ```
-///
-/// Notice how the `not_formatted + b` expression statement gets the same indentation as the `print` statement above,
-/// but the indentation of the expression remains unchanged. It changes the indentation to:
-/// * Prevent syntax errors because of different indentation levels between formatted and suppressed statements.
-/// * Align with the `fmt: skip` where statements are indented as well, but inner expressions are formatted as is.
+#[doc = " Formats a verbatim range where the top-level nodes are statements (or statement-level comments)."]
+#[doc = ""]
+#[doc = " Formats each statement as written in the source code, but adds the right indentation to match"]
+#[doc = " the indentation of formatted statements:"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " def test():"]
+#[doc = "   print(\"formatted\")"]
+#[doc = "   # fmt: off"]
+#[doc = "   ("]
+#[doc = "     not_formatted + b"]
+#[doc = "   )"]
+#[doc = "   # fmt: on"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Gets formatted as"]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " def test():"]
+#[doc = "     print(\"formatted\")"]
+#[doc = "     # fmt: off"]
+#[doc = "     ("]
+#[doc = "     not_formatted + b"]
+#[doc = "     )"]
+#[doc = "     # fmt: on"]
+#[doc = " ```"]
+#[doc = ""]
+#[doc = " Notice how the `not_formatted + b` expression statement gets the same indentation as the `print` statement above,"]
+#[doc = " but the indentation of the expression remains unchanged. It changes the indentation to:"]
+#[doc = " * Prevent syntax errors because of different indentation levels between formatted and suppressed statements."]
+#[doc = " * Align with the `fmt: skip` where statements are indented as well, but inner expressions are formatted as is."]
 struct FormatVerbatimStatementRange {
     verbatim_range: TextRange,
     indentation: Indentation,
@@ -786,11 +736,8 @@ impl Iterator for LogicalLinesIter<'_> {
 
 impl FusedIterator for LogicalLinesIter<'_> {}
 
-/// A logical line or a comment (or form feed only) line
 struct LogicalLine {
-    /// The range of this lines content (excluding the trailing newline)
     content_range: TextRange,
-    /// Does this logical line have a trailing newline or does it just happen to be the last line.
     has_trailing_newline: bool,
 }
 

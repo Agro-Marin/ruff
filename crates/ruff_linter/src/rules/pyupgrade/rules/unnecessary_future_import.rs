@@ -14,36 +14,36 @@ use crate::codes::Category;
 use crate::fix;
 use crate::{AlwaysFixableViolation, Applicability, Fix};
 
-/// ## What it does
-/// Checks for unnecessary `__future__` imports.
-///
-/// ## Why is this bad?
-/// The `__future__` module is used to enable features that are not yet
-/// available in the current Python version. If a feature is already
-/// available in the minimum supported Python version, importing it
-/// from `__future__` is unnecessary and should be removed to avoid
-/// confusion.
-///
-/// ## Example
-/// ```python
-/// from __future__ import print_function
-///
-/// print("Hello, world!")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// print("Hello, world!")
-/// ```
-///
-/// ## Fix safety
-/// This fix is marked unsafe if applying it would delete a comment.
-///
-/// ## Options
-/// - `target-version`
-///
-/// ## References
-/// - [Python documentation: `__future__` — Future statement definitions](https://docs.python.org/3/library/__future__.html)
+#[doc = r#"## What it does
+Checks for unnecessary `__future__` imports.
+
+## Why is this bad?
+The `__future__` module is used to enable features that are not yet
+available in the current Python version. If a feature is already
+available in the minimum supported Python version, importing it
+from `__future__` is unnecessary and should be removed to avoid
+confusion.
+
+## Example
+```python
+from __future__ import print_function
+
+print("Hello, world!")
+```
+
+Use instead:
+```python
+print("Hello, world!")
+```
+
+## Fix safety
+This fix is marked unsafe if applying it would delete a comment.
+
+## Options
+- `target-version`
+
+## References
+- [Python documentation: `__future__` — Future statement definitions](https://docs.python.org/3/library/__future__.html)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.155", category = Category::Complexity)]
 pub(crate) struct UnnecessaryFutureImport<'a> {
@@ -116,7 +116,6 @@ pub(crate) fn is_import_required_by_isort(
     }
 }
 
-/// UP010
 pub(crate) fn unnecessary_future_import(checker: &Checker, scope: &Scope) {
     let mut unused_imports: HashMap<NodeId, Vec<&Alias>> = HashMap::new();
     for future_name in REMOVE_FUTURES {

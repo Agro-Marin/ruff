@@ -30,25 +30,18 @@ use ruff_python_ast::name::Name;
 use ruff_python_ast::{self as ast};
 
 impl<'db> Type<'db> {
-    /// Returns whether expanding aliases, unions, and intersections can return to the same alias
-    /// without entering another type. For example, `type A = int | A` is invalid, but
-    /// `type A = int | list[A]` is a valid recursive alias.
     pub(super) fn has_unguarded_alias_cycle(self, db: &'db dyn Db) -> bool {
         AliasCycleSummary::from_type(db, self, None).cycle.is_some()
     }
 }
 
-/// An alias's cycles and the type variables exposed outside containers and other enclosing types.
-/// Only arguments substituted for these variables can introduce an unguarded cycle.
 #[derive(Clone, Debug, Default, PartialEq, Eq, salsa::SalsaValue, get_size2::GetSize)]
 pub(super) struct AliasCycleSummary<'db> {
-    /// The divergent marker or unbound reference that closes an unguarded cycle.
     cycle: Option<Type<'db>>,
     typevars: Box<[BoundTypeVarInstance<'db>]>,
 }
 
 impl<'db> AliasCycleSummary<'db> {
-    /// Inspect a body without specializing it; `scope` resolves variables in an open graph body.
     pub(super) fn from_type(
         db: &'db dyn Db,
         ty: Type<'db>,
@@ -126,7 +119,6 @@ impl<'db> AliasCycleSummary<'db> {
         }
     }
 
-    /// Follow only arguments exposed outside containers in the completed constructor summary.
     fn collect_exposed_arguments(
         &self,
         db: &'db dyn Db,
@@ -148,7 +140,6 @@ impl<'db> AliasCycleSummary<'db> {
     }
 }
 
-/// Remove unguarded recursive edges while retaining the other union alternatives.
 struct AliasCycleRecovery<'a, 'db> {
     env: &'a ProgramEnvironment<'db>,
     context: Option<&'a TypeRecursionContext<'db>>,
@@ -199,7 +190,6 @@ pub struct PEP695TypeAliasType<'db> {
     #[returns(copy)]
     pub(super) specialization: Option<Specialization<'db>>,
 
-    /// Keeps recursive references stable while their alias body is materialized lazily.
     #[returns(copy)]
     pub(super) materialization_kind: Option<MaterializationKind>,
 }
@@ -222,7 +212,6 @@ impl<'db> PEP695TypeAliasType<'db> {
         semantic_index(db, scope.program_file(db)).expect_single_definition(type_alias_stmt_node)
     }
 
-    /// The RHS type of a PEP-695 style type alias with specialization applied.
     #[salsa::tracked(
         returns(copy),
         cycle_initial=|_, id, _| Type::divergent_alias(id),
@@ -236,8 +225,6 @@ impl<'db> PEP695TypeAliasType<'db> {
         TypeAliasType::PEP695(self).specialized_value_type(db, None)
     }
 
-    /// The RHS type of a PEP-695 style type alias with *no* specialization applied.
-    /// Returns `Divergent` if the type alias is defined cyclically.
     #[salsa::tracked(
         returns(copy),
         cycle_initial=|_, id, _| Type::divergent_alias(id),
@@ -299,8 +286,6 @@ impl<'db> PEP695TypeAliasType<'db> {
     }
 }
 
-/// Find the `name` and `value` arguments to `TypeAliasType`. If either is supplied
-/// twice, use the positional argument for error recovery.
 pub(super) fn type_alias_arguments(arguments: &ast::Arguments) -> Option<(&ast::Expr, &ast::Expr)> {
     let keyword = |name| arguments.find_keyword(name).map(|keyword| &keyword.value);
     let name = arguments.args.first().or_else(|| keyword("name"))?;
@@ -308,10 +293,6 @@ pub(super) fn type_alias_arguments(arguments: &ast::Arguments) -> Option<(&ast::
     Some((name, value))
 }
 
-/// A PEP 695 `types.TypeAliasType` created by manually calling the constructor.
-///
-/// The value type is computed lazily via [`ManualPEP695TypeAliasType::value_type()`]
-/// to avoid cycle non-convergence for mutually recursive definitions.
 #[salsa::interned(debug, heap_size=ruff_memory_usage::heap_size)]
 pub struct ManualPEP695TypeAliasType<'db> {
     #[returns(ref)]
@@ -325,7 +306,6 @@ pub struct ManualPEP695TypeAliasType<'db> {
     #[returns(copy)]
     pub(super) specialization: Option<Specialization<'db>>,
 
-    /// Keeps recursive references stable while their alias body is materialized lazily.
     #[returns(copy)]
     pub(super) materialization_kind: Option<MaterializationKind>,
 }
@@ -342,9 +322,6 @@ fn walk_manual_pep_695_type_alias<'db, V: visitor::TypeVisitor<'db> + ?Sized>(
 
 #[salsa::tracked]
 impl<'db> ManualPEP695TypeAliasType<'db> {
-    /// The value type of this manual type alias.
-    ///
-    /// Computed lazily from the definition with specialization applied.
     #[salsa::tracked(
         returns(copy),
         cycle_initial=|_, id, _| Type::divergent_alias(id),
@@ -358,10 +335,6 @@ impl<'db> ManualPEP695TypeAliasType<'db> {
         TypeAliasType::ManualPEP695(self).specialized_value_type(db, None)
     }
 
-    /// The value type of this manual type alias with no specialization applied.
-    ///
-    /// Computed lazily from the definition to avoid including the value in the interned
-    /// struct's identity. Returns `Divergent` if the type alias is defined cyclically.
     #[salsa::tracked(
         returns(copy),
         cycle_initial=|_, id, _| Type::divergent_alias(id),
@@ -469,8 +442,6 @@ fn apply_type_alias_specialization<'db>(
     )
 }
 
-/// Reuse the substitution for repeated references to the same specialized alias. Keeping the
-/// inferred body in the key leaves its inference and unguarded cycle recovery in the caller.
 #[salsa::tracked(
     returns(copy),
     cycle_initial=|_, id, _, _| Type::divergent(id),
@@ -490,14 +461,10 @@ fn specialize_alias_body<'db>(
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, get_size2::GetSize, salsa::SalsaValue)]
 pub enum TypeAliasType<'db> {
-    /// A type alias defined using the PEP 695 `type` statement.
     PEP695(PEP695TypeAliasType<'db>),
-    /// A type alias defined by manually instantiating the PEP 695 `types.TypeAliasType`.
     ManualPEP695(ManualPEP695TypeAliasType<'db>),
 }
 
-/// Visit an alias's type arguments without evaluating its value.
-/// This includes arguments for parameters that the alias's value does not use.
 pub(super) fn walk_type_alias_arguments<'db, V: visitor::TypeVisitor<'db> + ?Sized>(
     db: &'db dyn Db,
     type_alias: TypeAliasType<'db>,
@@ -529,8 +496,6 @@ pub(super) fn walk_type_alias_type<'db, V: visitor::TypeVisitor<'db> + ?Sized>(
 
 #[salsa::tracked]
 impl<'db> TypeAliasType<'db> {
-    /// Summarize an alias's raw definition once, sharing the result across references.
-    /// Specializations reuse this summary and check their exposed arguments separately.
     fn cycle_summary(self, db: &'db dyn Db) -> &'db AliasCycleSummary<'db> {
         #[salsa::tracked(
             returns(ref),
@@ -582,7 +547,6 @@ impl<'db> TypeAliasType<'db> {
         }
     }
 
-    /// Resolve this specialization while preserving the marker of an unguarded cycle.
     fn specialized_value_type(
         self,
         db: &'db dyn Db,
@@ -611,12 +575,6 @@ impl<'db> TypeAliasType<'db> {
         }
     }
 
-    /// Resolve this alias while preserving active recursion guards.
-    ///
-    /// During meta-type projection, results can depend on which aliases or type variables are
-    /// already being projected and must stay out of the materialization cache. The raw alias body
-    /// is still inferred independently by Salsa. Other operations retain ordinary caching unless
-    /// their recursion state also requires context-dependent expansion.
     pub(super) fn value_type_with_recursion(
         self,
         db: &'db dyn Db,
@@ -645,11 +603,6 @@ impl<'db> TypeAliasType<'db> {
         )
     }
 
-    /// Materialize the alias body lazily, keeping this alias as the recursive fallback.
-    ///
-    /// Comparing a recursive specialization with its materialization can request this same body
-    /// before it has finished materializing. Returning the already-marked alias closes that cycle
-    /// without losing its materialization polarity.
     #[salsa::tracked(
         returns(copy),
         cycle_initial=|_, _, alias: TypeAliasType<'db>, _| Type::TypeAlias(alias),
@@ -676,7 +629,6 @@ impl<'db> TypeAliasType<'db> {
         }
     }
 
-    /// Returns the alias without an applied specialization or pending materialization.
     pub(super) fn unspecialized(self, db: &'db dyn Db) -> Self {
         match self {
             TypeAliasType::PEP695(alias) => TypeAliasType::PEP695(PEP695TypeAliasType::new(
@@ -765,7 +717,6 @@ impl<'db> TypeAliasType<'db> {
         )
     }
 
-    /// Apply a mapping, retaining the alias's identity when its mapped body is unchanged.
     pub(super) fn apply_type_mapping_impl<'a>(
         self,
         db: &'db dyn Db,
@@ -850,7 +801,6 @@ impl<'db> TypeAliasType<'db> {
         }
     }
 
-    /// Rewrite stored arguments without evaluating the alias's definition or defaults.
     fn map_stored_specialization(
         self,
         db: &'db dyn Db,
@@ -898,7 +848,6 @@ impl<'db> TypeAliasType<'db> {
         }
     }
 
-    /// Returns a struct that can display the fully qualified name of this type alias.
     pub(crate) fn qualified_name(self, db: &'db dyn Db) -> QualifiedTypeAliasName<'db> {
         QualifiedTypeAliasName::new(db, self.definition(db), self.name(db))
     }
@@ -917,9 +866,6 @@ impl<'db> VarianceInferable<'db> for TypeAliasType<'db> {
 
 #[salsa::tracked]
 impl<'db> TypeAliasType<'db> {
-    /// Measure the alias's own parameters in its raw RHS, and external parameters through its
-    /// specialization arguments. For `type Items[T] = list[T]`, querying `Items[int]` for its
-    /// formal `T` still describes `list[T]`, not the specialized `list[int]`.
     #[salsa::tracked(
         returns(copy),
         cycle_initial=|_, _, _, _| VarianceTerm::BIVARIANT,
@@ -967,7 +913,6 @@ pub(crate) struct QualifiedTypeAliasName<'db> {
 }
 
 impl<'db> QualifiedTypeAliasName<'db> {
-    /// Qualify an alias name using the scope in which it was defined.
     pub(super) fn new(db: &'db dyn Db, definition: Definition<'db>, name: &'db str) -> Self {
         Self {
             db,
@@ -976,10 +921,6 @@ impl<'db> QualifiedTypeAliasName<'db> {
         }
     }
 
-    /// Returns the components of the qualified name of this type alias, excluding the alias itself.
-    ///
-    /// For example, calling this method on a type alias `D` inside a class `C` in module `a.b`
-    /// would return `["a", "b", "C"]`.
     pub(crate) fn components_excluding_self(&self) -> Vec<String> {
         let definition = self.definition;
         let file = definition.program_file(self.db);

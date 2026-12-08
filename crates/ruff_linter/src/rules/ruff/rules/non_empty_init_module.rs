@@ -7,76 +7,76 @@ use ruff_text_size::Ranged;
 use crate::codes::Category;
 use crate::{Violation, checkers::ast::Checker};
 
-/// ## What it does
-///
-/// Detects the presence of code in `__init__.py` files.
-///
-/// ## Why is this bad?
-///
-/// `__init__.py` files are often empty or only contain simple code to modify a module's API. As
-/// such, it's easy to overlook them and their possible side effects when debugging.
-///
-/// ## Example
-///
-/// Instead of defining `MyClass` directly in `__init__.py`:
-///
-/// ```python
-/// """My module docstring."""
-///
-///
-/// class MyClass:
-///     def my_method(self): ...
-/// ```
-///
-/// move the definition to another file, import it, and include it in `__all__`:
-///
-/// ```python
-/// """My module docstring."""
-///
-/// from submodule import MyClass
-///
-/// __all__ = ["MyClass"]
-/// ```
-///
-/// Code in `__init__.py` files is also run at import time and can cause surprising slowdowns. To
-/// disallow any code in `__init__.py` files, you can enable the
-/// [`lint.ruff.strictly-empty-init-modules`] setting. In this case:
-///
-/// ```python
-/// """My module docstring."""
-///
-/// from submodule import MyClass
-///
-/// __all__ = ["MyClass"]
-/// ```
-///
-/// the only fix is removing everything but the docstring:
-///
-/// ```python
-/// """My module docstring."""
-/// ```
-///
-/// ## Details
-///
-/// In both modes, this rule allows module-level and attribute docstrings in `__init__.py` files.
-///
-/// In non-strict mode, this rule additionally allows several common patterns:
-///
-/// - Imports
-/// - Assignments to dunder names (identifiers starting and ending with `__`, such as `__all__` or
-///   `__submodules__`)
-/// - `if TYPE_CHECKING` blocks
-/// - [PEP-562] module-level `__getattr__` and `__dir__` functions
-///
-/// ## Options
-///
-/// - [`lint.ruff.strictly-empty-init-modules`]
-///
-/// ## References
-///
-/// - [`flake8-empty-init-modules`](https://github.com/samueljsb/flake8-empty-init-modules/)
-///
-/// [PEP-562]: https://peps.python.org/pep-0562/
+#[doc = r#"## What it does
+
+Detects the presence of code in `__init__.py` files.
+
+## Why is this bad?
+
+`__init__.py` files are often empty or only contain simple code to modify a module's API. As
+such, it's easy to overlook them and their possible side effects when debugging.
+
+## Example
+
+Instead of defining `MyClass` directly in `__init__.py`:
+
+```python
+"""My module docstring."""
+
+
+class MyClass:
+    def my_method(self): ...
+```
+
+move the definition to another file, import it, and include it in `__all__`:
+
+```python
+"""My module docstring."""
+
+from submodule import MyClass
+
+__all__ = ["MyClass"]
+```
+
+Code in `__init__.py` files is also run at import time and can cause surprising slowdowns. To
+disallow any code in `__init__.py` files, you can enable the
+[`lint.ruff.strictly-empty-init-modules`] setting. In this case:
+
+```python
+"""My module docstring."""
+
+from submodule import MyClass
+
+__all__ = ["MyClass"]
+```
+
+the only fix is removing everything but the docstring:
+
+```python
+"""My module docstring."""
+```
+
+## Details
+
+In both modes, this rule allows module-level and attribute docstrings in `__init__.py` files.
+
+In non-strict mode, this rule additionally allows several common patterns:
+
+- Imports
+- Assignments to dunder names (identifiers starting and ending with `__`, such as `__all__` or
+  `__submodules__`)
+- `if TYPE_CHECKING` blocks
+- [PEP-562] module-level `__getattr__` and `__dir__` functions
+
+## Options
+
+- [`lint.ruff.strictly-empty-init-modules`]
+
+## References
+
+- [`flake8-empty-init-modules`](https://github.com/samueljsb/flake8-empty-init-modules/)
+
+[PEP-562]: https://peps.python.org/pep-0562/"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.14.11", category = Category::Pedantic)]
 pub(crate) struct NonEmptyInitModule {
@@ -94,7 +94,6 @@ impl Violation for NonEmptyInitModule {
     }
 }
 
-/// RUF067
 pub(crate) fn non_empty_init_module(checker: &Checker, stmt: &Stmt) {
     if !checker.in_init_module() {
         return;
@@ -139,8 +138,6 @@ pub(crate) fn non_empty_init_module(checker: &Checker, stmt: &Stmt) {
     );
 }
 
-/// Any assignment statement, including plain assignment, annotated assignments, and augmented
-/// assignments.
 struct Assignment<'a> {
     targets: &'a [Expr],
 }
@@ -157,8 +154,6 @@ impl<'a> Assignment<'a> {
         Some(Self { targets })
     }
 
-    /// Returns `true` when every assignment target is a simple name and each name is a dunder
-    /// (`__` prefix and suffix), matching [`is_dunder`].
     fn all_targets_are_dunder(&self) -> bool {
         self.targets.iter().all(|target| {
             target

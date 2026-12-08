@@ -8,16 +8,16 @@ use crate::codes::Category;
 use crate::rules::odoo::helpers::{in_addon, is_test_path};
 use crate::rules::odoo::model::{field_declarations, field_type, inherited};
 
-/// ## What it does
-/// Checks for a model that declares a numeric pair `<x>_min`/`<x>_max` (or
-/// `min_<x>`/`max_<x>`) without inheriting `mixin.band`.
-///
-/// ## Why is this bad?
-/// A pair that classifies a value is a band rolled by hand: inclusive on both
-/// ends in one model, half-open in the next, an integer pair over a float score
-/// with a gap between 79 and 80. `mixin.band` owns the range: half-open,
-/// overlap-checked, scoped. A tolerance, a slider or a filter bound is a pair
-/// too and is not a scale; those stay, and the floor names them.
+#[doc = r#"## What it does
+Checks for a model that declares a numeric pair `<x>_min`/`<x>_max` (or
+`min_<x>`/`max_<x>`) without inheriting `mixin.band`.
+
+## Why is this bad?
+A pair that classifies a value is a band rolled by hand: inclusive on both
+ends in one model, half-open in the next, an integer pair over a float score
+with a gap between 79 and 80. `mixin.band` owns the range: half-open,
+overlap-checked, scoped. A tolerance, a slider or a filter bound is a pair
+too and is not a scale; those stay, and the floor names them."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Restriction)]
 pub(crate) struct HandRolledRange {
@@ -37,7 +37,6 @@ impl Violation for HandRolledRange {
     }
 }
 
-/// `<x>_min` pairs with `<x>_max`, `min_<x>` with `max_<x>`.
 fn partner_of(name: &str) -> Option<String> {
     if let Some(stem) = name.strip_suffix("_min")
         && !stem.is_empty()
@@ -52,7 +51,6 @@ fn partner_of(name: &str) -> Option<String> {
     None
 }
 
-/// E8532
 pub(crate) fn hand_rolled_range(checker: &Checker, class: &ast::StmtClassDef) {
     let path = checker.path();
     if !in_addon(path) || is_test_path(path) || path.to_string_lossy().contains("/addons/base/") {

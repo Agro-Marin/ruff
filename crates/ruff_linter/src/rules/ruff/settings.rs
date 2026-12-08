@@ -1,5 +1,3 @@
-//! Settings for the `ruff` plugin.
-
 use crate::display_settings;
 use ruff_macros::CacheKey;
 use std::fmt;

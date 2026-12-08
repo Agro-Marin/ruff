@@ -1,7 +1,3 @@
-//!
-//! A simple command line tool for ad hoc completion benchmarking.
-//!
-
 #![allow(clippy::print_stderr)]
 
 use std::io::Write;
@@ -25,26 +21,26 @@ use ty_project::{ProjectDatabase, ProjectMetadata, SemanticDb as _};
     about = "Supports ad hoc benchmarking of completions."
 )]
 struct Cli {
-    /// The file path in which to request completions.
-    ///
-    /// The project directory is discovered automatically by looking
-    /// for a sibling `pyproject.toml` in the file's directory or a
-    /// parent.
+    #[doc = " The file path in which to request completions."]
+    #[doc = ""]
+    #[doc = " The project directory is discovered automatically by looking"]
+    #[doc = " for a sibling `pyproject.toml` in the file's directory or a"]
+    #[doc = " parent."]
     #[arg(
         help = "The file path in which to request completions.",
         value_name = "FILE"
     )]
     file: SystemPathBuf,
-    /// The byte offset at which to request completions.
-    ///
-    /// i.e., This is where we should consider the cursor to be.
+    #[doc = " The byte offset at which to request completions."]
+    #[doc = ""]
+    #[doc = " i.e., This is where we should consider the cursor to be."]
     #[arg(
         help = "The byte offset at which to request completions.",
         value_name = "INTEGER"
     )]
     offset: usize,
-    /// The number of times to request completions after the
-    /// initial request.
+    #[doc = " The number of times to request completions after the"]
+    #[doc = " initial request."]
     #[arg(
         long,
         help = "The number of additional times to request completions.",
@@ -52,7 +48,7 @@ struct Cli {
         default_value_t = 0
     )]
     iters: u32,
-    /// Whether to run the command in quiet mode.
+    #[doc = " Whether to run the command in quiet mode."]
     #[arg(
         long,
         short = 'q',

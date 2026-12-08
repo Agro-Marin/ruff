@@ -17,34 +17,18 @@ use ruff_text_size::{TextRange, TextSize};
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 pub enum ValueSource {
-    /// Value loaded from a project's configuration file.
-    ///
-    /// Ideally, we'd use [`ruff_db::files::File`] but we can't because the database hasn't been
-    /// created when loading the configuration.
     File(Arc<SystemPathBuf>),
 
-    /// Value loaded from inline metadata in a standalone script.
-    ///
-    /// Unlike project configuration, scripts are parsed after the database exists, so their
-    /// existing Salsa file can be retained directly, including for virtual files.
     ScriptMetadata(File),
 
-    /// The value comes from a CLI argument, while it's left open if specified using a short argument,
-    /// long argument (`--extra-paths`) or `--config key=value`.
     Cli,
 
-    /// The value comes from the user's editor,
-    /// while it's left open if specified as a setting
-    /// or if the value was auto-discovered by the editor
-    /// (e.g., the Python environment)
     Editor,
 
-    /// The value was provided by uv metadata for a project or standalone script.
     UvMetadata,
 }
 
 impl ValueSource {
-    /// Resolves the file containing this setting, if its source is file-backed.
     pub fn file(&self, db: &dyn Db) -> Option<File> {
         match self {
             ValueSource::File(path) => system_path_to_file(db, &**path).ok(),
@@ -57,17 +41,16 @@ impl ValueSource {
 }
 
 thread_local! {
-    /// Serde doesn't provide any easy means to pass a value to a [`Deserialize`] implementation,
-    /// but we want to associate each deserialized [`RelativePath`] with the source from
-    /// which it originated. We use a thread local variable to work around this limitation.
-    ///
-    /// Use the [`ValueSourceGuard`] to initialize the thread local before calling into any
-    /// deserialization code. It ensures that the thread local variable gets cleaned up
-    /// once deserialization is done (once the guard gets dropped).
+    #[doc = " Serde doesn't provide any easy means to pass a value to a [`Deserialize`] implementation,"]
+    #[doc = " but we want to associate each deserialized [`RelativePath`] with the source from"]
+    #[doc = " which it originated. We use a thread local variable to work around this limitation."]
+    #[doc = ""]
+    #[doc = " Use the [`ValueSourceGuard`] to initialize the thread local before calling into any"]
+    #[doc = " deserialization code. It ensures that the thread local variable gets cleaned up"]
+    #[doc = " once deserialization is done (once the guard gets dropped)."]
     static VALUE_SOURCE: RefCell<Option<ValueSourceContext>> = const { RefCell::new(None) };
 }
 
-/// Guard to safely change the [`ValueSource`] for the current thread.
 #[must_use]
 pub struct ValueSourceGuard {
     prev_value: Option<ValueSourceContext>,
@@ -82,7 +65,6 @@ impl ValueSourceGuard {
         })
     }
 
-    /// Sets the source and maps deserialized TOML ranges into that source.
     pub fn with_source_map(source: ValueSource, source_map: ScriptSourceMap) -> Self {
         Self::replace(ValueSourceContext {
             source,
@@ -120,14 +102,6 @@ struct ValueSourceContext {
     source_map: Option<ScriptSourceMap>,
 }
 
-/// A value that "remembers" where it comes from (source) and its range in source.
-///
-/// ## Equality, Hash, and Ordering
-/// The equality, hash, and ordering are solely based on the value. They disregard the value's range
-/// or source.
-///
-/// This ensures that two resolved configurations are identical even if the position of a value has changed
-/// or if the values were loaded from different sources.
 #[derive(Clone, serde::Serialize)]
 #[cfg_attr(feature = "get-size", derive(get_size2::GetSize))]
 #[serde(transparent)]
@@ -136,10 +110,6 @@ pub struct RangedValue<T> {
     #[serde(skip)]
     source: ValueSource,
 
-    /// The byte range of `value` in `source`.
-    ///
-    /// Can be `None` because not all sources support a range.
-    /// For example, arguments provided on the CLI won't have a range attached.
     #[serde(skip)]
     range: Option<TextRange>,
 }

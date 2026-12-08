@@ -1,8 +1,3 @@
-//! Integration tests for ty's side of `uv check`.
-//!
-//! Corresponding uv-side workspace tests live at
-//! <https://github.com/astral-sh/uv/blob/main/crates/uv/tests/project/check.rs>.
-
 #[cfg(feature = "test-uv")]
 use std::{fmt::Write as _, fs::File, io::Write, path::Path, process::Command};
 
@@ -190,8 +185,6 @@ fn dependency_workspace_case() -> anyhow::Result<CliTest> {
     Ok(case)
 }
 
-/// Imports are checked against each member's direct dependencies, using uv's mapping from import
-/// names to distributions. A dependency declared by one member does not apply to its siblings.
 #[cfg(feature = "test-uv")]
 #[test]
 fn indirect_dependencies_use_uv_module_ownership() -> anyhow::Result<()> {
@@ -250,8 +243,6 @@ fn indirect_dependencies_use_uv_module_ownership() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Dependency checks reflect changed declarations even before the environment is synchronized
-/// again. A transitive dependency can become direct without changing the installed packages.
 #[cfg(feature = "test-uv")]
 #[test]
 fn indirect_dependencies_use_updated_declarations() -> anyhow::Result<()> {
@@ -285,8 +276,6 @@ fn indirect_dependencies_use_updated_declarations() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// An explicitly selected environment cannot use uv's module ownership, even when it is nested
-/// inside uv's environment. Dependency checks are skipped, but ordinary type checking continues.
 #[cfg(feature = "test-uv")]
 #[test]
 fn overridden_python_environment_disables_dependency_checks() -> anyhow::Result<()> {
@@ -372,8 +361,6 @@ fn overridden_python_environment_disables_dependency_checks() -> anyhow::Result<
     Ok(())
 }
 
-/// The workspace root provides first-party imports without expanding analysis to unselected
-/// sibling members.
 #[cfg(feature = "test-uv")]
 #[test]
 fn uses_uv_workspace_root_without_checking_siblings() -> anyhow::Result<()> {
@@ -403,8 +390,6 @@ fn uses_uv_workspace_root_without_checking_siblings() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Checking a script uses its own environment; the project's uv metadata
-/// is not queried.
 #[cfg(feature = "test-uv")]
 #[test]
 fn explicit_script_path_disables_uv_workspace_discovery() -> anyhow::Result<()> {
@@ -465,7 +450,6 @@ fn explicit_script_path_disables_uv_workspace_discovery() -> anyhow::Result<()> 
     Ok(())
 }
 
-/// Checking an ordinary file in a uv workspace uses the project's uv metadata.
 #[cfg(feature = "test-uv")]
 #[test]
 fn explicit_ordinary_file_uses_uv_workspace_discovery() -> anyhow::Result<()> {
@@ -490,8 +474,6 @@ fn explicit_ordinary_file_uses_uv_workspace_discovery() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// When ty directly checks a script alongside another file, the other file still gets dependency
-/// diagnostics from uv workspace metadata.
 #[cfg(feature = "test-uv")]
 #[test]
 fn multiple_explicit_files_use_uv_workspace_discovery() -> anyhow::Result<()> {
@@ -530,7 +512,6 @@ fn multiple_explicit_files_use_uv_workspace_discovery() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// An explicitly selected member inherits ty rule configuration from the uv workspace root.
 #[cfg(feature = "test-uv")]
 #[test]
 fn explicit_workspace_member_directory_uses_workspace_configuration() -> anyhow::Result<()> {
@@ -560,8 +541,6 @@ invalid-assignment = "ignore"
     Ok(())
 }
 
-/// Workspace configuration still applies when the selected member lives outside the workspace
-/// root's directory tree.
 #[cfg(feature = "test-uv")]
 #[test]
 fn external_workspace_member_uses_workspace_configuration() -> anyhow::Result<()> {
@@ -608,7 +587,6 @@ requires-python = ">=3.8"
     Ok(())
 }
 
-/// Excludes passed by `uv check` prevent an unselected nested member from being analyzed.
 #[cfg(feature = "test-uv")]
 #[test]
 fn selected_workspace_member_excludes_nested_member() -> anyhow::Result<()> {
@@ -650,8 +628,6 @@ requires-python = ">=3.8"
     Ok(())
 }
 
-/// Metadata discovery preserves uv's active isolated environment instead of using an invalid
-/// Python environment configured in the workspace.
 #[cfg(feature = "test-uv")]
 #[test]
 fn forwards_active_environment_to_uv() -> anyhow::Result<()> {
@@ -689,8 +665,6 @@ python = "missing-configured-environment"
     Ok(())
 }
 
-/// Merely exposing the uv executable must not change ordinary ty project discovery without
-/// `TY_UV`.
 #[test]
 fn uv_workspace_discovery_is_opt_in() -> anyhow::Result<()> {
     let case = workspace_case()?;
@@ -721,7 +695,6 @@ fn uv_workspace_discovery_is_opt_in() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Script-only uv integration must not invoke uv to discover the enclosing workspace.
 #[test]
 fn scripts_only_mode_disables_uv_workspace_discovery() -> anyhow::Result<()> {
     let case = workspace_case()?;
@@ -767,7 +740,6 @@ fn scripts_only_mode_disables_uv_workspace_discovery() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Failures to locate uv are visible by default instead of silently disabling integration.
 #[test]
 fn warns_when_uv_workspace_metadata_cannot_be_loaded() -> anyhow::Result<()> {
     let case = workspace_case()?;
@@ -810,8 +782,6 @@ fn warns_when_uv_workspace_metadata_cannot_be_loaded() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// A config outside the selected member controls ty's rules, while uv's selected environment
-/// takes precedence over its Python setting.
 #[cfg(feature = "test-uv")]
 #[test]
 fn explicit_config_file_uses_uv_environment_and_ty_rules() -> anyhow::Result<()> {
@@ -844,7 +814,6 @@ fn explicit_config_file_uses_uv_environment_and_ty_rules() -> anyhow::Result<()>
     Ok(())
 }
 
-/// Workspace discovery can find uv on `PATH` when the `UV` executable override is absent.
 #[cfg(feature = "test-uv")]
 #[test]
 fn finds_uv_on_path_without_uv_environment_variable() -> anyhow::Result<()> {
@@ -874,10 +843,6 @@ fn finds_uv_on_path_without_uv_environment_variable() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// uv's interpreter version describes the concrete workspace environment, not the project's
-/// minimum supported Python version. The environment supplies packages, while `requires-python`
-/// determines the version that ty checks the project against. This allows ty to detect accidental
-/// use of language or library features unavailable on the minimum supported Python version.
 #[cfg(feature = "test-uv")]
 #[test]
 fn uses_requires_python_with_uv_workspace() -> anyhow::Result<()> {

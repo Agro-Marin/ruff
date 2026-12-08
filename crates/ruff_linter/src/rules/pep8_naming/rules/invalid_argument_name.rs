@@ -9,43 +9,43 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for argument names that do not follow the `snake_case` convention.
-///
-/// ## Why is this bad?
-/// [PEP 8] recommends that function names should be lower case and separated
-/// by underscores (also known as `snake_case`).
-///
-/// > Function names should be lowercase, with words separated by underscores
-/// > as necessary to improve readability.
-/// >
-/// > Variable names follow the same convention as function names.
-/// >
-/// > mixedCase is allowed only in contexts where that’s already the
-/// > prevailing style (e.g. threading.py), to retain backwards compatibility.
-///
-/// Methods decorated with [`@typing.override`][override] are ignored.
-///
-/// ## Example
-/// ```python
-/// def my_function(A, myArg):
-///     pass
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def my_function(a, my_arg):
-///     pass
-/// ```
-///
-/// ## Options
-/// - `lint.pep8-naming.ignore-names`
-/// - `lint.pep8-naming.extend-ignore-names`
-///
-/// [PEP 8]: https://peps.python.org/pep-0008/#function-and-method-arguments
-/// [preview]: https://docs.astral.sh/ruff/preview/
-///
-/// [override]: https://docs.python.org/3/library/typing.html#typing.override
+#[doc = r#"## What it does
+Checks for argument names that do not follow the `snake_case` convention.
+
+## Why is this bad?
+[PEP 8] recommends that function names should be lower case and separated
+by underscores (also known as `snake_case`).
+
+> Function names should be lowercase, with words separated by underscores
+> as necessary to improve readability.
+>
+> Variable names follow the same convention as function names.
+>
+> mixedCase is allowed only in contexts where that’s already the
+> prevailing style (e.g. threading.py), to retain backwards compatibility.
+
+Methods decorated with [`@typing.override`][override] are ignored.
+
+## Example
+```python
+def my_function(A, myArg):
+    pass
+```
+
+Use instead:
+```python
+def my_function(a, my_arg):
+    pass
+```
+
+## Options
+- `lint.pep8-naming.ignore-names`
+- `lint.pep8-naming.extend-ignore-names`
+
+[PEP 8]: https://peps.python.org/pep-0008/#function-and-method-arguments
+[preview]: https://docs.astral.sh/ruff/preview/
+
+[override]: https://docs.python.org/3/library/typing.html#typing.override"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.77", category = Category::Pedantic)]
 pub(crate) struct InvalidArgumentName {
@@ -60,7 +60,6 @@ impl Violation for InvalidArgumentName {
     }
 }
 
-/// N803
 pub(crate) fn invalid_argument_name_function(checker: &Checker, function_def: &StmtFunctionDef) {
     let semantic = checker.semantic();
     let scope = semantic.current_scope();
@@ -74,7 +73,6 @@ pub(crate) fn invalid_argument_name_function(checker: &Checker, function_def: &S
     invalid_argument_name(checker, &function_def.parameters);
 }
 
-/// N803
 pub(crate) fn invalid_argument_name_lambda(checker: &Checker, lambda: &ExprLambda) {
     let Some(parameters) = &lambda.parameters else {
         return;
@@ -83,7 +81,6 @@ pub(crate) fn invalid_argument_name_lambda(checker: &Checker, lambda: &ExprLambd
     invalid_argument_name(checker, parameters);
 }
 
-/// N803
 fn invalid_argument_name(checker: &Checker, parameters: &Parameters) {
     let ignore_names = &checker.settings().pep8_naming.ignore_names;
 

@@ -8,22 +8,22 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for self-assignment of variables.
-///
-/// ## Why is this bad?
-/// Self-assignment of variables is redundant and likely a mistake.
-///
-/// ## Example
-/// ```python
-/// country = "Poland"
-/// country = country
-/// ```
-///
-/// Use instead:
-/// ```python
-/// country = "Poland"
-/// ```
+#[doc = r#"## What it does
+Checks for self-assignment of variables.
+
+## Why is this bad?
+Self-assignment of variables is redundant and likely a mistake.
+
+## Example
+```python
+country = "Poland"
+country = country
+```
+
+Use instead:
+```python
+country = "Poland"
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.281", category = Category::Suspicious)]
 pub(crate) struct SelfAssigningVariable {
@@ -38,7 +38,6 @@ impl Violation for SelfAssigningVariable {
     }
 }
 
-/// PLW0127
 pub(crate) fn self_assignment(checker: &Checker, assign: &ast::StmtAssign) {
     if checker.semantic().current_scope().kind.is_class() {
         return;
@@ -59,7 +58,6 @@ pub(crate) fn self_assignment(checker: &Checker, assign: &ast::StmtAssign) {
     }
 }
 
-/// PLW0127
 pub(crate) fn self_annotated_assignment(checker: &Checker, assign: &ast::StmtAnnAssign) {
     let Some(value) = assign.value.as_ref() else {
         return;

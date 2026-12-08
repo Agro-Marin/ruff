@@ -1,4 +1,3 @@
-//! Rules from [perflint](https://pypi.org/project/perflint/).
 mod helpers;
 pub(crate) mod rules;
 #[cfg(test)]

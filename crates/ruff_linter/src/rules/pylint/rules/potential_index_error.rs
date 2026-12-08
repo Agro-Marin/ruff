@@ -6,19 +6,19 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for hard-coded sequence accesses that are known to be out of bounds.
-///
-/// ## Why is this bad?
-/// Attempting to access a sequence with an out-of-bounds index will cause an
-/// `IndexError` to be raised at runtime. When the sequence and index are
-/// defined statically (e.g., subscripts on `list` and `tuple` literals, with
-/// integer indexes), such errors can be detected ahead of time.
-///
-/// ## Example
-/// ```python
-/// print([0, 1, 2][3])
-/// ```
+#[doc = r#"## What it does
+Checks for hard-coded sequence accesses that are known to be out of bounds.
+
+## Why is this bad?
+Attempting to access a sequence with an out-of-bounds index will cause an
+`IndexError` to be raised at runtime. When the sequence and index are
+defined statically (e.g., subscripts on `list` and `tuple` literals, with
+integer indexes), such errors can be detected ahead of time.
+
+## Example
+```python
+print([0, 1, 2][3])
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.5.0", category = Category::Correctness)]
 pub(crate) struct PotentialIndexError;
@@ -30,7 +30,6 @@ impl Violation for PotentialIndexError {
     }
 }
 
-/// PLE0643
 pub(crate) fn potential_index_error(checker: &Checker, value: &Expr, slice: &Expr) {
     let length = match value {
         Expr::Tuple(ast::ExprTuple { elts, .. }) | Expr::List(ast::ExprList { elts, .. }) => {

@@ -10,12 +10,6 @@ pub enum GeneratorExpParentheses {
     #[default]
     Default,
 
-    /// Skips the parentheses if they aren't present in the source code. Used when formatting call expressions
-    /// because the parentheses are optional if the generator is the **only** argument:
-    ///
-    /// ```python
-    /// all(x for y in z)`
-    /// ```
     Preserve,
 }
 

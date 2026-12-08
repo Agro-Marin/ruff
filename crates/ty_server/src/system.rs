@@ -22,7 +22,6 @@ use ruff_python_ast::PySourceType;
 use serde::{Deserialize, Deserializer};
 use ty_ide::cached_vendored_path;
 
-/// Returns a [`Uri`] for the given [`File`].
 pub(crate) fn file_to_uri(db: &dyn Db, file: File) -> Option<Uri> {
     match file.path(db) {
         FilePath::System(system) => Uri::from_file_path(system.as_std_path()).ok(),
@@ -35,7 +34,6 @@ pub(crate) fn file_to_uri(db: &dyn Db, file: File) -> Option<Uri> {
     }
 }
 
-/// Represents either a [`SystemPath`] or a [`SystemVirtualPath`].
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
 pub(crate) enum AnySystemPath {
     System(SystemPathBuf),
@@ -70,19 +68,8 @@ impl fmt::Display for AnySystemPath {
 
 #[derive(Debug, Clone)]
 pub(crate) struct LSPSystem {
-    /// A read-only copy of the index where the server stores all the open documents and settings.
-    ///
-    /// This will be [`None`] when a mutable reference is held to the index via [`index_mut`]
-    /// method to prevent the index from being accessed while it is being modified. It will be
-    /// restored when the mutable reference is dropped.
-    ///
-    /// [`index_mut`]: crate::Session::index_mut
     index: Option<Arc<Index>>,
 
-    /// A native system implementation.
-    ///
-    /// This is used to delegate method calls that are not handled by the LSP system. It is also
-    /// used as a fallback when the documents are not found in the LSP index.
     native_system: Arc<dyn System + 'static + Send + Sync + RefUnwindSafe>,
 
     workspace_trust: WorkspaceTrust,
@@ -101,21 +88,14 @@ impl LSPSystem {
         }
     }
 
-    /// Takes the index out of the system.
     pub(crate) fn take_index(&mut self) -> Option<Arc<Index>> {
         self.index.take()
     }
 
-    /// Sets the index for the system.
     pub(crate) fn set_index(&mut self, index: Arc<Index>) {
         self.index = Some(index);
     }
 
-    /// Returns a reference to the contained index.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the index is `None`.
     fn index(&self) -> &Index {
         self.index.as_ref().unwrap()
     }
@@ -302,7 +282,6 @@ impl System for LSPSystem {
     }
 }
 
-/// Whether the client trusts the files in the workspace.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) enum WorkspaceTrust {
     #[default]
@@ -322,7 +301,6 @@ impl<'de> Deserialize<'de> for WorkspaceTrust {
     }
 }
 
-/// Rejects commands without retaining the LSP document index.
 struct UntrustedWorkspaceExecutor;
 
 impl CommandExecutor for UntrustedWorkspaceExecutor {
@@ -352,7 +330,6 @@ fn virtual_path_not_found(path: impl Display) -> std::io::Error {
     )
 }
 
-/// Helper function to get the [`FileRevision`] of the given document.
 fn document_revision(document: &Document, index: &Index) -> FileRevision {
     #[expect(clippy::cast_sign_loss)]
     match document {

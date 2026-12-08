@@ -1,15 +1,3 @@
-//! This module implements the core functionality of the "references",
-//! "document highlight" and "rename" language server features. It locates
-//! all references to a named symbol. Unlike a simple text search for the
-//! symbol's name, this is a "semantic search" where the text and the semantic
-//! meaning must match.
-//!
-//! Some symbols (local variables) are visible only within their scope/file.
-//! Other symbols can have references in other modules, requiring an expensive cross-module
-//! search.
-//! * Members can be visible outside the module, even when assigned inside a function.
-//! * Parameters can also have cross-file references through keyword argument labels.
-
 use crate::goto::{Definitions, GotoTarget};
 use crate::{Db, ReferenceKind, ReferenceTarget};
 use rayon::prelude::*;
@@ -35,25 +23,14 @@ use ty_python_semantic::{
     fixture_exposures_for_definition, pytest_global_plugin_files, pytest_registered_plugin_files,
 };
 
-/// Salsa snapshots coordinate clone and drop through shared state. For cached files that don't
-/// contain the target, that coordination can cost more than the file scan and scales poorly when
-/// many short-lived jobs finish concurrently. A 64-file minimum on large projects amortizes the
-/// task and snapshot overhead. Smaller projects lower the minimum to retain enough work for
-/// stealing.
 const MAX_MIN_FILES_PER_PARALLEL_JOB: usize = 64;
 
-/// Mode for references search behavior
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReferencesMode {
-    /// Find all references including the declaration
     References,
-    /// Find all references but skip the declaration
     ReferencesSkipDeclaration,
-    /// Find references for rename operations, limited to current file only
     Rename,
-    /// Find references for multi-file rename operations (searches across all files)
     RenameMultiFile,
-    /// Find references for document highlights (limits search to current file)
     DocumentHighlights,
 }
 
@@ -70,8 +47,6 @@ impl ReferencesMode {
     }
 }
 
-/// Find all references to a symbol at the given position.
-/// Search for references across all files in the project.
 pub(crate) fn references(
     db: &dyn Db,
     file: ProgramFile<'_>,
@@ -249,8 +224,6 @@ fn references_for_keyword_arguments_in_file(
     references
 }
 
-/// Returns whether `node` assigns `value` to the sole target `__slots__`, e.g.
-/// `__slots__ = (...)` or `__slots__: tuple = (...)`.
 fn is_slots_assignment(node: AnyNodeRef<'_>, value: AnyNodeRef<'_>) -> bool {
     match node {
         AnyNodeRef::StmtAssign(assign) => {
@@ -274,8 +247,6 @@ fn is_slots_assignment(node: AnyNodeRef<'_>, value: AnyNodeRef<'_>) -> bool {
     }
 }
 
-/// Find all references to a local symbol within the current file.
-/// The behavior depends on the provided mode.
 fn references_for_file(
     db: &dyn Db,
     file: ProgramFile<'_>,
@@ -302,7 +273,6 @@ fn references_for_file(
     references
 }
 
-/// Determines whether the resolved definitions can have references outside their file.
 pub(crate) fn has_any_external_visible_definitions(
     db: &dyn Db,
     definitions: &Definitions<'_>,
@@ -337,11 +307,8 @@ pub(crate) fn has_any_external_visible_definitions(
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum OccurrenceKind {
-    /// An identifier that references a symbol.
     Reference,
-    /// An identifier that declares a new symbol.
     Declaration,
-    /// An identifier that binds a new value to a symbol.
     Binding,
 }
 
@@ -364,14 +331,12 @@ impl From<ast::ExprContext> for OccurrenceKind {
     }
 }
 
-/// A name used to request a pytest fixture, selected as the starting point for find-references.
 pub(crate) struct FixtureReferenceTarget<'db> {
     name: Name,
     resolution: FixtureReferenceResolution<'db>,
 }
 
 impl<'db> FixtureReferenceTarget<'db> {
-    /// Finds references starting from an explicit fixture-name declaration.
     pub(crate) fn references(
         self,
         db: &dyn Db,
@@ -412,7 +377,6 @@ impl<'db> FixtureReferenceTarget<'db> {
         })
     }
 
-    /// Creates a reference target from a fixture exposure.
     pub(crate) fn from_exposure(db: &'db dyn SemanticDb, exposure: &FixtureExposure<'db>) -> Self {
         let mut resolution = FixtureReferenceResolution::default();
         collect_fixture_reference_roots(db, exposure, &mut FxHashSet::default(), &mut resolution);
@@ -431,12 +395,9 @@ struct LocalReferenceSearch<'db> {
     fixture_resolution: Option<FixtureReferenceResolution<'db>>,
 }
 
-/// The name sources used to match fixture references and the files visited to find them.
 #[derive(Default)]
 struct FixtureReferenceResolution<'db> {
-    /// Name sources at the roots of import chains that preserve the fixture and its exposed name.
     roots: FxHashSet<FixtureNameSource<'db>>,
-    /// Includes intermediate imports, which may be outside the project's files.
     files: FxHashSet<File>,
 }
 
@@ -492,8 +453,6 @@ fn fixture_reference_resolution_for_definition<'db>(
     resolution
 }
 
-/// Follows imports that preserve the fixture name, collecting the name sources at their roots.
-/// Returns whether this branch supplied a root; a cycle back to the current path returns false.
 fn collect_fixture_reference_roots<'db>(
     db: &'db dyn SemanticDb,
     exposure: &FixtureExposure<'db>,
@@ -534,7 +493,6 @@ fn collect_fixture_reference_roots<'db>(
     true
 }
 
-/// AST visitor to find all references to a specific symbol by comparing semantic definitions
 struct LocalReferencesFinder<'a> {
     model: &'a SemanticModel<'a>,
     tokens: &'a Tokens,
@@ -653,7 +611,6 @@ impl<'a> SourceOrderVisitor<'a> for LocalReferencesFinder<'a> {
     }
 }
 
-/// AST visitor that searches only keyword-argument labels for semantic matches against a target.
 struct KeywordArgumentReferencesFinder<'a>(LocalReferencesFinder<'a>);
 
 impl<'a> SourceOrderVisitor<'a> for KeywordArgumentReferencesFinder<'a> {
@@ -676,17 +633,14 @@ impl<'a> SourceOrderVisitor<'a> for KeywordArgumentReferencesFinder<'a> {
 }
 
 impl<'a> LocalReferencesFinder<'a> {
-    /// Checks an identifier of a binding (e.g. `x = 10`)
     fn check_binding_identifier(&mut self, identifier: &ast::Identifier) {
         self.check_identifier(identifier, OccurrenceKind::Binding);
     }
 
-    /// Checks an identifier that references a variable (a use).
     fn check_reference_identifier(&mut self, identifier: &ast::Identifier) {
         self.check_identifier(identifier, OccurrenceKind::Reference);
     }
 
-    /// Checks an identifier that's part of a declaration, e.g. the name of the class.
     fn check_declaration_identifier(&mut self, identifier: &ast::Identifier) {
         self.check_identifier(identifier, OccurrenceKind::Declaration);
     }
@@ -785,14 +739,6 @@ impl<'a> LocalReferencesFinder<'a> {
             })
     }
 
-    /// Checks a string literal that may be an entry in a class's `__slots__`.
-    ///
-    /// `__slots__` entries are plain strings, but they name instance
-    /// attributes of the enclosing class. When the rename target is one of
-    /// those attributes, the matching slot string should be renamed as well.
-    /// We only do this when the attribute belongs to the same class that
-    /// declares the `__slots__`, so unrelated classes that happen to use the
-    /// same slot name are left untouched.
     fn check_slots_string_literal(&mut self, string_expr: &'a ast::ExprStringLiteral) {
         if string_expr.value.is_implicit_concatenated() {
             return;
@@ -817,13 +763,6 @@ impl<'a> LocalReferencesFinder<'a> {
         self.references.push(target);
     }
 
-    /// Returns the class definition whose `__slots__` assignment contains the
-    /// string literal currently being visited, if the ancestor chain matches
-    /// one of the supported `__slots__` shapes.
-    ///
-    /// Supported shapes (v1):
-    /// - `__slots__ = ("a", "b")` / `["a", "b"]` / `{"a", "b"}`
-    /// - `__slots__ = {"a": ..., "b": ...}` (dict keys only)
     fn enclosing_slots_class(&self) -> Option<&'a ast::StmtClassDef> {
         let mut ancestors = self.ancestors.iter().rev();
 
@@ -853,8 +792,6 @@ impl<'a> LocalReferencesFinder<'a> {
         }
     }
 
-    /// Returns whether the string literal currently being visited is a *key*
-    /// of `dict`, as opposed to one of its values.
     fn is_dict_key(&self, dict: &'a ast::ExprDict) -> bool {
         let Some(AnyNodeRef::ExprStringLiteral(string_expr)) = self.ancestors.last() else {
             return false;
@@ -866,13 +803,6 @@ impl<'a> LocalReferencesFinder<'a> {
         })
     }
 
-    /// Returns whether any of the rename target's definitions is an instance attribute of `class`.
-    ///
-    /// The target must name an actual instance attribute of `class`, either a member access like
-    /// `self.value = ...` or a class-body declaration like `value: int` (optionally using `...` as
-    /// the value in a stub), and its nearest enclosing class must be `class` itself. A parameter or
-    /// local that merely shares the name, or an attribute of a nested class, is not treated as the
-    /// slot.
     fn target_belongs_to_class(&self, class: &'a ast::StmtClassDef) -> bool {
         let db = self.model.db();
         let file = self.model.file();

@@ -136,7 +136,6 @@ pub fn completion<'db>(
 
 #[derive(Copy, Clone, Debug, Default)]
 pub struct CompletionCapabilities {
-    /// Whether the client supports snippets.
     snippets: bool,
 }
 
@@ -147,33 +146,17 @@ impl CompletionCapabilities {
     }
 }
 
-/// A collection of completions built up from various sources.
 struct Completions<'db> {
     db: &'db dyn Db,
     program_file: ProgramFile<'db>,
     context: CollectionContext<'db>,
     items: BinaryHeap<CompletionRanker<'db>>,
-    /// The query used to match against candidate completions.
-    ///
-    /// If a completion's name doesn't match this query, then
-    /// it isn't included in the collection.
     query: UserQuery,
 }
 
 impl<'db> Completions<'db> {
-    /// A limit on the total number of completions we'll return.
-    ///
-    /// A user should refine its completion request if the searched symbol
-    /// doesn't appear in the first 1k results. Serializing/deserializing 1k
-    /// completions can be expensive and result in noticeable lag.
     const LIMIT: usize = 1_000;
 
-    /// Create a new empty collection of completions.
-    ///
-    /// The given typed text should correspond to what we believe
-    /// the user has typed as part of the next symbol they are writing.
-    /// This collection will treat it as a query when present, and only
-    /// add completions that match it.
     fn new(
         db: &'db dyn Db,
         program_file: ProgramFile<'db>,
@@ -189,8 +172,6 @@ impl<'db> Completions<'db> {
         }
     }
 
-    /// Convert this collection into a simple
-    /// sequence of completions.
     fn into_completions(self) -> Vec<Completion<'db>> {
         self.items
             .into_sorted_vec()
@@ -231,13 +212,6 @@ impl<'db> Completions<'db> {
             .collect()
     }
 
-    /// Attempts to adds the given completion to this collection.
-    ///
-    /// When added, `true` is returned.
-    ///
-    /// This might not add the completion for a variety of reasons.
-    /// For example, if the symbol name does not match this collection's
-    /// query.
     fn add(&mut self, builder: CompletionBuilder<'db>) -> bool {
         if !self.query.is_match(builder.name.as_str()) {
             return false;
@@ -245,9 +219,6 @@ impl<'db> Completions<'db> {
         self.add_skip_query(builder)
     }
 
-    /// Attempts to add the given semantic completion to this collection.
-    ///
-    /// When added, `true` is returned.
     fn add_semantic(
         &mut self,
         db: &'db dyn Db,
@@ -259,16 +230,6 @@ impl<'db> Completions<'db> {
         ))
     }
 
-    /// Attempts to add the given completion to this collection.
-    ///
-    /// Unlike `Completion::add`, this will skip matching the query
-    /// pattern associated with this collection of completions. This
-    /// is useful, for example, when the completions have been filtered
-    /// by the query pattern already.
-    ///
-    /// This may still choose not to add the completion. For example,
-    /// when the completion context determines that the given suggestion
-    /// is never valid.
     fn add_skip_query(&mut self, builder: CompletionBuilder<'db>) -> bool {
         if self.context.exclude(self.db, &builder) {
             return false;
@@ -313,75 +274,21 @@ impl<'db> Extend<CompletionBuilder<'db>> for Completions<'db> {
 
 #[derive(Clone, Debug)]
 pub struct Completion<'db> {
-    /// The name used when matching the query and ranking this suggestion.
     pub name: CompactString,
-    /// The label shown to the user for this suggestion.
-    ///
-    /// This is only set when the label differs from the insert text.
     label: Option<CompactString>,
-    /// The fully qualified name, when available.
-    ///
-    /// This is only set when `module_name` is available.
     pub qualified: Option<CompactString>,
-    /// The text that should be inserted at the cursor
-    /// when the completion is selected.
-    ///
-    /// When this is not set, [`Self::label`] is used.
     pub insert: Option<CompactString>,
-    /// The format of [`Self::insert`].
     pub insert_text_format: CompletionInsertTextFormat,
-    /// An editor action the client should perform after applying this
-    /// completion, if any. See [`CompletionCommand`].
     pub command: Option<CompletionCommand>,
-    /// The type of this completion, if available.
-    ///
-    /// Generally speaking, this is always available
-    /// *unless* this was a completion corresponding to
-    /// an unimported symbol. In that case, computing the
-    /// type of all such symbols could be quite expensive.
     pub ty: Option<Type<'db>>,
-    /// The "kind" of this completion.
-    ///
-    /// Usually this is set when `ty` is `None`, since it
-    /// may be cheaper to compute at scale (e.g., for
-    /// unimported symbol completions).
     pub kind: Option<CompletionKind>,
-    /// The name of the module that this completion comes from.
-    ///
-    /// This is generally only present when this is a completion
-    /// suggestion for an unimported symbol.
     pub module_name: Option<&'db ModuleName>,
-    /// The broad origin of the module that this completion comes from,
-    /// when available.
-    ///
-    /// This is used to rank completions, but doesn't appear in the LSP
-    /// response.
     module_dependency_kind: Option<ModuleDependencyKind>,
-    /// An import statement to insert (or ensure is already
-    /// present) when this completion is selected.
     pub import: Option<Edit>,
-    /// Whether this suggestion came from builtins or not.
-    ///
-    /// At time of writing (2025-06-26), this information
-    /// doesn't make it into the LSP response. Instead, we
-    /// use it mainly in tests so that we can write less
-    /// noisy tests.
     pub builtin: bool,
-    /// Whether this item only exists for type checking purposes and
-    /// will be missing at runtime
     pub is_type_check_only: bool,
-    /// Whether this item can definitively be used in the current context.
-    ///
-    /// Some completions are computed based on contextual information.
-    /// If that's the case, we know this is a very precise completion
-    /// that should always be valid and can be preferred when
-    /// ordering completions.
     pub is_context_specific: bool,
-    /// The documentation associated with this item, if
-    /// available.
     pub documentation: Option<Docstring>,
-    /// Information used to sort this completion relative to others
-    /// in the same collection.
     relevance: Relevance,
 }
 
@@ -398,7 +305,6 @@ impl<'db> Completion<'db> {
     }
 }
 
-/// A builder for construction a `Completion`.
 #[derive(Debug)]
 #[expect(clippy::struct_excessive_bools)]
 struct CompletionBuilder<'db> {
@@ -418,11 +324,6 @@ struct CompletionBuilder<'db> {
 }
 
 impl<'db> CompletionBuilder<'db> {
-    /// Start building a new completion with the given name.
-    ///
-    /// All other values given to the completion by default are
-    /// valid, but callers will generally want to fill in as much
-    /// as is appropriate.
     fn new(name: impl Into<CompactString>) -> CompletionBuilder<'db> {
         CompletionBuilder {
             name: name.into(),
@@ -455,17 +356,10 @@ impl<'db> CompletionBuilder<'db> {
             .docstring(documentation)
     }
 
-    /// A convenience constructor for a "keyword" completion.
-    ///
-    /// This is just like `CompletionBuilder::new`, but sets the kind
-    /// to "keyword."
     fn keyword(name: impl Into<CompactString>) -> CompletionBuilder<'db> {
         Completion::builder(name).kind(CompletionKind::Keyword)
     }
 
-    /// A convenience constructor for an "argument" completion.
-    ///
-    /// This is used for either class or function based arguments.
     fn argument(name: impl Into<Name>) -> CompletionBuilder<'db> {
         let name = name.into();
         let insert = compact_str::format_compact!("{name}=");
@@ -475,14 +369,6 @@ impl<'db> CompletionBuilder<'db> {
             .context_specific(true)
     }
 
-    /// Use this builder to construct a `Completion`.
-    ///
-    /// `env` is any information about the position of the
-    /// cursor in the source code that could impact the relevance
-    /// ranking of the completion.
-    ///
-    /// `query` is the pattern that the completion must match in
-    /// order to be suggested as a candidate.
     fn build(
         mut self,
         db: &'db dyn Db,
@@ -627,23 +513,12 @@ impl<'db> CompletionBuilder<'db> {
         self
     }
 
-    /// Returns true when this completion refers to the
-    /// `NotImplemented` builtin.
     fn is_notimplemented(&self, db: &dyn Db) -> bool {
         let Some(ty) = self.ty else { return false };
         ty.is_notimplemented(db)
     }
 }
 
-/// The "kind" of a completion.
-///
-/// This is taken directly from the LSP completion specification:
-/// <https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#completionItemKind>
-///
-/// The idea here is that [`Completion::kind`] defines the mapping to this from
-/// `Type` (and possibly other information), which might be interesting and
-/// contentious. Then the outer edges map this to the LSP types, which is
-/// expected to be mundane and boring.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CompletionKind {
     Text,
@@ -673,38 +548,21 @@ pub enum CompletionKind {
     TypeParameter,
 }
 
-/// An editor action the client should perform after applying this completion.
-///
-/// This is an editor-neutral *intent* produced by the analysis layer. The
-/// language server maps it to a concrete command (for example
-/// `ty.triggerParameterHints`) when building the LSP response, and only
-/// attaches it when the client advertised support for that command, so this
-/// enum never names a particular editor.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CompletionCommand {
-    /// The completion inserts an opening parenthesis with the cursor placed
-    /// inside it (e.g. `foo($0)`). Because that parenthesis is inserted
-    /// programmatically rather than typed, the client will not auto-trigger
-    /// signature help, so it should be asked to open it explicitly.
     TriggerSignatureHelp,
 }
 
-/// The format of a completion's insertion text.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum CompletionInsertTextFormat {
-    /// Plain text to insert as-is.
     #[default]
     PlainText,
-    /// [Snippet syntax] text.
-    ///
-    /// [Snippet syntax]: https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#snippet_syntax
     Snippet,
 }
 
 #[derive(Clone, Debug)]
 pub struct CompletionSettings {
     pub auto_import: bool,
-    /// Whether callable completions should insert parentheses.
     pub complete_function_parentheses: bool,
 }
 
@@ -717,13 +575,6 @@ impl Default for CompletionSettings {
     }
 }
 
-/// The completion context.
-///
-/// This context is used to determine how to find the
-/// initial set of completions to offer to a user.
-///
-/// The lifetime parameter `'m` refers to the parsed module containing
-/// the cursor.
 struct Context<'m> {
     kind: ContextKind<'m>,
     cursor: ContextCursor<'m>,
@@ -736,14 +587,14 @@ enum ContextKind<'m> {
     NonImport(ContextNonImport<'m>),
 }
 
-/// A Python keyword offered only when it is valid in the incomplete syntax at the cursor.
-///
-/// ```python
-/// for item <CURSOR>          # `in`
-/// with resource <CURSOR>     # `as`
-/// match value:
-///     case pattern <CURSOR>  # `as` or `if`
-/// ```
+#[doc = " A Python keyword offered only when it is valid in the incomplete syntax at the cursor."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " for item <CURSOR>          # `in`"]
+#[doc = " with resource <CURSOR>     # `as`"]
+#[doc = " match value:"]
+#[doc = "     case pattern <CURSOR>  # `as` or `if`"]
+#[doc = " ```"]
 #[derive(Clone, Copy, Debug)]
 enum ContextualKeyword {
     As,
@@ -769,15 +620,12 @@ impl ContextualKeyword {
     }
 }
 
-/// Context for non-import completions.
 #[derive(Debug)]
 struct ContextNonImport<'m> {
-    /// The AST of the completion target.
     target: CompletionTargetAst<'m>,
 }
 
 impl<'m> Context<'m> {
-    /// Create a new context for finding completions.
     fn new(
         db: &'_ dyn Db,
         file: ProgramFile<'_>,
@@ -809,7 +657,6 @@ impl<'m> Context<'m> {
         Some(Context { kind, cursor })
     }
 
-    /// Returns a filtering context for use with a completion collector.
     fn collection_context<'db>(
         &self,
         db: &'db dyn Db,
@@ -853,53 +700,22 @@ impl<'m> Context<'m> {
     }
 }
 
-/// Extracts information about the cursor position.
-///
-/// This includes text that was typed and the cursor's
-/// byte offset in the source code.
-///
-/// The lifetime parameter `'m` refers to the shorter of the following
-/// lifetimes: the parsed module the cursor is in and the actual bytes
-/// making up the source file containing the cursor.
 struct ContextCursor<'m> {
-    /// The parsed module containing the cursor.
     parsed: &'m ParsedModuleRef,
-    /// The source code of the module containing the cursor.
     source: &'m SourceText,
-    /// The typed text up to the cursor offset.
-    ///
-    /// When `Some`, the text is guaranteed to be non-empty.
     typed: Option<&'m str>,
-    /// The byte offset of the cursor.
     offset: TextSize,
-    /// The byte range of the typed text when non-empty.
-    /// When empty, this is just an empty range at the
-    /// position of the cursor.
     range: TextRange,
-    /// The tokens that appear before the cursor.
     tokens_before: &'m [Token],
-    /// The covering node based on `parsed` and `range`.
     covering_node: CoveringNode<'m>,
 }
 
-/// The cursor position relative to an AST range and its surrounding parentheses.
 enum RangeEndPosition {
-    /// The cursor follows the complete range, including any surrounding parentheses.
     After,
-    /// The cursor follows the AST range but precedes a surrounding closing parenthesis.
     InsideParentheses,
 }
 
 impl RangeEndPosition {
-    /// Selects the keywords valid at this position.
-    ///
-    /// `after` applies after the complete, possibly parenthesized range, while
-    /// `inside_parentheses` applies before its closing parenthesis. For example:
-    ///
-    /// ```python
-    /// case (400 <CURSOR>)  # `as`
-    /// case (400) <CURSOR>  # `as` or `if`
-    /// ```
     fn select_keywords(
         self,
         after: &'static [ContextualKeyword],
@@ -913,7 +729,6 @@ impl RangeEndPosition {
 }
 
 impl<'m> ContextCursor<'m> {
-    /// Returns information about the context of the cursor.
     fn new(
         parsed: &'m ParsedModuleRef,
         source: &'m SourceText,
@@ -952,14 +767,6 @@ impl<'m> ContextCursor<'m> {
         }
     }
 
-    /// Looks for the byte range of the text typed immediately before
-    /// the cursor offset given. `tokens_before` should be the tokens
-    /// from the start of the file up until `offset`.
-    ///
-    /// If there isn't any typed text or it could not otherwise be
-    /// found, then `None` is returned.
-    ///
-    /// When `Some` is returned, the range guaranteed to be non-empty.
     fn find_typed_text_range(tokens_before: &[Token], offset: TextSize) -> Option<TextRange> {
         let last = tokens_before.last()?;
         if !is_name_like_token(last) {
@@ -971,22 +778,16 @@ impl<'m> ContextCursor<'m> {
         Some(TextRange::new(last.start(), offset))
     }
 
-    /// Convenience method for `covering_node(cursor.parsed.syntax().into(), ...)`.
     fn covering_node(&self, range: TextRange) -> CoveringNode<'m> {
         covering_node(self.parsed.syntax().into(), range)
     }
 
-    /// Whether the last token is within a comment or not.
     fn is_in_comment(&self) -> bool {
         self.tokens_before
             .last()
             .is_some_and(|t| t.kind().is_comment())
     }
 
-    /// Whether the last token is positioned within a string token (regular, f-string, t-string, etc).
-    ///
-    /// Note that this will return `false` when the last token is positioned within an
-    /// interpolation block in an f-string or a t-string.
     fn is_in_string(&self) -> bool {
         self.tokens_before.last().is_some_and(|t| {
             matches!(
@@ -996,7 +797,6 @@ impl<'m> ContextCursor<'m> {
         })
     }
 
-    /// Returns the string literal expression that the cursor is positioned within, if any.
     fn enclosing_string_literal_expr(&self) -> Option<&'m ast::ExprStringLiteral> {
         match self.covering_node.parent() {
             Some(ast::AnyNodeRef::ExprStringLiteral(string_expr)) => Some(string_expr),
@@ -1004,7 +804,6 @@ impl<'m> ContextCursor<'m> {
         }
     }
 
-    /// Returns the subscript whose complete slice is this string.
     fn subscript_for_string(
         &self,
         string_expr: &ast::ExprStringLiteral,
@@ -1027,14 +826,12 @@ impl<'m> ContextCursor<'m> {
         (subscript.slice.range() == string_expr.range()).then_some(subscript)
     }
 
-    /// Returns the quote style of the string literal that the cursor is positioned within, if any.
     fn string_quote_style(&self) -> Option<Quote> {
         self.tokens_before
             .last()
             .map(|token| token.string_quote_style())
     }
 
-    /// Returns the source text between the current string's opener and the cursor.
     fn typed_string_prefix(&self) -> Option<&'m str> {
         let token = self.tokens_before.last()?;
         if token.kind() != TokenKind::String || token.end() < self.offset {
@@ -1081,8 +878,6 @@ impl<'m> ContextCursor<'m> {
             })
     }
 
-    /// Returns true when the tokens indicate that the definition of a new
-    /// name is being introduced at the end.
     fn is_in_definition_place(&self) -> bool {
         fn is_definition_token(token: &Token) -> bool {
             matches!(
@@ -1114,8 +909,6 @@ impl<'m> ContextCursor<'m> {
         self.is_in_variable_binding()
     }
 
-    /// Returns true when the cursor sits on a binding statement.
-    /// E.g. naming a parameter, type parameter, or `for` `<name>`).
     fn is_in_variable_binding(&self) -> bool {
         self.covering_node.ancestors().any(|node| match node {
             ast::AnyNodeRef::Alias(alias) => alias
@@ -1142,7 +935,6 @@ impl<'m> ContextCursor<'m> {
         })
     }
 
-    /// Returns the paired closing parentheses surrounding `range`, from innermost to outermost.
     fn closing_parentheses(
         &self,
         range: TextRange,
@@ -1169,7 +961,6 @@ impl<'m> ContextCursor<'m> {
             .map(|(right, _)| right)
     }
 
-    /// Returns the cursor position after `range`, accounting for surrounding parentheses.
     fn range_end_position(
         &self,
         range: TextRange,
@@ -1199,9 +990,6 @@ impl<'m> ContextCursor<'m> {
         None
     }
 
-    /// Returns only the candidates that can precede an already present contextual keyword.
-    ///
-    /// `candidates` must be ordered as the keywords can appear in source.
     fn before_already_present(
         &self,
         candidates: &'static [ContextualKeyword],
@@ -1229,11 +1017,6 @@ impl<'m> ContextCursor<'m> {
             .map_or(candidates, |position| &candidates[..position])
     }
 
-    /// Returns keywords when the cursor follows syntax that can only be
-    /// continued by those keywords.
-    ///
-    /// This first identifies keywords compatible with the typed prefix, then finds the
-    /// complete token immediately before the cursor, and finally checks its enclosing syntax.
     fn incomplete_keywords(&self) -> Option<&'static [ContextualKeyword]> {
         const IN: &[ContextualKeyword] = std::slice::from_ref(&ContextualKeyword::In);
         const AS: &[ContextualKeyword] = std::slice::from_ref(&ContextualKeyword::As);
@@ -1346,11 +1129,6 @@ impl<'m> ContextCursor<'m> {
         None
     }
 
-    /// Returns the expected type when the cursor sits inside
-    /// a `raise` or `except` expression.
-    ///
-    /// The return value is always `None` if the cursor is not
-    /// inside a `raise` or `except` context.
     fn exception_ty<'db>(
         &self,
         db: &'db dyn Db,
@@ -1395,10 +1173,6 @@ impl<'m> ContextCursor<'m> {
         None
     }
 
-    /// Returns the class definition if the cursor is within its
-    /// arguments node.
-    ///
-    /// E.g. `class Foo(Bar<CURSOR>)`
     fn enclosing_class_def(&self) -> Option<&'m ast::StmtClassDef> {
         for node in self.covering_node.ancestors() {
             if let ast::AnyNodeRef::StmtClassDef(class_def) = node {
@@ -1415,11 +1189,6 @@ impl<'m> ContextCursor<'m> {
         None
     }
 
-    /// Returns a set of keywords that are valid at
-    /// the current cursor position.
-    ///
-    /// Returns None if no context-based exclusions can
-    /// be identified. Meaning that all keywords are valid.
     fn valid_keywords(&self) -> Option<FxHashSet<&'static str>> {
         if self.is_in_decorator_name() {
             return Some(FxHashSet::from_iter(["lambda"]));
@@ -1438,11 +1207,6 @@ impl<'m> ContextCursor<'m> {
         })
     }
 
-    /// Returns true when only an expression is valid after the cursor
-    /// according to the python grammar.
-    ///
-    /// `node` should be the smallest AST node fully covering the
-    /// typed text.
     fn is_expecting_expression(&self, node: ast::AnyNodeRef) -> bool {
         let contains = |expr: &ast::Expr| expr.range().contains_range(self.range);
 
@@ -1508,11 +1272,6 @@ impl<'m> ContextCursor<'m> {
         }
     }
 
-    /// Returns true when the cursor is after the `in` keyword in a
-    /// `for x in <CURSOR>` statement.
-    ///
-    /// `node` should be the smallest AST node fully covering the
-    /// typed text.
     fn is_in_for_statement_iterable(&self, node: AnyNodeRef) -> bool {
         match node {
             ast::AnyNodeRef::StmtFor(stmt_for) => stmt_for.iter.range().contains_range(self.range),
@@ -1618,54 +1377,27 @@ impl TypeCheckingBlock {
     }
 }
 
-/// Context used to help filter completions when collecting them.
 #[derive(Clone, Debug, Default)]
 struct CollectionContext<'db> {
-    /// A pre-computed type corresponding to what is
-    /// expected in an exception expression.
-    ///
-    /// This is only `Some` when `is_raising_exception` is `true`.
     exception_ty: Option<Type<'db>>,
-    /// Whether we're in an exception context (`raise` or `except`) or not.
     is_raising_exception: bool,
-    /// Whether the cursor is inside a type-checking-only block, if a cursor is available.
     type_checking_block: Option<TypeCheckingBlock>,
-    /// Names of base classes that are already specified in the class definition,
-    /// including the class being defined (unless its name was previously bound).
-    /// Used to filter out duplicate and self-referential base class suggestions.
-    /// This is only `Some` when we're in a class definition context.
     existing_class_bases: Option<FxHashSet<CompactString>>,
-    /// When set, the context dictates that only *these* keywords
-    /// are acceptable in this context.
     valid_keywords: Option<FxHashSet<&'static str>>,
-    /// Whether function and method completions should insert call parentheses.
     complete_function_and_method_parentheses: bool,
-    /// Whether class completions should insert constructor parentheses.
     complete_class_parentheses: bool,
-    /// The supported completion capabilities
     capabilities: CompletionCapabilities,
 }
 
 impl<'db> CollectionContext<'db> {
-    /// Return a collection context not derived from anything.
-    ///
-    /// This is useful when one wants to collect completions
-    /// outside of any known or specific context. In general,
-    /// the "none" context does no additional filtering.
     fn none() -> CollectionContext<'db> {
         CollectionContext::default()
     }
 
-    /// Whether we're in a class definition context.
     fn is_in_class_def(&self) -> bool {
         self.existing_class_bases.is_some()
     }
 
-    /// Whether the completion that would be built from the
-    /// given builder should be excluded based on this context.
-    ///
-    /// This only returns `true` when it is definitively known that the
-    /// completion would never be valid for this context.
     fn exclude(&self, db: &dyn Db, builder: &CompletionBuilder<'_>) -> bool {
         if self.is_raising_exception && builder.is_notimplemented(db) {
             return true;
@@ -1699,10 +1431,6 @@ impl<'db> CollectionContext<'db> {
     }
 }
 
-/// Extracts the names of base classes from a class definition.
-///
-/// For simple name references (e.g., `Foo`), returns the name as-is.
-/// For attribute accesses (e.g., `mod.Foo`), returns the full dotted path.
 fn extract_base_class_names(class_def: &ast::StmtClassDef) -> FxHashSet<CompactString> {
     class_def
         .bases()
@@ -1712,74 +1440,21 @@ fn extract_base_class_names(class_def: &ast::StmtClassDef) -> FxHashSet<CompactS
         .collect()
 }
 
-/// Relevance information assigned to a single completion.
-///
-/// A "lesser" rank means the completion appears higher in the
-/// completion results shown to an end user. That is, we sort
-/// completions in ascending order, so the completion with the minimal
-/// rank appears first.
-///
-/// At time of writing (2025-12-16), this type derives `PartialOrd` and
-/// `Ord`. This means that the ordering of the fields on this struct
-/// matter. The most important or overriding criteria should appear
-/// first.
 #[derive(Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 struct Relevance {
-    /// This is set when we know that a symbol in the current context
-    /// is affirmatively usable or not. That is, other symbols in the
-    /// results may not be usable (we may not know for sure), but
-    /// symbols that we know for sure are usable should get ranked
-    /// above symbols that we're unsure about.
     definitively_usable: Sort,
-    /// When there's an *exact* name match from the end user's query
-    /// with the completion's name, we give strong deference to it.
     exact: Sort,
-    /// At time of writing (2025-11-11), keyword completions are
-    /// classified as builtins, which makes them sort after everything
-    /// else. But we probably want keyword completions to sort *before*
-    /// anything else since they are so common. Moreover, it seems
-    /// VS Code forcefully does this sorting. By doing it ourselves,
-    /// we make our natural sorting match VS Code's, and thus our
-    /// completion evaluation framework should be more representative
-    /// of real world conditions.
     keyword: Sort,
-    /// Sorts based on the "kind" of a name. i.e., Its export status.
-    /// We sort normal names the highest. Then dunder names and finally
-    /// any other name that starts with a single underscore.
     name_kind: NameKind,
-    /// When the symbol is already in scope, we want to rank it higher
-    /// than symbols not in scope.
-    ///
-    /// This is redundant with `module_dependency_kind`, but lets us
-    /// add extra weight to symbols in scope over, e.g., other weights
-    /// like `is_module`.
     is_in_scope: Sort,
-    /// If the symbol refers to a module, we give it priority over
-    /// other non-module symbols, even when those symbols are in
-    /// the user's project.
     is_module: Sort,
-    /// Sorts based on whether this symbol is only available during
-    /// type checking and not at runtime. This does not lower its rank in a stub file.
     type_check_only: Sort,
-    /// Deprecated symbols appear lower in the completion result.
     deprecated: Sort,
-    /// A broad origin ranking for completions.
-    ///
-    /// Regular stdlib, namespace package and third-party completions
-    /// intentionally tie here so match quality and label ordering can
-    /// rank different-label matches (i.e. "fuzzy" matches) before full
-    /// origin breaks same-label ties.
     module_origin: Option<ModuleOriginRank>,
-    /// A coarse measure of how tightly the completion label matches
-    /// the user's query.
     match_quality: MatchQuality,
 }
 
 impl Relevance {
-    /// Return a rank for the given completion.
-    ///
-    /// A smaller rank means the completion should appear higher in the
-    /// results shown to end users.
     fn new<'db>(
         db: &'db dyn Db,
         program_file: ProgramFile<'db>,
@@ -1861,55 +1536,14 @@ enum MatchQuality {
     Fuzzy,
 }
 
-/// Classifies a completion symbol by origin.
-///
-/// The variant order in this enum contributes to the ranking order for
-/// completions after the preceding fields in `Relevance`; earlier origins in
-/// this list rank higher in completions.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, PartialOrd, Ord)]
 enum ModuleDependencyKind {
-    /// Symbols already in scope in the user's current module.
-    ///
-    /// Note that this doesn't necessarily mean that the symbol is
-    /// *defined* in the current module. e.g., `numpy.arra<CURSOR>`
-    /// will return `array` from `numpy`, and its module dependency
-    /// kind is considered `Current`.
     Current,
-    /// Reserved for the Python initial basis. We want these
-    /// symbols to appear high since they are used so frequently,
-    /// but not higher than symbols already in scope in the
-    /// current module.
     Builtin,
-    /// Symbols defined somewhere in the user's project.
     Project,
-    /// Symbols from "special" standard library modules that
-    /// are so commonly used---but commonly have names in
-    /// conflict with other stdlib modules---that we want to
-    /// prioritize them above third-party re-exports and
-    /// other stdlib modules.
-    ///
-    /// `typing` is a good example of this. It has lots of
-    /// symbols that also exist in other modules. e.g.,
-    /// `TypeVar` in `ast`, `cast` in `ctypes` and
-    /// `Protocol` in `asyncio`.
-    ///
-    /// We also include `collections`
-    /// for similar reasons.
     StdlibSpecial,
-    /// Symbols from the standard library.
     Stdlib,
-    /// A namespace package somewhat defies classification, since
-    /// it can exist over multiple search paths. Since std doesn't
-    /// use namespace packages, we just assume that they are roughly
-    /// equivalent to third party packages.
-    ///
-    /// This is an erroneous assumption when the namespace
-    /// package is within the user's project. Probably we
-    /// could do better once we know how to navigate namespace
-    /// packages better.
     Namespace,
-    /// Symbols defined somewhere in a dependency, direct or
-    /// indirect.
     ThirdParty,
 }
 
@@ -1926,11 +1560,6 @@ impl ModuleDependencyKind {
         }
     }
 
-    /// Determines the "kind" of a symbol based on the module it is
-    /// defined in.
-    ///
-    /// Note that this can never return `ModuleDependencyKind::Current`.
-    /// Callers are expected to handle that case themselves.
     fn from_module(db: &dyn Db, module: Module<'_>) -> ModuleDependencyKind {
         if module.is_known(db, KnownModule::Builtins) {
             return ModuleDependencyKind::Builtin;
@@ -1954,7 +1583,6 @@ impl ModuleDependencyKind {
     }
 }
 
-/// Returns whether importing this module would require a typing-only runtime context.
 fn is_type_check_only_module<'db>(
     db: &'db dyn Db,
     importing_from: ProgramFile<'db>,
@@ -1976,22 +1604,14 @@ fn is_type_check_only_module<'db>(
         .is_none()
 }
 
-/// An instruction to indicate an ordering preference.
 #[derive(Clone, Debug, Default, Eq, PartialEq, PartialOrd, Ord)]
 enum Sort {
-    /// Assign a higher rank. The suggestion will appear higher
-    /// in the completion results.
     Higher,
-    /// Assign an even rank. i.e., A "push" to the next
-    /// criteria.
     #[default]
     Even,
-    /// Assign a smaller rank. The suggestion will appear lower
-    /// in the completion results.
     Lower,
 }
 
-/// Detect and add completions for unset arguments.
 fn add_argument_completions<'db>(
     db: &'db dyn Db,
     file: ProgramFile<'db>,
@@ -2033,12 +1653,6 @@ fn add_argument_completions<'db>(
     }
 }
 
-/// Detect and add completions for unset class arguments.
-///
-/// Some arguments we know are always valid and thus they are easy
-/// to provide. The `metaclass` keyword is always valid.
-/// For `typing.TypedDict` subclasses, we add
-/// `TypedDict` specific keywords like `total`.
 fn add_class_arg_completions<'db>(
     model: &SemanticModel<'db>,
     class_def: &ast::StmtClassDef,
@@ -2069,11 +1683,6 @@ fn add_class_arg_completions<'db>(
     }
 }
 
-/// Detect and add completions for unset function arguments.
-///
-/// Suggestions are only provided if the cursor is currently inside a
-/// function call and the function arguments have not 1) already been
-/// set and 2) been defined as positional-only.
 fn add_function_arg_completions<'db>(
     db: &'db dyn Db,
     file: ProgramFile<'db>,
@@ -2113,25 +1722,6 @@ fn add_function_arg_completions<'db>(
     }
 }
 
-/// Returns function arguments that have already been set.
-///
-/// If `offset` is inside an arguments node, this returns
-/// the list of argument names that are already set.
-///
-/// For example, given:
-///
-/// ```python
-/// def abc(foo, bar, baz): ...
-/// abc(foo=1, bar=2, b<CURSOR>)
-/// ```
-///
-/// the resulting value is `["foo", "bar"]`
-///
-/// This is useful to be able to exclude autocomplete suggestions
-/// for arguments that have already been set to some value.
-///
-/// If the parent node is not an arguments node, the return value
-/// is an empty Vec.
 fn detect_set_function_args<'m>(cursor: &ContextCursor<'m>) -> FxHashSet<&'m str> {
     cursor
         .covering_node
@@ -2153,7 +1743,6 @@ pub(crate) struct ImportEdit {
     pub edit: Edit,
 }
 
-/// Get fixes that would resolve an unresolved reference
 pub(crate) fn unresolved_fixes<'db>(
     db: &'db dyn Db,
     file: ProgramFile<'db>,
@@ -2195,11 +1784,6 @@ pub(crate) fn unresolved_fixes<'db>(
     results
 }
 
-/// Adds completions derived from keywords.
-///
-/// This should generally only be used when offering "scoped" completions.
-/// This will include keywords corresponding to Python values (like `None`)
-/// and general language keywords (like `raise`).
 fn add_keyword_completions<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -2283,13 +1867,6 @@ fn add_string_literal_completions<'db>(
     }
 }
 
-/// Adds completions not in scope.
-///
-/// `scoped` should be information about the identified scope
-/// in which the cursor is currently placed.
-///
-/// The completions returned will auto-insert import statements
-/// when selected into `File`.
 fn add_unimported_completions<'db>(
     db: &'db dyn Db,
     file: ProgramFile<'db>,
@@ -2341,43 +1918,18 @@ fn add_unimported_completions<'db>(
     }
 }
 
-/// The kind of tokens identified under the cursor.
 #[derive(Debug)]
 enum CompletionTargetTokens<'t> {
-    /// A `object.attribute` token form was found, where
-    /// `attribute` may be empty.
-    ///
-    /// This requires an identifier token followed by a dot token.
-    ///
-    /// This is "possibly" an `object.attribute` because
-    /// the object token may not correspond to an object
-    /// or it may correspond to *part* of an object.
-    /// This is resolved when we try to find an overlapping
-    /// AST `ExprAttribute` node later. If we couldn't, then
-    /// this is probably not an `object.attribute`.
     PossibleObjectDot {
-        /// The token preceding the dot.
         object: &'t Token,
-        /// The token, if non-empty, following the dot.
-        ///
-        /// For right now, this is only used to determine which
-        /// module in an `import` statement to return submodule
-        /// completions for. But we could use it for other things,
-        /// like only returning completions that start with a prefix
-        /// corresponding to this token.
         #[expect(dead_code)]
         attribute: Option<&'t Token>,
     },
-    /// A token was found under the cursor, but it didn't
-    /// match any of our anticipated token patterns.
     Generic { token: &'t Token },
-    /// No token was found. We generally treat this like
-    /// `Generic` (i.e., offer scope based completions).
     Unknown,
 }
 
 impl<'t> CompletionTargetTokens<'t> {
-    /// Look for the best matching token pattern at the given offset.
     fn find(cursor: &ContextCursor<'t>) -> Option<CompletionTargetTokens<'t>> {
         static OBJECT_DOT_EMPTY: [TokenKind; 1] = [TokenKind::Dot];
 
@@ -2410,11 +1962,6 @@ impl<'t> CompletionTargetTokens<'t> {
         )
     }
 
-    /// Returns a corresponding AST node for these tokens.
-    ///
-    /// `offset` should be the offset of the cursor.
-    ///
-    /// If no plausible AST node could be found, then `None` is returned.
     fn ast(&self, cursor: &ContextCursor<'t>) -> Option<CompletionTargetAst<'t>> {
         match *self {
             CompletionTargetTokens::PossibleObjectDot { object, .. } => {
@@ -2445,26 +1992,17 @@ impl<'t> CompletionTargetTokens<'t> {
     }
 }
 
-/// The AST node patterns that we support identifying under the cursor.
 #[derive(Debug)]
 enum CompletionTargetAst<'t> {
-    /// A `object.attribute` scenario, where we want to
-    /// list attributes on `object` for completions.
     ObjectDot { expr: &'t ast::ExprAttribute },
-    /// A scoped scenario, where we want to list all items available in
-    /// the most narrow scope containing the giving AST node.
     Scoped(ScopedTarget<'t>),
 }
 
 #[derive(Clone, Copy, Debug)]
 struct ScopedTarget<'t> {
-    /// The node with the smallest range that fully covers
-    /// the token under the cursor.
     node: ast::AnyNodeRef<'t>,
 }
 
-/// A representation of the completion context for a possibly incomplete import
-/// statement.
 #[derive(Clone, Debug)]
 enum ImportStatement<'a> {
     FromImport(FromImport<'a>),
@@ -2472,21 +2010,12 @@ enum ImportStatement<'a> {
     Incomplete(IncompleteImport),
 }
 
-/// A representation of the completion context for a possibly incomplete
-/// `from ... import ...` statement.
 #[derive(Clone, Debug)]
 struct FromImport<'a> {
     ast: &'a ast::StmtImportFrom,
     kind: FromImportKind,
 }
 
-/// The kind of completions to offer for a `from import` statement.
-///
-/// This is either something like `from col<CURSOR>`, where we should
-/// offer module completions, or `from collections.<CURSOR>`, where
-/// we should offer submodule completions or
-/// `from collections import default<CURSOR>` where we should offer
-/// submodule/attribute completions.
 #[derive(Clone, Debug)]
 enum FromImportKind {
     Module,
@@ -2495,16 +2024,11 @@ enum FromImportKind {
     },
     Relative {
         parent: ModuleName,
-        /// When `true`, an `import` keyword is allowed next.
-        /// For example, `from ...<CURSOR>` should offer `import`
-        /// but also submodule completions.
         import_keyword_allowed: bool,
     },
     Attribute,
 }
 
-/// A representation of the completion context for a possibly incomplete
-/// `import ...` statement.
 #[derive(Clone, Debug)]
 struct Import<'a> {
     #[expect(dead_code)]
@@ -2512,20 +2036,12 @@ struct Import<'a> {
     kind: ImportKind,
 }
 
-/// The kind of completions to offer for an `import` statement.
-///
-/// This is either something like `import col<CURSOR>`, where we should
-/// offer module completions, or `import collections.<CURSOR>`, where
-/// we should offer submodule completions.
 #[derive(Clone, Debug)]
 enum ImportKind {
     Module,
     Submodule { parent: ModuleName },
 }
 
-/// Occurs when we detect that an import statement
-/// is likely incomplete by virtue of a missing or
-/// in-progress `as` or `import` keyword.
 #[derive(Clone, Debug)]
 enum IncompleteImport {
     As,
@@ -2533,27 +2049,8 @@ enum IncompleteImport {
 }
 
 impl<'a> ImportStatement<'a> {
-    /// The number of tokens we're willing to consume backwards from
-    /// the cursor's position until we give up looking for an import
-    /// statement. The state machine below has lots of opportunities
-    /// to bail way earlier than this, but if there's, e.g., a long
-    /// list of identifier tokens for something that isn't an import, then we
-    /// could end up doing a lot of wasted work here. Probably humans
-    /// aren't often working with single import statements over 1,000
-    /// tokens long.
-    ///
-    /// The other thing to consider here is that, by the time we get to
-    /// this point, ty has already done some work proportional to the
-    /// length of `tokens` anyway. The unit of work we do below is very
-    /// small.
     const LIMIT: usize = 1_000;
 
-    /// Attempts to detect an import statement in reverse starting at
-    /// the end of `tokens`. That is, `tokens` should correspond to the
-    /// sequence of tokens up to the end user's cursor. `typed` should
-    /// correspond to the text the user has typed, which is usually,
-    /// but not always, the text corresponding to the last token in
-    /// `tokens`.
     fn detect(
         db: &'_ dyn Db,
         file: ImportingFile<'_>,
@@ -2562,107 +2059,36 @@ impl<'a> ImportStatement<'a> {
         use TokenKind as TK;
 
 
-        /// The current state of the parser below.
         #[derive(Clone, Copy, Debug)]
         enum S {
-            /// Our initial state.
             Start,
-            /// We just saw an `import` token.
             Import,
-            /// We just saw a first "name" token. That is,
-            /// a name-like token that appears just before
-            /// the end user's cursor.
-            ///
-            /// This isn't just limited to `TokenKind::Identifier`.
-            /// This also includes keywords and things like
-            /// "unknown" tokens that can stand in for names
-            /// at times.
             FirstName,
-            /// A name seen immediately after the first name. This
-            /// indicates we have an incomplete import statement like
-            /// `import foo a<CURSOR>` or `from foo imp<CURSOR>`. But
-            /// we mush on.
             AdjacentName,
 
-            /// A state where we expect to see the start of or
-            /// continuation of a list of names following `import`.
-            /// In the [grammar], this is either `dotted_as_names`
-            /// or `import_from_as_names`.
-            ///
-            /// [grammar]: https://docs.python.org/3/reference/grammar.html
             NameList,
-            /// Occurs after seeing a name-like token at the end
-            /// of a name list. This could be an alias, a dotted
-            /// name or a non-dotted name.
             NameListNameOrAlias,
-            /// Occurs when we've seen an `as` in a list of names.
             As,
-            /// Occurs when we see a name-like token after an `as`
-            /// keyword.
             AsName,
 
-            /// Occurs when we see a `.` between name-like tokens
-            /// after an `as` keyword. This implies we must parse
-            /// a `from` statement, since an `as` in a `from` can
-            /// never alias a dotted name.
             AsDottedNameDot,
-            /// Occurs when we see a name-like token after a
-            /// `.name as`.
             AsDottedName,
-            /// Occurs when we see a comma right before `a.b as foo`.
             AsDottedNameComma,
-            /// Occurs before `, a.b as foo`. In this state, we can
-            /// see either a non-dotted alias or a dotted name.
             AsDottedNameOrAlias,
-            /// Occurs before `bar, a.b as foo`. In this state, we can
-            /// see a `.`, `as`, or `import`.
             AsDottedNameOrAliasName,
 
-            /// Occurs when we've seen a dot right before the cursor
-            /// or after the first name-like token. That is, `.name`.
-            /// This could be from `import module.name` or `from ..name
-            /// import blah`.
             InitialDot,
-            /// Occurs when we see `foo.bar<CURSOR>`. When we enter
-            /// this state, it means we must be in an `import`
-            /// statement, since `from foo.bar` is always invalid.
             InitialDotName,
-            /// Occurs when we see `.foo.bar<CURSOR>`. This lets us
-            /// continue consuming a dotted name.
             InitialDottedName,
 
-            /// Occurs when we've seen an ellipsis right before the
-            /// cursor or after the first name-like token. That is,
-            /// `...name`. This must be from a
-            /// `from ...name import blah` statement.
             FromEllipsisName,
-            /// A state for consuming `.` and `...` in a `from` import
-            /// statement. We enter this after seeing a `.` or a `...`
-            /// right after an `import` statement or a `...` right
-            /// before the end user's cursor. Either way, we have to
-            /// consume only dots at this point until we find a `from`
-            /// token.
             FromDots,
-            /// Occurs when we've seen an `import` followed by a name-like
-            /// token. i.e., `from name import` or `from ...name import`.
             FromDottedName,
-            /// Occurs when we've seen an `import` followed by a
-            /// name-like token with a dot. i.e., `from .name import`
-            /// or `from ..name import`.
             FromDottedNameDot,
-            /// A `*` was just seen, which must mean the import is of
-            /// the form `from module import *`.
             FromStar,
-            /// A left parenthesis was just seen.
             FromLpar,
 
-            /// We just saw a `from` token. We never have any
-            /// outgoing transitions from this.
             From,
-            /// This is like `import`, but used in a context
-            /// where we know we're in an import statement and
-            /// specifically *not* a `from ... import ...`
-            /// statement.
             ImportFinal,
         }
 
@@ -2834,8 +2260,6 @@ impl<'a> ImportStatement<'a> {
         }
     }
 
-    /// Add completions, if any and if appropriate, based on the detected
-    /// import statement.
     fn add_completions<'db>(
         &self,
         db: &'db dyn Db,
@@ -2955,10 +2379,6 @@ fn add_import_completions_impl<'db>(
     }
 }
 
-/// Finds the AST node, if available, corresponding to the given `from`
-/// token.
-///
-/// This always returns `None` when the `token` is not a `from` token.
 fn find_ast_for_from_import<'p>(
     parsed: &'p ParsedModuleRef,
     token: &Token,
@@ -2972,10 +2392,6 @@ fn find_ast_for_from_import<'p>(
     Some(from_import)
 }
 
-/// Finds the AST node, if available, corresponding to the given `import`
-/// token.
-///
-/// This always returns `None` when the `token` is not a `import` token.
 fn find_ast_for_import<'p>(
     parsed: &'p ParsedModuleRef,
     token: &Token,
@@ -2989,30 +2405,12 @@ fn find_ast_for_import<'p>(
     Some(import)
 }
 
-/// Returns a slice of tokens that all start before the given
-/// [`TextSize`] offset.
-///
-/// If the given offset is between two tokens, the returned slice will end just
-/// before the following token. In other words, if the offset is between the
-/// end of previous token and start of next token, the returned slice will end
-/// just before the next token.
-///
-/// Unlike `Tokens::before`, this never panics. If `offset` is within a token's
-/// range (including if it's at the very beginning), then that token will be
-/// included in the slice returned.
 fn tokens_start_before(tokens: &Tokens, offset: TextSize) -> &[Token] {
     let partition_point = tokens.partition_point(|token| token.start() < offset);
 
     &tokens[..partition_point]
 }
 
-/// Returns a suffix of `tokens` corresponding to the `kinds` given.
-///
-/// If a suffix of `tokens` with the given `kinds` could not be found,
-/// then `None` is returned.
-///
-/// This is useful for matching specific patterns of token sequences
-/// in order to identify what kind of completions we should offer.
 fn token_suffix_by_kinds<const N: usize>(
     tokens: &[Token],
     kinds: [TokenKind; N],
@@ -3030,26 +2428,10 @@ fn token_suffix_by_kinds<const N: usize>(
     }))
 }
 
-/// Returns `true` if the token is an `Identifier` or a keyword.
-///
-/// Keywords are included because the lexer will lex a partially-typed
-/// attribute name as a keyword token when it happens to match one
-/// (e.g., `{1}.is` lexes `is` as `TokenKind::Is` rather than `TokenKind::Identifier`).
 fn is_name_like_token(token: &Token) -> bool {
     matches!(token.kind(), TokenKind::Identifier) || token.kind().is_keyword()
 }
 
-/// Returns the "kind" of a completion using just its type information.
-///
-/// This is meant to be a very general classification of this completion.
-/// Typically, this is communicated from the LSP server to a client, and
-/// the client uses this information to help improve the UX (perhaps by
-/// assigning an icon of some kind to the completion).
-///
-/// This is done on a best effort basis and may not return anything. In
-/// general, if callers have more specific knowledge about the kind of
-/// a completion, then they should use that to explicitly set its kind
-/// on `CompletionBuilder`.
 fn completion_kind_from_type<'db>(db: &'db dyn Db, ty: Type<'db>) -> Option<CompletionKind> {
     type CompletionKindVisitor<'db> =
         CycleDetector<'db, CompletionKind, Type<'db>, Option<CompletionKind>, 3>;
@@ -3115,17 +2497,6 @@ fn completion_kind_from_type<'db>(db: &'db dyn Db, ty: Type<'db>) -> Option<Comp
     imp(db, ty, &CompletionKindVisitor::default())
 }
 
-/// Defines an ordering relating the two completions for ranking purposes.
-///
-/// A `Ordering::Less` is returned when `c1` should be ranked above `c2`. A
-/// `Ordering::Greater` is returned when `c1` should be ranked below `c2`.
-/// In other words, an ascending sort used with this comparison routine will
-/// yields the "best ranked" completions first. This scheme was chosen so that
-/// this type works with a max-heap (such as `std::collections::BinaryHeap`).
-///
-/// Note that this could have been implemented via `Eq` and `Ord` impls on
-/// `Completion` directly, but is instead a separate type to avoid conflating
-/// relevance ranking with identity.
 #[derive(Debug)]
 struct CompletionRanker<'db>(Completion<'db>);
 
@@ -3573,8 +2944,6 @@ if TYPE_CHECKING:
         test.contains("_runtime").not_contains("_typing_only");
     }
 
-    /// Unlike [`private_symbols_in_stub`], this test doesn't use a `.pyi` file so all of the names
-    /// are visible.
     #[test]
     fn private_symbols_in_module() {
         let builder = CursorTest::builder()
@@ -3920,10 +3289,6 @@ def frob(): ...
         ");
     }
 
-    /// Regression test for <https://github.com/astral-sh/ty/issues/1392>
-    ///
-    /// This test ensures completions work when the cursor is at the
-    /// start of a zero-length token.
     #[test]
     fn completion_at_eof() {
         completion_test_builder("def f(msg: str):\n    msg.<CURSOR>")
@@ -10949,8 +10314,6 @@ class C:
         );
     }
 
-    /// Tests that `xs = ["..."]; xs[0].<CURSOR>` gets completions
-    /// appropriate for `str`.
     #[test]
     fn dynamic_type_list_no_type_annotation() {
         let builder = completion_test_builder(
@@ -10968,8 +10331,6 @@ my_list[0].remove<CURSOR>
         );
     }
 
-    /// Tests that when we have `Any | T` that we offer
-    /// completions for `T`.
     #[test]
     fn dynamic_type_with_type_annotation() {
         let builder = completion_test_builder(
@@ -10989,8 +10350,6 @@ def f(x: Any | str):
         );
     }
 
-    /// Tests that when we have `(U & Any) | T` that we offer
-    /// completions for `T`.
     #[test]
     fn dynamic_type_with_intersection_type_annotation() {
         let builder = completion_test_builder(
@@ -11134,24 +10493,12 @@ raise <CURSOR>
         );
     }
 
-    /// A way to create a simple single-file (named `main.py`) completion test
-    /// builder.
-    ///
-    /// Use cases that require multiple files with a `<CURSOR>` marker
-    /// in a file other than `main.py` can use `CursorTest::builder()`
-    /// and then `CursorTestBuilder::completion_test_builder()`.
     fn completion_test_builder(source: &str) -> CompletionTestBuilder {
         CursorTest::builder()
             .source("main.py", source)
             .completion_test_builder()
     }
 
-    /// A builder for executing a completion test.
-    ///
-    /// This mostly owns the responsibility for generating snapshots
-    /// of completions from a cursor position in source code. Most of
-    /// the options involve some kind of filtering or adjustment to
-    /// apply to the snapshots, depending on what one wants to test.
     #[expect(clippy::struct_excessive_bools)]
     struct CompletionTestBuilder {
         cursor_test: CursorTest,
@@ -11168,7 +10515,6 @@ raise <CURSOR>
     }
 
     impl CompletionTestBuilder {
-        /// Returns completions based on this configuration.
         fn build(&self) -> CompletionTest<'_> {
             let original = completion(
                 &self.cursor_test.db,
@@ -11200,102 +10546,55 @@ raise <CURSOR>
             }
         }
 
-        /// Returns the underlying test DB.
         fn db(&self) -> &ty_project::TestDb {
             &self.cursor_test.db
         }
 
-        /// When set, symbols that aren't in scope but available
-        /// in the environment will NOT be included.
-        ///
-        /// Auto-import is enabled by default. So one must opt into
-        /// skipping them with this method if one wants to test
-        /// completions without auto-import enabled.
-        ///
-        /// It's somewhat common to want to skip auto-import
-        /// completions because they can otherwise inflate the
-        /// snapshot size quite a bit and obscure what is actually
-        /// being tested.
         fn skip_auto_import(mut self) -> CompletionTestBuilder {
             self.settings.auto_import = false;
             self
         }
 
-        /// When set, completions insert parentheses for callable items.
         fn complete_function_parentheses(mut self) -> CompletionTestBuilder {
             self.settings.complete_function_parentheses = true;
             self
         }
 
-        /// When set, completions may make use of snippets in the insertion text
-        /// (e.g. `$0`).
         fn snippets_support(mut self, supported: bool) -> CompletionTestBuilder {
             self.capabilities = self.capabilities.snippets(supported);
             self
         }
 
-        /// When set, builtins from completions are skipped. This is
-        /// useful in tests to reduce noise for scope based completions.
-        ///
-        /// Not enabled by default.
         fn skip_builtins(mut self) -> CompletionTestBuilder {
             self.skip_builtins = true;
             self
         }
 
-        /// When set, keywords from completions are skipped. This
-        /// is useful in tests to reduce noise for scope based
-        /// completions.
-        ///
-        /// Not enabled by default.
-        ///
-        /// Note that, at time of writing (2025-11-11), keywords are
-        /// *also* considered builtins. So `skip_builtins()` will also
-        /// skip keywords. But this may not always be true. And one
-        /// might want to skip keywords but *not* builtins.
         fn skip_keywords(mut self) -> CompletionTestBuilder {
             self.skip_keywords = true;
             self
         }
 
-        /// When set, dunder completions are skipped.
-        /// This is useful to reduce noise for snapshot tests
-        /// when filtering on methods and attributes.
-        ///
-        /// Not enabled by default.
         fn skip_dunders(mut self) -> CompletionTestBuilder {
             self.skip_dunders = true;
             self
         }
 
-        /// When set, type signatures of each completion item are
-        /// included in the snapshot. This is useful when one wants
-        /// to specifically test types, but it usually best to leave
-        /// off as it can add lots of noise.
-        ///
-        /// Not enabled by default.
         fn type_signatures(mut self) -> CompletionTestBuilder {
             self.type_signatures = true;
             self
         }
 
-        /// When set, include the import associated with the
-        /// completion.
-        ///
-        /// Not enabled by default.
         fn imports(mut self) -> CompletionTestBuilder {
             self.imports = true;
             self
         }
 
-        /// When set, the module name for each symbol is included
-        /// in the snapshot (if available).
         fn module_names(mut self) -> CompletionTestBuilder {
             self.module_names = true;
             self
         }
 
-        /// Apply arbitrary filtering to completions.
         fn filter(
             mut self,
             predicate: impl Fn(&Completion) -> bool + 'static,
@@ -11307,24 +10606,10 @@ raise <CURSOR>
 
     struct CompletionTest<'db> {
         db: &'db ty_project::TestDb,
-        /// The original completions returned before any additional
-        /// test-specific filtering. We keep this around in order to
-        /// slightly modify the test snapshot generated. This
-        /// lets us differentiate between "absolutely no completions
-        /// were returned" and "completions were returned, but you
-        /// filtered them out."
         original: Vec<Completion<'db>>,
-        /// The completions that the test should act upon. These are
-        /// filtered by things like `skip_builtins`.
         filtered: Vec<Completion<'db>>,
-        /// Whether type signatures should be included in the snapshot
-        /// generated by `CompletionTest::snapshot`.
         type_signatures: bool,
-        /// Whether to show the import that will be inserted when this
-        /// completion is selected.
         imports: bool,
-        /// Whether module names should be included in the snapshot
-        /// generated by `CompletionTest::snapshot`.
         module_names: bool,
     }
 
@@ -11393,8 +10678,6 @@ raise <CURSOR>
             self
         }
 
-        /// Returns the underlying completions if the convenience assertions
-        /// aren't sufficiently expressive.
         fn completions(&self) -> &[Completion<'db>] {
             &self.filtered
         }

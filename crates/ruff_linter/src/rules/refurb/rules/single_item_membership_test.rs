@@ -9,39 +9,39 @@ use crate::codes::Category;
 use crate::fix::edits::pad;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
-/// ## What it does
-/// Checks for membership tests against single-item containers.
-///
-/// ## Why is this bad?
-/// Performing a membership test against a container (like a `list` or `set`)
-/// with a single item is less readable and less efficient than comparing
-/// against the item directly.
-///
-/// ## Example
-/// ```python
-/// 1 in [1]
-/// ```
-///
-/// Use instead:
-/// ```python
-/// 1 == 1
-/// ```
-///
-/// ## Fix safety
-/// The fix is always marked as unsafe.
-///
-/// When the right-hand side is a string, this fix can change the behavior of your program.
-/// This is because `c in "a"` is true both when `c` is `"a"` and when `c` is the empty string.
-///
-/// Additionally, converting `in`/`not in` against a single-item container to `==`/`!=` can
-/// change runtime behavior: `in` may consider identity (e.g., `NaN`) and always
-/// yields a `bool`.
-///
-/// Comments within the replacement range will also be removed.
-///
-/// ## References
-/// - [Python documentation: Comparisons](https://docs.python.org/3/reference/expressions.html#comparisons)
-/// - [Python documentation: Membership test operations](https://docs.python.org/3/reference/expressions.html#membership-test-operations)
+#[doc = r#"## What it does
+Checks for membership tests against single-item containers.
+
+## Why is this bad?
+Performing a membership test against a container (like a `list` or `set`)
+with a single item is less readable and less efficient than comparing
+against the item directly.
+
+## Example
+```python
+1 in [1]
+```
+
+Use instead:
+```python
+1 == 1
+```
+
+## Fix safety
+The fix is always marked as unsafe.
+
+When the right-hand side is a string, this fix can change the behavior of your program.
+This is because `c in "a"` is true both when `c` is `"a"` and when `c` is the empty string.
+
+Additionally, converting `in`/`not in` against a single-item container to `==`/`!=` can
+change runtime behavior: `in` may consider identity (e.g., `NaN`) and always
+yields a `bool`.
+
+Comments within the replacement range will also be removed.
+
+## References
+- [Python documentation: Comparisons](https://docs.python.org/3/reference/expressions.html#comparisons)
+- [Python documentation: Membership test operations](https://docs.python.org/3/reference/expressions.html#membership-test-operations)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.15.0", category = Category::Complexity)]
 pub(crate) struct SingleItemMembershipTest {
@@ -65,7 +65,6 @@ impl Violation for SingleItemMembershipTest {
     }
 }
 
-/// FURB171
 pub(crate) fn single_item_membership_test(checker: &Checker, compare: &ast::ExprCompare) {
     let Some((left, op, right)) = compare.as_single() else {
         return;
@@ -107,8 +106,6 @@ pub(crate) fn single_item_membership_test(checker: &Checker, compare: &ast::Expr
         .set_fix(fix);
 }
 
-/// Return the single item wrapped in `Some` if the expression contains a single
-/// item, otherwise return `None`.
 fn single_item<'a>(expr: &'a Expr, semantic: &'a SemanticModel) -> Option<&'a Expr> {
     match expr {
         Expr::List(ast::ExprList { elts, .. })
@@ -149,14 +146,11 @@ fn is_set_method(func: &Expr, semantic: &SemanticModel) -> bool {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum MembershipTest {
-    /// Ex) `1 in [1]`
     In,
-    /// Ex) `1 not in [1]`
     NotIn,
 }
 
 impl MembershipTest {
-    /// Returns the replacement comparison operator for this membership test.
     fn replacement_op(self) -> CmpOp {
         match self {
             MembershipTest::In => CmpOp::Eq,

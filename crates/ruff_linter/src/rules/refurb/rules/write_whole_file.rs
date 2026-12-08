@@ -13,34 +13,34 @@ use crate::importer::ImportRequest;
 use crate::rules::refurb::helpers::{FileOpen, OpenArgument, find_file_opens};
 use crate::{FixAvailability, Locator, Violation};
 
-/// ## What it does
-/// Checks for uses of `open` and `write` that can be replaced by `pathlib`
-/// methods, like `Path.write_text` and `Path.write_bytes`.
-///
-/// ## Why is this bad?
-/// When writing a single string to a file, it's simpler and more concise
-/// to use `pathlib` methods like `Path.write_text` and `Path.write_bytes`
-/// instead of `open` and `write` calls via `with` statements.
-///
-/// ## Example
-/// ```python
-/// with open("file.txt", "w") as f:
-///     f.write("some text")
-/// ```
-///
-/// Use instead:
-/// ```python
-/// from pathlib import Path
-///
-/// Path("file.txt").write_text("some text")
-/// ```
-///
-/// ## Fix Safety
-/// This rule's fix is marked as unsafe if the replacement would remove comments attached to the original expression.
-///
-/// ## References
-/// - [Python documentation: `Path.write_bytes`](https://docs.python.org/3/library/pathlib.html#pathlib.Path.write_bytes)
-/// - [Python documentation: `Path.write_text`](https://docs.python.org/3/library/pathlib.html#pathlib.Path.write_text)
+#[doc = r#"## What it does
+Checks for uses of `open` and `write` that can be replaced by `pathlib`
+methods, like `Path.write_text` and `Path.write_bytes`.
+
+## Why is this bad?
+When writing a single string to a file, it's simpler and more concise
+to use `pathlib` methods like `Path.write_text` and `Path.write_bytes`
+instead of `open` and `write` calls via `with` statements.
+
+## Example
+```python
+with open("file.txt", "w") as f:
+    f.write("some text")
+```
+
+Use instead:
+```python
+from pathlib import Path
+
+Path("file.txt").write_text("some text")
+```
+
+## Fix Safety
+This rule's fix is marked as unsafe if the replacement would remove comments attached to the original expression.
+
+## References
+- [Python documentation: `Path.write_bytes`](https://docs.python.org/3/library/pathlib.html#pathlib.Path.write_bytes)
+- [Python documentation: `Path.write_text`](https://docs.python.org/3/library/pathlib.html#pathlib.Path.write_text)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.3.6", category = Category::Pedantic)]
 pub(crate) struct WriteWholeFile<'a> {
@@ -80,7 +80,6 @@ impl Violation for WriteWholeFile<'_> {
     }
 }
 
-/// FURB103
 pub(crate) fn write_whole_file(checker: &Checker, with: &ast::StmtWith) {
     if with.is_async {
         return;
@@ -95,7 +94,6 @@ pub(crate) fn write_whole_file(checker: &Checker, with: &ast::StmtWith) {
     visitor::walk_body(&mut matcher, &with.body);
 }
 
-/// AST visitor that matches `open` operations with the corresponding `write` calls.
 struct WriteMatcher<'a, 'b> {
     checker: &'a Checker<'b>,
     candidates: Vec<FileOpen<'a>>,
@@ -163,7 +161,6 @@ impl<'a> Visitor<'a> for WriteMatcher<'a, '_> {
     }
 }
 
-/// Match `x.write(foo)` expression and return expression `x` and `foo` on success.
 fn match_write_call(expr: &Expr) -> Option<(&Expr, &Expr)> {
     let call = expr.as_call_expr()?;
     let attr = call.func.as_attribute_expr()?;

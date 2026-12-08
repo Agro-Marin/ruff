@@ -11,25 +11,25 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for unreachable code.
-///
-/// ## Why is this bad?
-/// Unreachable code can be a maintenance burden without ever being used.
-///
-/// ## Example
-/// ```python
-/// def function():
-///     if False:
-///         return "unreachable"
-///     return "reachable"
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def function():
-///     return "reachable"
-/// ```
+#[doc = r#"## What it does
+Checks for unreachable code.
+
+## Why is this bad?
+Unreachable code can be a maintenance burden without ever being used.
+
+## Example
+```python
+def function():
+    if False:
+        return "unreachable"
+    return "reachable"
+```
+
+Use instead:
+```python
+def function():
+    return "reachable"
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.0.0", category = Category::Testing)]
 pub(crate) struct UnreachableCode {
@@ -73,7 +73,6 @@ pub(crate) fn in_function(checker: &Checker, name: &Identifier, body: &[Stmt]) {
     }
 }
 
-/// Returns set of block indices reachable from entry block
 fn reachable(cfg: &ControlFlowGraph) -> HashSet<BlockId> {
     let mut reachable = HashSet::with_capacity(cfg.num_blocks());
     let mut stack = Vec::new();
@@ -92,11 +91,6 @@ fn reachable(cfg: &ControlFlowGraph) -> HashSet<BlockId> {
     reachable
 }
 
-/// Determines if `condition` is taken.
-///
-/// Returns `Some(true)` if the condition is always true, e.g. `if True`, same
-/// with `Some(false)` if it's never taken. If it can't be determined it returns
-/// `None`, e.g. `if i == 100`.
 #[expect(clippy::unnecessary_wraps)]
 fn taken(condition: &Condition) -> Option<bool> {
     match condition {

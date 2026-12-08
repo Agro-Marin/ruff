@@ -1,10 +1,3 @@
-//! Tests that execute ty from inside a Python environment.
-//!
-//! Copying the executable can race with any concurrent process spawn: a child can inherit the
-//! writable copy descriptor, causing Linux to reject execution with `ETXTBSY`. Keep these tests
-//! in their own executable, and hold `TEST_LOCK` for every test so copying and spawning cannot
-//! overlap between tests. The other CLI tests can continue to run in parallel.
-
 pub mod common;
 
 use std::{
@@ -19,7 +12,6 @@ use common::CliTest;
 
 static TEST_LOCK: Mutex<()> = Mutex::new(());
 
-/// ty should include site packages from its own environment when no other environment is found.
 #[test]
 fn ty_environment_is_only_environment() -> anyhow::Result<()> {
     let _lock = TEST_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
@@ -68,8 +60,6 @@ fn ty_environment_is_only_environment() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// ty should include site packages from both its own environment and a local `.venv`. The packages
-/// from ty's environment should take precedence.
 #[test]
 fn ty_environment_and_discovered_venv() -> anyhow::Result<()> {
     let _lock = TEST_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
@@ -154,7 +144,6 @@ fn ty_environment_and_discovered_venv() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// When `VIRTUAL_ENV` is set, ty should *not* discover its own environment's site-packages.
 #[test]
 fn ty_environment_and_active_environment() -> anyhow::Result<()> {
     let _lock = TEST_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
@@ -235,8 +224,6 @@ fn ty_environment_and_active_environment() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// When ty is installed in a system environment rather than a virtual environment, it should
-/// include the environment's site-packages in its search path.
 #[test]
 fn ty_environment_is_system_not_virtual() -> anyhow::Result<()> {
     let _lock = TEST_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
@@ -278,10 +265,6 @@ fn ty_environment_is_system_not_virtual() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// When ty is installed in a system environment and there's also a local `.venv`,
-/// the system environment's site-packages should not be included at all.
-/// This is the opposite of when ty is installed in a virtual environment (like `uvx --with ...`),
-/// where ty's venv takes priority but both are included.
 #[test]
 fn ty_system_environment_and_local_venv() -> anyhow::Result<()> {
     let _lock = TEST_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
@@ -378,7 +361,6 @@ fn find_does_not_fall_back_to_path_or_own_executable() -> anyhow::Result<()> {
 }
 
 impl CliTest {
-    /// Return [`Self`] with the ty binary copied to the specified path instead.
     fn with_ty_at(mut self, dest_path: impl AsRef<Path>) -> anyhow::Result<Self> {
         let dest_path = dest_path.as_ref();
         let dest_path = self.project_dir.join(dest_path);

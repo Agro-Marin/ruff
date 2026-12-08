@@ -1,5 +1,3 @@
-//! Equality reasoning for enum value domains without expanding member unions.
-
 use ruff_python_ast::name::Name;
 use rustc_hash::FxHashSet;
 use ty_python_core::Truthiness;
@@ -17,11 +15,6 @@ use super::{
     evaluate_against_results, evaluate_target_union,
 };
 
-/// Compare enum values without checking every pair of members.
-///
-/// If either side also contains other values, compare those values normally.
-///
-/// Return `None` when the enum comparison does not apply.
 pub(super) fn evaluate_enum_comparison<'db>(
     evaluator: &mut ComparisonEvaluator<'db>,
     target: Type<'db>,
@@ -45,10 +38,6 @@ pub(super) fn evaluate_enum_comparison<'db>(
     })
 }
 
-/// Compare values that are all enum members.
-///
-/// Describe the result using enum members only. Do not copy other restrictions from one side to
-/// the other.
 fn evaluate_enum_domains<'db>(
     db: &'db dyn Db,
     env: &ProgramEnvironment<'db>,
@@ -69,29 +58,29 @@ fn evaluate_enum_domains<'db>(
     ProjectedEnumComparison::new(db, target, &other, operator)?.evaluate(db, env, branch, operator)
 }
 
-/// Compare unions that contain enums and other values.
-///
-/// Compare enum members together and compare other values normally. Values such as `None`,
-/// `Any`, or a matching string can also affect which values match.
-///
-/// Compare the enum members only once.
-///
-/// ```python
-/// from enum import StrEnum
-///
-/// class Left(StrEnum):
-///     SHARED = "shared"
-///     LEFT = "left"
-///
-/// class Right(StrEnum):
-///     SHARED = "shared"
-///     RIGHT = "right"
-///
-/// def compare(left: Left | None, right: Right | None):
-///     if left == right:
-///         reveal_type(left)   # Literal[Left.SHARED] | None
-///         reveal_type(right)  # Literal[Right.SHARED] | None
-/// ```
+#[doc = " Compare unions that contain enums and other values."]
+#[doc = ""]
+#[doc = " Compare enum members together and compare other values normally. Values such as `None`,"]
+#[doc = " `Any`, or a matching string can also affect which values match."]
+#[doc = ""]
+#[doc = " Compare the enum members only once."]
+#[doc = ""]
+#[doc = " ```python"]
+#[doc = " from enum import StrEnum"]
+#[doc = ""]
+#[doc = " class Left(StrEnum):"]
+#[doc = "     SHARED = \"shared\""]
+#[doc = "     LEFT = \"left\""]
+#[doc = ""]
+#[doc = " class Right(StrEnum):"]
+#[doc = "     SHARED = \"shared\""]
+#[doc = "     RIGHT = \"right\""]
+#[doc = ""]
+#[doc = " def compare(left: Left | None, right: Right | None):"]
+#[doc = "     if left == right:"]
+#[doc = "         reveal_type(left)   # Literal[Left.SHARED] | None"]
+#[doc = "         reveal_type(right)  # Literal[Right.SHARED] | None"]
+#[doc = " ```"]
 struct PartitionedEnumComparison<'db> {
     target: EnumDomainPartition<'db>,
     other: EnumDomainPartition<'db>,
@@ -100,10 +89,6 @@ struct PartitionedEnumComparison<'db> {
 }
 
 impl<'db> PartitionedEnumComparison<'db> {
-    /// Prepare a comparison when both sides contain enums and at least one side also contains
-    /// another value.
-    ///
-    /// Return `None` if either enum has unsupported comparison behavior.
     fn new(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -137,7 +122,6 @@ impl<'db> PartitionedEnumComparison<'db> {
         })
     }
 
-    /// Reuse the saved enum result and compare all other values normally.
     fn evaluate_pair(
         &self,
         evaluator: &mut ComparisonEvaluator<'db>,
@@ -153,11 +137,6 @@ impl<'db> PartitionedEnumComparison<'db> {
         }
     }
 
-    /// Compare one possible value with the other side.
-    ///
-    /// Compare `Any` and `Unknown` with the whole union so neither is narrowed by separate values.
-    ///
-    /// Return whether the result is certain or which values can still match.
     fn evaluate_against_other(
         &self,
         evaluator: &mut ComparisonEvaluator<'db>,
@@ -196,11 +175,6 @@ impl<'db> PartitionedEnumComparison<'db> {
         )
     }
 
-    /// Compare all possible values.
-    ///
-    /// If no member of an enum can match, exclude it from the other possible values.
-    ///
-    /// Return whether the result is certain or which values can still match.
     fn evaluate(
         &self,
         evaluator: &mut ComparisonEvaluator<'db>,
@@ -263,10 +237,6 @@ impl<'db> PartitionedEnumComparison<'db> {
     }
 }
 
-/// Two non-empty value domains from the same enum and the semantics used to compare them.
-///
-/// This representation avoids constructing and pairwise comparing unions of every declared
-/// member.
 struct SameEnumComparison<'db> {
     left: EnumValueSet<'db>,
     right: EnumValueSet<'db>,
@@ -290,7 +260,6 @@ impl<'db> SameEnumComparison<'db> {
         }
     }
 
-    /// Return `None` only when comparison behavior is custom or otherwise unmodeled.
     fn truthiness(&self, db: &'db dyn Db, operator: ComparisonOperator) -> Option<Truthiness> {
         let comparison_keys = self.profile.comparison_keys?;
         let members_are_exhaustive = self.profile.members_are_exhaustive;
@@ -344,10 +313,6 @@ impl<'db> SameEnumComparison<'db> {
         }
     }
 
-    /// Return whether equality can soundly transfer the right-hand enum restriction to the left.
-    ///
-    /// The right domain must be closed, and the left must either be closed as well or use identity
-    /// comparison, for which undeclared runtime members cannot equal a declared member.
     fn supports_domain_narrowing(&self) -> bool {
         matches!(
             self.profile.comparison_keys,
@@ -358,35 +323,21 @@ impl<'db> SameEnumComparison<'db> {
     }
 }
 
-/// The enum-member values represented by an operand, excluding non-enum intersection state.
-///
-/// This is an upper bound on the operand's enum values. Gradual and nominal rest components can
-/// make the operand more specific, but they must never be transferred to the other operand by an
-/// equality constraint.
 #[derive(Clone)]
 struct EnumValueSet<'db> {
     enum_class: EnumClassLiteral<'db>,
     members: EnumValueSetMembers<'db>,
 }
 
-/// Compact representation of the member names admitted by an [`EnumValueSet`].
 #[derive(Clone)]
 enum EnumValueSetMembers<'db> {
-    /// The entire enum domain, including undeclared runtime values when the enum is open.
     All,
-    /// One canonical member name after resolving aliases, and whether its literal is promotable.
     One { name: &'db Name, promotable: bool },
-    /// An exact set of canonical member names and their literal promotability.
     Included(FxOrderMap<&'db Name, bool>),
-    /// The enum domain except for the declared members excluded by an enum complement.
     AllExcept(EnumComplementType<'db>),
 }
 
 impl<'db> EnumValueSet<'db> {
-    /// Extract only structural enum membership facts from `ty`.
-    ///
-    /// This deliberately does not use subtyping: extra nominal restrictions must not be
-    /// transferred to the other comparison operand.
     fn from_type(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -444,9 +395,6 @@ impl<'db> EnumValueSet<'db> {
         value_set
     }
 
-    /// Extract an exact included-member set from a union of enum domains.
-    ///
-    /// Whole-domain and complement arms are rejected because they are not exact included sets.
     fn from_union(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -498,7 +446,6 @@ impl<'db> EnumValueSet<'db> {
         })
     }
 
-    /// Insert a member, preserving unpromotable literal provenance if either occurrence has it.
     fn insert_member(
         included: &mut FxOrderMap<&'db Name, bool>,
         name: &'db Name,
@@ -514,7 +461,6 @@ impl<'db> EnumValueSet<'db> {
         }
     }
 
-    /// Extract the enum restriction while discarding unrelated positive intersection state.
     fn from_intersection(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -556,10 +502,6 @@ impl<'db> EnumValueSet<'db> {
         }
     }
 
-    /// Return whether this set excludes every value not named by its representation.
-    ///
-    /// A whole-domain or complement representation is not closed for an enum that can create
-    /// undeclared members at runtime.
     fn is_closed(&self, members_are_exhaustive: bool) -> bool {
         members_are_exhaustive
             || matches!(
@@ -626,7 +568,6 @@ impl<'db> EnumValueSet<'db> {
         }
     }
 
-    /// Reconstruct a constraint containing only this enum value restriction.
     fn restriction_type(&self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> Type<'db> {
         match &self.members {
             EnumValueSetMembers::All => self
@@ -657,10 +598,6 @@ impl<'db> EnumValueSet<'db> {
         }
     }
 
-    /// Reconstruct the only declared member left in this set.
-    ///
-    /// The caller must separately establish that the domain is closed before treating this as the
-    /// operand's only possible runtime value.
     fn singleton_type(&self, db: &'db dyn Db) -> Option<Type<'db>> {
         if self.member_count(db) != 1 {
             return None;
@@ -687,18 +624,12 @@ impl<'db> EnumValueSet<'db> {
     }
 }
 
-/// The enum members and other values on one side of a comparison.
-///
-/// Place enum members at the first enum's position and keep other values in their original order.
 struct EnumDomainPartition<'db> {
     enum_type: Type<'db>,
     alternatives: Vec<Type<'db>>,
 }
 
 impl<'db> EnumDomainPartition<'db> {
-    /// Combine enum values while keeping other values in their original order.
-    ///
-    /// Return `None` when there is no enum or a type alias refers to itself.
     fn from_type(db: &'db dyn Db, env: &ProgramEnvironment<'db>, ty: Type<'db>) -> Option<Self> {
         fn collect<'db>(
             db: &'db dyn Db,
@@ -770,7 +701,6 @@ impl<'db> EnumDomainPartition<'db> {
     }
 }
 
-/// One or more enum-class domains represented by an operand.
 struct EnumDomainSet<'db> {
     domains: Vec<EnumValueSet<'db>>,
 }
@@ -867,7 +797,6 @@ impl<'db> EnumDomainSet<'db> {
         Some(builder.build())
     }
 
-    /// Return the known subset of `self` that compares equal to `other`'s single key.
     fn known_equal_type(
         &self,
         db: &'db dyn Db,
@@ -890,7 +819,6 @@ impl<'db> EnumDomainSet<'db> {
     }
 }
 
-/// A comparison of operands that span more than one enum class.
 struct ProjectedEnumComparison<'db> {
     left: EnumDomainSet<'db>,
     left_projection: EnumKeyProjection<'db>,
@@ -1113,7 +1041,6 @@ struct EnumClassKeyProfile<'db> {
     members: Box<[(Name, Option<LiteralValueTypeKind<'db>>)]>,
 }
 
-/// Cache each class's modeled comparison keys independently of any particular operand pair.
 #[salsa::tracked(returns(ref), heap_size=ruff_memory_usage::heap_size)]
 fn enum_class_key_profile<'db>(
     db: &'db dyn Db,
@@ -1149,16 +1076,12 @@ fn enum_class_key_profile<'db>(
     }
 }
 
-/// Whether distinct declared members are known to have distinct runtime comparison keys.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, get_size2::GetSize)]
 enum SameEnumComparisonKeys {
-    /// Different member names cannot compare equal.
     Distinct,
-    /// Values are unknown or repeated, so different member names may compare equal.
     UnknownOrRepeated,
 }
 
-/// Same-class facts that are unnecessary when projecting keys across different classes.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, get_size2::GetSize)]
 struct SameEnumComparisonProfile {
     members_are_exhaustive: bool,
@@ -1166,7 +1089,6 @@ struct SameEnumComparisonProfile {
     comparison_keys: Option<SameEnumComparisonKeys>,
 }
 
-/// Whether equality between values of this enum is equivalent to canonical member identity.
 pub(in crate::types) fn enum_has_distinct_member_equality(
     db: &dyn Db,
     enum_class: EnumClassLiteral<'_>,

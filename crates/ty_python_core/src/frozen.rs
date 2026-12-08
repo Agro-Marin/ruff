@@ -3,7 +3,6 @@ use std::hash::Hash;
 use ruff_index::{FrozenIndexVec, IndexVec, newtype_index};
 use rustc_hash::FxHashMap;
 
-/// A slice of 32-bit IDs stored at the narrowest width that fits every entry.
 #[derive(Debug, PartialEq, Eq, get_size2::GetSize)]
 pub(super) enum PackedIds<T> {
     U8(Box<[u8]>),
@@ -35,10 +34,6 @@ impl<T: Copy + From<u32>> PackedIds<T> {
     }
 }
 
-/// Compact immutable key-value entries stored in key order.
-///
-/// Analysis builds these tables with hash maps, but after construction they only need keyed
-/// lookup. A sorted slice avoids retaining hash-table capacity for every indexed file.
 #[derive(Debug, Eq, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub struct FrozenMap<K, V>(Box<[(K, V)]>);
 
@@ -79,7 +74,6 @@ impl<K: Ord, V, S> From<std::collections::HashMap<K, V, S>> for FrozenMap<K, V> 
 }
 
 impl<K: Ord, V> FrozenMap<K, V> {
-    /// Creates a frozen map from entries with unique keys.
     pub(crate) fn from_entries(mut entries: Vec<(K, V)>) -> Self {
         entries.sort_unstable_by(|(left, _), (right, _)| left.cmp(right));
         debug_assert!(
@@ -146,10 +140,6 @@ impl<'a, K, V> IntoIterator for &'a mut FrozenMap<K, V> {
 #[derive(get_size2::GetSize, salsa::SalsaValue)]
 struct FrozenValueIndex;
 
-/// Sorts entries by key and removes duplicate keys, retaining the last value for each key.
-///
-/// Stable sorting preserves the input order of equal-key entries, allowing the deduplication
-/// pass to provide last-entry-wins semantics like standard map collection.
 fn sort_and_deduplicate<K: Ord, V>(mut entries: Vec<(K, V)>) -> Vec<(K, V)> {
     entries.sort_by(|(left, _), (right, _)| left.cmp(right));
     entries.dedup_by(|(later_key, later_value), (earlier_key, earlier_value)| {
@@ -185,7 +175,6 @@ where
     (entries, values)
 }
 
-/// Compact immutable key-value entries that deduplicate repeated values.
 #[derive(Debug, Eq, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub struct FrozenValueMap<K, V> {
     entries: FrozenMap<K, FrozenValueIndex>,
@@ -267,10 +256,6 @@ impl<K, V> Default for FrozenValueMap<K, V> {
     }
 }
 
-/// Compact immutable keys stored in ascending order.
-///
-/// Analysis builds these sets with hash sets, but after construction they only need membership
-/// tests and iteration. A sorted slice avoids retaining hash-table capacity.
 #[derive(Debug, Eq, PartialEq, get_size2::GetSize)]
 pub struct FrozenSet<K>(Box<[K]>);
 

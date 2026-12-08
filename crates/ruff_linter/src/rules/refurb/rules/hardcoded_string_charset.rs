@@ -7,28 +7,28 @@ use crate::codes::Category;
 use crate::importer::ImportRequest;
 use crate::{AlwaysFixableViolation, Edit, Fix};
 
-/// ## What it does
-/// Checks for uses of hardcoded charsets, which are defined in Python string module.
-///
-/// ## Why is this bad?
-/// Usage of named charsets from the standard library is more readable and less error-prone.
-///
-/// ## Example
-/// ```python
-/// x = "0123456789"
-/// y in "abcdefghijklmnopqrstuvwxyz"
-/// ```
-///
-/// Use instead
-/// ```python
-/// import string
-///
-/// x = string.digits
-/// y in string.ascii_lowercase
-/// ```
-///
-/// ## References
-/// - [Python documentation: String constants](https://docs.python.org/3/library/string.html#string-constants)
+#[doc = r#"## What it does
+Checks for uses of hardcoded charsets, which are defined in Python string module.
+
+## Why is this bad?
+Usage of named charsets from the standard library is more readable and less error-prone.
+
+## Example
+```python
+x = "0123456789"
+y in "abcdefghijklmnopqrstuvwxyz"
+```
+
+Use instead
+```python
+import string
+
+x = string.digits
+y in string.ascii_lowercase
+```
+
+## References
+- [Python documentation: String constants](https://docs.python.org/3/library/string.html#string-constants)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "0.7.0", category = Category::Complexity)]
 pub(crate) struct HardcodedStringCharset {
@@ -47,7 +47,6 @@ impl AlwaysFixableViolation for HardcodedStringCharset {
     }
 }
 
-/// FURB156
 pub(crate) fn hardcoded_string_charset_literal(checker: &Checker, expr: &ExprStringLiteral) {
     if checker.semantic().in_pep_257_docstring() {
         return;

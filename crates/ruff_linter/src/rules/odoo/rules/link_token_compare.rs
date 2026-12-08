@@ -11,24 +11,24 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::rules::odoo::helpers::{in_addon, is_constant_side, is_test_path};
 
-/// ## What it does
-/// Checks for a bearer token that opens a record (`token`, `access_token`,
-/// `booking_token`...) compared with `==`/`!=`, `consteq` or `compare_digest`,
-/// or a record searched for by such a token.
-///
-/// ## Why is this bad?
-/// A token compared or searched for outside `access.link` is a capability
-/// nobody can list, expire or revoke. A route declares `auth="link"` and reads
-/// `request.link_subject`; other code calls
-/// `env['access.link']._resolve(token, ...)`, which hashes the token, looks it
-/// up by index and checks expiry, revocation, audience and role in one place.
-/// A stateless signed token is checked by `tools.is_hmac_valid` on a registered
-/// scope.
-///
-/// A device's or a vendor's credential (`*_api_token`, `oauth_*`, `push_token`...)
-/// is not a link. A token that is no link at a reported site (a device's
-/// credential, an inbound signature, a public identifier) takes a `noqa` naming
-/// its class.
+#[doc = r#"## What it does
+Checks for a bearer token that opens a record (`token`, `access_token`,
+`booking_token`...) compared with `==`/`!=`, `consteq` or `compare_digest`,
+or a record searched for by such a token.
+
+## Why is this bad?
+A token compared or searched for outside `access.link` is a capability
+nobody can list, expire or revoke. A route declares `auth="link"` and reads
+`request.link_subject`; other code calls
+`env['access.link']._resolve(token, ...)`, which hashes the token, looks it
+up by index and checks expiry, revocation, audience and role in one place.
+A stateless signed token is checked by `tools.is_hmac_valid` on a registered
+scope.
+
+A device's or a vendor's credential (`*_api_token`, `oauth_*`, `push_token`...)
+is not a link. A token that is no link at a reported site (a device's
+credential, an inbound signature, a public identifier) takes a `noqa` naming
+its class."#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "0.16.7", category = Category::Security)]
 pub(crate) struct LinkTokenCompare {
@@ -63,13 +63,10 @@ const LOOKUPS: &[&str] = &[
     "_search",
 ];
 
-/// A name that holds a bearer token opening a record.
 pub(crate) fn is_link_token(name: &str) -> bool {
     LINK_TOKEN.is_match(name) && !NOT_A_LINK.is_match(name)
 }
 
-/// The last name an expression spells, through calls: `token` for
-/// `self.access_token` and `record._get_token()`.
 fn terminal(expr: &Expr) -> &str {
     match expr {
         Expr::Call(call) => terminal(&call.func),
@@ -79,8 +76,6 @@ fn terminal(expr: &Expr) -> &str {
     }
 }
 
-/// The stored side says what the secret is: a value compared with a push
-/// subscription's token is that credential, whatever the argument is called.
 fn compares_link_tokens<'a>(sides: impl Iterator<Item = &'a Expr> + Clone) -> bool {
     sides.clone().any(|side| is_link_token(terminal(side)))
         && !sides
@@ -102,8 +97,6 @@ fn compares_with_equality(compare: &ast::ExprCompare) -> bool {
     compares_link_tokens(sides.into_iter().filter(|side| !side.is_call_expr()))
 }
 
-/// A `(field, "=" or "in", value)` leaf whose field is a link token, unless the
-/// value is `None` or `False`: rows without a token are no token's lookup.
 #[derive(Default)]
 struct LookedUpField {
     found: Option<String>,
@@ -135,7 +128,6 @@ impl<'a> Visitor<'a> for LookedUpField {
     }
 }
 
-/// E8537, at a comparison.
 pub(crate) fn link_token_compare(checker: &Checker, compare: &ast::ExprCompare) {
     let path = checker.path();
     if !in_addon(path) || is_test_path(path) || !compares_with_equality(compare) {
@@ -149,7 +141,6 @@ pub(crate) fn link_token_compare(checker: &Checker, compare: &ast::ExprCompare) 
     );
 }
 
-/// E8537, at a call.
 pub(crate) fn link_token_call(checker: &Checker, call: &ast::ExprCall) {
     let path = checker.path();
     if !in_addon(path) || is_test_path(path) {

@@ -7,21 +7,21 @@ use crate::{AlwaysFixableViolation, Edit, Fix};
 
 use super::{LogicalLine, Whitespace};
 
-/// ## What it does
-/// Checks for extraneous whitespace after keywords.
-///
-/// ## Why is this bad?
-///
-///
-/// ## Example
-/// ```python
-/// True and  False
-/// ```
-///
-/// Use instead:
-/// ```python
-/// True and False
-/// ```
+#[doc = r#"## What it does
+Checks for extraneous whitespace after keywords.
+
+## Why is this bad?
+
+
+## Example
+```python
+True and  False
+```
+
+Use instead:
+```python
+True and False
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.0.269", category = Category::Formatting)]
 pub(crate) struct MultipleSpacesAfterKeyword;
@@ -37,21 +37,21 @@ impl AlwaysFixableViolation for MultipleSpacesAfterKeyword {
     }
 }
 
-/// ## What it does
-/// Checks for extraneous whitespace before keywords.
-///
-/// ## Why is this bad?
-///
-///
-/// ## Example
-/// ```python
-/// x  and y
-/// ```
-///
-/// Use instead:
-/// ```python
-/// x and y
-/// ```
+#[doc = r#"## What it does
+Checks for extraneous whitespace before keywords.
+
+## Why is this bad?
+
+
+## Example
+```python
+x  and y
+```
+
+Use instead:
+```python
+x and y
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.0.269", category = Category::Formatting)]
 pub(crate) struct MultipleSpacesBeforeKeyword;
@@ -67,21 +67,21 @@ impl AlwaysFixableViolation for MultipleSpacesBeforeKeyword {
     }
 }
 
-/// ## What it does
-/// Checks for extraneous tabs after keywords.
-///
-/// ## Why is this bad?
-///
-///
-/// ## Example
-/// ```python
-/// True and\tFalse
-/// ```
-///
-/// Use instead:
-/// ```python
-/// True and False
-/// ```
+#[doc = r#"## What it does
+Checks for extraneous tabs after keywords.
+
+## Why is this bad?
+
+
+## Example
+```python
+True and\tFalse
+```
+
+Use instead:
+```python
+True and False
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.0.269", category = Category::Formatting)]
 pub(crate) struct TabAfterKeyword;
@@ -97,21 +97,21 @@ impl AlwaysFixableViolation for TabAfterKeyword {
     }
 }
 
-/// ## What it does
-/// Checks for extraneous tabs before keywords.
-///
-/// ## Why is this bad?
-///
-///
-/// ## Example
-/// ```python
-/// True\tand False
-/// ```
-///
-/// Use instead:
-/// ```python
-/// True and False
-/// ```
+#[doc = r#"## What it does
+Checks for extraneous tabs before keywords.
+
+## Why is this bad?
+
+
+## Example
+```python
+True\tand False
+```
+
+Use instead:
+```python
+True and False
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(preview_since = "v0.0.269", category = Category::Formatting)]
 pub(crate) struct TabBeforeKeyword;
@@ -127,7 +127,6 @@ impl AlwaysFixableViolation for TabBeforeKeyword {
     }
 }
 
-/// E271, E272, E273, E274
 pub(crate) fn whitespace_around_keywords(line: &LogicalLine, context: &LintContext) {
     let mut after_keyword = false;
 

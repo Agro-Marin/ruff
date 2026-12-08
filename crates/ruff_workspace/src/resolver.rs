@@ -1,6 +1,3 @@
-//! Discover Python files, and their corresponding [`Settings`], from the
-//! filesystem.
-
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
@@ -27,28 +24,15 @@ use crate::pyproject::settings_toml;
 use crate::settings::Settings;
 use crate::{FileResolverSettings, pyproject};
 
-/// The root settings and configuration discovery strategy for a Ruff invocation.
-///
-/// The root settings come from a selected configuration file, user-level configuration, or
-/// Ruff's defaults. With hierarchical discovery, a closer configuration can supply the settings
-/// for an individual input. For example, `ruff check .` uses `tests/ruff.toml` for files under
-/// `tests/` if it exists. With `--config <path>` or `--isolated`, the root settings apply to every
-/// input instead.
 #[derive(Debug)]
 pub struct RootSettings {
-    /// Whether to look for a closer configuration file for each input.
     pub strategy: PyprojectDiscoveryStrategy,
-    /// The resolved settings for the invocation's root configuration.
     pub resolved: ResolvedSettings,
 }
 
-/// How the resolver chooses a configuration for each input file.
 #[derive(Debug, Copy, Clone)]
 pub enum PyprojectDiscoveryStrategy {
-    /// Use the root settings for every file, as with `--config <path>` or `--isolated`.
     Fixed,
-    /// Use the closest configuration in the file's directory or its ancestors,
-    /// falling back to the root settings.
     Hierarchical,
 }
 
@@ -62,14 +46,11 @@ impl PyprojectDiscoveryStrategy {
 #[derive(Debug)]
 pub struct Resolver<'a> {
     root_settings: &'a RootSettings,
-    /// All [`Settings`] that have been added to the resolver, along with their config file paths.
     settings: Vec<ResolvedSettings>,
-    /// A router from path to index into the `settings` vector.
     router: Router<usize>,
 }
 
 impl<'a> Resolver<'a> {
-    /// Create a new [`Resolver`] for the given [`RootSettings`].
     pub fn new(root_settings: &'a RootSettings) -> Self {
         Self {
             root_settings,
@@ -78,31 +59,26 @@ impl<'a> Resolver<'a> {
         }
     }
 
-    /// Return the [`Settings`] from the [`RootSettings`].
     #[inline]
     pub fn root_settings(&self) -> &Settings {
         &self.root_settings.resolved.settings
     }
 
-    /// Return `true` if the [`Resolver`] is using a hierarchical discovery strategy.
     #[inline]
     fn is_hierarchical(&self) -> bool {
         self.root_settings.strategy.is_hierarchical()
     }
 
-    /// Return `true` if the [`Resolver`] should force-exclude files passed directly to the CLI.
     #[inline]
     pub fn force_exclude(&self) -> bool {
         self.root_settings().file_resolver.force_exclude
     }
 
-    /// Return `true` if the [`Resolver`] should respect `.gitignore` files.
     #[inline]
     fn respect_gitignore(&self) -> bool {
         self.root_settings().file_resolver.respect_gitignore
     }
 
-    /// Add resolved [`Settings`] under the given directory.
     fn add(&mut self, path: &Path, settings: ResolvedSettings) {
         self.settings.push(settings);
 
@@ -122,12 +98,10 @@ impl<'a> Resolver<'a> {
         self.router.insert(path, self.settings.len() - 1).unwrap();
     }
 
-    /// Return the appropriate [`Settings`] for a given [`Path`].
     pub fn resolve(&self, path: &Path) -> &Settings {
         &self.resolve_with_path(path).settings
     }
 
-    /// Return the appropriate [`Settings`] and config file path for a given [`Path`].
     pub fn resolve_with_path(&self, path: &Path) -> &ResolvedSettings {
         match self.root_settings.strategy {
             PyprojectDiscoveryStrategy::Fixed => &self.root_settings.resolved,
@@ -139,7 +113,6 @@ impl<'a> Resolver<'a> {
         }
     }
 
-    /// Return a mapping from Python package to its package root.
     pub fn package_roots(
         &'a self,
         files: &[&'a Path],
@@ -196,19 +169,15 @@ impl<'a> Resolver<'a> {
         package_roots
     }
 
-    /// Return an iterator over the resolved [`Settings`] in this [`Resolver`].
     pub fn settings(&self) -> impl Iterator<Item = &Settings> {
         std::iter::once(self.root_settings())
             .chain(self.settings.iter().map(|entry| &entry.settings))
     }
 }
 
-/// Resolved Ruff settings and the configuration file from which they were built.
 #[derive(Debug)]
 pub struct ResolvedSettings {
-    /// The resolved settings.
     pub settings: Settings,
-    /// Absolute path to the selected configuration file, if one was loaded.
     config_path: Option<PathBuf>,
 }
 
@@ -220,7 +189,6 @@ impl ResolvedSettings {
         }
     }
 
-    /// Construct settings with an absolute, normalized configuration path.
     fn new_with_path(settings: Settings, path: PathBuf) -> Self {
         debug_assert!(path.is_absolute());
         debug_assert_eq!(path.as_os_str(), fs::normalize_path(&path).as_os_str());
@@ -235,7 +203,6 @@ impl ResolvedSettings {
     }
 }
 
-/// A wrapper around `detect_package_root` to cache filesystem lookups.
 fn detect_package_root_with_cache<'a>(
     path: &'a Path,
     namespace_packages: &[PathBuf],
@@ -251,7 +218,6 @@ fn detect_package_root_with_cache<'a>(
     current
 }
 
-/// A wrapper around `is_package` to cache filesystem lookups.
 fn is_package_with_cache<'a>(
     path: &'a Path,
     namespace_packages: &[PathBuf],
@@ -262,17 +228,10 @@ fn is_package_with_cache<'a>(
         .or_insert_with(|| is_package(path, namespace_packages))
 }
 
-/// Applies a transformation to a [`Configuration`].
-///
-/// Used to override options with the values provided by the CLI.
 pub trait ConfigurationTransformer {
     fn transform(&self, config: Configuration) -> Configuration;
 }
 
-/// Configurations shared during one traversal, before inheritance and overrides.
-///
-/// Paths are already normalized, so the project root is part of the cache key.
-/// Target-version fallbacks and CLI overrides remain specific to each chain.
 #[derive(Default)]
 struct ConfigurationCache {
     configurations: RwLock<FxHashMap<(PathBuf, PathBuf), Arc<Configuration>>>,
@@ -303,8 +262,6 @@ impl ConfigurationCache {
     }
 }
 
-/// Recursively resolve a [`Configuration`] from a `pyproject.toml` file at the
-/// specified [`Path`].
 pub fn resolve_configuration(
     initial_config_path: &Path,
     origin: ConfigurationOrigin<'_>,
@@ -383,7 +340,6 @@ fn resolve_configuration_with_cache(
     ))
 }
 
-/// Resolve settings from a configuration file, reusing configuration files shared by the traversal.
 fn resolve_scoped_settings(
     pyproject: &Path,
     transformer: &dyn ConfigurationTransformer,
@@ -398,8 +354,6 @@ fn resolve_scoped_settings(
     Ok(ResolvedSettings::new_with_path(settings, config_path))
 }
 
-/// Extract the [`Settings`] from a given `pyproject.toml` and process the
-/// configuration with the given [`ConfigurationTransformer`].
 pub fn resolve_root_settings(
     pyproject: &Path,
     transformer: &dyn ConfigurationTransformer,
@@ -409,18 +363,10 @@ pub fn resolve_root_settings(
 }
 
 #[derive(Debug, Clone, Copy)]
-/// How the configuration is provided.
 pub enum ConfigurationOrigin<'a> {
-    /// Origin is unknown to the caller
     Unknown,
-    /// User specified path to specific configuration file
     UserSpecified,
-    /// User-level configuration (e.g. in `~/.config/ruff/pyproject.toml`)
-    ///
-    /// The fallback directory determines where to start looking for the project's Python requirement:
-    /// the current working directory for the CLI, or the editor's workspace root for the server.
     UserSettings { fallback_directory: &'a Path },
-    /// In parent or higher ancestor directory of path
     Ancestor,
 }
 
@@ -435,7 +381,6 @@ impl ConfigurationOrigin<'_> {
     }
 }
 
-/// Find all project files in a set of paths, following configured include/exclude settings.
 pub fn project_files_in_path<'a>(
     paths: &[PathBuf],
     root_settings: &'a RootSettings,
@@ -534,19 +479,6 @@ impl<'config> WalkPythonFilesState<'config> {
     }
 }
 
-/// Deduplicate files by path, prioritizing `Root` files over `Nested` files.
-///
-/// When the same path appears both as a directly specified input (`Root`)
-/// and via directory traversal (`Nested`), keep the `Root` entry and drop
-/// the `Nested` entry.
-///
-/// Dropping the root entry means that the explicitly passed path may be
-/// unintentionally ignored, since it is treated as nested and can be excluded
-/// despite being requested.
-///
-/// Concretely, with `lint.exclude = ["foo.py"]` and `ruff check . foo.py`,
-/// we must keep `Root(foo.py)` and drop `Nested(foo.py)` so `foo.py` is
-/// linted as the user requested.
 fn deduplicate_files(mut files: ResolvedFiles) -> ResolvedFiles {
     files.sort_by(|a, b| match (a, b) {
         (Ok(a_file), Ok(b_file)) => a_file.cmp(b_file),
@@ -719,9 +651,7 @@ impl Drop for PythonFilesVisitor<'_, '_> {
 
 #[derive(Clone, Debug, PartialEq, Eq, Ord, PartialOrd)]
 pub enum ResolvedFile {
-    /// File explicitly passed to the CLI
     Root(PathBuf),
-    /// File in a sub-directory
     Nested(PathBuf),
 }
 
@@ -750,7 +680,6 @@ impl ResolvedFile {
     }
 }
 
-/// Return `true` if the Python file at [`Path`] is _not_ excluded.
 pub fn project_file_at_path(
     path: &Path,
     resolver: &mut Resolver,
@@ -776,7 +705,6 @@ pub fn project_file_at_path(
     Ok(!is_file_excluded(&path, resolver))
 }
 
-/// Return `true` if the given top-level [`Path`] should be excluded.
 fn is_file_excluded(path: &Path, resolver: &Resolver) -> bool {
     for path in path.ancestors() {
         let settings = resolver.resolve(path);
@@ -808,8 +736,6 @@ fn is_file_excluded(path: &Path, resolver: &Resolver) -> bool {
     false
 }
 
-/// Return `true` if the given file should be ignored based on the exclusion
-/// criteria.
 #[inline]
 pub fn match_exclusion<P: AsRef<Path>, R: AsRef<Path>>(
     file_path: P,
@@ -823,8 +749,6 @@ pub fn match_exclusion<P: AsRef<Path>, R: AsRef<Path>>(
     )
 }
 
-/// Return `true` if the given candidates should be ignored based on the exclusion
-/// criteria.
 fn match_candidate_exclusion(
     file_path: &Candidate,
     file_basename: &Candidate,
@@ -838,13 +762,9 @@ fn match_candidate_exclusion(
 
 #[derive(Debug, Copy, Clone)]
 pub enum ExclusionKind {
-    /// The exclusion came from the `exclude` setting.
     Exclude,
-    /// The exclusion came from the `extend-exclude` setting.
     ExtendExclude,
-    /// The exclusion came from the `lint.exclude` setting.
     LintExclude,
-    /// The exclusion came from the `lint.extend-exclude` setting.
     FormatExclude,
 }
 
@@ -859,8 +779,6 @@ impl std::fmt::Display for ExclusionKind {
     }
 }
 
-/// Return the [`ExclusionKind`] for a given [`Path`], if the path or any of its ancestors match
-/// any of the exclusion criteria.
 pub fn match_any_exclusion(
     path: &Path,
     resolver_settings: &FileResolverSettings,
@@ -897,9 +815,7 @@ pub fn match_any_exclusion(
 
 #[derive(Debug, Copy, Clone)]
 pub enum InclusionKind {
-    /// The inclusion came from the `include` setting.
     Include,
-    /// The inclusion came from the `extend-include` setting.
     ExtendInclude,
 }
 
@@ -912,8 +828,6 @@ impl std::fmt::Display for InclusionKind {
     }
 }
 
-/// Return the [`InclusionKind`] for a given [`Path`], if the path match any of the inclusion
-/// criteria.
 pub fn match_any_inclusion(
     path: &Path,
     resolver_settings: &FileResolverSettings,

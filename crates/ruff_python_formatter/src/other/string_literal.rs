@@ -19,18 +19,14 @@ impl FormatRuleWithOptions<StringLiteral, PyFormatContext<'_>> for FormatStringL
     }
 }
 
-/// The kind of a string literal.
 #[derive(Copy, Clone, Debug, Default)]
 pub enum StringLiteralKind {
-    /// A normal string literal e.g., `"foo"`.
     #[default]
     String,
-    /// A string literal used as a docstring.
     Docstring,
 }
 
 impl StringLiteralKind {
-    /// Checks if this string literal is a docstring.
     pub(crate) const fn is_docstring(self) -> bool {
         matches!(self, StringLiteralKind::Docstring)
     }

@@ -1,5 +1,3 @@
-//! The [`SequentMap`] and related functionality
-
 use std::cell::Cell;
 use std::fmt::{Debug, Display};
 
@@ -30,8 +28,6 @@ use crate::types::{
 };
 use crate::{Db, Program, ProgramEnvironment};
 
-/// A constraint can occur in many cached pairs and their derived sequents. Intern it once instead
-/// of retaining a full copy in every query key and sequent.
 #[salsa::interned(debug, heap_size = ruff_memory_usage::heap_size)]
 pub(super) struct InternedSequentConstraint<'db> {
     #[returns(copy)]
@@ -40,57 +36,17 @@ pub(super) struct InternedSequentConstraint<'db> {
 
 impl get_size2::GetSize for InternedSequentConstraint<'_> {}
 
-/// A collection of _sequents_ that describe how the constraints mentioned in a BDD relate to each
-/// other. These are used in several BDD operations that need to know about "derived facts" even if
-/// they are not mentioned in the BDD directly. These operations involve walking one or more paths
-/// from the root node to a terminal node. Each sequent describes paths that are invalid (which are
-/// pruned from the search), and new constraints that we can assume to be true even if we haven't
-/// seen them directly.
-///
-/// Sequent maps are primarily used when walking a BDD path with a
-/// [`PathAssignments`][super::paths::PathAssignments]. The
-/// `PathAssignments` will hold a sequent map containing all of the constraints that are
-/// encountered during the walk. It builds up its sequent map lazily, so that it only has to
-/// include sequents for the constraints that are actually encountered. However, we also don't want
-/// to perform duplicate work if we perform multiple BDD walks on the same constraint set. The
-/// [`for_constraint`][Self::for_constraint] and [`for_constraint_pair`][Self::for_constraint_pair]
-/// methods are salsa-tracked, to ensure that we only perform them once for any particular
-/// constraint or pair of constraints. `PathAssignments` invokes these methods when it encounters a
-/// new constraint, and then merges those cached sequents into its own sequent map. (That means we
-/// also share the work of calculating the sequent map across `PathAssignments` for _different_
-/// constraint sets.)
 #[derive(Clone, Debug, Default, Eq, Hash, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub(super) struct SequentMap<'db> {
-    /// The sequents that were discovered while creating this sequent map. Some of those sequents
-    /// will be "grouped", so that [`PathAssignments`][super::paths::PathAssignments] can add them
-    /// to a [`ConstraintSetBuilder`] in a way that respects the builder's typevar ordering.
     pub(super) sequents: Box<[SequentGroup<'db>]>,
 }
 
 struct SequentMapBuilder<'db> {
     db: &'db dyn Db,
     sequents: Vec<SequentGroup<'db>>,
-    /// Pending sequents that have not yet been added to [`sequents`][Self::sequents]. This is only
-    /// used during construction, and will be empty in a finalized sequent map.
     pending: Vec<Sequent<InternedSequentConstraint<'db>>>,
 }
 
-/// A batch of sequents, along with information about the order they need to be imported into a
-/// [`ConstraintSetBuilder`].
-///
-/// A `SequentMap` is Salsa-cached independently of any particular [`ConstraintSetBuilder`]. Most
-/// sequents can be imported into a builder in the order that they are discovered.
-///
-/// However, if a sequent is derived from a [`TypeVarEquivalenceBound`], we have to be more
-/// careful. When comparing a concrete bound with a `TypeVarEquivalenceBound`, we will create
-/// sequents that substitute the `left` typevar for the `right`, and vice versa. A
-/// `TypeVarEquivalenceBound` is stored internally with its `left` and `right` typevars in an
-/// arbitrary order. That means that whether we do the `left → right` substitution or `right →
-/// left` substitution first can affect the types that we provide while solving, since
-/// [`PathAssignments`][super::paths::PathAssignments] uses "derivation discovery order" as a tiebreaker for derived sequents. The
-/// [`Grouped`][Self::Grouped] variant handles this by storing the sequents that we get for each
-/// substitution separately. This allows `PathAssignments` to choose which substitution direction
-/// to import first, based on its builder's local typevar ordering.
 #[derive(Clone, Debug, Eq, Hash, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub(super) enum SequentGroup<'db> {
     Ungrouped(Box<[Sequent<InternedSequentConstraint<'db>>]>),
@@ -104,48 +60,24 @@ pub(super) struct GroupedSequents<'db> {
     pub(super) rightwards: Box<[Sequent<InternedSequentConstraint<'db>>]>,
 }
 
-/// Describes one rule for deriving new implicit constraints from existing constraints in a BDD
-/// path. Fuel costs are filled in when cached sequents are imported into a builder.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, get_size2::GetSize, salsa::SalsaValue)]
 pub(super) enum Sequent<C, FuelCost = ()> {
-    /// Sequent of the form `¬C → false`
-    ///
-    /// This indicates that `C` is always true. Any path that assumes it is false is impossible and
-    /// can be pruned.
     SingleTautology { ante: C },
 
-    /// Sequent of the form `C₁ ∧ C₂ → false`
-    ///
-    /// This indicates that `C₁` and `C₂` are disjoint: it is not possible for both to hold. Any
-    /// path that assumes both is impossible and can be pruned.
     PairImpossibility { ante1: C, ante2: C },
 
-    /// Sequent of the form `C₁ ∧ C₂ ∧ C₃ → false`
-    ///
-    /// This indicates that `C₁`, `C₂` and `C₃` are mutually disjoint: it is not possible for all
-    /// three to hold. Any path that assumes all three is impossible and can be pruned.
     TripleImpossibility { ante1: C, ante2: C, ante3: C },
 
-    /// Sequent of the form `C → D`
-    ///
-    /// This indicates that `C` on its own is enough to imply `D`. For any path that assumes `C`
-    /// holds, we can add `D` to the path even if it doesn't appear in the BDD.
     SingleImplication {
         ante: C,
         post: C,
         fuel_cost: FuelCost,
     },
 
-    /// Sequent of the form `C₁ ∧ C₂ → D`
-    ///
-    /// This indicates that if `C₁` and `C₂` are both true, then `D` is guaranteed to be true as
-    /// well. For any path that assumes both `C₁` and `C₂` hold, we can add `D` to the path even if
-    /// it doesn't appear in the BDD.
     PairImplication {
         ante1: C,
         ante2: C,
         post: C,
-        /// Whether this sequent represents a _substitution_ of `ante1` with `post`.
         is_substitution: bool,
         fuel_cost: FuelCost,
     },
@@ -371,11 +303,6 @@ impl<'db> SequentMapBuilder<'db> {
 }
 
 impl<'db> SequentMap<'db> {
-    /// Returns a sequent map containing the sequents that we can infer from a single constraint in
-    /// isolation. This method is cached so that we only perform this work once per
-    /// constraint.
-    ///
-    /// Returns `None` without caching if we can quickly determine that there are no sequents.
     pub(super) fn for_constraint(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -435,14 +362,6 @@ impl<'db> SequentMap<'db> {
         ))
     }
 
-    /// Returns a sequent map containing the sequents that we can infer from a pair of constraints.
-    /// This method is cached so that we only perform this work once per constraint pair.
-    ///
-    /// Returns `None` without caching if we can quickly determine that there are no sequents.
-    ///
-    /// (Note that this method is _not_ commutative; you should provide `left` and `right` in the
-    /// order that they appear in the source code, so that we can construct derived constraints
-    /// that retain that ordering.)
     pub(super) fn for_constraint_pair(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -770,13 +689,6 @@ impl<'db> AtomicConstraint<'db> {
         });
     }
 
-    /// Substitutes `replacement_bound` for `replacement_typevar`, avoiding recursive bounds and
-    /// preserving captured generic parameters when substituting validity bounds.
-    ///
-    /// A replacement containing `replacement_typevar`, such as substituting `G[U]` for `U`, can be
-    /// fed back into the same substitution to produce `G[G[U]]`. A replacement containing
-    /// `needle_typevar` can produce the same cycle across the two constraints. Repeatedly
-    /// following either pattern does not reach a fixed point, so we skip both.
     fn substitute_if_not_recursive(
         db: &'db dyn Db,
         env: &ProgramEnvironment<'db>,
@@ -1901,13 +1813,6 @@ impl<'db> TypeVarEquivalenceBound<'db> {
 }
 
 impl<'db> Type<'db> {
-    /// Returns whether this type can participate in a transitive sequent proof.
-    ///
-    /// Gradual assignability is not transitive, so constraints with dynamic bounds are ineligible.
-    /// Note that we can't use [`is_fully_static`][Type::is_fully_static] here, since that
-    /// considers the declared bounds/constraints of typevars. In the context of a sequent map,
-    /// typevars are opaque symbolic atoms: considering their bounds or defaults could incorrectly
-    /// make their eligibility depend on a specialization that the sequent is meant to constrain.
     fn is_static_sequent_eligible(self, db: &'db dyn Db, env: &ProgramEnvironment<'db>) -> bool {
         struct EligibilityVisitor<'a, 'db> {
             env: &'a ProgramEnvironment<'db>,
@@ -1947,19 +1852,6 @@ impl<'db> Type<'db> {
 }
 
 impl<'db> ConstraintSetStorage<'db> {
-    /// Returns how much sequent fuel is needed to derive this constraint.
-    ///
-    /// This cost is driven by two factors.
-    ///
-    /// First, nested types containing typevars can produce increasingly complex families of
-    /// derived constraints. Charge more fuel for those constraints so that each additional level
-    /// of typevar depth shortens the remaining derivation chain.
-    ///
-    /// Second, even without considering typevars, the lower and upper bounds can become more
-    /// structurally complex. We consider a type to be more complex if it has deeper nesting of
-    /// type constructors. Each sequent is charged the _increase_ in that complexity between its
-    /// antecedents and its consequent. (Measuring growth rather than absolute depth avoids
-    /// penalizing a complex concrete bound that is merely propagated unchanged.)
     pub(super) fn sequent_fuel_cost(
         &mut self,
         db: &'db dyn Db,

@@ -12,29 +12,29 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for `__str__` implementations that return a type other than `str`.
-///
-/// ## Why is this bad?
-/// The `__str__` method should return a `str` object. Returning a different
-/// type may cause unexpected behavior.
-///
-/// ## Example
-/// ```python
-/// class Foo:
-///     def __str__(self):
-///         return True
-/// ```
-///
-/// Use instead:
-/// ```python
-/// class Foo:
-///     def __str__(self):
-///         return "Foo"
-/// ```
-///
-/// ## References
-/// - [Python documentation: The `__str__` method](https://docs.python.org/3/reference/datamodel.html#object.__str__)
+#[doc = r#"## What it does
+Checks for `__str__` implementations that return a type other than `str`.
+
+## Why is this bad?
+The `__str__` method should return a `str` object. Returning a different
+type may cause unexpected behavior.
+
+## Example
+```python
+class Foo:
+    def __str__(self):
+        return True
+```
+
+Use instead:
+```python
+class Foo:
+    def __str__(self):
+        return "Foo"
+```
+
+## References
+- [Python documentation: The `__str__` method](https://docs.python.org/3/reference/datamodel.html#object.__str__)"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.271", category = Category::Suspicious)]
 pub(crate) struct InvalidStrReturnType;
@@ -46,7 +46,6 @@ impl Violation for InvalidStrReturnType {
     }
 }
 
-/// PLE0307
 pub(crate) fn invalid_str_return(checker: &Checker, function_def: &ast::StmtFunctionDef) {
     if function_def.name.as_str() != "__str__" {
         return;

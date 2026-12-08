@@ -11,31 +11,31 @@ use crate::checkers::ast::Checker;
 use crate::codes::Category;
 use crate::registry::Rule;
 
-/// ## What it does
-/// Checks for the presence of unused arguments in function definitions.
-///
-/// ## Why is this bad?
-/// An argument that is defined but not used is likely a mistake, and should
-/// be removed to avoid confusion.
-///
-/// If a variable is intentionally defined-but-not-used, it should be
-/// prefixed with an underscore, or some other value that adheres to the
-/// [`lint.dummy-variable-rgx`] pattern.
-///
-/// ## Example
-/// ```python
-/// def foo(bar, baz):
-///     return bar * 2
-/// ```
-///
-/// Use instead:
-/// ```python
-/// def foo(bar):
-///     return bar * 2
-/// ```
-///
-/// ## Options
-/// - `lint.dummy-variable-rgx`
+#[doc = r#"## What it does
+Checks for the presence of unused arguments in function definitions.
+
+## Why is this bad?
+An argument that is defined but not used is likely a mistake, and should
+be removed to avoid confusion.
+
+If a variable is intentionally defined-but-not-used, it should be
+prefixed with an underscore, or some other value that adheres to the
+[`lint.dummy-variable-rgx`] pattern.
+
+## Example
+```python
+def foo(bar, baz):
+    return bar * 2
+```
+
+Use instead:
+```python
+def foo(bar):
+    return bar * 2
+```
+
+## Options
+- `lint.dummy-variable-rgx`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.168", category = Category::Pedantic)]
 pub(crate) struct UnusedFunctionArgument {
@@ -50,45 +50,45 @@ impl Violation for UnusedFunctionArgument {
     }
 }
 
-/// ## What it does
-/// Checks for the presence of unused arguments in instance method definitions.
-///
-/// ## Why is this bad?
-/// An argument that is defined but not used is likely a mistake, and should
-/// be removed to avoid confusion.
-///
-/// If a variable is intentionally defined-but-not-used, it should be
-/// prefixed with an underscore, or some other value that adheres to the
-/// [`lint.dummy-variable-rgx`] pattern.
-///
-/// This rule exempts methods decorated with [`@typing.override`][override].
-/// Removing a parameter from a subclass method (or changing a parameter's
-/// name) may cause type checkers to complain about a violation of the Liskov
-/// Substitution Principle if it means that the method now incompatibly
-/// overrides a method defined on a superclass. Explicitly decorating an
-/// overriding method with `@override` signals to Ruff that the method is
-/// intended to override a superclass method and that a type checker will
-/// enforce that it does so; Ruff therefore knows that it should not enforce
-/// rules about unused arguments on such methods.
-///
-/// ## Example
-/// ```python
-/// class Class:
-///     def foo(self, arg1, arg2):
-///         print(arg1)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// class Class:
-///     def foo(self, arg1):
-///         print(arg1)
-/// ```
-///
-/// ## Options
-/// - `lint.dummy-variable-rgx`
-///
-/// [override]: https://docs.python.org/3/library/typing.html#typing.override
+#[doc = r#"## What it does
+Checks for the presence of unused arguments in instance method definitions.
+
+## Why is this bad?
+An argument that is defined but not used is likely a mistake, and should
+be removed to avoid confusion.
+
+If a variable is intentionally defined-but-not-used, it should be
+prefixed with an underscore, or some other value that adheres to the
+[`lint.dummy-variable-rgx`] pattern.
+
+This rule exempts methods decorated with [`@typing.override`][override].
+Removing a parameter from a subclass method (or changing a parameter's
+name) may cause type checkers to complain about a violation of the Liskov
+Substitution Principle if it means that the method now incompatibly
+overrides a method defined on a superclass. Explicitly decorating an
+overriding method with `@override` signals to Ruff that the method is
+intended to override a superclass method and that a type checker will
+enforce that it does so; Ruff therefore knows that it should not enforce
+rules about unused arguments on such methods.
+
+## Example
+```python
+class Class:
+    def foo(self, arg1, arg2):
+        print(arg1)
+```
+
+Use instead:
+```python
+class Class:
+    def foo(self, arg1):
+        print(arg1)
+```
+
+## Options
+- `lint.dummy-variable-rgx`
+
+[override]: https://docs.python.org/3/library/typing.html#typing.override"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.168", category = Category::Pedantic)]
 pub(crate) struct UnusedMethodArgument {
@@ -103,47 +103,47 @@ impl Violation for UnusedMethodArgument {
     }
 }
 
-/// ## What it does
-/// Checks for the presence of unused arguments in class method definitions.
-///
-/// ## Why is this bad?
-/// An argument that is defined but not used is likely a mistake, and should
-/// be removed to avoid confusion.
-///
-/// If a variable is intentionally defined-but-not-used, it should be
-/// prefixed with an underscore, or some other value that adheres to the
-/// [`lint.dummy-variable-rgx`] pattern.
-///
-/// This rule exempts methods decorated with [`@typing.override`][override].
-/// Removing a parameter from a subclass method (or changing a parameter's
-/// name) may cause type checkers to complain about a violation of the Liskov
-/// Substitution Principle if it means that the method now incompatibly
-/// overrides a method defined on a superclass. Explicitly decorating an
-/// overriding method with `@override` signals to Ruff that the method is
-/// intended to override a superclass method and that a type checker will
-/// enforce that it does so; Ruff therefore knows that it should not enforce
-/// rules about unused arguments on such methods.
-///
-/// ## Example
-/// ```python
-/// class Class:
-///     @classmethod
-///     def foo(cls, arg1, arg2):
-///         print(arg1)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// class Class:
-///     @classmethod
-///     def foo(cls, arg1):
-///         print(arg1)
-/// ```
-///
-/// ## Options
-/// - `lint.dummy-variable-rgx`
-///
-/// [override]: https://docs.python.org/3/library/typing.html#typing.override
+#[doc = r#"## What it does
+Checks for the presence of unused arguments in class method definitions.
+
+## Why is this bad?
+An argument that is defined but not used is likely a mistake, and should
+be removed to avoid confusion.
+
+If a variable is intentionally defined-but-not-used, it should be
+prefixed with an underscore, or some other value that adheres to the
+[`lint.dummy-variable-rgx`] pattern.
+
+This rule exempts methods decorated with [`@typing.override`][override].
+Removing a parameter from a subclass method (or changing a parameter's
+name) may cause type checkers to complain about a violation of the Liskov
+Substitution Principle if it means that the method now incompatibly
+overrides a method defined on a superclass. Explicitly decorating an
+overriding method with `@override` signals to Ruff that the method is
+intended to override a superclass method and that a type checker will
+enforce that it does so; Ruff therefore knows that it should not enforce
+rules about unused arguments on such methods.
+
+## Example
+```python
+class Class:
+    @classmethod
+    def foo(cls, arg1, arg2):
+        print(arg1)
+```
+
+Use instead:
+```python
+class Class:
+    @classmethod
+    def foo(cls, arg1):
+        print(arg1)
+```
+
+## Options
+- `lint.dummy-variable-rgx`
+
+[override]: https://docs.python.org/3/library/typing.html#typing.override"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.168", category = Category::Pedantic)]
 pub(crate) struct UnusedClassMethodArgument {
@@ -158,47 +158,47 @@ impl Violation for UnusedClassMethodArgument {
     }
 }
 
-/// ## What it does
-/// Checks for the presence of unused arguments in static method definitions.
-///
-/// ## Why is this bad?
-/// An argument that is defined but not used is likely a mistake, and should
-/// be removed to avoid confusion.
-///
-/// If a variable is intentionally defined-but-not-used, it should be
-/// prefixed with an underscore, or some other value that adheres to the
-/// [`lint.dummy-variable-rgx`] pattern.
-///
-/// This rule exempts methods decorated with [`@typing.override`][override].
-/// Removing a parameter from a subclass method (or changing a parameter's
-/// name) may cause type checkers to complain about a violation of the Liskov
-/// Substitution Principle if it means that the method now incompatibly
-/// overrides a method defined on a superclass. Explicitly decorating an
-/// overriding method with `@override` signals to Ruff that the method is
-/// intended to override a superclass method, and that a type checker will
-/// enforce that it does so; Ruff therefore knows that it should not enforce
-/// rules about unused arguments on such methods.
-///
-/// ## Example
-/// ```python
-/// class Class:
-///     @staticmethod
-///     def foo(arg1, arg2):
-///         print(arg1)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// class Class:
-///     @staticmethod
-///     def foo(arg1):
-///         print(arg1)
-/// ```
-///
-/// ## Options
-/// - `lint.dummy-variable-rgx`
-///
-/// [override]: https://docs.python.org/3/library/typing.html#typing.override
+#[doc = r#"## What it does
+Checks for the presence of unused arguments in static method definitions.
+
+## Why is this bad?
+An argument that is defined but not used is likely a mistake, and should
+be removed to avoid confusion.
+
+If a variable is intentionally defined-but-not-used, it should be
+prefixed with an underscore, or some other value that adheres to the
+[`lint.dummy-variable-rgx`] pattern.
+
+This rule exempts methods decorated with [`@typing.override`][override].
+Removing a parameter from a subclass method (or changing a parameter's
+name) may cause type checkers to complain about a violation of the Liskov
+Substitution Principle if it means that the method now incompatibly
+overrides a method defined on a superclass. Explicitly decorating an
+overriding method with `@override` signals to Ruff that the method is
+intended to override a superclass method, and that a type checker will
+enforce that it does so; Ruff therefore knows that it should not enforce
+rules about unused arguments on such methods.
+
+## Example
+```python
+class Class:
+    @staticmethod
+    def foo(arg1, arg2):
+        print(arg1)
+```
+
+Use instead:
+```python
+class Class:
+    @staticmethod
+    def foo(arg1):
+        print(arg1)
+```
+
+## Options
+- `lint.dummy-variable-rgx`
+
+[override]: https://docs.python.org/3/library/typing.html#typing.override"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.168", category = Category::Pedantic)]
 pub(crate) struct UnusedStaticMethodArgument {
@@ -213,32 +213,32 @@ impl Violation for UnusedStaticMethodArgument {
     }
 }
 
-/// ## What it does
-/// Checks for the presence of unused arguments in lambda expression
-/// definitions.
-///
-/// ## Why is this bad?
-/// An argument that is defined but not used is likely a mistake, and should
-/// be removed to avoid confusion.
-///
-/// If a variable is intentionally defined-but-not-used, it should be
-/// prefixed with an underscore, or some other value that adheres to the
-/// [`lint.dummy-variable-rgx`] pattern.
-///
-/// ## Example
-/// ```python
-/// my_list = [1, 2, 3, 4, 5]
-/// squares = map(lambda x, y: x**2, my_list)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// my_list = [1, 2, 3, 4, 5]
-/// squares = map(lambda x: x**2, my_list)
-/// ```
-///
-/// ## Options
-/// - `lint.dummy-variable-rgx`
+#[doc = r#"## What it does
+Checks for the presence of unused arguments in lambda expression
+definitions.
+
+## Why is this bad?
+An argument that is defined but not used is likely a mistake, and should
+be removed to avoid confusion.
+
+If a variable is intentionally defined-but-not-used, it should be
+prefixed with an underscore, or some other value that adheres to the
+[`lint.dummy-variable-rgx`] pattern.
+
+## Example
+```python
+my_list = [1, 2, 3, 4, 5]
+squares = map(lambda x, y: x**2, my_list)
+```
+
+Use instead:
+```python
+my_list = [1, 2, 3, 4, 5]
+squares = map(lambda x: x**2, my_list)
+```
+
+## Options
+- `lint.dummy-variable-rgx`"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.168", category = Category::Pedantic)]
 pub(crate) struct UnusedLambdaArgument {
@@ -253,7 +253,6 @@ impl Violation for UnusedLambdaArgument {
     }
 }
 
-/// An AST node that can contain arguments.
 #[derive(Debug, Copy, Clone)]
 enum Argumentable {
     Function,
@@ -290,7 +289,6 @@ impl Argumentable {
     }
 }
 
-/// Check a plain function for unused arguments.
 fn function(argumentable: Argumentable, parameters: &Parameters, scope: &Scope, checker: &Checker) {
     let ignore_variadic_names = checker
         .settings()
@@ -316,7 +314,6 @@ fn function(argumentable: Argumentable, parameters: &Parameters, scope: &Scope, 
     call(argumentable, args, scope, checker);
 }
 
-/// Check a method for unused arguments.
 fn method(argumentable: Argumentable, parameters: &Parameters, scope: &Scope, checker: &Checker) {
     let ignore_variadic_names = checker
         .settings()
@@ -367,19 +364,6 @@ fn call<'a>(
     }
 }
 
-/// Returns `true` if a function appears to be a base class stub. In other
-/// words, if it matches the following syntax:
-///
-/// ```text
-/// variable = <string | f-string>
-/// raise NotImplementedError(variable)
-/// ```
-///
-/// See also [`is_stub`]. We're a bit more generous in what is considered a
-/// stub in this rule to avoid clashing with [`EM101`].
-///
-/// [`is_stub`]: function_type::is_stub
-/// [`EM101`]: https://docs.astral.sh/ruff/rules/raw-string-in-exception/
 pub(crate) fn is_not_implemented_stub_with_variable(
     function_def: &StmtFunctionDef,
     semantic: &SemanticModel,
@@ -426,7 +410,6 @@ pub(crate) fn is_not_implemented_stub_with_variable(
     argument.as_name_expr().map(ast::ExprName::id) == target.as_name_expr().map(ast::ExprName::id)
 }
 
-/// ARG001, ARG002, ARG003, ARG004, ARG005
 pub(crate) fn unused_arguments(checker: &Checker, scope: &Scope) {
     if scope.uses_locals() {
         return;

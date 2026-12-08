@@ -21,14 +21,9 @@ struct Argument {
     version: DocumentVersion,
 }
 
-/// The argument schema for the `ruff.printDebugInformation` command.
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct DebugCommandArgument {
-    /// The URI of the document to print debug information for.
-    ///
-    /// When provided, both document-specific debug information and global information are printed.
-    /// If not provided ([None]), only global debug information is printed.
     text_document: Option<TextDocumentIdentifier>,
 }
 
@@ -161,7 +156,6 @@ fn apply_edit(
     )
 }
 
-/// Returns a string with debug information about the session and the document at the given URI.
 fn debug_information(
     session: &Session,
     text_document: Option<TextDocumentIdentifier>,

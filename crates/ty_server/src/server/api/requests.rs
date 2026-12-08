@@ -1,17 +1,3 @@
-/*!
-This module provides the trait implementations necessary to implement each of
-the LSP request handlers.
-
-Every request handler should live in its own module, with a module name
-matching the LSP protocol request name as closely as possible. This should be
-done even when there is tight coupling between multiple request handlers (like
-type hierarchy) to make it easy to continue to find the right handler given
-knowledge about the request name.
-
-If request handlers need shared helper functions, they can go in a sibling
-module. For example, see `super::type_hierarchy`.
-*/
-
 mod call_hierarchy_incoming_calls;
 mod call_hierarchy_outgoing_calls;
 mod code_action;

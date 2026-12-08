@@ -10,19 +10,19 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for unsupported format types in format strings.
-///
-/// ## Why is this bad?
-/// An invalid format string character will result in an error at runtime.
-///
-/// ## Example
-/// ```python
-/// # `z` is not a valid format type.
-/// print("%z" % "1")
-///
-/// print("{:z}".format("1"))
-/// ```
+#[doc = r#"## What it does
+Checks for unsupported format types in format strings.
+
+## Why is this bad?
+An invalid format string character will result in an error at runtime.
+
+## Example
+```python
+# `z` is not a valid format type.
+print("%z" % "1")
+
+print("{:z}".format("1"))
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.283", category = Category::Correctness)]
 pub(crate) struct BadStringFormatCharacter {
@@ -37,8 +37,6 @@ impl Violation for BadStringFormatCharacter {
     }
 }
 
-/// PLE1300
-/// Ex) `"{:z}".format("1")`
 pub(crate) fn call(checker: &Checker, string: &str, range: TextRange) {
     if let Ok(format_string) = FormatString::from_str(string) {
         for part in &format_string.format_parts {

@@ -11,7 +11,6 @@ use ty_python_semantic::lint::LintId;
 use ty_python_semantic::suppress_single;
 use ty_python_semantic::types::UNRESOLVED_REFERENCE;
 
-/// A `QuickFix` Code Action
 #[derive(Debug, Clone)]
 pub struct QuickFix {
     pub title: String,

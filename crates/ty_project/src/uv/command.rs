@@ -1,5 +1,3 @@
-//! Constructs and executes uv metadata commands.
-
 use std::process::Output;
 use std::sync::Arc;
 
@@ -30,7 +28,6 @@ impl Uv {
         })
     }
 
-    /// Executes `uv workspace metadata` and parses and validates its output.
     pub(crate) fn metadata(
         &self,
         system: &dyn System,
@@ -42,10 +39,6 @@ impl Uv {
         Self::parse_metadata_output(system, self.execute(executor, target))
     }
 
-    /// Executes `uv workspace metadata` without interpreting its output.
-    ///
-    /// This operation only requires a detached command executor, so it can run on a background
-    /// worker.
     #[tracing::instrument(name = "Uv::execute", level = "debug", skip(self, executor))]
     pub(crate) fn execute(
         &self,
@@ -129,7 +122,6 @@ impl Uv {
             .ok()
     }
 
-    /// Parses and validates the output returned by [`Self::execute`].
     pub(crate) fn parse_metadata_output(
         system: &dyn System,
         output: Result<Output, UvMetadataError>,
@@ -147,16 +139,11 @@ impl Uv {
     }
 }
 
-/// The workspace or standalone script for which to request uv metadata.
 #[derive(Debug)]
 pub(crate) enum MetadataTarget<'path> {
-    /// The directory from which uv discovers the workspace, not necessarily the workspace root.
     Workspace(&'path SystemPath),
-    /// A standalone Python script.
     Script {
-        /// The script file passed to `--script`.
         path: &'path SystemPath,
-        /// The optional `--python` argument.
         python: Option<&'path SystemPath>,
     },
 }

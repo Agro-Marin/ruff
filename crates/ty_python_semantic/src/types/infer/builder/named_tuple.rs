@@ -23,10 +23,6 @@ use rustc_hash::FxHashSet;
 use ty_python_core::definition::Definition;
 
 impl<'db> TypeInferenceBuilder<'db, '_> {
-    /// Infer a `typing.NamedTuple(typename, fields)` or `collections.namedtuple(typename, field_names)` call.
-    ///
-    /// This method *does not* call `infer_expression` on the object being called;
-    /// it is assumed that the type for this AST node has already been inferred before this method is called.
     pub(super) fn infer_namedtuple_call_expression(
         &mut self,
         call_expr: &ast::ExprCall,
@@ -653,7 +649,6 @@ impl<'db> TypeInferenceBuilder<'db, '_> {
         spec
     }
 
-    /// Report diagnostics for invalid field names in a namedtuple definition.
     fn check_invalid_namedtuple_field_names(
         &self,
         field_names: &[Name],

@@ -8,27 +8,27 @@ use crate::Violation;
 use crate::checkers::ast::Checker;
 use crate::codes::Category;
 
-/// ## What it does
-/// Checks for `assertRaises` and `pytest.raises` context managers that catch
-/// `Exception` or `BaseException`.
-///
-/// ## Why is this bad?
-/// These forms catch every `Exception`, which can lead to tests passing even
-/// if, e.g., the code under consideration raises a `SyntaxError` or
-/// `IndentationError`.
-///
-/// Either assert for a more specific exception (builtin or custom), or use
-/// `assertRaisesRegex` or `pytest.raises(..., match=<REGEX>)` respectively.
-///
-/// ## Example
-/// ```python
-/// self.assertRaises(Exception, foo)
-/// ```
-///
-/// Use instead:
-/// ```python
-/// self.assertRaises(SomeSpecificException, foo)
-/// ```
+#[doc = r#"## What it does
+Checks for `assertRaises` and `pytest.raises` context managers that catch
+`Exception` or `BaseException`.
+
+## Why is this bad?
+These forms catch every `Exception`, which can lead to tests passing even
+if, e.g., the code under consideration raises a `SyntaxError` or
+`IndentationError`.
+
+Either assert for a more specific exception (builtin or custom), or use
+`assertRaisesRegex` or `pytest.raises(..., match=<REGEX>)` respectively.
+
+## Example
+```python
+self.assertRaises(Exception, foo)
+```
+
+Use instead:
+```python
+self.assertRaises(SomeSpecificException, foo)
+```"#]
 #[derive(ViolationMetadata)]
 #[violation_metadata(stable_since = "v0.0.83", category = Category::Suspicious)]
 pub(crate) struct AssertRaisesException {
@@ -103,7 +103,6 @@ fn detect_blind_exception(
     }
 }
 
-/// B017
 pub(crate) fn assert_raises_exception(checker: &Checker, items: &[WithItem]) {
     for item in items {
         let Expr::Call(ast::ExprCall {
@@ -128,7 +127,6 @@ pub(crate) fn assert_raises_exception(checker: &Checker, items: &[WithItem]) {
     }
 }
 
-/// B017 (call form)
 pub(crate) fn assert_raises_exception_call(checker: &Checker, call: &ast::ExprCall) {
     let ast::ExprCall {
         func,
